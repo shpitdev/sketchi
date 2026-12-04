@@ -8,6 +8,21 @@ export const PRODUCTION_STAGE = "production";
 
 export const isProduction = (stage: string) => stage === PRODUCTION_STAGE;
 
+/**
+ * Why this stage may not run, if it may not. Production still deploys through Wrangler, so the
+ * stack runs it only when `SKETCHI_ALLOW_PRODUCTION=1` marks a deliberate cutover. A stage that
+ * differs from `production` only by case would get unprotected copies of every resource.
+ */
+export const stageRefusal = (stage: string, allowProduction: boolean) => {
+	if (!isProduction(stage) && stage.toLowerCase() === PRODUCTION_STAGE) {
+		return `Stage "${stage}" differs from "${PRODUCTION_STAGE}" only by case; use "${PRODUCTION_STAGE}" or another name.`;
+	}
+	if (isProduction(stage) && !allowProduction) {
+		return `Production still deploys through Wrangler. Set SKETCHI_ALLOW_PRODUCTION=1 to run the "${PRODUCTION_STAGE}" stage.`;
+	}
+	return undefined;
+};
+
 /** A hyphenated resource name: the production name as is, otherwise suffixed with the stage. */
 export const stageName = (stage: string, base: string) =>
 	isProduction(stage) ? base : `${base}-${stage}`;
