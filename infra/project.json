@@ -1,0 +1,43 @@
+{
+	"name": "infra",
+	"$schema": "../node_modules/nx/schemas/project-schema.json",
+	"projectType": "application",
+	"tags": ["scope:tool", "type:tool"],
+	"targets": {
+		"typecheck": {
+			"executor": "nx:run-commands",
+			"cache": true,
+			"inputs": ["default", "{workspaceRoot}/tools/build-config/workers.ts"],
+			"outputs": [],
+			"options": {
+				"command": "effect-tsgo tsc@7.0.2 -p infra/tsconfig.json --noEmit"
+			}
+		},
+		"prepare-apps": {
+			"executor": "nx:noop",
+			"dependsOn": [
+				{ "projects": ["studio"], "target": "sync-node-logos" },
+				{ "projects": ["icons"], "target": "sync-catalog-assets" }
+			]
+		},
+		"plan": {
+			"executor": "nx:run-commands",
+			"dependsOn": ["prepare-apps"],
+			"options": { "cwd": "infra", "command": "alchemy plan --no-input" }
+		},
+		"deploy": {
+			"executor": "nx:run-commands",
+			"dependsOn": ["prepare-apps"],
+			"options": { "cwd": "infra", "command": "alchemy deploy --no-input --yes" }
+		},
+		"destroy": {
+			"executor": "nx:run-commands",
+			"options": { "cwd": "infra", "command": "alchemy destroy --no-input --yes" }
+		},
+		"dev": {
+			"executor": "nx:run-commands",
+			"dependsOn": ["prepare-apps"],
+			"options": { "cwd": "infra", "command": "alchemy dev" }
+		}
+	}
+}

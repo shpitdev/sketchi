@@ -3,6 +3,7 @@ packages:
   - "packages/*"
   - "packages/*/*"
   - "tools/*"
+  - "infra"
 
 catalog:
   effect: 4.2.0
