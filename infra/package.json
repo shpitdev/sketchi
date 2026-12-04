@@ -1,0 +1,14 @@
+{
+	"name": "@sketchi/infra",
+	"private": true,
+	"type": "module",
+	"dependencies": {
+		"@alchemy.run/cloudflare": "2.0.0-beta.88",
+		"@effect/platform-node": "catalog:",
+		"alchemy": "2.0.0-beta.88",
+		"effect": "catalog:"
+	},
+	"devDependencies": {
+		"@cloudflare/workers-types": "5.20261201.1"
+	}
+}

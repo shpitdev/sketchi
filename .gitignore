@@ -31,3 +31,6 @@ apps/studio/public/node-logos/
 
 # Local operator env (INFISICAL_PROJECT_ID, CLOUDFLARE_ACCOUNT_ID)
 mise.local.toml
+
+# Alchemy local state and dev data; deployed state lives in the Cloudflare state store.
+.alchemy/

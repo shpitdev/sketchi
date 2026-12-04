@@ -1,0 +1,15 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "noEmit": true,
+    "composite": false,
+    "incremental": false
+  },
+  "include": ["alchemy.run.ts", "src/**/*.ts"],
+  "references": [
+    {
+      "path": "../packages/observability"
+    }
+  ]
+}
