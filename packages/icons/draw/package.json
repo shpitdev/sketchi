@@ -16,7 +16,7 @@
 	},
 	"dependencies": {
 		"@effect/ai-anthropic": "catalog:",
-		"@effect/ai-openai": "catalog:",
+		"@effect/ai-openai-compat": "catalog:",
 		"@sketchi/drawing": "workspace:*",
 		"@sketchi/icon-catalog": "workspace:*",
 		"@sketchi/observability": "workspace:*",

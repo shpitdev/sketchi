@@ -44,8 +44,18 @@ function fakeEnv(calls: Calls, authorReplies: unknown[]): StudioEnv {
 				// The judge: always the first logo in its lineup.
 				return Promise.resolve(
 					Response.json({
-						candidates: [{ content: { parts: [{ text: '{"logo": 1}' }] } }],
-						usageMetadata: { promptTokenCount: 400, candidatesTokenCount: 5 },
+						id: "chatcmpl_fixture",
+						object: "chat.completion",
+						created: 0,
+						model: "gemini-3.8-flash",
+						choices: [
+							{
+								index: 0,
+								message: { role: "assistant", content: '{"logo": 1}' },
+								finish_reason: "stop",
+							},
+						],
+						usage: { prompt_tokens: 400, completion_tokens: 5, total_tokens: 405 },
 					}),
 				);
 			},
@@ -222,6 +232,13 @@ describe("drawing is bounded per client and per day", () => {
 					]),
 				},
 			});
+			// The judge runs on Gemini through the gateway's Google key, and its pick is read.
+			expect(
+				calls.gateway
+					.filter((call) => call.provider !== "anthropic")
+					.map((call) => [call.provider, call.endpoint, call.query["model"]]),
+			).toEqual([["google-ai-studio", "v1beta/openai/chat/completions", "gemini-3.8-flash"]]);
+			expect(body).toMatchObject({ judge: { picked: expect.any(String) } });
 			// Provider usage completeness is engine bookkeeping, not part of the public response.
 			expect(JSON.stringify(body)).not.toContain('"usageReported"');
 			const refused = await withRequest(env, { name: "Acme", svg: SVG }, "198.51.100.2");
