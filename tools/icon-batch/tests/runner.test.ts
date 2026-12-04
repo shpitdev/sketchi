@@ -634,25 +634,21 @@ it.each(["missing", "reported"] as const)(
 			}
 			if (usage === "missing") return Response.json({});
 			return Response.json({
-				id: "resp_test",
-				object: "response",
-				created_at: 0,
-				status: "completed",
-				model: "gpt-6-sol",
-				output: [
+				id: "chatcmpl_test",
+				object: "chat.completion",
+				created: 0,
+				model: "gemini-3.8-flash",
+				choices: [
 					{
-						id: "msg_test",
-						type: "message",
-						status: "completed",
-						role: "assistant",
-						content: [{ type: "output_text", annotations: [], text: '{"logo":0}' }],
+						index: 0,
+						message: { role: "assistant", content: '{"logo":0}' },
+						finish_reason: "stop",
 					},
 				],
 				usage: {
-					input_tokens: 300,
-					input_tokens_details: { cached_tokens: 100 },
-					output_tokens: 40,
-					output_tokens_details: { reasoning_tokens: 30 },
+					prompt_tokens: 300,
+					prompt_tokens_details: { cached_tokens: 100 },
+					completion_tokens: 40,
 					total_tokens: 340,
 				},
 			});
@@ -670,7 +666,7 @@ it.each(["missing", "reported"] as const)(
 		expect(dispatches).toEqual(["POST:icon-author", "POST:icon-author", "POST:icon-judge"]);
 		expect(result).toMatchObject({ outcome: "drawn", logIds: [] });
 		expect(result.estimatedCostUsd).toBeCloseTo(
-			usage === "missing" ? attemptCeilingUsd(SONNET) : 0.000844,
+			usage === "missing" ? attemptCeilingUsd(SONNET) : 0.00036225,
 			9,
 		);
 	},

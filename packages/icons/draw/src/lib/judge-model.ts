@@ -1,5 +1,9 @@
-import { OpenAiClient, OpenAiLanguageModel } from "@effect/ai-openai";
-import { type CloudflareAiGateway, makeGatewayHttpClient } from "@sketchi/cloudflare/ai-gateway";
+import { OpenAiClient, OpenAiLanguageModel } from "@effect/ai-openai-compat";
+import {
+	type CloudflareAiGateway,
+	makeGatewayHttpClient,
+	stripGoogleModelPrefix,
+} from "@sketchi/cloudflare/ai-gateway";
 
 import { TelemetryCorrelation } from "@sketchi/observability";
 import { Array, Clock, Effect, Option, String, type Schedule } from "effect";
@@ -10,25 +14,25 @@ import { IconModelError } from "./errors";
 import { JUDGE_PROMPT } from "./judge";
 import type { IconDrawGatewayConfigValue, JudgeCallReply } from "./models";
 
+/** The client never dials this host; the gateway binding takes only the path after it. */
+const GEMINI_OPENAI_API_URL = "https://gateway.invalid/v1beta/openai";
+
 /** The reply's shape, constrained by the provider; `decodeJudgeReply` still reads it tolerantly. */
 const JUDGE_REPLY_FORMAT = {
 	type: "json_schema",
-	name: "judge_reply",
-	strict: true,
-	schema: {
-		type: "object",
-		properties: { logo: { type: "integer" } },
-		required: ["logo"],
-		additionalProperties: false,
+	json_schema: {
+		name: "judge_reply",
+		strict: true,
+		schema: {
+			type: "object",
+			properties: { logo: { type: "integer" } },
+			required: ["logo"],
+			additionalProperties: false,
+		},
 	},
 } as const;
 
-/** The bare model id for an OpenAI route, without its gateway routing prefix. */
-export function stripOpenAiModelPrefix(model: string): string {
-	return String.replace(/^openai\//, "")(model);
-}
-
-/** One forced choice over OpenAI's Responses API, through the gateway's stored key. */
+/** One forced choice over Gemini's OpenAI-compatible chat API, through the gateway's stored Google key. */
 export const makeJudgeCall = (options: {
 	readonly gateway: CloudflareAiGateway;
 	readonly config: IconDrawGatewayConfigValue;
@@ -41,17 +45,12 @@ export const makeJudgeCall = (options: {
 		readonly sketch: string;
 		readonly lineup: readonly string[];
 	}) {
-		const model = stripOpenAiModelPrefix(options.config.judgeModel);
+		const model = stripGoogleModelPrefix(options.config.judgeModel);
 		const startedAt = yield* Clock.currentTimeMillis;
 		const correlation = yield* TelemetryCorrelation;
 		const span = yield* Effect.option(Effect.currentSpan);
 		const trace = correlation.traceId ?? Option.getOrUndefined(span)?.traceId;
-		const image = (data: string) =>
-			Prompt.filePart({
-				mediaType: "image/png",
-				data,
-				options: { openai: { imageDetail: "low" } },
-			});
+		const image = (data: string) => Prompt.filePart({ mediaType: "image/png", data });
 		const prompt = Prompt.make([
 			{
 				role: "user",
@@ -72,16 +71,13 @@ export const makeJudgeCall = (options: {
 			let logId: string | undefined;
 			const client = makeGatewayHttpClient({
 				gateway: options.gateway,
-				provider: "openai",
+				provider: "google-ai-studio",
 				collectLog: options.config.collectLog,
 				metadata: {
 					sketchiSurface: options.config.surface,
 					sketchiOperation: "icon-judge",
 					...(trace ? { sketchiTraceId: trace } : {}),
 				},
-				// generateText keeps the reply's text and usage when the pick is unreadable;
-				// generateObject would drop both. Its public config has no text.format.
-				bodyFields: { text: { format: JUDGE_REPLY_FORMAT } },
 				responseBody: "buffer",
 				onResponse: (response) => {
 					status = response.status;
@@ -89,15 +85,17 @@ export const makeJudgeCall = (options: {
 				},
 			});
 			const run = Effect.gen(function* () {
-				const api = yield* OpenAiClient.make({ apiUrl: "https://gateway.invalid" }).pipe(
+				const api = yield* OpenAiClient.make({ apiUrl: GEMINI_OPENAI_API_URL }).pipe(
 					Effect.provideService(HttpClient.HttpClient, client),
 				);
 				const languageModel = yield* OpenAiLanguageModel.make({
 					model,
+					// generateText keeps the reply's text and usage when the pick is unreadable;
+					// generateObject would drop both.
 					config: {
-						store: false,
-						reasoning: { effort: "low" },
 						max_output_tokens: options.maxOutputTokens,
+						reasoning_effort: "low",
+						response_format: JUDGE_REPLY_FORMAT,
 					},
 				}).pipe(Effect.provideService(OpenAiClient.OpenAiClient, api));
 				return yield* languageModel.generateText({ prompt });
@@ -105,7 +103,7 @@ export const makeJudgeCall = (options: {
 			return run.pipe(
 				Effect.map((response) => ({ response, logId })),
 				Effect.catchIf(
-					// A successful status whose body is not a Responses reply is no verdict, not a failed call.
+					// A successful status whose body is not a chat reply is no verdict, not a failed call.
 					(cause: AiError.AiError) =>
 						(cause.reason._tag === "InvalidOutputError" ||
 							cause.reason._tag === "InvalidResponseError") &&

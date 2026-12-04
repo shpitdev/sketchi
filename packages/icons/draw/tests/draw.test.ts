@@ -136,12 +136,17 @@ function throughGateway(
 		"icon-author": [],
 		"icon-judge": [],
 	};
+	const routes: Record<"icon-author" | "icon-judge", string[]> = {
+		"icon-author": [],
+		"icon-judge": [],
+	};
 	const run: CloudflareAiGateway["run"] = (request, options) => {
 		const operation = options?.gateway?.metadata?.["sketchiOperation"] as
 			| "icon-author"
 			| "icon-judge";
 		dispatches[operation]++;
 		queries[operation].push(request.query);
+		routes[operation].push(`${request.provider}/${request.endpoint}`);
 		return reply(operation, options!.signal!);
 	};
 	const models = IconDrawModelsGateway.pipe(
@@ -154,13 +159,13 @@ function throughGateway(
 					gatewayId: "test",
 					collectLog: false,
 					surface: "test",
-					judgeModel: "openai/gpt-6-sol",
+					judgeModel: "google/gemini-3.8-flash",
 					authorEffort: "low",
 				}),
 			),
 		),
 	);
-	return { layer: Layer.mergeAll(imaging, catalog, models), dispatches, queries };
+	return { layer: Layer.mergeAll(imaging, catalog, models), dispatches, queries, routes };
 }
 
 const authorWire = (reply: unknown) =>
@@ -176,25 +181,15 @@ const authorWire = (reply: unknown) =>
 	});
 const judgeWire = (text: string) =>
 	Response.json({
-		id: "resp_test",
-		object: "response",
-		created_at: 0,
-		status: "completed",
-		model: "gpt-6-sol",
-		output: [
-			{
-				id: "msg_test",
-				type: "message",
-				status: "completed",
-				role: "assistant",
-				content: [{ type: "output_text", annotations: [], text }],
-			},
-		],
+		id: "chatcmpl_test",
+		object: "chat.completion",
+		created: 0,
+		model: "gemini-3.8-flash",
+		choices: [{ index: 0, message: { role: "assistant", content: text }, finish_reason: "stop" }],
 		usage: {
-			input_tokens: 300,
-			input_tokens_details: { cached_tokens: 100 },
-			output_tokens: 40,
-			output_tokens_details: { reasoning_tokens: 30 },
+			prompt_tokens: 300,
+			prompt_tokens_details: { cached_tokens: 100 },
+			completion_tokens: 40,
 			total_tokens: 340,
 		},
 	});
@@ -305,11 +300,19 @@ describe("drawIcon", () => {
 					cacheWriteTokens: 0,
 					outputTokens: 40,
 				});
-				// Every image in the lineup goes at low detail, the judge's main spend.
-				const images = JSON.stringify(judged.queries["icon-judge"][0]).match(/"detail":"[a-z]+"/g);
-				expect(images).toEqual(Array.from({ length: 6 }, () => '"detail":"low"'));
+				// Gemini's chat route, on the gateway's Google key, gets the sketch and lineup, the
+				// reply schema and a thinking level.
+				expect(new Set(judged.routes["icon-judge"])).toEqual(
+					new Set(["google-ai-studio/v1beta/openai/chat/completions"]),
+				);
+				const images = JSON.stringify(judged.queries["icon-judge"][0]).match(
+					/"url":"data:image\/png;base64,/g,
+				);
+				expect(images).toHaveLength(6);
 				expect(judged.queries["icon-judge"][0]).toMatchObject({
-					text: { format: { type: "json_schema" } },
+					model: "gemini-3.8-flash",
+					reasoning_effort: "low",
+					response_format: { type: "json_schema" },
 				});
 				// The reply schema joins the provider's own output settings rather than replacing them.
 				expect(judged.queries["icon-author"][0]).toMatchObject({

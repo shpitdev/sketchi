@@ -49,14 +49,14 @@ settings. A domain request-field transform retains the existing JSON output sche
 with `generateText`, so the author's existing tolerant repair still owns invalid
 replies.
 
-The icon judge uses `@effect/ai-openai` on the Responses API with
-`generateText`, low image detail, low reasoning effort and an output-token cap.
-Like the author, each attempt has its own gateway transport that forwards the
-Effect HTTP abort signal and reads the whole body inside that attempt, and a
-request-field transform adds the reply's JSON schema, which the public config
-does not expose. `generateObject` would discard a billed reply's usage when its
-pick is unreadable; the domain's tolerant decoder turns such a reply into a
-no-pick instead. HTTP failures keep the author's retry classification.
+The icon judge uses `@effect/ai-openai-compat` on Gemini's OpenAI-compatible chat
+route, as diagram generation does, with `generateText`, low reasoning effort and an
+output-token cap. Like the author, each attempt has its own gateway transport that
+forwards the Effect HTTP abort signal and reads the whole body inside that attempt;
+the reply's JSON schema goes in the model config as `response_format`.
+`generateObject` would discard a billed reply's usage when its pick is unreadable;
+the domain's tolerant decoder turns such a reply into a no-pick instead. HTTP
+failures keep the author's retry classification.
 
 ## Contracts, failures and tests
 

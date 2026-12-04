@@ -51,7 +51,7 @@ import {
 import { StudioBindings, StudioClock, StudioRequestMetadata } from "../../server/context.server";
 import { readBoundedJson, type BoundedJson } from "../../server/request-body.server";
 
-const DEFAULT_JUDGE_MODEL = "openai/gpt-6-sol";
+const DEFAULT_JUDGE_MODEL = "gemini-3.8-flash";
 
 /** Draw requests one client address may send a minute, counted by its `ICON_DRAW_CLIENT_LIMIT` object. */
 export const ICON_DRAWS_PER_CLIENT_MINUTE = 6;

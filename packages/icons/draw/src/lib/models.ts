@@ -1,4 +1,4 @@
-import { CloudflareAiGatewayBinding } from "@sketchi/cloudflare/ai-gateway";
+import { CloudflareAiGatewayBinding, stripGoogleModelPrefix } from "@sketchi/cloudflare/ai-gateway";
 
 import { Array, Context, Effect, Layer, Option, Schedule, String } from "effect";
 
@@ -7,7 +7,7 @@ import type { Prompt } from "effect/ai";
 import { IconModelError } from "./errors";
 import type { ModelCall } from "../contract";
 import { type IconSource, svgCurveSegments } from "./input";
-import { makeJudgeCall, stripOpenAiModelPrefix } from "./judge-model";
+import { makeJudgeCall } from "./judge-model";
 
 /** Author models a draw request may name. */
 export const ICON_AUTHOR_MODELS = [
@@ -138,7 +138,7 @@ export const IconDrawModelsGateway = Layer.effect(IconDrawModels)(
 		return IconDrawModels.of({
 			author,
 			judge,
-			judgeModel: stripOpenAiModelPrefix(config.judgeModel),
+			judgeModel: stripGoogleModelPrefix(config.judgeModel),
 		});
 	}),
 );
