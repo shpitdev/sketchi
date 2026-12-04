@@ -7,7 +7,7 @@ import * as Option from "effect/Option";
 
 import { AiGateway } from "./src/ai-gateway";
 import { Apps } from "./src/apps";
-import { isProduction } from "./src/stage";
+import { isProduction, stageRefusal } from "./src/stage";
 import { Telemetry } from "./src/telemetry";
 
 /** An optional stage input from the environment. */
@@ -24,6 +24,11 @@ export default Alchemy.Stack(
 	},
 	Effect.gen(function* () {
 		const stage = yield* Alchemy.Stage;
+		const allowProduction = yield* Config.String("SKETCHI_ALLOW_PRODUCTION").pipe(
+			Config.withDefault(""),
+		);
+		const refusal = stageRefusal(stage, allowProduction === "1");
+		if (refusal) return yield* Effect.die(new Error(refusal));
 		// Alchemy silently adopts a same-named D1 database or bucket it can't prove it owns, and
 		// deletes what leaves the stack. Production refuses any plan that deletes or replaces.
 		const { gateway, apps } = yield* Effect.gen(function* () {

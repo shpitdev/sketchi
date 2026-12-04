@@ -16,28 +16,47 @@
 		"prepare-apps": {
 			"executor": "nx:noop",
 			"dependsOn": [
-				{ "projects": ["studio"], "target": "sync-node-logos" },
-				{ "projects": ["icons"], "target": "sync-catalog-assets" }
+				{
+					"projects": ["studio"],
+					"target": "sync-node-logos"
+				},
+				{
+					"projects": ["icons"],
+					"target": "sync-catalog-assets"
+				}
 			]
 		},
 		"plan": {
 			"executor": "nx:run-commands",
 			"dependsOn": ["prepare-apps"],
-			"options": { "cwd": "infra", "command": "alchemy plan --no-input" }
+			"options": {
+				"cwd": "infra",
+				"command": "DO_NOT_TRACK=1 alchemy plan --no-input"
+			}
 		},
 		"deploy": {
 			"executor": "nx:run-commands",
 			"dependsOn": ["prepare-apps"],
-			"options": { "cwd": "infra", "command": "alchemy deploy --no-input --yes" }
+			"options": {
+				"cwd": "infra",
+				"command": "DO_NOT_TRACK=1 alchemy deploy --no-input --yes"
+			}
 		},
 		"destroy": {
 			"executor": "nx:run-commands",
-			"options": { "cwd": "infra", "command": "alchemy destroy --no-input --yes" }
+			"options": {
+				"cwd": "infra",
+				"forwardAllArgs": false,
+				"command": "case \"$(printf %s \"${ALCHEMY_STAGE:-}\" | tr '[:upper:]' '[:lower:]')\" in '') echo 'infra:destroy needs ALCHEMY_STAGE.' >&2; exit 1 ;; production) echo 'infra:destroy refuses the production stage.' >&2; exit 1 ;; esac; DO_NOT_TRACK=1 alchemy destroy --no-input --yes"
+			}
 		},
 		"dev": {
 			"executor": "nx:run-commands",
 			"dependsOn": ["prepare-apps"],
-			"options": { "cwd": "infra", "command": "alchemy dev" }
+			"options": {
+				"cwd": "infra",
+				"command": "DO_NOT_TRACK=1 alchemy dev"
+			}
 		}
 	}
 }

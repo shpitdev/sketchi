@@ -4,7 +4,6 @@
 	"type": "module",
 	"dependencies": {
 		"@alchemy.run/cloudflare": "2.0.0-beta.88",
-		"@effect/platform-node": "catalog:",
 		"alchemy": "2.0.0-beta.88",
 		"effect": "catalog:"
 	},
