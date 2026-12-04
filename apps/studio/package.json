@@ -4,7 +4,7 @@
 	"type": "module",
 	"dependencies": {
 		"@cloudflare/playwright": "1.4.0",
-		"@effect/ai-openai": "catalog:",
+		"@effect/ai-anthropic": "catalog:",
 		"@effect/atom-react": "catalog:",
 		"@effect/platform-browser": "catalog:",
 		"@excalidraw/excalidraw": "0.18.1",

@@ -29,6 +29,49 @@ import { STUDIO_RAN_OUT_REPLY } from "../studio-reply.server";
 type GatewayData = Parameters<CloudflareAiGateway["run"]>[0];
 const spec = { title: "Review", nodes: { start: "Open", end: "Done" }, edges: [["start", "end"]] };
 const event = (value: unknown) => `data: ${JSON.stringify(value)}\n\n`;
+// Anthropic Messages stream events, as the gateway relays them.
+const messageStart = {
+	type: "message_start",
+	message: {
+		id: "msg",
+		type: "message",
+		role: "assistant",
+		content: [],
+		model: "claude-haiku-5-5",
+		stop_reason: null,
+		stop_sequence: null,
+		usage: { input_tokens: 1, output_tokens: 0 },
+	},
+};
+const terminal = (reason: "end_turn" | "tool_use" | "max_tokens" = "end_turn") => [
+	{
+		type: "message_delta",
+		delta: { stop_reason: reason, stop_sequence: null },
+		usage: { output_tokens: reason === "max_tokens" ? 4096 : 1 },
+	},
+	{ type: "message_stop" },
+];
+const toolEvents = (args: string, round: number, stopped = true, name = "build_flowchart") => [
+	{
+		type: "content_block_start",
+		index: 0,
+		content_block: { type: "tool_use", id: `toolu_${round}`, name, input: {} },
+	},
+	{
+		type: "content_block_delta",
+		index: 0,
+		delta: { type: "input_json_delta", partial_json: args },
+	},
+	...(stopped ? [{ type: "content_block_stop", index: 0 }] : []),
+];
+const toolRound = (args: string, round: number, name?: string) => [
+	...toolEvents(args, round, true, name),
+	...terminal("tool_use"),
+];
+const wireResponse = (events: unknown[]) =>
+	new Response([messageStart, ...events].map(event).join(""), {
+		headers: { "content-type": "text/event-stream" },
+	});
 it("keeps the gateway settings, all family contracts and compact build results on the real handler/provider path", async () => {
 	const calls: GatewayData[] = [];
 	const gateway: CloudflareAiGateway = {
@@ -40,38 +83,7 @@ it("keeps the gateway settings, all family contracts and compact build results o
 				skipCache: true,
 				metadata: { sketchiSurface: "studio-agent", sketchiTraceId: "trace-wire" },
 			});
-			const tool = {
-				type: "function_call",
-				id: "item-build",
-				call_id: "call-build",
-				name: "build_flowchart",
-				arguments: JSON.stringify({ spec }),
-			};
-			const response = {
-				id: "resp_1",
-				created_at: 1,
-				model: "gpt-6-luna",
-				status: "completed",
-				output: calls.length === 1 ? [tool] : [],
-				usage: { input_tokens: 1, output_tokens: 0, total_tokens: 1 },
-			};
-			return new Response(
-				(calls.length === 1
-					? event({
-							type: "response.output_item.added",
-							output_index: 0,
-							item: { ...tool, arguments: "" },
-						}) +
-						event({
-							type: "response.function_call_arguments.delta",
-							item_id: tool.id,
-							output_index: 0,
-							delta: tool.arguments,
-						}) +
-						event({ type: "response.output_item.done", output_index: 0, item: tool })
-					: "") + event({ type: "response.completed", response }),
-				{ headers: { "content-type": "text/event-stream" } },
-			);
+			return wireResponse(calls.length === 1 ? toolRound(JSON.stringify({ spec }), 1) : terminal());
 		},
 	};
 	const request = new Request("https://studio.test/api/studio/chat", {
@@ -94,95 +106,46 @@ it("keeps the gateway settings, all family contracts and compact build results o
 	expect(body).toContain('\\"elements\\"');
 	expect(calls).toHaveLength(2);
 	expect(calls[0]).toMatchObject({
-		provider: "openai",
-		endpoint: "responses",
+		provider: "anthropic",
+		endpoint: "v1/messages",
+		headers: { "anthropic-version": "2023-06-01" },
 		query: {
-			model: "gpt-6-luna",
-			temperature: 0.4,
-			max_output_tokens: 4096,
-			reasoning: { effort: "none" },
-			store: false,
-			parallel_tool_calls: false,
-			tool_choice: "auto",
+			model: "claude-haiku-5-5",
+			max_tokens: 4096,
+			thinking: { type: "disabled" },
+			cache_control: { type: "ephemeral" },
+			tool_choice: { type: "auto", disable_parallel_tool_use: true },
 			stream: true,
-			include: ["reasoning.encrypted_content"],
 		},
 	});
+	const first = Schema.decodeUnknownSync(
+		Schema.Struct({
+			tools: Schema.Unknown,
+			system: Schema.Array(Schema.Struct({ cache_control: Schema.Unknown })),
+		}),
+	)(calls[0]?.query);
+	// Haiku 5.5 answers 400 to any temperature.
+	expect(calls[0]?.query).not.toHaveProperty("temperature");
+	// The shared rules end in a cache breakpoint, so every chat reads them from the cache.
+	expect(first.system[0]?.cache_control).toEqual({ type: "ephemeral" });
 	const expected = [...families]
 		.sort((a, b) => a.docs.studioOrder - b.docs.studioOrder)
 		.map((family) => ({
-			type: "function",
 			name: family.docs.toolName,
 			description: family.docs.toolDescription,
 			strict: false,
-			parameters: toCodeModeJsonSchema(family.studioInput),
+			input_schema: toCodeModeJsonSchema(family.studioInput),
 		}));
-	const first = Schema.decodeUnknownSync(Schema.Struct({ tools: Schema.Unknown }))(calls[0]?.query);
 	expect(first.tools).toEqual(expected);
 	const next = JSON.stringify(
-		Schema.decodeUnknownSync(Schema.Struct({ input: Schema.Unknown }))(calls[1]?.query).input,
+		Schema.decodeUnknownSync(Schema.Struct({ messages: Schema.Unknown }))(calls[1]?.query).messages,
 	);
 	for (const heavy of ['\\"elements\\"', '\\"normalizedSpec\\"', '\\"formats\\"', '\\"inline\\"'])
 		expect(next).not.toContain(heavy);
-	expect(next).toContain("function_call_output");
+	expect(next).toContain("tool_result");
 	expect(next).toContain("artifactId");
 });
 
-const terminal = (reason?: "max_output_tokens" | "content_filter") => ({
-	type: reason ? "response.incomplete" : "response.completed",
-	response: {
-		id: "resp",
-		created_at: 1,
-		model: "gpt-6-luna",
-		status: reason ? "incomplete" : "completed",
-		...(reason ? { incomplete_details: { reason } } : {}),
-		output: [],
-		usage: { input_tokens: 1, output_tokens: 4096, total_tokens: 4097 },
-	},
-});
-const toolEvents = (
-	args: string,
-	round: number,
-	argumentsDone = true,
-	name = "build_flowchart",
-) => {
-	const item = {
-		type: "function_call",
-		id: `item-${round}`,
-		call_id: `call-${round}`,
-		name,
-		arguments: args,
-		status: "incomplete",
-	};
-	return [
-		{
-			type: "response.output_item.added",
-			output_index: 0,
-			item: { ...item, status: "in_progress", arguments: "" },
-		},
-		{
-			type: "response.function_call_arguments.delta",
-			item_id: item.id,
-			output_index: 0,
-			delta: args,
-		},
-		...(argumentsDone
-			? [
-					{
-						type: "response.function_call_arguments.done",
-						item_id: item.id,
-						output_index: 0,
-						arguments: args,
-					},
-				]
-			: []),
-		{ type: "response.output_item.done", output_index: 0, item },
-	];
-};
-const wireResponse = (events: unknown[]) =>
-	new Response(events.map(event).join(""), {
-		headers: { "content-type": "text/event-stream" },
-	});
 async function runWire(respond: (round: number) => Response, content = "Draw a flowchart") {
 	const calls: GatewayData[] = [];
 	const { probe, sink } = makeTelemetryTestSink();
@@ -248,24 +211,21 @@ const orgChartShorthand = {
 
 it("shares invalid-input attempts across families and caps later prepared shorthand", async () => {
 	const result = await runWire((round) =>
-		wireResponse([
-			...(round <= MAX_DIAGRAM_BUILD_ATTEMPTS
-				? toolEvents(
+		wireResponse(
+			round <= MAX_DIAGRAM_BUILD_ATTEMPTS
+				? toolRound(
 						'{"spec":{"title":"Missing fields"}}',
 						round,
-						true,
 						round === 2 ? "build_sequence_diagram" : "build_flowchart",
 					)
 				: round === MAX_DIAGRAM_BUILD_ATTEMPTS + 1
-					? toolEvents(
+					? toolRound(
 							JSON.stringify(orgChartShorthand),
 							round,
-							true,
 							familyForType("org-chart").docs.toolName,
 						)
-					: []),
-			terminal(),
-		]),
+					: terminal(),
+		),
 	);
 	const results = buildResults(result.body, familyForType("org-chart").contracts.output);
 	expect(results).toHaveLength(MAX_DIAGRAM_BUILD_ATTEMPTS + 1);
@@ -283,19 +243,17 @@ it("shares invalid-input attempts across families and caps later prepared shorth
 
 it("blocks another family's prepared build after one artifact is saved", async () => {
 	const result = await runWire((round) =>
-		wireResponse([
-			...(round === 1
-				? toolEvents(JSON.stringify({ spec }), round)
+		wireResponse(
+			round === 1
+				? toolRound(JSON.stringify({ spec }), round)
 				: round === 2
-					? toolEvents(
+					? toolRound(
 							JSON.stringify(orgChartShorthand),
 							round,
-							true,
 							familyForType("org-chart").docs.toolName,
 						)
-					: []),
-			terminal(),
-		]),
+					: terminal(),
+		),
 	);
 	const results = buildResults(
 		result.body,
@@ -314,31 +272,18 @@ it("blocks another family's prepared build after one artifact is saved", async (
 });
 
 it("suppresses a false saved reply after canonical input rejection without storing an artifact", async () => {
-	const item = {
-		type: "message",
-		id: "text-1",
-		role: "assistant",
-		status: "completed",
-		content: [],
-	};
 	const claim = "I saved your diagram successfully.";
 	const result = await runWire((round) =>
-		wireResponse([
-			...(round === 1
-				? toolEvents('{"spec":{"title":"Missing nodes"}}', round)
+		wireResponse(
+			round === 1
+				? toolRound('{"spec":{"title":"Missing nodes"}}', round)
 				: [
-						{ type: "response.output_item.added", output_index: 0, item },
-						{
-							type: "response.output_text.delta",
-							item_id: item.id,
-							output_index: 0,
-							content_index: 0,
-							delta: claim,
-						},
-						{ type: "response.output_item.done", output_index: 0, item },
-					]),
-			terminal(),
-		]),
+						{ type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
+						{ type: "content_block_delta", index: 0, delta: { type: "text_delta", text: claim } },
+						{ type: "content_block_stop", index: 0 },
+						...terminal(),
+					],
+		),
 	);
 	const results = buildResults(result.body, familyForType("flowchart").contracts.output);
 	expect(results).toHaveLength(1);
@@ -352,7 +297,7 @@ it("suppresses a false saved reply after canonical input rejection without stori
 
 it("bounds repeated invalid tool arguments by the native Chat step limit", async () => {
 	const result = await runWire((round) =>
-		wireResponse([...toolEvents('{"spec":{"title":"Missing nodes"}}', round), terminal()]),
+		wireResponse(toolRound('{"spec":{"title":"Missing nodes"}}', round)),
 	);
 	expect(result.calls).toHaveLength(MAX_AGENT_STEPS);
 	expect(result.body).not.toContain('"type":"RUN_ERROR"');
@@ -370,13 +315,13 @@ it("bounds repeated invalid tool arguments by the native Chat step limit", async
 });
 const partial = '{"spec":{"title":"Review","nodes":{"a":"Open';
 it.each([true, false])(
-	"retries a truncated output-limit call once (arguments.done=%s)",
-	async (argumentsDone) => {
+	"retries a truncated output-limit call once (content_block_stop=%s)",
+	async (stopped) => {
 		const result = await runWire((round) =>
 			wireResponse(
 				round === 1
-					? [...toolEvents(partial, round, argumentsDone), terminal("max_output_tokens")]
-					: [terminal()],
+					? [...toolEvents(partial, round, stopped), ...terminal("max_tokens")]
+					: terminal(),
 			),
 		);
 		expect(result.calls).toHaveLength(2);
@@ -385,12 +330,12 @@ it.each([true, false])(
 		expect(result.body).not.toContain(STUDIO_RAN_OUT_REPLY);
 		expect(result.body).toContain('"type":"RUN_FINISHED"');
 		// An unfinished call must not be replayed as an executable call on the retry.
-		expect(JSON.stringify(result.calls[1]?.query)).not.toContain("call-1");
+		expect(JSON.stringify(result.calls[1]?.query)).not.toContain("toolu_1");
 	},
 );
 it("explains exhaustion after the second truncated output-limit call", async () => {
 	const result = await runWire((round) =>
-		wireResponse([...toolEvents(partial, round), terminal("max_output_tokens")]),
+		wireResponse([...toolEvents(partial, round), ...terminal("max_tokens")]),
 	);
 	expect(result.calls).toHaveLength(2);
 	expect(result.body).toContain(STUDIO_RAN_OUT_REPLY);
@@ -428,7 +373,7 @@ it.each(["request", "response body", "response body with stalled gateway cleanup
 							options?.signal?.addEventListener("abort", () => gatewayAborted.resolve(), {
 								once: true,
 							});
-							const events = toolEvents(partial, 1).map(event);
+							const events = [messageStart, ...toolEvents(partial, 1)].map(event);
 							return new Response(
 								new ReadableStream<Uint8Array>({
 									pull(controller) {
@@ -551,14 +496,15 @@ it.each(["response headers", "the next event"])(
 		};
 		await Effect.runPromise(Deferred.await(requested));
 		if (stall === "the next event") {
-			const [added, ...rest] = toolEvents(partial, 1);
-			push(added);
+			const [start, delta] = toolEvents(partial, 1);
+			push(messageStart);
+			push(start);
 			await until('"type":"TOOL_CALL_START"');
 			// Active events keep a turn alive past the bound in total.
-			for (const delta of ["alpha", "bravo"]) {
+			for (const text of ["alpha", "bravo"]) {
 				await adjust(almost);
-				push({ ...rest[0], delta });
-				await until(delta);
+				push({ ...delta, delta: { type: "input_json_delta", partial_json: text } });
+				await until(text);
 			}
 			expect(body).not.toContain('"type":"RUN_ERROR"');
 		}
@@ -603,19 +549,28 @@ describe("chat request boundaries", () => {
 		role: "user",
 		content: "Draw a flowchart",
 	};
-	function chat(body: unknown) {
+	function chat(body: unknown, env: Parameters<typeof runStudioEffect>[1]["env"] = {}) {
 		const request = new Request("https://studio.test/api/studio/chat", {
 			method: "POST",
 			body: JSON.stringify({ threadId: "studio", runId: "run-1", ...(body as object) }),
 		});
 		return runStudioEffect(handleStudioAgentRequest(request), {
-			env: {},
+			env,
 			platform: { waitUntilPromise: () => undefined },
 			request,
 		});
 	}
-	it("reports a missing AI binding as a static 503", async () => {
-		const response = await chat({ messages: [message] });
+	it.each([
+		["a missing AI binding", {}],
+		[
+			"a model off the Anthropic route",
+			{
+				SKETCHI_STUDIO_MODEL: "openai/gpt-6-luna",
+				AI: { gateway: () => expect.fail("No gateway call for an unsupported model.") },
+			},
+		],
+	])("reports %s as a static 503", async (_, env) => {
+		const response = await chat({ messages: [message] }, env);
 		expect(response.status).toBe(503);
 		expect(await response.text()).toBe("Chat is temporarily unavailable.");
 	});

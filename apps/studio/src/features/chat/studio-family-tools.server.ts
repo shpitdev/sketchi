@@ -25,8 +25,7 @@ function buildTool<Output>(
 ) {
 	const tool = Tool.dynamic(family.docs.toolName, {
 		description: family.docs.toolDescription,
-		// The non-strict OpenAI adapter opens object properties by default. Use the
-		// canonical tool schema for the wire; the executor owns preparation and validation.
+		// Send the canonical tool schema as written; the executor owns preparation and validation.
 		parameters: toCodeModeJsonSchema(family.studioInput),
 		success: family.contracts.output,
 		toModelOutput: (output) => [

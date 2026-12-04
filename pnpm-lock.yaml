@@ -490,7 +490,7 @@ importers:
       '@cloudflare/playwright':
         specifier: 1.4.0
         version: 1.4.0
-      '@effect/ai-openai':
+      '@effect/ai-anthropic':
         specifier: 'catalog:'
         version: 4.1.4(effect@4.1.4)
       '@effect/atom-react':
