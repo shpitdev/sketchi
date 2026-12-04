@@ -73,9 +73,7 @@ const handle = Effect.fn("playground.http.chat")(function* (request: Request) {
 				: message,
 		),
 	);
-	const chat = yield* Chat.fromPrompt(
-		Prompt.concat(Prompt.make([{ role: "system", content: studioSystemPrompt(logos) }]), compact),
-	);
+	const chat = yield* Chat.fromPrompt(Prompt.concat(studioSystemPrompt(logos), compact));
 	const events = studioReplyStream({
 		run: () => chat.streamText({ prompt: [], toolkit, maxSteps: MAX_AGENT_STEPS, concurrency: 1 }),
 		outcome: studioTurnOutcome(turn),
