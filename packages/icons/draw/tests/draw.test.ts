@@ -189,8 +189,9 @@ const judgeWire = (text: string) =>
 		usage: {
 			prompt_tokens: 300,
 			prompt_tokens_details: { cached_tokens: 100 },
+			// Gemini counts its thinking only in the total: 40 answer tokens and 160 thinking.
 			completion_tokens: 40,
-			total_tokens: 340,
+			total_tokens: 500,
 		},
 	});
 const unavailable = () => Response.json({ error: { message: "capacity" } }, { status: 503 });
@@ -298,7 +299,7 @@ describe("drawIcon", () => {
 					inputTokens: 200,
 					cacheReadTokens: 100,
 					cacheWriteTokens: 0,
-					outputTokens: 40,
+					outputTokens: 200,
 				});
 				// Gemini's chat route, on the gateway's Google key, gets the sketch and lineup, the
 				// reply schema and a thinking level.
@@ -327,7 +328,7 @@ describe("drawIcon", () => {
 				expect(unreadable.dispatches["icon-judge"]).toBe(1);
 				// The unreadable reply was still billed: its usage counts.
 				const billed = blank.success.usage.byCall.find((call) => call.role === "judge");
-				expect(billed?.usage).toMatchObject({ outputTokens: 40 });
+				expect(billed?.usage).toMatchObject({ outputTokens: 200 });
 			}),
 	);
 });
