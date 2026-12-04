@@ -6,7 +6,7 @@ import {
 } from "@sketchi/cloudflare/ai-gateway";
 
 import { TelemetryCorrelation } from "@sketchi/observability";
-import { Array, Clock, Effect, Option, String, type Schedule } from "effect";
+import { Array, Clock, Effect, Option, Schema, String, type Schedule } from "effect";
 import { type AiError, Prompt } from "effect/ai";
 import { HttpClient } from "effect/http";
 
@@ -16,6 +16,18 @@ import type { IconDrawGatewayConfigValue, JudgeCallReply } from "./models";
 
 /** The client never dials this host; the gateway binding takes only the path after it. */
 const GEMINI_OPENAI_API_URL = "https://gateway.invalid/v1beta/openai";
+
+/**
+ * Gemini counts its thinking only in `total_tokens`, not in `completion_tokens`, which the
+ * client reads as output. Everything past the prompt is billed as output.
+ */
+const decodeGeminiUsage = Schema.decodeUnknownEffect(
+	Schema.fromJsonString(
+		Schema.Struct({
+			usage: Schema.Struct({ prompt_tokens: Schema.Number, total_tokens: Schema.Number }),
+		}),
+	),
+);
 
 /** The reply's shape, constrained by the provider; `decodeJudgeReply` still reads it tolerantly. */
 const JUDGE_REPLY_FORMAT = {
@@ -69,6 +81,7 @@ export const makeJudgeCall = (options: {
 			// Per attempt/call, so concurrent draws cannot exchange response metadata.
 			let status: number | undefined;
 			let logId: string | undefined;
+			let billedOutputTokens: number | undefined;
 			const client = makeGatewayHttpClient({
 				gateway: options.gateway,
 				provider: "google-ai-studio",
@@ -83,7 +96,17 @@ export const makeJudgeCall = (options: {
 					status = response.status;
 					logId = response.headers.get("cf-aig-log-id") ?? undefined;
 				},
-			});
+			}).pipe(
+				HttpClient.tap((response) =>
+					response.text.pipe(
+						Effect.flatMap(decodeGeminiUsage),
+						Effect.map(({ usage }) => {
+							billedOutputTokens = usage.total_tokens - usage.prompt_tokens;
+						}),
+						Effect.ignore,
+					),
+				),
+			);
 			const run = Effect.gen(function* () {
 				const api = yield* OpenAiClient.make({ apiUrl: GEMINI_OPENAI_API_URL }).pipe(
 					Effect.provideService(HttpClient.HttpClient, client),
@@ -101,7 +124,7 @@ export const makeJudgeCall = (options: {
 				return yield* languageModel.generateText({ prompt });
 			});
 			return run.pipe(
-				Effect.map((response) => ({ response, logId })),
+				Effect.map((response) => ({ response, logId, billedOutputTokens })),
 				Effect.catchIf(
 					// A successful status whose body is not a chat reply is no verdict, not a failed call.
 					(cause: AiError.AiError) =>
@@ -110,7 +133,7 @@ export const makeJudgeCall = (options: {
 						status !== undefined &&
 						status >= 200 &&
 						status < 300,
-					() => Effect.succeed({ response: undefined, logId }),
+					() => Effect.succeed({ response: undefined, logId, billedOutputTokens }),
 				),
 				Effect.mapError((cause: AiError.AiError) =>
 					IconModelError.make({
@@ -146,10 +169,11 @@ export const makeJudgeCall = (options: {
 			Effect.retry(options.retry),
 		);
 		const inputTokens = reply.response?.usage.inputTokens.uncached;
-		const outputTokens = reply.response?.usage.outputTokens.total;
+		// Without the provider's total, thinking is unmetered and the call counts as unreported.
+		const outputTokens = reply.billedOutputTokens;
 		const usage = {
 			inputTokens: inputTokens ?? 0,
-			outputTokens: outputTokens ?? 0,
+			outputTokens: outputTokens ?? reply.response?.usage.outputTokens.total ?? 0,
 			cacheReadTokens: reply.response?.usage.inputTokens.cacheRead ?? 0,
 			cacheWriteTokens: reply.response?.usage.inputTokens.cacheWrite ?? 0,
 		};
