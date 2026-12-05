@@ -19,29 +19,19 @@ import {
 	ApplyDiagramPatchRejected,
 	ApplyDiagramPatchRequest,
 } from "./canvas/patch-contract";
-import { families, type DiagramFamily } from "./family";
+import {
+	families,
+	isFamilyInvalidStatus,
+	type DiagramFamily,
+	type FamilyInvalidStatus,
+} from "./family";
 import { GenerateAccepted, GenerateRejected, GenerateRequest } from "./generate/contract";
 
 /** The HTTP status of each refusal a build, canvas or generate response can carry. */
-export const FAILURE_HTTP_STATUS = {
+const FAILURE_HTTP_STATUS = {
 	invalid_input: 400,
 	unsupported_model: 400,
-	invalid_flowchart: 422,
 	invalid_edit: 422,
-	invalid_mindmap: 422,
-	invalid_sequence: 422,
-	invalid_timeline: 422,
-	invalid_chart: 422,
-	invalid_state_machine: 422,
-	invalid_gantt: 422,
-	invalid_er_diagram: 422,
-	invalid_class_diagram: 422,
-	invalid_org_chart: 422,
-	invalid_venn_diagram: 422,
-	invalid_journey: 422,
-	invalid_sankey: 422,
-	invalid_wireframe: 422,
-	invalid_quadrant_chart: 422,
 	invalid_canvas: 422,
 	invalid_generated_document: 422,
 	quality_failed: 422,
@@ -62,7 +52,11 @@ export const FAILURE_HTTP_STATUS = {
 	provider_failed: 502,
 	generation_timeout: 504,
 } as const;
-export type FailureStatus = keyof typeof FAILURE_HTTP_STATUS;
+/** A family's own invalid document, such as invalid_venn_diagram, is a 422 too. */
+export type FailureStatus = keyof typeof FAILURE_HTTP_STATUS | FamilyInvalidStatus;
+export function failureHttpStatus(status: FailureStatus): number {
+	return isFamilyInvalidStatus(status) ? 422 : FAILURE_HTTP_STATUS[status];
+}
 
 /** A family build body larger than this is refused with HTTP 413 before it is read further. */
 export const MAX_BUILD_REQUEST_BYTES = 256 * 1024;
@@ -102,7 +96,7 @@ function failureAt<A, I>(rejected: Schema.Codec<A, I>, httpStatus: number) {
  */
 function failures<S extends Rejection>(rejected: S, also: ReadonlyArray<number> = []) {
 	const statuses = Arr.dedupe([
-		...Arr.map(rejected.fields.status.literals, (status) => FAILURE_HTTP_STATUS[status]),
+		...Arr.map(rejected.fields.status.literals, (status) => failureHttpStatus(status)),
 		...also,
 	]);
 	return Arr.map(statuses, (httpStatus) =>
@@ -113,7 +107,7 @@ function failures<S extends Rejection>(rejected: S, also: ReadonlyArray<number> 
 /** A refusal with the status it is sent with: the table's, unless the host sends it otherwise. */
 export function httpFailure<A extends { readonly status: FailureStatus }>(
 	body: A,
-	httpStatus: number = FAILURE_HTTP_STATUS[body.status],
+	httpStatus: number = failureHttpStatus(body.status),
 ): HttpFailure<A> {
 	return { httpStatus, body };
 }

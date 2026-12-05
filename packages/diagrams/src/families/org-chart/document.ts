@@ -1,5 +1,14 @@
 // Maintained fixture literals/factories are trusted: invalid fixture data is a startup defect, not user input.
-import { Effect, Graph, String as Str, Schema, Array as Arr, Option, Result } from "effect";
+import {
+	Effect,
+	Graph,
+	String as Str,
+	Schema,
+	Array as Arr,
+	Option,
+	Result,
+	Predicate,
+} from "effect";
 
 import { cleanToolString, slug } from "../../clean-text";
 
@@ -135,14 +144,6 @@ export function normalizeOrgChart(spec: OrgChartDocument): OrgChartDiagram {
 }
 
 /** Resolve authored aliases before the one document decoder. */
-export function prepareOrgChart(input: unknown): Result.Result<unknown, never> {
-	return Result.succeed(
-		isRecord(input) && "spec" in input
-			? { ...input, spec: resolveOrgChartShorthand(input["spec"]) }
-			: input,
-	);
-}
-
 export const OrgChartValidationIssueCodeSchema = Schema.Literals([
 	"org_chart_too_large",
 	"invalid_person_id",
@@ -451,9 +452,6 @@ export function parseOrgChartDiagram(
 	);
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-	typeof value === "object" && value !== null && !Arr.isArray(value);
-
 /** The first of `keys` a record sets, removed from `rest`. */
 function take(rest: Record<string, unknown>, keys: readonly string[]): unknown {
 	let found: unknown;
@@ -491,7 +489,7 @@ const DOTTED_KEYS = [
  * as `{ from, to }` (from reports to to).
  */
 export function resolveOrgChartShorthand(input: unknown): unknown {
-	if (!isRecord(input)) return input;
+	if (!Predicate.isObject(input)) return input;
 	const { employees, members, reportingLines, reports, edges, ...chart } = input;
 	const listed = chart["people"] ?? employees ?? members;
 	const extraDotted: Record<string, unknown>[] = [];
@@ -499,7 +497,7 @@ export function resolveOrgChartShorthand(input: unknown): unknown {
 	const listedManagers = new Map<unknown, unknown>();
 	if (Arr.isArray(listed))
 		for (const person of listed)
-			if (isRecord(person))
+			if (Predicate.isObject(person))
 				for (const key of ["directReports", "reports"])
 					if (Arr.isArray(person[key]))
 						for (const report of person[key])
@@ -507,7 +505,7 @@ export function resolveOrgChartShorthand(input: unknown): unknown {
 								listedManagers.set(report, person["id"]);
 	const people = Arr.isArray(listed)
 		? Arr.map(listed, (person) => {
-				if (!isRecord(person)) return person;
+				if (!Predicate.isObject(person)) return person;
 				const rest: Record<string, unknown> = { ...person };
 				if (Arr.isArray(rest["directReports"])) delete rest["directReports"];
 				if (Arr.isArray(rest["reports"])) delete rest["reports"];
@@ -524,7 +522,7 @@ export function resolveOrgChartShorthand(input: unknown): unknown {
 				}
 				for (const target of Arr.isArray(dotted) ? dotted : dotted === undefined ? [] : [dotted])
 					extraDotted.push(
-						isRecord(target)
+						Predicate.isObject(target)
 							? { report: rest["id"], ...target }
 							: { report: rest["id"], manager: target },
 					);
@@ -546,17 +544,17 @@ export function resolveOrgChartShorthand(input: unknown): unknown {
 	const resolvedPeople =
 		Arr.isArray(people) && lines
 			? Arr.map(people, (person) => {
-					if (!isRecord(person) || person["manager"] !== undefined) return person;
+					if (!Predicate.isObject(person) || person["manager"] !== undefined) return person;
 					const line = Option.getOrUndefined(
 						Arr.findFirst(
 							lines,
 							(entry) =>
-								isRecord(entry) &&
+								Predicate.isObject(entry) &&
 								(entry["report"] ?? entry["to"] ?? entry["target"]) === person["id"] &&
 								entry["dotted"] !== true,
 						),
 					);
-					const manager = isRecord(line)
+					const manager = Predicate.isObject(line)
 						? (line["manager"] ?? line["from"] ?? line["source"])
 						: undefined;
 					return manager === undefined ? person : { ...person, manager };
@@ -564,7 +562,8 @@ export function resolveOrgChartShorthand(input: unknown): unknown {
 			: people;
 	const fromLines = Arr.filter(
 		lines ?? [],
-		(entry): entry is Record<string, unknown> => isRecord(entry) && entry["dotted"] === true,
+		(entry): entry is Record<string, unknown> =>
+			Predicate.isObject(entry) && entry["dotted"] === true,
 	);
 	const dottedInput = chart["dottedLines"];
 	const dottedList = [
@@ -583,11 +582,11 @@ export function resolveOrgChartShorthand(input: unknown): unknown {
 	];
 	const used = new Set(
 		Arr.flatMap(dottedList, (line) =>
-			isRecord(line) && typeof line["id"] === "string" ? [line["id"]] : [],
+			Predicate.isObject(line) && typeof line["id"] === "string" ? [line["id"]] : [],
 		),
 	);
 	const dottedLines = Arr.map(dottedList, (line) => {
-		if (!isRecord(line)) return line;
+		if (!Predicate.isObject(line)) return line;
 		const { from, to, source, target, person, employee, ...rest } = line;
 		const resolved: Record<string, unknown> = {
 			...rest,

@@ -68,6 +68,11 @@ export const docs = {
 	catalogOrder: 2,
 	fastPathOrder: -1,
 	studioOrder: 2,
+	/** The names a Studio chat user calls this family by, and when the chat agent uses its tool. */
+	chatNames: ["flowchart", "flow", "process diagram"],
+	chatUse: "with { spec } (the flowchart document) for processes, decisions, and pipelines.",
+	/** How Studio chat names one in prose: "Drawing your …". */
+	noun: "flowchart",
 	toolName: "build_flowchart" as const,
 	toolDescription:
 		"Build and persist one canonical flowchart artifact. Pass { spec } with the flowchart document: nodes as { id: label }, edges as [from, to, label?], optional groups and lanes that list what they contain. The host supplies artifact options and the user's request. If rejected, repair every structured issue and retry, up to three total attempts.",

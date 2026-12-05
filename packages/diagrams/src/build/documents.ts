@@ -8,7 +8,7 @@ import {
 	type DiagramTypeValue,
 	type FamilyBuildResult,
 } from "../family";
-import { bindBuild } from "./builds";
+import { buildFamily } from "./builds";
 import { type BuildRuntimeEnvironment } from "./runtime";
 
 import { type BuildOptions } from "./result";
@@ -28,7 +28,7 @@ export function buildCanonicalDocument(
 	import("./operation").BuildRejection<FamilyBuildResult>,
 	ArtifactStorage | BuildRuntimeEnvironment
 > {
-	return familyForType(document.type).build({ bindBuild })({
+	return buildFamily(familyForType(document.type))({
 		spec: document.spec,
 		...(options ? { options } : {}),
 	});
@@ -42,46 +42,5 @@ export function buildCanonicalDocument(
 export function canonicalDocumentFromDiagram(
 	diagram: Exclude<CanonicalDiagram, FlowchartDiagram>,
 ): CanonicalDiagramDocument {
-	switch (diagram.type) {
-		case "gantt":
-			return familyForType("gantt").toDocument(diagram);
-		case "chart":
-			return familyForType("chart").toDocument(diagram);
-		case "timeline":
-			return familyForType("timeline").toDocument(diagram);
-		case "mindmap":
-			return {
-				type: "mindmap",
-				spec: {
-					id: diagram.id,
-					title: diagram.title,
-					root: diagram.root,
-					layout: { direction: diagram.layout.direction === "RL" ? "RL" : "LR" },
-					style: diagram.style,
-				},
-			};
-		case "state-machine":
-			return familyForType("state-machine").toDocument(diagram);
-		case "er":
-			return familyForType("er").toDocument(diagram);
-		case "class":
-			return familyForType("class").toDocument(diagram);
-		case "org-chart":
-			return familyForType("org-chart").toDocument(diagram);
-		case "venn": {
-			// CLI documents omit only the dispatch tag; the owning fields and stored wire are unchanged.
-			const { type, ...spec } = diagram;
-			return { type, spec };
-		}
-		case "sankey":
-			return familyForType("sankey").toDocument(diagram);
-		case "journey":
-			return familyForType("journey").toDocument(diagram);
-		case "wireframe":
-			return familyForType("wireframe").toDocument(diagram);
-		case "quadrant":
-			return familyForType("quadrant").toDocument(diagram);
-		case "sequence":
-			return familyForType("sequence").toDocument(diagram);
-	}
+	return familyForType(diagram.type).toDocument(diagram);
 }

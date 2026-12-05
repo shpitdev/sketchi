@@ -10,6 +10,11 @@ export const docs = {
 	catalogOrder: 16,
 	fastPathOrder: 12,
 	studioOrder: 12,
+	/** The names a Studio chat user calls this family by, and when the chat agent uses its tool. */
+	chatNames: ["wireframe", "mockup", "screen layout", "UI sketch"],
+	chatUse: `with { spec: WireframeSpec } for UI wireframes and mockups: screens and the components on them. Give each screen a name, device ("desktop", "tablet" or "mobile") and children, a tree of components. ${[WIREFRAME_RULES.containers("the user"), WIREFRAME_RULES.rows, WIREFRAME_RULES.widgets, WIREFRAME_RULES.titledTable("the user"), WIREFRAME_RULES.nav, WIREFRAME_RULES.target, WIREFRAME_RULES.state, WIREFRAME_RULES.disabled("the user"), WIREFRAME_RULES.copy, WIREFRAME_RULES.screens].join(" ")} The host lays out every screen.`,
+	/** How Studio chat names one in prose: "Drawing your …". */
+	noun: "wireframe",
 	toolName: "build_wireframe" as const,
 	toolDescription:
 		'Build and persist a native low-fidelity wireframe: each screen a frame the size of its device, its header across the top, footer along the bottom and sidebars down their sides, and every component laid out and grouped. Give each screen a name, device ("desktop", "tablet" or "mobile") and children: containers (header, footer, sidebar, main, section, card, modal, row, column, grid with columns: n) hold children; widgets are heading, text, link, badge and button (text), input, textarea, select, search, checkbox, radio and toggle (label, placeholder or value), tabs, nav, breadcrumbs and list (items), and avatar, icon, image, chart, table (columns) and divider placeholders. A target (a screen id) on a button or link draws an arrow to the screen it opens. The host lays out every screen. Repair structured issues, up to three total attempts.',

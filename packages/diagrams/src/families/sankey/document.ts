@@ -1,5 +1,14 @@
 // Maintained fixture literals/factories are trusted: invalid fixture data is a startup defect, not user input.
-import { Effect, Schema, Array as Arr, Option, Result, Graph, String as Str } from "effect";
+import {
+	Effect,
+	Schema,
+	Array as Arr,
+	Option,
+	Result,
+	Graph,
+	String as Str,
+	Predicate,
+} from "effect";
 import { cleanToolString, slug } from "../../clean-text";
 
 import { DiagramStyle, SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
@@ -372,9 +381,6 @@ export function parseSankeyDiagram(
 	);
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-	typeof value === "object" && value !== null && !Arr.isArray(value);
-
 /** The first of `keys` a record sets, removed from `rest`. */
 function take(rest: Record<string, unknown>, keys: readonly string[]): unknown {
 	let found: unknown;
@@ -405,7 +411,7 @@ function numeric(value: unknown): unknown {
  * becomes a node).
  */
 export function resolveSankeyShorthand(input: unknown): unknown {
-	if (!isRecord(input)) return input;
+	if (!Predicate.isObject(input)) return input;
 	const { flows, edges, connections, ...diagram } = input;
 	const listedLinks =
 		diagram["links"] !== undefined
@@ -441,7 +447,7 @@ export function resolveSankeyShorthand(input: unknown): unknown {
 					register(id, node);
 					return { id, label: node };
 				}
-				if (!isRecord(node)) return node;
+				if (!Predicate.isObject(node)) return node;
 				const rest: Record<string, unknown> = { ...node };
 				const label = take(rest, LABEL_KEYS);
 				const id = typeof rest["id"] === "string" && rest["id"] !== "" ? rest["id"] : undefined;
@@ -464,7 +470,7 @@ export function resolveSankeyShorthand(input: unknown): unknown {
 	const endpoint = (value: unknown): unknown => {
 		// An end written as a node ({ id } or { label }) reads as that name; anything
 		// else stays as written for the decoder to report.
-		if (isRecord(value)) {
+		if (Predicate.isObject(value)) {
 			const name = Option.getOrUndefined(
 				Arr.findFirst(
 					[value["id"], value["label"], value["name"]],
@@ -491,7 +497,7 @@ export function resolveSankeyShorthand(input: unknown): unknown {
 	};
 	const links = Arr.isArray(listedLinks)
 		? Arr.map(listedLinks, (link) => {
-				if (!isRecord(link)) return link;
+				if (!Predicate.isObject(link)) return link;
 				const rest: Record<string, unknown> = { ...link };
 				const source = endpoint(take(rest, SOURCE_KEYS));
 				const target = endpoint(take(rest, TARGET_KEYS));

@@ -1,5 +1,5 @@
 import { PublishedBuildIssue } from "../../build/result";
-import { Array, Result } from "effect";
+import { Array } from "effect";
 import { defineBuild } from "../../build/operation";
 import {
 	JourneyDocument,
@@ -22,12 +22,7 @@ export const journeyBuild = defineBuild({
 	error: JourneyValidationError,
 	issueCodes: JourneyValidationIssueCodeSchema,
 	invalidStatus: "invalid_journey",
-	prepare: (input: unknown) =>
-		Result.succeed(
-			typeof input === "object" && input !== null && "spec" in input
-				? { ...input, spec: resolveJourneyShorthand(input.spec) }
-				: input,
-		),
+	shorthand: resolveJourneyShorthand,
 	normalize: normalizeJourney,
 	check: validateJourneyDiagram,
 	counts,

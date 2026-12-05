@@ -1,5 +1,5 @@
 // Maintained fixture literals/factories are trusted: invalid fixture data is a startup defect, not user input.
-import { Effect, Schema, Array as Arr, Option, Result } from "effect";
+import { Effect, Schema, Array as Arr, Option, Result, Predicate } from "effect";
 import { cleanToolString, slug } from "../../clean-text";
 
 import { DiagramStyle, SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
@@ -661,9 +661,6 @@ function cardinalityPair(value: unknown): readonly [unknown, unknown] | undefine
 	return [side(parts[0]!), side(parts[1]!)];
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-	typeof value === "object" && value !== null && !Array.isArray(value);
-
 /**
  * Resolve the shapes models write for an ER diagram before it is decoded:
  * fields on one line (`"id uuid PK"`), cardinality aliases (`"1"`, `"0..*"`,
@@ -672,10 +669,10 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
  * decoding still reports it.
  */
 export function resolveErShorthand(input: unknown): unknown {
-	if (!isRecord(input)) return input;
+	if (!Predicate.isObject(input)) return input;
 	const entities = Array.isArray(input["entities"])
 		? input["entities"].map((entity) =>
-				isRecord(entity) && Array.isArray(entity["fields"])
+				Predicate.isObject(entity) && Array.isArray(entity["fields"])
 					? {
 							...entity,
 							fields: entity["fields"].map((field) =>
@@ -687,7 +684,7 @@ export function resolveErShorthand(input: unknown): unknown {
 		: input["entities"];
 	const relationships = Array.isArray(input["relationships"])
 		? input["relationships"].map((relationship) => {
-				if (!isRecord(relationship)) return relationship;
+				if (!Predicate.isObject(relationship)) return relationship;
 				const { source, target, cardinality, ...rest } = relationship;
 				const pair = cardinalityPair(cardinality);
 				const resolved: Record<string, unknown> = {

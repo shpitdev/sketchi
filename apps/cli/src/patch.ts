@@ -3,7 +3,7 @@ import { formatContractSchemaError } from "@sketchi/diagrams/build/contract";
 import { ArtifactStorage, BuildRuntimeEnvironment } from "@sketchi/diagrams/build";
 import { applyDiagramPatch } from "@sketchi/diagrams/canvas/patch";
 import { ApplyDiagramPatchRequest } from "@sketchi/diagrams/canvas/patch-contract";
-import { Context, Effect, Layer, Schema, Result } from "effect";
+import { Context, Effect, Layer, Schema, Result, Predicate } from "effect";
 
 import { parseJsonText } from "./document";
 import { codeModeFailure, decodeInlineArtifacts, withCodeMode } from "./code-mode-artifacts";
@@ -33,7 +33,7 @@ function validationError(message: string, details: ReadonlyArray<string>): CliVa
 export const decodePatchInput = Effect.fn("sketchi.cli.patch.decodeInput")(function* (
 	input: unknown,
 ) {
-	if (typeof input !== "object" || input === null || Array.isArray(input)) {
+	if (!Predicate.isObject(input)) {
 		return yield* validationError("The diagram patch request is invalid.", [
 			"patch: Expected an object.",
 		]);

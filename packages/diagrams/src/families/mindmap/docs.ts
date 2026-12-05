@@ -9,6 +9,11 @@ export const docs = {
 	catalogOrder: 4,
 	fastPathOrder: 4,
 	studioOrder: 3,
+	/** The names a Studio chat user calls this family by, and when the chat agent uses its tool. */
+	chatNames: ["mindmap", "mind map"],
+	chatUse: `with { spec: MindmapDocument } for mindmaps and topic hierarchies: one root topic and nested children, each { label, children }. ${MINDMAP_RULES.order} The host lays out the radial tree.`,
+	/** How Studio chat names one in prose: "Drawing your …". */
+	noun: "mindmap",
 	toolName: "build_mindmap" as const,
 	toolDescription:
 		"Build and persist a native mindmap: a title and one root topic, each topic { label, children }. The host lays out the radial tree. Repair structured issues, up to three total attempts.",

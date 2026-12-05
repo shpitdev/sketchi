@@ -2,7 +2,7 @@ import {
 	decodeFlowchartEdits,
 	type FlowchartEdit,
 } from "@sketchi/diagrams/families/flowchart/edits";
-import { Context, Effect, Layer, Result, Stream } from "effect";
+import { Context, Effect, Layer, Predicate, Result, Stream } from "effect";
 import { Stdio } from "effect/Stdio";
 
 import { concatBytes } from "../bytes";
@@ -155,20 +155,14 @@ export const readEditInput = Effect.fn("sketchi.cli.input.readEdit")(function* (
 			hint: 'Pass one complete canonical document object, or {"edits":[...]} for a flowchart.',
 		}),
 	);
-	if (
-		input === null ||
-		typeof input !== "object" ||
-		Array.isArray(input) ||
-		!("edits" in input) ||
-		"type" in input
-	) {
+	if (!Predicate.isObject(input) || !("edits" in input) || "type" in input) {
 		const whole: EditInput = {
 			_tag: "Document",
 			document: yield* decodeCanonicalDiagramDocument(input),
 		};
 		return whole;
 	}
-	const decoded = decodeFlowchartEdits(input.edits);
+	const decoded = decodeFlowchartEdits(input["edits"]);
 	if (Result.isFailure(decoded)) {
 		return yield* CliValidationError.make({
 			message: "The flowchart edits are invalid.",

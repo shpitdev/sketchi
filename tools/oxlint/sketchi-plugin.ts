@@ -361,6 +361,133 @@ const noAppBarrels = defineRule({
 	},
 });
 
+/** `X` when `node` is `typeof X === "object"` (or `!==` when `negated`), else undefined. */
+function typeofObjectSubject(node: Node, negated: boolean): string | undefined {
+	if (node.type !== "BinaryExpression") return undefined;
+	if (node.operator !== (negated ? "!==" : "===")) return undefined;
+	const [check, literal] =
+		node.left.type === "UnaryExpression" ? [node.left, node.right] : [node.right, node.left];
+	if (check.type !== "UnaryExpression" || check.operator !== "typeof") return undefined;
+	if (literal.type !== "Literal" || literal.value !== "object") return undefined;
+	return expressionText(check.argument);
+}
+
+/**
+ * `X` when `node` is `Array.isArray(X)`, or `!Array.isArray(X)` when `negated` is false. `arrays`
+ * holds the names that are the array module: the global `Array` and effect's `Array` imports.
+ */
+function isArraySubject(
+	node: Node,
+	negated: boolean,
+	arrays: ReadonlySet<string>,
+): string | undefined {
+	let call = node;
+	if (!negated) {
+		if (node.type !== "UnaryExpression" || node.operator !== "!") return undefined;
+		call = node.argument;
+	}
+	if (call.type !== "CallExpression" || call.callee.type !== "MemberExpression") return undefined;
+	if (call.callee.object.type !== "Identifier" || !arrays.has(call.callee.object.name))
+		return undefined;
+	if (staticMemberName(call.callee) !== "isArray") return undefined;
+	const argument = call.arguments[0];
+	return argument ? expressionText(argument) : undefined;
+}
+
+/**
+ * `X` when `node` excludes null: `X !== null`, `X != null` or a truthy `X`/`Boolean(X)`; when
+ * `negated`, the inclusion `X === null`, `X == null`, `!X` or `!Boolean(X)`.
+ */
+function nullCheckSubject(node: Node, negated: boolean): string | undefined {
+	if (node.type === "BinaryExpression") {
+		const operators = negated ? ["===", "=="] : ["!==", "!="];
+		if (!operators.includes(node.operator)) return undefined;
+		const isNull = (side: Node) => side.type === "Literal" && side.value === null;
+		if (isNull(node.right)) return expressionText(node.left);
+		if (isNull(node.left)) return expressionText(node.right);
+		return undefined;
+	}
+	let truthy: Node = node;
+	if (negated) {
+		if (node.type !== "UnaryExpression" || node.operator !== "!") return undefined;
+		truthy = node.argument;
+	}
+	if (
+		truthy.type === "CallExpression" &&
+		truthy.callee.type === "Identifier" &&
+		truthy.callee.name === "Boolean" &&
+		truthy.arguments[0]
+	)
+		return expressionText(truthy.arguments[0]);
+	return expressionText(truthy);
+}
+
+function expressionText(node: Node): string | undefined {
+	if (node.type === "Identifier") return node.name;
+	if (node.type === "MemberExpression") {
+		const object = expressionText(node.object);
+		const name = staticMemberName(node);
+		return object !== undefined && name !== undefined ? `${object}.${name}` : undefined;
+	}
+	return undefined;
+}
+
+function logicalOperands(node: Node, operator: "&&" | "||"): Node[] {
+	return node.type === "LogicalExpression" && node.operator === operator
+		? [...logicalOperands(node.left, operator), ...logicalOperands(node.right, operator)]
+		: [node];
+}
+
+/**
+ * `typeof x === "object" && x !== null && !Array.isArray(x)` is `Predicate.isObject(x)`
+ * from effect. Hand-rolled copies of it drift into a dozen `isRecord` helpers. A check that
+ * keeps null, or calls some other `isArray`, is not this predicate and is left alone.
+ */
+const preferPredicateIsObject = defineRule({
+	meta: {
+		type: "suggestion",
+		docs: { description: "Use Predicate.isObject instead of a hand-rolled plain-object check." },
+		messages: {
+			isObject:
+				"Use Predicate.isObject({{subject}}) from effect instead of checking typeof, null and Array.isArray by hand.",
+		},
+		schema: [],
+	},
+	create(context: Context) {
+		const arrays = new Set(["Array"]);
+		return {
+			ImportDeclaration(node) {
+				if (node.source.value !== "effect") return;
+				for (const specifier of node.specifiers)
+					if (
+						specifier.type === "ImportSpecifier" &&
+						moduleExportName(specifier.imported) === "Array"
+					)
+						arrays.add(specifier.local.name);
+			},
+			LogicalExpression(node) {
+				if (node.parent.type === "LogicalExpression" && node.parent.operator === node.operator)
+					return;
+				if (node.operator !== "&&" && node.operator !== "||") return;
+				const negated = node.operator === "||";
+				const operands = logicalOperands(node, node.operator);
+				const subjects = (read: (operand: Node) => string | undefined) =>
+					new Set(operands.flatMap((operand) => read(operand) ?? []));
+				const objects = subjects((operand) => typeofObjectSubject(operand, negated));
+				const nonNull = subjects((operand) => nullCheckSubject(operand, negated));
+				const subject = operands
+					.map((operand) => isArraySubject(operand, negated, arrays))
+					.find(
+						(candidate) =>
+							candidate !== undefined && objects.has(candidate) && nonNull.has(candidate),
+					);
+				if (subject !== undefined)
+					context.report({ node, messageId: "isObject", data: { subject } });
+			},
+		};
+	},
+});
+
 export default definePlugin({
 	meta: { name: "sketchi" },
 	rules: {
@@ -368,5 +495,6 @@ export default definePlugin({
 		"no-app-barrels": noAppBarrels,
 		"no-react-effects": noReactEffects,
 		"no-restricted-import-types": noRestrictedImportTypes,
+		"prefer-predicate-is-object": preferPredicateIsObject,
 	},
 });

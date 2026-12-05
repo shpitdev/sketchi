@@ -152,8 +152,25 @@ function jsonSchemaType(
 		return `${prefix}_${schema.$ref.slice("#/$defs/".length)}`;
 	}
 	if ("const" in schema) return JSON.stringify(schema.const);
-	if (Array.isArray(schema.enum))
-		return schema.enum.map((entry) => JSON.stringify(entry)).join(" | ");
+	if (Array.isArray(schema.enum)) {
+		const values: unknown[] = schema.enum;
+		// A union of a shared enum and more literals, such as a family's rejection codes, flattens
+		// to one enum; name the shared part rather than spelling it out again.
+		const [sharedEnum, sharedEnumName] =
+			[...shared].flatMap(([key, name]) => {
+				const members = record(JSON.parse(key)).enum;
+				return Array.isArray(members) &&
+					members.length < values.length &&
+					members.every((member) => values.includes(member))
+					? [[members, name] as const]
+					: [];
+			})[0] ?? [];
+		const rest = values.filter((entry) => !sharedEnum?.includes(entry));
+		return [
+			...(sharedEnumName ? [sharedEnumName] : []),
+			...rest.map((entry) => JSON.stringify(entry)),
+		].join(" | ");
+	}
 	for (const keyword of ["anyOf", "oneOf"]) {
 		const members = schema[keyword];
 		if (Array.isArray(members)) {

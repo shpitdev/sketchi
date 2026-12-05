@@ -2,6 +2,7 @@ import { CanvasSpec } from "@sketchi/drawing";
 import { formatContractSchemaError, type BuildIssue } from "@sketchi/diagrams/build/contract";
 
 import { ArtifactStorage, BuildRuntimeEnvironment } from "@sketchi/diagrams/build";
+import { isFamilyInvalidStatus } from "@sketchi/diagrams/family";
 import { ExcalidrawFile } from "@sketchi/drawing/excalidraw";
 import { Effect, Schema, Result } from "effect";
 
@@ -47,30 +48,17 @@ export function codeModeFailure(
 	const details = result.issues.map(
 		(issue) => `${issue.code}${issue.ref?.path ? ` (${issue.ref.path})` : ""}: ${issue.message}`,
 	);
-	const validationStatuses =
+	const validation =
 		operation === "patch"
-			? ["invalid_input", "target_not_found", "unsupported_operation", "connectivity_changed"]
-			: [
+			? [
 					"invalid_input",
-					"invalid_flowchart",
-					"invalid_mindmap",
-					"invalid_sequence",
-					"invalid_timeline",
-					"invalid_chart",
-					"invalid_state_machine",
-					"invalid_gantt",
-					"invalid_er_diagram",
-					"invalid_class_diagram",
-					"invalid_org_chart",
-					"invalid_venn_diagram",
-					"invalid_journey",
-					"invalid_sankey",
-					"invalid_wireframe",
-					"invalid_quadrant_chart",
-					"quality_failed",
-				];
-	if (validationStatuses.includes(result.status))
-		return CliValidationError.make({ message, hint, details });
+					"target_not_found",
+					"unsupported_operation",
+					"connectivity_changed",
+				].includes(result.status)
+			: ["invalid_input", "quality_failed"].includes(result.status) ||
+				isFamilyInvalidStatus(result.status);
+	if (validation) return CliValidationError.make({ message, hint, details });
 	if (result.status === "storage_failed")
 		return CliStorageError.make({
 			code: "storage_commit_failed",

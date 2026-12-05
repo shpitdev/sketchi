@@ -10,6 +10,11 @@ export const docs = {
 	catalogOrder: 8,
 	fastPathOrder: 3,
 	studioOrder: 4,
+	/** The names a Studio chat user calls this family by, and when the chat agent uses its tool. */
+	chatNames: ["state machine", "state diagram"],
+	chatUse: `with { spec: StateMachineSpec } for states and the events that move between them: lifecycles, modes, protocols with states. Give initial, states with id and label, and transitions with source, target and optional event, guard and action. ${[STATE_MACHINE_RULES.initial, STATE_MACHINE_RULES.label, STATE_MACHINE_RULES.kinds("the user"), STATE_MACHINE_RULES.composite, STATE_MACHINE_RULES.transitions, STATE_MACHINE_RULES.reachable, STATE_MACHINE_RULES.endsLifecycle].join(" ")} Set layout { direction: "LR" | "TB" } only when the user states one. ${STATE_MACHINE_RULES.layout}`,
+	/** How Studio chat names one in prose: "Drawing your …". */
+	noun: "state machine",
 	toolName: "build_state_machine" as const,
 	toolDescription:
 		'Build and persist a native state machine: states, the initial state, and transitions labeled by event, guard and action. kind "final" ends the machine, kind "choice" branches on guards, and a state named as parent groups its substates into a composite with its own initial. Transitions may enter or leave a composite or return to their own state. The host lays out the machine. Repair structured issues, up to three total attempts.',

@@ -1,9 +1,9 @@
 import { Order as Ord, Array as Arr, Effect, Schema, Context } from "effect";
 import { Tool, Toolkit, Prompt } from "effect/ai";
-import { families, type FamilyOperation, type DiagramFamily } from "@sketchi/diagrams/family";
+import { families, type DiagramFamily } from "@sketchi/diagrams/family";
 import { type OfferedLogo } from "@sketchi/diagrams/generate/logo-placement";
 import "@tanstack/react-start/server-only";
-import { buildResponse, bindBuild } from "@sketchi/diagrams/build";
+import { buildResponse, buildFamily } from "@sketchi/diagrams/build";
 import { toCodeModeJsonSchema } from "@sketchi/diagrams/build/contract";
 import {
 	makeStudioFlowchartToolExecutor,
@@ -54,22 +54,21 @@ export function makeStudioFamilyTool(
 	return Effect.gen(function* () {
 		if (family.type === "flowchart") {
 			const executor = yield* makeStudioFlowchartToolExecutor(
-				(input) => buildResponse(family.build({ bindBuild })(input)),
+				(input) => buildResponse(buildFamily(family)(input)),
 				options,
 			);
 			return yield* buildTool(family, executor);
 		}
 		if (family.type === "sequence") {
 			const executor = yield* makeStudioSequenceToolExecutor(
-				(input) => buildResponse(family.build({ bindBuild })(input)),
+				(input) => buildResponse(buildFamily(family)(input)),
 				options,
 			);
 			return yield* buildTool(family, executor);
 		}
-		const operation: FamilyOperation<PlainFamilyResult> = family;
 		const executor = yield* makeStudioFamilyExecutor(
 			family,
-			(input) => buildResponse(operation.build({ bindBuild })(input)),
+			(input) => buildResponse(buildFamily(family)(input)),
 			options,
 		);
 		return yield* buildTool(family, executor);

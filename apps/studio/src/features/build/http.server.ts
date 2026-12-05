@@ -13,7 +13,7 @@ import { HttpApiBuilder } from "effect/http-api";
 import {
 	ArtifactStorage,
 	type StoredArtifactFormat,
-	bindBuild,
+	buildFamily,
 	editFlowchart,
 	type BuildRuntimeEnvironment,
 	buildResponse,
@@ -24,19 +24,14 @@ import { applyDiagramPatch } from "@sketchi/diagrams/canvas/patch";
 import { type EditFlowchartResult } from "@sketchi/diagrams/build/contract";
 import { type CreateCanvasResult } from "@sketchi/diagrams/canvas/create-contract";
 import { type ApplyDiagramPatchResult } from "@sketchi/diagrams/canvas/patch-contract";
-import {
-	families,
-	type DiagramFamily,
-	type FamilyBuildResult,
-	type FamilyOperation,
-} from "@sketchi/diagrams/family";
+import { families, type DiagramFamily, type FamilyBuildResult } from "@sketchi/diagrams/family";
 import {
 	MAX_GENERATE_REQUEST_BYTES,
 	type GenerateResult,
 } from "@sketchi/diagrams/generate/contract";
 import {
 	DiagramsHttpApi,
-	FAILURE_HTTP_STATUS,
+	failureHttpStatus,
 	httpFailure,
 	MAX_BUILD_REQUEST_BYTES,
 	MAX_CANVAS_REQUEST_BYTES,
@@ -102,7 +97,7 @@ const answer = Effect.fn("playground.http.answer")(function* <
 >(operation: CodeModeUsageOperation, requestBody: unknown, result: A | B, httpStatus?: number) {
 	const usage = yield* StudioCodeModeUsage;
 	const current = yield* CurrentCodeModeUsage;
-	const status = result.ok ? 200 : (httpStatus ?? FAILURE_HTTP_STATUS[result.status]);
+	const status = result.ok ? 200 : (httpStatus ?? failureHttpStatus(result.status));
 	const finishedAt = yield* Clock.currentTimeMillis;
 	yield* usage.capture({
 		context: current,
@@ -159,7 +154,6 @@ const runOperation = Effect.fn("playground.http.operation")(function* <
 });
 
 const familyGroup = (family: DiagramFamily) => {
-	const operation: FamilyOperation<FamilyBuildResult> = family;
 	return HttpApiBuilder.group(DiagramsHttpApi, family.type, (handlers) =>
 		handlers.handleRaw("build", ({ request }) =>
 			runOperation<Accepted<FamilyBuildResult>, Refused<FamilyBuildResult>, BuildServices>(
@@ -168,7 +162,7 @@ const familyGroup = (family: DiagramFamily) => {
 					operation: family.operation,
 					label: family.label,
 					maxBytes: MAX_BUILD_REQUEST_BYTES,
-					run: (input) => buildResponse(operation.build({ bindBuild })(input)),
+					run: (input) => buildResponse(buildFamily(family)(input)),
 				},
 			),
 		),
@@ -189,30 +183,28 @@ const EditLive = HttpApiBuilder.group(DiagramsHttpApi, "edit", (handlers) =>
 	),
 );
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return Predicate.isObject(value) && !Arr.isArray(value);
-}
-
 function isExcalidrawSceneData(value: unknown): value is ExcalidrawScene {
 	return (
-		isRecord(value) &&
-		isRecord(value.appState) &&
+		Predicate.isObject(value) &&
+		Predicate.isObject(value.appState) &&
 		Arr.isArray(value.elements) &&
 		Arr.every(
 			value.elements,
 			(element) =>
-				isRecord(element) && typeof element.id === "string" && typeof element.type === "string",
+				Predicate.isObject(element) &&
+				typeof element.id === "string" &&
+				typeof element.type === "string",
 		)
 	);
 }
 
 function isExcalidrawFileData(value: unknown): boolean {
 	return (
-		isRecord(value) &&
+		Predicate.isObject(value) &&
 		value.type === "excalidraw" &&
 		value.version === 2 &&
 		typeof value.source === "string" &&
-		isRecord(value.files)
+		Predicate.isObject(value.files)
 	);
 }
 
@@ -331,7 +323,7 @@ const CanvasLive = HttpApiBuilder.group(DiagramsHttpApi, "canvas", (handlers) =>
 				maxBytes: MAX_CANVAS_REQUEST_BYTES,
 				// The route's artifact is the source when the body names none.
 				input: (body) =>
-					isRecord(body)
+					Predicate.isObject(body)
 						? { ...body, source: body.source ?? { artifactId: params.artifactId } }
 						: { source: { artifactId: params.artifactId }, operations: [] },
 				run: (input) => buildResponse(applyDiagramPatch(input)),

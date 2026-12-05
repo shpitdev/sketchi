@@ -8,16 +8,16 @@ import {
 	FiberSet,
 	Ref,
 	Schema,
+	Predicate,
 } from "effect";
 import {
 	families,
 	FAMILY_BUILD_OPERATIONS,
 	type FamilyBuildResult,
-	type FamilyOperation,
 } from "@sketchi/diagrams/family";
 import "@tanstack/react-start/server-only";
 import {
-	bindBuild,
+	buildFamily,
 	editFlowchart,
 	BuildRuntimeEnvironment,
 	searchIcons,
@@ -134,7 +134,7 @@ function buildReceipt(operation: BuildOperation, index: number, result: BuildRes
 // Match the entire returned value, not just its ID: scripts may edit or extend a build.
 // Comparing against the reference-only receipt also preserves explicitly requested inline exports.
 function compactBuildResult(value: unknown, builds: readonly ExecuteBuild[]): unknown {
-	if (!isRecord(value) || builds.length === 0) return value;
+	if (!Predicate.isObject(value) || builds.length === 0) return value;
 	const returned = structuredClone(value);
 	for (const build of builds) {
 		const { index: _index, operation: _operation, ...receipt } = build;
@@ -228,9 +228,6 @@ function trackSandboxBuilds(code: string, operationNames: string): string {
       }
     }`;
 }
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return Boolean(value) && typeof value === "object" && !Arr.isArray(value);
-}
 function stringValue(value: unknown): string | undefined {
 	return typeof value === "string" ? value : undefined;
 }
@@ -242,7 +239,7 @@ function artifactFormatsFrom(value: unknown): ArtifactDeliveryFormat[] {
 		return [];
 	}
 	return Arr.flatMap(value, (formatRef) => {
-		if (!isRecord(formatRef)) return [];
+		if (!Predicate.isObject(formatRef)) return [];
 		const format = stringValue(formatRef.format);
 		if (!format) {
 			return [];
@@ -263,10 +260,10 @@ function artifactFormatsFrom(value: unknown): ArtifactDeliveryFormat[] {
 	});
 }
 function acceptedArtifactResultFrom(value: unknown): Record<string, unknown> | undefined {
-	if (!isRecord(value)) {
+	if (!Predicate.isObject(value)) {
 		return undefined;
 	}
-	if (value.ok === true && isRecord(value.artifact)) {
+	if (value.ok === true && Predicate.isObject(value.artifact)) {
 		return value;
 	}
 	if (value.ok === true && stringValue(value.artifactId) && Arr.isArray(value.formats)) {
@@ -299,15 +296,16 @@ function fallbackArtifactUrl(
 	return url.toString();
 }
 function returnedPngFailureText(value: unknown): string | undefined {
-	if (!isRecord(value)) return undefined;
+	if (!Predicate.isObject(value)) return undefined;
 	if (value.ok === false && value.status === "export_failed" && Arr.isArray(value.issues)) {
 		const failure = Opt.getOrUndefined(
 			Arr.findFirst(
 				value.issues,
-				(issue) => isRecord(issue) && issue.code === "render_failed" && issue.stage === "export",
+				(issue) =>
+					Predicate.isObject(issue) && issue.code === "render_failed" && issue.stage === "export",
 			),
 		);
-		if (isRecord(failure))
+		if (Predicate.isObject(failure))
 			return `PNG unavailable: ${stringValue(failure.message) ?? "Rendering failed."} ${stringValue(failure.hint) ?? "Retry the request."}`;
 	}
 	return (
@@ -345,7 +343,7 @@ function artifactDeliveryFrom(
 	} = {},
 ): ArtifactDelivery | undefined {
 	const accepted = acceptedArtifactResultFrom(value);
-	const artifact = isRecord(accepted?.artifact) ? accepted.artifact : accepted;
+	const artifact = Predicate.isObject(accepted?.artifact) ? accepted.artifact : accepted;
 	const artifactId = stringValue(artifact?.artifactId);
 	if (!artifact || !artifactId) {
 		return undefined;
@@ -431,7 +429,10 @@ export const executeSketchiCodeMode = Effect.fn("studio.mcp.execute")(function* 
 				selected?.issues ?? acceptedArtifactResultFrom(execution.result)?.issues;
 			const pngNote = delivery
 				? Arr.isArray(selectedIssues) &&
-					Arr.some(selectedIssues, (issue) => isRecord(issue) && issue.code === "png_unavailable")
+					Arr.some(
+						selectedIssues,
+						(issue) => Predicate.isObject(issue) && issue.code === "png_unavailable",
+					)
 					? `PNG unavailable. ${DEFAULT_PNG_UNAVAILABLE_HINT}`
 					: undefined
 				: returnedPngFailureText(execution.result);
@@ -490,8 +491,8 @@ export const executeSketchiCodeMode = Effect.fn("studio.mcp.execute")(function* 
  * rendering PNG. Explicit format lists still win, including an empty list.
  */
 function withModelDelivery(request: unknown): unknown {
-	if (!isRecord(request)) return request;
-	if (request.options !== undefined && !isRecord(request.options)) return request;
+	if (!Predicate.isObject(request)) return request;
+	if (request.options !== undefined && !Predicate.isObject(request.options)) return request;
 	return {
 		...request,
 		options: {
@@ -518,9 +519,9 @@ const makeSketchiFunctions = Effect.fnUntraced(function* (
 		A extends BuildResult | ApplyDiagramPatchResult,
 	>(request: unknown, workflow: Effect.Effect<A, never, BuildServices>) {
 		const defaulted =
-			isRecord(request) &&
+			Predicate.isObject(request) &&
 			(request.options === undefined ||
-				(isRecord(request.options) && request.options.artifactFormats === undefined));
+				(Predicate.isObject(request.options) && request.options.artifactFormats === undefined));
 		// The existing diagrams capability accepts a synchronous report callback.
 		// This single per-build value cannot escape its invocation or mutate a receipt.
 		let unavailable: string | undefined;
@@ -599,16 +600,14 @@ const makeSketchiFunctions = Effect.fnUntraced(function* (
 		...Rec.fromEntries(
 			Arr.map(families, (family) => [
 				family.operation,
-				(input: unknown) => {
-					const operation: FamilyOperation<FamilyBuildResult> = family;
-					return run(
+				(input: unknown) =>
+					run(
 						build(
 							family.operation,
 							input,
-							buildResponse(operation.build({ bindBuild })(withModelDelivery(input))),
+							buildResponse(buildFamily(family)(withModelDelivery(input))),
 						),
-					);
-				},
+					),
 			]),
 		),
 		editFlowchart: (input) => {

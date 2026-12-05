@@ -1,3 +1,4 @@
+import { Predicate } from "effect";
 import { type IconRecipe } from "@sketchi/drawing";
 
 /** Every catalog mark's hand-drawn recipe, keyed by slug, published beside the manifest. */
@@ -24,7 +25,7 @@ export function catalogDrawings(
 
 /** The published drawings file, keeping only entries shaped like a recipe. */
 export function decodeDrawings(payload: unknown): IconDrawings {
-	if (typeof payload !== "object" || payload === null || Array.isArray(payload)) {
+	if (!Predicate.isObject(payload)) {
 		throw new Error("Drawings file is not an object.");
 	}
 	const drawings: Record<string, IconRecipe> = {};

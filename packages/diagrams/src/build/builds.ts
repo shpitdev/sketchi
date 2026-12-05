@@ -1,32 +1,31 @@
 import { type ArtifactBuildCapabilities, type BuildDelivery } from "./result";
-import { familyForType } from "../family";
+import { familyForType, type DiagramFamily } from "../family";
 
 import { Effect } from "effect";
 
 import { type ArtifactStorage } from "./artifacts";
-import { observeCodeModeBoundary, type ObservableCodeModeResult } from "./boundary";
+import { observeCodeModeBoundary } from "./boundary";
 import { artifactBuildCapabilities } from "./export";
 import { BuildIconSource, catalogForRequest } from "./icons";
+import { type BuildRejection } from "./operation";
 import { BuildRuntimeEnvironment } from "./runtime";
 
 /** The host supplies one catalog and artifact boundary to both builds and edits. */
-interface HostedBuild<A, E, R> {
-	readonly decode: (input: unknown) => Effect.Effect<A, E>;
-	readonly build: (
-		request: A,
+interface HostedBuild<A, E> {
+	readonly run: (
+		input: unknown,
 		capabilities: ArtifactBuildCapabilities<BuildRuntimeEnvironment | ArtifactStorage>,
 		delivery?: Pick<BuildDelivery, "provenance">,
-	) => Effect.Effect<R, E, BuildRuntimeEnvironment | ArtifactStorage | BuildIconSource>;
+	) => Effect.Effect<A, E, BuildRuntimeEnvironment | ArtifactStorage | BuildIconSource>;
 }
-export function runFamilyBuild<A, E, R>(
-	build: HostedBuild<A, E, R>,
+export function runFamilyBuild<A, E>(
+	build: HostedBuild<A, E>,
 	input: unknown,
 	delivery?: Pick<BuildDelivery, "provenance">,
 ) {
 	return Effect.gen(function* () {
-		const request = yield* build.decode(input);
 		const environment = yield* BuildRuntimeEnvironment;
-		return yield* build.build(request, yield* artifactBuildCapabilities, delivery).pipe(
+		return yield* build.run(input, yield* artifactBuildCapabilities, delivery).pipe(
 			Effect.provideService(BuildIconSource, {
 				catalog: (document) =>
 					catalogForRequest(environment.icons, environment.communityIcons, document),
@@ -36,45 +35,15 @@ export function runFamilyBuild<A, E, R>(
 	});
 }
 
-/** Bind the shared operation once, retaining typed errors to the host. */
-export function bindBuild<
-	A,
-	E extends { readonly status: string },
-	R extends ObservableCodeModeResult,
->(operation: string, build: HostedBuild<A, E, R>) {
+/** A family's build bound at the host, observed at the Code Mode boundary with typed errors kept. */
+export function buildFamily<F extends DiagramFamily>(family: F) {
+	type Result = F["contracts"]["output"]["Type"];
 	return (input: unknown) =>
-		observeCodeModeBoundary(operation, input, runFamilyBuild(build, input));
+		observeCodeModeBoundary(
+			family.operation,
+			input,
+			runFamilyBuild<Result, BuildRejection<Result>>(family.build, input),
+		);
 }
 
-export const buildFlowchart = familyForType("flowchart").build({ bindBuild });
-export const buildMindmap = familyForType("mindmap").build({ bindBuild });
-export const buildSequenceDiagram = familyForType("sequence").build({ bindBuild });
-export const buildVennDiagram = familyForType("venn").build({ bindBuild });
-
-export const buildStateMachine = familyForType("state-machine").build({ bindBuild });
-
-export const buildErDiagram = familyForType("er").build({ bindBuild });
-
-export const buildClassDiagram = familyForType("class").build({ bindBuild });
-
-/** An org chart: people, the managers they report to, and dotted-line reports. */
-export const buildOrgChart = familyForType("org-chart").build({ bindBuild });
-
-export const buildJourneyMap = familyForType("journey").build({ bindBuild });
-
-/** A Sankey diagram: nodes and the weighted flows between them. */
-export const buildSankey = familyForType("sankey").build({ bindBuild });
-
-/** A wireframe: low-fidelity screens, each a tree of components the host lays out. */
-export const buildWireframe = familyForType("wireframe").build({ bindBuild });
-
-/** A quadrant chart: two axes, four named quadrants and points placed by their scores. */
-export const buildQuadrantChart = familyForType("quadrant").build({ bindBuild });
-
-export const buildTimeline = familyForType("timeline").build({ bindBuild });
-
-/** A bar, line or pie chart from categories and named series of numbers. */
-export const buildChart = familyForType("chart").build({ bindBuild });
-
-/** A Gantt chart from dated tasks, milestones, phases and finish-to-start dependencies. */
-export const buildGantt = familyForType("gantt").build({ bindBuild });
+export const buildFlowchart = buildFamily(familyForType("flowchart"));

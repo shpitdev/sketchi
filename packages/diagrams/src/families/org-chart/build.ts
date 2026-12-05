@@ -7,7 +7,7 @@ import {
 	OrgChartValidationError,
 	OrgChartValidationIssueCodeSchema,
 	normalizeOrgChart,
-	prepareOrgChart,
+	resolveOrgChartShorthand,
 	validateOrgChartDiagram,
 	counts,
 } from "./document";
@@ -22,7 +22,7 @@ export const orgChartBuild = defineBuild({
 	error: OrgChartValidationError,
 	issueCodes: OrgChartValidationIssueCodeSchema,
 	invalidStatus: "invalid_org_chart",
-	prepare: prepareOrgChart,
+	shorthand: resolveOrgChartShorthand,
 	normalize: normalizeOrgChart,
 	check: validateOrgChartDiagram,
 	counts,

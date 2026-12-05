@@ -10,6 +10,11 @@ export const docs = {
 	catalogOrder: 9,
 	fastPathOrder: 6,
 	studioOrder: 6,
+	/** The names a Studio chat user calls this family by, and when the chat agent uses its tool. */
+	chatNames: ["ER diagram", "ERD", "entity-relationship diagram", "database schema"],
+	chatUse: `with { spec: ErSpec } for database schemas and entity relationships: entities (tables) with fields and keys, and the relationships between them. ${[ER_RULES.fields, ER_RULES.ids, ER_RULES.direction("the user"), ER_RULES.cardinalities, ER_RULES.cardinalityFromKeys("the user"), ER_RULES.example, ER_RULES.copy("the user")].join(" ")} The host lays out tables and crow's-foot lines.`,
+	/** How Studio chat names one in prose: "Drawing your …". */
+	noun: "ER diagram",
 	toolName: "build_er_diagram" as const,
 	toolDescription:
 		'Build and persist a native ER diagram: entities drawn as tables of fields with PK, FK and UK markers, and relationships with a cardinality at each end ("one", "zero-or-one", "many", "one-or-many" or "zero-or-many") drawn as crow\'s-foot lines between the rows they join. Fields may be strings "name type markers"; relationship ends are "entity.field" or an entity id. The host lays out the tables. Repair structured issues, up to three total attempts.',

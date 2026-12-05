@@ -14,6 +14,7 @@ import {
 	Result,
 	Scope,
 	Tracer,
+	Predicate,
 } from "effect";
 
 import { type JsonValue, toJsonValue } from "./json";
@@ -240,7 +241,7 @@ function isoFromNanos(nanos: bigint): string {
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
-	if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+	if (!Predicate.isObject(value)) return false;
 	const prototype: unknown = Object.getPrototypeOf(value);
 	return prototype === Object.prototype || prototype === null;
 }

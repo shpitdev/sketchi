@@ -1,3 +1,4 @@
+import { Predicate } from "effect";
 /**
  * The raster allocation ceiling. A drawing that would exceed it at full scale
  * renders at a smaller scale, down to PNG_EXPORT_MIN_SCALE.
@@ -39,7 +40,7 @@ type ElementGeometry = {
 };
 
 function isGeometry(value: unknown): value is ElementGeometry {
-	if (!isUnknownRecord(value)) return false;
+	if (!Predicate.isObject(value)) return false;
 	const candidate = value;
 	return (
 		typeof candidate["x"] === "number" &&
@@ -84,10 +85,6 @@ function unrotatedExtent(
 		right: Math.max(...xs),
 		bottom: Math.max(...ys),
 	};
-}
-
-function isUnknownRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function diagnostic(
@@ -193,7 +190,7 @@ export function renderFilesDiagnostic(
 ): RenderLimitDiagnostic | undefined {
 	const fileIds = new Set(
 		elements.flatMap((element) =>
-			isUnknownRecord(element) &&
+			Predicate.isObject(element) &&
 			element["type"] === "image" &&
 			element["isDeleted"] !== true &&
 			typeof element["fileId"] === "string"
@@ -204,7 +201,7 @@ export function renderFilesDiagnostic(
 	let bytes = 0;
 	for (const fileId of fileIds) {
 		const file = Object.hasOwn(files, fileId) ? files[fileId] : undefined;
-		const dataURL = isUnknownRecord(file) ? file["dataURL"] : undefined;
+		const dataURL = Predicate.isObject(file) ? file["dataURL"] : undefined;
 		if (typeof dataURL === "string") bytes += dataURL.length;
 	}
 	return bytes > MAX_RENDER_FILE_BYTES

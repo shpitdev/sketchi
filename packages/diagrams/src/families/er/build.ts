@@ -1,4 +1,4 @@
-import { Array, Result } from "effect";
+import { Array } from "effect";
 import { defineBuild } from "../../build/operation";
 import { PublishedBuildIssue } from "../../build/result";
 import {
@@ -23,12 +23,7 @@ export const erBuild = defineBuild({
 	issueCodes: ErValidationIssueCodeSchema,
 	publishedIssues: PublishedBuildIssue,
 	invalidStatus: "invalid_er_diagram",
-	prepare: (input: unknown) =>
-		Result.succeed(
-			typeof input === "object" && input !== null && "spec" in input
-				? { ...input, spec: resolveErShorthand(input.spec) }
-				: input,
-		),
+	shorthand: resolveErShorthand,
 	normalize: normalizeEr,
 	check: validateErDiagram,
 	counts,

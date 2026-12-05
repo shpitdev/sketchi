@@ -1,12 +1,9 @@
+import { Predicate } from "effect";
 const SELECTOR_SAFE_ID = /^[\w-]+$/u;
 
 interface RenderElement {
 	readonly id: string;
 	readonly type: string;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /**
@@ -33,7 +30,7 @@ export function withSelectorSafeImageIds<Element extends RenderElement>(
 	const rename = (value: unknown) =>
 		typeof value === "string" ? (renamed.get(value) ?? value) : value;
 	const renameBinding = (value: unknown) =>
-		isRecord(value) ? { ...value, elementId: rename(value["elementId"]) } : value;
+		Predicate.isObject(value) ? { ...value, elementId: rename(value["elementId"]) } : value;
 	return elements.map((element) => {
 		const record = { ...element } as Record<string, unknown>;
 		record["id"] = rename(element.id);
@@ -47,7 +44,7 @@ export function withSelectorSafeImageIds<Element extends RenderElement>(
 		}
 		if (Array.isArray(record["boundElements"])) {
 			record["boundElements"] = record["boundElements"].map((bound: unknown) =>
-				isRecord(bound) ? { ...bound, id: rename(bound["id"]) } : bound,
+				Predicate.isObject(bound) ? { ...bound, id: rename(bound["id"]) } : bound,
 			);
 		}
 		return record as Element;

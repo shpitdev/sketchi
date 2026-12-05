@@ -120,6 +120,7 @@
 			}
 		],
 		"sketchi/no-react-effects": "error",
+		"sketchi/prefer-predicate-is-object": "error",
 		"typescript/no-explicit-any": "error",
 		"typescript/no-floating-promises": [
 			"error",

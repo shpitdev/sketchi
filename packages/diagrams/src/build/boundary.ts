@@ -5,7 +5,7 @@ import {
 	withTelemetryCorrelation,
 	type TelemetryCorrelationInput,
 } from "@sketchi/observability";
-import { Clock, Effect, Metric, Result } from "effect";
+import { Clock, Effect, Metric, Result, Predicate } from "effect";
 
 import { type ArtifactStorage } from "./artifacts";
 import { type BuildRuntimeEnvironment } from "./runtime";
@@ -30,9 +30,7 @@ const codeModeDuration = Metric.histogram("sketchi_codemode_duration_ms", {
 });
 
 export function unknownRecord(value: unknown): Record<string, unknown> | undefined {
-	return value !== null && typeof value === "object" && !Array.isArray(value)
-		? Object.fromEntries(Object.entries(value))
-		: undefined;
+	return Predicate.isObject(value) ? Object.fromEntries(Object.entries(value)) : undefined;
 }
 
 export interface ObservableCodeModeResult {

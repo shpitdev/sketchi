@@ -4,14 +4,10 @@ import {
 } from "@sketchi/diagrams/families/flowchart/document";
 import { families, familyForType } from "@sketchi/diagrams/family";
 
-import { Option, Result, Schema } from "effect";
+import { Option, Result, Schema, Predicate } from "effect";
 
 import { type DiagramScenario } from "./diagram-scenarios";
 import { type ScenarioCheck } from "./evaluate";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return value !== null && typeof value === "object" && !Array.isArray(value);
-}
 
 // Pre-ID failures have no build markers. Only a matching receipt establishes provenance.
 function matchesRejectedReceipt(
@@ -39,17 +35,17 @@ export function buildResultFromMcp(
 	diagramType?: DiagramScenario["diagramType"],
 ): Record<string, unknown> {
 	if (value.ok === false || value.isError === true) return value;
-	if (isRecord(value.structuredContent))
+	if (Predicate.isObject(value.structuredContent))
 		return buildResultFromMcp(value.structuredContent, diagramType);
-	if (isRecord(value.normalizedSpec) || typeof value.buildId === "string") return value;
-	const returned = isRecord(value.result)
+	if (Predicate.isObject(value.normalizedSpec) || typeof value.buildId === "string") return value;
+	const returned = Predicate.isObject(value.result)
 		? buildResultFromMcp(value.result, diagramType)
 		: undefined;
 	const operation = familyForType(diagramType ?? "flowchart").operation;
 	const receipts = Array.isArray(value.builds)
 		? value.builds.filter(
 				(build): build is Record<string, unknown> =>
-					isRecord(build) && (diagramType === undefined || build.operation === operation),
+					Predicate.isObject(build) && (diagramType === undefined || build.operation === operation),
 			)
 		: [];
 	// Scripts may return a lossy summary. The same build's receipt retains its
@@ -61,7 +57,7 @@ export function buildResultFromMcp(
 	if (matchingReceipt) return matchingReceipt;
 	if (
 		returned &&
-		(isRecord(returned.normalizedSpec) ||
+		(Predicate.isObject(returned.normalizedSpec) ||
 			typeof returned.buildId === "string" ||
 			(typeof returned.operation === "string" &&
 				(returned.operation === "createCanvas" ||
@@ -73,7 +69,7 @@ export function buildResultFromMcp(
 		: undefined;
 	if (explicitRejection) return explicitRejection;
 	const receipt = receipts.at(-1);
-	return isRecord(receipt) ? receipt : (returned ?? value);
+	return Predicate.isObject(receipt) ? receipt : (returned ?? value);
 }
 
 /**
@@ -85,9 +81,9 @@ function filledGroupLogos(build: Record<string, unknown>): ReadonlyMap<string, s
 	const logos = new Map<string, string>();
 	for (const issue of Array.isArray(build.issues) ? build.issues : []) {
 		if (
-			!isRecord(issue) ||
+			!Predicate.isObject(issue) ||
 			issue.code !== "icon_filled" ||
-			!isRecord(issue.ref) ||
+			!Predicate.isObject(issue.ref) ||
 			issue.ref.kind !== "group" ||
 			typeof issue.ref.id !== "string" ||
 			typeof issue.message !== "string"
@@ -108,7 +104,7 @@ export function specToFlowchartCandidate(
 	spec: unknown,
 	groupLogos: ReadonlyMap<string, string> = new Map(),
 ): Result.Result<unknown, ScenarioMcpCandidateError> {
-	if (!isRecord(spec)) return Result.succeed(spec);
+	if (!Predicate.isObject(spec)) return Result.succeed(spec);
 	const decoded = decodeFlowchartDocument(spec);
 	if (!Result.isSuccess(decoded)) return Result.succeed(spec);
 	const document = decoded.success;
@@ -130,7 +126,7 @@ export function specToFlowchartCandidate(
 
 /** Sequence normalized specs already carry canonical participants and messages. */
 export function specToSequenceCandidate(spec: unknown): unknown {
-	if (!isRecord(spec)) return spec;
+	if (!Predicate.isObject(spec)) return spec;
 	return {
 		id: spec.id,
 		title: spec.title,
@@ -168,17 +164,17 @@ function failureDetails(value: Record<string, unknown>): string {
 	const error =
 		typeof value.error === "string"
 			? value.error
-			: isRecord(value.error) && typeof value.error.message === "string"
+			: Predicate.isObject(value.error) && typeof value.error.message === "string"
 				? value.error.message
 				: undefined;
 	const issues = Array.isArray(value.issues)
 		? value.issues.flatMap((issue) =>
-				isRecord(issue) && typeof issue.message === "string" ? [issue.message] : [],
+				Predicate.isObject(issue) && typeof issue.message === "string" ? [issue.message] : [],
 			)
 		: [];
 	const content = Array.isArray(value.content)
 		? value.content.flatMap((entry) =>
-				isRecord(entry) && entry.type === "text" && typeof entry.text === "string"
+				Predicate.isObject(entry) && entry.type === "text" && typeof entry.text === "string"
 					? [entry.text]
 					: [],
 			)
@@ -196,7 +192,7 @@ export function candidateFromMcpResult(
 ): Result.Result<Option.Option<McpScenarioCandidate>, ScenarioMcpCandidateError> {
 	return Result.gen(function* () {
 		if (
-			!isRecord(value) ||
+			!Predicate.isObject(value) ||
 			![
 				"structuredContent",
 				"builds",
@@ -223,7 +219,7 @@ export function candidateFromMcpResult(
 		if (
 			build.ok !== true ||
 			build.status !== "accepted" ||
-			(isRecord(build.quality) && build.quality.accepted === false)
+			(Predicate.isObject(build.quality) && build.quality.accepted === false)
 		) {
 			return Option.some(
 				rejected(
@@ -231,7 +227,7 @@ export function candidateFromMcpResult(
 				),
 			);
 		}
-		if (!isRecord(build.normalizedSpec)) {
+		if (!Predicate.isObject(build.normalizedSpec)) {
 			return Option.some(rejected("MCP build has no normalizedSpec object to grade."));
 		}
 		const builtType = builtDiagramType(build, build.normalizedSpec);

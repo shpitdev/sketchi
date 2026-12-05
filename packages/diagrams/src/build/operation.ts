@@ -1,5 +1,7 @@
 import { canvasFailureStatus, canvasValidationIssues } from "./scene";
-import { Array, Effect, Result, Schema, SchemaIssue } from "effect";
+import type { ArtifactStorage } from "./artifacts";
+import type { BuildRuntimeEnvironment } from "./runtime";
+import { Array, Effect, Predicate, Result, Schema, SchemaIssue } from "effect";
 import {
 	CanvasValidationIssue,
 	getCanvasValidationIssues,
@@ -57,6 +59,8 @@ export function defineBuild<
 	readonly invalidStatus: S;
 	readonly documentStatus?: (error: E) => S | "limit_exceeded";
 	readonly requestText?: Schema.Codec<string>;
+	/** Rewrites an authored spec's shorthand into the document shape, before `prepare` and decoding. */
+	readonly shorthand?: (spec: unknown) => unknown;
 	readonly prepare?: (input: unknown) => Result.Result<unknown, E>;
 	readonly normalize: (document: D) => N | Result.Result<N, E>;
 	readonly check: (document: N) => Result.Result<C, E>;
@@ -253,14 +257,19 @@ export function defineBuild<
 	}
 
 	type FailureValue = BuildFailure<typeof Reason.Type, typeof Context.Type, typeof Rejected.Type>;
+	const prepare = (input: unknown): Result.Result<unknown, E> => {
+		const resolved =
+			policy.shorthand && Predicate.isObject(input) && "spec" in input
+				? { ...input, spec: policy.shorthand(input["spec"]) }
+				: input;
+		return policy.prepare ? policy.prepare(resolved) : Result.succeed(resolved);
+	};
 	const decode: (input: unknown) => Effect.Effect<typeof Request.Type, FailureValue> = Effect.fn(
 		`${policy.name}.decodeRequest`,
 	)(function* (input: unknown) {
-		const prepared = policy.prepare
-			? yield* Effect.fromResult(policy.prepare(input)).pipe(
-					Effect.mapError((error) => failure({ reason: { _tag: "Document", error }, context: {} })),
-				)
-			: input;
+		const prepared = yield* Effect.fromResult(prepare(input)).pipe(
+			Effect.mapError((error) => failure({ reason: { _tag: "Document", error }, context: {} })),
+		);
 		return yield* Schema.decodeUnknownEffect(Request, { errors: "all", reportInput: true })(
 			prepared,
 		).pipe(Effect.mapError((error) => failure({ reason: { _tag: "Input", error }, context: {} })));
@@ -366,8 +375,7 @@ export function defineBuild<
 	});
 	return {
 		...policy,
-		prepare:
-			policy.prepare ?? ((input: unknown): Result.Result<unknown, E> => Result.succeed(input)),
+		prepare,
 		request: Request,
 		accepted: Accepted,
 		rejected: Rejected,
@@ -376,5 +384,11 @@ export function defineBuild<
 		result: Schema.Union([Accepted, Rejected]),
 		decode,
 		build,
+		/** Decode then build: one call a host can make on any family. */
+		run: (
+			input: unknown,
+			capabilities: ArtifactBuildCapabilities<BuildRuntimeEnvironment | ArtifactStorage>,
+			delivery?: Pick<import("./result").BuildDelivery, "provenance">,
+		) => Effect.flatMap(decode(input), (request) => build(request, capabilities, delivery)),
 	};
 }

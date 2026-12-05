@@ -9,7 +9,7 @@ import {
 } from "@sketchi/diagrams/families/flowchart/document";
 import { parseGanttDiagram } from "@sketchi/diagrams/families/gantt/document";
 import { parseJourneyDiagram } from "@sketchi/diagrams/families/journey/document";
-import { type MindmapInputError, parseMindmap } from "@sketchi/diagrams/families/mindmap/index";
+import { type MindmapInputError, parseMindmap } from "@sketchi/diagrams/families/mindmap/document";
 import { parseOrgChartDiagram } from "@sketchi/diagrams/families/org-chart/document";
 import { parseQuadrantDiagram } from "@sketchi/diagrams/families/quadrant/document";
 import { parseSankeyDiagram } from "@sketchi/diagrams/families/sankey/document";

@@ -1,4 +1,4 @@
-import { Array, Result } from "effect";
+import { Array } from "effect";
 import { defineBuild } from "../../build/operation";
 import { PublishedBuildIssue } from "../../build/result";
 import {
@@ -24,12 +24,7 @@ export const stateMachineBuild = defineBuild({
 	issueCodes: StateMachineValidationIssueCodeSchema,
 	publishedIssues: PublishedBuildIssue,
 	invalidStatus: "invalid_state_machine",
-	prepare: (input: unknown) =>
-		Result.succeed(
-			typeof input === "object" && input !== null && "spec" in input
-				? { ...input, spec: splitContinuingFinalStates(input.spec) }
-				: input,
-		),
+	shorthand: splitContinuingFinalStates,
 	normalize: normalizeStateMachine,
 	check: validateStateMachineDiagram,
 	counts,

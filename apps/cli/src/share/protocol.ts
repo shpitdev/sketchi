@@ -1,7 +1,7 @@
 import { inflateSync } from "node:zlib";
 
 import { CANVAS_LIMITS } from "@sketchi/drawing";
-import { Effect, Layer } from "effect";
+import { Effect, Layer, Predicate } from "effect";
 import { Aead, SecureRandom } from "effect/crypto";
 import { Deflate } from "pako";
 
@@ -63,10 +63,6 @@ function invalid(
 	details: ReadonlyArray<string> = [],
 ) {
 	return CliShareError.make({ code, message, hint, details });
-}
-
-function isRecord(value: unknown): value is UnknownRecord {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function isFiniteNumber(value: unknown): value is number {
@@ -203,13 +199,13 @@ function sceneParts(value: unknown): {
 	readonly files: UnknownRecord;
 } {
 	if (
-		!isRecord(value) ||
+		!Predicate.isObject(value) ||
 		value["type"] !== "excalidraw" ||
 		!isFiniteNumber(value["version"]) ||
 		typeof value["source"] !== "string" ||
 		!Array.isArray(value["elements"]) ||
-		!isRecord(value["appState"]) ||
-		!(value["files"] === undefined || isRecord(value["files"]))
+		!Predicate.isObject(value["appState"]) ||
+		!(value["files"] === undefined || Predicate.isObject(value["files"]))
 	) {
 		throw new Error("invalid Excalidraw artifact shape");
 	}
@@ -236,7 +232,7 @@ function validateFiniteNumbers(value: unknown, path: string): string | undefined
 			const failure = validateFiniteNumbers(member, `${path} item`);
 			if (failure) return failure;
 		}
-	} else if (isRecord(value)) {
+	} else if (Predicate.isObject(value)) {
 		for (const member of Object.values(value)) {
 			const failure = validateFiniteNumbers(member, `${path} property`);
 			if (failure) return failure;
@@ -252,7 +248,7 @@ function validateElement(
 ): string | undefined {
 	const path = `elements[${String(index)}]`;
 	if (
-		!isRecord(element) ||
+		!Predicate.isObject(element) ||
 		typeof element["id"] !== "string" ||
 		element["id"].length === 0 ||
 		typeof element["type"] !== "string"
@@ -307,7 +303,7 @@ function validateElement(
 		if (
 			binding !== null &&
 			binding !== undefined &&
-			(!isRecord(binding) || invalidReference(binding["elementId"], elementIds))
+			(!Predicate.isObject(binding) || invalidReference(binding["elementId"], elementIds))
 		) {
 			return `${path}.${field} is an invalid element binding`;
 		}
@@ -317,7 +313,9 @@ function validateElement(
 		boundElements !== null &&
 		boundElements !== undefined &&
 		(!Array.isArray(boundElements) ||
-			boundElements.some((bound) => !isRecord(bound) || invalidReference(bound["id"], elementIds)))
+			boundElements.some(
+				(bound) => !Predicate.isObject(bound) || invalidReference(bound["id"], elementIds),
+			))
 	) {
 		return `${path}.boundElements contains an invalid element reference`;
 	}
@@ -338,7 +336,7 @@ function validateDatabaseAppState(appState: UnknownRecord): string | undefined {
 	}
 	if ("lockedMultiSelections" in appState) {
 		const selections = appState["lockedMultiSelections"];
-		if (!isRecord(selections)) {
+		if (!Predicate.isObject(selections)) {
 			return "appState.lockedMultiSelections must be an object";
 		}
 		for (const [groupId, locked] of Object.entries(selections)) {
@@ -354,7 +352,7 @@ export function validateShareScene(value: unknown): Effect.Effect<unknown, CliSh
 	return Effect.try({
 		try: () => {
 			const scene = sceneParts(value);
-			if (isRecord(value) && "libraryItems" in value) {
+			if (Predicate.isObject(value) && "libraryItems" in value) {
 				throw new Error("Excalidraw library state is unsupported");
 			}
 			if (scene.elements.length > MAX_SHARE_ELEMENTS) {
@@ -365,7 +363,7 @@ export function validateShareScene(value: unknown): Effect.Effect<unknown, CliSh
 			}
 			const elementIds = new Set<string>();
 			for (const [index, element] of scene.elements.entries()) {
-				if (!isRecord(element) || typeof element["id"] !== "string") {
+				if (!Predicate.isObject(element) || typeof element["id"] !== "string") {
 					throw new Error(`elements[${String(index)}].id is invalid`);
 				}
 				if (elementIds.has(element["id"])) {
@@ -563,7 +561,7 @@ export const decodeSharePayload = Effect.fn("sketchi.cli.share.decode")(function
 	});
 	const metadataValue = yield* parseJsonText(metadata, decodeFailure);
 	if (
-		!isRecord(metadataValue) ||
+		!Predicate.isObject(metadataValue) ||
 		metadataValue["version"] !== 2 ||
 		metadataValue["compression"] !== "pako@1" ||
 		metadataValue["encryption"] !== "AES-GCM"

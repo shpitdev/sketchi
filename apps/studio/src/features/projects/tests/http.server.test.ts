@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Effect, Layer } from "effect";
+import { Effect, Layer, Predicate } from "effect";
 import { vi } from "vitest";
 
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
@@ -120,14 +120,10 @@ function requestWithSession(url: string, sessionId: string): Request {
 	});
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
-
 function nestedString(value: unknown, parentKey: string, childKey: string): string {
-	if (isRecord(value)) {
+	if (Predicate.isObject(value)) {
 		const parent = value[parentKey];
-		if (isRecord(parent) && typeof parent[childKey] === "string") {
+		if (Predicate.isObject(parent) && typeof parent[childKey] === "string") {
 			return parent[childKey];
 		}
 	}

@@ -1,3 +1,4 @@
+import { Predicate } from "effect";
 import { FLOWCHART_COVERAGE_CODES } from "../families/flowchart/coverage-codes";
 /**
  * Deterministic checks of a generated diagram against what its request states
@@ -35,11 +36,8 @@ export interface CoverageIssue {
 
 type Json = Readonly<Record<string, unknown>>;
 
-const isUnknownRecord = (value: unknown): value is Record<string, unknown> =>
-	value !== null && typeof value === "object" && !Array.isArray(value);
-
 const records = (value: unknown): Json[] =>
-	Array.isArray(value) ? value.filter((entry): entry is Json => isUnknownRecord(entry)) : [];
+	Array.isArray(value) ? value.filter((entry): entry is Json => Predicate.isObject(entry)) : [];
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
 
 const STOP_WORDS = new Set(
@@ -119,7 +117,7 @@ function diagramText(value: unknown): string {
 	const visit = (node: unknown) => {
 		if (typeof node === "string") out.push(node);
 		else if (Array.isArray(node)) node.forEach(visit);
-		else if (isUnknownRecord(node)) {
+		else if (Predicate.isObject(node)) {
 			for (const [key, child] of Object.entries(node)) if (!skip.has(key)) visit(child);
 		}
 	};
@@ -636,7 +634,7 @@ function fieldMarkers(field: unknown): ColumnMarkers & { readonly name: string }
 			nullable: tokens.some((token) => token.endsWith("?")) || upper.includes("NULL"),
 		};
 	}
-	const record = isUnknownRecord(field) ? field : {};
+	const record = Predicate.isObject(field) ? field : {};
 	return {
 		name: text(record["name"]),
 		pk: record["pk"] === true,
@@ -1788,7 +1786,7 @@ function namedContainers(
 
 /** What the request states outright that the diagram lacks, or nothing. */
 export function checkRequestCoverage(request: string, diagram: unknown): CoverageIssue[] {
-	if (!isUnknownRecord(diagram)) return [];
+	if (!Predicate.isObject(diagram)) return [];
 	const family = {
 		class: classIssues,
 		er: erIssues,
@@ -1821,7 +1819,7 @@ export function keepsStatedStructure(
 	original: unknown,
 	repaired: unknown,
 ): boolean {
-	if (!isUnknownRecord(original) || !isUnknownRecord(repaired)) return false;
+	if (!Predicate.isObject(original) || !Predicate.isObject(repaired)) return false;
 	const requested = new Set(stems(request));
 	const label = (entry: Json) =>
 		normalized(text(entry["label"]) || text(entry["name"]) || text(entry["id"]));
@@ -1847,7 +1845,7 @@ export function keepsStatedStructure(
 					(Array.isArray(entry[members]) ? entry[members] : []).map((member) =>
 						typeof member === "string"
 							? (declaredField(member)?.name ?? member.trim().split(/\s+/u)[0] ?? "").toLowerCase()
-							: text(isUnknownRecord(member) ? member["name"] : "").toLowerCase(),
+							: text(Predicate.isObject(member) ? member["name"] : "").toLowerCase(),
 					),
 				),
 			]),

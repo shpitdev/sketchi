@@ -5,9 +5,7 @@ import {
 	resolveFlowchartReference,
 	type FlowchartDocument,
 } from "../families/flowchart/document";
-import { Result, Schema } from "effect";
-
-import { isUnknownRecord } from "./unknown-record";
+import { Result, Schema, Predicate } from "effect";
 
 /** Node shapes a style may set, as the patch step draws them. */
 export const DIAGRAM_STYLE_SHAPES = ["rectangle", "diamond", "ellipse", "circle"] as const;
@@ -48,7 +46,7 @@ export function generatedStyles(raw: unknown, diagnostics: string[]): DiagramSty
 		return [];
 	}
 	return raw.flatMap((entry, index) => {
-		const normalized = isUnknownRecord(entry)
+		const normalized = Predicate.isObject(entry)
 			? {
 					...entry,
 					...(typeof entry["shape"] === "string" ? { shape: entry["shape"].toLowerCase() } : {}),

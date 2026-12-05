@@ -1,3 +1,4 @@
+import { Predicate } from "effect";
 import { toAgUiMessages, type ChatMessage } from "@/features/chat/chat-message";
 
 /** The most messages one Studio chat request may carry. */
@@ -6,9 +7,7 @@ export const MAX_CHAT_MESSAGES = 64;
 export const MAX_CHAT_TOTAL_CHARACTERS = 32_000;
 
 function record(value: unknown): Record<string, unknown> | undefined {
-	return typeof value === "object" && value !== null && !Array.isArray(value)
-		? (value as Record<string, unknown>)
-		: undefined;
+	return Predicate.isObject(value) ? value : undefined;
 }
 
 /** The most logo slugs one build result carries forward. */

@@ -62,7 +62,7 @@ const createCanvasWorkflow = Effect.fn("codeMode.createCanvas.workflow")(functio
 			}
 		: undefined;
 	if (rawInput) {
-		const rawIssue = yield* serializedCanvasLimitIssue(rawInput.spec, "spec");
+		const rawIssue = serializedCanvasLimitIssue(rawInput.spec, "spec");
 		if (rawIssue) {
 			return yield* CreateCanvasFailure.new({
 				status: rawIssue.code === "canvas_limit_exceeded" ? "limit_exceeded" : "invalid_input",

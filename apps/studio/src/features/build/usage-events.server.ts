@@ -3,7 +3,7 @@ import "@tanstack/react-start/server-only";
 
 import { type ArtifactFormat, type ArtifactFormatRef } from "@sketchi/drawing/artifacts";
 import { SpanContent } from "@sketchi/observability";
-import { Context, Effect, Layer } from "effect";
+import { Context, Effect, Layer, Predicate } from "effect";
 
 import { StudioRequestMetadata } from "../../server/context.server";
 import { createId } from "../../server/correlation.server";
@@ -174,7 +174,7 @@ export function usageEventFrom(
 
 	return {
 		artifact_count: artifacts.length,
-		artifact_delivery: isRecord(recordValue(responseBody, "artifactDelivery")),
+		artifact_delivery: Predicate.isObject(recordValue(responseBody, "artifactDelivery")),
 		...(artifactFormats ? { artifact_formats: artifactFormats } : {}),
 		artifacts,
 		attempt_id: input.context.attemptId,
@@ -218,7 +218,7 @@ function artifactRefsFrom(value: unknown): CodeModeUsageArtifactRef[] {
 }
 
 function artifactRefCandidates(value: unknown): CodeModeUsageArtifactRef[] {
-	if (!isRecord(value)) {
+	if (!Predicate.isObject(value)) {
 		return [];
 	}
 
@@ -243,7 +243,7 @@ function artifactFormatsFrom(value: unknown): ArtifactFormatRef[] {
 		return [];
 	}
 
-	return value.filter(isRecord).flatMap((formatRef) => {
+	return value.filter(Predicate.isObject).flatMap((formatRef) => {
 		const format = artifactFormatFrom(formatRef.format);
 		const mimeType = stringValue(formatRef.mimeType);
 		if (!format || !mimeType) {
@@ -312,7 +312,7 @@ function pathFromRequest(request: Request): string {
 }
 
 function okFromResponse(value: unknown): boolean {
-	if (!isRecord(value)) {
+	if (!Predicate.isObject(value)) {
 		return false;
 	}
 
@@ -322,12 +322,12 @@ function okFromResponse(value: unknown): boolean {
 function issueSummariesFrom(value: unknown): CodeModeUsageIssueSummary[] {
 	const summaries: CodeModeUsageIssueSummary[] = [];
 	const builds = recordValue(value, "builds");
-	if (!isRecord(value) || !Array.isArray(builds)) {
+	if (!Predicate.isObject(value) || !Array.isArray(builds)) {
 		collectIssueSummaries(value, "response", summaries, 0);
 		return summaries;
 	}
 	// Receipts are canonical; preserve distinct attempts even when their issues are identical.
-	const receipts = builds.filter(isRecord);
+	const receipts = builds.filter(Predicate.isObject);
 	collectIssueSummaries(builds, "response.builds", summaries, 1);
 	for (const [key, child] of Object.entries(value)) {
 		if (key !== "builds")
@@ -373,7 +373,7 @@ function collectIssueSummaries(
 		return;
 	}
 
-	if (!isRecord(value)) {
+	if (!Predicate.isObject(value)) {
 		return;
 	}
 
@@ -426,7 +426,7 @@ function joinedUnique(values: string[]): string | undefined {
 }
 
 function recordValue(value: unknown, key: string): unknown {
-	return isRecord(value) ? value[key] : undefined;
+	return Predicate.isObject(value) ? value[key] : undefined;
 }
 
 function stringValue(value: unknown): string | undefined {
@@ -439,10 +439,6 @@ function numberValue(value: unknown): number | undefined {
 
 function artifactFormatFrom(value: unknown): ArtifactFormat | undefined {
 	return value === "excalidraw" || value === "scene" || value === "png" ? value : undefined;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
 function serializeSnapshot(value: unknown): string | undefined {
