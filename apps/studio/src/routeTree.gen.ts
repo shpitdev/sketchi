@@ -16,15 +16,8 @@ import { Route as ArtifactsArtifactIdRouteImport } from "./routes/artifacts/$art
 import { Route as DiagramsDiagramIdRouteImport } from "./routes/diagrams/$diagramId";
 import { Route as ExamplesExampleIdRouteImport } from "./routes/examples/$exampleId";
 import { Route as ProjectsProjectIdRouteImport } from "./routes/projects_/$projectId";
-import { Route as ApiStudioChatRouteImport } from "./routes/api/studio/chat";
-import { Route as ApiStudioProjectsRouteImport } from "./routes/api/studio/projects";
 import { Route as ArtifactsArtifactIdEditRouteImport } from "./routes/artifacts_/$artifactId/edit";
 import { Route as DiagramsDiagramIdEditRouteImport } from "./routes/diagrams_/$diagramId/edit";
-import { Route as ApiStudioDiagramsDiagramIdRouteImport } from "./routes/api/studio/diagrams/$diagramId";
-import { Route as ApiStudioProjectsFromArtifactRouteImport } from "./routes/api/studio/projects/from-artifact";
-import { Route as ApiStudioProjectsProjectIdRouteImport } from "./routes/api/studio/projects_/$projectId";
-import { Route as ApiV1IconsDrawRouteImport } from "./routes/api/v1/icons/draw";
-import { Route as ApiStudioDiagramsDiagramIdDrawingRouteImport } from "./routes/api/studio/diagrams/$diagramId/drawing";
 
 const IndexRoute = IndexRouteImport.update({
   id: "/",
@@ -61,16 +54,6 @@ const ProjectsProjectIdRoute = ProjectsProjectIdRouteImport.update({
   path: "/projects/$projectId",
   getParentRoute: () => rootRouteImport,
 } as any);
-const ApiStudioChatRoute = ApiStudioChatRouteImport.update({
-  id: "/api/studio/chat",
-  path: "/api/studio/chat",
-  getParentRoute: () => rootRouteImport,
-} as any);
-const ApiStudioProjectsRoute = ApiStudioProjectsRouteImport.update({
-  id: "/api/studio/projects",
-  path: "/api/studio/projects",
-  getParentRoute: () => rootRouteImport,
-} as any);
 const ArtifactsArtifactIdEditRoute = ArtifactsArtifactIdEditRouteImport.update({
   id: "/artifacts_/$artifactId/edit",
   path: "/artifacts/$artifactId/edit",
@@ -81,35 +64,6 @@ const DiagramsDiagramIdEditRoute = DiagramsDiagramIdEditRouteImport.update({
   path: "/diagrams/$diagramId/edit",
   getParentRoute: () => rootRouteImport,
 } as any);
-const ApiStudioDiagramsDiagramIdRoute =
-  ApiStudioDiagramsDiagramIdRouteImport.update({
-    id: "/api/studio/diagrams/$diagramId",
-    path: "/api/studio/diagrams/$diagramId",
-    getParentRoute: () => rootRouteImport,
-  } as any);
-const ApiStudioProjectsFromArtifactRoute =
-  ApiStudioProjectsFromArtifactRouteImport.update({
-    id: "/from-artifact",
-    path: "/from-artifact",
-    getParentRoute: () => ApiStudioProjectsRoute,
-  } as any);
-const ApiStudioProjectsProjectIdRoute =
-  ApiStudioProjectsProjectIdRouteImport.update({
-    id: "/api/studio/projects_/$projectId",
-    path: "/api/studio/projects/$projectId",
-    getParentRoute: () => rootRouteImport,
-  } as any);
-const ApiV1IconsDrawRoute = ApiV1IconsDrawRouteImport.update({
-  id: "/api/v1/icons/draw",
-  path: "/api/v1/icons/draw",
-  getParentRoute: () => rootRouteImport,
-} as any);
-const ApiStudioDiagramsDiagramIdDrawingRoute =
-  ApiStudioDiagramsDiagramIdDrawingRouteImport.update({
-    id: "/drawing",
-    path: "/drawing",
-    getParentRoute: () => ApiStudioDiagramsDiagramIdRoute,
-  } as any);
 
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
@@ -119,15 +73,8 @@ export interface FileRoutesByFullPath {
   "/diagrams/$diagramId": typeof DiagramsDiagramIdRoute;
   "/examples/$exampleId": typeof ExamplesExampleIdRoute;
   "/projects/$projectId": typeof ProjectsProjectIdRoute;
-  "/api/studio/chat": typeof ApiStudioChatRoute;
-  "/api/studio/projects": typeof ApiStudioProjectsRouteWithChildren;
   "/artifacts/$artifactId/edit": typeof ArtifactsArtifactIdEditRoute;
   "/diagrams/$diagramId/edit": typeof DiagramsDiagramIdEditRoute;
-  "/api/studio/diagrams/$diagramId": typeof ApiStudioDiagramsDiagramIdRouteWithChildren;
-  "/api/studio/projects/from-artifact": typeof ApiStudioProjectsFromArtifactRoute;
-  "/api/studio/projects/$projectId": typeof ApiStudioProjectsProjectIdRoute;
-  "/api/v1/icons/draw": typeof ApiV1IconsDrawRoute;
-  "/api/studio/diagrams/$diagramId/drawing": typeof ApiStudioDiagramsDiagramIdDrawingRoute;
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute;
@@ -137,15 +84,8 @@ export interface FileRoutesByTo {
   "/diagrams/$diagramId": typeof DiagramsDiagramIdRoute;
   "/examples/$exampleId": typeof ExamplesExampleIdRoute;
   "/projects/$projectId": typeof ProjectsProjectIdRoute;
-  "/api/studio/chat": typeof ApiStudioChatRoute;
-  "/api/studio/projects": typeof ApiStudioProjectsRouteWithChildren;
   "/artifacts/$artifactId/edit": typeof ArtifactsArtifactIdEditRoute;
   "/diagrams/$diagramId/edit": typeof DiagramsDiagramIdEditRoute;
-  "/api/studio/diagrams/$diagramId": typeof ApiStudioDiagramsDiagramIdRouteWithChildren;
-  "/api/studio/projects/from-artifact": typeof ApiStudioProjectsFromArtifactRoute;
-  "/api/studio/projects/$projectId": typeof ApiStudioProjectsProjectIdRoute;
-  "/api/v1/icons/draw": typeof ApiV1IconsDrawRoute;
-  "/api/studio/diagrams/$diagramId/drawing": typeof ApiStudioDiagramsDiagramIdDrawingRoute;
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
@@ -156,15 +96,8 @@ export interface FileRoutesById {
   "/diagrams/$diagramId": typeof DiagramsDiagramIdRoute;
   "/examples/$exampleId": typeof ExamplesExampleIdRoute;
   "/projects_/$projectId": typeof ProjectsProjectIdRoute;
-  "/api/studio/chat": typeof ApiStudioChatRoute;
-  "/api/studio/projects": typeof ApiStudioProjectsRouteWithChildren;
   "/artifacts_/$artifactId/edit": typeof ArtifactsArtifactIdEditRoute;
   "/diagrams_/$diagramId/edit": typeof DiagramsDiagramIdEditRoute;
-  "/api/studio/diagrams/$diagramId": typeof ApiStudioDiagramsDiagramIdRouteWithChildren;
-  "/api/studio/projects/from-artifact": typeof ApiStudioProjectsFromArtifactRoute;
-  "/api/studio/projects_/$projectId": typeof ApiStudioProjectsProjectIdRoute;
-  "/api/v1/icons/draw": typeof ApiV1IconsDrawRoute;
-  "/api/studio/diagrams/$diagramId/drawing": typeof ApiStudioDiagramsDiagramIdDrawingRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
@@ -176,15 +109,8 @@ export interface FileRouteTypes {
     | "/diagrams/$diagramId"
     | "/examples/$exampleId"
     | "/projects/$projectId"
-    | "/api/studio/chat"
-    | "/api/studio/projects"
     | "/artifacts/$artifactId/edit"
-    | "/diagrams/$diagramId/edit"
-    | "/api/studio/diagrams/$diagramId"
-    | "/api/studio/projects/from-artifact"
-    | "/api/studio/projects/$projectId"
-    | "/api/v1/icons/draw"
-    | "/api/studio/diagrams/$diagramId/drawing";
+    | "/diagrams/$diagramId/edit";
   fileRoutesByTo: FileRoutesByTo;
   to:
     | "/"
@@ -194,15 +120,8 @@ export interface FileRouteTypes {
     | "/diagrams/$diagramId"
     | "/examples/$exampleId"
     | "/projects/$projectId"
-    | "/api/studio/chat"
-    | "/api/studio/projects"
     | "/artifacts/$artifactId/edit"
-    | "/diagrams/$diagramId/edit"
-    | "/api/studio/diagrams/$diagramId"
-    | "/api/studio/projects/from-artifact"
-    | "/api/studio/projects/$projectId"
-    | "/api/v1/icons/draw"
-    | "/api/studio/diagrams/$diagramId/drawing";
+    | "/diagrams/$diagramId/edit";
   id:
     | "__root__"
     | "/"
@@ -212,15 +131,8 @@ export interface FileRouteTypes {
     | "/diagrams/$diagramId"
     | "/examples/$exampleId"
     | "/projects_/$projectId"
-    | "/api/studio/chat"
-    | "/api/studio/projects"
     | "/artifacts_/$artifactId/edit"
-    | "/diagrams_/$diagramId/edit"
-    | "/api/studio/diagrams/$diagramId"
-    | "/api/studio/projects/from-artifact"
-    | "/api/studio/projects_/$projectId"
-    | "/api/v1/icons/draw"
-    | "/api/studio/diagrams/$diagramId/drawing";
+    | "/diagrams_/$diagramId/edit";
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
@@ -231,13 +143,8 @@ export interface RootRouteChildren {
   DiagramsDiagramIdRoute: typeof DiagramsDiagramIdRoute;
   ExamplesExampleIdRoute: typeof ExamplesExampleIdRoute;
   ProjectsProjectIdRoute: typeof ProjectsProjectIdRoute;
-  ApiStudioChatRoute: typeof ApiStudioChatRoute;
-  ApiStudioProjectsRoute: typeof ApiStudioProjectsRouteWithChildren;
   ArtifactsArtifactIdEditRoute: typeof ArtifactsArtifactIdEditRoute;
   DiagramsDiagramIdEditRoute: typeof DiagramsDiagramIdEditRoute;
-  ApiStudioDiagramsDiagramIdRoute: typeof ApiStudioDiagramsDiagramIdRouteWithChildren;
-  ApiStudioProjectsProjectIdRoute: typeof ApiStudioProjectsProjectIdRoute;
-  ApiV1IconsDrawRoute: typeof ApiV1IconsDrawRoute;
 }
 
 declare module "@tanstack/react-router" {
@@ -291,20 +198,6 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof ProjectsProjectIdRouteImport;
       parentRoute: typeof rootRouteImport;
     };
-    "/api/studio/chat": {
-      id: "/api/studio/chat";
-      path: "/api/studio/chat";
-      fullPath: "/api/studio/chat";
-      preLoaderRoute: typeof ApiStudioChatRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    "/api/studio/projects": {
-      id: "/api/studio/projects";
-      path: "/api/studio/projects";
-      fullPath: "/api/studio/projects";
-      preLoaderRoute: typeof ApiStudioProjectsRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
     "/artifacts_/$artifactId/edit": {
       id: "/artifacts_/$artifactId/edit";
       path: "/artifacts/$artifactId/edit";
@@ -319,69 +212,8 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof DiagramsDiagramIdEditRouteImport;
       parentRoute: typeof rootRouteImport;
     };
-    "/api/studio/diagrams/$diagramId": {
-      id: "/api/studio/diagrams/$diagramId";
-      path: "/api/studio/diagrams/$diagramId";
-      fullPath: "/api/studio/diagrams/$diagramId";
-      preLoaderRoute: typeof ApiStudioDiagramsDiagramIdRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    "/api/studio/projects/from-artifact": {
-      id: "/api/studio/projects/from-artifact";
-      path: "/from-artifact";
-      fullPath: "/api/studio/projects/from-artifact";
-      preLoaderRoute: typeof ApiStudioProjectsFromArtifactRouteImport;
-      parentRoute: typeof ApiStudioProjectsRoute;
-    };
-    "/api/studio/projects_/$projectId": {
-      id: "/api/studio/projects_/$projectId";
-      path: "/api/studio/projects/$projectId";
-      fullPath: "/api/studio/projects/$projectId";
-      preLoaderRoute: typeof ApiStudioProjectsProjectIdRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    "/api/v1/icons/draw": {
-      id: "/api/v1/icons/draw";
-      path: "/api/v1/icons/draw";
-      fullPath: "/api/v1/icons/draw";
-      preLoaderRoute: typeof ApiV1IconsDrawRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    "/api/studio/diagrams/$diagramId/drawing": {
-      id: "/api/studio/diagrams/$diagramId/drawing";
-      path: "/drawing";
-      fullPath: "/api/studio/diagrams/$diagramId/drawing";
-      preLoaderRoute: typeof ApiStudioDiagramsDiagramIdDrawingRouteImport;
-      parentRoute: typeof ApiStudioDiagramsDiagramIdRoute;
-    };
   }
 }
-
-interface ApiStudioProjectsRouteChildren {
-  ApiStudioProjectsFromArtifactRoute: typeof ApiStudioProjectsFromArtifactRoute;
-}
-
-const ApiStudioProjectsRouteChildren: ApiStudioProjectsRouteChildren = {
-  ApiStudioProjectsFromArtifactRoute: ApiStudioProjectsFromArtifactRoute,
-};
-
-const ApiStudioProjectsRouteWithChildren =
-  ApiStudioProjectsRoute._addFileChildren(ApiStudioProjectsRouteChildren);
-
-interface ApiStudioDiagramsDiagramIdRouteChildren {
-  ApiStudioDiagramsDiagramIdDrawingRoute: typeof ApiStudioDiagramsDiagramIdDrawingRoute;
-}
-
-const ApiStudioDiagramsDiagramIdRouteChildren: ApiStudioDiagramsDiagramIdRouteChildren =
-  {
-    ApiStudioDiagramsDiagramIdDrawingRoute:
-      ApiStudioDiagramsDiagramIdDrawingRoute,
-  };
-
-const ApiStudioDiagramsDiagramIdRouteWithChildren =
-  ApiStudioDiagramsDiagramIdRoute._addFileChildren(
-    ApiStudioDiagramsDiagramIdRouteChildren,
-  );
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
@@ -391,13 +223,8 @@ const rootRouteChildren: RootRouteChildren = {
   DiagramsDiagramIdRoute: DiagramsDiagramIdRoute,
   ExamplesExampleIdRoute: ExamplesExampleIdRoute,
   ProjectsProjectIdRoute: ProjectsProjectIdRoute,
-  ApiStudioChatRoute: ApiStudioChatRoute,
-  ApiStudioProjectsRoute: ApiStudioProjectsRouteWithChildren,
   ArtifactsArtifactIdEditRoute: ArtifactsArtifactIdEditRoute,
   DiagramsDiagramIdEditRoute: DiagramsDiagramIdEditRoute,
-  ApiStudioDiagramsDiagramIdRoute: ApiStudioDiagramsDiagramIdRouteWithChildren,
-  ApiStudioProjectsProjectIdRoute: ApiStudioProjectsProjectIdRoute,
-  ApiV1IconsDrawRoute: ApiV1IconsDrawRoute,
 };
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

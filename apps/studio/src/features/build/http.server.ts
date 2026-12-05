@@ -44,10 +44,12 @@ import {
 } from "@sketchi/diagrams/http-api";
 import { type ArtifactFormat } from "@sketchi/drawing/artifacts";
 import { createExcalidrawFile, type ExcalidrawScene } from "@sketchi/drawing/excalidraw";
+import { IconDrawHttpApi } from "@sketchi/icon-draw/http-api";
 import { withTelemetryCorrelation } from "@sketchi/observability";
 
 import { type StudioBindings, StudioRequestMetadata } from "../../server/context.server";
 import { generateDiagram } from "../generate/api.server";
+import { IconDrawLive } from "../icons/draw.server";
 import { type StudioGeneration } from "../generate/service.server";
 import { readJsonBody } from "../../server/request-body.server";
 import {
@@ -356,10 +358,14 @@ const GenerateLive = HttpApiBuilder.group(DiagramsHttpApi, "generate", (handlers
  * metadata, build capabilities, usage event and telemetry span through the request context.
  */
 const diagramsApp = HttpRouter.toWebHandler(
-	HttpApiBuilder.layer(DiagramsHttpApi).pipe(
-		Layer.provide(
-			Layer.mergeAll(EditLive, CanvasLive, GenerateLive, ...Arr.map(families, familyGroup)),
+	Layer.merge(
+		HttpApiBuilder.layer(DiagramsHttpApi).pipe(
+			Layer.provide(
+				Layer.mergeAll(EditLive, CanvasLive, GenerateLive, ...Arr.map(families, familyGroup)),
+			),
 		),
+		HttpApiBuilder.layer(IconDrawHttpApi).pipe(Layer.provide(IconDrawLive)),
+	).pipe(
 		Layer.provide(HttpServer.layerServices),
 		// The outer request already owns the span; a nested server span would parent itself on
 		// the caller's traceparent and leave the request's telemetry.
@@ -368,7 +374,7 @@ const diagramsApp = HttpRouter.toWebHandler(
 	{ disableLogger: true, routerConfig: { maxParamLength: 2048 } },
 );
 
-/** Serves one diagrams API request in the request's own context. */
+/** Serves one diagrams or icon-draw API request in the request's own context. */
 export const serveDiagramsApi = Effect.fn("playground.http.diagrams")(function* (request: Request) {
 	const ids = yield* StudioCodeModeUsage;
 	const usage = { ...(yield* ids.createContext), startedAt: yield* Clock.currentTimeMillis };

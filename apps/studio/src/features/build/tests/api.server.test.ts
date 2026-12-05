@@ -6,12 +6,8 @@ import { type TelemetrySpanRow } from "@sketchi/observability";
 import { describe, expect, it } from "vitest";
 import { serveDiagramsApi } from "../http.server";
 
-import {
-	type ArtifactObjectBucket,
-	type ArtifactObjectBucketObject,
-} from "@sketchi/diagrams/build";
-
 import { type StudioEnv } from "../../../server/studio-env.server";
+import { MemoryStudioObjectBucket } from "../../projects/tests/memory-bucket";
 import { runStudioEffect } from "../../../server/runtime.server";
 import { USAGE_EVENT_ATTRIBUTE, USAGE_ISSUES_ATTRIBUTE } from "../usage-events.server";
 
@@ -111,39 +107,10 @@ function usageCaptures(spans: SpanPipeline) {
 		});
 }
 
-class MemoryBucket implements ArtifactObjectBucket {
-	readonly objects = new Map<string, string | Uint8Array>();
-
-	async get(key: string): Promise<ArtifactObjectBucketObject | null> {
-		const value = this.objects.get(key);
-		if (!value) {
-			return null;
-		}
-		const bytes = typeof value === "string" ? new TextEncoder().encode(value) : value;
-
-		return {
-			size: bytes.byteLength,
-			arrayBuffer: async () => toArrayBuffer(bytes),
-			text: async () => (typeof value === "string" ? value : new TextDecoder().decode(value)),
-		};
-	}
-
-	async put(key: string, value: string | ArrayBuffer | Uint8Array): Promise<unknown> {
-		this.objects.set(key, typeof value === "string" ? value : new Uint8Array(value));
-		return null;
-	}
-}
-
-function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
-	const buffer = new ArrayBuffer(bytes.byteLength);
-	new Uint8Array(buffer).set(bytes);
-	return buffer;
-}
-
 describe("Code Mode API handlers", () => {
 	it("rejects a canvas request past the canvas's own ceiling with a typed 413", async () => {
 		const response = await handleCreateCanvasRequest(
-			{},
+			{ SKETCHI_ARTIFACTS: new MemoryStudioObjectBucket() },
 			new Request("https://studio.test/api/v1/canvases/create", {
 				method: "POST",
 				headers: {
@@ -177,7 +144,7 @@ describe("Code Mode API handlers", () => {
 			current = child;
 		}
 		const response = await handleBuildMindmapRequest(
-			{},
+			{ SKETCHI_ARTIFACTS: new MemoryStudioObjectBucket() },
 			postRequest("https://studio.test/api/v1/mindmaps/build", {
 				spec: { title: "Deep", root },
 			}),
@@ -193,7 +160,7 @@ describe("Code Mode API handlers", () => {
 	it("rejects flowchart Content-Length above 256 KiB with a typed 413", async () => {
 		const spans = new SpanPipeline();
 		const response = await handleBuildFlowchartRequest(
-			{ SKETCHI_ARTIFACTS: new MemoryBucket(), TELEMETRY_SPANS: spans },
+			{ SKETCHI_ARTIFACTS: new MemoryStudioObjectBucket(), TELEMETRY_SPANS: spans },
 			new Request("https://studio.test/api/v1/flowcharts/build", {
 				method: "POST",
 				headers: {
@@ -222,7 +189,7 @@ describe("Code Mode API handlers", () => {
 		// The CLI and sanity checks send Effect HttpClient's default traceparent on every call.
 		const spans = new SpanPipeline();
 		const response = await handleBuildFlowchartRequest(
-			{ SKETCHI_ARTIFACTS: new MemoryBucket(), TELEMETRY_SPANS: spans },
+			{ SKETCHI_ARTIFACTS: new MemoryStudioObjectBucket(), TELEMETRY_SPANS: spans },
 			new Request("https://studio.test/api/v1/flowcharts/build", {
 				method: "POST",
 				headers: {
@@ -260,7 +227,10 @@ describe("Code Mode API handlers", () => {
 		const request = new Request("https://studio.test/api/v1/flowcharts/build", requestInit);
 
 		expect(request.headers.has("content-length")).toBe(false);
-		const response = await handleBuildFlowchartRequest({}, request);
+		const response = await handleBuildFlowchartRequest(
+			{ SKETCHI_ARTIFACTS: new MemoryStudioObjectBucket() },
+			request,
+		);
 		expect(response.status).toBe(413);
 		expect(cancelled).toBe(true);
 		expect(pullCount).toBeLessThanOrEqual(3);
@@ -272,7 +242,7 @@ describe("Code Mode API handlers", () => {
 	});
 
 	it("uses the R2-compatible artifact binding when one is configured", async () => {
-		const bucket = new MemoryBucket();
+		const bucket = new MemoryStudioObjectBucket();
 		const spans = new SpanPipeline();
 		const env = { SKETCHI_ARTIFACTS: bucket, TELEMETRY_SPANS: spans };
 		const buildResponse = await handleBuildFlowchartRequest(
@@ -339,7 +309,7 @@ describe("Code Mode API handlers", () => {
 	});
 
 	it("wraps legacy raw Excalidraw scene artifacts in an importable file envelope", async () => {
-		const bucket = new MemoryBucket();
+		const bucket = new MemoryStudioObjectBucket();
 		const artifactId = "artifact-legacy-excalidraw";
 		bucket.objects.set(
 			`codemode/${artifactId}/manifest.json`,
@@ -397,7 +367,11 @@ describe("artifact patch request boundaries", () => {
 				padding: "x".repeat(MAX_CANVAS_REQUEST_BYTES),
 			}),
 		});
-		const response = await handlePatchArtifactRequest({}, request, "id");
+		const response = await handlePatchArtifactRequest(
+			{ SKETCHI_ARTIFACTS: new MemoryStudioObjectBucket() },
+			request,
+			"id",
+		);
 		expect(response.status).toBe(413);
 		expect(await response.json()).toMatchObject({
 			issues: [

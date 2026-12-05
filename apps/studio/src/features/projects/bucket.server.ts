@@ -1,6 +1,4 @@
-// @effect-diagnostics asyncFunction:off -- The existing local R2 binding implements the platform Promise interface; domain effects adapt it at StudioObjectStore.
-import { nanoid } from "nanoid";
-import { Context, Effect, Layer, Schema, DateTime, Array, String as Str } from "effect";
+import { Context, Effect, Layer, Schema } from "effect";
 
 import {
 	failureMessage,
@@ -87,143 +85,67 @@ function storageError(operation: "delete" | "get" | "head" | "list" | "put", tar
 		});
 }
 
-export function makeStudioObjectStoreLayer(binding: unknown) {
-	return Layer.effect(
+export function makeStudioObjectStoreLayer(bucket: StudioObjectBucket) {
+	return Layer.succeed(
 		StudioObjectStore,
-		Effect.gen(function* () {
-			if (!isStudioObjectBucket(binding))
-				return yield* storageError(
-					"get",
-					"binding",
-				)(new Error("Studio persistence requires a complete R2 binding."));
-			const bucket = binding;
-			return StudioObjectStore.of({
-				head: Effect.fn("studioPersistence.objectStore.head")((key: string) =>
-					Effect.tryPromise({ try: () => bucket.head(key), catch: storageError("head", key) }),
-				),
-				delete: Effect.fn("studioPersistence.objectStore.delete")(function* (key: string) {
-					const deleteObject = bucket.delete?.bind(bucket);
-					if (!deleteObject) {
-						return yield* Effect.fail(
-							storageError(
-								"delete",
-								key,
-							)(new Error("Studio persistence object deletion is unavailable.")),
-						);
-					}
-
-					yield* Effect.tryPromise({
-						try: () => deleteObject(key),
-						catch: storageError("delete", key),
-					});
-				}),
-				getText: Effect.fn("studioPersistence.objectStore.get")(function* (key: string) {
-					const object = yield* Effect.tryPromise({
-						try: () => bucket.get(key),
-						catch: storageError("get", key),
-					});
-					return object
-						? yield* Effect.tryPromise({
-								try: () => object.text(),
-								catch: storageError("get", key),
-							})
-						: null;
-				}),
-				list: Effect.fn("studioPersistence.objectStore.list")(function* (
-					options: StudioObjectBucketListOptions,
-				) {
-					return yield* Effect.tryPromise({
-						try: () => bucket.list(options),
-						catch: storageError("list", options.prefix),
-					});
-				}),
-				put: Effect.fn("studioPersistence.objectStore.put")(function* (
-					key: string,
-					value: StudioObjectBucketBody,
-					options?: {
-						readonly httpMetadata?: { readonly contentType?: string };
-					},
-				) {
-					// R2 has no abortable put. Wait for the one atomic object operation to
-					// settle before releasing ownership; interruption cannot compensate it.
-					const metadata = yield* Effect.tryPromise({
-						try: () => bucket.put(key, value, options),
-						catch: storageError("put", key),
-					}).pipe(Effect.uninterruptible);
-					if (!metadata)
-						return yield* storageError("put", key)(new Error("R2 did not return object metadata."));
-					return metadata;
-				}),
-			});
-		}),
-	);
-}
-
-export class MemoryStudioObjectBucket implements StudioObjectBucket {
-	readonly objects = new Map<string, string | Uint8Array>();
-	readonly metadata = new Map<string, StudioObjectMetadata>();
-	async head(key: string) {
-		return this.objects.has(key) ? (this.metadata.get(key) ?? null) : null;
-	}
-
-	async delete(key: string): Promise<unknown> {
-		this.objects.delete(key);
-		this.metadata.delete(key);
-		return null;
-	}
-
-	async get(key: string): Promise<StudioObjectBucketObject | null> {
-		const value = this.objects.get(key);
-		if (value === undefined) {
-			return null;
-		}
-
-		const bytes = typeof value === "string" ? new TextEncoder().encode(value) : value;
-
-		return {
-			...(this.metadata.get(key) ?? {
-				uploaded: DateTime.toDateUtc(DateTime.makeUnsafe(0)),
-				etag: "fixture",
-			}),
-			size: bytes.byteLength,
-			arrayBuffer: async () => {
-				const buffer = new ArrayBuffer(bytes.byteLength);
-				new Uint8Array(buffer).set(bytes);
-				return buffer;
-			},
-			text: async () => (typeof value === "string" ? value : new TextDecoder().decode(value)),
-		};
-	}
-
-	async put(key: string, value: StudioObjectBucketBody): Promise<StudioObjectMetadata> {
-		this.objects.set(key, typeof value === "string" ? value : new Uint8Array(value));
-		const metadata = { uploaded: DateTime.toDateUtc(DateTime.nowUnsafe()), etag: nanoid() };
-		this.metadata.set(key, metadata);
-		return metadata;
-	}
-
-	async list(options: StudioObjectBucketListOptions): Promise<StudioObjectBucketListResult> {
-		return {
-			objects: Array.map(
-				Array.filter([...this.objects.keys()], (key) => Str.startsWith(options.prefix)(key)).sort(),
-				(key) => ({ key }),
+		StudioObjectStore.of({
+			head: Effect.fn("studioPersistence.objectStore.head")((key: string) =>
+				Effect.tryPromise({ try: () => bucket.head(key), catch: storageError("head", key) }),
 			),
-			truncated: false,
-		};
-	}
-}
+			delete: Effect.fn("studioPersistence.objectStore.delete")(function* (key: string) {
+				const deleteObject = bucket.delete?.bind(bucket);
+				if (!deleteObject) {
+					return yield* Effect.fail(
+						storageError(
+							"delete",
+							key,
+						)(new Error("Studio persistence object deletion is unavailable.")),
+					);
+				}
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
-
-export function isStudioObjectBucket(bucket: unknown): bucket is StudioObjectBucket {
-	return (
-		isRecord(bucket) &&
-		typeof bucket["get"] === "function" &&
-		typeof bucket["put"] === "function" &&
-		typeof bucket["list"] === "function" &&
-		typeof bucket["head"] === "function"
+				yield* Effect.tryPromise({
+					try: () => deleteObject(key),
+					catch: storageError("delete", key),
+				});
+			}),
+			getText: Effect.fn("studioPersistence.objectStore.get")(function* (key: string) {
+				const object = yield* Effect.tryPromise({
+					try: () => bucket.get(key),
+					catch: storageError("get", key),
+				});
+				return object
+					? yield* Effect.tryPromise({
+							try: () => object.text(),
+							catch: storageError("get", key),
+						})
+					: null;
+			}),
+			list: Effect.fn("studioPersistence.objectStore.list")(function* (
+				options: StudioObjectBucketListOptions,
+			) {
+				return yield* Effect.tryPromise({
+					try: () => bucket.list(options),
+					catch: storageError("list", options.prefix),
+				});
+			}),
+			put: Effect.fn("studioPersistence.objectStore.put")(function* (
+				key: string,
+				value: StudioObjectBucketBody,
+				options?: {
+					readonly httpMetadata?: { readonly contentType?: string };
+				},
+			) {
+				// R2 has no abortable put. Wait for the one atomic object operation to
+				// settle before releasing ownership; interruption cannot compensate it.
+				const metadata = yield* Effect.tryPromise({
+					try: () => bucket.put(key, value, options),
+					catch: storageError("put", key),
+				}).pipe(Effect.uninterruptible);
+				if (!metadata)
+					return yield* storageError("put", key)(new Error("R2 did not return object metadata."));
+				return metadata;
+			}),
+		}),
 	);
 }
 

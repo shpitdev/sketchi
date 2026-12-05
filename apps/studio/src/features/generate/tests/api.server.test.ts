@@ -17,6 +17,7 @@ import { describe, expect, it } from "vitest";
 
 import { type StudioEnv } from "../../../server/studio-env.server";
 import { runStudioEffect } from "../../../server/runtime.server";
+import { MemoryStudioObjectBucket } from "../../projects/tests/memory-bucket";
 import { serveDiagramsApi } from "../../build/http.server";
 
 /** A model's flowchart answer: the flowchart document. */
@@ -134,7 +135,10 @@ describe("generate responses installed CLIs can decode", () => {
 		const family = familyForType(type);
 		const diagram = type === "sankey" ? sankeyAnswer : { ...family.fixture };
 		const response = await generateRequest(
-			{ AI: fakeAiGateway(generationText(diagram)) },
+			{
+				SKETCHI_ARTIFACTS: new MemoryStudioObjectBucket(),
+				AI: fakeAiGateway(generationText(diagram)),
+			},
 			{ prompt: "Draw it", type },
 		);
 		const body = (await response.json()) as {
@@ -157,6 +161,7 @@ describe("public generate endpoint", () => {
 	it("reports the output limit without another model call", async () => {
 		const runs: unknown[] = [];
 		const env: StudioEnv = {
+			SKETCHI_ARTIFACTS: new MemoryStudioObjectBucket(),
 			AI: fakeAiGateway(
 				'{"title":"Release","diagram":{"type":"flowchart"',
 				(input) => runs.push(input),
@@ -189,6 +194,7 @@ describe("public generate endpoint", () => {
 			edges: Array.from({ length: steps - 1 }, (_, index) => [`n${index}`, `n${index + 1}`]),
 		};
 		const env: StudioEnv = {
+			SKETCHI_ARTIFACTS: new MemoryStudioObjectBucket(),
 			AI: fakeAiGateway(generationText(oversized), (input) => runs.push(input)),
 		};
 		const response = await generateRequest(env, { prompt: "Map a long flow", type: "flowchart" });
@@ -218,6 +224,7 @@ describe("public generate endpoint", () => {
 		});
 		let modelCalls = 0;
 		const env: StudioEnv = {
+			SKETCHI_ARTIFACTS: new MemoryStudioObjectBucket(),
 			AI: fakeAiGateway(wide, () => {
 				modelCalls++;
 			}),
@@ -243,6 +250,7 @@ describe("revising a stored diagram", () => {
 	it("rejects a base that is not a valid document before calling the model", async () => {
 		let called = false;
 		const env: StudioEnv = {
+			SKETCHI_ARTIFACTS: new MemoryStudioObjectBucket(),
 			AI: fakeAiGateway(generationText(flowchartAnswer), () => {
 				called = true;
 			}),

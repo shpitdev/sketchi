@@ -8,6 +8,7 @@ import { vi } from "vitest";
 
 import { generateCodeModeTypes } from "../mcp-docs/types";
 import { SKETCHI_CODE_MODE_TYPES } from "../mcp-docs.server";
+import { MemoryStudioObjectBucket } from "../../projects/tests/memory-bucket";
 
 /** A fresh module graph, as on a cold isolate: nothing from earlier requests survives. */
 let worker: Promise<typeof import("../mcp.server")> | undefined;
@@ -16,9 +17,10 @@ const coldStart = Effect.sync(() => {
 	worker = undefined;
 });
 const sessionHeaders: string[] = [];
+const env = { SKETCHI_ARTIFACTS: new MemoryStudioObjectBucket() };
 const workerFetch = (input: RequestInfo | URL, init?: RequestInit) =>
 	(worker ??= import("../mcp.server"))
-		.then((module) => module.handleSketchiMcpRequest(new Request(input, init), {}, () => {}))
+		.then((module) => module.handleSketchiMcpRequest(new Request(input, init), env, () => {}))
 		.then((response) => {
 			const session = response.headers.get("mcp-session-id");
 			if (session !== null) sessionHeaders.push(session);

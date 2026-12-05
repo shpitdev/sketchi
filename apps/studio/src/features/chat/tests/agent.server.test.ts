@@ -18,6 +18,7 @@ import { TestClock } from "effect/testing";
 
 import { runStudioEffect } from "../../../server/runtime.server";
 import { handleStudioAgentRequest } from "../agent.server";
+import { MemoryStudioObjectBucket } from "../../projects/tests/memory-bucket";
 import { toAgUiMessages, type ChatMessage } from "../chat-message";
 import { StudioAiModel, STUDIO_MODEL_IDLE_TIMEOUT } from "../model.server";
 import { attemptLimitIssue } from "../studio-build-tool.server";
@@ -95,7 +96,7 @@ it("keeps the gateway settings, all family contracts and compact build results o
 	});
 	const response = await runStudioEffect(handleStudioAgentRequest(request), {
 		request,
-		env: { AI: { gateway: () => gateway } },
+		env: { SKETCHI_ARTIFACTS: new MemoryStudioObjectBucket(), AI: { gateway: () => gateway } },
 		platform: { waitUntilPromise: () => undefined },
 	});
 	const body = await response.text();
@@ -166,6 +167,7 @@ async function runWire(respond: (round: number) => Response, content = "Draw a f
 			request,
 			platform: { waitUntilPromise: () => undefined },
 			env: {
+				SKETCHI_ARTIFACTS: new MemoryStudioObjectBucket(),
 				AI: {
 					gateway: () => ({
 						getUrl: async () => "",
@@ -309,6 +311,7 @@ it.each(["request", "response body", "response body with stalled gateway cleanup
 			request,
 			platform: { waitUntilPromise: (task) => void pending.push(task) },
 			env: {
+				SKETCHI_ARTIFACTS: new MemoryStudioObjectBucket(),
 				AI: {
 					gateway: () => ({
 						getUrl: async () => "",
@@ -393,6 +396,7 @@ it.each(["response headers", "the next event"])(
 				request,
 				platform: { waitUntilPromise: () => undefined },
 				env: {
+					SKETCHI_ARTIFACTS: new MemoryStudioObjectBucket(),
 					AI: {
 						gateway: () => ({
 							getUrl: async () => "",
@@ -493,7 +497,12 @@ describe("chat request boundaries", () => {
 		role: "user",
 		content: "Draw a flowchart",
 	};
-	function chat(body: unknown, env: Parameters<typeof runStudioEffect>[1]["env"] = {}) {
+	function chat(
+		body: unknown,
+		env: Parameters<typeof runStudioEffect>[1]["env"] = {
+			SKETCHI_ARTIFACTS: new MemoryStudioObjectBucket(),
+		},
+	) {
 		const request = new Request("https://studio.test/api/studio/chat", {
 			method: "POST",
 			body: JSON.stringify({ threadId: "studio", runId: "run-1", ...(body as object) }),
@@ -580,7 +589,11 @@ describe("Studio build results the model reads", () => {
 			handleStudioAgentRequest(request).pipe(
 				Effect.provideService(StudioAiModel, { model: Effect.succeed(model) }),
 			),
-			{ env: {}, platform: { waitUntilPromise: () => undefined }, request },
+			{
+				env: { SKETCHI_ARTIFACTS: new MemoryStudioObjectBucket() },
+				platform: { waitUntilPromise: () => undefined },
+				request,
+			},
 		);
 		const body = await response.text();
 		// The client still gets the scene.
@@ -649,7 +662,11 @@ describe("Studio build results the model reads", () => {
 			handleStudioAgentRequest(request).pipe(
 				Effect.provideService(StudioAiModel, { model: Effect.succeed(model) }),
 			),
-			{ env: {}, platform: { waitUntilPromise: () => undefined }, request },
+			{
+				env: { SKETCHI_ARTIFACTS: new MemoryStudioObjectBucket() },
+				platform: { waitUntilPromise: () => undefined },
+				request,
+			},
 		);
 		expect(response.status).toBe(200);
 		await response.text();

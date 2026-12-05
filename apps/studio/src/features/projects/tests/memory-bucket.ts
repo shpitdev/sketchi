@@ -1,0 +1,67 @@
+// @effect-diagnostics asyncFunction:off -- This in-memory R2 stand-in implements the platform Promise interface.
+import { nanoid } from "nanoid";
+import { Array, DateTime, String as Str } from "effect";
+
+import type {
+	StudioObjectBucket,
+	StudioObjectBucketBody,
+	StudioObjectBucketListOptions,
+	StudioObjectBucketListResult,
+	StudioObjectBucketObject,
+	StudioObjectMetadata,
+} from "../bucket.server";
+
+/** An in-memory `SKETCHI_ARTIFACTS` for tests. */
+export class MemoryStudioObjectBucket implements StudioObjectBucket {
+	readonly objects = new Map<string, string | Uint8Array>();
+	readonly metadata = new Map<string, StudioObjectMetadata>();
+	async head(key: string) {
+		return this.objects.has(key) ? (this.metadata.get(key) ?? null) : null;
+	}
+
+	async delete(key: string): Promise<unknown> {
+		this.objects.delete(key);
+		this.metadata.delete(key);
+		return null;
+	}
+
+	async get(key: string): Promise<StudioObjectBucketObject | null> {
+		const value = this.objects.get(key);
+		if (value === undefined) {
+			return null;
+		}
+
+		const bytes = typeof value === "string" ? new TextEncoder().encode(value) : value;
+
+		return {
+			...(this.metadata.get(key) ?? {
+				uploaded: DateTime.toDateUtc(DateTime.makeUnsafe(0)),
+				etag: "fixture",
+			}),
+			size: bytes.byteLength,
+			arrayBuffer: async () => {
+				const buffer = new ArrayBuffer(bytes.byteLength);
+				new Uint8Array(buffer).set(bytes);
+				return buffer;
+			},
+			text: async () => (typeof value === "string" ? value : new TextDecoder().decode(value)),
+		};
+	}
+
+	async put(key: string, value: StudioObjectBucketBody): Promise<StudioObjectMetadata> {
+		this.objects.set(key, typeof value === "string" ? value : new Uint8Array(value));
+		const metadata = { uploaded: DateTime.toDateUtc(DateTime.nowUnsafe()), etag: nanoid() };
+		this.metadata.set(key, metadata);
+		return metadata;
+	}
+
+	async list(options: StudioObjectBucketListOptions): Promise<StudioObjectBucketListResult> {
+		return {
+			objects: Array.map(
+				Array.filter([...this.objects.keys()], (key) => Str.startsWith(options.prefix)(key)).sort(),
+				(key) => ({ key }),
+			),
+			truncated: false,
+		};
+	}
+}

@@ -8,7 +8,8 @@ import type { StudioEnv } from "../../../server/studio-env.server";
 import type { CodeModePngRendererNamespace } from "../../render/browser-renderer.server";
 import { runStudioEffect } from "../../../server/runtime.server";
 import { IconDrawBudget } from "../budget-object.server";
-import { handleDrawIconRequest } from "../draw.server";
+import { serveDiagramsApi } from "../../build/http.server";
+import { MemoryStudioObjectBucket } from "../../projects/tests/memory-bucket";
 
 const SVG = `<svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" fill="#e01e5a"/></svg>`;
 const recipe = {
@@ -84,6 +85,7 @@ function fakeEnv(calls: Calls, authorReplies: unknown[]): StudioEnv {
 	};
 	return {
 		AI: ai,
+		SKETCHI_ARTIFACTS: new MemoryStudioObjectBucket(),
 		CODEMODE_PNG_RENDERER: renderer,
 		ASSETS: {
 			fetch: (input) => {
@@ -117,7 +119,7 @@ describe("drawing is bounded per client and per day", () => {
 			},
 			body: JSON.stringify(body),
 		});
-		return runStudioEffect(handleDrawIconRequest(request), {
+		return runStudioEffect(serveDiagramsApi(request), {
 			env,
 			request,
 			platform: { waitUntilPromise: () => undefined },
@@ -261,7 +263,12 @@ describe("drawing is bounded per client and per day", () => {
 
 	it("refuses a body above the upload cap before admission", async () => {
 		const body = { name: "Acme", svg: SVG };
-		const response = await withRequest({}, body, undefined, ICON_DRAW_REQUEST_MAX_BYTES + 1);
+		const response = await withRequest(
+			{ SKETCHI_ARTIFACTS: new MemoryStudioObjectBucket() },
+			body,
+			undefined,
+			ICON_DRAW_REQUEST_MAX_BYTES + 1,
+		);
 		expect(response.status).toBe(400);
 		expect(await response.json()).toMatchObject({
 			ok: false,

@@ -47,6 +47,7 @@ vi.mock("@sketchi/diagrams/canvas/patch", () => ({
 
 import { type StudioEnv } from "../../../server/studio-env.server";
 import { runStudioEffect } from "../../../server/runtime.server";
+import { MemoryStudioObjectBucket } from "../../projects/tests/memory-bucket";
 
 function testBoundary(env: StudioEnv, request: Request) {
 	return {
@@ -64,6 +65,7 @@ function serve(env: StudioEnv, request: Request) {
 	return runStudioEffect(serveDiagramsApi(request), testBoundary(env, request));
 }
 
+const env: StudioEnv = { SKETCHI_ARTIFACTS: new MemoryStudioObjectBucket() };
 const handleBuildFlowchartRequest = serve;
 const handleBuildMindmapRequest = serve;
 
@@ -268,7 +270,7 @@ describe("exact-base Code Mode HTTP status compatibility corpus", () => {
 			runtimeResults.setBuildFlowchart(result);
 			flowchart[name] = await observe(
 				await handleBuildFlowchartRequest(
-					{},
+					env,
 					postRequest("https://studio.test/api/v1/flowcharts/build", {}),
 				),
 			);
@@ -279,7 +281,7 @@ describe("exact-base Code Mode HTTP status compatibility corpus", () => {
 			runtimeResults.setBuildMindmap(result);
 			mindmap[name] = await observe(
 				await handleBuildMindmapRequest(
-					{},
+					env,
 					postRequest("https://studio.test/api/v1/mindmaps/build", {}),
 				),
 			);
@@ -290,7 +292,7 @@ describe("exact-base Code Mode HTTP status compatibility corpus", () => {
 			runtimeResults.setGetArtifact(result);
 			getArtifact[name] = await observe(
 				await handleGetArtifactRequest(
-					{},
+					env,
 					new Request("https://studio.test/api/v1/artifacts/artifact-http"),
 					"artifact-http",
 				),
@@ -302,7 +304,7 @@ describe("exact-base Code Mode HTTP status compatibility corpus", () => {
 			runtimeResults.setApplyDiagramPatch(result);
 			applyDiagramPatch[name] = await observe(
 				await handlePatchArtifactRequest(
-					{},
+					env,
 					postRequest("https://studio.test/api/v1/artifacts/artifact-source/patch", {
 						operations: [{ op: "rerouteEdges" }],
 					}),
@@ -313,7 +315,7 @@ describe("exact-base Code Mode HTTP status compatibility corpus", () => {
 
 		const requestTooLarge = await observe(
 			await handleBuildFlowchartRequest(
-				{},
+				env,
 				new Request("https://studio.test/api/v1/flowcharts/build", {
 					method: "POST",
 					headers: {

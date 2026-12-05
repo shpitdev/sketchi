@@ -12,7 +12,7 @@ import {
 	Scope,
 } from "effect";
 import "@tanstack/react-start/server-only";
-import { type BuildRuntimeEnvironment } from "@sketchi/diagrams/build";
+import { type ArtifactStorage, type BuildRuntimeEnvironment } from "@sketchi/diagrams/build";
 import {
 	makeWorkersTelemetryLayer,
 	SpanContent,
@@ -23,10 +23,9 @@ import {
 import { correlationIdHeader, createId } from "./correlation.server";
 import type { StudioEnv } from "./studio-env.server";
 import { StudioAiModelLive } from "../features/chat/model.server";
-import { StudioBuildHostLive, StudioBuildRequestLive } from "../features/build/capabilities.server";
+import { StudioBuildRequestLive } from "../features/build/capabilities.server";
 import { StudioGenerationLive } from "../features/generate/service.server";
 import { StudioCodeModeUsageLive } from "../features/build/usage-events.server";
-import { StudioProjectsHttpLive, StudioLocalBucketLive } from "../features/projects/host.server";
 import {
 	StudioBindings,
 	StudioRequestMetadata,
@@ -46,21 +45,17 @@ class StudioStreamFibers extends Context.Service<
 const StudioTelemetryLive = makeWorkersTelemetryLayer({
 	resource: { serviceName: "sketchi-studio" },
 });
-const StudioCoreLive = Layer.mergeAll(
+export const StudioHostLive = Layer.mergeAll(
 	StudioAiModelLive,
-	StudioBuildHostLive,
 	StudioCodeModeUsageLive,
 	StudioGenerationLive,
 	StudioTelemetryLive,
-);
-export const StudioHostLive = StudioProjectsHttpLive.pipe(
-	Layer.provideMerge(Layer.merge(StudioCoreLive, StudioLocalBucketLive)),
 );
 export type StudioHostServices = Layer.Success<typeof StudioHostLive>;
 export type StudioRequestEffect<A, E = never> = Effect.Effect<
 	A,
 	E,
-	StudioHostServices | BuildRuntimeEnvironment | StudioRequestServices
+	StudioHostServices | ArtifactStorage | BuildRuntimeEnvironment | StudioRequestServices
 >;
 export interface StudioRuntime {
 	readonly dispose: () => Promise<void>;

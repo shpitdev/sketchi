@@ -3,6 +3,7 @@
 // `./contract`; agent limits from `./policy`.
 export {
 	ArtifactStorage,
+	ArtifactStorageError,
 	ArtifactStorageMemory,
 	makeMemoryArtifactStorage,
 	makeObjectBucketArtifactStorage,
