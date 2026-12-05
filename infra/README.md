@@ -30,7 +30,7 @@ Credentials come from the environment, never from a file in the repo:
 pnpm nx run infra:plan      # what would change
 pnpm nx run infra:deploy    # build the apps with Vite and apply
 pnpm nx run infra:destroy   # remove every resource in the stage; refuses production and preview
-pnpm nx run infra:dev       # local workerd and Vite dev servers; Pipelines stay remote
+pnpm nx run infra:dev       # every app locally; see below
 ```
 
 The targets run in `infra/` and set `DO_NOT_TRACK=1`, which turns off Alchemy's usage telemetry;
@@ -39,8 +39,8 @@ set it yourself when running `alchemy` directly, from this directory. A stage th
 their resources.
 
 `alchemy plan` compares the stack with Alchemy's state, not with Cloudflare. To find changes made
-outside the stack, such as a Wrangler rollback, run `alchemy drift`; `alchemy drift --repair`
-redeploys what drifted.
+outside the stack, such as a rollback in the dashboard, run `alchemy drift`; `alchemy drift
+--repair` redeploys what drifted.
 
 State lives in the `sketchi-alchemy-state` Worker in the account, created on first use with
 `alchemy state bootstrap`. Local logs and dev data go to `infra/.alchemy/`, which Git ignores.
@@ -48,9 +48,30 @@ State lives in the `sketchi-alchemy-state` Worker in the account, created on fir
 `infra:destroy` does not empty R2 buckets; empty a stage's buckets first or the destroy stops at
 them.
 
+## Local development
+
+`pnpm dev` (`infra:dev`) runs every app; `pnpm nx dev <app>` runs `alchemy dev --include <App>`
+for one. The stage defaults to `dev_<user>`. Under `alchemy dev` the stack:
+
+- keeps its state in `infra/.alchemy/` instead of the account's state store, so a dev stage
+  never touches deployed state or another developer's;
+- serves each app through its Vite dev server, with the Worker code in local workerd, on the
+  app's port from `tools/build-config/workers.ts`;
+- emulates D1, R2 and Durable Objects locally, with data in `infra/.alchemy/local/`;
+- leaves out span storage, because Pipelines have no local emulation; apps then skip span export;
+- reaches the account only for Workers AI and Browser Run, through short-lived edge preview
+  sessions that end with the process.
+
+So a dev session creates nothing in Cloudflare that outlives it. Delete `infra/.alchemy/` to
+reset local data. Values in `infra/.env` override a few app variables in dev only:
+`SKETCHI_ICONS_URL` and `SKETCHI_PLAYGROUND_URL` for web, and `COMMUNITY_ADMIN_TOKEN` and the
+`EXCALIDRAW_LIBRARY_*` stand-ins for icons.
+
 ## Build
 
-Alchemy builds each app with its own `vite.config.ts`. While it does, the configs drop
-`@cloudflare/vite-plugin` (Alchemy injects its own) and keep the build inside the app's `dist/`,
-because Alchemy names Worker modules relative to the app and Cloudflare cannot start a Worker
-whose modules are named `../../dist/...`.
+Alchemy builds each app with its own `vite.config.ts` and injects its Cloudflare plugin with the
+stack's bindings. A standalone `pnpm nx build <app>` adds the same plugin itself, through
+`tools/build-config/worker-vite.ts`, with the entry and compatibility settings the stack deploys,
+and writes the Worker to the app's `dist/`. The build stays inside the app because Alchemy names
+Worker modules relative to it, and Cloudflare cannot start a Worker whose modules are named
+`../../dist/...`.

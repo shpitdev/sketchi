@@ -26,7 +26,6 @@
 				"{workspaceRoot}/tools/build-config/{client-server-boundary,excalidraw-fonts,workers}.ts",
 				"{workspaceRoot}/.github/{actions,workflows}/**/*",
 				"{workspaceRoot}/{apps,packages,tools}/**/package.json",
-				"{workspaceRoot}/apps/{editor,icons,studio,web}/wrangler.jsonc",
 				"{workspaceRoot}/apps/{editor,studio,web}/public/_headers",
 				"{workspaceRoot}/packages/editor-surface/public/fonts/Excalifont/**/*",
 				{

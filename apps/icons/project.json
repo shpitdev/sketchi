@@ -7,7 +7,7 @@
 	"namedInputs": {
 		"workerBuildConfig": [
 			"{workspaceRoot}/tools/build-config/workers.ts",
-			"{workspaceRoot}/tools/build-config/local-dev-ports.ts",
+			"{workspaceRoot}/tools/build-config/worker-vite.ts",
 			"{workspaceRoot}/packages/editor-surface/src/theme.css"
 		]
 	},
@@ -16,35 +16,17 @@
 			"executor": "nx:run-commands",
 			"inputs": ["production", "^production", "workerBuildConfig"],
 			"dependsOn": ["sync-catalog-assets"],
-			"outputs": ["{workspaceRoot}/dist/apps/icons", "{projectRoot}/.wrangler/deploy/config.json"],
+			"outputs": ["{projectRoot}/dist"],
 			"options": {
 				"command": "vite build --config apps/icons/vite.config.ts"
-			}
-		},
-		"cf-typegen": {
-			"executor": "nx:run-commands",
-			"options": {
-				"command": "wrangler types --config apps/icons/wrangler.jsonc"
-			}
-		},
-		"deploy": {
-			"executor": "nx:run-commands",
-			"dependsOn": ["build"],
-			"options": {
-				"command": "wrangler deploy --config dist/apps/icons/server/wrangler.json"
 			}
 		},
 		"dev": {
 			"executor": "nx:run-commands",
 			"dependsOn": ["sync-catalog-assets"],
 			"options": {
-				"command": "vite dev --config apps/icons/vite.config.ts"
-			}
-		},
-		"preview": {
-			"executor": "nx:run-commands",
-			"options": {
-				"command": "vite preview --config apps/icons/vite.config.ts --host 127.0.0.1 --port 6303"
+				"cwd": "infra",
+				"command": "DO_NOT_TRACK=1 alchemy dev --include Icons"
 			}
 		},
 		"sync-catalog-assets": {
