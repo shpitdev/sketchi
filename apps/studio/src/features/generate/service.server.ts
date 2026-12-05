@@ -29,9 +29,8 @@ import { workersAiFamilyNarrowingLayer } from "@sketchi/diagrams/generate/family
 import { type WorkersAiRunner } from "@sketchi/diagrams/generate/jev-workers-ai";
 import { Context, Effect, Layer } from "effect";
 
-import { aiEnvironment } from "../../server/ai-env.server";
+import { studioAi } from "../../server/ai-env.server";
 import { logosNamedIn } from "../build/icon-catalog.server";
-import type { StudioEnv } from "../../server/studio-env.server";
 import { StudioBindings } from "../../server/context.server";
 
 export interface GenerateDiagramServiceInput {
@@ -46,7 +45,6 @@ export interface StudioGenerationShape {
 	readonly generate: (
 		input: GenerateDiagramServiceInput,
 	) => Effect.Effect<DiagramGenerationCandidate, DiagramGenerationError, StudioBindings>;
-	readonly defaultModel: (env: StudioEnv) => string;
 }
 
 export class StudioGeneration extends Context.Service<StudioGeneration, StudioGenerationShape>()(
@@ -107,12 +105,12 @@ export const StudioGenerationLive = Layer.effect(
 		});
 
 		return StudioGeneration.of({
-			defaultModel: (env) => aiEnvironment(env).generateModel,
 			generate: Effect.fn("playground.generation.generate")(function* (input) {
 				const env = yield* StudioBindings;
-				const config = aiEnvironment(env);
 				const model =
-					input.model && !isLegacyCliDefaultModel(input.model) ? input.model : config.generateModel;
+					input.model && !isLegacyCliDefaultModel(input.model)
+						? input.model
+						: studioAi.generateModel;
 				const route = gatewayChatRouteForModel(model);
 				if (!env.AI) {
 					return yield* DiagramGenerationConfigurationError.make({
@@ -120,7 +118,7 @@ export const StudioGenerationLive = Layer.effect(
 						provider: route.provider,
 					});
 				}
-				const client = yield* clientForBindings(env.AI, config.gatewayId, route);
+				const client = yield* clientForBindings(env.AI, studioAi.gatewayId, route);
 				// A revision keeps the logos its current diagram names, as well as any the request adds.
 				const logos = logosNamedIn(
 					// @effect-diagnostics-next-line globalJsonInEffect:off -- The prompt adapter preserves the exact JSON text appended for an existing base diagram.

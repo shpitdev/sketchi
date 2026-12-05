@@ -35,7 +35,7 @@ import { normalizeCode } from "@cloudflare/codemode";
 import { CodeModeSandbox, CodeModeExecutionError, type SandboxFunctions } from "./sandbox.server";
 import { withTelemetryCorrelation } from "@sketchi/observability";
 import { drawIconForAgent } from "../icons/draw.server";
-import { StudioBindings, StudioClock, StudioRequestMetadata } from "../../server/context.server";
+import { StudioBindings, StudioRequestMetadata } from "../../server/context.server";
 import { PNG_EXPORT_TIMEOUT_MS } from "../render/browser-render-pool.server";
 import { SKETCHI_EXECUTE_CODE_DESCRIPTION } from "./mcp-docs.server";
 import { StudioCodeModeUsage } from "../build/usage-events.server";
@@ -392,12 +392,11 @@ function artifactDeliveryFrom(
 export const executeSketchiCodeMode = Effect.fn("studio.mcp.execute")(function* (
 	input: typeof ExecuteRequestSchema.Type,
 ) {
-	const clock = yield* StudioClock;
 	const metadata = yield* StudioRequestMetadata;
 	const usage = yield* StudioCodeModeUsage;
 	const sandbox = yield* CodeModeSandbox;
 	const usageContext = yield* usage.createContext;
-	const startedAt = yield* clock.nowMillis;
+	const startedAt = yield* Clock.currentTimeMillis;
 	const builds = yield* Ref.make<readonly ExecuteBuild[]>([]);
 	const deadline = (yield* Clock.currentTimeMillis) + DEFAULT_PNG_BUDGET_MS;
 	const executed = yield* Effect.scoped(
@@ -476,7 +475,7 @@ export const executeSketchiCodeMode = Effect.fn("studio.mcp.execute")(function* 
 	};
 	yield* usage.capture({
 		context: usageContext,
-		durationMs: (yield* clock.nowMillis) - startedAt,
+		durationMs: (yield* Clock.currentTimeMillis) - startedAt,
 		operation: "execute",
 		requestBody: input,
 		responseBody: output,

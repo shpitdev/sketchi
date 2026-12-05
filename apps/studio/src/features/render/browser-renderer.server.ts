@@ -2,7 +2,7 @@ import "@tanstack/react-start/server-only";
 
 import type { ArtifactRenderer } from "@sketchi/diagrams/build";
 import { recordMetric, TelemetryCorrelation } from "@sketchi/observability";
-import { Clock, Context, Effect, Layer, Metric, Option, Schema } from "effect";
+import { Clock, Effect, Metric, Option, Schema } from "effect";
 
 import {
 	BrowserRenderingFailure,
@@ -68,22 +68,6 @@ export interface CloudflareBrowserRunArtifactRenderer extends ArtifactRenderer {
 		input: Parameters<ArtifactRenderer["renderPng"]>[0],
 	) => Effect.Effect<ArrayBuffer | Uint8Array, BrowserRenderingFailure | BrowserRenderingTimeout>;
 }
-
-export interface StudioBrowserRenderingShape {
-	readonly renderer: (
-		renderers: CodeModePngRendererNamespace,
-		options?: CloudflareBrowserRunRendererOptions,
-	) => CloudflareBrowserRunArtifactRenderer;
-}
-
-export class StudioBrowserRendering extends Context.Service<
-	StudioBrowserRendering,
-	StudioBrowserRenderingShape
->()("@sketchi/studio/StudioBrowserRendering") {}
-
-export const StudioBrowserRenderingLive = Layer.succeed(StudioBrowserRendering, {
-	renderer: createCloudflareBrowserRunArtifactRenderer,
-});
 
 /** The export harness page Browser Rendering loads. */
 export function browserRunHarnessUrl(options: CloudflareBrowserRunRendererOptions = {}): string {

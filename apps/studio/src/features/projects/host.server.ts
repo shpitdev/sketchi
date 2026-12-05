@@ -12,10 +12,11 @@ import { makeStudioSessionServiceLayer } from "./session.server";
 import { StudioSourceArtifactError } from "./errors.server";
 import { StudioSourceArtifactStore } from "./source-artifacts.server";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
-import { Context, Effect, Layer, Schema, Result } from "effect";
+import { Context, DateTime, Effect, Layer, Schema, Result } from "effect";
 
 import { artifactStoreForBindings } from "../build/capabilities.server";
-import { StudioBindings, StudioClock, StudioIds } from "../../server/context.server";
+import { StudioBindings } from "../../server/context.server";
+import { createId } from "../../server/correlation.server";
 
 export class StudioLocalBucket extends Context.Service<
 	StudioLocalBucket,
@@ -37,9 +38,7 @@ export class StudioProjectsHttp extends Context.Service<
 export const StudioProjectsHttpLive = Layer.effect(
 	StudioProjectsHttp,
 	Effect.gen(function* () {
-		const clock = yield* StudioClock;
 		const localStorage = yield* ArtifactStorage;
-		const ids = yield* StudioIds;
 		const localBucket = yield* StudioLocalBucket;
 
 		// These services are stateless. Each request owns its binding-specific layer;
@@ -59,7 +58,7 @@ export const StudioProjectsHttpLive = Layer.effect(
 						}).pipe(
 							Effect.provideService(ArtifactStorage, storage),
 							Effect.provideService(BuildRuntimeEnvironment, {
-								createId: ids.create,
+								createId,
 							}),
 						);
 						if (!artifact.ok) {
@@ -90,10 +89,10 @@ export const StudioProjectsHttpLive = Layer.effect(
 				});
 				const dependencies = Layer.mergeAll(
 					makeStudioRecordFactoryLayer({
-						createId: (kind) => makeStudioRecordId(ids.create(kind)),
-						now: clock.nowIso.pipe(Effect.map(makeIsoDateString)),
+						createId: (kind) => makeStudioRecordId(createId(kind)),
+						now: DateTime.now.pipe(Effect.map((now) => makeIsoDateString(DateTime.formatIso(now)))),
 					}),
-					makeStudioSessionServiceLayer({ createSessionId: () => ids.create("anon") }),
+					makeStudioSessionServiceLayer({ createSessionId: () => createId("anon") }),
 					makeStudioObjectStoreLayer(env.SKETCHI_ARTIFACTS ?? localBucket),
 					Layer.succeed(StudioSourceArtifactStore, sourceArtifacts),
 				);

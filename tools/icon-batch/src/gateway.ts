@@ -12,7 +12,7 @@ import {
 	HttpClientResponse,
 } from "effect/http";
 
-/** Studio's gateway (`SKETCHI_AI_GATEWAY_ID`). */
+/** Studio's gateway (`studioAi.gatewayId` in Studio's `ai-env.server.ts`). */
 export const SKETCHI_GATEWAY_ID = "google-ai-studio";
 
 export interface GatewayAccess {

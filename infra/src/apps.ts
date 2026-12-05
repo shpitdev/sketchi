@@ -115,10 +115,6 @@ export const Apps = Effect.fn("infra.apps")(function* (input: AppsInput) {
 		...appProps(input, "studio"),
 		observability: { enabled: true, traces: { enabled: true, headSamplingRate: 1 } },
 		env: {
-			// Studio's model calls still go through the shared gateway until Sketchi's has keys.
-			SKETCHI_AI_GATEWAY_ID: "google-ai-studio",
-			SKETCHI_AI_GENERATE_MODEL: "anthropic/claude-haiku-5-5",
-			SKETCHI_STUDIO_MODEL: "anthropic/claude-haiku-5-5",
 			// Icon draws a day across every client: about $0.015 each.
 			SKETCHI_ICON_DAILY_DRAWS: isProduction(stage) ? "300" : "100",
 			AI: Cloudflare.Workers.AI().pipe(Alchemy.remote()),

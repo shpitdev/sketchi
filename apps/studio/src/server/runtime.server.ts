@@ -9,7 +9,6 @@ import {
 	Layer,
 	ManagedRuntime,
 	pipe,
-	Predicate,
 	Scope,
 } from "effect";
 import "@tanstack/react-start/server-only";
@@ -21,8 +20,7 @@ import {
 	withTelemetryCorrelation,
 	withTelemetryExport,
 } from "@sketchi/observability";
-import { correlationIdHeader } from "./correlation.server";
-import { RequestBodyReadError } from "./request-body.server";
+import { correlationIdHeader, createId } from "./correlation.server";
 import type { StudioEnv } from "./studio-env.server";
 import { StudioAiModelLive } from "../features/chat/model.server";
 import { StudioBuildHostLive, StudioBuildRequestLive } from "../features/build/capabilities.server";
@@ -31,10 +29,6 @@ import { StudioCodeModeUsageLive } from "../features/build/usage-events.server";
 import { StudioProjectsHttpLive, StudioLocalBucketLive } from "../features/projects/host.server";
 import {
 	StudioBindings,
-	StudioClockLive,
-	StudioIds,
-	StudioIdsLive,
-	StudioPlatformCallbacks,
 	StudioRequestMetadata,
 	type StudioPlatformBoundaryShape,
 	type StudioRequestServices,
@@ -44,17 +38,15 @@ export interface StudioRequestBoundary {
 	readonly platform: StudioPlatformBoundaryShape;
 	readonly request: Request;
 }
-/** Work one request leaves running: its response stream and callbacks. */
-class StudioCallbackFibers extends Context.Service<
-	StudioCallbackFibers,
+/** Work one request leaves running: recording its response stream. */
+class StudioStreamFibers extends Context.Service<
+	StudioStreamFibers,
 	FiberSet.FiberSet<unknown, unknown>
->()("@sketchi/studio/StudioCallbackFibers") {}
+>()("@sketchi/studio/StudioStreamFibers") {}
 const StudioTelemetryLive = makeWorkersTelemetryLayer({
 	resource: { serviceName: "sketchi-studio" },
 });
 const StudioCoreLive = Layer.mergeAll(
-	StudioClockLive,
-	StudioIdsLive,
 	StudioAiModelLive,
 	StudioBuildHostLive,
 	StudioCodeModeUsageLive,
@@ -68,37 +60,21 @@ export type StudioHostServices = Layer.Success<typeof StudioHostLive>;
 export type StudioRequestEffect<A, E = never> = Effect.Effect<
 	A,
 	E,
-	StudioHostServices | BuildRuntimeEnvironment | StudioRequestServices | StudioRequestCallbacks
->;
-export type StudioCallbackEffect<A, E = never> = Effect.Effect<
-	A,
-	E,
 	StudioHostServices | BuildRuntimeEnvironment | StudioRequestServices
 >;
-export type StudioRequestRunner = <A, E>(effect: StudioCallbackEffect<A, E>) => Promise<A>;
-export interface StudioRequestCallbacksShape {
-	readonly runPromise: StudioRequestRunner;
-}
-export class StudioRequestCallbacks extends Context.Service<
-	StudioRequestCallbacks,
-	StudioRequestCallbacksShape
->()("@sketchi/studio/StudioRequestCallbacks") {}
-type StudioHttpError = RequestBodyReadError;
-type StudioRequestResult<A, E> =
-	| A
-	| (unknown extends E ? Response : E extends StudioHttpError ? Response : never);
 export interface StudioRuntime {
 	readonly dispose: () => Promise<void>;
 	readonly run: <A, E>(
 		effect: StudioRequestEffect<A, E>,
 		boundary: StudioRequestBoundary,
-	) => Promise<StudioRequestResult<A, E>>;
+	) => Promise<A>;
 }
 function runWithStudioRuntime<A, E>(
 	runtime: ManagedRuntime.ManagedRuntime<StudioHostServices, never>,
 	effect: StudioRequestEffect<A, E>,
 	boundary: StudioRequestBoundary,
-): Promise<StudioRequestResult<A, E>>;
+): Promise<A>;
+// A recorded stream replaces the handler's Response with one of the same kind.
 function runWithStudioRuntime<A, E>(
 	runtime: ManagedRuntime.ManagedRuntime<StudioHostServices, never>,
 	effect: StudioRequestEffect<A, E>,
@@ -106,15 +82,14 @@ function runWithStudioRuntime<A, E>(
 ): Promise<A | Response> {
 	const rayId = boundary.request.headers.get("cf-ray") ?? undefined;
 	const program = Effect.gen(function* () {
-		const ids = yield* StudioIds;
-		const callbackFibers = yield* StudioCallbackFibers;
+		const streamFibers = yield* StudioStreamFibers;
 		const url = new URL(boundary.request.url);
 		const traceId =
-			correlationIdHeader(boundary.request, "x-sketchi-trace-id") ?? ids.create("trace");
+			correlationIdHeader(boundary.request, "x-sketchi-trace-id") ?? createId("trace");
 		// One run and attempt per request, so every span of it carries them.
-		const runId = correlationIdHeader(boundary.request, "x-sketchi-run-id") ?? ids.create("run");
+		const runId = correlationIdHeader(boundary.request, "x-sketchi-run-id") ?? createId("run");
 		const attemptId =
-			correlationIdHeader(boundary.request, "x-sketchi-attempt-id") ?? ids.create("attempt");
+			correlationIdHeader(boundary.request, "x-sketchi-attempt-id") ?? createId("attempt");
 		const requestRoute = normalizedRequestRoute(url.pathname);
 		const requestAnnotations = {
 			"request.method": boundary.request.method,
@@ -131,38 +106,21 @@ function runWithStudioRuntime<A, E>(
 			"url.full": boundary.request.url,
 		});
 		const requestSpan = yield* Effect.currentSpan;
-		const runTrackedEffect = yield* FiberSet.runtimePromise(callbackFibers)<StudioHostServices>();
-		const withRequestContext = <A2, E2>(
-			callbackEffect: StudioCallbackEffect<A2, E2>,
-			spanName: string,
-		) =>
-			callbackEffect.pipe(
-				Effect.provide(requestContext),
-				Effect.withSpan(spanName, { parent: requestSpan }),
-				Effect.annotateSpans(requestAnnotations),
-				Effect.annotateLogs(requestAnnotations),
-				(callbackProgram) => withTelemetryCorrelation(callbackProgram, correlation),
-			);
-		const runDeferredEffect: StudioRequestRunner = (callbackEffect) =>
-			runTrackedEffect(withRequestContext(callbackEffect, "playground.request.deferred"));
+		const runTrackedEffect = yield* FiberSet.runtimePromise(streamFibers)();
 		const recordStreamEnd = (recorded: Effect.Effect<void>) =>
 			boundary.platform.waitUntilPromise(
-				runTrackedEffect(withRequestContext(recorded, "playground.response.stream")).catch(
-					() => undefined,
-				),
+				runTrackedEffect(
+					recorded.pipe(
+						Effect.withSpan("playground.response.stream", { parent: requestSpan }),
+						Effect.annotateSpans(requestAnnotations),
+						Effect.annotateLogs(requestAnnotations),
+						(streamProgram) => withTelemetryCorrelation(streamProgram, correlation),
+					),
+				).catch(() => undefined),
 			);
-		const runRequestEffect: StudioRequestRunner = (callbackEffect) =>
-			runTrackedEffect(withRequestContext(callbackEffect, "playground.request.callback"), {
-				signal: boundary.request.signal,
-			});
 		const baseRequestContext = pipe(
 			Context.empty(),
 			Context.add(StudioBindings, boundary.env),
-			Context.add(StudioPlatformCallbacks, {
-				waitUntil: (deferredEffect) =>
-					boundary.platform.waitUntilPromise(runDeferredEffect(deferredEffect)),
-				waitUntilPromise: boundary.platform.waitUntilPromise,
-			}),
 			Context.add(StudioRequestMetadata, {
 				attemptId,
 				method: boundary.request.method,
@@ -177,24 +135,7 @@ function runWithStudioRuntime<A, E>(
 			Layer.build(StudioBuildRequestLive).pipe(Effect.provide(baseRequestContext)),
 		);
 		const requestContext = Context.merge(baseRequestContext, buildContext);
-		const errorResponse = (tag: StudioHttpError["_tag"], status: number, message: string) =>
-			Effect.logError("Playground HTTP request failed", {
-				error_tag: tag,
-			}).pipe(
-				Effect.as(
-					Response.json(
-						{ ok: false, error: message },
-						{ status, headers: { "Cache-Control": "no-store" } },
-					),
-				),
-			);
 		const result = yield* effect.pipe(
-			Effect.catchIf(Predicate.isTagged("RequestBodyReadError"), () =>
-				errorResponse("RequestBodyReadError", 400, "The request body could not be read."),
-			),
-			Effect.provideService(StudioRequestCallbacks, {
-				runPromise: runRequestEffect,
-			}),
 			Effect.provide(requestContext),
 			Effect.annotateSpans(requestAnnotations),
 			Effect.annotateLogs(requestAnnotations),
@@ -221,16 +162,16 @@ function runWithStudioRuntime<A, E>(
 	const request = Effect.gen(function* () {
 		const services = yield* Effect.context<never>();
 		const scope = yield* Scope.make();
-		const callbackFibers = yield* FiberSet.make<unknown, unknown>().pipe(Scope.provide(scope));
-		// The request ends once its handler, stream and callbacks have; closing its scope then
+		const streamFibers = yield* FiberSet.make<unknown, unknown>().pipe(Scope.provide(scope));
+		// The request ends once its handler and stream have; closing its scope then
 		// sends its spans.
-		const end = FiberSet.awaitEmpty(callbackFibers).pipe(
+		const end = FiberSet.awaitEmpty(streamFibers).pipe(
 			Effect.andThen(Scope.close(scope, Exit.void)),
 		);
 		return yield* program.pipe(
 			withTelemetryExport({ pipeline: boundary.env.TELEMETRY_SPANS, scope }),
 			Effect.withSpan("playground.request"),
-			Effect.provideService(StudioCallbackFibers, callbackFibers),
+			Effect.provideService(StudioStreamFibers, streamFibers),
 			Effect.ensuring(
 				Effect.sync(() => boundary.platform.waitUntilPromise(Effect.runPromiseWith(services)(end))),
 			),
@@ -333,12 +274,9 @@ function recordBody(message: Response, attribute: string): Effect.Effect<void> {
 	if (message.bodyUsed) return Effect.annotateCurrentSpan(`${attribute}_error`, "already read");
 	const copy = message.clone();
 	const text = isTextBody(message.headers.get("content-type") ?? "");
-	return Effect.tryPromise({
-		try: async (): Promise<string | Uint8Array> =>
-			text ? copy.text() : new Uint8Array(await copy.arrayBuffer()),
-		catch: (cause) =>
-			RequestBodyReadError.make({ cause, message: "Unable to record response body." }),
-	}).pipe(
+	return Effect.tryPromise(async (): Promise<string | Uint8Array> =>
+		text ? copy.text() : new Uint8Array(await copy.arrayBuffer()),
+	).pipe(
 		Effect.matchEffect({
 			onFailure: (error) =>
 				Effect.annotateCurrentSpan(`${attribute}_error`, toJsonValue(error.cause)),

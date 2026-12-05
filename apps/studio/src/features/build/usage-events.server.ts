@@ -5,7 +5,8 @@ import { type ArtifactFormat, type ArtifactFormatRef } from "@sketchi/drawing/ar
 import { SpanContent } from "@sketchi/observability";
 import { Context, Effect, Layer } from "effect";
 
-import { StudioIds, StudioRequestMetadata } from "../../server/context.server";
+import { StudioRequestMetadata } from "../../server/context.server";
+import { createId } from "../../server/correlation.server";
 
 const MAX_ISSUE_DEPTH = 8;
 
@@ -95,11 +96,7 @@ export interface StudioCodeModeUsageShape {
 	readonly capture: (
 		input: CodeModeUsageCaptureInput,
 	) => Effect.Effect<void, never, StudioRequestMetadata>;
-	readonly createContext: Effect.Effect<
-		CodeModeUsageContext,
-		never,
-		StudioIds | StudioRequestMetadata
-	>;
+	readonly createContext: Effect.Effect<CodeModeUsageContext, never, StudioRequestMetadata>;
 }
 
 export class StudioCodeModeUsage extends Context.Service<
@@ -110,11 +107,10 @@ export class StudioCodeModeUsage extends Context.Service<
 /** The request's run and attempt, and a new event for this call. */
 const createCodeModeUsageContext = Effect.fn("playground.codeModeUsage.createContext")(
 	function* () {
-		const ids = yield* StudioIds;
 		const metadata = yield* StudioRequestMetadata;
 		return {
 			attemptId: metadata.attemptId,
-			eventId: ids.create("event"),
+			eventId: createId("event"),
 			runId: metadata.runId,
 		};
 	},

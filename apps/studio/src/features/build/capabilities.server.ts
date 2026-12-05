@@ -9,21 +9,18 @@ import {
 } from "@sketchi/diagrams/build";
 import type { ArtifactFormat } from "@sketchi/drawing/artifacts";
 import { Context, Effect, Layer } from "effect";
-import { StudioBindings, StudioIds, StudioRequestMetadata } from "../../server/context.server";
+import { StudioBindings, StudioRequestMetadata } from "../../server/context.server";
+import { createId } from "../../server/correlation.server";
 import {
+	createCloudflareBrowserRunArtifactRenderer,
 	DEFAULT_ASSET_ORIGIN,
-	StudioBrowserRendering,
-	StudioBrowserRenderingLive,
 	type CloudflareBrowserRunRendererOptions,
 } from "../render/browser-renderer.server";
 import { studioCommunityIcons } from "./community-icons.server";
 import { studioIconCatalog } from "./icon-catalog.server";
 
 /** Concrete host capabilities only. Family operations and policy stay in diagrams. */
-export const StudioBuildHostLive = Layer.merge(
-	StudioBrowserRenderingLive,
-	Layer.sync(ArtifactStorage, makeMemoryArtifactStorage),
-);
+export const StudioBuildHostLive = Layer.sync(ArtifactStorage, makeMemoryArtifactStorage);
 
 export function artifactStoreForBindings(
 	env: Context.Service.Shape<typeof StudioBindings>,
@@ -66,13 +63,11 @@ function isLocalOrigin(origin: string): boolean {
 export const StudioBuildRequestLive = Layer.effectContext(
 	Effect.gen(function* () {
 		const env = yield* StudioBindings;
-		const ids = yield* StudioIds;
 		const metadata = yield* StudioRequestMetadata;
-		const browserRendering = yield* StudioBrowserRendering;
 		const localStorage = yield* ArtifactStorage;
 		return Context.make(ArtifactStorage, artifactStoreForBindings(env, localStorage)).pipe(
 			Context.add(BuildRuntimeEnvironment, {
-				createId: ids.create,
+				createId,
 				artifactUrl: (input) => artifactUrl(metadata.origin, input),
 				...(env.ASSETS ? { icons: studioIconCatalog(env.ASSETS, metadata.origin) } : {}),
 				...(env.COMMUNITY_ICONS
@@ -80,7 +75,7 @@ export const StudioBuildRequestLive = Layer.effectContext(
 					: {}),
 				...(env.CODEMODE_PNG_RENDERER
 					? {
-							renderer: browserRendering.renderer(
+							renderer: createCloudflareBrowserRunArtifactRenderer(
 								env.CODEMODE_PNG_RENDERER,
 								rendererOptions(metadata.origin),
 							),

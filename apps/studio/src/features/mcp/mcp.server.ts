@@ -15,12 +15,7 @@ import { SecureRandom } from "effect/crypto";
 import { McpProtocol, McpSchema, McpServer } from "effect/ai";
 import { HttpMiddleware, HttpRouter, HttpServer, HttpServerRequest } from "effect/http";
 import type { StudioEnv } from "../../server/studio-env.server";
-import {
-	StudioBindings,
-	StudioClockLive,
-	StudioIdsLive,
-	StudioRequestMetadata,
-} from "../../server/context.server";
+import { StudioBindings, StudioRequestMetadata } from "../../server/context.server";
 import { correlationIdHeader } from "../../server/correlation.server";
 import { StudioBuildHostLive, StudioBuildRequestLive } from "../build/capabilities.server";
 import { StudioCodeModeUsageLive } from "../build/usage-events.server";
@@ -77,13 +72,7 @@ function makeStudioMcpHandler(origin: string | null, env: StudioEnv): McpWebHand
 	}).pipe(
 		Layer.provide(HttpServer.layerServices),
 		Layer.provideMerge(
-			Layer.mergeAll(
-				StudioBuildHostLive,
-				StudioClockLive,
-				StudioIdsLive,
-				StudioCodeModeUsageLive,
-				CodeModeSandboxLive,
-			),
+			Layer.mergeAll(StudioBuildHostLive, StudioCodeModeUsageLive, CodeModeSandboxLive),
 		),
 		Layer.provideMerge(makeWorkersTelemetryLayer({ resource: { serviceName: "sketchi-studio" } })),
 		Layer.provideMerge(Layer.succeed(HttpMiddleware.TracerDisabledWhen, () => true)),
