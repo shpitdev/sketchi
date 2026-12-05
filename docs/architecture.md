@@ -173,7 +173,7 @@ joins the rows back together.
 The stream schema is `packages/observability/spans.schema.json`.
 `pnpm telemetry:resources` prints the map. Both sets belong to the Alchemy stack in
 `infra/`: production's to the `production` stage, the preview ones to the `preview` stage,
-which every preview deploy applies before the PR's own stage. Sinks roll a file every 60 seconds, which is Pipelines' minimum, so a
+which deploys from `main` (`preview-data-deploy`). Sinks roll a file every 60 seconds, which is Pipelines' minimum, so a
 row is queryable about a minute after its request ends. Both catalogs compact
 to 128 MB files and expire snapshots older than 7 days, keeping at least 5.
 Pipelines ingestion is free. Delivery to Iceberg costs $0.06/GB after 50 GB a
