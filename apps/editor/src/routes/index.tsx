@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { ExcalidrawWorkspace } from "../components/excalidraw-workspace";
 import { SvgIconWorkspace } from "../components/svg-icon-workspace";
@@ -22,7 +22,9 @@ function HomeRoute() {
 				<div>
 					<h1>Workspace import unavailable</h1>
 					<span>{handoff.message}</span>
-					<a href="/">Return to sample workspace</a>
+					<Link search={{}} to="/">
+						Return to sample workspace
+					</Link>
 				</div>
 			</main>
 		);

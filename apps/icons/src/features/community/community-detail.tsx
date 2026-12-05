@@ -1,12 +1,15 @@
+import { useAtomValue } from "@effect/atom-react";
 import { Array as Arr, DateTime, Option } from "effect";
 import { Icon } from "@sketchi/ui/components/icon";
 import { useRef } from "react";
 import { Dialog as Modal } from "radix-ui";
 
 import type { CommunityIconEntry } from "./entry";
+import { drawnNames } from "../browser/drawn-names";
+import { previewMode } from "../browser/preview-mode";
 import { DrawnIcon } from "../../components/drawn-icon";
 import { NamesToggle } from "../../components/names-toggle";
-import { PreviewToggle, type PreviewMode } from "../../components/preview-toggle";
+import { PreviewToggle } from "../../components/preview-toggle";
 
 export type CommunityDetailAction = "copy-excalidraw" | "copy-slug" | "download";
 
@@ -18,24 +21,17 @@ const actions: readonly { readonly action: CommunityDetailAction; readonly label
 
 export function CommunityDetail({
 	icon,
-	named,
 	onAction,
 	onClose,
-	onNamedChange,
-	onPreviewModeChange,
-	previewMode,
 	returnFocusTo,
 }: {
 	readonly icon: CommunityIconEntry;
-	/** Write the name under the drawing, and copy and download it that way. */
-	readonly named: boolean;
 	readonly onAction: (action: CommunityDetailAction, icon: CommunityIconEntry) => void;
 	readonly onClose: () => void;
-	readonly onNamedChange: (named: boolean) => void;
-	readonly onPreviewModeChange: (mode: PreviewMode) => void;
-	readonly previewMode: PreviewMode;
 	readonly returnFocusTo: HTMLElement | null;
 }) {
+	const named = useAtomValue(drawnNames);
+	const preview = useAtomValue(previewMode);
 	const closeButtonRef = useRef<HTMLButtonElement>(null);
 
 	const published = DateTime.make(icon.createdAt);
@@ -91,19 +87,18 @@ export function CommunityDetail({
 						</button>
 					</header>
 
-					<div className="icon-detail__preview" data-preview={previewMode}>
+					<div className="icon-detail__preview" data-preview={preview}>
 						<DrawnIcon
 							className="community-detail__drawing"
 							label={`${icon.name} preview`}
 							name={named ? icon.name : undefined}
-							previewMode={previewMode}
 							recipe={icon.recipe}
 						/>
 					</div>
 
 					<div className="icon-detail__preview-row">
-						<NamesToggle onChange={onNamedChange} value={named} />
-						<PreviewToggle onChange={onPreviewModeChange} value={previewMode} />
+						<NamesToggle />
+						<PreviewToggle />
 					</div>
 
 					<div className="icon-detail__url">

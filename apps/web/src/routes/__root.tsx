@@ -1,5 +1,5 @@
 import { Button } from "@sketchi/ui/components/button";
-import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
+import { createRootRoute, HeadContent, Link, Outlet, Scripts } from "@tanstack/react-router";
 
 import { SITE_DESCRIPTION, siteSocialMeta } from "../lib/site-meta";
 import appStyles from "../styles/app.css?url";
@@ -60,7 +60,7 @@ function NotFoundComponent() {
 		<main className="sketchi-not-found">
 			<h1>This page isn&rsquo;t on the board.</h1>
 			<Button asChild size="xl" variant="brand">
-				<a href="/">Back to Sketchi</a>
+				<Link to="/">Back to Sketchi</Link>
 			</Button>
 		</main>
 	);

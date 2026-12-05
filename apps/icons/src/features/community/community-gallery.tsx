@@ -5,14 +5,14 @@ import { useCallback, useRef, useState } from "react";
 
 import { copyText, downloadBlob } from "@sketchi/ui/lib/browser-actions";
 import { bareSlug, type CommunityIconEntry } from "./entry";
-import { useAtom, useAtomSet } from "@effect/atom-react";
+import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import { useExportFeedback } from "../browser/feedback";
 import { drawnNames } from "../browser/drawn-names";
 import { useLoadOnScroll } from "../browser/use-load-on-scroll";
 import { IconsChrome } from "../../components/icons-chrome";
 import { NamesToggle } from "../../components/names-toggle";
-import { PreviewToggle, type PreviewMode } from "../../components/preview-toggle";
+import { PreviewToggle } from "../../components/preview-toggle";
 import { CommunityCard } from "./community-card";
 import { CommunityDetail, type CommunityDetailAction } from "./community-detail";
 
@@ -59,16 +59,11 @@ export function CommunityGallery({
 	query,
 	status,
 }: CommunityGalleryProps) {
-	const [preview] = useState(() => Atom.make<PreviewMode>("light"));
-	const [previewMode, setPreviewMode] = useAtom(preview);
-	const [named, setNamed] = useAtom(drawnNames);
+	const named = useAtomValue(drawnNames);
 	const namedSuffix = named ? "-with-names" : "";
-	const [details] = useState(() =>
-		Atom.make<{ readonly opener: HTMLElement | null; readonly slug: string } | undefined>(
-			initialIcon ? { opener: null, slug: initialIcon.slug } : undefined,
-		),
-	);
-	const [detail, setDetail] = useAtom(details);
+	const [detail, setDetail] = useState<
+		{ readonly opener: HTMLElement | null; readonly slug: string } | undefined
+	>(initialIcon ? { opener: null, slug: initialIcon.slug } : undefined);
 	const { notice, copiedSlug, showNotice, showCopied } = useExportFeedback();
 	const searchRef = useRef<HTMLInputElement>(null);
 	const detailIcon = detail
@@ -77,7 +72,7 @@ export function CommunityGallery({
 				() => undefined,
 			) ?? (initialIcon?.slug === detail.slug ? initialIcon : undefined))
 		: undefined;
-	const closeDetail = useCallback(() => setDetail(undefined), [setDetail]);
+	const closeDetail = useCallback(() => setDetail(undefined), []);
 	const loadMore = useCallback(() => onLoadMore?.(), [onLoadMore]);
 	const sentinel = useLoadOnScroll<HTMLDivElement>(
 		status === "ready" && hasMore && !loadingMore && onLoadMore ? icons.length : undefined,
@@ -183,7 +178,7 @@ export function CommunityGallery({
 				onFocus={preloadExcalidrawExport}
 				onPointerOver={preloadExcalidrawExport}
 			>
-				<IconsChrome detailOpen={Boolean(detailIcon)} section="community">
+				<IconsChrome detailOpen={Boolean(detailIcon)}>
 					<main
 						aria-hidden={detailIcon ? "true" : undefined}
 						className="icons-main"
@@ -239,8 +234,8 @@ export function CommunityGallery({
 									</span>
 								</button>
 								<div className="community-toolbar__view">
-									<NamesToggle onChange={setNamed} value={named} />
-									<PreviewToggle onChange={setPreviewMode} value={previewMode} />
+									<NamesToggle />
+									<PreviewToggle />
 								</div>
 							</div>
 
@@ -323,7 +318,6 @@ export function CommunityGallery({
 											copied={copiedSlug === icon.slug}
 											icon={icon}
 											key={icon.slug}
-											named={named}
 											onCopy={(icon) => copyForExcalidraw(icon)}
 											onDetails={(picked) =>
 												setDetail({
@@ -334,7 +328,6 @@ export function CommunityGallery({
 													slug: picked.slug,
 												})
 											}
-											previewMode={previewMode}
 										/>
 									))}
 								</section>
@@ -355,12 +348,8 @@ export function CommunityGallery({
 						/>
 						<CommunityDetail
 							icon={detailIcon}
-							named={named}
 							onAction={runDetailAction}
 							onClose={closeDetail}
-							onNamedChange={setNamed}
-							onPreviewModeChange={setPreviewMode}
-							previewMode={previewMode}
 							returnFocusTo={detail?.opener ?? null}
 						/>
 					</div>

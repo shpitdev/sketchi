@@ -3,12 +3,12 @@ import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { AsyncResult } from "effect/reactivity";
 import { createProject, resourceError } from "@/features/projects/client";
 import { DrawingEditor } from "@sketchi/editor-surface";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo } from "react";
 
-import { artifactRouteUrls, artifactReview } from "@/features/artifacts/artifact-view-client";
+import { artifactFileUrls, artifactReview } from "@/features/artifacts/artifact-view-client";
 import { ArtifactSourceLink } from "@/components/artifact-source-link";
-import { IconActionBar, IconButton, IconLink } from "@/components/icon-action";
+import { IconActionBar, IconButton, IconLink, IconRouteLink } from "@/components/icon-action";
 import { StudioHeader } from "@/components/studio-header";
 
 export const Route = createFileRoute("/artifacts/$artifactId")({
@@ -22,7 +22,9 @@ function ArtifactRoute() {
 	const saveState = useAtomValue(mutation);
 	const save = useAtomSet(mutation);
 	const available = AsyncResult.isSuccess(state) && !state.waiting;
-	const urls = artifactRouteUrls(artifactId);
+	const urls = artifactFileUrls(artifactId);
+	const scene = AsyncResult.isSuccess(state) ? state.value.scene : undefined;
+	const drawing = useMemo(() => scene && convertSceneToExcalidraw(scene), [scene]);
 	const saveToStudio = () => {
 		if (available && !saveState.waiting) save();
 	};
@@ -30,18 +32,19 @@ function ArtifactRoute() {
 	return (
 		<main className="artifact-view">
 			<StudioHeader className="studio-header--ruled">
-				<a className="studio-header__link" href="/">
+				<Link className="studio-header__link" to="/">
 					Playground
-				</a>
+				</Link>
 				<IconActionBar>
 					{AsyncResult.isSuccess(state) && state.value.provenance ? (
 						<ArtifactSourceLink provenance={state.value.provenance} />
 					) : null}
 					{AsyncResult.isSuccess(saveState) ? (
-						<IconLink
-							href={saveState.value.urls.project}
+						<IconRouteLink
 							icon="project"
 							label="Open project"
+							params={{ projectId: saveState.value.project.id }}
+							to="/projects/$projectId"
 							tone="primary"
 						/>
 					) : (
@@ -54,7 +57,12 @@ function ArtifactRoute() {
 						/>
 					)}
 					{available ? (
-						<IconLink href={urls.edit} icon="edit" label="Edit" />
+						<IconRouteLink
+							icon="edit"
+							label="Edit"
+							params={{ artifactId }}
+							to="/artifacts/$artifactId/edit"
+						/>
 					) : (
 						<IconButton disabled icon="edit" label="Edit" />
 					)}
@@ -88,11 +96,11 @@ function ArtifactRoute() {
 						{resourceError(state, "Artifact could not be loaded.")}
 					</p>
 				) : null}
-				{AsyncResult.isSuccess(state) ? (
+				{scene && drawing ? (
 					<DrawingEditor
-						title={state.value.scene.title}
+						title={scene.title}
 						revision={artifactId}
-						scene={convertSceneToExcalidraw(state.value.scene)}
+						scene={drawing}
 						viewModeEnabled={true}
 						zenModeEnabled={true}
 					/>

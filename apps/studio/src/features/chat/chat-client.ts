@@ -5,7 +5,7 @@ import { Sse } from "effect/encoding";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import { Atom } from "effect/reactivity";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
-import { useMemo } from "react";
+import { deriveBuildState } from "./build-result";
 import { chatMessageViews, messageText, toAgUiMessages, type ChatStatus } from "./chat-message";
 import { studioChatRequestMessages } from "./studio-chat-request";
 
@@ -127,10 +127,14 @@ export class StudioChatError extends Schema.TaggedError<
 	StudioChatError,
 	{ readonly brand: unique symbol }
 >()("StudioChatError", { message: Schema.String }) {}
-export function makeStudioChat(httpLayer = FetchHttpClient.layer) {
-	const chatRuntime = Atom.runtime(httpLayer);
-	const state = Atom.make(emptyChat);
-	const send = chatRuntime.fn<string | { readonly retry: true }>()((input, get) =>
+/**
+ * One conversation per page, kept alive so it survives client navigation to
+ * Projects or an artifact and back; a reload starts a new one.
+ */
+const chatRuntime = Atom.runtime(FetchHttpClient.layer);
+const state = Atom.make(emptyChat).pipe(Atom.keepAlive);
+const send = chatRuntime
+	.fn<string | { readonly retry: true }>()((input, get) =>
 		Effect.gen(function* () {
 			let current = get(state);
 			if (current.status === "submitted" || current.status === "streaming") return;
@@ -221,32 +225,34 @@ export function makeStudioChat(httpLayer = FetchHttpClient.layer) {
 				}),
 			),
 		),
-	);
-	const stop = Atom.writable(
-		() => undefined,
-		(context, _value: void) => {
-			context.set(send, Atom.Interrupt);
-			const current = context.get(state);
-			context.set(state, { ...current, status: "ready" });
-		},
-	);
-	return { state, send, stop };
-}
+	)
+	.pipe(Atom.keepAlive);
+const stop = Atom.writable(
+	() => undefined,
+	(context, _value: void) => {
+		context.set(send, Atom.Interrupt);
+		const current = context.get(state);
+		context.set(state, { ...current, status: "ready" });
+	},
+);
+const busy = (status: ChatStatus) => status === "submitted" || status === "streaming";
+// Derived per state change; tool results and decoded builds are cached by
+// identity underneath, so a streamed token does not re-parse earlier diagrams.
+const messages = Atom.make((get) => {
+	const current = get(state);
+	return chatMessageViews(current.messages, current.completed);
+});
+const build = Atom.make((get) => deriveBuildState(get(messages), busy(get(state).status)));
+
 export function useStudioChat() {
-	const chat = useMemo(() => makeStudioChat(), []);
-	const state = useAtomValue(chat.state);
-	const submit = useAtomSet(chat.send);
-	const stop = useAtomSet(chat.stop);
-	const messages = useMemo(
-		() => chatMessageViews(state.messages, state.completed),
-		[state.messages, state.completed],
-	);
+	const { error, status } = useAtomValue(state);
 	return {
-		messages,
-		status: state.status,
-		error: state.error,
-		sendMessage: ({ text }: { text: string }) => submit(text),
-		stop: () => stop(),
-		retry: () => submit({ retry: true }),
+		build: useAtomValue(build),
+		busy: busy(status),
+		error,
+		messages: useAtomValue(messages),
+		status,
+		stop: useAtomSet(stop),
+		submit: useAtomSet(send),
 	};
 }

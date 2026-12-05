@@ -1,5 +1,7 @@
+import { useAtomValue } from "@effect/atom-react";
 import { Icon } from "@sketchi/ui/components/icon";
 
+import { detailIcon, selection } from "./catalog-state";
 import { SELECTION_LIMIT } from "./selection";
 import type { SelectionAction } from "./use-icon-sources";
 
@@ -10,24 +12,18 @@ import type { SelectionAction } from "./use-icon-sources";
  */
 export function SelectionBar({
 	busySelectionAction,
-	detailOpen,
-	hiddenCount,
 	onAction,
 	onClear,
-	selectedCount,
-	selectionIsFull,
 	selectionProgress,
 }: {
 	busySelectionAction: SelectionAction | undefined;
-	detailOpen: boolean;
-	hiddenCount: number;
 	onAction: (action: SelectionAction) => void;
 	onClear: () => void;
-	selectedCount: number;
-	selectionIsFull: boolean;
 	selectionProgress: { done: number; total: number };
 }) {
-	if (!selectedCount) return null;
+	const { capacityLeft, count, hidden } = useAtomValue(selection);
+	const detailOpen = useAtomValue(detailIcon) !== undefined;
+	if (!count) return null;
 	const busy = busySelectionAction !== undefined;
 	return (
 		<section
@@ -37,9 +33,9 @@ export function SelectionBar({
 			inert={detailOpen ? true : undefined}
 		>
 			<p className="selection-bar__count">
-				<strong>{selectedCount.toLocaleString()} selected</strong>
-				{hiddenCount ? <span>{hiddenCount.toLocaleString()} not shown</span> : null}
-				{selectionIsFull ? <span>Limit {SELECTION_LIMIT.toLocaleString()}</span> : null}
+				<strong>{count.toLocaleString()} selected</strong>
+				{hidden ? <span>{hidden.toLocaleString()} not shown</span> : null}
+				{capacityLeft === 0 ? <span>Limit {SELECTION_LIMIT.toLocaleString()}</span> : null}
 			</p>
 			<div className="selection-bar__actions">
 				<button disabled={busy} onClick={() => onAction("copy")} type="button">

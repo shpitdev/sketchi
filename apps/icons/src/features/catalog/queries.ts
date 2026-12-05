@@ -5,9 +5,11 @@ import { decodeIconManifest } from "@sketchi/icon-catalog";
 import { loadPublished, queryRuntime, retryOnce } from "../browser/query";
 import { decodeDrawings, DRAWINGS_PATH } from "./drawings";
 
+// The manifest loads once per visit, so returning to the catalog paints at once; a failed
+// manifest offers its own retry. Drawings reload on each mount, so a failed load retries.
 export const manifestQuery = queryRuntime
 	.atom(loadPublished("/icons-manifest.json", "Icon library", decodeIconManifest))
-	.pipe(Atom.setIdleTTL(0), Atom.withServerValueInitial);
+	.pipe(Atom.keepAlive, Atom.withServerValueInitial);
 export const drawingsQuery = queryRuntime
 	.atom((get) =>
 		get

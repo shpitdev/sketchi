@@ -1,11 +1,10 @@
 import { Array } from "effect";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useAtomValue } from "@effect/atom-react";
 import { AsyncResult } from "effect/reactivity";
 import { projectQuery, resourceError } from "@/features/projects/client";
 
-import { studioDiagramUrl } from "@/features/projects/contracts";
-import { IconActionBar, IconLink } from "@/components/icon-action";
+import { IconActionBar, IconRouteLink } from "@/components/icon-action";
 import { StudioHeader } from "@/components/studio-header";
 
 export const Route = createFileRoute("/projects_/$projectId")({
@@ -18,12 +17,12 @@ function ProjectRoute() {
 	return (
 		<main className="studio-workspace">
 			<StudioHeader className="studio-header--ruled">
-				<a className="studio-header__link" href="/projects">
+				<Link className="studio-header__link" to="/projects">
 					Projects
-				</a>
-				<a className="studio-header__link" href="/">
+				</Link>
+				<Link className="studio-header__link" to="/">
 					Playground
-				</a>
+				</Link>
 			</StudioHeader>
 
 			<section className="studio-workspace__body">
@@ -49,11 +48,20 @@ function ProjectRoute() {
 										<p>{diagram.source.kind}</p>
 									</div>
 									<div className="studio-project-row__actions">
-										<a className="studio__artifact-link" href={studioDiagramUrl(diagram.id)}>
+										<Link
+											className="studio__artifact-link"
+											params={{ diagramId: diagram.id }}
+											to="/diagrams/$diagramId"
+										>
 											View
-										</a>
+										</Link>
 										<IconActionBar>
-											<IconLink href={diagram.editUrl} icon="edit" label="Edit" />
+											<IconRouteLink
+												icon="edit"
+												label="Edit"
+												params={{ diagramId: diagram.id }}
+												to="/diagrams/$diagramId/edit"
+											/>
 										</IconActionBar>
 									</div>
 								</article>

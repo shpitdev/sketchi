@@ -9,7 +9,9 @@ import {
 	flowchartFixture,
 	pharmaBatchDispositionFlowchart,
 } from "@sketchi/diagrams/families/flowchart/fixtures";
-import { Result } from "effect";
+import { useAtomSet, useAtomValue } from "@effect/atom-react";
+import { Effect, Result } from "effect";
+import { AsyncResult, Atom } from "effect/reactivity";
 
 import { mindmapFixture } from "@sketchi/diagrams/families/mindmap/fixtures";
 
@@ -23,10 +25,13 @@ import { WorkspaceTopBar, type WorkspaceStatus } from "./workspace-top-bar";
 
 type CopyState = "copied" | "error" | "idle";
 
-interface CopyFeedback {
-	readonly diagramId: string;
-	readonly state: Exclude<CopyState, "idle">;
-}
+/** The last copy, tagged with the diagram it was for. */
+const copyDocument = Atom.fn((input: { readonly diagramId: string; readonly json: string }) =>
+	Effect.tryPromise(() => copyText(input.json)).pipe(
+		Effect.as({ diagramId: input.diagramId, state: "copied" as const }),
+		Effect.orElseSucceed(() => ({ diagramId: input.diagramId, state: "error" as const })),
+	),
+).pipe(Atom.setIdleTTL(0));
 
 const diagrams: readonly CanonicalDiagram[] = [
 	pharmaBatchDispositionFlowchart,
@@ -36,7 +41,8 @@ const diagrams: readonly CanonicalDiagram[] = [
 
 export function ExcalidrawWorkspace() {
 	const [selectedId, setSelectedId] = useState(diagrams[0]?.id ?? "");
-	const [copyFeedback, setCopyFeedback] = useState<CopyFeedback | null>(null);
+	const copyFeedback = AsyncResult.getOrElse(useAtomValue(copyDocument), () => undefined);
+	const copy = useAtomSet(copyDocument);
 
 	const active = diagrams.find((item) => item.id === selectedId) ?? diagrams[0];
 	// Copy feedback belongs to the diagram it was produced for, so switching
@@ -70,20 +76,6 @@ export function ExcalidrawWorkspace() {
 		? `data:application/json;charset=utf-8,${encodeURIComponent(sceneJson)}`
 		: undefined;
 
-	async function copyDocument() {
-		if (!active) {
-			return;
-		}
-
-		const diagramId = active.id;
-		try {
-			await copyText(documentJson);
-			setCopyFeedback({ diagramId, state: "copied" });
-		} catch {
-			setCopyFeedback({ diagramId, state: "error" });
-		}
-	}
-
 	return (
 		<div className="sketchi-excalidraw-app">
 			<WorkspaceTopBar
@@ -95,7 +87,7 @@ export function ExcalidrawWorkspace() {
 							</a>
 							<button
 								className="workspace-action"
-								onClick={() => void copyDocument()}
+								onClick={() => active && copy({ diagramId: active.id, json: documentJson })}
 								type="button"
 							>
 								{copyState === "copied"

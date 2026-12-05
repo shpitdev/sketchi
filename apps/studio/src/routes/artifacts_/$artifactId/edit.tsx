@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useAtomValue } from "@effect/atom-react";
 import { type CanvasSpec } from "@sketchi/drawing";
 import {
@@ -12,7 +12,7 @@ import { AsyncResult } from "effect/reactivity";
 import { useCallback, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { IconActionBar, IconButton, IconLink } from "@/components/icon-action";
 import { StudioHeader } from "@/components/studio-header";
-import { artifactRouteUrls, artifactReview } from "@/features/artifacts/artifact-view-client";
+import { artifactFileUrls, artifactReview } from "@/features/artifacts/artifact-view-client";
 import { drawingSignature } from "@/features/projects/diagram-drawing";
 import { resourceError } from "@/features/projects/client";
 
@@ -54,9 +54,9 @@ function EditorFrame({
 	return (
 		<main className="artifact-view">
 			<StudioHeader className="studio-header--ruled">
-				<a className="studio-header__link" href={artifactRouteUrls(artifactId).review}>
+				<Link className="studio-header__link" params={{ artifactId }} to="/artifacts/$artifactId">
 					View
-				</a>
+				</Link>
 				<IconActionBar>{actions}</IconActionBar>
 			</StudioHeader>
 			<section className="artifact-view__stage">{children}</section>
@@ -87,7 +87,7 @@ function ReadyEditor({ artifactId, scene }: { artifactId: string; scene: CanvasS
 			`${artifactId}.excalidraw`,
 		);
 	};
-	const urls = artifactRouteUrls(artifactId);
+	const urls = artifactFileUrls(artifactId);
 	return (
 		<EditorFrame
 			artifactId={artifactId}

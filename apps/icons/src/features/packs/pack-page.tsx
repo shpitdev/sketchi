@@ -5,15 +5,16 @@ import { useCallback, useState } from "react";
 import { copyText } from "@sketchi/ui/lib/browser-actions";
 import type { PackExcalidrawState } from "./publication";
 import { iconCount, type PackIcon, type PackSummary } from "./packs";
-import { useAtom, useAtomSet } from "@effect/atom-react";
+import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import { useExportFeedback } from "../browser/feedback";
 import { drawnNames } from "../browser/drawn-names";
+import { previewMode } from "../browser/preview-mode";
 import { useLoadOnScroll } from "../browser/use-load-on-scroll";
 import { DrawnIcon } from "../../components/drawn-icon";
 import { IconsChrome } from "../../components/icons-chrome";
 import { NamesToggle } from "../../components/names-toggle";
-import { PreviewToggle, type PreviewMode } from "../../components/preview-toggle";
+import { PreviewToggle } from "../../components/preview-toggle";
 import { PackActions } from "./pack-actions";
 import { PackPublishDialog } from "./pack-publish-dialog";
 import { usePackPublishing } from "./use-pack-publishing";
@@ -51,14 +52,12 @@ export function PackPage({
 	pack,
 	status,
 }: PackPageProps) {
-	const [preview] = useState(() => Atom.make<PreviewMode>("light"));
-	const [previewMode, setPreviewMode] = useAtom(preview);
-	const [named, setNamed] = useAtom(drawnNames);
+	const preview = useAtomValue(previewMode);
+	const named = useAtomValue(drawnNames);
 	const publishing = usePackPublishing(excalidraw ? { [pack.id]: excalidraw } : {});
-	const [pages] = useState(() => Atom.make(PAGE_SIZE));
-	const [shown, setShown] = useAtom(pages);
+	const [shown, setShown] = useState(PAGE_SIZE);
 	const { copiedSlug, notice, showNotice, showCopied } = useExportFeedback();
-	const showMore = useCallback(() => setShown((count) => count + PAGE_SIZE), [setShown]);
+	const showMore = useCallback(() => setShown((count) => count + PAGE_SIZE), []);
 	const sentinel = useLoadOnScroll<HTMLDivElement>(
 		status === "ready" && shown < icons.length ? shown : undefined,
 		showMore,
@@ -102,7 +101,7 @@ export function PackPage({
 				onFocus={preloadExcalidrawExport}
 				onPointerOver={preloadExcalidrawExport}
 			>
-				<IconsChrome detailOpen={false} section="pack">
+				<IconsChrome detailOpen={false}>
 					<main className="icons-main">
 						<div className="icons-shell">
 							<div className="pack-hero">
@@ -123,8 +122,8 @@ export function PackPage({
 									size="large"
 								/>
 								<div className="pack-hero__view">
-									<NamesToggle onChange={setNamed} value={named} />
-									<PreviewToggle onChange={setPreviewMode} value={previewMode} />
+									<NamesToggle />
+									<PreviewToggle />
 								</div>
 							</div>
 
@@ -159,11 +158,10 @@ export function PackPage({
 												onClick={() => copy(icon)}
 												type="button"
 											>
-												<span className="icon-card__preview" data-preview={previewMode}>
+												<span className="icon-card__preview" data-preview={preview}>
 													<DrawnIcon
 														className="icon-card__drawing"
 														name={named ? icon.name : undefined}
-														previewMode={previewMode}
 														recipe={icon.recipe}
 													/>
 													<span className="icon-card__copy-cue">

@@ -2,6 +2,7 @@ import { GitHubMark, HeaderIconLink } from "@sketchi/ui/components/header-icon-l
 import { SketchiWordmark } from "@sketchi/ui/components/sketchi-wordmark";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@sketchi/ui/components/tooltip";
 import { Icon } from "@sketchi/ui/components/icon";
+import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import { PLAYGROUND_URL, REPO_URL, SKETCHI_WEB_HOME_URL } from "../shared/site";
@@ -11,7 +12,6 @@ export function IconsChrome({
 	commandShortcut,
 	detailOpen,
 	onOpenCommands,
-	section = "catalog",
 }: {
 	children: ReactNode;
 	/** Platform label for the palette shortcut, e.g. "⌘K" or "Ctrl K", shown in the tooltip. */
@@ -19,8 +19,6 @@ export function IconsChrome({
 	detailOpen: boolean;
 	/** Opens the command palette; a page without one shows no trigger. */
 	onOpenCommands?: () => void;
-	/** Which icon set the page shows; a pack's page is neither. */
-	section?: "catalog" | "community" | "pack";
 }) {
 	return (
 		<>
@@ -36,13 +34,10 @@ export function IconsChrome({
 						</span>
 						<SketchiWordmark />
 					</a>
+					{/* The current set's link carries aria-current; a pack's page is in neither. */}
 					<nav aria-label="Icon sets" className="icons-sets">
-						<a aria-current={section === "catalog" ? "page" : undefined} href="/">
-							Catalog
-						</a>
-						<a aria-current={section === "community" ? "page" : undefined} href="/community">
-							Community
-						</a>
+						<Link to="/">Catalog</Link>
+						<Link to="/community">Community</Link>
 					</nav>
 					<div className="icons-header__actions">
 						{onOpenCommands ? (
