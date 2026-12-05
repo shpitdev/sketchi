@@ -1,11 +1,11 @@
 import { Array } from "effect";
-import { Moon, Sun } from "lucide-react";
+import { Icon } from "@sketchi/ui/components/icon";
 
 export type PreviewMode = "dark" | "light";
 
 const modes = [
-	{ Icon: Sun, label: "Light preview", mode: "light" },
-	{ Icon: Moon, label: "Dark preview", mode: "dark" },
+	{ icon: "sun", label: "Light preview", mode: "light" },
+	{ icon: "moon", label: "Dark preview", mode: "dark" },
 ] as const;
 
 /** Two pressed-state buttons that switch the background behind every icon. */
@@ -18,7 +18,7 @@ export function PreviewToggle({
 }) {
 	return (
 		<div aria-label="Preview background" className="preview-toggle" role="group">
-			{Array.map(modes, ({ Icon, label, mode }) => (
+			{Array.map(modes, ({ icon, label, mode }) => (
 				<button
 					aria-label={label}
 					aria-pressed={value === mode}
@@ -27,7 +27,7 @@ export function PreviewToggle({
 					title={label}
 					type="button"
 				>
-					<Icon aria-hidden="true" />
+					<Icon aria-hidden="true" name={icon} />
 				</button>
 			))}
 		</div>

@@ -9,7 +9,7 @@ import {
 import { Spinner } from "@sketchi/ui/components/spinner";
 import { cn } from "@sketchi/ui/lib/utils";
 import type { ChatStatus } from "@/features/chat/chat-message";
-import { CornerDownLeftIcon, SquareIcon, XIcon } from "lucide-react";
+import { Icon } from "@sketchi/ui/components/icon";
 import type {
   ComponentProps,
   DragEventHandler,
@@ -169,14 +169,14 @@ export const PromptInputSubmit = ({
 }: PromptInputSubmitProps) => {
   const isGenerating = status === "submitted" || status === "streaming";
 
-  let Icon = <CornerDownLeftIcon className="size-4" />;
+  let icon = <Icon name="corner-down-left" className="size-4" />;
 
   if (status === "submitted") {
-    Icon = <Spinner />;
+    icon = <Spinner />;
   } else if (status === "streaming") {
-    Icon = <SquareIcon className="size-4" />;
+    icon = <Icon name="square" className="size-4" />;
   } else if (status === "error") {
-    Icon = <XIcon className="size-4" />;
+    icon = <Icon name="x" className="size-4" />;
   }
 
   const handleClick = useCallback(
@@ -201,7 +201,7 @@ export const PromptInputSubmit = ({
       variant={variant}
       {...props}
     >
-      {children ?? Icon}
+      {children ?? icon}
     </InputGroupButton>
   );
 };

@@ -8,7 +8,7 @@ import {
 	DropdownMenuTrigger,
 } from "@sketchi/ui/components/dropdown-menu";
 import { formatCollectionLabel } from "@sketchi/icon-catalog";
-import { ChevronDown } from "lucide-react";
+import { Icon } from "@sketchi/ui/components/icon";
 
 export function collectionSummary(collections: ReadonlySet<string>): string {
 	const [only] = collections;
@@ -44,7 +44,7 @@ export function CollectionFilter({
 				data-filtered={collections.size ? "true" : "false"}
 			>
 				<span className="collection-filter__summary">{summary}</span>
-				<ChevronDown aria-hidden="true" />
+				<Icon name="chevron-down" aria-hidden="true" />
 			</DropdownMenuTrigger>
 			<DropdownMenuContent align="end" className="collection-filter__menu">
 				<DropdownMenuItem disabled={!collections.size} onSelect={onClear}>

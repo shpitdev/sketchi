@@ -5,7 +5,7 @@ import { useStudioChat } from "@/features/chat/chat-client";
 import { DrawingEditor } from "@sketchi/editor-surface";
 import { createFileRoute } from "@tanstack/react-router";
 import { type ChatMessage } from "@/features/chat/chat-message";
-import { MessageSquare, PanelsTopLeft, Square } from "lucide-react";
+import { Icon } from "@sketchi/ui/components/icon";
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 
 import {
@@ -132,7 +132,7 @@ function StagePlaceholder({
 function StageReplyButton({ onCompose }: { onCompose: () => void }) {
 	return (
 		<button className="studio__artifact-link" onClick={onCompose} type="button">
-			<MessageSquare aria-hidden="true" size={16} /> Reply in conversation
+			<Icon name="message-square" aria-hidden="true" size={16} /> Reply in conversation
 		</button>
 	);
 }
@@ -172,7 +172,7 @@ function DiagramStage({
 						onClick={onStop}
 						type="button"
 					>
-						<Square aria-hidden="true" size={14} /> Stop
+						<Icon name="square" aria-hidden="true" size={14} /> Stop
 					</button>
 				) : null}
 			</header>
@@ -276,7 +276,7 @@ function StudioRoute() {
 							onClick={() => setMobilePanel("chat")}
 							type="button"
 						>
-							<MessageSquare aria-hidden="true" size={16} /> Conversation
+							<Icon name="message-square" aria-hidden="true" size={16} /> Conversation
 						</button>
 						<button
 							aria-controls="playground-diagram"
@@ -284,7 +284,7 @@ function StudioRoute() {
 							onClick={() => setMobilePanel("diagram")}
 							type="button"
 						>
-							<PanelsTopLeft aria-hidden="true" size={16} /> Diagram
+							<Icon name="panels-top-left" aria-hidden="true" size={16} /> Diagram
 							{scene ? (
 								<span className="studio__ready-dot">
 									<span className="sr-only">Ready</span>

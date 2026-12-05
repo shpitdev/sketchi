@@ -1,4 +1,4 @@
-import { Search, X } from "lucide-react";
+import { Icon } from "@sketchi/ui/components/icon";
 import type { RefObject } from "react";
 import type { SketchiIcon } from "@sketchi/icon-catalog";
 
@@ -35,7 +35,7 @@ export function IconToolbar({
 		<div className="icons-toolbar">
 			<h2 className="icons-title">Icons</h2>
 			<div className="icons-search">
-				<Search aria-hidden="true" className="icons-search__icon" />
+				<Icon name="search" aria-hidden="true" className="icons-search__icon" />
 				<input
 					aria-activedescendant={activeIcon ? `icon-result-${activeIcon.slug}` : undefined}
 					aria-controls="icon-results"
@@ -60,7 +60,7 @@ export function IconToolbar({
 						title="Clear search"
 						type="button"
 					>
-						<X aria-hidden="true" />
+						<Icon name="x" aria-hidden="true" />
 					</button>
 				) : (
 					<kbd aria-hidden="true" className="icons-search__key">

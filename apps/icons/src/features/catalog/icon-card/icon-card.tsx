@@ -1,6 +1,6 @@
 import { type IconRecipe } from "@sketchi/drawing";
 import { formatCollectionLabel, type SketchiIcon } from "@sketchi/icon-catalog";
-import { Check, Info } from "lucide-react";
+import { Icon } from "@sketchi/ui/components/icon";
 import { memo } from "react";
 
 import { DrawnIcon } from "../../../components/drawn-icon/drawn-icon";
@@ -85,7 +85,7 @@ export const IconCard = memo(function IconCard({
 					type="checkbox"
 				/>
 				<span aria-hidden="true" className="icon-card__box">
-					<Check />
+					<Icon name="check" />
 				</span>
 			</label>
 			<button
@@ -95,7 +95,7 @@ export const IconCard = memo(function IconCard({
 				title="Details"
 				type="button"
 			>
-				<Info aria-hidden="true" />
+				<Icon name="info" aria-hidden="true" />
 			</button>
 		</article>
 	);

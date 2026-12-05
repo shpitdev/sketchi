@@ -1,5 +1,5 @@
 import { String as Str } from "effect";
-import { Download, Upload } from "lucide-react";
+import { Icon } from "@sketchi/ui/components/icon";
 
 import type { PackExcalidrawState, PackPullRequest } from "./publication";
 import { packLibraryFileName, packLibraryPath, type PackSummary } from "./packs";
@@ -112,7 +112,7 @@ export function PackActions({
 				download={packLibraryFileName(pack.id, { named })}
 				href={packLibraryPath(pack.id, { named })}
 			>
-				<Download aria-hidden="true" />
+				<Icon name="download" aria-hidden="true" />
 				<span>{named ? "Download with names" : "Download"}</span>
 			</a>
 			{excalidraw?.installUrl ? (
@@ -131,7 +131,7 @@ export function PackActions({
 			) : null}
 			{excalidraw?.publishable && onPublish ? (
 				<button aria-describedby={describedBy} onClick={onPublish} type="button">
-					<Upload aria-hidden="true" />
+					<Icon name="upload" aria-hidden="true" />
 					<span>Publish to Excalidraw</span>
 				</button>
 			) : null}

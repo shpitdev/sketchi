@@ -8,14 +8,7 @@ import {
 } from "@sketchi/ui/components/collapsible";
 import { cn } from "@sketchi/ui/lib/utils";
 import type { ChatToolPart } from "@/features/chat/chat-message";
-import {
-  CheckCircleIcon,
-  ChevronDownIcon,
-  CircleIcon,
-  ClockIcon,
-  WrenchIcon,
-  XCircleIcon,
-} from "lucide-react";
+import { Icon } from "@sketchi/ui/components/icon";
 import type { ComponentProps, ReactNode } from "react";
 import { isValidElement } from "react";
 
@@ -52,13 +45,13 @@ const statusLabels: Record<ToolPart["state"], string> = {
 };
 
 const statusIcons: Record<ToolPart["state"], ReactNode> = {
-  "input-available": <ClockIcon className="size-4 animate-pulse" />,
-  "input-streaming": <CircleIcon className="size-4" />,
+  "input-available": <Icon name="clock" className="size-4 animate-pulse" />,
+  "input-streaming": <Icon name="circle" className="size-4" />,
   "output-available": (
-    <CheckCircleIcon className="size-4" style={{ color: "var(--ok)" }} />
+    <Icon name="check-circle" className="size-4" style={{ color: "var(--ok)" }} />
   ),
   "output-error": (
-    <XCircleIcon className="size-4" style={{ color: "var(--danger)" }} />
+    <Icon name="x-circle" className="size-4" style={{ color: "var(--danger)" }} />
   ),
 };
 
@@ -91,23 +84,23 @@ export const ToolHeader = ({
     >
       <div className="flex min-w-0 items-center gap-2">
         {badge ? (
-          <WrenchIcon className="size-4 shrink-0 text-muted-foreground" />
+          <Icon name="wrench" className="size-4 shrink-0 text-muted-foreground" />
         ) : (
           <span aria-hidden="true" className="shrink-0 text-muted-foreground">
-            {stopped ? <CircleIcon className="size-4" /> : statusIcons[state]}
+            {stopped ? <Icon name="circle" className="size-4" /> : statusIcons[state]}
           </span>
         )}
         <span className="font-medium text-sm">{title ?? derivedName}</span>
         {!badge ? null : stopped ? (
           <Badge className="gap-1.5 rounded-full text-xs" variant="secondary">
-            <CircleIcon className="size-4" />
+            <Icon name="circle" className="size-4" />
             Stopped
           </Badge>
         ) : (
           getStatusBadge(state)
         )}
       </div>
-      <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" />
+      <Icon name="chevron-down" className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" />
     </CollapsibleTrigger>
   );
 };

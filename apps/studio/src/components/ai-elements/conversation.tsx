@@ -2,7 +2,7 @@
 
 import { Button } from "@sketchi/ui/components/button";
 import { cn } from "@sketchi/ui/lib/utils";
-import { ArrowDownIcon } from "lucide-react";
+import { Icon } from "@sketchi/ui/components/icon";
 import type { ComponentProps } from "react";
 import { useCallback } from "react";
 import { StickToBottom, useStickToBottomContext } from "use-stick-to-bottom";
@@ -58,7 +58,7 @@ export const ConversationScrollButton = ({
         variant="outline"
         {...props}
       >
-        <ArrowDownIcon className="size-4" />
+        <Icon name="arrow-down" className="size-4" />
       </Button>
     )
   );

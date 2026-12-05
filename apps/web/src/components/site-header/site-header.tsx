@@ -2,7 +2,7 @@ import { Button } from "@sketchi/ui/components/button";
 import { GitHubMark, HeaderIconLink } from "@sketchi/ui/components/header-icon-link";
 import { SketchiWordmark } from "@sketchi/ui/components/sketchi-wordmark";
 import { TooltipProvider } from "@sketchi/ui/components/tooltip";
-import { BookOpen, Menu, X } from "lucide-react";
+import { Icon } from "@sketchi/ui/components/icon";
 import { useState } from "react";
 
 import { CLI_NPM_URL, REPO_URL } from "../../lib/cli-package";
@@ -71,7 +71,7 @@ export function SiteHeader({
 							<IconsGlyph />
 						</HeaderIconLink>
 						<HeaderIconLink current={activePath === docsHref} href={docsHref} label="Docs">
-							<BookOpen aria-hidden="true" />
+							<Icon name="book-open" aria-hidden="true" />
 						</HeaderIconLink>
 						<HeaderIconLink external href={repoUrl} label="Sketchi on GitHub" tooltip="GitHub">
 							<GitHubMark />
@@ -95,7 +95,7 @@ export function SiteHeader({
 					type="button"
 					variant="outline"
 				>
-					{open ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
+					{open ? <Icon name="x" aria-hidden="true" /> : <Icon name="menu" aria-hidden="true" />}
 				</Button>
 			</div>
 
@@ -115,7 +115,7 @@ export function SiteHeader({
 					<div className="site-header__sheet-actions">
 						<Button asChild className="w-full" size="xl" variant="outline">
 							<a aria-current={activePath === docsHref ? "page" : undefined} href={docsHref}>
-								<BookOpen aria-hidden="true" />
+								<Icon name="book-open" aria-hidden="true" />
 								Docs
 							</a>
 						</Button>

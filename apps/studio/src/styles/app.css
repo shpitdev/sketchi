@@ -596,10 +596,6 @@ button.studio__artifact-link {
 	white-space: nowrap;
 }
 
-.studio__icon-glyph {
-	display: block;
-}
-
 /* Quiet honesty note shown next to save affordances. */
 .studio__note {
 	margin: 0;

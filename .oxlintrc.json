@@ -61,6 +61,10 @@
 					{
 						"name": "@cloudflare/vite-plugin",
 						"message": "Alchemy injects its Cloudflare plugin; see tools/build-config/worker-vite.ts."
+					},
+					{
+						"name": "lucide-react",
+						"message": "Sketchi draws its own icons; use Icon from @sketchi/ui/components/icon (SVGs in packages/ui/icons)."
 					}
 				],
 				"patterns": [

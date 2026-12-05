@@ -16,7 +16,7 @@ import {
 } from "@sketchi/ui/components/dialog";
 import { formatCollectionLabel } from "@sketchi/icon-catalog";
 import { useFormatForDisplay, type Hotkey } from "@tanstack/react-hotkeys";
-import { Check } from "lucide-react";
+import { Icon } from "@sketchi/ui/components/icon";
 import { useRef } from "react";
 
 /**
@@ -138,7 +138,8 @@ export function CommandPalette({
 										onSelect={() => choose(() => onToggleCollection(name))}
 										value={`collection ${label}`}
 									>
-										<Check
+										<Icon
+											name="check"
 											aria-hidden="true"
 											className="icons-palette__check"
 											data-checked={checked}

@@ -13,6 +13,10 @@ the app's `components.json` writes it here. Primitives own their appearance
 through variants. `HeaderIconLink` and `GitHubMark` keep the site and Icons
 headers' icon links identical. See [UI style contracts](../../docs/ui-style-contracts.md).
 
+`Icon` draws Sketchi's own line icons by name (`<Icon name="search" />`). Each name is an
+SVG in `icons/`: 24 by 24, stroke 1.6, round caps and joins, paths only. Add an icon by
+adding a file there and importing it in `src/components/icon.tsx`.
+
 ## Commands
 
 ```sh

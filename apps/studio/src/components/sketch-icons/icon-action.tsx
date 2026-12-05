@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 
+import { Icon, type IconName } from "@sketchi/ui/components/icon";
 import {
 	Tooltip,
 	TooltipContent,
@@ -7,8 +8,6 @@ import {
 	TooltipTrigger,
 } from "@sketchi/ui/components/tooltip";
 import { cn } from "@sketchi/ui/lib/utils";
-
-import { SketchIcon, type SketchIconName } from "./sketch-icons";
 
 /**
  * A row of always-visible, hand-drawn action buttons. Wraps its own
@@ -26,7 +25,7 @@ export function IconActionBar({ className, children, ...props }: ComponentProps<
 }
 
 interface IconActionShared {
-	icon: SketchIconName;
+	icon: IconName;
 	label: string;
 	showLabel?: boolean;
 	tone?: "default" | "primary";
@@ -54,7 +53,7 @@ export function IconLink({
 	return (
 		<IconTooltip label={label}>
 			<a aria-label={label} className={actionClass(tone, showLabel, className)} {...props}>
-				<SketchIcon name={icon} />
+				<Icon className="block" name={icon} size={20} />
 				{showLabel ? <span className="studio__icon-action-label">{label}</span> : null}
 			</a>
 		</IconTooltip>
@@ -81,7 +80,7 @@ export function IconButton({
 				type={type ?? "button"}
 				{...props}
 			>
-				<SketchIcon name={icon} />
+				<Icon className="block" name={icon} size={20} />
 				{showLabel ? <span className="studio__icon-action-label">{label}</span> : null}
 			</button>
 		</IconTooltip>
