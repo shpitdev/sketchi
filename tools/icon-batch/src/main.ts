@@ -4,220 +4,330 @@
  * review, `summary` writes the ledger, and `promote` turns recognized marks
  * into catalog recipes. See README.md.
  */
-/* oxlint-disable no-restricted-imports -- The Node command host loads local catalog, review notes and ledger files before and after a run. */
-import { readdirSync, readFileSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-/* oxlint-enable no-restricted-imports */
 import { join, resolve } from "node:path";
-import { parseArgs } from "node:util";
 
+import { NodeRuntime } from "@effect/platform-node";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { getIconSourceFile, iconManifest, nodeLogoIcons } from "@sketchi/icon-catalog/catalog";
-import { iconAuthorModel, type IconAuthorModel } from "@sketchi/icon-draw";
+import { iconAuthorModel } from "@sketchi/icon-draw";
+import { Config, Console, Effect, FileSystem, Option, Schema } from "effect";
+import { CliError, Command, Flag } from "effect/cli";
 
 import { attemptCeilingUsd, drawMark, REVIEW_NOTE_MAX_BYTES, reviewNoteFits } from "./draw-mark";
 import { promote } from "./promote";
-import { readRecipe, type SheetTheme, writeRecipeSheets } from "./recipe-sheets";
-import { BatchWriteError, runBatch } from "./runner";
-import { marksToDraw } from "./selection";
+import { readRecipe, writeRecipeSheets } from "./recipe-sheets";
+import { runBatch } from "./runner";
+import { marksToDraw, type SelectOptions } from "./selection";
 import { writeSheets } from "./sheets";
-import { RunStore } from "./store";
+import { MarkRecordJson, RunStore } from "./store";
 import { ledgerCsv, summaryMarkdown } from "./summary";
 
 const workspaceRoot = resolve(import.meta.dirname, "../../..");
 const catalogRoot = join(workspaceRoot, "packages/icons/catalog");
 const recipesDir = join(catalogRoot, "recipes");
+const runRoot = (run: string) => join(workspaceRoot, ".memory/icon-batch", run);
 
-const { positionals, values } = parseArgs({
-	allowPositionals: true,
-	options: {
-		run: { type: "string", default: "catalog" },
-		sample: { type: "string" },
-		slugs: { type: "string" },
-		concurrency: { type: "string", default: "4" },
-		cap: { type: "string", default: "60" },
-		author: { type: "string", default: "source" },
-		retry: { type: "string", default: "claude-opus-5-5" },
-		reject: { type: "string" },
-		replace: { type: "boolean", default: false },
-		collection: { type: "string" },
-		notes: { type: "string" },
-		theme: { type: "string", default: "light" },
-	},
-});
-const command = positionals[0];
-const store = new RunStore(join(workspaceRoot, ".memory/icon-batch", values.run));
+/** A bad flag, file or environment value, reported without a stack. */
+class UsageError extends Schema.TaggedError<UsageError, { readonly brand: unique symbol }>()(
+	"UsageError",
+	{ message: Schema.String },
+) {}
 
-async function loadSvg(slug: string): Promise<string | undefined> {
+const fail = (message: string) => Effect.fail(new UsageError({ message }));
+
+const loadSvg = Effect.fnUntraced(function* (slug: string) {
 	const file = getIconSourceFile(slug);
-	return file === undefined ? undefined : readFile(join(catalogRoot, "svg", file), "utf8");
-}
+	if (file === undefined) return undefined;
+	const fs = yield* FileSystem.FileSystem;
+	return yield* fs.readFileString(join(catalogRoot, "svg", file));
+});
 
-function author(value: string): IconAuthorModel {
+const recipeSlugs = Effect.gen(function* () {
+	const fs = yield* FileSystem.FileSystem;
+	return new Set(
+		(yield* fs.readDirectory(recipesDir))
+			.filter((file) => file.endsWith(".json"))
+			.map((file) => file.slice(0, -".json".length)),
+	);
+});
+
+const selectMarks = (drawn: ReadonlySet<string>, options?: SelectOptions) =>
+	Effect.try({
+		try: () => marksToDraw(nodeLogoIcons, drawn, options),
+		catch: (cause) =>
+			new UsageError({ message: String(cause instanceof Error ? cause.message : cause) }),
+	});
+
+const author = (value: string) => {
 	const model = iconAuthorModel(value);
-	if (!model) throw new Error(`${value} is not an icon author model.`);
-	return model;
-}
+	return model ? Effect.succeed(model) : fail(`${value} is not an icon author model.`);
+};
 
-function positiveNumber(value: string, flag: string): number {
-	const number = Number(value);
-	if (!Number.isFinite(number) || number <= 0)
-		throw new Error(`--${flag} must be a positive number.`);
-	return number;
-}
+const decodeNotes = Schema.decodeUnknownEffect(
+	Schema.fromJsonString(Schema.Record(Schema.String, Schema.String)),
+);
 
-function reviewNotes(file: string | undefined): Map<string, string> {
+const reviewNotes = Effect.fnUntraced(function* (file: Option.Option<string>) {
 	const notes = new Map<string, string>();
-	if (file === undefined) return notes;
-	const value: unknown = JSON.parse(readFileSync(file, "utf8"));
-	if (typeof value !== "object" || value === null || Array.isArray(value)) {
-		throw new Error("--notes expects an object mapping mark slugs to reviewer notes.");
-	}
+	if (Option.isNone(file)) return notes;
+	const fs = yield* FileSystem.FileSystem;
+	const value = yield* decodeNotes(yield* fs.readFileString(file.value)).pipe(
+		Effect.mapError(
+			() =>
+				new UsageError({
+					message: "--notes expects an object mapping mark slugs to reviewer notes.",
+				}),
+		),
+	);
 	for (const [slug, note] of Object.entries(value)) {
-		if (typeof note !== "string" || !reviewNoteFits(note)) {
-			throw new Error(
+		if (!reviewNoteFits(note)) {
+			return yield* fail(
 				`--notes: ${slug} needs a text note of at most ${REVIEW_NOTE_MAX_BYTES} UTF-8 bytes.`,
 			);
 		}
 		notes.set(slug, note);
 	}
 	return notes;
-}
+});
 
-const recipeSlugs = () =>
-	new Set(
-		readdirSync(recipesDir)
-			.filter((file) => file.endsWith(".json"))
-			.map((file) => file.slice(0, -".json".length)),
-	);
-
-async function writeLedger() {
-	const records = await store.records();
-	const remaining = marksToDraw(nodeLogoIcons, recipeSlugs()).filter(
+const writeLedger = Effect.gen(function* () {
+	const fs = yield* FileSystem.FileSystem;
+	const store = yield* RunStore;
+	const records = yield* store.records;
+	const remaining = (yield* selectMarks(yield* recipeSlugs)).filter(
 		(mark) => !records.some((record) => record.slug === mark.slug && record.status !== undefined),
 	).length;
-	await writeFile(join(store.root, "ledger.csv"), ledgerCsv(records), "utf8");
+	yield* fs.writeFileString(join(store.root, "ledger.csv"), ledgerCsv(records));
 	const markdown = summaryMarkdown(records, { remaining });
-	await writeFile(join(store.root, "summary.md"), markdown, "utf8");
-	return markdown;
-}
+	yield* fs.writeFileString(join(store.root, "summary.md"), markdown);
+	yield* Console.log(markdown.trimEnd());
+});
 
-switch (command) {
-	case "draw": {
-		// @effect-diagnostics-next-line processEnv:off -- The Node command host reads the gateway credential from its invoking environment.
-		const { CF_AIG_TOKEN: token, CLOUDFLARE_ACCOUNT_ID } = process.env;
-		const accountId = CLOUDFLARE_ACCOUNT_ID?.trim();
-		if (!accountId) throw new Error("CLOUDFLARE_ACCOUNT_ID is required.");
-		if (!token) throw new Error("Set CF_AIG_TOKEN to Sketchi's AI Gateway token.");
-		const marks = marksToDraw(nodeLogoIcons, recipeSlugs(), {
-			...(values.slugs ? { slugs: values.slugs.split(",").map((slug) => slug.trim()) } : {}),
-			...(values.sample ? { sample: positiveNumber(values.sample, "sample") } : {}),
-		});
-		const notes = reviewNotes(values.notes);
-		await mkdir(store.root, { recursive: true });
-		const access = { accountId, token };
-		const runId = values.run;
-		const outcome = await runBatch({
-			marks,
-			store,
-			concurrency: positiveNumber(values.concurrency, "concurrency"),
-			spendCapUsd: positiveNumber(values.cap, "cap"),
-			authors: {
-				first: values.author === "source" ? "source" : author(values.author),
-				retry: author(values.retry),
-			},
-			ceilingUsd: (model, mark) => attemptCeilingUsd(model, notes.get(mark.slug)),
-			draw: (mark, model, attempt) => {
-				const note = notes.get(mark.slug);
-				return drawMark(access, {
-					slug: mark.slug,
-					name: mark.name,
-					author: model,
-					traceId: `icon-batch-${runId}-${mark.slug}-${attempt}`,
-					loadCatalogSvg: loadSvg,
-					...(note === undefined ? {} : { note }),
-				});
-			},
-			log: (line) => process.stdout.write(`${line}\n`),
-		}).catch((error: unknown) => {
-			if (!(error instanceof BatchWriteError)) throw error;
-			process.stderr.write(`${error.message}\n`);
-			for (const record of error.unwritten) {
-				process.stderr.write(
-					`${join(store.marksDir, `${record.slug}.json`)}:\n${JSON.stringify(record)}\n`,
+const positive = (name: string) =>
+	Flag.filter(
+		(value: number) => value > 0,
+		() => `--${name} must be a positive number.`,
+	);
+const slugList = (value: string) => value.split(",").map((slug) => slug.trim());
+const run = Flag.String("run").pipe(
+	Flag.withDefault("catalog"),
+	Flag.withDescription("The run's directory under .memory/icon-batch."),
+);
+const slugs = Flag.String("slugs").pipe(
+	Flag.withDescription("Comma-separated mark slugs."),
+	Flag.optional,
+);
+
+/** Each command reads and writes the run named by its `--run` flag. */
+const inRun =
+	<I extends { readonly run: string }, A, E, R>(handler: (input: I) => Effect.Effect<A, E, R>) =>
+	(input: I) =>
+		handler(input).pipe(
+			// @effect-diagnostics-next-line strictEffectProvide:off -- Each command opens the run its --run flag names.
+			Effect.provide(RunStore.layer(runRoot(input.run))),
+		);
+
+const draw = Command.make(
+	"draw",
+	{
+		run,
+		slugs,
+		sample: Flag.Finite("sample").pipe(
+			positive("sample"),
+			Flag.withDescription("A spread across collections: this many marks."),
+			Flag.optional,
+		),
+		concurrency: Flag.Finite("concurrency").pipe(Flag.withDefault(4), positive("concurrency")),
+		cap: Flag.Finite("cap").pipe(
+			Flag.withDefault(60),
+			positive("cap"),
+			Flag.withDescription("Spend cap in USD."),
+		),
+		author: Flag.String("author").pipe(
+			Flag.withDefault("source"),
+			Flag.withDescription("First author: a model, or source to let the mark choose."),
+		),
+		retry: Flag.String("retry").pipe(Flag.withDefault("claude-opus-5-5")),
+		notes: Flag.String("notes").pipe(
+			Flag.withDescription("JSON mapping slugs to reviewer notes for a redraw."),
+			Flag.optional,
+		),
+	},
+	inRun((input) =>
+		Effect.gen(function* () {
+			const accountId = (yield* Config.String("CLOUDFLARE_ACCOUNT_ID").pipe(
+				Config.withDefault(""),
+			)).trim();
+			if (!accountId) return yield* fail("CLOUDFLARE_ACCOUNT_ID is required.");
+			const token = yield* Config.String("CF_AIG_TOKEN").pipe(Config.withDefault(""));
+			if (!token) return yield* fail("Set CF_AIG_TOKEN to Sketchi's AI Gateway token.");
+			const marks = yield* selectMarks(yield* recipeSlugs, {
+				...Option.match(input.slugs, {
+					onNone: () => ({}),
+					onSome: (value) => ({ slugs: slugList(value) }),
+				}),
+				...Option.match(input.sample, {
+					onNone: () => ({}),
+					onSome: (sample) => ({ sample }),
+				}),
+			});
+			const notes = yield* reviewNotes(input.notes);
+			const fs = yield* FileSystem.FileSystem;
+			const loadCatalogSvg = (slug: string) =>
+				loadSvg(slug).pipe(Effect.provideService(FileSystem.FileSystem, fs));
+			const access = { accountId, token };
+			const store = yield* RunStore;
+			const outcome = yield* runBatch({
+				marks,
+				concurrency: input.concurrency,
+				spendCapUsd: input.cap,
+				authors: {
+					first: input.author === "source" ? "source" : yield* author(input.author),
+					retry: yield* author(input.retry),
+				},
+				ceilingUsd: (model, mark) => attemptCeilingUsd(model, notes.get(mark.slug)),
+				draw: (mark, model, attempt) => {
+					const note = notes.get(mark.slug);
+					return drawMark(access, {
+						slug: mark.slug,
+						name: mark.name,
+						author: model,
+						traceId: `icon-batch-${input.run}-${mark.slug}-${attempt}`,
+						loadCatalogSvg,
+						...(note === undefined ? {} : { note }),
+					});
+				},
+				log: (line) => process.stdout.write(`${line}\n`),
+			}).pipe(
+				Effect.catchTag("BatchWriteError", (error) =>
+					Effect.gen(function* () {
+						yield* Console.error(error.message);
+						for (const record of error.unwritten) {
+							yield* Console.error(
+								`${join(store.marksDir, `${record.slug}.json`)}:\n${yield* Schema.encodeEffect(MarkRecordJson)(record)}`,
+							);
+						}
+						return undefined;
+					}),
+				),
+			);
+			if (outcome === undefined) return yield* setExitCode(1);
+			if (outcome.unresolved.length > 0) {
+				yield* Console.error(
+					`Unresolved attempts (ceiling charged; not replayed): ${outcome.unresolved.join(", ")}. Reconcile their mark records before retrying them.`,
 				);
 			}
-			return undefined;
-		});
-		if (outcome === undefined) {
-			process.exitCode = 1;
-			break;
-		}
-		if (outcome.unresolved.length > 0) {
-			process.stderr.write(
-				`Unresolved attempts (ceiling charged; not replayed): ${outcome.unresolved.join(", ")}. Reconcile their mark records before retrying them.\n`,
+			yield* Console.log(
+				`${outcome.settled} settled, ${outcome.pending} pending, $${outcome.spentUsd.toFixed(2)} accounted${outcome.capped ? " (stopped at the spend cap)" : ""}.`,
 			);
-		}
-		process.stdout.write(
-			`${outcome.settled} settled, ${outcome.pending} pending, $${outcome.spentUsd.toFixed(2)} accounted${outcome.capped ? " (stopped at the spend cap)" : ""}.\n`,
-		);
-		process.stdout.write(await writeLedger());
-		break;
-	}
-	case "sheets": {
-		const written = await writeSheets(store, loadSvg, join(store.root, "sheets"));
-		process.stdout.write(`${written.join("\n")}\n`);
-		break;
-	}
-	case "recipe-sheets": {
-		const theme = values.theme;
-		if (theme !== "light" && theme !== "dark") throw new Error("--theme must be light or dark.");
-		const drawn = recipeSlugs();
-		const icons = values.slugs
-			? values.slugs.split(",").map((slug) => slug.trim())
-			: iconManifest.icons
-					.filter((icon) => icon.collection === values.collection && drawn.has(icon.slug))
-					.map((icon) => icon.slug);
-		if (icons.length === 0) throw new Error("Name a --collection with recipes, or --slugs.");
-		const marks = await Promise.all(
-			icons.map(async (slug) => ({
-				slug,
-				name: iconManifest.icons.find((icon) => icon.slug === slug)?.name ?? slug,
-				svg: await loadSvg(slug),
-				recipe: await readRecipe(recipesDir, slug),
-			})),
-		);
-		const label = values.collection ?? "recipes";
-		const written = await writeRecipeSheets(
-			marks,
-			theme satisfies SheetTheme,
-			join(workspaceRoot, ".memory/icon-batch/recipe-sheets"),
-			label,
-		);
-		process.stdout.write(`${written.join("\n")}\n`);
-		break;
-	}
-	case "summary": {
-		process.stdout.write(await writeLedger());
-		break;
-	}
-	case "promote": {
-		const rejected = new Set(
-			values.reject
-				? readFileSync(values.reject, "utf8")
-						.split(/[\s,]+/u)
-						.filter(Boolean)
-				: [],
-		);
-		const { written, skipped } = await promote(await store.records(), recipesDir, rejected, {
-			replace: values.replace,
-		});
-		process.stdout.write(`Wrote ${written.length} recipes to ${recipesDir}.\n`);
-		for (const { slug, reason } of skipped) process.stdout.write(`skipped ${slug}: ${reason}\n`);
-		break;
-	}
-	default:
-		process.stderr.write(
-			"Usage: icon-batch <draw|sheets|summary|promote|recipe-sheets> [--run name] [--sample n | --slugs a,b] [--concurrency 4] [--cap 60] [--author source] [--retry claude-opus-5-5] [--reject file] [--replace] [--notes notes.json] [--collection c] [--theme light|dark]\n",
-		);
-		process.exitCode = 2;
-}
+			yield* writeLedger;
+		}),
+	),
+).pipe(Command.withDescription("Draw every catalog mark without a recipe, within the spend cap."));
+
+const sheets = Command.make(
+	"sheets",
+	{ run },
+	inRun(() =>
+		Effect.gen(function* () {
+			const store = yield* RunStore;
+			const written = yield* writeSheets(loadSvg, join(store.root, "sheets"));
+			yield* Console.log(written.join("\n"));
+		}),
+	),
+).pipe(Command.withDescription("Write the run's review contact sheets."));
+
+const summary = Command.make(
+	"summary",
+	{ run },
+	inRun(() => writeLedger),
+).pipe(Command.withDescription("Write the run's ledger.csv and summary.md."));
+
+const promoteCommand = Command.make(
+	"promote",
+	{
+		run,
+		reject: Flag.String("reject").pipe(
+			Flag.withDescription("A file of slugs the review rejected."),
+			Flag.optional,
+		),
+		replace: Flag.Boolean("replace").pipe(
+			Flag.withDefault(false),
+			Flag.withDescription("Replace recipes that already exist."),
+		),
+	},
+	inRun((input) =>
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const store = yield* RunStore;
+			const rejected = new Set(
+				Option.isSome(input.reject)
+					? (yield* fs.readFileString(input.reject.value)).split(/[\s,]+/u).filter(Boolean)
+					: [],
+			);
+			const { written, skipped } = yield* promote(yield* store.records, recipesDir, rejected, {
+				replace: input.replace,
+			});
+			yield* Console.log(`Wrote ${written.length} recipes to ${recipesDir}.`);
+			for (const { slug, reason } of skipped) yield* Console.log(`skipped ${slug}: ${reason}`);
+		}),
+	),
+).pipe(Command.withDescription("Write recognized marks' recipes into the catalog."));
+
+const recipeSheets = Command.make(
+	"recipe-sheets",
+	{
+		slugs,
+		collection: Flag.String("collection").pipe(Flag.optional),
+		theme: Flag.Literals("theme", ["light", "dark"]).pipe(Flag.withDefault("light")),
+	},
+	(input) =>
+		Effect.gen(function* () {
+			const drawn = yield* recipeSlugs;
+			const collection = Option.getOrUndefined(input.collection);
+			const icons = Option.isSome(input.slugs)
+				? slugList(input.slugs.value)
+				: iconManifest.icons
+						.filter((icon) => icon.collection === collection && drawn.has(icon.slug))
+						.map((icon) => icon.slug);
+			if (icons.length === 0) return yield* fail("Name a --collection with recipes, or --slugs.");
+			const marks = yield* Effect.forEach(icons, (slug) =>
+				Effect.all({
+					slug: Effect.succeed(slug),
+					name: Effect.succeed(iconManifest.icons.find((icon) => icon.slug === slug)?.name ?? slug),
+					svg: loadSvg(slug),
+					recipe: readRecipe(recipesDir, slug),
+				}),
+			);
+			const written = yield* writeRecipeSheets(
+				marks,
+				input.theme,
+				join(workspaceRoot, ".memory/icon-batch/recipe-sheets"),
+				collection ?? "recipes",
+			);
+			yield* Console.log(written.join("\n"));
+		}),
+).pipe(Command.withDescription("Lay committed recipes out on light or dark contact sheets."));
+
+const iconBatch = Command.make("icon-batch").pipe(
+	Command.withDescription("Draw the icon catalog by hand. See tools/icon-batch/README.md."),
+	Command.withSubcommands([draw, sheets, summary, promoteCommand, recipeSheets]),
+);
+
+const setExitCode = (code: number) =>
+	Effect.sync(() => {
+		process.exitCode = code;
+	});
+
+const main = Command.run(iconBatch, { version: "0.0.0" }).pipe(
+	Effect.catch((error) =>
+		// effect/cli has already presented a usage problem.
+		CliError.isCliError(error)
+			? setExitCode(2)
+			: Console.error(`icon-batch: ${error.message}`).pipe(Effect.andThen(setExitCode(1))),
+	),
+	// @effect-diagnostics-next-line strictEffectProvide:off -- The entrypoint supplies Node's file system, path and process services.
+	Effect.provide(NodeServices.layer),
+);
+
+NodeRuntime.runMain(main);

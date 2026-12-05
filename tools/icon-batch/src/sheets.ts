@@ -1,12 +1,8 @@
-/* oxlint-disable no-restricted-imports -- The offline batch review command combines local previews into sheet artifacts. */
-import { existsSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-/* oxlint-enable no-restricted-imports */
-import { join } from "node:path";
+import { Effect, FileSystem, Path } from "effect";
 
 import { svgPng, initializeResvg } from "./excalidraw-export";
 import { prepareSvg } from "./imaging";
-import { type MarkRecord, recordCost, type RunStore } from "./store";
+import { type MarkRecord, recordCost, RunStore } from "./store";
 
 /** Marks per sheet: enough to scan hundreds quickly, few enough to read each. */
 export const SHEET_COLUMNS = 4;
@@ -51,13 +47,16 @@ export function verdictLine(record: MarkRecord): string {
 	return `${verdict} | ${author} r${chosen.rounds ?? 0} ${parts}p $${recordCost(record).toFixed(3)}`;
 }
 
-async function cell(
+const cell = Effect.fnUntraced(function* (
 	record: MarkRecord,
-	store: RunStore,
 	sourceSvg: string | undefined,
 	x: number,
 	y: number,
 ) {
+	const fs = yield* FileSystem.FileSystem;
+	const store = yield* RunStore;
+	const base64 = (file: string) =>
+		fs.readFile(file).pipe(Effect.map((bytes) => Buffer.from(bytes).toString("base64")));
 	const pieces = [
 		`<rect x="${x + 2}" y="${y + 2}" width="${CELL_WIDTH - 4}" height="${CELL_HEIGHT - 4}" fill="none" stroke="#dddddd"/>`,
 		text(x + 10, y + 18, `${record.slug}`, 15),
@@ -82,43 +81,38 @@ async function cell(
 	if (record.chosen !== undefined) {
 		const large = store.previewPath(record.slug, record.chosen, 112);
 		const small = store.previewPath(record.slug, record.chosen, 28);
-		if (existsSync(large)) {
-			pieces.push(
-				image(
-					x + 10 + SOURCE_SIZE + GAP,
-					top,
-					LARGE_FRAME,
-					(await readFile(large)).toString("base64"),
-				),
-			);
+		if (yield* fs.exists(large)) {
+			pieces.push(image(x + 10 + SOURCE_SIZE + GAP, top, LARGE_FRAME, yield* base64(large)));
 		}
-		if (existsSync(small)) {
+		if (yield* fs.exists(small)) {
 			pieces.push(
 				image(
 					x + 10 + SOURCE_SIZE + GAP + LARGE_FRAME + GAP,
 					top + (LARGE_FRAME - SMALL_FRAME) / 2,
 					SMALL_FRAME,
-					(await readFile(small)).toString("base64"),
+					yield* base64(small),
 				),
 			);
 		}
 	}
 	return pieces.join("");
-}
+});
 
 /**
  * Contact sheets for review: each mark's source, its drawing at four times
  * node size and at node size, with the judge's verdict. Recognized marks (the
  * ones promotion would add) and the rest go on separate sheets.
  */
-export async function writeSheets(
-	store: RunStore,
-	loadSvg: (slug: string) => Promise<string | undefined>,
+export const writeSheets = Effect.fn("sketchi.iconBatch.writeSheets")(function* <E, R>(
+	loadSvg: (slug: string) => Effect.Effect<string | undefined, E, R>,
 	outDir: string,
-): Promise<string[]> {
-	await initializeResvg();
-	await mkdir(outDir, { recursive: true });
-	const records = (await store.records()).filter((record) => record.status !== undefined);
+) {
+	const fs = yield* FileSystem.FileSystem;
+	const path = yield* Path.Path;
+	const store = yield* RunStore;
+	yield* Effect.promise(initializeResvg);
+	yield* fs.makeDirectory(outDir, { recursive: true });
+	const records = (yield* store.records).filter((record) => record.status !== undefined);
 	const groups: ReadonlyArray<readonly [string, MarkRecord[]]> = [
 		["recognized", records.filter((record) => record.status === "recognized")],
 		["review", records.filter((record) => record.status !== "recognized")],
@@ -134,20 +128,22 @@ export async function writeSheets(
 			const cells: string[] = [];
 			for (const [index, record] of page.entries()) {
 				cells.push(
-					await cell(
+					yield* cell(
 						record,
-						store,
-						await loadSvg(record.slug),
+						yield* loadSvg(record.slug),
 						(index % SHEET_COLUMNS) * CELL_WIDTH,
 						Math.floor(index / SHEET_COLUMNS) * CELL_HEIGHT,
 					),
 				);
 			}
 			const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width * SHEET_SCALE}" height="${height * SHEET_SCALE}" viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" fill="#ffffff"/>${cells.join("")}</svg>`;
-			const path = join(outDir, `${label}-${String(start / perSheet + 1).padStart(2, "0")}.png`);
-			await writeFile(path, svgPng(svg));
-			written.push(path);
+			const sheet = path.join(
+				outDir,
+				`${label}-${String(start / perSheet + 1).padStart(2, "0")}.png`,
+			);
+			yield* fs.writeFile(sheet, svgPng(svg));
+			written.push(sheet);
 		}
 	}
 	return written;
-}
+});

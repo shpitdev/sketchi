@@ -1,34 +1,23 @@
-// @effect-diagnostics globalDate:off -- The draw adapter keeps its existing wall-clock ledger timestamp and duration fields.
 import { CloudflareAiGatewayBinding } from "@sketchi/cloudflare/ai-gateway";
-import { type IconRecipe } from "@sketchi/drawing";
 import {
 	AUTHOR_MAX_TOKENS,
 	drawIcon,
 	JUDGE_MAX_OUTPUT_TOKENS,
 	ICON_DRAW_MAX_ROUNDS,
 	iconAuthorFor,
-	type IconAuthorModel,
 	IconCatalogSvgs,
 	IconDrawGatewayConfig,
 	IconDrawModelsGateway,
-	type IconDrawResult,
 	ICON_NAME_MAX_LENGTH,
-	type IconJudgeVerdict,
 	type ModelCall,
 	prepareIconInput,
-	type AuthorTurnOutcome,
 } from "@sketchi/icon-draw";
 import { TelemetryCorrelation } from "@sketchi/observability";
-import { Effect, Layer, Result } from "effect";
+import { Clock, DateTime, Effect, Layer, type PlatformError, Result } from "effect";
 
 import { type GatewayAccess, httpGateway, priceLogs, SKETCHI_GATEWAY_ID } from "./gateway";
 import { NodeIconImaging } from "./imaging";
-
-/**
- * An author model, or `"source"`: the engine's own choice from the mark once it
- * is read (`iconAuthorFor`), as the draw service makes when a request names none.
- */
-export type BatchAuthor = IconAuthorModel | "source";
+import { type BatchAuthor, type StoredAttempt } from "./store";
 
 /** Studio's judge (`DEFAULT_JUDGE_MODEL` in apps/studio/src/features/icons/draw.server.ts). */
 export const JUDGE_MODEL = "gemini-3.8-flash";
@@ -112,29 +101,8 @@ export function attemptCeilingUsd(author: BatchAuthor, note?: string): number {
 	return (authorUsd + judgeUsd) / 1_000_000;
 }
 
-export interface MarkAttempt {
-	/** The model that drew; undefined when a draw left to the source failed before reading it. */
-	readonly author?: IconAuthorModel;
-	readonly startedAt: string;
-	/** Drawn: a recipe came back (recognized or not). Failed: no recipe. */
-	readonly outcome: "drawn" | "failed";
-	readonly error?: { readonly tag: string; readonly message: string };
-	readonly recipe?: IconRecipe;
-	readonly judge?: IconJudgeVerdict;
-	readonly rounds?: number;
-	readonly accepted?: boolean;
-	readonly turns?: readonly AuthorTurnOutcome[];
-	readonly calls: number;
-	readonly inputTokens: number;
-	readonly outputTokens: number;
-	readonly cacheReadTokens: number;
-	readonly cacheWriteTokens: number;
-	readonly ms: number;
-	/** What the gateway's logs priced the attempt at; undefined while any call is unpriced. */
-	readonly costUsd?: number;
-	/** Token estimate or attempt ceiling when the charge is unknown. */
-	readonly estimatedCostUsd: number;
-	readonly logIds: readonly string[];
+/** A finished attempt, with the previews the ledger keeps as PNG files. */
+export interface MarkAttempt extends StoredAttempt {
 	readonly previews?: { readonly png28: string; readonly png112: string };
 }
 
@@ -156,28 +124,28 @@ export interface DrawMarkRequest {
 	readonly author: BatchAuthor;
 	/** Tags the attempt's gateway calls, so its logs can be found together. */
 	readonly traceId: string;
-	readonly loadCatalogSvg: (slug: string) => Promise<string | undefined>;
+	readonly loadCatalogSvg: (
+		slug: string,
+	) => Effect.Effect<string | undefined, PlatformError.PlatformError>;
 	readonly budgetMs?: number;
 	/** A reviewer's note on what an earlier drawing lost. */
 	readonly note?: string;
 }
 
-/** One draw through the service's engine, with its spend read back from the gateway. */
-export async function drawMark(
+/** One draw through the service's engine, with its spend read back from the gateway. Never fails. */
+export const drawMark = Effect.fn("sketchi.iconBatch.drawMark")(function* (
 	access: GatewayAccess,
 	request: DrawMarkRequest,
-): Promise<MarkAttempt> {
+) {
 	const logIds: string[] = [];
 	let posts = 0;
-	const startedAt = new Date().toISOString();
-	const started = Date.now();
+	const startedAt = DateTime.formatIso(yield* DateTime.now);
+	const started = yield* Clock.currentTimeMillis;
 	const layer = Layer.mergeAll(
 		NodeIconImaging,
 		Layer.succeed(IconCatalogSvgs, {
 			load: (slug: string) =>
-				Effect.tryPromise(() => request.loadCatalogSvg(slug)).pipe(
-					Effect.orElseSucceed(() => undefined),
-				),
+				request.loadCatalogSvg(slug).pipe(Effect.orElseSucceed(() => undefined)),
 		}),
 		IconDrawModelsGateway.pipe(
 			Layer.provide(
@@ -203,42 +171,36 @@ export async function drawMark(
 			),
 		),
 	);
-	let outcome:
-		| Result.Result<IconDrawResult, { readonly _tag: string; readonly message: string }>
-		| undefined;
+	const defect = (message: string) => ({ _tag: "Defect", message }) as const;
 	let author = request.author === "source" ? undefined : request.author;
-	try {
+	const outcome = yield* Effect.gen(function* () {
 		if (request.note !== undefined && !reviewNoteFits(request.note)) {
-			throw new Error(`Reviewer note must be at most ${REVIEW_NOTE_MAX_BYTES} UTF-8 bytes.`);
+			return yield* Effect.fail(
+				defect(`Reviewer note must be at most ${REVIEW_NOTE_MAX_BYTES} UTF-8 bytes.`),
+			);
 		}
-		const svg = await request.loadCatalogSvg(request.slug);
-		if (svg === undefined) throw new Error(`${request.slug} has no source SVG.`);
-		outcome = await Effect.runPromise(
-			prepareIconInput({ name: drawName(request.name), svg }).pipe(
-				Effect.flatMap((input) => {
-					author ??= iconAuthorFor(input.source);
-					return drawIcon(input, {
-						authorModel: author,
-						...(request.budgetMs === undefined ? {} : { budgetMs: request.budgetMs }),
-						...(request.note ? { note: request.note } : {}),
-					});
-				}),
-				// @effect-diagnostics-next-line strictEffectProvide:off -- The one-draw host composes the gateway and imaging layers before entering the draw runtime.
-				Effect.provide(layer),
-				Effect.provideService(TelemetryCorrelation, { traceId: request.traceId }),
-				Effect.result,
-			),
-		);
-	} catch (cause) {
-		outcome = Result.fail({
-			_tag: "Defect",
-			message: cause instanceof Error ? cause.message : String(cause),
+		const svg = yield* request.loadCatalogSvg(request.slug).pipe(Effect.orDie);
+		if (svg === undefined) return yield* Effect.fail(defect(`${request.slug} has no source SVG.`));
+		const input = yield* prepareIconInput({ name: drawName(request.name), svg });
+		author ??= iconAuthorFor(input.source);
+		return yield* drawIcon(input, {
+			authorModel: author,
+			...(request.budgetMs === undefined ? {} : { budgetMs: request.budgetMs }),
+			...(request.note ? { note: request.note } : {}),
 		});
-	}
+	}).pipe(
+		// @effect-diagnostics-next-line strictEffectProvide:off -- One draw composes its own gateway, catalog and imaging layers.
+		Effect.provide(layer),
+		Effect.provideService(TelemetryCorrelation, { traceId: request.traceId }),
+		Effect.catchDefect((cause) =>
+			Effect.fail(defect(cause instanceof Error ? cause.message : String(cause))),
+		),
+		Effect.result,
+	);
 	// A subset of the dispatched POSTs can never establish the full charge.
-	const costUsd =
-		posts === logIds.length ? await Effect.runPromise(priceLogs(access, logIds)) : undefined;
+	const costUsd = posts === logIds.length ? yield* priceLogs(access, logIds) : undefined;
 	const ceiling = attemptCeilingUsd(author ?? request.author, request.note);
+	const ms = (yield* Clock.currentTimeMillis) - started;
 	if (Result.isFailure(outcome)) {
 		const error = outcome.failure;
 		return {
@@ -251,12 +213,12 @@ export async function drawMark(
 			outputTokens: 0,
 			cacheReadTokens: 0,
 			cacheWriteTokens: 0,
-			ms: Date.now() - started,
+			ms,
 			...(costUsd === undefined ? {} : { costUsd }),
 			// A failed draw reports no usage: until its logs are priced, count the most it could cost.
 			estimatedCostUsd: costUsd ?? (posts === 0 ? 0 : ceiling),
 			logIds,
-		};
+		} satisfies MarkAttempt;
 	}
 	const result = outcome.success;
 	return {
@@ -282,5 +244,5 @@ export async function drawMark(
 				: result.usage.byCall.reduce((sum, call) => sum + estimateCallCost(call), 0),
 		logIds,
 		previews: result.previews,
-	};
-}
+	} satisfies MarkAttempt;
+});

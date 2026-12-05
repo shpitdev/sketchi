@@ -1,8 +1,8 @@
 export {
 	ICON_DRAW_REQUEST_MAX_BYTES,
 	ICON_NAME_MAX_LENGTH,
-	type AuthorTurnOutcome,
-	type IconJudgeVerdict,
+	AuthorTurnOutcome,
+	IconJudgeVerdict,
 	type ModelCall,
 } from "./contract";
 export * from "./lib/author";

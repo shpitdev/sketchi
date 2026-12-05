@@ -1,26 +1,31 @@
 import type { IconAuthorModel } from "@sketchi/icon-draw";
-import { Data, Deferred, Effect, Result } from "effect";
+import { Cause, Data, DateTime, Deferred, Effect, Result } from "effect";
 
-import { attemptCeilingUsd, type BatchAuthor, type MarkAttempt } from "./draw-mark";
+import { attemptCeilingUsd, type MarkAttempt } from "./draw-mark";
 import type { CatalogMark } from "./selection";
 import {
 	attemptCost,
+	type BatchAuthor,
 	type MarkRecord,
 	recordCost,
-	type RunStore,
+	RunStore,
 	type StoredAttempt,
 } from "./store";
 
 export interface RunOptions {
 	readonly marks: readonly CatalogMark[];
-	readonly store: RunStore;
 	/** Draws in flight at once. */
 	readonly concurrency: number;
 	/** No draw starts once spend, with what is in flight, could pass this. */
 	readonly spendCapUsd: number;
 	/** First author, then a separate stronger draw if the mark is not recognized. */
 	readonly authors: { readonly first: BatchAuthor; readonly retry: IconAuthorModel };
-	readonly draw: (mark: CatalogMark, author: BatchAuthor, attempt: number) => Promise<MarkAttempt>;
+	/** A draw that dies is kept as a failed attempt charged at its ceiling. */
+	readonly draw: (
+		mark: CatalogMark,
+		author: BatchAuthor,
+		attempt: number,
+	) => Effect.Effect<MarkAttempt>;
 	readonly log?: (line: string) => void;
 	/** The most one attempt by this author can cost; the cap holds as long as no attempt exceeds it. */
 	readonly ceilingUsd?: (author: BatchAuthor, mark: CatalogMark) => number;
@@ -67,9 +72,15 @@ function settle(mark: CatalogMark, attempts: readonly StoredAttempt[], final: bo
 
 const messageOf = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
 
-const runWorkers = Effect.fn("sketchi.iconBatch.run")(function* (options: RunOptions) {
+/**
+ * Draw the marks, holding each attempt's ceiling against the spend cap. Once
+ * admitted, a draw and its checkpoint run uninterruptibly, so a run that is
+ * interrupted or stops on a write failure still records every paid draw.
+ */
+export const runBatch = Effect.fn("sketchi.iconBatch.run")(function* (options: RunOptions) {
 	const ceiling = options.ceilingUsd ?? ((author) => attemptCeilingUsd(author));
-	const records = yield* Effect.tryPromise(() => options.store.records());
+	const store = yield* RunStore;
+	const records = yield* store.records;
 	const existing = new Map(records.map((record) => [record.slug, record]));
 	const marks = [...new Map(options.marks.map((mark) => [mark.slug, mark])).values()];
 	const unresolved = records
@@ -98,7 +109,10 @@ const runWorkers = Effect.fn("sketchi.iconBatch.run")(function* (options: RunOpt
 		firstFailure = { operation, cause };
 		wakeClaims();
 	};
-	const claim = Effect.fnUntraced(function* (reservation: number) {
+	const claim = Effect.fnUntraced(function* (
+		reservation: number,
+		restore: <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>,
+	) {
 		while (!firstFailure) {
 			if (spent + held + reservation <= options.spendCapUsd) {
 				held += reservation;
@@ -109,7 +123,8 @@ const runWorkers = Effect.fn("sketchi.iconBatch.run")(function* (options: RunOpt
 				capped = true;
 				return false;
 			}
-			yield* Deferred.await(changed);
+			// Waiting for room is the one interruptible step of an attempt.
+			yield* restore(Deferred.await(changed));
 		}
 		return false;
 	});
@@ -121,12 +136,12 @@ const runWorkers = Effect.fn("sketchi.iconBatch.run")(function* (options: RunOpt
 		wakeClaims();
 	};
 	const save = Effect.fnUntraced(function* (record: MarkRecord) {
-		const saved = yield* Effect.result(Effect.tryPromise(() => options.store.save(record)));
+		const saved = yield* Effect.result(store.save(record));
 		if (Result.isFailure(saved)) {
 			if (record.reservation === undefined) unwritten.push(record);
 			stop(
 				`${record.reservation === undefined ? "mark record" : "reservation"} for ${record.slug}`,
-				saved.failure.cause,
+				saved.failure,
 			);
 			return false;
 		}
@@ -135,73 +150,82 @@ const runWorkers = Effect.fn("sketchi.iconBatch.run")(function* (options: RunOpt
 	});
 
 	const plan: readonly BatchAuthor[] = [options.authors.first, options.authors.retry];
+	/** One attempt from admission to checkpoint: the mark's attempts if it needs another, else undefined. */
+	const drawAttempt = (
+		mark: CatalogMark,
+		author: BatchAuthor,
+		previous: readonly StoredAttempt[],
+	) =>
+		Effect.uninterruptibleMask((restore) =>
+			Effect.gen(function* () {
+				const reservation = ceiling(author, mark);
+				if (!(yield* claim(reservation, restore))) return undefined;
+				const index = previous.length;
+				const startedAt = DateTime.formatIso(yield* DateTime.now);
+				const checkpoint = settle(mark, previous, false);
+				// Replacing this reservation with the result is one atomic mark write. A process
+				// death or failed result write leaves the ceiling charged and blocks replay.
+				const reserved = yield* save({
+					...checkpoint,
+					reservation: { author, startedAt, ceilingUsd: reservation },
+				});
+				if (!reserved) {
+					release(reservation, 0);
+					return undefined;
+				}
+				if (firstFailure) {
+					// A sibling closed admissions during the write. This draw never dispatched.
+					const cleared = yield* save(checkpoint);
+					release(reservation, cleared ? 0 : reservation);
+					return undefined;
+				}
+				const { previews, ...stored } = yield* options.draw(mark, author, index).pipe(
+					Effect.catchCause((cause): Effect.Effect<MarkAttempt> =>
+						Effect.succeed({
+							...(author === "source" ? {} : { author }),
+							startedAt,
+							outcome: "failed",
+							error: { tag: "Defect", message: messageOf(Cause.squash(cause)) },
+							calls: 0,
+							inputTokens: 0,
+							outputTokens: 0,
+							cacheReadTokens: 0,
+							cacheWriteTokens: 0,
+							ms: 0,
+							// A draw that fails without reporting dispatch is an unknown outcome.
+							estimatedCostUsd: reservation,
+							logIds: [],
+						}),
+					),
+				);
+				// Keep the reservation until the checkpoint finishes, even after this draw is priced.
+				// Admissions see either the whole reservation or the charge, never a gap or both.
+				if (previews) {
+					const preview = yield* Effect.result(store.savePreviews(mark.slug, index, previews));
+					if (Result.isFailure(preview)) stop(`previews for ${mark.slug}`, preview.failure);
+				}
+				const attempts = [...previous, stored];
+				const record = settle(mark, attempts, attempts.length >= plan.length);
+				// The recipe and charge are still recoverable without its preview PNGs.
+				const saved = yield* save(record);
+				const charge = attemptCost(stored);
+				release(reservation, saved ? charge : Math.max(reservation, charge));
+				options.log?.(
+					`${mark.slug} ${(stored.author ?? author).replace("anthropic/claude-", "")}: ${stored.outcome === "failed" ? `failed (${stored.error?.tag})` : stored.judge?.recognizable ? "recognized" : `judge picked ${stored.judge?.picked ?? "nothing"}`} $${attemptCost(stored).toFixed(4)} ${(stored.ms / 1000).toFixed(1)}s | spent $${spent.toFixed(2)}`,
+				);
+				return record.status === undefined ? attempts : undefined;
+			}),
+		);
 	const work = Effect.fnUntraced(function* (mark: CatalogMark) {
 		if (firstFailure) return;
-		let attempts = [...(existing.get(mark.slug)?.attempts ?? [])];
+		let attempts: readonly StoredAttempt[] | undefined = existing.get(mark.slug)?.attempts ?? [];
 		if (attempts.length >= plan.length || attempts.some((done) => done.judge?.recognizable)) {
 			yield* save(settle(mark, attempts, true));
 			return;
 		}
 		for (const author of plan.slice(attempts.length)) {
-			const reservation = ceiling(author, mark);
-			if (!(yield* claim(reservation))) return;
-			const index = attempts.length;
-			// @effect-diagnostics-next-line globalDateInEffect:off -- The persisted reservation records the wall-clock attempt start in the existing ledger format.
-			const startedAt = new Date().toISOString();
-			const checkpoint = settle(mark, attempts, false);
-			// Replacing this reservation with the result is one atomic mark write. A process
-			// death or failed result write leaves the ceiling charged and blocks replay.
-			const reserved = yield* save({
-				...checkpoint,
-				reservation: { author, startedAt, ceilingUsd: reservation },
-			});
-			if (!reserved) {
-				release(reservation, 0);
-				return;
-			}
-			if (firstFailure) {
-				// A sibling closed admissions during the write. This draw never dispatched.
-				const cleared = yield* save(checkpoint);
-				release(reservation, cleared ? 0 : reservation);
-				return;
-			}
-			const { previews, ...stored } = yield* Effect.tryPromise(() =>
-				options.draw(mark, author, index),
-			).pipe(
-				Effect.orElseSucceed(({ cause }): MarkAttempt => ({
-					...(author === "source" ? {} : { author }),
-					startedAt,
-					outcome: "failed",
-					error: { tag: "Defect", message: messageOf(cause) },
-					calls: 0,
-					inputTokens: 0,
-					outputTokens: 0,
-					cacheReadTokens: 0,
-					cacheWriteTokens: 0,
-					ms: 0,
-					// A callback that throws without reporting dispatch is an unknown outcome.
-					estimatedCostUsd: reservation,
-					logIds: [],
-				})),
-			);
-			// Keep the reservation until the checkpoint finishes, even after this draw is priced.
-			// Admissions see either the whole reservation or the charge, never a gap or both.
-			if (previews) {
-				const preview = yield* Effect.result(
-					Effect.tryPromise(() => options.store.savePreviews(mark.slug, index, previews)),
-				);
-				if (Result.isFailure(preview)) stop(`previews for ${mark.slug}`, preview.failure.cause);
-			}
-			attempts = [...attempts, stored];
-			const record = settle(mark, attempts, attempts.length >= plan.length);
-			// The recipe and charge are still recoverable without its preview PNGs.
-			const saved = yield* save(record);
-			const charge = attemptCost(stored);
-			release(reservation, saved ? charge : Math.max(reservation, charge));
-			options.log?.(
-				`${mark.slug} ${(stored.author ?? author).replace("anthropic/claude-", "")}: ${stored.outcome === "failed" ? `failed (${stored.error?.tag})` : stored.judge?.recognizable ? "recognized" : `judge picked ${stored.judge?.picked ?? "nothing"}`} $${attemptCost(stored).toFixed(4)} ${(stored.ms / 1000).toFixed(1)}s | spent $${spent.toFixed(2)}`,
-			);
-			if (record.status !== undefined) return;
+			attempts = yield* drawAttempt(mark, author, attempts);
+			if (attempts === undefined) return;
 		}
 	});
 
@@ -231,8 +255,3 @@ const runWorkers = Effect.fn("sketchi.iconBatch.run")(function* (options: RunOpt
 		capped: capped && settled < marks.length,
 	} satisfies RunOutcome;
 });
-
-/** Own the worker traversal until every admitted draw has been accounted for. */
-export function runBatch(options: RunOptions): Promise<RunOutcome> {
-	return Effect.runPromise(runWorkers(options));
-}
