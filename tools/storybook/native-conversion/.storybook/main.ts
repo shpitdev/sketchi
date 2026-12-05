@@ -5,8 +5,8 @@ import { excalidrawFonts } from "../../../build-config/excalidraw-fonts";
 const config: StorybookConfig = {
 	stories: [
 		"../../families/*.stories.tsx",
-		"../../../../packages/editor-surface/src/components/excalidraw-scene-canvas/*.stories.tsx",
-		"../../../../apps/editor/src/components/svg-icon-workspace/*.stories.tsx",
+		"../../../../packages/editor-surface/src/components/drawing-editor/*.stories.tsx",
+		"../../../../apps/editor/src/components/svg-icon-workspace.stories.tsx",
 	],
 	staticDirs: ["../../../../packages/editor-surface/public"],
 	framework: {

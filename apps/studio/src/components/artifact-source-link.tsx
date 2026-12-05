@@ -1,6 +1,6 @@
 import { type ArtifactProvenance } from "@sketchi/drawing/artifacts";
 
-import { IconLink } from "@/components/sketch-icons";
+import { IconLink } from "@/components/icon-action";
 import { artifactRouteUrls } from "@/features/artifacts/artifact-view-client";
 
 export function ArtifactSourceLink({ provenance }: { provenance?: ArtifactProvenance }) {

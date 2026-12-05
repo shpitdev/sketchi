@@ -6,7 +6,7 @@ import { Result } from "effect";
 import { ganttScenarios } from "@sketchi/diagram-scenarios";
 import { parseGanttDiagram } from "@sketchi/diagrams/families/gantt/document";
 
-import { GenerationWorkspace } from "../../../apps/studio/src/features/generation-workspace/index";
+import { GenerationWorkspace } from "./generation-workspace";
 import { scenarioDiagram } from "./scenario";
 
 const ganttFixture = familyForType("gantt").fixture;
@@ -16,7 +16,6 @@ const meta = {
 	component: GenerationWorkspace,
 	args: {
 		diagram: ganttFixture,
-		status: "ready",
 	},
 } satisfies Meta<typeof GenerationWorkspace>;
 

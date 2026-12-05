@@ -14,9 +14,10 @@ import {
 	PromptInputSubmit,
 	PromptInputTextarea,
 } from "@/components/ai-elements/prompt-input";
-import { IconActionBar, IconLink } from "@/components/sketch-icons";
+import { IconActionBar, IconLink } from "@/components/icon-action";
 import { Suggestion } from "@/components/ai-elements/suggestion";
 
+import { type ArtifactRouteUrls } from "@/features/artifacts/artifact-view-client";
 import { DEPLOY_PIPELINE_SCENE } from "./deploy-pipeline-sample";
 
 /** Each chip shows a short label and sends the full prompt. */
@@ -55,30 +56,25 @@ const STARTERS = [
 
 export interface ReadyStudioArtifact {
 	artifactId: string;
-	exportUrls: {
-		excalidraw: string;
-		scene: string;
-	};
-	editUrl: string;
-	viewUrl: string;
+	urls: ArtifactRouteUrls;
 }
 
 export function ArtifactActions({ artifact }: { artifact: ReadyStudioArtifact }) {
 	return (
 		<div className="studio__artifact-actions">
 			<IconActionBar aria-label="Diagram actions">
-				<IconLink href={artifact.viewUrl} icon="open" label="View diagram" showLabel />
-				<IconLink href={artifact.editUrl} icon="edit" label="Edit diagram" showLabel />
+				<IconLink href={artifact.urls.review} icon="open" label="View diagram" showLabel />
+				<IconLink href={artifact.urls.edit} icon="edit" label="Edit diagram" showLabel />
 				<IconLink
 					download={`${artifact.artifactId}.json`}
-					href={artifact.exportUrls.scene}
+					href={artifact.urls.scene}
 					icon="scene"
 					label="Download JSON"
 					showLabel
 				/>
 				<IconLink
 					download={`${artifact.artifactId}.excalidraw`}
-					href={artifact.exportUrls.excalidraw}
+					href={artifact.urls.drawing}
 					icon="drawing"
 					label="Download Excalidraw"
 					showLabel

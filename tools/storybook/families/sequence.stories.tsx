@@ -5,7 +5,7 @@ import {
 import { familyForType } from "@sketchi/diagrams/family";
 import { type Meta, type StoryObj } from "@storybook/react-vite";
 
-import { GenerationWorkspace } from "../../../apps/studio/src/features/generation-workspace/index";
+import { GenerationWorkspace } from "./generation-workspace";
 
 const sequenceFixture = familyForType("sequence").fixture;
 
@@ -14,7 +14,6 @@ const meta = {
 	component: GenerationWorkspace,
 	args: {
 		diagram: sequenceFixture,
-		status: "ready",
 	},
 } satisfies Meta<typeof GenerationWorkspace>;
 

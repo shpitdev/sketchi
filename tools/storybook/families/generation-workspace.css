@@ -1,0 +1,42 @@
+.sketchi-generation-workspace {
+	background: var(--paper-2);
+	color: var(--ink);
+	display: grid;
+	gap: 20px;
+	min-height: 100vh;
+	padding: 28px;
+}
+.sketchi-generation-workspace h1 {
+	font-size: 28px;
+	line-height: 1.1;
+	margin: 4px 0 0;
+}
+.sketchi-flowchart-validation-panel {
+	background: var(--card);
+	border: 1px solid var(--line);
+	border-radius: 8px;
+	color: var(--ink-2);
+	display: grid;
+	font-size: 14px;
+	gap: 10px;
+	padding: 12px;
+}
+.sketchi-flowchart-validation-panel div {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+}
+.sketchi-flowchart-validation-panel span {
+	background: var(--paper-2);
+	border: 1px solid var(--line);
+	border-radius: 8px;
+	padding: 8px 10px;
+}
+@media (max-width: 780px) {
+	.sketchi-generation-workspace {
+		padding: 18px;
+	}
+	.sketchi-generation-workspace h1 {
+		font-size: 23px;
+	}
+}

@@ -4,7 +4,7 @@ import { type Meta, type StoryObj } from "@storybook/react-vite";
 import { stateMachineScenarios } from "@sketchi/diagram-scenarios";
 import { mediaPlayerStateMachine } from "@sketchi/diagrams/families/state-machine/document";
 
-import { GenerationWorkspace } from "../../../apps/studio/src/features/generation-workspace/index";
+import { GenerationWorkspace } from "./generation-workspace";
 import { scenarioDiagram } from "./scenario";
 
 const stateMachineFixture = familyForType("state-machine").fixture;
@@ -14,7 +14,6 @@ const meta = {
 	component: GenerationWorkspace,
 	args: {
 		diagram: stateMachineFixture,
-		status: "ready",
 	},
 } satisfies Meta<typeof GenerationWorkspace>;
 

@@ -5,7 +5,7 @@ import { AsyncResult } from "effect/reactivity";
 import { projectQuery, resourceError } from "@/features/projects/client";
 
 import { studioDiagramUrl } from "@/features/projects/contracts";
-import { IconActionBar, IconLink } from "@/components/sketch-icons";
+import { IconActionBar, IconLink } from "@/components/icon-action";
 import { StudioHeader } from "@/components/studio-header";
 
 export const Route = createFileRoute("/projects_/$projectId")({

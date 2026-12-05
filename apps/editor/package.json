@@ -6,6 +6,7 @@
 		"@excalidraw/excalidraw": "0.18.1",
 		"@sketchi/drawing": "workspace:*",
 		"@sketchi/editor-surface": "workspace:*",
+		"@sketchi/ui": "workspace:*",
 		"@effect/atom-react": "catalog:",
 		"effect": "catalog:",
 		"scheduler": "catalog:",

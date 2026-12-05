@@ -218,7 +218,6 @@
               "apps/icons/src/features/catalog/queries.ts",
               "apps/icons/src/features/packs/queries.ts",
               "apps/studio/src/features/artifacts/artifact-view-client.ts",
-              "apps/studio/src/features/artifacts/editable-artifact-stage.tsx",
               "apps/studio/src/features/projects/bucket.server.ts",
               "apps/studio/src/features/projects/client.ts",
               "apps/studio/src/features/projects/contracts.ts",

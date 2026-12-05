@@ -6,7 +6,7 @@ import { Result } from "effect";
 import { quadrantScenarios } from "@sketchi/diagram-scenarios";
 import { parseQuadrantDiagram } from "@sketchi/diagrams/families/quadrant/document";
 
-import { GenerationWorkspace } from "../../../apps/studio/src/features/generation-workspace/index";
+import { GenerationWorkspace } from "./generation-workspace";
 import { scenarioDiagram } from "./scenario";
 
 const quadrantFixture = familyForType("quadrant").fixture;
@@ -16,7 +16,6 @@ const meta = {
 	component: GenerationWorkspace,
 	args: {
 		diagram: quadrantFixture,
-		status: "ready",
 	},
 } satisfies Meta<typeof GenerationWorkspace>;
 

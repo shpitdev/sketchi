@@ -272,6 +272,14 @@
 			}
 		},
 		{
+			// App components are flat kebab-case files, imported from their own file; a
+			// subfolder only when a component owns 3+ files. Packages keep one entry index.ts.
+			"files": ["apps/*/src/**/index.ts"],
+			"rules": {
+				"sketchi/no-app-barrels": "error"
+			}
+		},
+		{
 			// Vendored AI Elements registry components stay close to upstream so
 			// registry updates apply cleanly. Their React idioms are upstream's.
 			"files": ["apps/studio/src/components/ai-elements/**"],
@@ -293,7 +301,7 @@
 						// inputs. Keep the exceptions exact so every project-to-project
 						// import is still checked, including imports from config files.
 						"allow": [
-							// Storybook composes the Studio-owned workspace and its stylesheet.
+							// Storybook renders families with Studio's stylesheet.
 							"^@sketchi/studio/styles\\.css$",
 							"^\\.\\./\\.\\./tools/build-config/(client-server-boundary|excalidraw-fonts|worker-vite|workers)$",
 							"^\\.\\./\\.\\./\\.\\./build-config/(excalidraw-fonts|workers)$",

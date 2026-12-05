@@ -1,10 +1,7 @@
 import { CanvasSpec } from "@sketchi/drawing";
 import { Effect, Schema, Result } from "effect";
-import { HttpClient, HttpClientRequest } from "effect/http";
-import { HttpApiClient } from "effect/http-api";
 import { AsyncResult, Atom } from "effect/reactivity";
-import { projectsRuntime, StudioRequestError } from "../projects/client";
-import { DiagramsHttpApi } from "@sketchi/diagrams/http-api";
+import { DiagramsApi, projectsRuntime, StudioRequestError } from "../projects/client";
 import { type ArtifactProvenance } from "@sketchi/drawing/artifacts";
 
 export type ArtifactViewState = AsyncResult.AsyncResult<ArtifactReview, unknown>;
@@ -34,9 +31,7 @@ export function artifactRouteUrls(artifactId: string): ArtifactRouteUrls {
 export const loadArtifactReview = Effect.fn("Studio.artifact.review")(function* (
 	artifactId: string,
 ) {
-	const client = yield* HttpApiClient.make(DiagramsHttpApi, {
-		transformClient: HttpClient.mapRequest(HttpClientRequest.prependUrl(window.location.origin)),
-	});
+	const client = yield* DiagramsApi;
 	const artifact = yield* client.canvas
 		.getArtifact({ params: { artifactId }, query: { format: "scene", inline: "true" } })
 		.pipe(

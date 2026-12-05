@@ -7,6 +7,10 @@
 			"types": "./dist/components/*.d.ts",
 			"default": "./dist/components/*.js"
 		},
+		"./lib/browser-actions": {
+			"types": "./dist/lib/browser-actions.d.ts",
+			"default": "./dist/lib/browser-actions.js"
+		},
 		"./lib/utils": {
 			"types": "./dist/lib/utils.d.ts",
 			"default": "./dist/lib/utils.js"

@@ -2,7 +2,7 @@ import { Icon } from "@sketchi/ui/components/icon";
 import type { RefObject } from "react";
 import type { SketchiIcon } from "@sketchi/icon-catalog";
 
-import { PreviewToggle, type PreviewMode } from "../../components/preview-toggle/preview-toggle";
+import { PreviewToggle, type PreviewMode } from "../../components/preview-toggle";
 import { CollectionFilter } from "./collection-filter";
 
 /** The page heading, search field, collection filter, and preview background. */

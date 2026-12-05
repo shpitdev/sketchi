@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { AgentSetupView } from "../../components/agent-setup-view/index";
-import type { AgentSetupId } from "../../components/agent-setup-view/index";
+import { AgentSetupView } from "../../components/agent-setup-view";
+import type { AgentSetupId } from "../../components/agent-setup-data";
 import { pageMeta } from "../../lib/site-meta";
 
 const agentId = "opencode" satisfies AgentSetupId;
