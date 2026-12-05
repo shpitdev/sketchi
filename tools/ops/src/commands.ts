@@ -1,35 +1,21 @@
 // @effect-diagnostics globalJsonInEffect:off -- Preserve the JSON emitted to the deployment workflow or generated configuration consumer.
-import { Console, Effect, FileSystem, Option, Path, Schema } from "effect";
+import { Console, Effect, FileSystem, Option, Schema } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 
 import { workerProjectConfig, workerProjectIds } from "../../build-config/workers";
 
 import { GateFailed, HELP, runGate } from "./ci-local/gate";
-import {
-	cloudflareCredentials,
-	deletePreview,
-	detachProductionDomains,
-	requireActiveZone,
-	requireCloudflareCredentials,
-	workersSubdomain,
-} from "./deploy/cloudflare";
+import { cloudflareCredentials, deletePreview, workersSubdomain } from "./deploy/cloudflare";
 import { upsertPreviewComment } from "./deploy/github";
 import {
-	extractWorkersDevUrl,
 	officialPreviewUrl,
 	previewName,
 	selectPreviewProjects,
 	validatePreviewConfig,
 	webPreviewUrls,
 } from "./deploy/preview";
-import {
-	productionDomainWranglerConfig,
-	productionProjectConfig,
-	productionSummary,
-	selectProductionProjects,
-} from "./deploy/production";
 import { optionalEnv, requiredEnv, writeOutputs } from "./outputs";
-import { attempt, capture, opsError, output, runInherited } from "./process";
+import { attempt, opsError, output, runInherited } from "./process";
 import { DEFAULT_ENDPOINT, runSanity } from "./sanity";
 import { printResources, provision } from "./telemetry/catalog";
 import { openDuckdb } from "./telemetry/db";
@@ -198,133 +184,6 @@ const preview = Command.make("preview").pipe(
 	]),
 );
 
-const productionSelect = Command.make(
-	"select",
-	{ selection: Flag.String("project").pipe(Flag.withDefault("all")) },
-	(input) =>
-		Effect.gen(function* () {
-			let selection = input.selection;
-			let affected: string[] = [];
-			if (selection === "affected") {
-				// A push deploys the apps whose `build` inputs it reaches, measured from the previous
-				// main commit; when that commit is unknown, every app.
-				const base = Option.getOrElse(yield* optionalEnv("BASE_SHA"), () => "");
-				const head = yield* requiredEnv("HEAD_SHA");
-				const known =
-					/^[0-9a-f]{7,64}$/i.test(base) &&
-					!/^0+$/.test(base) &&
-					(yield* capture("git", ["cat-file", "-e", `${base}^{commit}`])).code === 0;
-				if (known) affected = yield* affectedBuildProjects(base, head);
-				else {
-					yield* Console.log(
-						`Previous main commit ${base || "(none)"} is unknown; deploying every app.`,
-					);
-					selection = "all";
-				}
-			}
-			const projects = yield* attempt(() => selectProductionProjects(selection, affected));
-			yield* Console.log(`Production projects (${selection}): ${projects.join(", ") || "none"}`);
-			yield* writeOutputs({ projects: JSON.stringify(projects) });
-		}),
-).pipe(
-	Command.withDescription(
-		"Write the Worker apps a production run deploys: all, one app, or affected (BASE_SHA..HEAD_SHA).",
-	),
-);
-
-const productionUrl = Command.make(
-	"url",
-	{ log: Argument.String("deploy-log"), workerName },
-	(input) =>
-		Effect.gen(function* () {
-			const fs = yield* FileSystem.FileSystem;
-			const content = yield* fs
-				.readFileString(input.log)
-				.pipe(Effect.mapError(() => opsError(`Cannot read ${input.log}.`)));
-			const url = extractWorkersDevUrl(content, input.workerName);
-			if (!url) return yield* opsError(`Failed to parse the workers.dev URL from ${input.log}.`);
-			yield* writeOutputs({ preview_url: url });
-		}),
-).pipe(Command.withDescription("Write the workers.dev URL from a production deploy log."));
-
-const productionSummaryCommand = Command.make("summary", { project, workerName }, (input) =>
-	attempt(() => productionSummary(input.project, input.workerName)).pipe(
-		Effect.flatMap(Console.log),
-	),
-).pipe(Command.withDescription("Print the step-summary lines of a deployed production Worker."));
-
-const productionDomains = Command.make(
-	"domains",
-	{
-		project,
-		config: Flag.String("config").pipe(Flag.optional),
-		out: Flag.String("out").pipe(Flag.optional),
-	},
-	(input) =>
-		Effect.gen(function* () {
-			const fs = yield* FileSystem.FileSystem;
-			const path = yield* Path.Path;
-			const config = yield* attempt(() => productionProjectConfig(input.project));
-			yield* requireActiveZone(yield* requireCloudflareCredentials);
-			const source = Option.getOrElse(input.config, () => config.generatedWranglerConfigPath);
-			const target = Option.getOrElse(input.out, () => config.productionDomainWranglerConfigPath);
-			const sourceConfig = yield* readJsonFile(source);
-			const domainConfig = yield* attempt(() =>
-				productionDomainWranglerConfig(sourceConfig, {
-					projectId: config.projectId,
-					workerName: config.workerName,
-				}),
-			);
-			yield* fs.makeDirectory(path.dirname(target), { recursive: true }).pipe(Effect.orDie);
-			yield* fs
-				.writeFileString(target, `${JSON.stringify(domainConfig, null, 2)}\n`)
-				.pipe(Effect.mapError(() => opsError(`Cannot write ${target}.`)));
-			yield* writeOutputs({
-				domain_config_path: target,
-				domain_patterns: config.domainPatterns.join(","),
-				project_id: config.projectId,
-				source_config_path: source,
-				worker_name: config.workerName,
-			});
-		}),
-).pipe(
-	Command.withDescription(
-		"Require the active sketchi.app zone and write a Wrangler config with only the app's approved domains.",
-	),
-);
-
-const productionDetach = Command.make(
-	"detach",
-	{ project, apply: Flag.Boolean("apply").pipe(Flag.withDefault(false)) },
-	(input) =>
-		Effect.gen(function* () {
-			const config = yield* attempt(() => productionProjectConfig(input.project));
-			const detachments = yield* detachProductionDomains(input);
-			if (detachments.length === 0) {
-				yield* Console.log(
-					`No approved domains are attached for project ${config.projectId} and Worker ${config.workerName}.`,
-				);
-				return;
-			}
-			for (const domain of detachments) {
-				yield* Console.log(
-					`${input.apply ? "detached" : "would detach"}: ${domain.hostname} from ${domain.service}`,
-				);
-			}
-		}),
-).pipe(Command.withDescription("Detach the app's approved custom domains from its Worker."));
-
-const production = Command.make("production").pipe(
-	Command.withShortDescription("Production Worker deploys and custom domains."),
-	Command.withSubcommands([
-		productionSelect,
-		productionUrl,
-		productionSummaryCommand,
-		productionDomains,
-		productionDetach,
-	]),
-);
-
 const dryRun = Command.make("dry-run", {}, () =>
 	Effect.gen(function* () {
 		const fs = yield* FileSystem.FileSystem;
@@ -399,7 +258,7 @@ const worker = Command.make("worker").pipe(
 
 export const ops = Command.make("ops").pipe(
 	Command.withDescription("Sketchi operator commands."),
-	Command.withSubcommands([ciLocal, worker, preview, production, dryRun, sanity, db, telemetry]),
+	Command.withSubcommands([ciLocal, worker, preview, dryRun, sanity, db, telemetry]),
 );
 
 export { GateFailed };

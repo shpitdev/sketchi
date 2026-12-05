@@ -29,7 +29,8 @@ pnpm nx run web:home-diagram   # re-export the home diagram after replacing its 
 ```
 
 Production deploys run through the
-[production workflow](../../.github/workflows/app-production-deploy.yml).
+[production workflow](../../.github/workflows/app-production-deploy.yml), which deploys the
+[Alchemy stack](../../infra/README.md).
 
 ### Local sibling links
 

@@ -256,15 +256,6 @@ export function officialPreviewUrl(outputText: string, workerName: string, name:
 	return url;
 }
 
-/** The last workers.dev URL in a production deploy log, the requested Worker's when named. */
-export function extractWorkersDevUrl(logText: string, workerName = "") {
-	const urls = [...logText.matchAll(/https:\/\/[a-z0-9][a-z0-9.-]*\.workers\.dev\b/g)].map(
-		([url]) => url,
-	);
-	if (workerName) return urls.findLast((url) => url.includes(`://${workerName}.`)) ?? null;
-	return urls.at(-1) ?? null;
-}
-
 export interface PreviewCommentInput {
 	readonly projectId: string;
 	readonly workerName: string;

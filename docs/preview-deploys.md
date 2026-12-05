@@ -103,16 +103,18 @@ not the deployment command
 
 - GitHub `staging`: `CLOUDFLARE_ACCOUNT_ID` variable or secret and
   `CLOUDFLARE_API_TOKEN` secret with Workers edit/deploy and bound-resource access.
-- GitHub `production`: separate production credentials for production deploys.
+- GitHub `production`: `ALCHEMY_CLOUDFLARE_API_TOKEN` (the Alchemy deploy token) and
+  `SKETCHI_TELEMETRY_CATALOG_TOKEN` (the span sink and catalog maintenance token) for
+  production deploys. Its `CLOUDFLARE_API_TOKEN` is the Wrangler deploy token, kept for a
+  rollback.
 
 Infisical project `sketchi`, path `/github`, is the source of GitHub environment
 secrets: `staging` maps to GitHub `staging`; `prod` maps to GitHub `production`.
 Do not combine both environments in repository-wide secrets. `GRAPHITE_TOKEN` is
 optional and is not required by these workflows.
 
-The existing Workers must have workers.dev Preview URLs enabled. If disabled,
-apply that setting through the normal production/operator workflow, not by
-publishing PR code with `wrangler deploy`. Missing Cloudflare credentials produce
+The existing Workers must have workers.dev Preview URLs enabled. The Alchemy stack
+keeps them enabled (`workersDev: true`); never publish PR code with `wrangler deploy`. Missing Cloudflare credentials produce
 an `unconfigured` comment rather than a successful preview claim.
 
 ## Cleanup and legacy Workers
@@ -143,32 +145,36 @@ by this migration. Remove them separately; this workflow never deletes a Worker.
 The workflows run typed `pnpm ops` commands from `tools/ops`; `pnpm ops --help` lists them.
 
 - `worker resolve`: resolve and validate project/Worker identity.
-- `preview select`, `production select`: choose the Worker apps a run deploys.
+- `preview select`: choose the Worker apps a run deploys.
 - `preview settings`: validate the built Preview settings and PR name, and write Web's sibling Preview URLs.
-- `preview url`, `production url`: read the Preview entry from Wrangler's output file, or the workers.dev URL from a production deploy log.
+- `preview url`: read the Preview entry from Wrangler's output file.
 - `preview comment`: update only the owned, anchored bot comment.
 - `preview delete`: delete this PR's Preview of one Worker and confirm its URL stopped serving.
-- `production domains`: require the active zone and prepare an explicitly requested production domain config.
-- `production detach`: detach only the app's approved domains that still point at its Worker.
 
 ## Production Worker Deploys
 
-The `app-production-deploy` workflow runs on a push to `main` and by manual
-dispatch. The [push filter](../.github/workflows/app-production-deploy.yml) covers
-`apps/`, `packages/`, `tools/scenarios/`, `tools/build-config/` and shared root build inputs.
-Project READMEs, test directories, Vitest configs and `tsconfig.spec.json` alone do not trigger it.
-Nx then selects affected Worker builds from the previous `main` commit to the pushed head.
-Unlike previews, changes to deploy commands do not select extra Workers.
-The `production` environment has no approval gate. A dispatch deploys all configured Worker apps or
-one named project. A failed deployment leaves the last deployed version active
-until the next push reaching that app or a dispatch. Production deploys pass
-`--no-x-provision`; Workers may bind existing resources, but these deploys do
-not create or discover storage. Domain attachment remains an explicit action.
+Production is the `production` stage of the [Alchemy stack](../infra/README.md). A push to
+`main` runs `app-production-deploy`, which runs `pnpm nx run infra:deploy` with
+`SKETCHI_ALLOW_PRODUCTION=1`; a manual dispatch runs the same deploy. The
+[push filter](../.github/workflows/app-production-deploy.yml) covers `apps/`, `packages/`,
+`infra/`, `tools/scenarios/`, `tools/build-config/` and shared root build inputs. Project
+READMEs, test directories, Vitest configs and `tsconfig.spec.json` alone do not trigger it.
+Alchemy rebuilds and uploads only the apps whose inputs changed. Deploys run one at a time,
+in the `cloudflare-pipeline-bound-upload` queue shared with Previews.
 
-Production deploys keep `workers_dev` enabled.
-Production deploy summaries include the same public/internal route policy and
-the custom domains that would be attached by a manual domain dispatch. Internal
-apps report no custom domains.
+The stack owns every production resource: the four Workers with their bindings and
+`workers_dev`, D1, both R2 buckets, the span stream, sink, pipeline and catalog, and the
+custom domains in [`infra/src/stage.ts`](../infra/src/stage.ts) (`sketchi.app` and
+`www.sketchi.app` on web, `icons.sketchi.app`, `playground.sketchi.app` on Studio; the editor
+has none). Production refuses any plan that deletes or replaces a resource. A failed deploy
+leaves the last deployed version active until the next push or dispatch. The `production`
+environment has no approval gate.
+
+The Wrangler configs no longer deploy production. Previews still read them, so they keep
+production's names, resource IDs and `migrations`. Because Alchemy declares Durable Objects
+through `exports`, Cloudflare refuses a `wrangler deploy` or `wrangler rollback` of the icons
+or Studio Worker unless the config declares every Durable Object class under `exports`
+instead of `migrations`.
 
 [Studio's Wrangler config](../apps/studio/wrangler.jsonc) binds `SKETCHI_ARTIFACTS`
 (Code Mode artifacts) and `TELEMETRY_SPANS` (request spans, including Code Mode usage)
@@ -187,7 +193,7 @@ Worker-bound buckets and streams must exist before their Workers deploy. The
 downstream R2 Data Catalog sinks are long-lived Cloudflare Pipeline resources,
 not Worker bindings. They write into `sketchi-telemetry-production` and
 `sketchi-telemetry-preview`; `pnpm telemetry:resources` prints their map.
-Preview resources are named explicitly and must already exist; deploys do not
+Preview resources are named explicitly and must already exist; Preview deploys do not
 provision data resources. The CI token does not need R2 object read access just
 to deploy.
 
@@ -200,20 +206,3 @@ Wrangler accepts Pipeline stream names in local dry-runs, but the deploy API
 requires stream IDs for Worker bindings. Keep `apps/studio/wrangler.jsonc` on
 the production stream IDs and keep `previews.pipelines`
 on the preview stream IDs. The validator rejects Previews bound to production targets.
-
-Custom domains are a post-merge operator action. The production workflow writes
-a generated `dist/apps/<project>/server/wrangler.domains.json` config from
-`pnpm ops production domains` and deploys that route-bearing
-config only when explicitly dispatched with `domain_action=attach`. Follow
-[Production domains](production-domain-cutover.md); never attach domains
-from a pull request or before the Cloudflare zone is active.
-
-When `domain_action=attach`, the production domain helper attaches
-`playground.sketchi.app` to the `studio` project while retaining the
-`sketchi-studio` Worker service. Authenticated Studio is not exposed, even
-though the Playground host has `/projects` and persisted
-`/diagrams/:diagramId` route foundations.
-
-The standalone Excalidraw workspace should remain unlinked from
-public navigation. Do not attach a public `excalidraw.sketchi.app` product route
-unless that product-route decision is explicitly reopened.

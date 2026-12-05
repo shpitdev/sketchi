@@ -27,8 +27,9 @@ deploys as `sketchi-studio` and owns chat, the HTTP build and artifact APIs, MCP
 Browser Rendering, and Studio persistence. The internal `editor` app deploys as
 `sketchi-excalidraw`; the reusable drawing surface in `packages/editor-surface` is the
 separate `editor-surface` project. The Worker map in `tools/build-config/workers.ts`
-resolves project IDs to deployed identities; `tools/ops/src/deploy/` owns
-Preview and production route policy. Operator commands (`pnpm ops`, `pnpm ci:local`,
+resolves project IDs to deployed identities. The Alchemy stack in `infra/`
+defines production, its custom domains included; `tools/ops/src/deploy/` owns
+Preview policy. Operator commands (`pnpm ops`, `pnpm ci:local`,
 `pnpm db`, `pnpm sanity`) are typed Effect in `tools/ops`.
 
 ## Package ownership
@@ -170,9 +171,10 @@ joins the rows back together.
 | Pipeline                    | `sketchi_telemetry_spans_production_to_catalog` | `sketchi_telemetry_spans_preview_to_catalog` |
 
 The stream schema is `packages/observability/spans.schema.json`.
-`pnpm telemetry:resources` prints the map, and `pnpm telemetry:provision`, run
-with a catalog admin token in `WRANGLER_R2_SQL_AUTH_TOKEN`, creates whatever is
-missing. Sinks roll a file every 60 seconds, which is Pipelines' minimum, so a
+`pnpm telemetry:resources` prints the map. Production's resources are part of
+the Alchemy stack in `infra/` and deploy with the apps; for the preview ones,
+`pnpm telemetry:provision`, run with a catalog admin token in
+`WRANGLER_R2_SQL_AUTH_TOKEN`, creates whatever is missing. Sinks roll a file every 60 seconds, which is Pipelines' minimum, so a
 row is queryable about a minute after its request ends. Both catalogs compact
 to 128 MB files and expire snapshots older than 7 days, keeping at least 5.
 Pipelines ingestion is free. Delivery to Iceberg costs $0.06/GB after 50 GB a

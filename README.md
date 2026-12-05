@@ -134,11 +134,10 @@ against production or a preview.
 
 ## Deployment
 
-A push to `main` deploys the production Worker apps its changes reach; an
-`app-production-deploy` dispatch deploys every app or one. A pull request gets
-preview Workers when it carries the `preview` label; see
-[preview deployments](docs/preview-deploys.md) and the
-[production domain map and procedures](docs/production-domain-cutover.md).
+Production is an [Alchemy](infra/README.md) stack: a push to `main` deploys the
+apps its changes reach, with their Cloudflare resources and custom domains. A
+pull request gets preview Workers when it carries the `preview` label; see
+[preview and production deployments](docs/preview-deploys.md).
 
 ## License
 
