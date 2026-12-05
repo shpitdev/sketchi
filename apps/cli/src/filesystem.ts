@@ -2,6 +2,7 @@ import { join } from "node:path";
 
 import { Context, Effect, FileSystem, Layer, Option, type PlatformError } from "effect";
 
+import { concatBytes } from "./bytes";
 import { CliFilesystemError } from "./errors";
 
 export type LocalEntryKind = "file" | "directory" | "symbolic-link" | "other";
@@ -103,20 +104,12 @@ function kindOf(info: FileSystem.File.Info): LocalEntryKind {
 /** Reads an open descriptor to end of file, not to a size taken before the read. */
 const readToEnd = Effect.fnUntraced(function* (file: FileSystem.File) {
 	const chunks: Uint8Array[] = [];
-	let size = 0;
 	while (true) {
 		const chunk = yield* file.readAlloc(READ_CHUNK_BYTES);
 		if (Option.isNone(chunk)) break;
 		chunks.push(chunk.value);
-		size += chunk.value.byteLength;
 	}
-	const bytes = new Uint8Array(size);
-	let offset = 0;
-	for (const chunk of chunks) {
-		bytes.set(chunk, offset);
-		offset += chunk.byteLength;
-	}
-	return bytes;
+	return concatBytes(chunks);
 });
 
 export function makeLocalFileSystem(fs: FileSystem.FileSystem): typeof LocalFileSystem.Service {

@@ -5,10 +5,12 @@ import {
 import { Context, Effect, Layer, Result, Stream } from "effect";
 import { Stdio } from "effect/Stdio";
 
+import { concatBytes } from "../bytes";
 import {
 	type CanonicalDiagramDocument,
 	decodeCanonicalDiagramDocument,
 	parseJsonDocument,
+	parseJsonText,
 } from "../document";
 import { CliInputError, CliValidationError } from "../errors";
 import { LocalFileSystem } from "../filesystem";
@@ -29,17 +31,6 @@ export class InputReader extends Context.Service<
 		) => Effect.Effect<string, CliInputError>;
 	}
 >()("@sketchi/cli/InputReader") {}
-
-function concatenate(chunks: ReadonlyArray<Uint8Array>): Uint8Array {
-	const size = chunks.reduce((total, chunk) => total + chunk.byteLength, 0);
-	const output = new Uint8Array(size);
-	let offset = 0;
-	for (const chunk of chunks) {
-		output.set(chunk, offset);
-		offset += chunk.byteLength;
-	}
-	return output;
-}
 
 function decodeUtf8(
 	bytes: Uint8Array,
@@ -129,7 +120,7 @@ export function makeInputReaderLayer(
 								}),
 					),
 				);
-				return yield* decodeUtf8(concatenate(chunks.chunks), "stdin");
+				return yield* decodeUtf8(concatBytes(chunks.chunks), "stdin");
 			});
 
 			return { read };
@@ -157,16 +148,13 @@ export const readEditInput = Effect.fn("sketchi.cli.input.readEdit")(function* (
 ) {
 	const reader = yield* InputReader;
 	const text = yield* reader.read(source);
-	const input: unknown = yield* Effect.try({
-		// @effect-diagnostics-next-line globalJsonInEffect:off -- The CLI input/storage codec maps native JSON parse failure to its existing typed error.
-		try: () => JSON.parse(text),
-		catch: () =>
-			CliInputError.make({
-				code: "invalid_json",
-				message: "The input is not valid JSON.",
-				hint: 'Pass one complete canonical document object, or {"edits":[...]} for a flowchart.',
-			}),
-	});
+	const input = yield* parseJsonText(text, () =>
+		CliInputError.make({
+			code: "invalid_json",
+			message: "The input is not valid JSON.",
+			hint: 'Pass one complete canonical document object, or {"edits":[...]} for a flowchart.',
+		}),
+	);
 	if (
 		input === null ||
 		typeof input !== "object" ||

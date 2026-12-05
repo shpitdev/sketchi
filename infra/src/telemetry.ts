@@ -3,6 +3,7 @@ import * as Output from "alchemy/Output";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 
+import { telemetryNames } from "./telemetry-names";
 import spansSchema from "../../packages/observability/spans.schema.json" with { type: "json" };
 
 /**
@@ -10,13 +11,13 @@ import spansSchema from "../../packages/observability/spans.schema.json" with { 
  * in the stage's own telemetry bucket.
  */
 export const Telemetry = Effect.fn("infra.telemetry")(function* (stage: string) {
-	const stream = `sketchi_telemetry_spans_${stage}`;
+	const names = telemetryNames(stage);
 	// The sink and catalog maintenance write the table with an R2 Data Catalog token. It comes from
 	// the environment, so the deploy token never needs to mint tokens.
 	const catalogToken = yield* Config.Redacted("SKETCHI_TELEMETRY_CATALOG_TOKEN");
 
 	const bucket = yield* Cloudflare.R2.Bucket("TelemetryBucket", {
-		name: `sketchi-telemetry-${stage}`,
+		name: names.bucket,
 	});
 	const catalog = yield* Cloudflare.R2.DataCatalog("TelemetryCatalog", {
 		bucket,
@@ -26,12 +27,12 @@ export const Telemetry = Effect.fn("infra.telemetry")(function* (stage: string) 
 	});
 
 	const spans = yield* Cloudflare.Pipelines.Stream("TelemetrySpans", {
-		name: stream,
+		name: names.stream,
 		schema: spansSchema as Cloudflare.Pipelines.StreamFieldsSchema,
 		http: false,
 	});
 	const sink = yield* Cloudflare.Pipelines.Sink("TelemetrySpansCatalog", {
-		name: `${stream}_catalog`,
+		name: names.sink,
 		type: "r2_data_catalog",
 		catalog,
 		table: { namespace: "observability", name: "spans" },
@@ -40,7 +41,7 @@ export const Telemetry = Effect.fn("infra.telemetry")(function* (stage: string) 
 		format: { type: "parquet", compression: "zstd" },
 	});
 	yield* Cloudflare.Pipelines.Pipeline("TelemetrySpansToCatalog", {
-		name: `${stream}_to_catalog`,
+		name: names.pipeline,
 		sql: Output.interpolate`INSERT INTO ${sink.name} SELECT * FROM ${spans.name}`,
 	});
 

@@ -2,6 +2,7 @@ import { Context, Effect, Layer } from "effect";
 
 import { decodeInlineArtifacts } from "../code-mode-artifacts";
 import type { DiagramFormat } from "../contracts";
+import { parseJsonText } from "../document";
 import { CliExportError, CliFilesystemError, CliStorageError } from "../errors";
 import { CliPngRenderer, type HeadlessPngRenderError } from "./png-renderer";
 import { DiagramStore } from "../store/service";
@@ -31,11 +32,7 @@ function renderFailed(diagramId: string, error?: HeadlessPngRenderError) {
 }
 
 function decodeJson(diagramId: string, bytes: Uint8Array): Effect.Effect<unknown, CliExportError> {
-	return Effect.try({
-		// @effect-diagnostics-next-line globalJsonInEffect:off -- The CLI input/storage codec maps native JSON parse failure to its existing typed error.
-		try: () => JSON.parse(new TextDecoder().decode(bytes)),
-		catch: () => renderFailed(diagramId),
-	});
+	return parseJsonText(new TextDecoder().decode(bytes), () => renderFailed(diagramId));
 }
 
 export const DiagramExporterLive = Layer.effect(

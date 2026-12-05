@@ -5,6 +5,7 @@ import { applyDiagramPatch } from "@sketchi/diagrams/canvas/patch";
 import { ApplyDiagramPatchRequest } from "@sketchi/diagrams/canvas/patch-contract";
 import { Context, Effect, Layer, Schema, Result } from "effect";
 
+import { parseJsonText } from "./document";
 import { codeModeFailure, decodeInlineArtifacts, withCodeMode } from "./code-mode-artifacts";
 import type { PatchedDiagramArtifacts } from "./contracts";
 import { CliBuildError, CliInputError, CliStorageError, CliValidationError } from "./errors";
@@ -67,16 +68,13 @@ export const decodePatchInput = Effect.fn("sketchi.cli.patch.decodeInput")(funct
 export const parseJsonPatchInput = Effect.fn("sketchi.cli.patch.parseJson")(function* (
 	text: string,
 ) {
-	const input: unknown = yield* Effect.try({
-		// @effect-diagnostics-next-line globalJsonInEffect:off -- The CLI input/storage codec maps native JSON parse failure to its existing typed error.
-		try: () => JSON.parse(text),
-		catch: () =>
-			CliInputError.make({
-				code: "invalid_json",
-				message: "The patch input is not valid JSON.",
-				hint: "Pass one complete diagram patch request object.",
-			}),
-	});
+	const input = yield* parseJsonText(text, () =>
+		CliInputError.make({
+			code: "invalid_json",
+			message: "The patch input is not valid JSON.",
+			hint: "Pass one complete diagram patch request object.",
+		}),
+	);
 	return yield* decodePatchInput(input);
 });
 

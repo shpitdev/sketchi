@@ -1,7 +1,8 @@
-import { inflateSync } from "node:zlib";
+import { crc32, inflateSync } from "node:zlib";
 
 import { Schema } from "effect";
 
+import { concatBytes } from "../bytes";
 import { MAX_DECOMPRESSED_BYTES } from "../share/protocol";
 
 const InflatedPng = Schema.Struct({
@@ -27,17 +28,6 @@ export function hasPngStructure(bytes: Uint8Array): boolean {
 	);
 }
 
-function crc32(bytes: Uint8Array): number {
-	let crc = 0xffffffff;
-	for (const byte of bytes) {
-		crc ^= byte;
-		for (let bit = 0; bit < 8; bit += 1) {
-			crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
-		}
-	}
-	return (crc ^ 0xffffffff) >>> 0;
-}
-
 function readUint32(bytes: Uint8Array, offset: number): number {
 	return (
 		((bytes[offset]! << 24) |
@@ -46,17 +36,6 @@ function readUint32(bytes: Uint8Array, offset: number): number {
 			bytes[offset + 3]!) >>>
 		0
 	);
-}
-
-function concatenateBytes(chunks: ReadonlyArray<Uint8Array>): Uint8Array {
-	const byteLength = chunks.reduce((total, chunk) => total + chunk.byteLength, 0);
-	const bytes = new Uint8Array(byteLength);
-	let offset = 0;
-	for (const chunk of chunks) {
-		bytes.set(chunk, offset);
-		offset += chunk.byteLength;
-	}
-	return bytes;
 }
 
 const ADAM7_PASSES: ReadonlyArray<readonly [number, number, number, number]> = [
@@ -121,7 +100,7 @@ function hasValidInflatedPngData(
 	if (scanlines === null) return false;
 	const expectedLength = scanlines.reduce((total, pass) => total + pass.rows * pass.rowBytes, 0);
 	try {
-		const compressed = concatenateBytes(chunks);
+		const compressed = concatBytes(chunks);
 		const result = inflateSync(compressed, {
 			info: true,
 			maxOutputLength: MAX_DECOMPRESSED_BYTES,

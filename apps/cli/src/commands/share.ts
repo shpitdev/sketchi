@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 
 import { resolveDiagramId } from "../diagram-catalog";
+import { parseJsonText } from "../document";
 import { CliShareError } from "../errors";
 import {
 	MAX_RENDER_CANVAS_AREA,
@@ -53,11 +54,10 @@ export const shareCommand = Command.make(
 						details: [],
 					});
 				}
-				const artifact: unknown = yield* Effect.try({
-					// @effect-diagnostics-next-line globalJsonInEffect:off -- The CLI input/storage codec maps native JSON parse failure to its existing typed error.
-					try: () => JSON.parse(new TextDecoder().decode(source.bytes)),
-					catch: unsupportedPulledScene,
-				});
+				const artifact = yield* parseJsonText(
+					new TextDecoder().decode(source.bytes),
+					unsupportedPulledScene,
+				);
 				const result = yield* sharing.share(artifact);
 				const openResult = open
 					? yield* opener.open(result.link)

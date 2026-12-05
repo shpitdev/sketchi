@@ -9,7 +9,6 @@
 		"@sketchi/icon-draw": "workspace:*",
 		"@sketchi/observability": "workspace:*",
 		"effect": "catalog:",
-		"linkedom": "0.18.15",
 		"@sketchi/drawing": "workspace:*",
 		"@sketchi/cloudflare": "workspace:*"
 	}

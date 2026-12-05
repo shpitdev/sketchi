@@ -1,4 +1,3 @@
-// @effect-diagnostics globalJsonInEffect:off -- The CLI input/storage codec maps native JSON parse failure to its existing typed error.
 import { join } from "node:path";
 
 import { Effect, Schema } from "effect";
@@ -14,7 +13,7 @@ import {
 	SCENE_FILE,
 	type StoredDiagram,
 } from "../contracts";
-import { decodeStoredDiagramDocument } from "../document";
+import { decodeStoredDiagramDocument, parseJsonText } from "../document";
 import type { CliFilesystemError, CliStorageError } from "../errors";
 import { hasPngStructure } from "../render/png-validate";
 import {
@@ -51,16 +50,14 @@ export function makeRecordReader({ fs, root }: StoreContext) {
 		diagramId: string,
 	) {
 		const text = yield* fs.readText(path);
-		const parsed: unknown = yield* Effect.try({
-			try: () => JSON.parse(text),
-			catch: () =>
-				storageError(
-					"corrupt_record",
-					`Diagram "${diagramId}" has an invalid manifest.`,
-					"Inspect manifest.json and restore it from a known-good backup.",
-					diagramId,
-				),
-		});
+		const parsed = yield* parseJsonText(text, () =>
+			storageError(
+				"corrupt_record",
+				`Diagram "${diagramId}" has an invalid manifest.`,
+				"Inspect manifest.json and restore it from a known-good backup.",
+				diagramId,
+			),
+		);
 		return yield* Schema.decodeUnknownEffect(DiagramRecordManifest)(parsed).pipe(
 			Effect.mapError(() =>
 				storageError(
@@ -78,16 +75,14 @@ export function makeRecordReader({ fs, root }: StoreContext) {
 		diagramId: string,
 	) {
 		const text = yield* fs.readText(path);
-		const parsed: unknown = yield* Effect.try({
-			try: () => JSON.parse(text),
-			catch: () =>
-				storageError(
-					"corrupt_record",
-					`Diagram "${diagramId}" has invalid document JSON.`,
-					"Recover a prior canonical document from the revisions directory.",
-					diagramId,
-				),
-		});
+		const parsed = yield* parseJsonText(text, () =>
+			storageError(
+				"corrupt_record",
+				`Diagram "${diagramId}" has invalid document JSON.`,
+				"Recover a prior canonical document from the revisions directory.",
+				diagramId,
+			),
+		);
 		return yield* decodeStoredDiagramDocument(parsed).pipe(
 			Effect.mapError(() =>
 				storageError(

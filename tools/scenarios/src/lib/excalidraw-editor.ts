@@ -3,6 +3,8 @@ import { createRequire, registerHooks } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { installHeadlessDom } from "@sketchi/drawing/headless-dom";
+
 import type { ExcalidrawEditor } from "./edit-session";
 
 /**
@@ -53,27 +55,6 @@ function hookBundlerImports() {
 	});
 }
 
-/**
- * The browser globals Excalidraw reads as its module loads, from linkedom: it
- * measures nothing and paints nothing here, so a light DOM serves. A DOM
- * already present, as in a jsdom test, is left alone.
- */
-function installHeadlessDom(parseHTML: typeof import("linkedom").parseHTML) {
-	if (globalThis.document !== undefined) return;
-	const { document, window } = parseHTML("<!doctype html><html><body></body></html>");
-	Object.defineProperty(window, "location", {
-		configurable: true,
-		value: new URL("https://editability.sketchi.invalid/"),
-	});
-	for (const [name, value] of [
-		["window", window],
-		["document", document],
-		["devicePixelRatio", 1],
-	] as const) {
-		Object.defineProperty(globalThis, name, { configurable: true, value, writable: true });
-	}
-}
-
 /** The editor module's URL. The package entry resolves to dist/prod/index.js; the module sits beside it. */
 const editorModule = () =>
 	pathToFileURL(
@@ -105,9 +86,11 @@ let editor: Promise<ExcalidrawEditor> | undefined;
 
 /** Excalidraw 0.18.1's editor, loaded once per process into plain Node. */
 export function loadExcalidrawEditor(): Promise<ExcalidrawEditor> {
-	editor ??= import("linkedom").then(({ parseHTML }) => {
+	editor ??= Promise.resolve().then(() => {
 		hookBundlerImports();
-		installHeadlessDom(parseHTML);
+		// A DOM already present, as in a jsdom test, is left alone.
+		if (globalThis.document === undefined)
+			installHeadlessDom("https://editability.sketchi.invalid/");
 		return import(editorModule()) as Promise<ExcalidrawEditor>;
 	});
 	return editor;

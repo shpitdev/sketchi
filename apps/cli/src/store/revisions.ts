@@ -18,7 +18,7 @@ import {
 	revisionFileName,
 	revisionDirectoryName,
 } from "../contracts";
-import { decodeCanonicalDiagramDocument, encodeJson } from "../document";
+import { decodeCanonicalDiagramDocument, encodeJson, parseJsonText } from "../document";
 import { isValidPng } from "../render/png-validate";
 import { validateShareScene } from "../share/protocol";
 import { formatsFor, recordPath, storageError, unsafeEntry } from "./entries";
@@ -60,17 +60,11 @@ export function makeRevisions(
 		revision: number,
 	) {
 		const text = yield* fs.readText(path);
-		return yield* Effect.try({
-			try: () => {
-				// @effect-diagnostics-next-line globalJsonInEffect:off -- The immutable revision reader maps malformed stored JSON to the existing revision failure.
-				const value: unknown = JSON.parse(text);
-				if (typeof value !== "object" || value === null) {
-					throw new Error("archived JSON must contain an object");
-				}
-				return value;
-			},
-			catch: () => corruptRevision(diagramId, revision),
-		});
+		const value = yield* parseJsonText(text, () => corruptRevision(diagramId, revision));
+		if (typeof value !== "object" || value === null) {
+			return yield* corruptRevision(diagramId, revision);
+		}
+		return value;
 	});
 
 	const validateArchivedArtifact = Effect.fn("sketchi.cli.storage.validateArchivedArtifact")(

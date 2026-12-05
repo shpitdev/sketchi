@@ -297,7 +297,9 @@
 							"^@sketchi/studio/styles\\.css$",
 							"^\\.\\./\\.\\./tools/build-config/(client-server-boundary|excalidraw-fonts|worker-vite|workers)$",
 							"^\\.\\./\\.\\./\\.\\./build-config/(excalidraw-fonts|workers)$",
-							"^\\.\\./\\.\\./build-config/(client-server-boundary|excalidraw-fonts|workers)$"
+							"^\\.\\./\\.\\./build-config/(client-server-boundary|excalidraw-fonts|workers)$",
+							// Ops reads the telemetry resource names the Alchemy stack creates.
+							"^\\.\\./\\.\\./\\.\\./\\.\\./infra/src/telemetry-names$"
 						],
 						"depConstraints": [
 							{

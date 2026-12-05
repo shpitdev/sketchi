@@ -12,7 +12,7 @@ import {
 	type PatchedDiagramArtifacts,
 	type PatchSource,
 } from "../contracts";
-import { encodeJson } from "../document";
+import { encodeJson, parseJsonText } from "../document";
 import { formatsFor, recordPath, storageError } from "./entries";
 import type { makeLocks } from "./locks";
 import type { makeRecordReader } from "./record";
@@ -41,24 +41,18 @@ export function makePatch(
 			}
 			const scenePath = join(recordPath(root.path, diagramId), SCENE_FILE);
 			const text = yield* fs.readText(scenePath);
-			const decoded = yield* Effect.sync(() => {
-				try {
-					return Schema.decodeUnknownResult(CanvasSpec, {
-						errors: "all",
-						reportInput: true,
-						// @effect-diagnostics-next-line globalJsonInEffect:off -- The stored patch reader retains its existing JSON error mapping before checking the patch shape.
-					})(JSON.parse(text));
-				} catch {
-					return undefined;
-				}
-			});
-			if (!decoded || Result.isFailure(decoded) || decoded.success.diagramId !== diagramId) {
-				return yield* storageError(
+			const invalidScene = () =>
+				storageError(
 					"corrupt_record",
 					`Diagram "${diagramId}" has an invalid current scene artifact.`,
 					"Restore a valid prior revision before patching this diagram.",
 					diagramId,
 				);
+			const decoded = Schema.decodeUnknownResult(CanvasSpec, { errors: "all", reportInput: true })(
+				yield* parseJsonText(text, invalidScene),
+			);
+			if (Result.isFailure(decoded) || decoded.success.diagramId !== diagramId) {
+				return yield* invalidScene();
 			}
 			return {
 				revision: current.manifest.revision,

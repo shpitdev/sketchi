@@ -1,4 +1,3 @@
-// @effect-diagnostics globalJsonInEffect:off -- The share byte codec wraps native JSON in its protocol-specific typed failure and preserves the existing payload.
 import { inflateSync } from "node:zlib";
 
 import { CANVAS_LIMITS } from "@sketchi/drawing";
@@ -6,6 +5,8 @@ import { Effect, Layer } from "effect";
 import { Aead, SecureRandom } from "effect/crypto";
 import { Deflate } from "pako";
 
+import { concatBytes } from "../bytes";
+import { parseJsonText } from "../document";
 import { CliShareError } from "../errors";
 import { renderLimitFailure } from "../render/limits";
 
@@ -399,6 +400,7 @@ export function serializeForShare(value: unknown): Effect.Effect<Uint8Array, Cli
 				try: () => {
 					const scene = sceneParts(value);
 					return textEncoder.encode(
+						// @effect-diagnostics-next-line globalJsonInEffect:off -- Serializing a validated scene; Effect.try maps a failure to the share error.
 						JSON.stringify(
 							{
 								type: scene.type,
@@ -493,13 +495,7 @@ function deflateShareContents(data: Uint8Array, maximumBytes: number): Uint8Arra
 		deflater.push(segment, index === segments.length - 1);
 		if (deflater.err !== 0) throw new Error(deflater.msg);
 	}
-	const output = new Uint8Array(size);
-	let offset = 0;
-	for (const chunk of chunks) {
-		output.set(chunk, offset);
-		offset += chunk.byteLength;
-	}
-	return output;
+	return concatBytes(chunks);
 }
 
 function assertJsonDepth(bytes: Uint8Array): void {
@@ -555,32 +551,32 @@ export const decodeSharePayload = Effect.fn("sketchi.cli.share.decode")(function
 			"Use a smaller supported Excalidraw link.",
 		);
 	}
-	const { iv, encrypted } = yield* Effect.try({
+	const { metadata, iv, encrypted } = yield* Effect.try({
 		try: () => {
 			const [metadata, iv, encrypted] = splitBuffers(body, 3);
 			if (!metadata || !iv || !encrypted || iv.byteLength !== 12) {
 				throw new Error("invalid encrypted payload chunks");
 			}
-			const metadataValue: unknown = JSON.parse(fatalTextDecoder.decode(metadata));
-			if (
-				!isRecord(metadataValue) ||
-				metadataValue["version"] !== 2 ||
-				metadataValue["compression"] !== "pako@1" ||
-				metadataValue["encryption"] !== "AES-GCM"
-			) {
-				throw new Error("unsupported encoding metadata");
-			}
-			return { iv, encrypted };
+			return { metadata: fatalTextDecoder.decode(metadata), iv, encrypted };
 		},
 		catch: decodeFailure,
 	});
+	const metadataValue = yield* parseJsonText(metadata, decodeFailure);
+	if (
+		!isRecord(metadataValue) ||
+		metadataValue["version"] !== 2 ||
+		metadataValue["compression"] !== "pako@1" ||
+		metadataValue["encryption"] !== "AES-GCM"
+	) {
+		return yield* decodeFailure();
+	}
 	const aead = yield* Aead.Aead;
 	const cryptoKey = yield* shareKey(key, decodeFailure);
 	const compressed = yield* aead
 		.decrypt(cryptoKey, encrypted, { nonce: iv })
 		.pipe(Effect.mapError(decodeFailure));
-	return yield* Effect.try({
-		try: (): unknown => {
+	const sceneText = yield* Effect.try({
+		try: () => {
 			// node:zlib caps output while inflating; pako has no output bound.
 			const inflated = inflateSync(compressed, {
 				maxOutputLength: MAX_DECOMPRESSED_BYTES + 1,
@@ -596,7 +592,7 @@ export const decodeSharePayload = Effect.fn("sketchi.cli.share.decode")(function
 				throw new Error("unsupported contents metadata");
 			}
 			assertJsonDepth(inner[1]);
-			return JSON.parse(fatalTextDecoder.decode(inner[1]));
+			return fatalTextDecoder.decode(inner[1]);
 		},
 		catch: (cause) =>
 			cause instanceof RangeError ||
@@ -605,4 +601,5 @@ export const decodeSharePayload = Effect.fn("sketchi.cli.share.decode")(function
 				? decompressedTooLarge()
 				: decodeFailure(),
 	});
+	return yield* parseJsonText(sceneText, decodeFailure);
 });

@@ -48,6 +48,7 @@
 		},
 		"home-diagram": {
 			"executor": "nx:run-commands",
+			"dependsOn": ["^build"],
 			"options": {
 				"command": "jiti apps/web/scripts/home-diagram.ts"
 			}
