@@ -449,10 +449,6 @@ export const CanonicalDiagramSchema = Schema.Union(
 ).pipe(Schema.toTaggedUnion("type"));
 export type CanonicalDiagram = DiagramFamily["canonical"]["schema"]["Type"];
 export type CanonicalValidationError = DiagramFamily["validationError"]["Type"];
-export const CanonicalValidationErrorSchema = Schema.Union([
-	...families.map((family) => family.validationError),
-]);
-export const diagramFixtures = families.map((family) => family.fixture);
 
 export function familyForType<Type extends DiagramTypeValue>(
 	type: Type,

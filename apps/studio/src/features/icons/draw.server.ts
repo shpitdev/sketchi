@@ -181,7 +181,7 @@ function envString(value: string | undefined): string | undefined {
 /** The services a draw needs, from this Worker's bindings; undefined when one is missing. */
 function iconDrawLayer(env: StudioEnv, origin: string, surface: IconDrawSurface) {
 	if (!env.AI || !env.CODEMODE_PNG_RENDERER || !env.ASSETS) return undefined;
-	const harnessUrl = browserRunHarnessUrl(rendererOptions(env, origin));
+	const harnessUrl = browserRunHarnessUrl(rendererOptions(origin));
 	return Layer.mergeAll(
 		browserRunImaging(env.CODEMODE_PNG_RENDERER, harnessUrl),
 		assetCatalogSvgs(env.ASSETS, origin),
@@ -193,7 +193,7 @@ function iconDrawLayer(env: StudioEnv, origin: string, surface: IconDrawSurface)
 						gatewayId: aiEnvironment(env).gatewayId,
 						collectLog: true,
 						surface: `icon-draw-${surface}`,
-						judgeModel: envString(env.SKETCHI_ICON_JUDGE_MODEL) ?? DEFAULT_JUDGE_MODEL,
+						judgeModel: DEFAULT_JUDGE_MODEL,
 						authorEffort: "low",
 					}),
 				),
@@ -321,10 +321,10 @@ export const drawIconFromBody = Effect.fn("playground.icons.draw")(function* (
 		typeof body === "object" && body !== null && "model" in body
 			? (body as { model?: unknown }).model
 			: undefined;
-	// The body's model, else the deployment's, else one chosen from the source once it is read.
+	// The body's model, else one chosen from the source once it is read.
 	const namedModel: IconAuthorModel | "source" | undefined =
 		requestedModel === undefined
-			? (iconAuthorModel(envString(env.SKETCHI_ICON_AUTHOR_MODEL) ?? "") ?? "source")
+			? "source"
 			: typeof requestedModel === "string"
 				? iconAuthorModel(requestedModel)
 				: undefined;

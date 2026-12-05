@@ -5,26 +5,23 @@ on:
   push:
     branches:
       - main
-    # What a Worker build reads: every project in the Worker apps' build graph (apps, packages,
-    # Studio's tools/scenarios dependency), Vite's shared helpers, the root build inputs, and the
-    # Alchemy stack that defines production. Alchemy skips the apps whose inputs did not change.
+    # What a Worker build reads: every project in the Worker apps' build graph (apps and
+    # packages), Vite's shared helpers, the root build inputs, and the Alchemy stack that
+    # defines production. Alchemy skips the apps whose inputs did not change.
     paths:
       - "apps/**"
       - "packages/**"
       - "infra/**"
-      - "tools/scenarios/**"
       - "tools/build-config/**"
       - "!apps/*/README.md"
       - "!packages/*/README.md"
       - "!packages/icons/*/README.md"
       - "!infra/README.md"
-      - "!tools/scenarios/README.md"
       - "!**/vitest*.config.ts"
       - "!**/vitest*.config.mts"
       - "!**/tsconfig.spec.json"
       - "!apps/**/tests/**"
       - "!packages/**/tests/**"
-      - "!tools/scenarios/**/tests/**"
       - "package.json"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"

@@ -88,15 +88,11 @@ export const Apps = Effect.fn("infra.apps")(function* (input: AppsInput) {
 	const { stage } = input;
 	const { communityIcons, artifacts, spans } = input.data;
 
-	const editor = yield* Cloudflare.Website.Vite("Editor", {
-		...appProps(input, "editor"),
-		env: { SKETCHI_APP_SURFACE: "excalidraw" },
-	});
+	const editor = yield* Cloudflare.Website.Vite("Editor", appProps(input, "editor"));
 
 	const icons = yield* Cloudflare.Website.Vite("Icons", {
 		...appProps(input, "icons"),
 		env: {
-			SKETCHI_APP_SURFACE: "icons",
 			// Only production opens real submissions to Excalidraw's library collection.
 			...(isProduction(stage) ? { EXCALIDRAW_LIBRARY_SUBMIT: "on" } : {}),
 			// Jev moderates community icon names on Workers AI.
@@ -119,7 +115,6 @@ export const Apps = Effect.fn("infra.apps")(function* (input: AppsInput) {
 		...appProps(input, "studio"),
 		observability: { enabled: true, traces: { enabled: true, headSamplingRate: 1 } },
 		env: {
-			SKETCHI_APP_SURFACE: "studio",
 			// Studio's model calls still go through the shared gateway until Sketchi's has keys.
 			SKETCHI_AI_GATEWAY_ID: "google-ai-studio",
 			SKETCHI_AI_GENERATE_MODEL: "anthropic/claude-haiku-5-5",
@@ -146,7 +141,6 @@ export const Apps = Effect.fn("infra.apps")(function* (input: AppsInput) {
 	const web = yield* Cloudflare.Website.Vite("Web", {
 		...appProps(input, "web", input.webDomain),
 		env: {
-			SKETCHI_APP_SURFACE: "web",
 			// A PR preview links to its sibling previews; everywhere else, to production.
 			...(pullRequestNumber(stage)
 				? {

@@ -3,7 +3,6 @@
 import * as Assets from "@alchemy.run/cloudflare-runtime/core/bindings/assets/Assets";
 import * as D1 from "@alchemy.run/cloudflare-runtime/core/bindings/d1";
 import * as DurableObjectNamespace from "@alchemy.run/cloudflare-runtime/core/bindings/DurableObjectNamespace";
-import * as Text from "@alchemy.run/cloudflare-runtime/core/bindings/Text";
 import cloudflare, { type CloudflareVitePluginOptions } from "@alchemy.run/cloudflare-runtime/vite";
 import { Effect, Layer } from "effect";
 import { McpClient, McpProtocol } from "effect/ai";
@@ -58,7 +57,6 @@ async function startWorker(): Promise<void> {
 					name: "sketchi-icons-test",
 					bindings: [
 						Assets.local("ASSETS"),
-						Text.local("SKETCHI_APP_SURFACE", "icons"),
 						D1.local({ binding: "COMMUNITY_ICONS" }),
 						DurableObjectNamespace.local({
 							binding: "COMMUNITY_CLIENT_LIMIT",

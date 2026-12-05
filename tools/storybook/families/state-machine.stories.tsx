@@ -5,6 +5,7 @@ import { stateMachineScenarios } from "@sketchi/diagram-scenarios";
 import { mediaPlayerStateMachine } from "@sketchi/diagrams/families/state-machine/document";
 
 import { GenerationWorkspace } from "../../../apps/studio/src/features/generation-workspace/index";
+import { scenarioDiagram } from "./scenario";
 
 const stateMachineFixture = familyForType("state-machine").fixture;
 
@@ -21,12 +22,6 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-function scenarioDiagram(id: string) {
-	const scenario = stateMachineScenarios.find((entry) => entry.id === id);
-	if (!scenario) throw new Error(`Unknown state-machine scenario ${id}`);
-	return scenario.expectedDiagram;
-}
-
 /** A guarded payment, a self-loop, a return and two ends. */
 export const Ready: Story = {};
 
@@ -37,15 +32,15 @@ export const Composite: Story = {
 
 /** A transition and its return as parallel lines; three ends, each its own bullseye. */
 export const OrderLifecycle: Story = {
-	args: { diagram: scenarioDiagram("order-lifecycle-state-machine") },
+	args: { diagram: scenarioDiagram(stateMachineScenarios, "order-lifecycle-state-machine") },
 };
 
 /** Two states with a self-loop each and a guarded unlock. */
 export const SelfLoops: Story = {
-	args: { diagram: scenarioDiagram("turnstile-state-machine") },
+	args: { diagram: scenarioDiagram(stateMachineScenarios, "turnstile-state-machine") },
 };
 
 /** A guarded choice, a labeled final and a composite. */
 export const ChoiceAndComposite: Story = {
-	args: { diagram: scenarioDiagram("connection-retry-state-machine") },
+	args: { diagram: scenarioDiagram(stateMachineScenarios, "connection-retry-state-machine") },
 };

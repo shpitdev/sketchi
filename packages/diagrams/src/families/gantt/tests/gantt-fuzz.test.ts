@@ -393,7 +393,7 @@ function backwardProblems(readout: GanttReadout): string[] {
 }
 
 /**
- * Plans per fuzz. CI runs a handful; `pnpm nx run diagram-renderer:gantt-fuzz` runs 300 as
+ * Plans per fuzz. CI runs a handful; `pnpm nx run diagrams:gantt-fuzz` runs 300 as
  * local proof when layout or routing changes.
  */
 const FUZZ_SEEDS = Number(process.env["GANTT_FUZZ_SEEDS"] ?? 4);

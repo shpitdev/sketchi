@@ -18,7 +18,6 @@
 	"ignorePatterns": [
 		// Generated
 		"**/routeTree.gen.ts",
-		"**/cloudflare-workers.d.ts",
 		"**/CHANGELOG.md",
 		"pnpm-lock.yaml",
 		"packages/icons/catalog/src/generated/**",

@@ -18,7 +18,11 @@
 		"scheduler": "catalog:",
 		"@effect/platform-browser": "catalog:",
 		"radix-ui": "1.8.1",
-		"@effect/sql-d1": "catalog:"
+		"@effect/sql-d1": "catalog:",
+		"@tanstack/react-router": "1.170.46",
+		"@tanstack/react-start": "1.169.5",
+		"react": "19.3.1",
+		"react-dom": "19.3.1"
 	},
 	"devDependencies": {
 		"@resvg/resvg-wasm": "2.6.2",

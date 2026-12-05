@@ -74,17 +74,6 @@ function bestScore(label: string, alternatives: readonly string[]): number {
 	return Math.max(0, ...alternatives.map((alternative) => matchScore(label, alternative)));
 }
 
-/** True when every word of every alternative appears in `text`, so checks stay grounded in the prompt. */
-export function mindmapAlternativesGrounded(
-	text: string,
-	alternatives: readonly string[],
-): boolean {
-	const words = tokens(text);
-	return alternatives.every((alternative) =>
-		tokens(alternative).every((token) => words.some((word) => wordMatches(token, word))),
-	);
-}
-
 /**
  * Match the drawn topics to the stated ones, top down: the central topic takes
  * the root, then each stated topic, in order, takes the unclaimed drawn topic

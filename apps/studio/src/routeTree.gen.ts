@@ -11,7 +11,6 @@
 import { Route as rootRouteImport } from "./routes/__root";
 import { Route as IndexRouteImport } from "./routes/index";
 import { Route as CodemodeExportHarnessRouteImport } from "./routes/codemode-export-harness";
-import { Route as McpRouteImport } from "./routes/mcp";
 import { Route as ProjectsRouteImport } from "./routes/projects";
 import { Route as ArtifactsArtifactIdRouteImport } from "./routes/artifacts/$artifactId";
 import { Route as DiagramsDiagramIdRouteImport } from "./routes/diagrams/$diagramId";
@@ -35,11 +34,6 @@ const IndexRoute = IndexRouteImport.update({
 const CodemodeExportHarnessRoute = CodemodeExportHarnessRouteImport.update({
   id: "/codemode-export-harness",
   path: "/codemode-export-harness",
-  getParentRoute: () => rootRouteImport,
-} as any);
-const McpRoute = McpRouteImport.update({
-  id: "/mcp",
-  path: "/mcp",
   getParentRoute: () => rootRouteImport,
 } as any);
 const ProjectsRoute = ProjectsRouteImport.update({
@@ -120,7 +114,6 @@ const ApiStudioDiagramsDiagramIdDrawingRoute =
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
   "/codemode-export-harness": typeof CodemodeExportHarnessRoute;
-  "/mcp": typeof McpRoute;
   "/projects": typeof ProjectsRoute;
   "/artifacts/$artifactId": typeof ArtifactsArtifactIdRoute;
   "/diagrams/$diagramId": typeof DiagramsDiagramIdRoute;
@@ -139,7 +132,6 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   "/": typeof IndexRoute;
   "/codemode-export-harness": typeof CodemodeExportHarnessRoute;
-  "/mcp": typeof McpRoute;
   "/projects": typeof ProjectsRoute;
   "/artifacts/$artifactId": typeof ArtifactsArtifactIdRoute;
   "/diagrams/$diagramId": typeof DiagramsDiagramIdRoute;
@@ -159,7 +151,6 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport;
   "/": typeof IndexRoute;
   "/codemode-export-harness": typeof CodemodeExportHarnessRoute;
-  "/mcp": typeof McpRoute;
   "/projects": typeof ProjectsRoute;
   "/artifacts/$artifactId": typeof ArtifactsArtifactIdRoute;
   "/diagrams/$diagramId": typeof DiagramsDiagramIdRoute;
@@ -180,7 +171,6 @@ export interface FileRouteTypes {
   fullPaths:
     | "/"
     | "/codemode-export-harness"
-    | "/mcp"
     | "/projects"
     | "/artifacts/$artifactId"
     | "/diagrams/$diagramId"
@@ -199,7 +189,6 @@ export interface FileRouteTypes {
   to:
     | "/"
     | "/codemode-export-harness"
-    | "/mcp"
     | "/projects"
     | "/artifacts/$artifactId"
     | "/diagrams/$diagramId"
@@ -218,7 +207,6 @@ export interface FileRouteTypes {
     | "__root__"
     | "/"
     | "/codemode-export-harness"
-    | "/mcp"
     | "/projects"
     | "/artifacts/$artifactId"
     | "/diagrams/$diagramId"
@@ -238,7 +226,6 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute;
   CodemodeExportHarnessRoute: typeof CodemodeExportHarnessRoute;
-  McpRoute: typeof McpRoute;
   ProjectsRoute: typeof ProjectsRoute;
   ArtifactsArtifactIdRoute: typeof ArtifactsArtifactIdRoute;
   DiagramsDiagramIdRoute: typeof DiagramsDiagramIdRoute;
@@ -267,13 +254,6 @@ declare module "@tanstack/react-router" {
       path: "/codemode-export-harness";
       fullPath: "/codemode-export-harness";
       preLoaderRoute: typeof CodemodeExportHarnessRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    "/mcp": {
-      id: "/mcp";
-      path: "/mcp";
-      fullPath: "/mcp";
-      preLoaderRoute: typeof McpRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/projects": {
@@ -406,7 +386,6 @@ const ApiStudioDiagramsDiagramIdRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CodemodeExportHarnessRoute: CodemodeExportHarnessRoute,
-  McpRoute: McpRoute,
   ProjectsRoute: ProjectsRoute,
   ArtifactsArtifactIdRoute: ArtifactsArtifactIdRoute,
   DiagramsDiagramIdRoute: DiagramsDiagramIdRoute,

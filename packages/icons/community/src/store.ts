@@ -100,8 +100,7 @@ function rowIcon(row: Row): StoredCommunityIcon | undefined {
 	};
 }
 function likePattern(query: string): string {
-	// @effect-diagnostics-next-line preferEffectString:off -- The SQL LIKE escape requires a replacement callback, which Effect String.replace does not support.
-	return `%${query.replace(/[\\%_]/gu, (match) => `\\${match}`)}%`;
+	return `%${String.replace(query, /[\\%_]/gu, "\\$&")}%`;
 }
 const Cursor = Schema.fromJsonString(Schema.Tuple([Schema.String, Schema.String]));
 const decodeCursorJson = Schema.decodeUnknownOption(Cursor);

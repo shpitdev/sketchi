@@ -5,7 +5,7 @@ import { type PublishedBuildIssue } from "./result";
 
 import { Effect, Result, Schema } from "effect";
 
-import { ArtifactStorage, type ArtifactStorageError } from "./artifacts";
+import { ArtifactStorage, type ArtifactStorageError, storageIssue } from "./artifacts";
 import { boundary, unknownRecord, type CodeModeWorkflowEffect } from "./boundary";
 import { runFamilyBuild } from "./builds";
 import {
@@ -14,14 +14,13 @@ import {
 	type EditFlowchartResult,
 } from "./edit-flowchart-contract";
 import {
-	codeModeInputIssues,
 	failureResult,
 	FailureContextSchema,
 	issue,
 	responseRequestId,
-	storageFailureIssue,
 	workflowFailure,
 } from "./issues";
+import { formatContractSchemaError, inputIssues } from "./input";
 
 const EditFlowchartFailure = workflowFailure(
 	"EditFlowchartFailure",
@@ -40,7 +39,7 @@ const storedFlowchartDocument = Effect.fn("codeMode.editFlowchart.readDocument")
 	const readFailure = (error: ArtifactStorageError) =>
 		EditFlowchartFailure.new({
 			status: "storage_failed",
-			context: { issues: [storageFailureIssue(error, "storage_read_failed")] },
+			context: { issues: [storageIssue(error.message, "storage_read_failed")] },
 		});
 	const stored = yield* store.read(artifactId, "document").pipe(Effect.mapError(readFailure));
 	const document = stored ? unknownRecord(stored.data) : undefined;
@@ -83,7 +82,7 @@ const editFlowchartWorkflow = Effect.fn("codeMode.editFlowchart.workflow")(funct
 	if (!Result.isSuccess(parsed)) {
 		return yield* EditFlowchartFailure.new({
 			status: "invalid_input",
-			context: { issues: codeModeInputIssues(parsed.failure) },
+			context: { issues: inputIssues(formatContractSchemaError(parsed.failure)) },
 		});
 	}
 	const request = parsed.success;

@@ -1,5 +1,5 @@
 import { type ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
-import { downloadBlob, DrawingEditor, type DrawingEditorProps } from "@sketchi/editor-surface";
+import { downloadBlob, DrawingEditor } from "@sketchi/editor-surface";
 import {
 	convertSvgToExcalidraw,
 	parseSvg,
@@ -18,7 +18,6 @@ import { WorkspaceTopBar } from "../workspace-top-bar/index";
 
 export interface SvgIconWorkspaceProps {
 	handoff: SvgHandoff;
-	onEditorApi?: DrawingEditorProps["onApiChange"];
 	/** Deterministic Storybook/test source; production fetches the handoff URL. */
 	initialSource?: string;
 }
@@ -67,7 +66,7 @@ function saveLibrary(elements: readonly ExcalidrawElement[], sourceHash: string,
 	);
 }
 
-export function SvgIconWorkspace({ handoff, initialSource, onEditorApi }: SvgIconWorkspaceProps) {
+export function SvgIconWorkspace({ handoff, initialSource }: SvgIconWorkspaceProps) {
 	const sourceQuery = useAtomValue(
 		svgSourceAtom(initialSource === undefined ? handoff.sourceUrl : undefined),
 	);
@@ -204,7 +203,6 @@ export function SvgIconWorkspace({ handoff, initialSource, onEditorApi }: SvgIco
 						</div>
 					) : ready ? (
 						<DrawingEditor
-							{...(onEditorApi ? { onApiChange: onEditorApi } : {})}
 							onChange={handleSceneChange}
 							revision={revision}
 							scene={{

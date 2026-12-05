@@ -17,18 +17,11 @@ export const PRODUCT_SURFACE_HOSTS = {
 // Worker hostnames are an implementation detail and must never reach a user.
 // The defaults are the public product hosts; a PR preview is the one place a
 // Worker hostname is the correct link target, and it only ever arrives through
-// the SKETCHI_*_URL vars the preview workflow injects into the PR Preview.
+// the SKETCHI_*_URL vars infra/src/apps.ts sets on a PR preview.
 export const DEFAULT_WEB_SURFACE_URLS: WebSurfaceUrls = {
 	icons: `https://${PRODUCT_SURFACE_HOSTS.icons}`,
 	playground: `https://${PRODUCT_SURFACE_HOSTS.playground}`,
 };
-
-// sketchi-allow-workers-dev: rejection pattern for the internal eval Worker,
-// its legacy per-PR Workers (`sketchi-playground-pr-<n>`), and its Previews
-// (`pr-<n>-sketchi-playground`), which are never public link targets. This
-// value is matched, never rendered.
-const INTERNAL_EVAL_WORKER_HOST =
-	/^(?:[a-z0-9-]+-)?sketchi-playground(?:-pr(?:-[a-z0-9-]+)?)?\.[a-z0-9-]+\.workers\.dev$/i;
 
 function cleanHttpUrl(value: unknown, fallback: string): string {
 	if (typeof value !== "string") {
@@ -50,17 +43,9 @@ function cleanHttpUrl(value: unknown, fallback: string): string {
 	}
 }
 
-function cleanPublicPlaygroundUrl(value: unknown): string {
-	const fallback = DEFAULT_WEB_SURFACE_URLS.playground;
-	const url = cleanHttpUrl(value, fallback);
-	const hostname = new URL(url).hostname.replace(/\.+$/, "");
-
-	return INTERNAL_EVAL_WORKER_HOST.test(hostname) ? fallback : url;
-}
-
 export function resolveWebSurfaceUrls(env: WebSurfaceEnv = {}): WebSurfaceUrls {
 	return {
 		icons: cleanHttpUrl(env.SKETCHI_ICONS_URL, DEFAULT_WEB_SURFACE_URLS.icons),
-		playground: cleanPublicPlaygroundUrl(env.SKETCHI_PLAYGROUND_URL),
+		playground: cleanHttpUrl(env.SKETCHI_PLAYGROUND_URL, DEFAULT_WEB_SURFACE_URLS.playground),
 	};
 }

@@ -8,6 +8,7 @@ import { type MindmapTopic, parseMindmap } from "@sketchi/diagrams/families/mind
 import { mindmapScenarios } from "@sketchi/diagram-scenarios";
 
 import { GenerationWorkspace } from "../../../apps/studio/src/features/generation-workspace/index";
+import { scenarioDiagram } from "./scenario";
 
 const mindmapFixture = familyForType("mindmap").fixture;
 
@@ -24,12 +25,6 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-function scenarioDiagram(id: string) {
-	const scenario = mindmapScenarios.find((entry) => entry.id === id);
-	if (!scenario) throw new Error(`Unknown mindmap scenario ${id}`);
-	return scenario.expectedDiagram;
-}
-
 function map(title: string, root: MindmapTopic) {
 	return parseMindmap({ id: title.toLowerCase().replaceAll(" ", "-"), title, root }).pipe(
 		Result.getOrThrow,
@@ -41,34 +36,34 @@ export const Ready: Story = {};
 
 /** A small brainstorm: four branches, two a side, clockwise from the top right. */
 export const Brainstorm: Story = {
-	args: { diagram: scenarioDiagram("team-offsite-mindmap-v2") },
+	args: { diagram: scenarioDiagram(mindmapScenarios, "team-offsite-mindmap-v2") },
 };
 
 /** Study notes three levels deep. */
 export const StudyNotes: Story = {
-	args: { diagram: scenarioDiagram("photosynthesis-study-mindmap-v2") },
+	args: { diagram: scenarioDiagram(mindmapScenarios, "photosynthesis-study-mindmap-v2") },
 };
 
 /** Seven main branches spread on an arc around the center. */
 export const ProductPlan: Story = {
-	args: { diagram: scenarioDiagram("app-launch-planning-mindmap-v2") },
+	args: { diagram: scenarioDiagram(mindmapScenarios, "app-launch-planning-mindmap-v2") },
 };
 
 /** 41 topics, three levels. */
 export const LargeRoadmap: Story = {
-	args: { diagram: scenarioDiagram("ml-roadmap-mindmap-v2") },
+	args: { diagram: scenarioDiagram(mindmapScenarios, "ml-roadmap-mindmap-v2") },
 };
 
 /** 42 topics five levels deep under two uneven branches. */
 export const DeepClassification: Story = {
-	args: { diagram: scenarioDiagram("animal-kingdom-mindmap-v2") },
+	args: { diagram: scenarioDiagram(mindmapScenarios, "animal-kingdom-mindmap-v2") },
 };
 
 /** The same brainstorm mirrored: counter-clockwise from the top left. */
 export const RightToLeft: Story = {
 	args: {
 		diagram: {
-			...scenarioDiagram("team-offsite-mindmap-v2"),
+			...scenarioDiagram(mindmapScenarios, "team-offsite-mindmap-v2"),
 			layout: { direction: "RL" },
 		},
 	},

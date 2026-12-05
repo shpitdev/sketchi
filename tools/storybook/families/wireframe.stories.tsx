@@ -5,6 +5,7 @@ import { wireframeScenarios } from "@sketchi/diagram-scenarios";
 import { wireframeStressFixtures } from "@sketchi/diagrams/families/wireframe/fixtures";
 
 import { GenerationWorkspace } from "../../../apps/studio/src/features/generation-workspace/index";
+import { scenarioDiagram } from "./scenario";
 
 const wireframeFixture = familyForType("wireframe").fixture;
 
@@ -21,33 +22,27 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-function scenarioDiagram(id: string) {
-	const scenario = wireframeScenarios.find((entry) => entry.id === id);
-	if (!scenario) throw new Error(`Unknown wireframe scenario ${id}`);
-	return scenario.expectedDiagram;
-}
-
 /** A phone login screen: a logo, copy, two fields, a checked checkbox, a primary button and links. */
 export const Ready: Story = {};
 
 /** The login prompt's own screen, top to bottom on a phone. */
 export const MobileLogin: Story = {
-	args: { diagram: scenarioDiagram("mobile-login-wireframe") },
+	args: { diagram: scenarioDiagram(wireframeScenarios, "mobile-login-wireframe") },
 };
 
 /** A desktop dashboard: a sidebar nav, a header search, four KPI cards, a chart and a table. */
 export const SaasDashboard: Story = {
-	args: { diagram: scenarioDiagram("saas-dashboard-wireframe") },
+	args: { diagram: scenarioDiagram(wireframeScenarios, "saas-dashboard-wireframe") },
 };
 
 /** Tabs with one active, sections of toggles on and off, selects showing values, and a save bar. */
 export const AccountSettings: Story = {
-	args: { diagram: scenarioDiagram("account-settings-wireframe") },
+	args: { diagram: scenarioDiagram(wireframeScenarios, "account-settings-wireframe") },
 };
 
 /** A header, breadcrumbs, an image column beside a details column, and a reviews section. */
 export const ProductPage: Story = {
-	args: { diagram: scenarioDiagram("product-page-wireframe") },
+	args: { diagram: scenarioDiagram(wireframeScenarios, "product-page-wireframe") },
 };
 
 /** Three phone screens side by side. */

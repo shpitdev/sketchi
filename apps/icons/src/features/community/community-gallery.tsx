@@ -5,7 +5,6 @@ import { useCallback, useRef, useState } from "react";
 
 import { copyText, downloadBlob } from "../export/actions";
 import { bareSlug, type CommunityIconEntry } from "./entry";
-import { SKETCHI_WEB_HOME_URL } from "../../shared/site";
 import { useAtom, useAtomSet } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import { useExportFeedback } from "../browser/feedback";
@@ -34,8 +33,6 @@ export interface CommunityGalleryProps {
 	/** A linked icon that is not published, or could not be loaded. */
 	readonly linked?: { readonly slug: string; readonly status: "error" | "missing" };
 	readonly onRetryLinked?: () => void;
-	readonly homeHref?: string;
-	readonly initialPreviewMode?: PreviewMode;
 }
 
 function plural(count: number, one: string, many: string): string {
@@ -51,9 +48,7 @@ const preloadExcalidrawExport = () => {
 export function CommunityGallery({
 	errorMessage,
 	hasMore = false,
-	homeHref = SKETCHI_WEB_HOME_URL,
 	icons,
-	initialPreviewMode = "light",
 	initialIcon,
 	linked,
 	loadingMore = false,
@@ -64,7 +59,7 @@ export function CommunityGallery({
 	query,
 	status,
 }: CommunityGalleryProps) {
-	const [preview] = useState(() => Atom.make<PreviewMode>(initialPreviewMode));
+	const [preview] = useState(() => Atom.make<PreviewMode>("light"));
 	const [previewMode, setPreviewMode] = useAtom(preview);
 	const [named, setNamed] = useAtom(drawnNames);
 	const namedSuffix = named ? "-with-names" : "";
@@ -188,7 +183,7 @@ export function CommunityGallery({
 				onFocus={preloadExcalidrawExport}
 				onPointerOver={preloadExcalidrawExport}
 			>
-				<IconsChrome detailOpen={Boolean(detailIcon)} homeHref={homeHref} section="community">
+				<IconsChrome detailOpen={Boolean(detailIcon)} section="community">
 					<main
 						aria-hidden={detailIcon ? "true" : undefined}
 						className="icons-main"

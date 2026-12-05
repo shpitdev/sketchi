@@ -22,16 +22,11 @@ export interface StudioEnv {
 	SKETCHI_AI_GATEWAY_ID?: string;
 	SKETCHI_AI_GENERATE_MODEL?: string;
 	SKETCHI_STUDIO_MODEL?: string;
-	/** The author model icon drawing uses when a request names none. */
-	SKETCHI_ICON_AUTHOR_MODEL?: string;
-	/** The model that judges a drawn icon; another family than the author's. */
-	SKETCHI_ICON_JUDGE_MODEL?: string;
 	/** Icon draws a day across every client; the bound on drawing spend. */
 	SKETCHI_ICON_DAILY_DRAWS?: string;
 	/** One limit object per client address, counting its icon draw requests. */
 	ICON_DRAW_CLIENT_LIMIT?: ClientLimitNamespace;
 	/** The daily icon-draw count. */
 	ICON_DRAW_BUDGET?: IconDrawBudgetNamespace;
-	SKETCHI_RENDER_ASSET_ORIGIN?: string;
 	TELEMETRY_SPANS?: TelemetryPipeline;
 }

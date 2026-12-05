@@ -5,15 +5,10 @@ import {
 } from "@sketchi/diagrams/generate/messages";
 
 import type { DiagramScenario } from "./diagram-scenarios";
-import type { GenerationReliabilityScenario } from "./generation-reliability";
-
-type GenerationPromptScenario = DiagramScenario | GenerationReliabilityScenario;
 
 export type ScenarioPromptParts = DiagramGenerationMessages;
 
-export function toDiagramGenerationPrompt(
-	scenario: GenerationPromptScenario,
-): DiagramGenerationPrompt {
+export function toDiagramGenerationPrompt(scenario: DiagramScenario): DiagramGenerationPrompt {
 	const logos = "logos" in scenario ? scenario.logos : [];
 	return {
 		id: scenario.id,

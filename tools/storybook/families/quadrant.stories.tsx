@@ -7,6 +7,7 @@ import { quadrantScenarios } from "@sketchi/diagram-scenarios";
 import { parseQuadrantDiagram } from "@sketchi/diagrams/families/quadrant/document";
 
 import { GenerationWorkspace } from "../../../apps/studio/src/features/generation-workspace/index";
+import { scenarioDiagram } from "./scenario";
 
 const quadrantFixture = familyForType("quadrant").fixture;
 
@@ -23,28 +24,22 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-function scenarioDiagram(id: string) {
-	const scenario = quadrantScenarios.find((entry) => entry.id === id);
-	if (!scenario) throw new Error(`Unknown quadrant scenario ${id}`);
-	return scenario.expectedDiagram;
-}
-
 /** Four tinted quadrants with their names in their corners, and a label beside each dot. */
 export const Ready: Story = {};
 
 /** Eight items crowded into Quick wins take leader lines; one sits on the effort midline. */
 export const CrowdedBacklog: Story = {
-	args: { diagram: scenarioDiagram("effort-impact-quadrant-v2") },
+	args: { diagram: scenarioDiagram(quadrantScenarios, "effort-impact-quadrant-v2") },
 };
 
 /** Tasks placed only by quadrant sit well inside it. */
 export const EisenhowerMatrix: Story = {
-	args: { diagram: scenarioDiagram("eisenhower-matrix-quadrant-v2") },
+	args: { diagram: scenarioDiagram(quadrantScenarios, "eisenhower-matrix-quadrant-v2") },
 };
 
 /** One product in a group of its own color, and a quadrant left empty. */
 export const CompetitorPositioning: Story = {
-	args: { diagram: scenarioDiagram("competitor-positioning-quadrant-v2") },
+	args: { diagram: scenarioDiagram(quadrantScenarios, "competitor-positioning-quadrant-v2") },
 };
 
 /** Points on the plot's corners, edges and middle lines stay readable. */

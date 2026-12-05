@@ -5,6 +5,7 @@ import { erScenarios } from "@sketchi/diagram-scenarios";
 import { orgChartEr } from "@sketchi/diagrams/families/er/document";
 
 import { GenerationWorkspace } from "../../../apps/studio/src/features/generation-workspace/index";
+import { scenarioDiagram } from "./scenario";
 
 const erFixture = familyForType("er").fixture;
 
@@ -21,12 +22,6 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-function scenarioDiagram(id: string) {
-	const scenario = erScenarios.find((entry) => entry.id === id);
-	if (!scenario) throw new Error(`Unknown ER scenario ${id}`);
-	return scenario.expectedDiagram;
-}
-
 /** Customers, orders, order items and products, each line from key to key. */
 export const Ready: Story = {};
 
@@ -37,10 +32,10 @@ export const SelfReference: Story = {
 
 /** Two tables joined many-to-many through a join table with a composite key. */
 export const JoinTable: Story = {
-	args: { diagram: scenarioDiagram("course-enrollment-er-v2") },
+	args: { diagram: scenarioDiagram(erScenarios, "course-enrollment-er-v2") },
 };
 
 /** Twelve tables in balanced columns, long links through corridors between tables. */
 export const LargeSchema: Story = {
-	args: { diagram: scenarioDiagram("saas-workspace-er-v2") },
+	args: { diagram: scenarioDiagram(erScenarios, "saas-workspace-er-v2") },
 };

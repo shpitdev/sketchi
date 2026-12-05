@@ -337,16 +337,11 @@
 							},
 							{
 								"sourceTag": "type:runtime",
-								"onlyDependOnLibsWithTags": [
-									"type:contract",
-									"type:persistence",
-									"type:runtime",
-									"type:ui"
-								]
+								"onlyDependOnLibsWithTags": ["type:persistence", "type:runtime", "type:ui"]
 							},
 							{
 								"sourceTag": "type:persistence",
-								"onlyDependOnLibsWithTags": ["type:contract", "type:persistence", "type:runtime"]
+								"onlyDependOnLibsWithTags": ["type:persistence", "type:runtime"]
 							}
 						],
 						"enforceBuildableLibDependency": true
@@ -360,7 +355,6 @@
 		".memory/**",
 		".nx/**",
 		"**/.output/**",
-		"**/cloudflare-workers.d.ts",
 		"**/dist/**",
 		"**/routeTree.gen.ts",
 		"coverage/**",

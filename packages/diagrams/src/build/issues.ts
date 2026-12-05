@@ -1,9 +1,6 @@
-import { inputIssues, formatContractSchemaError } from "./input";
 import { BuildIssue, type BuildIssueCode, type BuildIssueRef } from "./result";
 
 import { type Cause, Schema } from "effect";
-
-import { storageIssue, type ArtifactStorageError } from "./artifacts";
 
 export function issue(input: {
 	code: BuildIssueCode;
@@ -23,24 +20,8 @@ export function issue(input: {
 	};
 }
 
-/** Request decoding issues; an operation may supply its own hints and codes by path. */
-export function codeModeInputIssues(
-	error: Schema.SchemaError,
-	hintFor?: (path: string) => string,
-	codeFor?: (path: string) => BuildIssueCode | undefined,
-): BuildIssue[] {
-	return inputIssues(formatContractSchemaError(error), hintFor, codeFor);
-}
-
 export function responseRequestId(requestId: string | undefined) {
 	return requestId ? { requestId } : {};
-}
-
-export function storageFailureIssue(
-	error: ArtifactStorageError,
-	code: "storage_read_failed" | "storage_write_failed",
-) {
-	return storageIssue(error.message, code);
 }
 
 export const FailureContextSchema = Schema.Struct({

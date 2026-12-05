@@ -13,13 +13,13 @@ import {
 } from "../build/export";
 import { catalogForRequest, embedSceneIcons } from "../build/icons";
 import {
-	codeModeInputIssues,
 	failureResult,
 	FailureContextSchema,
 	issue,
 	responseRequestId,
 	workflowFailure,
 } from "../build/issues";
+import { formatContractSchemaError, inputIssues } from "../build/input";
 import { BuildRuntimeEnvironment } from "../build/runtime";
 import {
 	CreateCanvasRejected,
@@ -82,7 +82,7 @@ const createCanvasWorkflow = Effect.fn("codeMode.createCanvas.workflow")(functio
 		return yield* CreateCanvasFailure.new({
 			status: "invalid_input",
 			context: {
-				issues: codeModeInputIssues(parsed.failure),
+				issues: inputIssues(formatContractSchemaError(parsed.failure)),
 			},
 		});
 	}

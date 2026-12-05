@@ -7,6 +7,7 @@ import { chartScenarios } from "@sketchi/diagram-scenarios";
 import { parseChartDiagram } from "@sketchi/diagrams/families/chart/document";
 
 import { GenerationWorkspace } from "../../../apps/studio/src/features/generation-workspace/index";
+import { scenarioDiagram } from "./scenario";
 
 const chartFixture = familyForType("chart").fixture;
 
@@ -23,45 +24,39 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-function scenarioDiagram(id: string) {
-	const scenario = chartScenarios.find((entry) => entry.id === id);
-	if (!scenario) throw new Error(`Unknown chart scenario ${id}`);
-	return scenario.expectedDiagram;
-}
-
 /** Grouped columns from a zero baseline, values on their caps, and a legend. */
 export const GroupedBars: Story = {};
 
 export const StackedBars: Story = {
-	args: { diagram: scenarioDiagram("support-tickets-stacked-bar-chart") },
+	args: { diagram: scenarioDiagram(chartScenarios, "support-tickets-stacked-bar-chart") },
 };
 
 /** Losses hang below the zero baseline. */
 export const NegativeBars: Story = {
-	args: { diagram: scenarioDiagram("net-income-bar-chart") },
+	args: { diagram: scenarioDiagram(chartScenarios, "net-income-bar-chart") },
 };
 
 /** Category names too long for columns turn the bars horizontal and wrap whole words. */
 export const LongCategoryNames: Story = {
-	args: { diagram: scenarioDiagram("product-line-revenue-bar-chart") },
+	args: { diagram: scenarioDiagram(chartScenarios, "product-line-revenue-bar-chart") },
 };
 
 /** Each series keeps its own marker shape, so the lines read without color. */
 export const MultiSeriesLine: Story = {
-	args: { diagram: scenarioDiagram("weekly-active-users-line-chart") },
+	args: { diagram: scenarioDiagram(chartScenarios, "weekly-active-users-line-chart") },
 };
 
 export const LineAcrossZero: Story = {
-	args: { diagram: scenarioDiagram("temperature-anomaly-line-chart") },
+	args: { diagram: scenarioDiagram(chartScenarios, "temperature-anomaly-line-chart") },
 };
 
 /** Thin slices move their labels outside on leader lines that never cross. */
 export const PieWithTinySlices: Story = {
-	args: { diagram: scenarioDiagram("cloud-spend-pie-chart") },
+	args: { diagram: scenarioDiagram(chartScenarios, "cloud-spend-pie-chart") },
 };
 
 export const Donut: Story = {
-	args: { diagram: scenarioDiagram("traffic-sources-donut-chart") },
+	args: { diagram: scenarioDiagram(chartScenarios, "traffic-sources-donut-chart") },
 };
 
 /** Twenty points: category labels thin out rather than overlap. */

@@ -142,11 +142,6 @@ export const TelemetryCorrelation = Context.Reference<TelemetryCorrelationInput>
 	{ defaultValue: () => ({}) },
 );
 
-export const TelemetryResourceContext = Context.Reference<TelemetryResource>(
-	"@sketchi/observability/TelemetryResource",
-	{ defaultValue: () => ({ serviceName: "sketchi" }) },
-);
-
 function normalizedCorrelation(input: TelemetryCorrelationInput): TelemetryCorrelationInput {
 	const normalized: {
 		-readonly [K in keyof TelemetryCorrelationInput]?: string;
@@ -219,7 +214,6 @@ export const recordMetric = Effect.fn(function* (
 	attributes: TelemetryMetricAttributes = {},
 ) {
 	const normalized = metricAttributes(attributes);
-	yield* Metric.update(Metric.withAttributes(metric, normalized), value);
 	const exporter = yield* TelemetryExporter;
 	const span = Option.getOrUndefined(yield* Effect.option(Effect.currentParentSpan));
 	const now = yield* Clock.currentTimeMillis;
@@ -582,10 +576,8 @@ export function makeWorkersTelemetryLayer(options: {
 			});
 			return Context.empty().pipe(
 				Context.add(TelemetryExporter, exporter),
-				Context.add(TelemetryResourceContext, resource),
 				Context.add(Tracer.Tracer, tracer),
 				Context.add(Logger.CurrentLoggers, new Set([makeTelemetryLogger(exporter)])),
-				Context.add(Metric.MetricRegistry, new Map()),
 			);
 		}),
 	);

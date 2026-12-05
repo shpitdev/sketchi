@@ -10,7 +10,6 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as McpRouteImport } from './routes/mcp'
 import { Route as CommunityIndexRouteImport } from './routes/community/index'
 import { Route as CommunitySlugRouteImport } from './routes/community/$slug'
 import { Route as PacksIdRouteImport } from './routes/packs/$id'
@@ -19,11 +18,6 @@ import { Route as ApiPacksIdExcalidrawRouteImport } from './routes/api/packs/$id
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const McpRoute = McpRouteImport.update({
-  id: '/mcp',
-  path: '/mcp',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CommunityIndexRoute = CommunityIndexRouteImport.update({
@@ -49,7 +43,6 @@ const ApiPacksIdExcalidrawRoute = ApiPacksIdExcalidrawRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/mcp': typeof McpRoute
   '/community/$slug': typeof CommunitySlugRoute
   '/packs/$id': typeof PacksIdRoute
   '/community/': typeof CommunityIndexRoute
@@ -57,7 +50,6 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/mcp': typeof McpRoute
   '/community/$slug': typeof CommunitySlugRoute
   '/packs/$id': typeof PacksIdRoute
   '/community': typeof CommunityIndexRoute
@@ -66,7 +58,6 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/mcp': typeof McpRoute
   '/community/$slug': typeof CommunitySlugRoute
   '/packs/$id': typeof PacksIdRoute
   '/community/': typeof CommunityIndexRoute
@@ -76,7 +67,6 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/mcp'
     | '/community/$slug'
     | '/packs/$id'
     | '/community/'
@@ -84,7 +74,6 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/mcp'
     | '/community/$slug'
     | '/packs/$id'
     | '/community'
@@ -92,7 +81,6 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
-    | '/mcp'
     | '/community/$slug'
     | '/packs/$id'
     | '/community/'
@@ -101,7 +89,6 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  McpRoute: typeof McpRoute
   CommunitySlugRoute: typeof CommunitySlugRoute
   PacksIdRoute: typeof PacksIdRoute
   CommunityIndexRoute: typeof CommunityIndexRoute
@@ -115,13 +102,6 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/mcp': {
-      id: '/mcp'
-      path: '/mcp'
-      fullPath: '/mcp'
-      preLoaderRoute: typeof McpRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/community/': {
@@ -157,7 +137,6 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  McpRoute: McpRoute,
   CommunitySlugRoute: CommunitySlugRoute,
   PacksIdRoute: PacksIdRoute,
   CommunityIndexRoute: CommunityIndexRoute,

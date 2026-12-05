@@ -511,22 +511,6 @@
 	text-align: center;
 }
 
-.workspace-state__glyph {
-	color: var(--accent);
-	font-size: 30px;
-	line-height: 1;
-}
-
-.workspace-state__spin {
-	animation: sk-spin 0.8s linear infinite;
-	block-size: 26px;
-	border: 3px solid var(--line-2);
-	border-radius: 999px;
-	border-top-color: var(--accent);
-	display: inline-block;
-	inline-size: 26px;
-}
-
 .workspace-state__title {
 	color: var(--ink);
 	font-family: var(--font-body);

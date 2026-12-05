@@ -5,6 +5,7 @@ import { vennScenarios } from "@sketchi/diagram-scenarios";
 import { vennStressFixtures } from "@sketchi/diagrams/families/venn/fixtures";
 
 import { GenerationWorkspace } from "../../../apps/studio/src/features/generation-workspace/index";
+import { scenarioDiagram } from "./scenario";
 
 const vennFixture = familyForType("venn").fixture;
 
@@ -21,12 +22,6 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-function scenarioDiagram(id: string) {
-	const scenario = vennScenarios.find((entry) => entry.id === id);
-	if (!scenario) throw new Error(`Unknown Venn scenario ${id}`);
-	return scenario.expectedDiagram;
-}
-
 /** Three sets, every region filled, the centre labeled. */
 export const ThreeSets: Story = {};
 
@@ -37,7 +32,7 @@ export const TwoSets: Story = {
 
 /** Twenty features, seven in the centre and one region stated empty: the circles grow until every region fits. */
 export const DenseCentre: Story = {
-	args: { diagram: scenarioDiagram("plan-features-venn") },
+	args: { diagram: scenarioDiagram(vennScenarios, "plan-features-venn") },
 };
 
 /** Twelve items in the middle pull the circles together to widen it. */

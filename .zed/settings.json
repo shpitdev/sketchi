@@ -1,0 +1,12 @@
+// Zed's Oxc extension starts the stock Oxlint, which rejects the `effecttsgo` plugin in
+// .oxlintrc.json and then reports nothing. Start the same patched Oxlint the lint gate runs.
+{
+	"lsp": {
+		"oxlint": {
+			"binary": {
+				"path": "pnpm",
+				"arguments": ["exec", "effect-tsgo", "oxlint", "--lsp"]
+			}
+		}
+	}
+}

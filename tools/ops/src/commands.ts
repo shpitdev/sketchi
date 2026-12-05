@@ -1,4 +1,3 @@
-// @effect-diagnostics globalJsonInEffect:off -- Preserve the JSON emitted to the deployment workflow or generated configuration consumer.
 import { Effect, Schema } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 
