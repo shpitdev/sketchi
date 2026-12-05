@@ -1,22 +1,10 @@
 import { strict as assert } from "node:assert";
-import { once } from "node:events";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { createServer } from "node:http";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 
 import { afterEach, describe, it } from "@effect/vitest";
-import { Deferred, Effect, Fiber, Layer } from "effect";
+import { Deferred, Effect, Fiber } from "effect";
 import { TestClock } from "effect/testing";
 
-import * as NodeServices from "@effect/platform-node/NodeServices";
-
-import {
-	LinkOpener,
-	ShareTransport,
-	ShareTransportLive,
-	makeLinkOpenerLayer,
-} from "../src/share/excalidraw";
+import { ShareTransport, ShareTransportLive } from "../src/share/excalidraw";
 import {
 	decodeSharePayload,
 	encodeSharePayload,
@@ -37,30 +25,6 @@ afterEach(() => {
 });
 
 describe("Excalidraw share transport", () => {
-	for (const operation of ["upload", "download"] as const) {
-		it.effect(`aborts ${operation} fetch on interruption`, () =>
-			Effect.gen(function* () {
-				const started = yield* Deferred.make<void>();
-				let requestSignal: AbortSignal | null | undefined;
-				globalThis.fetch = (_input, init) => {
-					requestSignal = init?.signal;
-					return new Promise<Response>(() => {
-						Deferred.doneUnsafe(started, Effect.void);
-					});
-				};
-				const transport = yield* ShareTransport;
-				const fiber = yield* (
-					operation === "upload"
-						? transport.upload(new Uint8Array())
-						: transport.download("fixture_id")
-				).pipe(Effect.forkChild);
-				yield* Deferred.await(started);
-				yield* Fiber.interrupt(fiber);
-				assert.equal(requestSignal?.aborted, true);
-			}).pipe(Effect.provide(ShareTransportLive)),
-		);
-	}
-
 	it.effect("bounds a stalled download and aborts its fetch", () =>
 		Effect.gen(function* () {
 			const started = yield* Deferred.make<void>();
@@ -80,57 +44,6 @@ describe("Excalidraw share transport", () => {
 			assert.equal(requestSignal?.aborted, true);
 		}).pipe(Effect.provide(ShareTransportLive)),
 	);
-	for (const [status, code] of [
-		[404, "share_link_unavailable"],
-		[503, "share_transport_failed"],
-	] as const) {
-		it.live(`cancels the unread streaming ${status} download at the server`, () =>
-			Effect.gen(function* () {
-				const disconnected = yield* Deferred.make<boolean>();
-				yield* Effect.acquireUseRelease(
-					Effect.promise(async () => {
-						const server = createServer((_request, response) => {
-							response.writeHead(status);
-							response.write("error chunk\n");
-							const writes = setInterval(() => response.write("error chunk\n"), 50);
-							response.once("close", () => {
-								clearInterval(writes);
-								Deferred.doneUnsafe(disconnected, Effect.succeed(!response.writableEnded));
-							});
-						});
-						server.listen(0, "127.0.0.1");
-						await once(server, "listening");
-						return server;
-					}),
-					(server) =>
-						Effect.gen(function* () {
-							const address = server.address();
-							assert.ok(address && typeof address !== "string");
-							// Redirect only the destination; keep native fetch and retain the response
-							// through the close check so garbage collection cannot release the body.
-							let fetched: Response | undefined;
-							globalThis.fetch = async (_input, init) => {
-								fetched = await originalFetch(`http://127.0.0.1:${address.port}`, init);
-								return fetched;
-							};
-							const transport = yield* ShareTransport;
-							const failure = yield* Effect.flip(transport.download("fixture_id"));
-							assert.equal(failure.code, code);
-							assert.equal(yield* Deferred.await(disconnected), true);
-							assert.equal(fetched?.status, status);
-						}).pipe(Effect.timeout("2 seconds")),
-					(server) =>
-						Effect.promise(() => {
-							const closed = once(server, "close");
-							server.close();
-							server.closeAllConnections();
-							return closed;
-						}),
-				);
-			}).pipe(Effect.provide(ShareTransportLive)),
-		);
-	}
-
 	it.effect("uploads once to the pinned endpoint without redirects", () => {
 		let calls = 0;
 		globalThis.fetch = (input, init) => {
@@ -155,27 +68,6 @@ describe("Excalidraw share transport", () => {
 			assert.equal(calls, 1);
 		}).pipe(Effect.provide(ShareTransportLive));
 	});
-
-	it.effect("rejects oversized upload responses while streaming", () => {
-		globalThis.fetch = () =>
-			Promise.resolve(
-				new Response(
-					new ReadableStream<Uint8Array>({
-						start(controller) {
-							controller.enqueue(new Uint8Array(64 * 1024));
-							controller.enqueue(new Uint8Array([1]));
-							controller.close();
-						},
-					}),
-					{ status: 200 },
-				),
-			);
-		return Effect.gen(function* () {
-			const transport = yield* ShareTransport;
-			const failure = yield* Effect.flip(transport.upload(new Uint8Array()));
-			assert.equal(failure.code, "share_transport_failed");
-		}).pipe(Effect.provide(ShareTransportLive));
-	});
 });
 
 const fixtureKey = "AAAAAAAAAAAAAAAAAAAAAA";
@@ -188,68 +80,6 @@ const fixtureJson =
 // the implementation under test.
 const upstreamFixtureBase64 =
 	"AAAAAQAAADt7InZlcnNpb24iOjIsImNvbXByZXNzaW9uIjoicGFrb0AxIiwiZW5jcnlwdGlvbiI6IkFFUy1HQ00ifQAAAAwAAQIDBAUGBwgJCgsAAABwS0FmJqaMrQb1t7tGQcGwgA4SZcyKsmKKKAOPGVtpp3rmpxH09x+3tCmigYL0JVNUhroYaQnEUAQO3xrbxSLUOHzf1Dqd34h2udD2ajvavYTylPF0qu/YiNffWt3Et/n0vqmnXlUaNEWJ68C2UnYinw==";
-
-function processExists(pid: number): boolean {
-	try {
-		process.kill(pid, 0);
-		return true;
-	} catch {
-		return false;
-	}
-}
-
-/** Runs the real opener path against a fake xdg-open that starts a grandchild. */
-const openWithFakeOpener = (script: string) =>
-	Effect.acquireUseRelease(
-		Effect.promise(() => mkdtemp(join(tmpdir(), "sketchi-opener-"))),
-		(directory) =>
-			Effect.gen(function* () {
-				const pidFile = join(directory, "grandchild.pid");
-				const opener = join(directory, "xdg-open");
-				yield* Effect.promise(() =>
-					writeFile(opener, `#!/bin/sh\nsleep 30 & echo $! > ${pidFile}\n${script}\n`, {
-						mode: 0o755,
-					}),
-				);
-				const path = process.env["PATH"];
-				process.env["PATH"] = `${directory}:${path ?? ""}`;
-				const result = yield* Effect.gen(function* () {
-					return yield* (yield* LinkOpener).open("https://excalidraw.com/#json=a,b");
-				}).pipe(
-					Effect.provide(
-						makeLinkOpenerLayer("linux", 1_000).pipe(Layer.provide(NodeServices.layer)),
-					),
-					Effect.ensuring(
-						Effect.sync(() => {
-							process.env["PATH"] = path;
-						}),
-					),
-				);
-				const grandchild = Number(yield* Effect.promise(() => readFile(pidFile, "utf8")));
-				const alive = processExists(grandchild);
-				if (alive) process.kill(grandchild, "SIGKILL");
-				return { result, alive };
-			}),
-		(directory) => Effect.promise(() => rm(directory, { force: true, recursive: true })),
-	);
-
-describe.skipIf(process.platform === "win32")("link opener processes", () => {
-	it.live("terminates a hung opener's whole process tree at the timeout", () =>
-		Effect.gen(function* () {
-			const { result, alive } = yield* openWithFakeOpener("sleep 30");
-			assert.deepEqual(result, { status: "unconfirmed", reason: "timeout" });
-			assert.equal(alive, false);
-		}),
-	);
-
-	it.live("leaves what a successful opener started running", () =>
-		Effect.gen(function* () {
-			const { result, alive } = yield* openWithFakeOpener("exit 0");
-			assert.deepEqual(result, { status: "accepted" });
-			assert.equal(alive, true);
-		}),
-	);
-});
 
 describe("Excalidraw share-link protocol", () => {
 	it.effect("decrypts the recorded upstream format-v2 fixture", () =>

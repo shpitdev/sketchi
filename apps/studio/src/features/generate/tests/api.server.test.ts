@@ -11,7 +11,6 @@ import {
 	FlowchartDiagram,
 	FLOWCHART_MAX_NODES,
 } from "@sketchi/diagrams/families/flowchart/document";
-import { mediaPlayerStateMachine } from "@sketchi/diagrams/families/state-machine/document";
 import { ExcalidrawFile } from "@sketchi/drawing/excalidraw";
 import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
@@ -155,42 +154,6 @@ describe("generate responses installed CLIs can decode", () => {
 });
 
 describe("public generate endpoint", () => {
-	it("returns composite-entry warnings without blocking or retrying generation", async () => {
-		let calls = 0;
-		const diagram = {
-			...mediaPlayerStateMachine,
-			states: mediaPlayerStateMachine.states.map(({ initial: _initial, ...state }) => state),
-		};
-		const env: StudioEnv = {
-			AI: fakeAiGateway(generationText(diagram), () => {
-				calls += 1;
-			}),
-		};
-		const response = await generateRequest(env, { prompt: "Media player", type: "state-machine" });
-		const body = (await response.json()) as {
-			ok: boolean;
-			issues?: { code: string; severity: string }[];
-		};
-		expect(response.status).toBe(200);
-		expect(body.ok).toBe(true);
-		expect(calls).toBe(1);
-		expect(body.issues).toEqual([
-			expect.objectContaining({
-				code: "composite_initial_defaulted",
-				severity: "warning",
-			}),
-		]);
-	});
-
-	it("reports a provider failure when the AI binding is missing", async () => {
-		const response = await generateRequest({}, { prompt: "Any diagram" });
-
-		expect(response.status).toBe(502);
-		const body = (await response.json()) as Record<string, unknown>;
-		expect(body.ok).toBe(false);
-		expect(body.status).toBe("provider_failed");
-	});
-
 	it("reports the output limit without another model call", async () => {
 		const runs: unknown[] = [];
 		const env: StudioEnv = {

@@ -36,18 +36,6 @@ export const flowchartInput = {
 	},
 } as const;
 
-export const mindmapInput = {
-	type: "mindmap",
-	spec: {
-		id: "launch-map",
-		title: "Launch plan",
-		root: {
-			label: "Launch",
-			children: [{ label: "Product" }, { label: "Operations" }],
-		},
-	},
-} as const;
-
 export const sequenceInput = {
 	type: "sequence",
 	spec: {

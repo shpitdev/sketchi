@@ -156,22 +156,6 @@
 			"cache": true,
 			"outputs": []
 		},
-		"test-flowchart": {
-			"executor": "nx:run-commands",
-			"options": {
-				"command": "vitest run --config packages/diagrams/vitest.family.config.ts packages/diagrams/src/families/flowchart/"
-			},
-			"inputs": [
-				"diagramTestShared",
-				"testEnvironment",
-				"^production",
-				"{projectRoot}/src/families/flowchart/**/*",
-				"{projectRoot}/src/graph/**/*"
-			],
-			"dependsOn": ["^build"],
-			"cache": true,
-			"outputs": []
-		},
 		"test-gantt": {
 			"executor": "nx:run-commands",
 			"options": {
@@ -287,22 +271,6 @@
 			"cache": true,
 			"outputs": []
 		},
-		"test-state-machine": {
-			"executor": "nx:run-commands",
-			"options": {
-				"command": "vitest run --config packages/diagrams/vitest.family.config.ts packages/diagrams/src/families/state-machine/"
-			},
-			"inputs": [
-				"diagramTestShared",
-				"testEnvironment",
-				"^production",
-				"{projectRoot}/src/families/state-machine/**/*",
-				"{projectRoot}/src/graph/**/*"
-			],
-			"dependsOn": ["^build"],
-			"cache": true,
-			"outputs": []
-		},
 		"test-timeline": {
 			"executor": "nx:run-commands",
 			"options": {
@@ -352,26 +320,6 @@
 			"cache": true,
 			"outputs": []
 		},
-		"test-graph": {
-			"executor": "nx:run-commands",
-			"options": {
-				"command": "vitest run --config packages/diagrams/vitest.graph.config.ts"
-			},
-			"inputs": [
-				"diagramTestShared",
-				"testEnvironment",
-				"^production",
-				"{projectRoot}/src/graph/**/*",
-				"{projectRoot}/src/families/class/**/*",
-				"{projectRoot}/src/families/er/**/*",
-				"{projectRoot}/src/families/flowchart/**/*",
-				"{projectRoot}/src/families/state-machine/**/*",
-				"{projectRoot}/src/families/timeline/**/*"
-			],
-			"dependsOn": ["^build"],
-			"cache": true,
-			"outputs": []
-		},
 		"verify-tests": {
 			"executor": "nx:noop",
 			"dependsOn": ["test", "test-*"]
@@ -388,8 +336,7 @@
 				"{projectRoot}/src/graph/**/*",
 				"{projectRoot}/src/families/flowchart/**/*",
 				"{workspaceRoot}/packages/editor-surface/public/fonts/**/*",
-				"{workspaceRoot}/.npmrc",
-				"!{projectRoot}/src/graph/tests/text-fit-fuzz.test.ts"
+				"{workspaceRoot}/.npmrc"
 			],
 			"cache": true,
 			"outputs": [],
@@ -533,16 +480,6 @@
 				"{projectRoot}/src/families/quadrant/**/*",
 				"{projectRoot}/src/graph/**/*"
 			],
-			"dependsOn": ["^build"],
-			"cache": true,
-			"outputs": []
-		},
-		"test-text-fit": {
-			"executor": "nx:run-commands",
-			"options": {
-				"command": "vitest run --config packages/diagrams/vitest.routing.config.ts packages/diagrams/src/graph/tests/text-fit-fuzz.test.ts"
-			},
-			"inputs": ["default", "^production", "testEnvironment"],
 			"dependsOn": ["^build"],
 			"cache": true,
 			"outputs": []

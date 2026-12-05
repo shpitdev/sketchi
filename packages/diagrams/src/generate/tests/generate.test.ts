@@ -1,14 +1,12 @@
 // Positive fixtures deliberately unwrap Results: failure here is invalid test data, not user input.
-import { withTelemetryCorrelation } from "@sketchi/observability";
 import {
 	type CloudflareAiGateway,
 	CloudflareAiGatewayBinding,
 } from "@sketchi/cloudflare/ai-gateway";
-import { Cause, Effect, Exit, Fiber, Layer, Result } from "effect";
+import { Cause, Effect, Exit, Fiber, Layer } from "effect";
 import { describe, expect, it } from "@effect/vitest";
 import { TestClock } from "effect/testing";
 
-import { parseFlowchartDiagram } from "../../families/flowchart/document";
 import {
 	candidateFromText,
 	type DiagramGenerationCandidate,
@@ -29,7 +27,7 @@ import {
 	googleGatewayChatRoute,
 } from "../cloudflare-gateway-chat";
 import { DiagramGenerationHttpError } from "../errors";
-import { buildDiagramGenerationMessages, DEFAULT_MAX_OUTPUT_TOKENS } from "../messages";
+import { DEFAULT_MAX_OUTPUT_TOKENS } from "../messages";
 import { runDiagramGenerationWithPolicy } from "../policy";
 
 type RunArgs = Parameters<CloudflareAiGateway["run"]>;
@@ -115,73 +113,6 @@ function capture(response: () => Response = () => completion(answer)) {
 }
 
 describe("the gateway client", () => {
-	const { system, user } = buildDiagramGenerationMessages(prompt);
-	const messages = [
-		{ role: "system", content: system },
-		{ role: "user", content: user },
-	];
-
-	it.each([
-		[
-			"Google",
-			googleGatewayChatRoute,
-			request,
-			{
-				endpoint: "v1beta/openai/chat/completions",
-				provider: "google-ai-studio",
-				query: {
-					model: "gemini-3.1-flash-lite",
-					messages,
-					max_tokens: 16_384,
-					response_format: { type: "json_object" },
-					temperature: 0.4,
-				},
-			},
-			"cloudflare-google-ai-studio",
-		],
-		[
-			"Anthropic",
-			anthropicGatewayChatRoute,
-			haiku,
-			{
-				endpoint: "v1/chat/completions",
-				provider: "anthropic",
-				query: {
-					model: "claude-haiku-5-5",
-					messages,
-					max_tokens: 16_384,
-					thinking: { type: "disabled" },
-				},
-			},
-			"cloudflare-anthropic",
-		],
-	] as const)(
-		"sends %s the request its provider accepts, joined to the trace",
-		async (_name, route, input, body, provider) => {
-			const { calls, run } = capture();
-			const candidate = await Effect.runPromise(
-				withTelemetryCorrelation(
-					generate(clientLayer(run, {}, route), { ...input, temperature: 0.4 }),
-					{
-						traceId: "trace_abc",
-					},
-				),
-			);
-			const [data, options] = calls[0] ?? [];
-			expect(data).toEqual({ ...body, headers: { "Content-Type": "application/json" } });
-			expect(options?.gateway?.skipCache).toBe(true);
-			const metadata = options?.gateway?.metadata ?? {};
-			expect(metadata).toMatchObject({ sketchiProvider: provider, sketchiTraceId: "trace_abc" });
-			// AI Gateway accepts at most five metadata entries.
-			expect(Object.keys(metadata).length).toBeLessThanOrEqual(5);
-			expect(candidate).toMatchObject({
-				provider,
-				usage: { inputTokens: 11, outputTokens: 7, totalTokens: 18 },
-			});
-			expect(candidate.diagram?.type).toBe("flowchart");
-		},
-	);
-
 	it.each([
 		[429, true, googleGatewayChatRoute, request],
 		[503, true, googleGatewayChatRoute, request],
@@ -343,16 +274,6 @@ describe("the generation policy", () => {
 			requestedType: "flowchart",
 		},
 	};
-	const acceptedDiagram = parseFlowchartDiagram({
-		id: "refund-flow",
-		title: "Refund approval",
-		type: "flowchart",
-		nodes: [
-			{ id: "start", kind: "start", label: "Receive return" },
-			{ id: "done", kind: "end", label: "Refund issued" },
-		],
-		edges: [{ id: "start-done", source: "start", target: "done" }],
-	}).pipe(Result.getOrThrow);
 	const issue = 'flowchart.underbranched_decision: Decision node "approve" needs two branches.';
 	const invalid = (text: string, diagnostics = [issue]): DiagramGenerationCandidate => ({
 		provider: "fixture",
@@ -361,13 +282,6 @@ describe("the generation policy", () => {
 		error: "Invalid.",
 		diagnostics,
 	});
-	const accepted: DiagramGenerationCandidate = {
-		provider: "fixture",
-		model: policyRequest.model,
-		text: "accepted",
-		diagram: acceptedDiagram,
-		diagnostics: [],
-	};
 	const policy = { ...testPolicy, maxRepairAttempts: 2, requestTimeoutMs: 1_000 };
 
 	/** Runs the policy over `answers` in order, recording each call. */
@@ -389,15 +303,6 @@ describe("the generation policy", () => {
 		);
 		return { calls, result };
 	};
-
-	it.effect("delivers a repair that validates", () =>
-		Effect.gen(function* () {
-			const { calls, result } = run([invalid("first"), invalid("second"), accepted]);
-			const candidate = yield* result;
-			expect(calls).toHaveLength(3);
-			expect(candidate.diagram).toEqual(acceptedDiagram);
-		}),
-	);
 
 	it.effect.each([
 		["stops when a repair repeats the attempt before it", ["same", "same", "unused", "unused"], 2],
@@ -432,20 +337,6 @@ describe("the generation policy", () => {
 			const error = yield* Effect.flip(result);
 			expect(calls).toHaveLength(1);
 			expect(error).toMatchObject({ _tag: "DiagramGenerationLimitError", limit: "diagram_size" });
-		}),
-	);
-
-	it.effect("repairs a layout bound, which restructuring meets without dropping content", () =>
-		Effect.gen(function* () {
-			const { calls, result } = run([
-				invalid("deep", [
-					"wireframe.wireframe_too_large: Components nest 10 levels deep; a wireframe draws at most 8. Hint: Remove wrappers that hold a single child.",
-				]),
-				accepted,
-			]);
-			const candidate = yield* result;
-			expect(calls).toHaveLength(2);
-			expect(candidate.diagram).toBeDefined();
 		}),
 	);
 

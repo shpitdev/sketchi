@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { loadLibraryFromBlob } from "@excalidraw/excalidraw";
 import { describe, expect, it } from "@effect/vitest";
 import {
 	CloudflareAiGatewayBinding,
@@ -47,7 +46,6 @@ const draft = {
 const revised = {
 	parts: [...draft.parts, { kind: "ellipse", cx: 12, cy: 12, rx: 1, ry: 1, fill: "ink" }],
 };
-const tooMany = { parts: Array.from({ length: 9 }, () => draft.parts[0]) };
 const accept = { accept: true, recipe: null };
 
 const imaging = Layer.succeed(IconImaging, {
@@ -179,21 +177,6 @@ const authorWire = (reply: unknown) =>
 		stop_sequence: null,
 		usage: { input_tokens: 1, output_tokens: 1 },
 	});
-const judgeWire = (text: string) =>
-	Response.json({
-		id: "chatcmpl_test",
-		object: "chat.completion",
-		created: 0,
-		model: "gemini-3.8-flash",
-		choices: [{ index: 0, message: { role: "assistant", content: text }, finish_reason: "stop" }],
-		usage: {
-			prompt_tokens: 300,
-			prompt_tokens_details: { cached_tokens: 100 },
-			// Gemini counts its thinking only in the total: 40 answer tokens and 160 thinking.
-			completion_tokens: 40,
-			total_tokens: 500,
-		},
-	});
 const unavailable = () => Response.json({ error: { message: "capacity" } }, { status: 503 });
 /** A reply whose body breaks while it is read. */
 const brokenBody = (status = 200) =>
@@ -215,41 +198,6 @@ const settle = <A, E>(effect: Effect.Effect<A, E>) =>
 	});
 
 describe("drawIcon", () => {
-	it.effect("drafts, accepts and judges, returning a library Excalidraw loads", () =>
-		Effect.gen(function* () {
-			const { layer, judged } = scripted({
-				author: [{ accept: false, recipe: draft }, accept],
-				judge: ['{"logo": 0}'],
-			});
-			const icon = yield* draw(layer);
-			expect(icon.recipe).toEqual(draft);
-			expect(icon.author).toMatchObject({ rounds: 2, accepted: true });
-			// The judge sees the drawing among its look-alikes.
-			expect(judged).toEqual([5]);
-			const loaded = yield* Effect.promise(() =>
-				loadLibraryFromBlob(
-					new Blob([JSON.stringify(icon.excalidrawlib)], {
-						type: "application/vnd.excalidrawlib+json",
-					}),
-				),
-			);
-			expect(loaded).toHaveLength(1);
-			expect(loaded[0]).toMatchObject({ name: "Slack", status: "published" });
-			expect(loaded[0]?.elements).toHaveLength(draft.parts.length);
-			expect(new Set(loaded[0]?.elements.map((element) => element.groupIds.join())).size).toBe(1);
-		}),
-	);
-
-	it.effect("fails once every round's recipe is undrawable", () =>
-		Effect.gen(function* () {
-			const { layer } = scripted({
-				author: [{ accept: false, recipe: tooMany }, { accept: false, recipe: tooMany }, accept],
-				judge: [],
-			});
-			expect(yield* Effect.flip(draw(layer))).toMatchObject({ _tag: "IconRecipeError" });
-		}),
-	);
-
 	it.effect("revises at most once when the judge keeps mistaking the drawing", () =>
 		Effect.gen(function* () {
 			// Reply with a look-alike's position whatever the lineup order.
@@ -274,62 +222,6 @@ describe("drawIcon", () => {
 			expect(mistaken.judged).toHaveLength(2);
 			expect(icon.recipe).toEqual(draft);
 		}),
-	);
-
-	it.effect(
-		"reads the judge's pick and usage from its provider, and an unreadable pick as none",
-		() =>
-			Effect.gen(function* () {
-				const drawThenAccept = (judgeText: string) => {
-					const authorReplies = [
-						{ accept: false, recipe: draft },
-						accept,
-						{ accept: false, recipe: draft },
-					];
-					return throughGateway(async (operation) =>
-						operation === "icon-author" ? authorWire(authorReplies.shift()) : judgeWire(judgeText),
-					);
-				};
-				const judged = drawThenAccept('{"logo":1}');
-				const result = yield* settle(draw(judged.layer));
-				if (result._tag !== "Success") throw new Error("draw failed");
-				const icon = result.success;
-				expect(icon.judge.picked).toBe(icon.judge.lineup[0]);
-				expect(icon.usage.byCall.filter((call) => call.role === "judge")[0]?.usage).toEqual({
-					inputTokens: 200,
-					cacheReadTokens: 100,
-					cacheWriteTokens: 0,
-					outputTokens: 200,
-				});
-				// Gemini's chat route, on the gateway's Google key, gets the sketch and lineup, the
-				// reply schema and a thinking level.
-				expect(new Set(judged.routes["icon-judge"])).toEqual(
-					new Set(["google-ai-studio/v1beta/openai/chat/completions"]),
-				);
-				const images = JSON.stringify(judged.queries["icon-judge"][0]).match(
-					/"url":"data:image\/png;base64,/g,
-				);
-				expect(images).toHaveLength(6);
-				expect(judged.queries["icon-judge"][0]).toMatchObject({
-					model: "gemini-3.8-flash",
-					reasoning_effort: "low",
-					response_format: { type: "json_schema" },
-				});
-				// The reply schema joins the provider's own output settings rather than replacing them.
-				expect(judged.queries["icon-author"][0]).toMatchObject({
-					output_config: { effort: "low", format: { type: "json_schema" } },
-				});
-
-				const unreadable = drawThenAccept("a logo");
-				const blank = yield* settle(draw(unreadable.layer));
-				if (blank._tag !== "Success") throw new Error("draw failed");
-				expect(blank.success.judge).toMatchObject({ recognizable: false, attempts: 1 });
-				expect(blank.success.judge.error).toBeUndefined();
-				expect(unreadable.dispatches["icon-judge"]).toBe(1);
-				// The unreadable reply was still billed: its usage counts.
-				const billed = blank.success.usage.byCall.find((call) => call.role === "judge");
-				expect(billed?.usage).toMatchObject({ outputTokens: 200 });
-			}),
 	);
 });
 

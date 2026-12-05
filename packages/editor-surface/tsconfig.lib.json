@@ -19,9 +19,6 @@
     },
     {
       "path": "../icons/catalog/tsconfig.lib.json"
-    },
-    {
-      "path": "../../tools/scenarios/tsconfig.lib.json"
     }
   ]
 }

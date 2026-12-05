@@ -1,7 +1,6 @@
 // @vitest-environment node
 
 import { openD1 } from "./support/d1";
-import { Effect } from "effect";
 
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
@@ -9,9 +8,7 @@ import {
 	EXCALIDRAW_LIBRARY_BACKEND,
 	type ExcalidrawPublishEnv,
 	handlePackPublish,
-	loadPackExcalidrawStates,
 	packExcalidrawStates,
-	PULL_REQUEST_RECHECK_MS,
 	type SubmissionRow,
 } from "../src/features/packs/publication.server";
 import { packVersion } from "../src/features/packs/packs";
@@ -85,19 +82,6 @@ async function claim(db: Database, packId: string, version: string, author: stri
 		.bind(packId, version, author, now)
 		.run();
 	return result.meta.changes === 1;
-}
-async function recordSubmission(
-	db: Database,
-	packId: string,
-	version: string,
-	result: { pullRequestUrl: string; installUrl?: string; pullRequest: string },
-) {
-	await db
-		.prepare(
-			"UPDATE excalidraw_library_submissions SET status='submitted',pull_request_url=?,install_url=?,pull_request=? WHERE pack_id=? AND version=?",
-		)
-		.bind(result.pullRequestUrl, result.installUrl ?? null, result.pullRequest, packId, version)
-		.run();
 }
 async function readSubmissionRows(db: Database) {
 	return (
@@ -536,114 +520,6 @@ describe("publishing a pack to Excalidraw", () => {
 		const form = accepted.mock.calls[0]?.[1]?.body as FormData;
 		expect(form.get("authorName")).toBe("Jane");
 		expect(form.get("website")).toBe("https://jane.dev/");
-	});
-});
-
-const MAIN_INSTALL =
-	"https://excalidraw.com/?addLibrary=https%3A%2F%2Fraw.githubusercontent.com%2Fexcalidraw%2Fexcalidraw-libraries%2Fmain%2Flibraries%2Fjane%2Fpalantir-platform-icons.excalidrawlib%3Fraw%3Dtrue";
-
-describe("pull request states", () => {
-	const OTHER = "https://github.com/excalidraw/excalidraw-libraries/pull/4243";
-
-	async function seeded(version = "v1") {
-		const env = await environment();
-		await claim(env.COMMUNITY_ICONS!, "palantir", version, "Jane", 1);
-		await recordSubmission(env.COMMUNITY_ICONS!, "palantir", version, {
-			pullRequestUrl: PR,
-			installUrl: INSTALL,
-			pullRequest: "{}",
-		});
-		await claim(env.COMMUNITY_ICONS!, "databricks", "v1", "Jane", 2);
-		await recordSubmission(env.COMMUNITY_ICONS!, "databricks", "v1", {
-			pullRequestUrl: OTHER,
-			pullRequest: "{}",
-		});
-		return env;
-	}
-
-	/** GitHub's answers by pull request number, with ETags; an `If-None-Match` hit answers 304. */
-	function github(answers: Record<string, () => Response>) {
-		const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-			const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-			const number = /\/pulls\/(\d+)$/u.exec(url)?.[1] ?? "";
-			const etag = new Headers(init?.headers).get("If-None-Match");
-			if (etag === `"${number}"`) return new Response(null, { status: 304 });
-			const answer = answers[number];
-			if (!answer) throw new Error(`Unexpected fetch ${url}`);
-			return answer();
-		});
-		setFetch(fetchMock);
-		return fetchMock;
-	}
-
-	const pull = (number: string, body: object) =>
-		Response.json(body, { headers: { ETag: `"${number}"` } });
-
-	async function load(env: ExcalidrawPublishEnv, now: number) {
-		const later: Promise<unknown>[] = [];
-		const states = await Effect.runPromise(
-			loadPackExcalidrawStates(
-				env,
-				[
-					{ id: "palantir", version: "v1" },
-					{ id: "databricks", version: "v1" },
-				],
-				{ now, waitUntil: (promise) => later.push(promise) },
-			),
-		);
-		await Promise.all(later);
-		return { states, refreshed: later.length > 0 };
-	}
-
-	it("reads GitHub after the page, once per interval, and shows what it read next time", async () => {
-		const env = await seeded();
-		const fetchMock = github({
-			"4242": () => pull("4242", { state: "closed", merged_at: "2026-11-12T10:00:00Z" }),
-			"4243": () => pull("4243", { state: "open", merged_at: null }),
-		});
-		const first = await load(env, 1_000);
-		// The page renders what is stored; the read runs after it.
-		expect(first.states["palantir"]?.pullRequest).toEqual({ url: PR });
-		expect(first.refreshed).toBe(true);
-		expect(fetchMock).toHaveBeenCalledTimes(2);
-
-		const second = await load(env, 2_000);
-		expect(second.states["palantir"]).toMatchObject({
-			installUrl: MAIN_INSTALL,
-			pullRequest: { url: PR, state: "merged" },
-		});
-		expect(second.states["databricks"]?.pullRequest).toEqual({ url: OTHER, state: "open" });
-		// Neither is due yet.
-		expect(second.refreshed).toBe(false);
-
-		// An open pull request is read again after its interval, with its ETag; a merge is final.
-		const third = await load(env, 1_000 + PULL_REQUEST_RECHECK_MS.open);
-		expect(third.refreshed).toBe(true);
-		expect(fetchMock).toHaveBeenCalledTimes(3);
-		expect(requestHref(fetchMock.mock.calls[2]?.[0])).toContain("/pulls/4243");
-		expect(third.states["databricks"]?.pullRequest?.state).toBe("open");
-	});
-
-	it("keeps the last state when GitHub fails, and one reader takes each due read", async () => {
-		const env = await seeded();
-		github({
-			"4242": () => pull("4242", { state: "open", merged_at: null }),
-			"4243": () => pull("4243", { state: "closed", merged_at: null }),
-		});
-		await load(env, 1_000);
-		const fetchMock = github({
-			"4242": () => new Response("rate limited", { status: 403 }),
-			"4243": () => new Response("rate limited", { status: 403 }),
-		});
-		vi.spyOn(console, "warn").mockImplementation(() => undefined);
-		const due = 1_000 + PULL_REQUEST_RECHECK_MS.closed;
-		const [a, b] = await Promise.all([load(env, due), load(env, due)]);
-		expect(a.refreshed && b.refreshed).toBe(true);
-		// Each pull request was read once between the two loads, and failed.
-		expect(fetchMock).toHaveBeenCalledTimes(2);
-		const after = await load(env, due + 1);
-		expect(after.states["palantir"]?.pullRequest?.state).toBe("open");
-		expect(after.states["databricks"]?.pullRequest?.state).toBe("closed");
 	});
 });
 

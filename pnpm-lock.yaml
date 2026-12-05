@@ -723,9 +723,6 @@ importers:
         specifier: ^19.0.0
         version: 19.3.1(react@19.3.1)
     devDependencies:
-      '@sketchi/diagram-scenarios':
-        specifier: workspace:*
-        version: link:../../tools/scenarios
       '@sketchi/diagrams':
         specifier: workspace:*
         version: link:../diagrams

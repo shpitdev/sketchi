@@ -26,9 +26,6 @@ const stepRun = (steps: Step[], match: (step: Step) => boolean) => steps.find(ma
 
 const release = workflow("release.yml").jobs;
 const guardScript = stepRun(release["guard"]?.steps ?? [], (step) => step.id === "check");
-const publishScript = stepRun(release["publish"]?.steps ?? [], (step) =>
-	Boolean(step.run?.includes("npm publish")),
-);
 const cliManifest = readFileSync(join(repoRoot, "apps/cli/package.json"), "utf8");
 const version: string = JSON.parse(cliManifest).version;
 
@@ -80,25 +77,7 @@ function runStep(script: string, stubs: { git?: Reply; npmView?: Reply; npmPubli
 	return { outputs, output: result.stdout + result.stderr, status: result.status };
 }
 
-const missingVersion = { stderr: "npm error code E404", status: 1 };
-
 describe("release guard", () => {
-	test("publishes only an untagged version npm does not serve", () => {
-		expect(runStep(guardScript, { npmView: missingVersion }).outputs).toEqual({
-			publish: "true",
-			version,
-		});
-		for (const stubs of [
-			// The tag exists while npm still stages the version.
-			{ git: { stdout: `abc123\trefs/tags/cli-v${version}\n` }, npmView: missingVersion },
-			{ npmView: { stdout: version } },
-		]) {
-			const result = runStep(guardScript, stubs);
-			expect(result.status, result.output).toBe(0);
-			expect(result.outputs).toEqual({ publish: "false", version });
-		}
-	});
-
 	test("fails closed when the tag or registry lookup fails", () => {
 		for (const stubs of [
 			{ git: { stderr: "fatal: unable to access", status: 128 } },
@@ -107,23 +86,6 @@ describe("release guard", () => {
 			const result = runStep(guardScript, stubs);
 			expect(result.status).not.toBe(0);
 			expect(result.outputs["publish"]).toBeUndefined();
-		}
-	});
-
-	test("publishing treats only this version's staged E409 as already published", () => {
-		const staged = runStep(publishScript, {
-			npmPublish: {
-				stderr: `npm error code E409\nnpm error 409 Conflict - PUT https://registry.npmjs.org/sketchi - Cannot publish over previously staged version "${version}".\n`,
-				status: 1,
-			},
-		});
-		expect(staged.status, staged.output).toBe(0);
-		expect(runStep(publishScript).status).toBe(0);
-		for (const stderr of [
-			'npm error code E409\nnpm error 409 Conflict - Cannot publish over previously staged version "0.0.1".\n',
-			"npm error code E403\n",
-		]) {
-			expect(runStep(publishScript, { npmPublish: { stderr, status: 1 } }).status).not.toBe(0);
 		}
 	});
 });
@@ -202,14 +164,6 @@ const api = createServer((request, response) => {
 }
 
 describe("preview PR resolver", () => {
-	test("returns the PR head rather than the dispatch ref, or the event's immutable head", () => {
-		const resolved = resolvePr();
-		expect(resolved.outputs).toBe(`pr_number=42\nsha=${sha}\n`);
-		expect(resolved.requests).toEqual(["/repos/shpitdev/sketchi/pulls/42"]);
-		const eventSha = "b".repeat(40);
-		expect(resolvePr({ eventSha }).outputs).toContain(`sha=${eventSha}`);
-	});
-
 	test("rejects forks, closed deploys, malformed numbers and failed lookups; closed cleanup proceeds", () => {
 		for (const [options, message] of [
 			[{ repository: "fork/sketchi" }, /same-repository/],

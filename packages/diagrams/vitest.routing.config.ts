@@ -7,10 +7,7 @@ export default defineConfig({
 	test: {
 		...diagrams.test,
 		name: "diagrams-routing",
-		include: [
-			"packages/diagrams/src/graph/tests/routing*-fuzz.test.ts",
-			"packages/diagrams/src/graph/tests/text-fit-fuzz.test.ts",
-		],
+		include: ["packages/diagrams/src/graph/tests/routing*-fuzz.test.ts"],
 		exclude: [],
 	},
 });

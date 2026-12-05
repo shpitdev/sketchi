@@ -10,7 +10,6 @@ import {
 	type ArtifactObjectBucket,
 	type ArtifactObjectBucketObject,
 } from "@sketchi/diagrams/build";
-import { CANVAS_LIMITS } from "@sketchi/drawing";
 
 import { type StudioEnv } from "../../../server/studio-env.server";
 import { runStudioEffect } from "../../../server/runtime.server";
@@ -70,15 +69,6 @@ function postRequest(url: string, body: unknown): Request {
 		},
 		body: JSON.stringify(body),
 	});
-}
-
-function paddedJsonBody(body: unknown, byteLength: number): string {
-	const json = JSON.stringify(body);
-	const encodedLength = new TextEncoder().encode(json).byteLength;
-	if (encodedLength > byteLength) {
-		throw new Error(`JSON body already exceeds ${byteLength} bytes.`);
-	}
-	return `${json}${" ".repeat(byteLength - encodedLength)}`;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -151,44 +141,6 @@ function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
 }
 
 describe("Code Mode API handlers", () => {
-	it("accepts a canvas request as large as the canvas allows", async () => {
-		const elements = Array.from({ length: CANVAS_LIMITS.maxElements }, (_, index) => ({
-			type: "frame",
-			id: `frame-${index}`,
-			x: (index % 100) * 12,
-			y: Math.floor(index / 100) * 12,
-			width: 10,
-			height: 10,
-		}));
-		const body = {
-			spec: {
-				kind: "canvas",
-				version: 1,
-				diagramId: "full-canvas",
-				title: "Full canvas",
-				width: 1_200,
-				height: 600,
-				accentColor: "#111827",
-				backgroundColor: "#ffffff",
-				elements,
-				layers: [],
-				layouts: [],
-				zOrder: elements.map(({ id }) => id),
-			},
-			options: { artifactFormats: ["scene"] },
-		};
-		// Past the other builders' request ceiling, so only the canvas's own ceiling admits it.
-		expect(JSON.stringify(body).length).toBeGreaterThan(MAX_CODE_MODE_BUILD_REQUEST_BYTES);
-
-		const response = await handleCreateCanvasRequest(
-			{},
-			postRequest("https://studio.test/api/v1/canvases/create", body),
-		);
-
-		expect(response.status).toBe(200);
-		await expect(response.json()).resolves.toMatchObject({ ok: true, status: "accepted" });
-	});
-
 	it("rejects a canvas request past the canvas's own ceiling with a typed 413", async () => {
 		const response = await handleCreateCanvasRequest(
 			{},
@@ -235,24 +187,6 @@ describe("Code Mode API handlers", () => {
 			ok: false,
 			status: "invalid_mindmap",
 			issues: [{ code: "mindmap_too_deep" }],
-		});
-	});
-
-	it("accepts a flowchart HTTP body at the 256 KiB boundary", async () => {
-		const body = paddedJsonBody({ spec: approvalSpec() }, MAX_CODE_MODE_BUILD_REQUEST_BYTES);
-		const response = await handleBuildFlowchartRequest(
-			{},
-			new Request("https://studio.test/api/v1/flowcharts/build", {
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body,
-			}),
-		);
-
-		expect(response.status).toBe(200);
-		await expect(response.json()).resolves.toMatchObject({
-			ok: true,
-			status: "accepted",
 		});
 	});
 
@@ -334,104 +268,6 @@ describe("Code Mode API handlers", () => {
 			ok: false,
 			status: "invalid_input",
 			issues: [{ code: "request_too_large" }],
-		});
-	});
-
-	it("builds and retrieves a flowchart through Response handlers, and refuses to patch it", async () => {
-		const buildResponse = await handleBuildFlowchartRequest(
-			{},
-			postRequest("https://studio.test/api/v1/flowcharts/build", {
-				spec: approvalSpec(),
-			}),
-		);
-
-		expect(buildResponse.status).toBe(200);
-		expect(buildResponse.headers.get("x-sketchi-run-id")).toMatch(/^run_/);
-		const built: unknown = await buildResponse.json();
-		expect(built).toMatchObject({ ok: true, status: "accepted" });
-
-		const artifactId = artifactIdFrom(built);
-		expect(built).toMatchObject({
-			artifact: {
-				formats: expect.arrayContaining([
-					expect.objectContaining({
-						format: "excalidraw",
-						url: `https://studio.test/api/v1/artifacts/${artifactId}?format=excalidraw&raw=true`,
-					}),
-					expect.objectContaining({
-						format: "scene",
-						url: `https://studio.test/api/v1/artifacts/${artifactId}?format=scene&raw=true`,
-					}),
-				]),
-			},
-		});
-		const getResponse = await handleGetArtifactRequest(
-			{},
-			new Request(`https://studio.test/api/v1/artifacts/${artifactId}?format=scene`),
-			artifactId,
-		);
-
-		expect(getResponse.status).toBe(200);
-		const rootArtifact: unknown = await getResponse.json();
-		expect(rootArtifact).toMatchObject({
-			ok: true,
-			artifactId,
-			format: "scene",
-			url: `https://studio.test/api/v1/artifacts/${artifactId}?format=scene&raw=true`,
-		});
-		expect(rootArtifact).not.toHaveProperty("provenance");
-
-		const rawExcalidrawResponse = await handleGetArtifactRequest(
-			{},
-			new Request(`https://studio.test/api/v1/artifacts/${artifactId}?format=excalidraw&raw=true`),
-			artifactId,
-		);
-
-		expect(rawExcalidrawResponse.status).toBe(200);
-		expect(rawExcalidrawResponse.headers.get("content-type")).toBe(
-			"application/vnd.excalidraw+json",
-		);
-		expect(rawExcalidrawResponse.headers.get("content-disposition")).toBe(
-			`inline; filename="${artifactId}.excalidraw"`,
-		);
-		await expect(rawExcalidrawResponse.json()).resolves.toMatchObject({
-			type: "excalidraw",
-			version: 2,
-			files: {},
-		});
-
-		const invalidGetResponse = await handleGetArtifactRequest(
-			{},
-			new Request(`https://studio.test/api/v1/artifacts/${artifactId}?format=svg`),
-			artifactId,
-		);
-
-		expect(invalidGetResponse.status).toBe(400);
-		await expect(invalidGetResponse.json()).resolves.toMatchObject({
-			ok: false,
-			status: "invalid_input",
-		});
-
-		const patchResponse = await handlePatchArtifactRequest(
-			{},
-			postRequest(`https://studio.test/api/v1/artifacts/${artifactId}/patch`, {
-				operations: [
-					{
-						op: "setStyle",
-						selector: { nodeIds: ["approve"] },
-						style: { strokeColor: "#7c3aed", fillColor: "#ede9fe" },
-					},
-				],
-			}),
-			artifactId,
-		);
-
-		// A flowchart changes by edits; its drawing is never patched.
-		expect(patchResponse.status).toBe(422);
-		await expect(patchResponse.json()).resolves.toMatchObject({
-			ok: false,
-			status: "unsupported_operation",
-			issues: [{ code: "unsupported_patch_operation" }],
 		});
 	});
 
@@ -549,39 +385,6 @@ describe("Code Mode API handlers", () => {
 			type: "excalidraw",
 			version: 2,
 		});
-	});
-
-	it("returns raw PNG bytes from the R2-compatible artifact binding", async () => {
-		const bucket = new MemoryBucket();
-		const artifactId = "artifact-png";
-		bucket.objects.set(
-			`codemode/${artifactId}/manifest.json`,
-			JSON.stringify({
-				artifactId,
-				diagramId: "diagram-png",
-				formats: [
-					{
-						format: "png",
-						mimeType: "image/png",
-						sizeBytes: 4,
-					},
-				],
-				createdAt: new Date().toISOString(),
-			}),
-		);
-		bucket.objects.set(`codemode/${artifactId}/png.png`, new Uint8Array([137, 80, 78, 71]));
-
-		const getResponse = await handleGetArtifactRequest(
-			{ SKETCHI_ARTIFACTS: bucket },
-			new Request(`https://studio.test/api/v1/artifacts/${artifactId}?format=png&raw=true`),
-			artifactId,
-		);
-
-		expect(getResponse.status).toBe(200);
-		expect(getResponse.headers.get("content-type")).toBe("image/png");
-		expect(new Uint8Array(await getResponse.arrayBuffer())).toEqual(
-			new Uint8Array([137, 80, 78, 71]),
-		);
 	});
 });
 

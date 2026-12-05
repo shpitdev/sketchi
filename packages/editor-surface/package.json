@@ -16,7 +16,6 @@
 		"@sketchi/drawing": "workspace:*"
 	},
 	"devDependencies": {
-		"@sketchi/diagram-scenarios": "workspace:*",
 		"@sketchi/icon-catalog": "workspace:*",
 		"@sketchi/diagrams": "workspace:*"
 	},

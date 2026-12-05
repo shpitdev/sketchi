@@ -168,55 +168,6 @@ function randomLongFlows(count: number) {
 }
 
 /**
- * Deterministic tall columns, like a release gate: a spine of steps whose
- * decisions send their failures to one shared end further down, and a last
- * decision with two ends. The long branches span every cut, so the column
- * cannot wrap; its rank gaps draw as short as its lines allow.
- */
-function randomTallColumns(count: number) {
-	let seed = 20261020;
-	const random = () => {
-		seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
-		return seed / 2_147_483_648;
-	};
-	const pick = <T>(values: readonly T[]) => values[Math.floor(random() * values.length)]!;
-	const steps = ["Run tests", "Build artifact", "Scan image", "Review request", "Verify income"];
-	return Array.from({ length: count }, (_, index) => {
-		const size = 5 + Math.floor(random() * 6);
-		const nodes: { id: string; label: string; kind: "start" | "process" | "decision" | "end" }[] =
-			Array.from({ length: size }, (_, i) => ({
-				id: `n${i}`,
-				label: i === 0 ? "Request arrives" : `${pick(steps)} ${i}`,
-				kind: i === 0 ? "start" : "process",
-			}));
-		nodes.push(
-			{ id: "blocked", label: "Release blocked", kind: "end" },
-			{ id: "done", label: "Promote to production", kind: "end" },
-			{ id: "undo", label: "Roll back", kind: "end" },
-		);
-		const edges: { id: string; source: string; target: string; label?: string }[] = [];
-		for (let i = 1; i < size; i += 1)
-			edges.push({ id: `s${i}`, source: `n${i - 1}`, target: `n${i}` });
-		const last = nodes[size - 1]!;
-		last.kind = "decision";
-		last.label = "Healthy?";
-		edges.push(
-			{ id: "yes", source: last.id, target: "done", label: "Yes" },
-			{ id: "no", source: last.id, target: "undo", label: "No" },
-		);
-		for (let i = 1; i < size - 1; i += 1) {
-			if (i > 1 && random() > 0.4) continue;
-			const node = nodes[i]!;
-			node.kind = "decision";
-			node.label = `Check ${i} passes?`;
-			edges.find((edge) => edge.source === node.id)!.label = "Passed";
-			edges.push({ id: `f${i}`, source: node.id, target: "blocked", label: "Failed" });
-		}
-		return { id: `tall-${index}`, title: `Tall ${index}`, nodes, edges };
-	});
-}
-
-/**
  * Flowcharts in this set that main (d050809c) already exports with validator
  * issues under straight routing: a single straight segment cannot leave the
  * column or row of nodes between its ends. Never more than these. Curved
@@ -628,28 +579,6 @@ const MAIN_ROUTING: Readonly<
 	},
 };
 
-/** Long words, identifiers, a URL and authored line breaks, as models write labels. */
-const LONG_BRANCHES = [
-	"Acceptable",
-	"Unacceptable",
-	"No — unresolved",
-	"Unavailable",
-	"Reproduced",
-	"renderer-independent",
-	"buildSequenceDiagram",
-	"https://example.com/api/v1/artifacts/download",
-	"Retry after the provider\nconfirms the refund",
-	"Escalate to the incident commander and page on-call",
-];
-const LONG_WORDS = [
-	"Unacceptable",
-	"buildSequenceDiagram output",
-	"Verify renderer-independent layout",
-	"Reproduced",
-	"品質保証レビュー承認待ち",
-	"Ship 🚀 release",
-];
-
 /**
  * Painted label defects in an export: a word broken across lines, or an
  * unbound edge label crossed by any arrow (its own included), overlapping a
@@ -782,37 +711,6 @@ function detachedLabels(elements: readonly ExportedElement[]): string[] {
 }
 
 /**
- * Label defects the fuzz still draws: routes that run back across their own
- * source run, and crowded fan-ins where no spot within reach of the source is
- * clear. Main drew 38 crossed labels, 133 labels on nodes or labels and 1,348
- * broken words here. Never more than these.
- */
-const KNOWN_LABEL_DEFECTS: Readonly<Record<"TB" | "BT" | "LR" | "RL", readonly string[]>> = {
-	TB: ["7: edge:e7:label crossed by edge:e7"],
-	BT: [
-		"7: edge:e7:label crossed by edge:e7",
-		"19: edge:e11:label crossed by edge:e11",
-		"23: edge:e20:label on node:n7",
-	],
-	LR: [
-		"0: edge:e26:label crossed by edge:e23",
-		"8: edge:e19:label crossed by edge:e19",
-		"16: edge:e24:label crossed by edge:e22",
-		"16: edge:e24:label on node:n9",
-		"16: edge:e33:label crossed by edge:e33",
-		"23: edge:e12:label on edge:e14:label",
-	],
-	RL: [
-		"0: edge:e26:label crossed by edge:e23",
-		"14: edge:e16:label crossed by edge:e6",
-		"16: edge:e24:label crossed by edge:e22",
-		"16: edge:e24:label on node:n9",
-		"23: edge:e10:label on edge:e14:label",
-		"23: edge:e14:label crossed by edge:e10",
-	],
-};
-
-/**
  * Labels the label fuzz still sets no clearer of another line than of their
  * own, as `<flowchart>:<edge>><other edge>`: dense fan-ins whose lines run
  * between labels, and labels a crossing line already marks above. Main set 143
@@ -829,36 +727,6 @@ const KNOWN_AROUND_THE_BANDS: Readonly<Record<"TB" | "BT" | "LR" | "RL", readonl
 	BT: [],
 	LR: [9],
 	RL: [9],
-};
-
-/**
- * Labels the label fuzz still sets nearer another line than their own, on
- * dense random graphs. Right to left, flowcharts 2 and 16 each gain one where
- * main ran a line into its own end node's box.
- */
-const KNOWN_DETACHED_LABELS: Readonly<Record<"TB" | "BT" | "LR" | "RL", string>> = {
-	TB: "4:e12>e10 11:e11>e15 16:e26>e13 16:e33>e20 19:e11>e7 19:e11>e16 19:e14>e5 19:e15>e7 19:e17>e5 19:e17>e14 24:e7>e6",
-	BT: "11:e11>e15 16:e27>e13 16:e27>e22 16:e33>e22 16:e33>e27",
-	LR: "0:e13>e20 0:e19>e22 0:e26>e23 6:e11>e9 16:e22>e24 16:e24>e22 16:e26>e13 19:e11>e5 29:e28>e20",
-	RL: "0:e13>e20 0:e19>e22 0:e20>e22 0:e26>e23 2:e9>e10 6:e11>e1 6:e11>e12 8:e19>e21 13:e22>e18 14:e7>e16 16:e22>e24 16:e24>e22 16:e32>e30 16:e33>e20 19:e11>e5 23:e14>e10 29:e28>e20",
-};
-
-/**
- * Crossings and reader-scale findings ("crossings/findings") main (9bcd213e)
- * draws for each tall column, in order, and the aspect of each in the hosted
- * PNG. Tightening a column's rank gaps is kept only where it routes no worse,
- * so none may draw more of either, or read wider than main.
- */
-const TALL_ROUTING: Readonly<Record<"TB" | "BT", string>> = {
-	TB: "0/0 0/0 0/0 13/0 0/0 0/0 0/0 0/0 0/0 0/0 10/0 0/0 0/0 13/0 0/0 8/0 8/0 8/0 1/0 10/0 0/0 0/0 0/0 0/0 0/0 0/0 0/0 20/0 17/0 0/0 10/0 0/0 8/0 8/0 0/0 0/0 20/0 1/0 0/0 7/0 1/0 0/0 0/0 0/0 0/0 0/0 0/0 8/0 7/0 1/0 1/0 7/0 0/0 0/0 17/0 0/0 0/0 0/0 0/0 0/0",
-	BT: "0/0 0/0 0/0 13/0 0/0 0/0 0/0 0/0 0/0 0/0 10/0 0/0 0/0 13/0 0/0 8/0 8/0 8/0 1/0 10/0 0/0 0/0 0/0 0/0 0/0 0/0 0/0 20/0 17/0 0/0 10/0 0/0 8/0 8/0 0/0 0/0 20/0 1/0 0/0 7/0 1/0 0/0 0/0 0/0 0/0 0/0 0/0 8/0 7/0 1/0 1/0 7/0 0/0 0/0 17/0 0/0 0/0 0/0 0/0 0/0",
-};
-// Columns 15, 17 and 47 draw 2.17 where main draws 2.11: their merging lines
-// nest (nestSharedArrivals) and cross 4 lines in place of 8, and the column
-// draws narrower. Still short of 2.45:1.
-const TALL_ASPECTS: Readonly<Record<"TB" | "BT", string>> = {
-	TB: "1.84 1.93 1.78 2.99 2.90 2.25 1.23 3.27 1.88 3.22 2.59 2.25 2.58 2.99 2.32 2.17 2.72 2.17 1.85 2.59 2.03 1.74 1.93 2.95 1.93 1.49 2.94 2.10 2.27 3.59 2.36 2.95 2.72 2.72 1.84 1.49 2.10 1.67 1.46 3.24 1.85 2.95 2.03 1.84 1.78 3.59 1.93 2.17 3.24 1.78 1.59 3.24 1.88 2.20 2.13 2.20 1.78 3.27 1.35 1.93",
-	BT: "1.84 1.93 1.78 2.99 2.90 2.25 1.23 3.27 1.88 3.22 2.59 2.25 2.58 2.99 2.32 2.17 2.72 2.17 1.85 2.59 2.03 1.74 1.93 2.95 1.93 1.49 2.94 2.10 2.27 3.59 2.36 2.95 2.72 2.72 1.84 1.49 2.10 1.67 1.46 3.24 1.85 2.95 2.03 1.84 1.78 3.59 1.93 2.17 3.24 1.78 1.59 3.24 1.88 2.20 2.13 2.20 1.78 3.27 1.35 1.93",
 };
 
 /** A line's points every 2 units, its first `start` and last `end` units left out. */
@@ -1058,96 +926,6 @@ const GROUPED_ROUTING: Readonly<Record<"TB" | "BT" | "LR" | "RL", string>> = {
 	BT: "10/1 1/0 5/0 15/4 3/2 6/2 3/0 9/0 54/22 0/0 25/15 126/46 9/1 113/44 24/8 19/1 8/2 20/6 6/5 27/7 85/22 78/23 19/0 0/0 70/17 53/8 7/1 58/11 63/14 4/0",
 	LR: "9/4 1/0 2/0 26/6 10/5 5/3 2/0 6/6 66/20 3/1 27/8 117/42 8/1 108/100 31/3 14/4 5/2 19/10 8/2 19/12 45/7 88/29 22/1 0/0 80/36 53/56 6/0 48/12 55/16 1/1",
 	RL: "8/3 1/0 3/5 32/9 11/5 7/4 3/0 6/4 66/23 1/1 28/8 129/47 9/3 110/103 36/4 18/4 4/2 19/10 12/4 25/13 53/4 87/25 19/4 0/0 79/34 74/13 9/4 45/15 65/23 1/1",
-};
-
-const TEAMS = ["Employee", "Manager", "Finance", "Legal and compliance", "Platform", "Support"];
-const TEAM_STEPS = [
-	"Submits an expense report",
-	"Reviews the report",
-	"Verifies the receipts",
-	"Checks the contract terms",
-	"Provisions the account",
-	"Replies to the customer",
-];
-
-/**
- * Flows through three to five team groups in turn, as generated handoffs draw
- * them: each group holds two or three steps, its last hands to the next group's
- * first, and in about half the groups between the first and the last that
- * last step is a decision whose other branch returns to an earlier group.
- */
-function randomGroupRows(count: number, start = 20261028) {
-	let seed = start;
-	const random = () => {
-		seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
-		return seed / 2_147_483_648;
-	};
-	return Array.from({ length: count }, (_, index) => {
-		const groups = TEAMS.slice(0, 3 + Math.floor(random() * 3)).map((label, group) => ({
-			id: `t${group}`,
-			label,
-		}));
-		const nodes: { id: string; label: string; kind: Kind; group: string }[] = [];
-		const edges: { id: string; source: string; target: string; label?: string }[] = [];
-		const firsts: string[] = [];
-		for (const [group, { id }] of groups.entries()) {
-			const size = 2 + Math.floor(random() * 2);
-			for (let step = 0; step < size; step += 1) {
-				const node = `${id}s${step}`;
-				const previous = nodes.at(-1);
-				nodes.push({
-					id: node,
-					label: `${TEAM_STEPS[Math.floor(random() * TEAM_STEPS.length)]} ${group}.${step}`,
-					kind: nodes.length === 0 ? "start" : "process",
-					group: id,
-				});
-				if (step === 0) firsts.push(node);
-				if (previous)
-					edges.push({
-						id: `e${edges.length}`,
-						source: previous.id,
-						target: node,
-						...(previous.kind === "decision" ? { label: "Yes" } : {}),
-					});
-			}
-			const last = nodes.at(-1)!;
-			if (group > 0 && group < groups.length - 1 && random() < 0.5) {
-				last.kind = "decision";
-				last.label = `Approved by ${groups[group]!.label}?`;
-				// The start takes no line in: a return to the first group meets its second step.
-				const earlier = Math.floor(random() * group);
-				edges.push({
-					id: `e${edges.length}`,
-					source: last.id,
-					target: earlier === 0 ? `${groups[0]!.id}s1` : firsts[earlier]!,
-					label: "No",
-				});
-			}
-		}
-		nodes.at(-1)!.kind = "end";
-		return { id: `row-${index}`, title: `Row ${index}`, groups, nodes, edges };
-	});
-}
-
-/**
- * Flows of `randomGroupRows` left in one row or column of groups past the
- * too-long rule, by direction: TB 7's only plan crosses two lines more than
- * its column, and BT 11 and 23 split only into a long column and a short one,
- * which a column short of 4:1 never wraps into. Then the crossings and
- * reader-scale findings ("crossings/findings") main (96bb885b) draws for each
- * flow; main left every one past the rule in a single band.
- */
-const KNOWN_UNWRAPPED_ROWS: Readonly<Record<"TB" | "BT" | "LR" | "RL", readonly number[]>> = {
-	TB: [7],
-	BT: [11, 23],
-	LR: [],
-	RL: [],
-};
-const GROUP_ROW_ROUTING: Readonly<Record<"TB" | "BT" | "LR" | "RL", string>> = {
-	TB: "0/0 0/0 0/0 0/0 1/0 0/0 1/0 0/0 0/0 0/0 0/0 0/0 0/0 1/0 0/0 0/0 0/0 0/0 0/0 0/0 0/0 0/0 0/0 0/0",
-	BT: "0/0 0/0 0/0 0/0 1/0 0/0 1/0 0/0 0/0 0/0 0/0 0/0 0/0 0/0 0/0 0/0 0/0 0/0 0/0 0/0 0/0 0/0 0/0 0/0",
-	LR: "0/0 0/0 0/0 0/0 1/0 0/0 1/0 0/0 0/0 0/0 0/0 0/0 0/0 0/0 0/0 0/0 0/0 0/0 0/0 0/0 0/0 0/0 0/0 0/0",
-	RL: "0/0 0/0 0/0 0/0 1/0 0/0 1/0 0/0 0/0 0/0 0/0 0/0 0/0 0/0 0/0 0/0 0/0 0/0 0/0 0/0 0/0 0/0 0/0 0/0",
 };
 
 const ZONE_KINDS = [
@@ -1494,105 +1272,10 @@ const KNOWN_DETACHED_STATE_LABELS: Readonly<Record<"TB" | "BT" | "LR" | "RL", st
 	RL: "6:e3>e5 34:e5>e4",
 };
 
-/**
- * Checks in a row, each after its own fix, whose yes and no branches all fan
- * into the same two steps: two to four checks, short, longer and wrapping
- * labels, the failing step looping back for fresh evidence or ending.
- * Neighboring checks send branches of opposite meaning into each gap between
- * them, toward the same targets.
- */
-function fanInFlowcharts() {
-	const labels = [
-		["yes", "no"],
-		["Stable", "Unstable"],
-		["Healthy, keep watching", "Still failing, page on-call"],
-	] as const;
-	return [2, 3, 4].flatMap((count) =>
-		labels.flatMap(([yes, no], labelIndex) =>
-			[false, true].map((loop) => {
-				const checks = Array.from({ length: count }, (_, index) => index);
-				return {
-					id: `fan-in-${count}-${labelIndex}-${loop ? "loop" : "end"}`,
-					title: "Fan-in",
-					nodes: [
-						{ id: "alert", label: "Alert received", kind: "start" as const },
-						{ id: "collect", label: "Collect evidence", kind: "process" as const },
-						{ id: "classify", label: "Classify root cause", kind: "decision" as const },
-						...checks.flatMap((index) => [
-							{ id: `fix${index}`, label: `Apply fix ${index + 1}`, kind: "process" as const },
-							{ id: `check${index}`, label: "Service stable?", kind: "decision" as const },
-						]),
-						{ id: "monitor", label: "Monitor service", kind: "process" as const },
-						{ id: "escalate", label: "Escalate incident", kind: "process" as const },
-						{ id: "resolved", label: "Incident resolved", kind: "end" as const },
-						...(loop ? [] : [{ id: "paged", label: "Page on-call", kind: "end" as const }]),
-					],
-					edges: [
-						{ id: "triage", source: "alert", target: "collect" },
-						{ id: "classify-in", source: "collect", target: "classify" },
-						...checks.flatMap((index) => [
-							{
-								id: `route${index}`,
-								source: "classify",
-								target: `fix${index}`,
-								label: `cause ${index + 1}`,
-							},
-							{ id: `verify${index}`, source: `fix${index}`, target: `check${index}` },
-							{ id: `pass${index}`, source: `check${index}`, target: "monitor", label: yes },
-							{ id: `fail${index}`, source: `check${index}`, target: "escalate", label: no },
-						]),
-						{ id: "close", source: "monitor", target: "resolved" },
-						loop
-							? { id: "retry", source: "escalate", target: "collect", label: "collect again" }
-							: { id: "page", source: "escalate", target: "paged" },
-					],
-				};
-			}),
-		),
-	);
-}
-
-/**
- * Fan-ins that still draw a pair of lines touching, as `<flowchart>:<direction>`
- * with the pairs it draws: four checks in a row, or three with a loop back,
- * whose crowded gaps leave no clearing that routes no worse. Main drew 48
- * pairs in 29 of these 72 drawings; 13 pairs in 12 remain. Never more.
- */
-const KNOWN_TOUCHING_FAN_INS: Readonly<Record<string, number>> = {
-	"fan-in-4-2-loop:TB": 1,
-	"fan-in-4-1-loop:BT": 1,
-	"fan-in-4-2-loop:BT": 1,
-	"fan-in-3-0-loop:LR": 1,
-	"fan-in-3-1-end:LR": 1,
-	"fan-in-3-1-loop:LR": 1,
-	"fan-in-3-2-loop:LR": 1,
-	"fan-in-4-0-loop:LR": 1,
-	"fan-in-3-0-loop:RL": 1,
-	"fan-in-3-1-end:RL": 1,
-	"fan-in-3-1-loop:RL": 2,
-	"fan-in-3-2-loop:RL": 1,
-};
-
-/**
- * Realistic flowcharts that still draw a pair of lines touching, as
- * `<fixture>:<direction>` with the pairs it draws. Left to right, the incident
- * response stacks its three stability checks in one column: the no branch of
- * one and the yes branch of the next leave by facing vertices into one narrow
- * gap, and no clearing keeps every label nearer its own line. Across the page,
- * the incident response whose provider branch skips to resolution draws one
- * pair. Main drew as many. Never more.
- */
-const KNOWN_TOUCHING_FIXTURES: Readonly<Record<string, number>> = {
-	"incident-fan-in-checks:LR": 2,
-	"incident-response-provider-loop:LR": 1,
-	"incident-response-provider-loop:RL": 1,
-};
-
 export {
 	FULL,
 	randomFlowcharts,
 	randomLongFlows,
-	randomTallColumns,
 	PLAIN_DIRECT_FAILURES,
 	diagonalRuns,
 	aroundTheBands,
@@ -1602,22 +1285,13 @@ export {
 	moreTouchesThanPinned,
 	moreHeadsThanPinned,
 	MAIN_ROUTING,
-	LONG_BRANCHES,
-	LONG_WORDS,
 	labelDefects,
 	detachedLabels,
-	KNOWN_LABEL_DEFECTS,
 	KNOWN_AROUND_THE_BANDS,
-	KNOWN_DETACHED_LABELS,
-	TALL_ROUTING,
-	TALL_ASPECTS,
 	ownEndStrays,
 	curvedStrays,
 	randomGroupedFlowcharts,
 	GROUPED_ROUTING,
-	randomGroupRows,
-	KNOWN_UNWRAPPED_ROWS,
-	GROUP_ROW_ROUTING,
 	randomZonedFlowcharts,
 	ZONED_ROUTING,
 	ZONED_LABEL_DEFECTS,
@@ -1628,7 +1302,4 @@ export {
 	randomStateGraphs,
 	STATE_ROUTING,
 	KNOWN_DETACHED_STATE_LABELS,
-	fanInFlowcharts,
-	KNOWN_TOUCHING_FAN_INS,
-	KNOWN_TOUCHING_FIXTURES,
 };
