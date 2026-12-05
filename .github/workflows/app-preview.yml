@@ -196,7 +196,8 @@ jobs:
         run: |
           set -euo pipefail
           pnpm nx run infra:deploy | tee "$RUNNER_TEMP/deploy.log"
-          # The stack's outputs end the log as `  <app>: '<url>',`.
+          # The stack's outputs end the log as `  <app>: '<url>',`, coloured in CI.
+          sed -i 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/deploy.log"
           urls="$(sed -nE "s#^  (web|editor|icons|studio): 'https://(pr-${PR_NUMBER}-[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev)'.*#\1 https://\2#p" "$RUNNER_TEMP/deploy.log")"
           if [ "$(printf '%s\n' "$urls" | grep -c .)" != 4 ]; then
             echo "::error::Expected a Preview URL for each of the four apps."
