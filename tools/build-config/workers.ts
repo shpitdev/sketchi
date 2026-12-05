@@ -41,7 +41,6 @@ export interface WorkerProject {
 	readonly wranglerInputConfigPath: string;
 	readonly serverOutputPath: string;
 	readonly generatedWranglerConfigPath: string;
-	readonly productionDomainWranglerConfigPath: string;
 }
 
 export function isWorkerProjectId(value: string): value is WorkerProjectId {
@@ -62,7 +61,6 @@ export function workerProjectConfig(project: string | undefined): WorkerProject 
 		...config,
 		serverOutputPath,
 		generatedWranglerConfigPath: `${serverOutputPath}/wrangler.json`,
-		productionDomainWranglerConfigPath: `${serverOutputPath}/wrangler.domains.json`,
 	};
 }
 

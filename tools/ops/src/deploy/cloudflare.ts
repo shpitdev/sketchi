@@ -4,7 +4,6 @@ import { FetchHttpClient, HttpClientRequest } from "effect/http";
 import { optionalEnv, writeOutputs } from "../outputs";
 import { attempt, opsError } from "../process";
 import { previewName, previewProjectConfig } from "./preview";
-import { productionProjectConfig, selectProductionDomainDetachments } from "./production";
 import { decodeBody, send } from "./http";
 
 const API = "https://api.cloudflare.com/client/v4";
@@ -21,14 +20,6 @@ export const cloudflareCredentials = Effect.gen(function* () {
 	return Option.all({ accountId, apiToken: Option.map(apiToken, Redacted.make) });
 });
 
-export const requireCloudflareCredentials = Effect.gen(function* () {
-	const credentials = yield* cloudflareCredentials;
-	if (Option.isNone(credentials)) {
-		return yield* opsError("CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN are required.");
-	}
-	return credentials.value;
-});
-
 function accountApi(credentials: CloudflareCredentials, path: string) {
 	return `${API}/accounts/${encodeURIComponent(credentials.accountId)}${path}`;
 }
@@ -38,17 +29,6 @@ function authorized(
 	request: HttpClientRequest.HttpClientRequest,
 ) {
 	return request.pipe(HttpClientRequest.bearerToken(credentials.apiToken));
-}
-
-const CloudflareErrors = Schema.Struct({
-	errors: Schema.Array(Schema.Struct({ message: Schema.optional(Schema.String) })),
-});
-
-function cloudflareErrors(json: unknown) {
-	return Schema.decodeUnknownOption(CloudflareErrors)(json).pipe(
-		Option.map(({ errors }) => errors.map((error) => error.message ?? "unknown").join("; ")),
-		Option.getOrElse(() => "Cloudflare returned an unknown error."),
-	);
 }
 
 const WorkerSubdomain = Schema.Struct({
@@ -164,53 +144,6 @@ const previewRetired = Effect.fn("ops.preview.retired")(function* (
 	);
 });
 
-const DomainList = Schema.Struct({
-	success: Schema.Literal(true),
-	result: Schema.Array(Schema.Unknown),
-});
-const Success = Schema.Struct({ success: Schema.Literal(true) });
-
-/**
- * Lists the project's approved custom domains that point at its Worker and, with `apply`,
- * detaches each by its listed id.
- */
-export const detachProductionDomains = Effect.fn("ops.production.detachDomains")(function* (input: {
-	readonly project: string;
-	readonly apply: boolean;
-}) {
-	const project = yield* attempt(() => productionProjectConfig(input.project));
-	const credentials = yield* requireCloudflareCredentials;
-	if (project.domainPatterns.length === 0) return [];
-	const endpoint = accountApi(credentials, "/workers/domains");
-	const listed = yield* send(authorized(credentials, HttpClientRequest.get(endpoint)));
-	const domains = yield* Schema.decodeUnknownEffect(DomainList)(listed.json).pipe(
-		Effect.mapError(() =>
-			opsError(`Unable to list Worker domains: ${cloudflareErrors(listed.json)}`),
-		),
-	);
-	const detachments = yield* attempt(() =>
-		selectProductionDomainDetachments(
-			{ projectId: project.projectId, workerName: project.workerName },
-			domains.result,
-		),
-	);
-	if (!input.apply) return detachments;
-	for (const domain of detachments) {
-		const response = yield* send(
-			authorized(
-				credentials,
-				HttpClientRequest.delete(`${endpoint}/${encodeURIComponent(domain.id)}`),
-			),
-		);
-		if (!response.ok || Option.isNone(Schema.decodeUnknownOption(Success)(response.json))) {
-			return yield* opsError(
-				`Unable to detach ${domain.hostname}: ${cloudflareErrors(response.json)}`,
-			);
-		}
-	}
-	return detachments;
-});
-
 const Subdomain = Schema.Struct({
 	success: Schema.Literal(true),
 	result: Schema.Struct({ subdomain: Schema.NonEmptyString }),
@@ -229,22 +162,4 @@ export const workersSubdomain = Effect.fn("ops.cloudflare.workersSubdomain")(fun
 		"Cloudflare workers.dev subdomain lookup failed",
 	);
 	return body.result.subdomain;
-});
-
-const Zones = Schema.Struct({
-	success: Schema.Literal(true),
-	result: Schema.Tuple([Schema.Struct({ status: Schema.Literal("active") })]),
-});
-
-/** Domain attachment needs sketchi.app as exactly one active zone in the account. */
-export const requireActiveZone = Effect.fn("ops.cloudflare.requireActiveZone")(function* (
-	credentials: CloudflareCredentials,
-) {
-	const url = `${API}/zones?name=sketchi.app&account.id=${encodeURIComponent(credentials.accountId)}`;
-	const response = yield* send(authorized(credentials, HttpClientRequest.get(url)));
-	yield* decodeBody(
-		Zones,
-		response,
-		"sketchi.app must exist as one active Cloudflare zone before domain attachment",
-	);
 });

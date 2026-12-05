@@ -1,6 +1,6 @@
 // Span storage: one Pipeline stream per environment feeding an Iceberg table in that
-// environment's telemetry bucket. `resources` prints the map; `provision` creates whatever is
-// missing and applies catalog maintenance.
+// environment's telemetry bucket. `resources` prints the map; `provision` creates whatever the
+// preview environment is missing and applies catalog maintenance. Production's belongs to infra/.
 import { Config, Console, Effect, Option, Redacted } from "effect";
 
 import { requiredEnv } from "../outputs";
@@ -218,7 +218,15 @@ export const printResources = Effect.fn("ops.telemetry.resources")(function* (en
 });
 
 export const provision = Effect.fn("ops.telemetry.provision")(function* (environment: string) {
-	const environments = yield* telemetryEnvironments(environment);
+	// Production span storage is part of the Alchemy stack (infra/), which deploys it with the apps.
+	if (environment === "production") {
+		return yield* opsError(
+			"Production span storage belongs to the Alchemy stack in infra/; it deploys with production.",
+		);
+	}
+	const environments = (yield* telemetryEnvironments(environment)).filter(
+		(env) => env !== "production",
+	);
 	const catalogToken = yield* Config.option(Config.Redacted(CATALOG_TOKEN_ENV)).pipe(Effect.orDie);
 	if (Option.isNone(catalogToken)) {
 		return yield* opsError(

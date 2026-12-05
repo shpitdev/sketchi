@@ -1,6 +1,6 @@
 // Preview commands at their real boundaries: the effect/cli command line, GITHUB_OUTPUT, and
 // fixture Cloudflare and GitHub APIs standing in for the network.
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { it } from "@effect/vitest";
@@ -469,18 +469,6 @@ describe("deploy URLs", () => {
 				expect(Exit.isFailure(result.exit)).toBe(true);
 				expect(result.outputs).toEqual({});
 			}
-		}),
-	);
-
-	it.effect("a production log without the requested Worker's URL writes no output", () =>
-		Effect.gen(function* () {
-			const file = join(scratch("ops-production-url-"), "deploy.log");
-			writeFileSync(file, "https://other-worker.account.workers.dev\n");
-			const run = command();
-			const exit = yield* run.run(["production", "url", file, "--worker-name", "sketchi-web"]);
-			expect(failure(exit)).toMatch(/Failed to parse the workers.dev URL/);
-			expect(run.outputs()).toEqual({});
-			expect(readFileSync(file, "utf8")).toContain("other-worker");
 		}),
 	);
 });
