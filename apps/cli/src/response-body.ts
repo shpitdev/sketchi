@@ -1,6 +1,8 @@
 import { Effect, Option, Stream } from "effect";
 import { HttpClientResponse } from "effect/http";
 
+import { concatBytes } from "./bytes";
+
 export const MAX_API_RESPONSE_BYTES = 16 * 1024 * 1024;
 export const API_REQUEST_TIMEOUT = "90 seconds";
 // The generate API gives one request 120 s across its model calls, then builds
@@ -40,13 +42,7 @@ export const readBoundedBody = Effect.fn("sketchi.cli.response.readBoundedBody")
 			},
 		),
 	);
-	const bytes = new Uint8Array(collected.size);
-	let offset = 0;
-	for (const chunk of collected.chunks) {
-		bytes.set(chunk, offset);
-		offset += chunk.byteLength;
-	}
-	return bytes;
+	return concatBytes(collected.chunks);
 });
 
 export const readBoundedText = Effect.fn("sketchi.cli.response.readBoundedText")(function* <E>(

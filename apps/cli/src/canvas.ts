@@ -5,7 +5,7 @@ import { Effect, Schema, SchemaIssue, Result } from "effect";
 import { FetchHttpClient } from "effect/http";
 
 import { type BuiltDiagram, type StoredDiagram } from "./contracts";
-import { validateStorageId } from "./document";
+import { parseJsonText, validateStorageId } from "./document";
 import { CliCanvasError, CliInputError, CliValidationError } from "./errors";
 import { type InputSource } from "./terminal/effect-cli";
 import { InputReader } from "./terminal/input";
@@ -52,16 +52,13 @@ const decodeCanvasSpec = Schema.decodeUnknownEffect(CreateCanvasRequest.fields.s
 });
 
 export const parseCanvasSpec = Effect.fn("sketchi.cli.canvas.parseSpec")(function* (text: string) {
-	const input: unknown = yield* Effect.try({
-		// @effect-diagnostics-next-line globalJsonInEffect:off -- The CLI input/storage codec maps native JSON parse failure to its existing typed error.
-		try: () => JSON.parse(text),
-		catch: () =>
-			CliInputError.make({
-				code: "invalid_json",
-				message: "The CanvasSpec input is not valid JSON.",
-				hint: "Pass one complete CanvasSpec JSON object.",
-			}),
-	});
+	const input = yield* parseJsonText(text, () =>
+		CliInputError.make({
+			code: "invalid_json",
+			message: "The CanvasSpec input is not valid JSON.",
+			hint: "Pass one complete CanvasSpec JSON object.",
+		}),
+	);
 	return yield* decodeCanvasSpec(input).pipe(
 		Effect.mapError((error) =>
 			CliValidationError.make({

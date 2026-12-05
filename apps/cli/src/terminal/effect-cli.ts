@@ -16,24 +16,6 @@ declare const __SKETCHI_VERSION__: string | undefined;
 
 const cliVersion = typeof __SKETCHI_VERSION__ === "string" ? __SKETCHI_VERSION__ : "0.0.0";
 
-const PUBLIC_COMMANDS = new Set([
-	"generate",
-	"revise",
-	"canvas",
-	"icon",
-	"docs",
-	"create",
-	"show",
-	"edit",
-	"patch",
-	"list",
-	"copy",
-	"restore",
-	"share",
-	"pull",
-	"export",
-]);
-
 export type InputSource =
 	| { readonly _tag: "File"; readonly path: string }
 	| { readonly _tag: "InlineJson"; readonly value: string };
@@ -124,7 +106,10 @@ export function runEffectCommand<const Name extends string, Input, ContextInput,
 			argument === "--help" || argument === "-h" || argument === "--version" || argument === "-v",
 	);
 	const jsonOutput = requestedOutputFormat(args) === "json";
-	const commandName = args.find((argument) => PUBLIC_COMMANDS.has(argument));
+	const publicCommands = new Set(
+		command.subcommands.flatMap((group) => group.commands.map((subcommand) => subcommand.name)),
+	);
+	const commandName = args.find((argument) => publicCommands.has(argument));
 	const usesOnlyRootOutputFlags = args.every(
 		(argument, index) =>
 			argument === "--output" ||

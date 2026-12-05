@@ -1,18 +1,13 @@
 // The scenario CLI as Frontierclimb calls it: `--list` for cases, `--scenario <id> --input <file>`
 // for a JSON grade on stdout, exit 0 or 1 for a grade and anything else for a crash.
-import { NodeFileSystem } from "@effect/platform-node";
+import { NodeServices } from "@effect/platform-node";
 import { assert, describe, it } from "@effect/vitest";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Cause, Effect, Exit, Fiber, Schema } from "effect";
 import { vi } from "vitest";
 
-import { runScenarioCli, ScenarioCliUsageError, scenarioCliExitCode } from "../cli";
-import {
-	requireSuccessfulToolProcess,
-	runToolProcess,
-	ToolProcessSpawnerLive,
-} from "../internal/tool-process";
+import { runGenerator, runScenarioCli, ScenarioCliUsageError, scenarioCliExitCode } from "../cli";
 import { diagramScenarios } from "../lib/diagram-scenarios";
 import { scenarioFlowchartDocument } from "../lib/flowchart-document";
 import { getFlowchartScenario } from "../lib/scenarios";
@@ -43,9 +38,7 @@ function cli(argv: readonly string[]) {
 		const previousExitCode = process.exitCode;
 		process.exitCode = undefined;
 		const log = vi.spyOn(console, "log").mockImplementation(() => {});
-		const exit = yield* Effect.exit(
-			runScenarioCli(argv).pipe(Effect.provide([ToolProcessSpawnerLive, NodeFileSystem.layer])),
-		);
+		const exit = yield* Effect.exit(runScenarioCli(argv).pipe(Effect.provide(NodeServices.layer)));
 		const stdout = log.mock.calls.map((call) => String(call[0])).join("\n");
 		const exitCode = Exit.isFailure(exit)
 			? scenarioCliExitCode(Cause.squash(exit.cause) as { _tag?: string })
@@ -335,7 +328,7 @@ describe("generator command", () => {
 		});
 
 	it.live.runIf(process.platform !== "win32")(
-		"kills the generator and its descendants at the timeout, as a typed exit error",
+		"kills the generator and its descendants at the timeout, with the grader's message",
 		() =>
 			Effect.scoped(
 				Effect.gen(function* () {
@@ -348,18 +341,12 @@ describe("generator command", () => {
 						`require('node:fs').writeFileSync(${JSON.stringify(pidFile)}, String(child.pid));`,
 						child,
 					].join("");
-					const spec = {
-						args: [],
-						command: `${JSON.stringify(process.execPath)} -e ${JSON.stringify(parent)}`,
-						env: process.env,
-						shell: true,
-					} as const;
-					const running = yield* runToolProcess(spec, {
-						closeGraceMs: 25,
-						forceSettleGraceMs: 250,
-						hardKillGraceMs: 150,
-						timeoutMs: 500,
-					}).pipe(Effect.provide(ToolProcessSpawnerLive), Effect.forkChild);
+					const command = `${JSON.stringify(process.execPath)} -e ${JSON.stringify(parent)}`;
+					const running = yield* runGenerator(command, "", {}, "500 millis").pipe(
+						Effect.provide(NodeServices.layer),
+						Effect.exit,
+						Effect.forkChild,
+					);
 					const descendant = yield* poll(
 						() =>
 							readFile(pidFile, "utf8").then(
@@ -368,19 +355,16 @@ describe("generator command", () => {
 							),
 						"the descendant pid",
 					);
-					const result = yield* Fiber.join(running);
-					assert.isTrue(result.timedOut);
+					const exit = yield* Fiber.join(running);
 					yield* poll(
 						async () => (processExists(descendant) ? undefined : true),
 						"the descendant to exit",
 					);
-
-					const exit = yield* Effect.exit(requireSuccessfulToolProcess(spec, result));
 					assert.isTrue(Exit.isFailure(exit));
 					if (Exit.isFailure(exit)) {
 						const error = Cause.squash(exit.cause) as { _tag?: string; message?: string };
-						assert.strictEqual(error._tag, "ToolProcessExitError");
-						assert.include(error.message ?? "", "timed out");
+						assert.strictEqual(error.message, "Generator command timed out.\n");
+						assert.strictEqual(scenarioCliExitCode(error), 1);
 					}
 				}),
 			),

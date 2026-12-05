@@ -1,5 +1,7 @@
 // @effect-diagnostics globalConsoleInEffect:off globalJsonInEffect:off -- The scenario CLI writes its exact formatted JSON output and errors to native stdout/stderr for its external grader.
-import { Option, Effect, FileSystem, Result, Schema } from "effect";
+import { Duration, Effect, Fiber, FileSystem, Option, Result, Schema, Stream } from "effect";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import type { PlatformError } from "effect/PlatformError";
 import {
 	type ScenarioEvaluation,
 	evaluateScenarioDiagram,
@@ -7,7 +9,7 @@ import {
 } from "./lib/evaluate";
 import path from "node:path";
 
-import { NodeFileSystem, NodeRuntime } from "@effect/platform-node";
+import { NodeRuntime, NodeServices } from "@effect/platform-node";
 import {
 	candidateFromText,
 	enforceCandidateRequestRequirements,
@@ -23,16 +25,6 @@ import {
 	diagramScenarios,
 	getDiagramScenario,
 } from "./lib/diagram-scenarios";
-import {
-	requireSuccessfulToolProcess,
-	runToolProcess,
-	ToolProcessControlError,
-	ToolProcessExitError,
-	ToolProcessPolicyError,
-	ToolProcessSpawner,
-	ToolProcessSpawnerLive,
-	ToolProcessSpawnError,
-} from "./internal/tool-process";
 
 class ScenarioToolError extends Schema.TaggedError<
 	ScenarioToolError,
@@ -50,12 +42,13 @@ export class ScenarioCliUsageError extends Schema.TaggedError<
 	message: Schema.String,
 }) {}
 
-const processPolicy = {
-	closeGraceMs: 1_000,
-	forceSettleGraceMs: 1_000,
-	hardKillGraceMs: 2_000,
-	timeoutMs: 120_000,
-} as const;
+/**
+ * At the timeout the generator's process group gets SIGTERM, and SIGKILL if it is still running
+ * after this grace period.
+ */
+const generatorKill = { killSignal: "SIGTERM", forceKillAfter: "2 seconds" } as const;
+/** How long output may keep arriving after the generator exits or is killed. */
+const outputGrace = "1 second";
 
 function scenarioToolError(message: string, cause?: unknown): ScenarioToolError {
 	return ScenarioToolError.make({ cause, message });
@@ -101,31 +94,80 @@ function resolveScenarioGeneratorCommand(
 	});
 }
 
+function generatorFailure(command: string, error: PlatformError): ScenarioToolError {
+	const cause = error.reason.cause;
+	const detail = cause instanceof Error && cause.message.trim().length > 0 ? cause.message : "";
+	return scenarioToolError(
+		error.reason.method === "fromWritable(stdin)"
+			? `Unable to write stdin to ${command}: ${detail}`
+			: detail || `Unable to start ${command}.`,
+		error,
+	);
+}
+
+/**
+ * Runs a generator shell command with the prompt on stdin and returns its stdout. Fails with
+ * `Generator command <timed out | was terminated by SIGNAL | exited with N>.` and its stderr;
+ * the external grader reads that text.
+ */
+export const runGenerator = Effect.fn("diagramScenarios.runGenerator")(function* (
+	command: string,
+	stdin: string,
+	env: Readonly<Record<string, string>>,
+	timeout: Duration.Input = "120 seconds",
+) {
+	return yield* Effect.scoped(
+		Effect.gen(function* () {
+			const handle = yield* ChildProcess.make(command, {
+				...generatorKill,
+				env,
+				shell: true,
+				stdin: Stream.make(new TextEncoder().encode(stdin)),
+			});
+			const stdout: Uint8Array[] = [];
+			const stderr: Uint8Array[] = [];
+			const collect = (stream: typeof handle.stdout, into: Uint8Array[]) =>
+				Stream.runForEach(stream, (chunk) => Effect.sync(() => into.push(chunk)));
+			const output = yield* Effect.all(
+				[collect(handle.stdout, stdout), collect(handle.stderr, stderr)],
+				{ concurrency: "unbounded", discard: true },
+			).pipe(Effect.ignore, Effect.forkScoped);
+			const status = yield* handle.exitStatus.pipe(Effect.timeoutOption(timeout));
+			if (Option.isNone(status)) yield* handle.kill(generatorKill).pipe(Effect.ignore);
+			yield* Fiber.join(output).pipe(Effect.timeoutOption(outputGrace));
+			const text = (chunks: Uint8Array[]) => Buffer.concat(chunks).toString("utf8");
+
+			const exitDescription = Option.match(status, {
+				onNone: () => "timed out",
+				onSome: (exit) =>
+					exit._tag === "Signaled"
+						? `was terminated by ${exit.signal}`
+						: exit.code === 0
+							? undefined
+							: `exited with ${exit.code}`,
+			});
+			if (exitDescription === undefined) return text(stdout);
+			return yield* scenarioToolError(`Generator command ${exitDescription}.\n${text(stderr)}`);
+		}),
+	).pipe(
+		Effect.catchTag("PlatformError", (error) => Effect.fail(generatorFailure(command, error))),
+	);
+});
+
 function runCommand(
 	command: string,
 	scenario: DiagramScenario,
 	stdin: string,
 	run: { readonly repeat: number; readonly runIndex: number },
 ) {
-	const spec = {
-		args: [],
-		command,
-		env: {
-			...process.env,
-			SKETCHI_SCENARIO_DIFFICULTY: scenario.difficulty,
-			SKETCHI_SCENARIO_ID: scenario.id,
-			SKETCHI_SCENARIO_REPEAT: String(run.repeat),
-			SKETCHI_SCENARIO_RUN_INDEX: String(run.runIndex),
-			SKETCHI_SCENARIO_RUN_NUMBER: String(run.runIndex + 1),
-			SKETCHI_SCENARIO_TITLE: scenario.title,
-		},
-		shell: true,
-		stdin,
-	} as const;
-
-	return runToolProcess(spec, processPolicy).pipe(
-		Effect.flatMap((result) => requireSuccessfulToolProcess(spec, result)),
-	);
+	return runGenerator(command, stdin, {
+		SKETCHI_SCENARIO_DIFFICULTY: scenario.difficulty,
+		SKETCHI_SCENARIO_ID: scenario.id,
+		SKETCHI_SCENARIO_REPEAT: String(run.repeat),
+		SKETCHI_SCENARIO_RUN_INDEX: String(run.runIndex),
+		SKETCHI_SCENARIO_RUN_NUMBER: String(run.runIndex + 1),
+		SKETCHI_SCENARIO_TITLE: scenario.title,
+	});
 }
 
 function fileError(action: string, filePath: string) {
@@ -266,12 +308,8 @@ function evaluateScenario(
 	},
 ): Effect.Effect<
 	ScenarioRunEvaluation,
-	| ScenarioToolError
-	| ToolProcessControlError
-	| ToolProcessExitError
-	| ToolProcessPolicyError
-	| ToolProcessSpawnError,
-	FileSystem.FileSystem | ToolProcessSpawner
+	ScenarioToolError,
+	FileSystem.FileSystem | ChildProcessSpawner.ChildProcessSpawner
 > {
 	if (input.useFixture) {
 		const candidateOutput = JSON.stringify(scenario.expectedDiagram, null, 2);
@@ -441,5 +479,5 @@ const main = runScenarioCli(process.argv.slice(2)).pipe(
 );
 
 if (import.meta.main) {
-	NodeRuntime.runMain(main.pipe(Effect.provide([ToolProcessSpawnerLive, NodeFileSystem.layer])));
+	NodeRuntime.runMain(main.pipe(Effect.provide(NodeServices.layer)));
 }

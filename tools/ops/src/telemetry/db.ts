@@ -9,6 +9,7 @@
 // token never reaches a file.
 import { Effect, FileSystem, Option, Path } from "effect";
 
+import { telemetryNames } from "../../../../infra/src/telemetry-names";
 import { optionalEnv, requiredEnv } from "../outputs";
 import { opsError } from "../process";
 
@@ -33,7 +34,7 @@ export function duckdbCommand(args: readonly string[], accountId: string) {
 		"-init",
 		INIT_SQL,
 		"-cmd",
-		attach(accountId, `sketchi-telemetry-${environment}`, "telemetry"),
+		attach(accountId, telemetryNames(environment).bucket, "telemetry"),
 		"-cmd",
 		attach(accountId, "sketchi-codemode-usage-analytics-production-v4", "codemode_history"),
 		"-cmd",

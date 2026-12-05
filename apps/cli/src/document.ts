@@ -118,16 +118,13 @@ export const decodeCanonicalDiagramDocument = Effect.fn("sketchi.cli.document.de
 export const parseJsonDocument = Effect.fn("sketchi.cli.document.parseJson")(function* (
 	text: string,
 ) {
-	const input: unknown = yield* Effect.try({
-		// @effect-diagnostics-next-line globalJsonInEffect:off -- The CLI input/storage codec maps native JSON parse failure to its existing typed error.
-		try: () => JSON.parse(text),
-		catch: () =>
-			CliInputError.make({
-				code: "invalid_json",
-				message: "The input is not valid JSON.",
-				hint: "Pass one complete canonical document object.",
-			}),
-	});
+	const input = yield* parseJsonText(text, () =>
+		CliInputError.make({
+			code: "invalid_json",
+			message: "The input is not valid JSON.",
+			hint: "Pass one complete canonical document object.",
+		}),
+	);
 
 	return yield* decodeCanonicalDiagramDocument(input);
 });
@@ -149,6 +146,13 @@ export const decodeStoredDiagramDocument = Effect.fn("sketchi.cli.document.decod
 		return canvasDocument(spec);
 	},
 );
+
+const decodeJsonText = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
+
+/** Parses JSON text; malformed text fails with `onError()`. */
+export function parseJsonText<E>(text: string, onError: () => E): Effect.Effect<unknown, E> {
+	return decodeJsonText(text).pipe(Effect.mapError(onError));
+}
 
 export function encodeJson(value: unknown): string {
 	return `${JSON.stringify(value, null, 2)}\n`;

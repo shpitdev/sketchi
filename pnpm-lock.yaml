@@ -615,15 +615,15 @@ importers:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
     devDependencies:
+      '@sketchi/drawing':
+        specifier: workspace:*
+        version: link:../../packages/drawing
       '@sketchi/social-card':
         specifier: workspace:*
         version: link:../../packages/social-card
       '@tailwindcss/vite':
         specifier: 4.3.5
         version: 4.3.5(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.0))
-      linkedom:
-        specifier: 0.18.15
-        version: 0.18.15
       tailwindcss:
         specifier: 4.3.5
         version: 4.3.5
@@ -691,6 +691,9 @@ importers:
       fractional-indexing:
         specifier: 4.0.0
         version: 4.0.0
+      linkedom:
+        specifier: 0.18.15
+        version: 0.18.15
       svg-pathdata:
         specifier: 9.0.0
         version: 9.0.0
@@ -876,9 +879,6 @@ importers:
       effect:
         specifier: 'catalog:'
         version: 4.2.0
-      linkedom:
-        specifier: 0.18.15
-        version: 0.18.15
 
   tools/scenarios:
     dependencies:

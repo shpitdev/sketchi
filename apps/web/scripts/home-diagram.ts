@@ -18,7 +18,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 
-import * as Linkedom from "linkedom";
+import { installHeadlessDom } from "@sketchi/drawing/headless-dom";
 
 import { HOME_DIAGRAM } from "../src/components/home-diagram/home-diagram-data";
 
@@ -26,7 +26,7 @@ const media = resolve(import.meta.dirname, "../public/media");
 const require = createRequire(import.meta.url);
 const excalidrawFonts = join(dirname(require.resolve("@excalidraw/excalidraw")), "fonts");
 
-installHeadlessDom();
+installExportDom();
 const { exportToSvg, restore } = await import("@excalidraw/excalidraw");
 
 const file = JSON.parse(readFileSync(resolve(media, "home-diagram.excalidraw"), "utf8"));
@@ -71,78 +71,28 @@ if (JSON.stringify(exported) !== JSON.stringify(expected)) {
 writeFileSync(resolve(media, "home-diagram.svg"), `${svg.outerHTML}\n`);
 
 /**
- * The browser globals Excalidraw's export reads, from linkedom. Font files come
- * from the installed package instead of a CDN.
+ * Excalidraw's headless DOM, with font files from the installed package instead of a CDN.
  */
-function installHeadlessDom(): void {
-	const { document, window } = Linkedom.parseHTML("<!doctype html><html><body></body></html>");
-	const define = (target: object, property: string, value: unknown) =>
-		Object.defineProperty(target, property, { configurable: true, value });
-
-	define(globalThis, "window", window);
-	define(globalThis, "document", document);
-	define(globalThis, "navigator", window.navigator);
-	define(window, "location", new URL("https://sketchi.app/"));
-	define(window, "EXCALIDRAW_ASSET_PATH", "https://sketchi.app/");
-	define(globalThis, "devicePixelRatio", 1);
-	for (const [property, value] of Object.entries(Linkedom)) {
-		if (!(property in globalThis)) define(globalThis, property, value);
-	}
-	define(
-		globalThis,
-		"ResizeObserver",
-		class {
-			disconnect() {}
-			observe() {}
-			unobserve() {}
-		},
-	);
-	define(
-		globalThis,
-		"FontFace",
-		class {
-			constructor(
-				readonly family: string,
-				readonly source: unknown,
-				readonly descriptors: FontFaceDescriptors = {},
-			) {}
-			get unicodeRange() {
-				return this.descriptors.unicodeRange ?? "U+0-10FFFF";
-			}
-		},
-	);
-	// The export never draws on a canvas; Excalidraw only probes one at import.
-	const context = new Proxy(
-		{
-			filter: "none",
-			getLineDash: () => [],
-			measureText: () => {
-				throw new Error("The export must keep the scene's stored text sizes.");
-			},
-		},
-		{ get: (target, property) => Reflect.get(target, property) ?? (() => undefined) },
-	);
-	define(Linkedom.HTMLCanvasElement.prototype, "getContext", () => context);
-	define(window, "matchMedia", (media: string) => ({
-		matches: false,
-		media,
-		addEventListener() {},
-		removeEventListener() {},
-		addListener() {},
-		removeListener() {},
-	}));
-
+function installExportDom(): void {
+	installHeadlessDom("https://sketchi.app/");
+	Object.defineProperty(window, "EXCALIDRAW_ASSET_PATH", {
+		configurable: true,
+		value: "https://sketchi.app/",
+	});
 	const realFetch = globalThis.fetch;
-	define(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
-		const url = new URL(input instanceof Request ? input.url : String(input));
-		if (url.origin === "https://sketchi.app" && url.pathname.startsWith("/fonts/")) {
-			return new Response(
-				readFileSync(join(excalidrawFonts, url.pathname.slice("/fonts/".length))),
-				{
-					headers: { "content-type": "font/woff2" },
-				},
-			);
-		}
-		return realFetch(input, init);
+	Object.defineProperty(globalThis, "fetch", {
+		configurable: true,
+		value: async (input: RequestInfo | URL, init?: RequestInit) => {
+			const url = new URL(input instanceof Request ? input.url : String(input));
+			if (url.origin === "https://sketchi.app" && url.pathname.startsWith("/fonts/")) {
+				return new Response(
+					readFileSync(join(excalidrawFonts, url.pathname.slice("/fonts/".length))),
+					{
+						headers: { "content-type": "font/woff2" },
+					},
+				);
+			}
+			return realFetch(input, init);
+		},
 	});
 }

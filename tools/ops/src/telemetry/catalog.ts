@@ -3,26 +3,24 @@
 // both: production in the `production` stage, previews in the `preview` stage.
 import { Console, Effect } from "effect";
 
+import { telemetryNames } from "../../../../infra/src/telemetry-names";
 import { requiredEnv } from "../outputs";
 import { opsError } from "../process";
 
 const accountId = requiredEnv("CLOUDFLARE_ACCOUNT_ID");
-const PROJECT = "sketchi";
 const NAMESPACE = "observability";
 const TABLE = "spans";
 export const ENVIRONMENTS = ["production", "preview"] as const;
 export type TelemetryEnvironment = (typeof ENVIRONMENTS)[number];
 
 export function telemetryTarget(environment: TelemetryEnvironment, accountId: string) {
-	const bucket = `${PROJECT}-telemetry-${environment}`;
-	const stream = `${PROJECT}_telemetry_spans_${environment}`;
-	const sink = `${stream}_catalog`;
+	const { bucket, stream, sink, pipeline } = telemetryNames(environment);
 	return {
 		bucket,
 		catalogUri: `https://catalog.cloudflarestorage.com/${accountId}/${bucket}`,
 		environment,
 		namespace: NAMESPACE,
-		pipeline: `${stream}_to_catalog`,
+		pipeline,
 		pipelineSql: `INSERT INTO ${sink} SELECT * FROM ${stream}`,
 		sink,
 		stream,
