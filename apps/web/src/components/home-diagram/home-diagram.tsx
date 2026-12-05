@@ -5,7 +5,7 @@ import {
 import type { createFoldedRouteRelease } from "@sketchi/editor-surface";
 import { Button } from "@sketchi/ui/components/button";
 import { Spinner } from "@sketchi/ui/components/spinner";
-import { Pencil, RotateCcw } from "lucide-react";
+import { Icon } from "@sketchi/ui/components/icon";
 import { type ComponentType, useRef, useState } from "react";
 
 import { HomeDiagramEditor } from "./home-diagram-editor";
@@ -96,11 +96,11 @@ export function HomeDiagram() {
 					variant="outline"
 				>
 					{editing ? (
-						<RotateCcw aria-hidden="true" />
+						<Icon name="rotate-ccw" aria-hidden="true" />
 					) : state.status === "loading" ? (
 						<Spinner aria-hidden="true" />
 					) : (
-						<Pencil aria-hidden="true" />
+						<Icon name="edit" aria-hidden="true" />
 					)}
 					{editing ? "Reset" : "Edit"}
 				</Button>

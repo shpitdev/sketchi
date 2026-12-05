@@ -1,7 +1,7 @@
 import { GitHubMark, HeaderIconLink } from "@sketchi/ui/components/header-icon-link";
 import { SketchiWordmark } from "@sketchi/ui/components/sketchi-wordmark";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@sketchi/ui/components/tooltip";
-import { BookOpen, Command } from "lucide-react";
+import { Icon } from "@sketchi/ui/components/icon";
 import type { ReactNode } from "react";
 
 import { PLAYGROUND_URL, REPO_URL, SKETCHI_WEB_HOME_URL } from "../shared/site";
@@ -56,7 +56,11 @@ export function IconsChrome({
 										onClick={onOpenCommands}
 										type="button"
 									>
-										<Command aria-hidden="true" className="icons-command-trigger__icon" />
+										<Icon
+											name="command"
+											aria-hidden="true"
+											className="icons-command-trigger__icon"
+										/>
 									</button>
 								</TooltipTrigger>
 								<TooltipContent sideOffset={6}>
@@ -65,7 +69,7 @@ export function IconsChrome({
 							</Tooltip>
 						) : null}
 						<HeaderIconLink href={`${SKETCHI_WEB_HOME_URL}/docs`} label="Docs">
-							<BookOpen aria-hidden="true" />
+							<Icon name="book-open" aria-hidden="true" />
 						</HeaderIconLink>
 						<HeaderIconLink external href={REPO_URL} label="Sketchi on GitHub" tooltip="GitHub">
 							<GitHubMark />

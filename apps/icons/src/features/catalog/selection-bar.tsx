@@ -1,4 +1,4 @@
-import { Copy, Download, X } from "lucide-react";
+import { Icon } from "@sketchi/ui/components/icon";
 
 import { SELECTION_LIMIT } from "./selection";
 import type { SelectionAction } from "./use-icon-sources";
@@ -43,7 +43,7 @@ export function SelectionBar({
 			</p>
 			<div className="selection-bar__actions">
 				<button disabled={busy} onClick={() => onAction("copy")} type="button">
-					<Copy aria-hidden="true" />
+					<Icon name="copy" aria-hidden="true" />
 					{busySelectionAction === "copy"
 						? `Copying ${selectionProgress.done}/${selectionProgress.total}`
 						: "Copy SVGs"}
@@ -54,7 +54,7 @@ export function SelectionBar({
 					onClick={() => onAction("zip")}
 					type="button"
 				>
-					<Download aria-hidden="true" />
+					<Icon name="download" aria-hidden="true" />
 					{busySelectionAction === "zip"
 						? `Zipping ${selectionProgress.done}/${selectionProgress.total}`
 						: "Download zip"}
@@ -67,7 +67,7 @@ export function SelectionBar({
 					title="Clear selection"
 					type="button"
 				>
-					<X aria-hidden="true" />
+					<Icon name="x" aria-hidden="true" />
 				</button>
 			</div>
 		</section>

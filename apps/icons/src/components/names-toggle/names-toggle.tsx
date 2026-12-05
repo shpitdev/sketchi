@@ -1,4 +1,4 @@
-import { CaseSensitive } from "lucide-react";
+import { Icon } from "@sketchi/ui/components/icon";
 
 /** A pressed-state button that writes each icon's name under its drawing. */
 export function NamesToggle({
@@ -15,7 +15,7 @@ export function NamesToggle({
 			onClick={() => onChange(!value)}
 			type="button"
 		>
-			<CaseSensitive aria-hidden="true" />
+			<Icon name="case-sensitive" aria-hidden="true" />
 			<span>Names</span>
 		</button>
 	);

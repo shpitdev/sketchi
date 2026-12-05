@@ -10,7 +10,6 @@
 		"cssVariables": true,
 		"prefix": ""
 	},
-	"iconLibrary": "lucide",
 	"aliases": {
 		"components": "@sketchi/ui/components",
 		"utils": "@sketchi/ui/lib/utils",

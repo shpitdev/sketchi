@@ -8,7 +8,7 @@ import {
   CollapsibleTrigger,
 } from "@sketchi/ui/components/collapsible";
 import { cn } from "@sketchi/ui/lib/utils";
-import { BrainIcon, ChevronDownIcon } from "lucide-react";
+import { Icon } from "@sketchi/ui/components/icon";
 import type { ComponentProps, ReactNode } from "react";
 import {
   createContext,
@@ -185,9 +185,9 @@ export const ReasoningTrigger = memo(
       >
         {children ?? (
           <>
-            <BrainIcon className="size-4" />
+            <Icon name="brain" className="size-4" />
             {getThinkingMessage(isStreaming, duration)}
-            <ChevronDownIcon
+            <Icon name="chevron-down"
               className={cn(
                 "size-4 transition-transform",
                 isOpen ? "rotate-180" : "rotate-0"

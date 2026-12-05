@@ -1,6 +1,6 @@
 import { Array as Arr, String as Str, Option as Opt, Effect } from "effect";
 import { TooltipProvider } from "@sketchi/ui/components/tooltip";
-import { Download, Search, X } from "lucide-react";
+import { Icon } from "@sketchi/ui/components/icon";
 import { useCallback, useRef, useState } from "react";
 
 import { copyText, downloadBlob } from "../export/actions";
@@ -193,7 +193,7 @@ export function CommunityGallery({
 							<div className="icons-toolbar community-toolbar">
 								<h1 className="sr-only">Community icons</h1>
 								<div className="icons-search">
-									<Search aria-hidden="true" className="icons-search__icon" />
+									<Icon name="search" aria-hidden="true" className="icons-search__icon" />
 									<input
 										aria-controls="community-results"
 										aria-label="Search community icons"
@@ -217,7 +217,7 @@ export function CommunityGallery({
 											title="Clear search"
 											type="button"
 										>
-											<X aria-hidden="true" />
+											<Icon name="x" aria-hidden="true" />
 										</button>
 									) : null}
 								</div>
@@ -229,7 +229,7 @@ export function CommunityGallery({
 									}
 									type="button"
 								>
-									<Download aria-hidden="true" />
+									<Icon name="download" aria-hidden="true" />
 									{/* A phone keeps the verb; Names beside it says which. */}
 									<span>
 										{"Download "}

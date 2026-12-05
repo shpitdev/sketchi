@@ -5,7 +5,7 @@ import {
 	TooltipProvider,
 	TooltipTrigger,
 } from "@sketchi/ui/components/tooltip";
-import { Check, Copy } from "lucide-react";
+import { Icon } from "@sketchi/ui/components/icon";
 import { useRef, useState } from "react";
 
 export interface CopyButtonProps {
@@ -49,7 +49,11 @@ export function CopyButton({ value, label }: CopyButtonProps) {
 						type="button"
 						variant="code"
 					>
-						{copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+						{copied ? (
+							<Icon name="check" aria-hidden="true" />
+						) : (
+							<Icon name="copy" aria-hidden="true" />
+						)}
 					</Button>
 				</TooltipTrigger>
 				<TooltipContent>{copied ? "Copied" : "Copy"}</TooltipContent>

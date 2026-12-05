@@ -1,6 +1,6 @@
 import { Array as Arr } from "effect";
 import { type IconRecipe } from "@sketchi/drawing";
-import { X } from "lucide-react";
+import { Icon } from "@sketchi/ui/components/icon";
 import { useRef } from "react";
 import { Dialog as Modal } from "radix-ui";
 
@@ -115,7 +115,7 @@ export function IconDetail({
 							title="Close"
 							type="button"
 						>
-							<X aria-hidden="true" />
+							<Icon name="x" aria-hidden="true" />
 						</button>
 					</header>
 

@@ -1,5 +1,5 @@
 import { String as Str } from "effect";
-import { Info } from "lucide-react";
+import { Icon } from "@sketchi/ui/components/icon";
 
 import type { CommunityIconEntry } from "./entry";
 import { DrawnIcon } from "../../components/drawn-icon/drawn-icon";
@@ -54,7 +54,7 @@ export function CommunityCard({
 				title="Details"
 				type="button"
 			>
-				<Info aria-hidden="true" />
+				<Icon name="info" aria-hidden="true" />
 			</button>
 		</article>
 	);

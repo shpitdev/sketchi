@@ -2,7 +2,7 @@ import { GitHubMark, HeaderIconLink } from "@sketchi/ui/components/header-icon-l
 import { SketchiWordmark } from "@sketchi/ui/components/sketchi-wordmark";
 import { TooltipProvider } from "@sketchi/ui/components/tooltip";
 import { cn } from "@sketchi/ui/lib/utils";
-import { BookOpen } from "lucide-react";
+import { Icon } from "@sketchi/ui/components/icon";
 import type { ReactNode } from "react";
 
 /**
@@ -41,7 +41,7 @@ export function StudioHeader({
 			<TooltipProvider delayDuration={200}>
 				<span className="studio-header__site">
 					<HeaderIconLink href={`${SKETCHI_WEB_HOME_URL}/docs`} label="Docs">
-						<BookOpen aria-hidden="true" />
+						<Icon name="book-open" aria-hidden="true" />
 					</HeaderIconLink>
 					<HeaderIconLink
 						external
