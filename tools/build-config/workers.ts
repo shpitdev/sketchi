@@ -63,39 +63,3 @@ export function workerProjectConfig(project: string | undefined): WorkerProject 
 		generatedWranglerConfigPath: `${serverOutputPath}/wrangler.json`,
 	};
 }
-
-export function requireWorkerIdentity(projectId: string, workerName: string | undefined) {
-	const project = workerProjectConfig(projectId);
-	const resolved = workerName?.trim() ?? "";
-	if (!resolved) throw new Error(`Worker identity is required for project "${project.projectId}".`);
-	if (resolved !== project.workerName) {
-		throw new Error(
-			`Worker identity mismatch for project "${project.projectId}": expected "${project.workerName}", received "${resolved}".`,
-		);
-	}
-	return project;
-}
-
-/** The generated Wrangler config must name the project's Worker, never another one. */
-export function assertWranglerWorkerIdentity(
-	config: unknown,
-	projectId: string,
-	workerName: string | undefined,
-) {
-	const project = requireWorkerIdentity(projectId, workerName);
-	if (!config || typeof config !== "object") {
-		throw new Error(
-			`Wrangler config is required for project "${project.projectId}" and Worker "${project.workerName}".`,
-		);
-	}
-	const fields = config as Record<string, unknown>;
-	for (const field of ["name", "topLevelName"]) {
-		if (field === "topLevelName" && fields[field] === undefined) continue;
-		if (fields[field] !== project.workerName) {
-			throw new Error(
-				`Wrangler ${field} mismatch for project "${project.projectId}": expected "${project.workerName}", received "${String(fields[field])}".`,
-			);
-		}
-	}
-	return project;
-}

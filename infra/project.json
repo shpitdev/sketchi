@@ -47,7 +47,7 @@
 			"options": {
 				"cwd": "infra",
 				"forwardAllArgs": false,
-				"command": "case \"$(printf %s \"${ALCHEMY_STAGE:-}\" | tr '[:upper:]' '[:lower:]')\" in '') echo 'infra:destroy needs ALCHEMY_STAGE.' >&2; exit 1 ;; production) echo 'infra:destroy refuses the production stage.' >&2; exit 1 ;; esac; DO_NOT_TRACK=1 alchemy destroy --no-input --yes"
+				"command": "case \"$(printf %s \"${ALCHEMY_STAGE:-}\" | tr '[:upper:]' '[:lower:]')\" in '') echo 'infra:destroy needs ALCHEMY_STAGE.' >&2; exit 1 ;; production|preview) echo \"infra:destroy refuses the long-lived $ALCHEMY_STAGE stage.\" >&2; exit 1 ;; esac; DO_NOT_TRACK=1 alchemy destroy --no-input --yes"
 			}
 		},
 		"dev": {

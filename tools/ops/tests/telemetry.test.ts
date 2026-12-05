@@ -1,5 +1,5 @@
-// Telemetry commands through the real entrypoint, with `pnpm` (Wrangler), `duckdb` and
-// `infisical` as recording stubs on PATH.
+// Telemetry commands through the real entrypoint, with `duckdb` and `infisical` as recording
+// stubs on PATH.
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -13,18 +13,12 @@ function stubs() {
 	const bin = join(dir, "bin");
 	mkdirSync(bin);
 	const calls = join(dir, "calls.jsonl");
-	for (const name of ["pnpm", "duckdb", "infisical"]) {
+	for (const name of ["duckdb", "infisical"]) {
 		executable(
 			join(bin, name),
 			`import { appendFileSync } from "node:fs";
 const args = process.argv.slice(2);
 appendFileSync(${JSON.stringify(calls)}, JSON.stringify({ name: ${JSON.stringify(name)}, args, env: process.env.TELEMETRY_ENV ?? null }) + "\\n");
-if (${JSON.stringify(name)} === "pnpm") {
-	const command = args.slice(2).join(" ");
-	if (command.includes(" list ") || command.endsWith(" list") || command.includes("--json")) { console.log("[]"); process.exit(0); }
-	const token = args[args.indexOf("--token") + 1];
-	if (args.includes("--token")) { console.error("✘ [ERROR] Request with token " + token + " was rejected [code: 10000]"); process.exit(1); }
-}
 `,
 		);
 	}
@@ -43,23 +37,6 @@ if (${JSON.stringify(name)} === "pnpm") {
 }
 
 describe("telemetry", () => {
-	test("a failed provisioning step reports Wrangler's error without the catalog token", () => {
-		const token = "cfut_catalog_admin_secret";
-		const stub = stubs();
-		const result = runOps(["telemetry", "provision", "preview"], {
-			env: { ...stub.env, WRANGLER_R2_SQL_AUTH_TOKEN: token },
-		});
-		expect(result.status).toBe(1);
-		const output = result.stdout + result.stderr;
-		expect(output).not.toContain(token);
-		expect(result.stderr).toMatch(
-			/wrangler basin catalog compaction enable .* --token \[redacted\] failed with exit status 1/,
-		);
-		expect(result.stderr).toMatch(/Request with token \[redacted\] was rejected/);
-		// The token did reach Wrangler, which needs it.
-		expect(stub.calls().some(({ args }) => args.includes(token))).toBe(true);
-	});
-
 	test("pnpm db runs DuckDB on the init file directly with a token, and through Infisical without", () => {
 		const stub = stubs();
 		const direct = runOps(["db", "--", "--preview", "-c", "SELECT 1"], {

@@ -9,14 +9,26 @@ export const PRODUCTION_STAGE = "production";
 export const isProduction = (stage: string) => stage === PRODUCTION_STAGE;
 
 /**
+ * The long-lived stage that owns the data every PR preview shares: the community icons D1, the
+ * Studio artifacts bucket and span storage. It has no Workers. Like production, it refuses any plan
+ * that deletes or replaces a resource.
+ */
+export const PREVIEW_DATA_STAGE = "preview";
+
+/** The PR whose previews a `pr-<n>` stage holds, if it is one. */
+export const pullRequestNumber = (stage: string) => /^pr-([1-9][0-9]*)$/.exec(stage)?.[1];
+
+/**
  * Why this stage may not run, if it may not. Production deploys from the `app-production-deploy`
  * workflow, which sets `SKETCHI_ALLOW_PRODUCTION=1`; anywhere else, running it takes the same
- * deliberate opt-in. A stage that differs from `production` only by case would get unprotected
- * copies of every resource.
+ * deliberate opt-in. A stage that differs from `production` or `preview` only by case would get
+ * unprotected copies of their resources.
  */
 export const stageRefusal = (stage: string, allowProduction: boolean) => {
-	if (!isProduction(stage) && stage.toLowerCase() === PRODUCTION_STAGE) {
-		return `Stage "${stage}" differs from "${PRODUCTION_STAGE}" only by case; use "${PRODUCTION_STAGE}" or another name.`;
+	for (const reserved of [PRODUCTION_STAGE, PREVIEW_DATA_STAGE]) {
+		if (stage !== reserved && stage.toLowerCase() === reserved) {
+			return `Stage "${stage}" differs from "${reserved}" only by case; use "${reserved}" or another name.`;
+		}
 	}
 	if (isProduction(stage) && !allowProduction) {
 		return `The "${PRODUCTION_STAGE}" stage deploys from the app-production-deploy workflow. Set SKETCHI_ALLOW_PRODUCTION=1 to run it anywhere else.`;

@@ -1,23 +1,13 @@
 // @effect-diagnostics globalJsonInEffect:off -- Preserve the JSON emitted to the deployment workflow or generated configuration consumer.
-import { Console, Effect, FileSystem, Option, Schema } from "effect";
+import { Console, Effect, FileSystem, Schema } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 
 import { workerProjectConfig, workerProjectIds } from "../../build-config/workers";
 
 import { GateFailed, HELP, runGate } from "./ci-local/gate";
-import { cloudflareCredentials, deletePreview, workersSubdomain } from "./deploy/cloudflare";
-import { upsertPreviewComment } from "./deploy/github";
-import {
-	officialPreviewUrl,
-	previewName,
-	selectPreviewProjects,
-	validatePreviewConfig,
-	webPreviewUrls,
-} from "./deploy/preview";
-import { optionalEnv, requiredEnv, writeOutputs } from "./outputs";
-import { attempt, opsError, output, runInherited } from "./process";
+import { opsError, runInherited } from "./process";
 import { DEFAULT_ENDPOINT, runSanity } from "./sanity";
-import { printResources, provision } from "./telemetry/catalog";
+import { printResources } from "./telemetry/catalog";
 import { openDuckdb } from "./telemetry/db";
 
 /** Sets the exit code a command reports without failing it. */
@@ -29,18 +19,6 @@ export class ExitCode extends Schema.TaggedError<ExitCode, { readonly brand: uni
 ) {}
 
 const exitWith = (code: number) => (code === 0 ? Effect.void : Effect.fail(new ExitCode({ code })));
-
-const project = Flag.String("project").pipe(Flag.withDescription("Worker app (Nx project id)."));
-const prNumber = Flag.String("pr-number").pipe(Flag.withDescription("Pull request number."));
-const workerName = Flag.String("worker-name");
-
-const readJsonFile = Effect.fn("ops.readJsonFile")(function* (file: string) {
-	const fs = yield* FileSystem.FileSystem;
-	return yield* fs.readFileString(file).pipe(
-		Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown))),
-		Effect.mapError(() => opsError(`Cannot read JSON from ${file}.`)),
-	);
-});
 
 const ciLocal = Command.make(
 	"ci-local",
@@ -62,126 +40,6 @@ const ciLocal = Command.make(
 ).pipe(
 	Command.withDescription(HELP),
 	Command.withShortDescription("Run the local CI gate and sign off the PR head."),
-);
-
-const workerResolve = Command.make("resolve", { project }, (input) =>
-	Effect.gen(function* () {
-		const config = yield* attempt(() => workerProjectConfig(input.project));
-		yield* writeOutputs({
-			build_output_path: config.buildOutputPath,
-			project_id: config.projectId,
-			worker_config_path: config.generatedWranglerConfigPath,
-			worker_name: config.workerName,
-		});
-	}),
-).pipe(Command.withDescription("Write the Worker identity and build paths of one app."));
-
-/** The Nx build projects a change from `base` to `head` affects. */
-const affectedBuildProjects = Effect.fn("ops.affectedBuildProjects")(function* (
-	base: string,
-	head: string,
-) {
-	const json = yield* output("pnpm", [
-		"--silent",
-		"nx",
-		"show",
-		"projects",
-		"--affected",
-		"--withTarget=build",
-		`--base=${base}`,
-		`--head=${head}`,
-		"--json",
-	]);
-	return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Array(Schema.String)))(
-		json,
-	).pipe(
-		Effect.map((projects) => [...projects]),
-		Effect.mapError(() => opsError(`nx show projects returned ${json}`)),
-	);
-});
-
-const previewSelect = Command.make("select", {}, () =>
-	Effect.gen(function* () {
-		const selection = Option.getOrElse(yield* optionalEnv("PREVIEW_SELECTION"), () => "affected");
-		let affected: string[] = [];
-		let changedFiles: string[] = [];
-		if (selection === "affected") {
-			const base = yield* requiredEnv("BASE_SHA");
-			const head = yield* requiredEnv("HEAD_SHA");
-			const mergeBase = (yield* output("git", ["merge-base", base, head])).trim();
-			changedFiles = (yield* output("git", ["diff", "--name-only", mergeBase, head]))
-				.split("\n")
-				.filter(Boolean);
-			affected = yield* affectedBuildProjects(mergeBase, head);
-		}
-		const projects = yield* attempt(() =>
-			selectPreviewProjects({ selection, affected, changedFiles }),
-		);
-		yield* Console.log(`Preview projects (${selection}): ${projects.join(", ") || "none"}`);
-		yield* writeOutputs({ projects: JSON.stringify(projects) });
-	}),
-).pipe(Command.withDescription("Write the Worker apps this preview run deploys."));
-
-const previewSettings = Command.make(
-	"settings",
-	{ project, prNumber, config: Flag.String("config") },
-	(input) =>
-		Effect.gen(function* () {
-			const name = yield* attempt(() => previewName(input.prNumber));
-			const config = yield* readJsonFile(input.config);
-			const validated = yield* attempt(() => validatePreviewConfig(config, input.project));
-			const outputs: Record<string, string> = { preview_name: name };
-			const credentials = yield* cloudflareCredentials;
-			// Web links its sibling Previews of the same PR on the account's workers.dev subdomain.
-			if (validated.projectId === "web" && Option.isSome(credentials)) {
-				const subdomain = yield* workersSubdomain(credentials.value);
-				Object.assign(outputs, yield* attempt(() => webPreviewUrls(input.prNumber, subdomain)));
-			}
-			yield* writeOutputs(outputs);
-		}),
-).pipe(
-	Command.withDescription(
-		"Validate the generated Preview config and write the Preview name (and Web's sibling URLs).",
-	),
-);
-
-const previewUrl = Command.make(
-	"url",
-	{
-		output: Argument.String("wrangler-output"),
-		workerName,
-		previewName: Flag.String("preview-name"),
-	},
-	(input) =>
-		Effect.gen(function* () {
-			const fs = yield* FileSystem.FileSystem;
-			const content = yield* fs
-				.readFileString(input.output)
-				.pipe(Effect.mapError(() => opsError(`Cannot read ${input.output}.`)));
-			const url = yield* attempt(() =>
-				officialPreviewUrl(content, input.workerName, input.previewName),
-			);
-			yield* writeOutputs({ preview_url: url });
-		}),
-).pipe(Command.withDescription("Write the stable Preview URL from Wrangler's output file."));
-
-const previewComment = Command.make("comment", {}, () => upsertPreviewComment()).pipe(
-	Command.withDescription("Create or update this app's sticky Preview comment on the PR."),
-);
-
-const previewDelete = Command.make("delete", { project, prNumber }, (input) =>
-	deletePreview({ project: input.project, prNumber: input.prNumber }),
-).pipe(Command.withDescription("Delete this PR's Preview of one Worker app."));
-
-const preview = Command.make("preview").pipe(
-	Command.withShortDescription("Per-PR Worker Previews."),
-	Command.withSubcommands([
-		previewSelect,
-		previewSettings,
-		previewUrl,
-		previewComment,
-		previewDelete,
-	]),
 );
 
 const dryRun = Command.make("dry-run", {}, () =>
@@ -243,22 +101,12 @@ const telemetry = Command.make("telemetry").pipe(
 		Command.make("resources", { environment }, (input) => printResources(input.environment)).pipe(
 			Command.withDescription("Print each environment's span storage resources."),
 		),
-		Command.make("provision", { environment }, (input) => provision(input.environment)).pipe(
-			Command.withDescription(
-				"Create missing span storage resources and apply catalog maintenance.",
-			),
-		),
 	]),
-);
-
-const worker = Command.make("worker").pipe(
-	Command.withShortDescription("Worker app identities."),
-	Command.withSubcommands([workerResolve]),
 );
 
 export const ops = Command.make("ops").pipe(
 	Command.withDescription("Sketchi operator commands."),
-	Command.withSubcommands([ciLocal, worker, preview, dryRun, sanity, db, telemetry]),
+	Command.withSubcommands([ciLocal, dryRun, sanity, db, telemetry]),
 );
 
 export { GateFailed };

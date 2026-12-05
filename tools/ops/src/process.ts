@@ -13,14 +13,6 @@ export function opsError(message: string) {
 	return new OpsError({ message });
 }
 
-/** Runs synchronous validation that reports failure by throwing, as the Vite-shared code does. */
-export function attempt<A>(run: () => A) {
-	return Effect.try({
-		try: run,
-		catch: (error) => opsError(error instanceof Error ? error.message : String(error)),
-	});
-}
-
 export interface RunOptions {
 	readonly cwd?: string;
 	readonly env?: Record<string, string | undefined>;

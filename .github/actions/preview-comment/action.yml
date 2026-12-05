@@ -1,0 +1,58 @@
+name: Preview comment
+description: Create or update the PR's sticky preview comment, one line per app
+inputs:
+  pr-number:
+    description: Pull request number.
+    required: true
+  status:
+    description: ready, failed or deleted.
+    required: true
+  sha:
+    description: Commit the previews run.
+    required: false
+    default: ""
+  urls:
+    description: "Lines of `<app> <url>`, from the Alchemy stack's outputs."
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - name: Upsert the preview comment
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        PR_NUMBER: ${{ inputs.pr-number }}
+        PREVIEW_STATUS: ${{ inputs.status }}
+        PREVIEW_SHA: ${{ inputs.sha }}
+        PREVIEW_URLS: ${{ inputs.urls }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: |
+        set -euo pipefail
+        marker='<!-- sketchi-preview -->'
+        {
+          echo "$marker"
+          echo "### Previews: \`${PREVIEW_STATUS}\`"
+          echo
+          if [ -n "$PREVIEW_URLS" ]; then
+            echo "| App | URL |"
+            echo "| --- | --- |"
+            while read -r app url; do
+              [ -n "$app" ] && echo "| ${app} | ${url} |"
+            done <<< "$PREVIEW_URLS"
+            echo
+          fi
+          if [ -n "$PREVIEW_SHA" ]; then
+            echo "Commit \`${PREVIEW_SHA:0:12}\` · [workflow run](${RUN_URL})"
+          else
+            echo "[Workflow run](${RUN_URL})"
+          fi
+        } > "$RUNNER_TEMP/preview-comment.md"
+        # Only the bot's own comment that starts with the marker is ever edited.
+        id="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" \
+          --jq ".[] | select(.user.login == \"github-actions[bot]\" and ((.body // \"\") | startswith(\"${marker}\"))) | .id" | head -n 1)"
+        if [ -n "$id" ]; then
+          gh api --method PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${id}" -F "body=@$RUNNER_TEMP/preview-comment.md" --silent
+        else
+          gh api --method POST "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" -F "body=@$RUNNER_TEMP/preview-comment.md" --silent
+        fi

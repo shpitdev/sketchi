@@ -7,7 +7,7 @@ import spansSchema from "../../packages/observability/spans.schema.json" with { 
 
 /**
  * Span storage for one stage: a Pipelines stream the Workers write to, feeding an Iceberg table
- * in the stage's own telemetry bucket. Replaces `pnpm telemetry:provision`.
+ * in the stage's own telemetry bucket.
  */
 export const Telemetry = Effect.fn("infra.telemetry")(function* (stage: string) {
 	const stream = `sketchi_telemetry_spans_${stage}`;

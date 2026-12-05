@@ -171,10 +171,9 @@ joins the rows back together.
 | Pipeline                    | `sketchi_telemetry_spans_production_to_catalog` | `sketchi_telemetry_spans_preview_to_catalog` |
 
 The stream schema is `packages/observability/spans.schema.json`.
-`pnpm telemetry:resources` prints the map. Production's resources are part of
-the Alchemy stack in `infra/` and deploy with the apps; for the preview ones,
-`pnpm telemetry:provision`, run with a catalog admin token in
-`WRANGLER_R2_SQL_AUTH_TOKEN`, creates whatever is missing. Sinks roll a file every 60 seconds, which is Pipelines' minimum, so a
+`pnpm telemetry:resources` prints the map. Both sets belong to the Alchemy stack in
+`infra/`: production's to the `production` stage, the preview ones to the `preview` stage,
+which every preview deploy applies before the PR's own stage. Sinks roll a file every 60 seconds, which is Pipelines' minimum, so a
 row is queryable about a minute after its request ends. Both catalogs compact
 to 128 MB files and expire snapshots older than 7 days, keeping at least 5.
 Pipelines ingestion is free. Delivery to Iceberg costs $0.06/GB after 50 GB a

@@ -24,7 +24,6 @@
 		"db": "jiti tools/ops/src/main.ts db --",
 		"sanity": "jiti tools/ops/src/main.ts sanity",
 		"telemetry:resources": "jiti tools/ops/src/main.ts telemetry resources",
-		"telemetry:provision": "jiti tools/ops/src/main.ts telemetry provision",
 		"storybook": "nx run native-conversion-storybook:storybook",
 		"test": "nx run-many -t test,verify-tests",
 		"test:wrangler-dry-runs": "jiti tools/ops/src/main.ts dry-run",
