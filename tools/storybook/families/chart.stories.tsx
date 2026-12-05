@@ -6,7 +6,7 @@ import { Result } from "effect";
 import { chartScenarios } from "@sketchi/diagram-scenarios";
 import { parseChartDiagram } from "@sketchi/diagrams/families/chart/document";
 
-import { GenerationWorkspace } from "../../../apps/studio/src/features/generation-workspace/index";
+import { GenerationWorkspace } from "./generation-workspace";
 import { scenarioDiagram } from "./scenario";
 
 const chartFixture = familyForType("chart").fixture;
@@ -16,7 +16,6 @@ const meta = {
 	component: GenerationWorkspace,
 	args: {
 		diagram: chartFixture,
-		status: "ready",
 	},
 } satisfies Meta<typeof GenerationWorkspace>;
 

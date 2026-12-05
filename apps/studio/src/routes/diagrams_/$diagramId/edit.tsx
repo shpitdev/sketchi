@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { IconActionBar, IconButton } from "@/components/sketch-icons";
+import { IconActionBar, IconButton } from "@/components/icon-action";
 import { StudioHeader } from "@/components/studio-header";
 import { useAtomValue } from "@effect/atom-react";
 import { AsyncResult } from "effect/reactivity";

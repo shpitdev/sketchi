@@ -4,9 +4,9 @@ import { useRef } from "react";
 import { Dialog as Modal } from "radix-ui";
 
 import type { CommunityIconEntry } from "./entry";
-import { DrawnIcon } from "../../components/drawn-icon/drawn-icon";
-import { NamesToggle } from "../../components/names-toggle/names-toggle";
-import { PreviewToggle, type PreviewMode } from "../../components/preview-toggle/preview-toggle";
+import { DrawnIcon } from "../../components/drawn-icon";
+import { NamesToggle } from "../../components/names-toggle";
+import { PreviewToggle, type PreviewMode } from "../../components/preview-toggle";
 
 export type CommunityDetailAction = "copy-excalidraw" | "copy-slug" | "download";
 

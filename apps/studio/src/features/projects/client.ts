@@ -3,6 +3,8 @@ import { Cause, Effect, Layer, Schema, Stream } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientError, HttpClientRequest } from "effect/http";
 import { AsyncResult, Atom, AtomHttpApi } from "effect/reactivity";
 
+import { DiagramsHttpApi } from "@sketchi/diagrams/http-api";
+
 import { StudioHttpApi, StudioHttpFailure } from "./http-api";
 import { StudioRecordIdSchema } from "./contracts";
 
@@ -14,8 +16,16 @@ export class StudioApi extends AtomHttpApi.Service<StudioApi>()("StudioProjectsC
 	),
 }) {}
 
+export class DiagramsApi extends AtomHttpApi.Service<DiagramsApi>()("StudioDiagramsClient", {
+	api: DiagramsHttpApi,
+	httpClient: FetchHttpClient.layer,
+	transformClient: HttpClient.mapRequest((request) =>
+		HttpClientRequest.prependUrl(window.location.origin)(request),
+	),
+}) {}
+
 export const projectsRuntime = Atom.runtime((get) =>
-	Layer.merge(get(StudioApi.runtime.layer), FetchHttpClient.layer),
+	Layer.merge(get(StudioApi.runtime.layer), get(DiagramsApi.runtime.layer)),
 );
 
 export class StudioRequestError extends Schema.TaggedError<

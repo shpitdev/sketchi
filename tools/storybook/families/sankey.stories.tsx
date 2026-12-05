@@ -4,7 +4,7 @@ import { type Meta, type StoryObj } from "@storybook/react-vite";
 import { sankeyScenarios } from "@sketchi/diagram-scenarios";
 import { sankeyStressFixtures } from "@sketchi/diagrams/families/sankey/fixtures";
 
-import { GenerationWorkspace } from "../../../apps/studio/src/features/generation-workspace/index";
+import { GenerationWorkspace } from "./generation-workspace";
 import { scenarioDiagram } from "./scenario";
 
 const sankeyFixture = familyForType("sankey").fixture;
@@ -14,7 +14,6 @@ const meta = {
 	component: GenerationWorkspace,
 	args: {
 		diagram: sankeyFixture,
-		status: "ready",
 	},
 } satisfies Meta<typeof GenerationWorkspace>;
 

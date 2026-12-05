@@ -22,11 +22,11 @@ import {
 	selectResultsLabel,
 	type SelectionEvent,
 } from "./selection";
-import { IconCard } from "./icon-card/icon-card";
-import { IconDetail } from "./icon-detail/icon-detail";
-import { NamesToggle } from "../../components/names-toggle/names-toggle";
+import { IconCard } from "./icon-card";
+import { IconDetail } from "./icon-detail";
+import { NamesToggle } from "../../components/names-toggle";
 import { PackShelf } from "../packs/pack-shelf";
-import type { PreviewMode } from "../../components/preview-toggle/preview-toggle";
+import type { PreviewMode } from "../../components/preview-toggle";
 import { CommandPalette, type IconCommand, type PaletteLink } from "./command-palette";
 import { IconsChrome } from "../../components/icons-chrome";
 import { IconToolbar } from "./icon-toolbar";

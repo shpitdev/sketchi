@@ -9,15 +9,9 @@ import { useCallback, useContext, useState } from "react";
 import { queryRuntime, IconQueryError } from "../browser/query";
 import { permanentSvgUrl } from "./permanent-svg-url";
 import { useExportFeedback } from "../browser/feedback";
-import {
-	copyText,
-	createIconZip,
-	downloadBlob,
-	downloadSvg,
-	svgDataUri,
-	svgToJsxComponent,
-} from "../export/actions";
-import { type IconDetailAction } from "./icon-detail/icon-detail";
+import { copyText, downloadBlob } from "@sketchi/ui/lib/browser-actions";
+import { createIconZip, downloadSvg, svgDataUri, svgToJsxComponent } from "../export/actions";
+import { type IconDetailAction } from "./icon-detail";
 
 export type SelectionAction = "copy" | "zip";
 const loadExcalidrawExport = () => import("../export/excalidraw-export");

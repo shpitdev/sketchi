@@ -2,8 +2,8 @@ import { String as Str } from "effect";
 import { Icon } from "@sketchi/ui/components/icon";
 
 import type { CommunityIconEntry } from "./entry";
-import { DrawnIcon } from "../../components/drawn-icon/drawn-icon";
-import type { PreviewMode } from "../../components/preview-toggle/preview-toggle";
+import { DrawnIcon } from "../../components/drawn-icon";
+import type { PreviewMode } from "../../components/preview-toggle";
 
 /** One community icon. The tile copies it as Excalidraw shapes; the corner opens its details. */
 export function CommunityCard({

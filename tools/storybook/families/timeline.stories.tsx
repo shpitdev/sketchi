@@ -6,7 +6,7 @@ import { Result } from "effect";
 import { timelineScenarios } from "@sketchi/diagram-scenarios";
 import { parseTimelineDiagram } from "@sketchi/diagrams/families/timeline/document";
 
-import { GenerationWorkspace } from "../../../apps/studio/src/features/generation-workspace/index";
+import { GenerationWorkspace } from "./generation-workspace";
 import { scenarioDiagram } from "./scenario";
 
 const timelineFixture = familyForType("timeline").fixture;
@@ -16,7 +16,6 @@ const meta = {
 	component: GenerationWorkspace,
 	args: {
 		diagram: timelineFixture,
-		status: "ready",
 	},
 } satisfies Meta<typeof GenerationWorkspace>;
 

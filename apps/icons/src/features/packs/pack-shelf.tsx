@@ -11,8 +11,8 @@ import {
 	SHELF_FIRST_PACK_IDS,
 	type PackSummary,
 } from "./packs";
-import type { PreviewMode } from "../../components/preview-toggle/preview-toggle";
-import { RecipePreview } from "../../components/recipe-preview/recipe-preview";
+import type { PreviewMode } from "../../components/preview-toggle";
+import { RecipePreview } from "../../components/recipe-preview";
 import { PackActions } from "./pack-actions";
 import { PackPublishDialog } from "./pack-publish-dialog";
 import { usePackPublishing } from "./use-pack-publishing";

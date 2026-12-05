@@ -16,7 +16,7 @@ import {
 	zoneFixtures,
 } from "@sketchi/diagrams/families/flowchart/fixtures/zone-fixtures";
 
-import { GenerationWorkspace } from "../../../apps/studio/src/features/generation-workspace/index";
+import { GenerationWorkspace } from "./generation-workspace";
 
 const flowchartFixture = familyForType("flowchart").fixture;
 
@@ -25,7 +25,6 @@ const meta = {
 	component: GenerationWorkspace,
 	args: {
 		diagram: flowchartFixture,
-		status: "ready",
 	},
 } satisfies Meta<typeof GenerationWorkspace>;
 

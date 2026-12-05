@@ -4,7 +4,7 @@ import { type Meta, type StoryObj } from "@storybook/react-vite";
 import { classScenarios } from "@sketchi/diagram-scenarios";
 import { classStressFixtures } from "@sketchi/diagrams/families/class/fixtures";
 
-import { GenerationWorkspace } from "../../../apps/studio/src/features/generation-workspace/index";
+import { GenerationWorkspace } from "./generation-workspace";
 import { scenarioDiagram } from "./scenario";
 
 const classFixture = familyForType("class").fixture;
@@ -14,7 +14,6 @@ const meta = {
 	component: GenerationWorkspace,
 	args: {
 		diagram: classFixture,
-		status: "ready",
 	},
 } satisfies Meta<typeof GenerationWorkspace>;
 

@@ -5,7 +5,7 @@ import { AsyncResult } from "effect/reactivity";
 import { resourceError } from "@/features/projects/client";
 
 import { diagramDrawing } from "@/features/projects/diagram-drawing";
-import { IconActionBar, IconLink } from "@/components/sketch-icons";
+import { IconActionBar, IconLink } from "@/components/icon-action";
 import { StudioHeader } from "@/components/studio-header";
 
 export const Route = createFileRoute("/diagrams/$diagramId")({

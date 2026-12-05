@@ -332,10 +332,40 @@ const extensionlessImportExpressions = defineRule({
 	},
 });
 
+/**
+ * An app module that only re-exports other modules is a barrel. Apps import a
+ * component from its own file, so the folder tree stays the map of the code.
+ */
+const noAppBarrels = defineRule({
+	meta: {
+		type: "suggestion",
+		docs: { description: "Disallow re-export-only index files in apps." },
+		messages: {
+			barrel: "Delete this re-export-only index.ts and import from the component's own file.",
+		},
+		schema: [],
+	},
+	create(context: Context) {
+		return {
+			Program(node) {
+				const reexportOnly =
+					node.body.length > 0 &&
+					node.body.every(
+						(statement) =>
+							statement.type === "ExportAllDeclaration" ||
+							(statement.type === "ExportNamedDeclaration" && statement.source !== null),
+					);
+				if (reexportOnly) context.report({ node, messageId: "barrel" });
+			},
+		};
+	},
+});
+
 export default definePlugin({
 	meta: { name: "sketchi" },
 	rules: {
 		"extensionless-import-expressions": extensionlessImportExpressions,
+		"no-app-barrels": noAppBarrels,
 		"no-react-effects": noReactEffects,
 		"no-restricted-import-types": noRestrictedImportTypes,
 	},

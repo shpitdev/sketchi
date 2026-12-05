@@ -1,6 +1,6 @@
 # Diagram family gallery
 
-Review all 15 diagram families in Studio's `GenerationWorkspace`, plus the shared
+Review all 15 diagram families in `GenerationWorkspace`, plus the shared
 Excalidraw canvas and the Editor's SVG-to-native workspace. Family fixtures live
 in `tools/storybook/families/`. The gallery serves Excalifont from the shared
 editor-surface package.

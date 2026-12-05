@@ -9,6 +9,7 @@ import {
 
 import { Result, Schema } from "effect";
 import { type ChatMessage } from "@/features/chat/chat-message";
+import { artifactRouteUrls } from "@/features/artifacts/artifact-view-client";
 import { type ReadyStudioArtifact } from "./surface";
 
 type MessagePart = ChatMessage["parts"][number];
@@ -278,17 +279,7 @@ export function artifactFromResponse(result: StudioBuildResult): ReadyStudioArti
 	if (!formats.has("scene") || !formats.has("excalidraw")) {
 		return null;
 	}
-	const encoded = encodeURIComponent(artifactId);
-
-	return {
-		artifactId,
-		exportUrls: {
-			excalidraw: `/api/v1/artifacts/${encoded}?format=excalidraw&raw=true`,
-			scene: `/api/v1/artifacts/${encoded}?format=scene&raw=true`,
-		},
-		editUrl: `/artifacts/${encoded}/edit`,
-		viewUrl: `/artifacts/${encoded}`,
-	};
+	return { artifactId, urls: artifactRouteUrls(artifactId) };
 }
 
 export function sceneFromResult(result: StudioBuildResult | undefined): CanvasSpec | null {

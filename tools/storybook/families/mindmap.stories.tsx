@@ -7,7 +7,7 @@ import { type MindmapTopic, parseMindmap } from "@sketchi/diagrams/families/mind
 
 import { mindmapScenarios } from "@sketchi/diagram-scenarios";
 
-import { GenerationWorkspace } from "../../../apps/studio/src/features/generation-workspace/index";
+import { GenerationWorkspace } from "./generation-workspace";
 import { scenarioDiagram } from "./scenario";
 
 const mindmapFixture = familyForType("mindmap").fixture;
@@ -17,7 +17,6 @@ const meta = {
 	component: GenerationWorkspace,
 	args: {
 		diagram: mindmapFixture,
-		status: "ready",
 	},
 } satisfies Meta<typeof GenerationWorkspace>;
 

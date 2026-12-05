@@ -8,7 +8,7 @@ import { useMemo } from "react";
 
 import { artifactRouteUrls, artifactReview } from "@/features/artifacts/artifact-view-client";
 import { ArtifactSourceLink } from "@/components/artifact-source-link";
-import { IconActionBar, IconButton, IconLink } from "@/components/sketch-icons";
+import { IconActionBar, IconButton, IconLink } from "@/components/icon-action";
 import { StudioHeader } from "@/components/studio-header";
 
 export const Route = createFileRoute("/artifacts/$artifactId")({

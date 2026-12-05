@@ -396,6 +396,9 @@ importers:
       '@sketchi/editor-surface':
         specifier: workspace:*
         version: link:../../packages/editor-surface
+      '@sketchi/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       '@tanstack/react-router':
         specifier: 1.170.46
         version: 1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

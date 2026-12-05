@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { ExcalidrawWorkspace } from "../components/excalidraw-workspace/index";
-import { SvgIconWorkspace } from "../components/svg-icon-workspace/index";
+import { ExcalidrawWorkspace } from "../components/excalidraw-workspace";
+import { SvgIconWorkspace } from "../components/svg-icon-workspace";
 import { parseSvgHandoff, validateSvgHandoffSearch } from "../lib/svg-handoff";
 
 export const Route = createFileRoute("/")({

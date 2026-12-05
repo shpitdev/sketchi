@@ -1,6 +1,7 @@
 import { constant } from "effect/Function";
 import { createExcalidrawFile, type ExcalidrawScene } from "@sketchi/drawing/excalidraw";
-import { downloadBlob, DrawingEditor } from "@sketchi/editor-surface";
+import { DrawingEditor } from "@sketchi/editor-surface";
+import { downloadBlob } from "@sketchi/ui/lib/browser-actions";
 import { RegistryContext, useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react";
 import { Effect, Schema, Stream, String as Str } from "effect";
 import { Atom, AsyncResult } from "effect/reactivity";
@@ -8,7 +9,7 @@ import { StudioRecordIdSchema } from "./contracts";
 import { StudioApi, projectsRuntime } from "./client";
 import { useCallback, useContext, useState, type KeyboardEvent, type ReactNode } from "react";
 
-import { IconActionBar, IconButton } from "@/components/sketch-icons";
+import { IconActionBar, IconButton } from "@/components/icon-action";
 import { StudioHeader } from "@/components/studio-header";
 
 import { drawingFromScene, drawingSignature } from "./diagram-drawing";
