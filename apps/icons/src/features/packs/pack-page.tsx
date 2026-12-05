@@ -3,7 +3,6 @@ import { TooltipProvider } from "@sketchi/ui/components/tooltip";
 import { useCallback, useState } from "react";
 
 import { copyText } from "../export/actions";
-import { SKETCHI_WEB_HOME_URL } from "../../shared/site";
 import type { PackExcalidrawState } from "./publication";
 import { iconCount, type PackIcon, type PackSummary } from "./packs";
 import { useAtom, useAtomSet } from "@effect/atom-react";
@@ -32,10 +31,8 @@ type LoadStatus = "error" | "loading" | "ready";
 export interface PackPageProps {
 	readonly errorMessage?: string;
 	readonly excalidraw?: PackExcalidrawState;
-	readonly homeHref?: string;
 	/** The pack's drawn marks, once the catalog has loaded. */
 	readonly icons?: readonly PackIcon[];
-	readonly initialPreviewMode?: PreviewMode;
 	readonly onRetry?: () => void;
 	readonly pack: PackSummary;
 	readonly status: LoadStatus;
@@ -49,14 +46,12 @@ export interface PackPageProps {
 export function PackPage({
 	errorMessage,
 	excalidraw,
-	homeHref = SKETCHI_WEB_HOME_URL,
 	icons = [],
-	initialPreviewMode = "light",
 	onRetry,
 	pack,
 	status,
 }: PackPageProps) {
-	const [preview] = useState(() => Atom.make<PreviewMode>(initialPreviewMode));
+	const [preview] = useState(() => Atom.make<PreviewMode>("light"));
 	const [previewMode, setPreviewMode] = useAtom(preview);
 	const [named, setNamed] = useAtom(drawnNames);
 	const publishing = usePackPublishing(excalidraw ? { [pack.id]: excalidraw } : {});
@@ -107,7 +102,7 @@ export function PackPage({
 				onFocus={preloadExcalidrawExport}
 				onPointerOver={preloadExcalidrawExport}
 			>
-				<IconsChrome detailOpen={false} homeHref={homeHref} section="pack">
+				<IconsChrome detailOpen={false} section="pack">
 					<main className="icons-main">
 						<div className="icons-shell">
 							<div className="pack-hero">

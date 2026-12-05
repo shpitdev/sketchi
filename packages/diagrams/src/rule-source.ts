@@ -6,9 +6,6 @@
  */
 export type RuleSource = "the prompt" | "the scenario" | "the source" | "the user";
 
-/** A rule sentence that names where the diagram's content comes from. */
-export type SourcedRule = (source: RuleSource) => string;
-
 /** "the prompt" → "The prompt", for a rule that opens a sentence with it. */
 export function capitalized(text: string): string {
 	return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;

@@ -15,14 +15,11 @@ function ArtifactEditRoute() {
 	return (
 		<EditableArtifactStage
 			artifactId={artifactId}
-			downloadName={artifactId}
 			headerLinks={
 				<a className="studio-header__link" href={urls.review}>
 					View
 				</a>
 			}
-			loadingMessage="Loading artifact..."
-			showSceneFile
 			state={state}
 		/>
 	);

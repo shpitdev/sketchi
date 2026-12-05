@@ -697,7 +697,7 @@ function nodePath(parent: string, child: SvgNode, index: number): string {
 	return `${parent}/${child.name}${id}[${index}]`;
 }
 
-function useTargetMayRender(
+function referencedTargetMayRender(
 	root: SvgNode,
 	context: WalkContext,
 	state: Pick<ParserState, "cssRules" | "ids">,
@@ -911,8 +911,7 @@ function walkNode(
 				: null;
 		if (symbol?.kind === "hidden") return;
 		if (x === null || y === null || symbol?.kind === "unsupported") {
-			// oxlint-disable-next-line react-hooks/rules-of-hooks -- an SVG <use> predicate, not a React hook
-			if (useTargetMayRender(referenceNode, nextContext, state)) {
+			if (referencedTargetMayRender(referenceNode, nextContext, state)) {
 				pendingDiagnostics.forEach((entry) => pushDiagnostic(state, entry));
 				if (x === null || y === null) {
 					pushDiagnostic(

@@ -5,6 +5,7 @@ import { orgChartScenarios } from "@sketchi/diagram-scenarios";
 import { orgChartStressFixtures } from "@sketchi/diagrams/families/org-chart/fixtures";
 
 import { GenerationWorkspace } from "../../../apps/studio/src/features/generation-workspace/index";
+import { scenarioDiagram } from "./scenario";
 
 const orgChartFixture = familyForType("org-chart").fixture;
 
@@ -21,33 +22,27 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-function scenarioDiagram(id: string) {
-	const scenario = orgChartScenarios.find((entry) => entry.id === id);
-	if (!scenario) throw new Error(`Unknown org chart scenario ${id}`);
-	return scenario.expectedDiagram;
-}
-
 /** A CEO with an assistant beside her, two leads and their reports, and a dotted-line report. */
 export const Ready: Story = {};
 
 /** Twelve people: three leads under the CEO, each team stacked under its lead. */
 export const Startup: Story = {
-	args: { diagram: scenarioDiagram("startup-team-org-chart-v2") },
+	args: { diagram: scenarioDiagram(orgChartScenarios, "startup-team-org-chart-v2") },
 };
 
 /** Twenty-five people over three levels; a director's eight engineers stack in two columns. */
 export const Department: Story = {
-	args: { diagram: scenarioDiagram("engineering-department-org-chart-v2") },
+	args: { diagram: scenarioDiagram(orgChartScenarios, "engineering-department-org-chart-v2") },
 };
 
 /** An executive assistant beside the CEO and a director's dotted-line report to another chief. */
 export const AssistantAndDottedLine: Story = {
-	args: { diagram: scenarioDiagram("leadership-dotted-line-org-chart-v2") },
+	args: { diagram: scenarioDiagram(orgChartScenarios, "leadership-dotted-line-org-chart-v2") },
 };
 
 /** Each department below the top drawn as a labeled region. */
 export const DepartmentRegions: Story = {
-	args: { diagram: scenarioDiagram("sales-regions-org-chart-v2") },
+	args: { diagram: scenarioDiagram(orgChartScenarios, "sales-regions-org-chart-v2") },
 };
 
 /** Eighty people: the CEO's six vice presidents wrap into rows down a trunk. */

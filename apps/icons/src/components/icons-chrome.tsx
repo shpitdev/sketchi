@@ -4,13 +4,12 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@sketchi/ui/components/
 import { BookOpen, Command } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { PLAYGROUND_URL, REPO_URL } from "../shared/site";
+import { PLAYGROUND_URL, REPO_URL, SKETCHI_WEB_HOME_URL } from "../shared/site";
 
 export function IconsChrome({
 	children,
 	commandShortcut,
 	detailOpen,
-	homeHref,
 	onOpenCommands,
 	section = "catalog",
 }: {
@@ -18,7 +17,6 @@ export function IconsChrome({
 	/** Platform label for the palette shortcut, e.g. "⌘K" or "Ctrl K", shown in the tooltip. */
 	commandShortcut?: string;
 	detailOpen: boolean;
-	homeHref: string;
 	/** Opens the command palette; a page without one shows no trigger. */
 	onOpenCommands?: () => void;
 	/** Which icon set the page shows; a pack's page is neither. */
@@ -32,7 +30,7 @@ export function IconsChrome({
 				inert={detailOpen ? true : undefined}
 			>
 				<div className="icons-shell icons-header__inner">
-					<a aria-label="Sketchi home" className="icons-brand" href={homeHref}>
+					<a aria-label="Sketchi home" className="icons-brand" href={SKETCHI_WEB_HOME_URL}>
 						<span className="icons-brand__tile">
 							<img alt="" height="30" src="/icon.svg" width="30" />
 						</span>
@@ -66,7 +64,7 @@ export function IconsChrome({
 								</TooltipContent>
 							</Tooltip>
 						) : null}
-						<HeaderIconLink href={`${homeHref}/docs`} label="Docs">
+						<HeaderIconLink href={`${SKETCHI_WEB_HOME_URL}/docs`} label="Docs">
 							<BookOpen aria-hidden="true" />
 						</HeaderIconLink>
 						<HeaderIconLink external href={REPO_URL} label="Sketchi on GitHub" tooltip="GitHub">
@@ -82,12 +80,12 @@ export function IconsChrome({
 				inert={detailOpen ? true : undefined}
 			>
 				<div className="icons-shell icons-footer__inner">
-					<a className="icons-footer__brand" href={homeHref}>
+					<a className="icons-footer__brand" href={SKETCHI_WEB_HOME_URL}>
 						<img alt="" height="24" src="/icon.svg" width="24" />
 						<SketchiWordmark title="Sketchi" />
 					</a>
 					<nav aria-label="Footer">
-						<a href={`${homeHref}/docs`}>Docs</a>
+						<a href={`${SKETCHI_WEB_HOME_URL}/docs`}>Docs</a>
 						<a href={PLAYGROUND_URL}>Playground</a>
 						<a href="/llms.txt">llms.txt</a>
 					</nav>

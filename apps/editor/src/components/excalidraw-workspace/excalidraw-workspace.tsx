@@ -20,12 +20,6 @@ import { DiagramInspector } from "../diagram-inspector/index";
 import { type DiagramOption, DiagramSwitcher } from "../diagram-switcher/index";
 import { WorkspaceTopBar, type WorkspaceStatus } from "../workspace-top-bar/index";
 
-const defaultDiagrams: readonly CanonicalDiagram[] = [
-	pharmaBatchDispositionFlowchart,
-	flowchartFixture,
-	mindmapFixture,
-];
-
 type CopyState = "copied" | "error" | "idle";
 
 interface CopyFeedback {
@@ -33,20 +27,14 @@ interface CopyFeedback {
 	readonly state: Exclude<CopyState, "idle">;
 }
 
-export interface ExcalidrawWorkspaceProps {
-	diagrams?: readonly CanonicalDiagram[];
-	errorMessage?: string;
-	initialDiagramId?: string;
-	status?: WorkspaceStatus;
-}
+const diagrams: readonly CanonicalDiagram[] = [
+	pharmaBatchDispositionFlowchart,
+	flowchartFixture,
+	mindmapFixture,
+];
 
-export function ExcalidrawWorkspace({
-	diagrams = defaultDiagrams,
-	errorMessage,
-	initialDiagramId,
-	status = "ready",
-}: ExcalidrawWorkspaceProps) {
-	const [selectedId, setSelectedId] = useState(initialDiagramId ?? diagrams[0]?.id ?? "");
+export function ExcalidrawWorkspace() {
+	const [selectedId, setSelectedId] = useState(diagrams[0]?.id ?? "");
 	const [copyFeedback, setCopyFeedback] = useState<CopyFeedback | null>(null);
 
 	const active = diagrams.find((item) => item.id === selectedId) ?? diagrams[0];
@@ -71,12 +59,7 @@ export function ExcalidrawWorkspace({
 		type: item.type,
 	}));
 
-	const effectiveStatus: WorkspaceStatus =
-		diagrams.length === 0
-			? "empty"
-			: status === "ready" && Result.isFailure(rendered)
-				? "error"
-				: status;
+	const status: WorkspaceStatus = Result.isFailure(rendered) ? "error" : "ready";
 
 	const documentJson = useMemo(() => (active ? JSON.stringify(active, null, 2) : ""), [active]);
 
@@ -131,19 +114,17 @@ export function ExcalidrawWorkspace({
 					) : null
 				}
 				diagramType={active?.type}
-				status={effectiveStatus}
+				status={status}
 				title={active?.title ?? "No diagram"}
 			/>
 
 			<div className="sketchi-excalidraw-app__body">
 				<aside className="sketchi-excalidraw-app__sidebar">
-					{diagrams.length > 0 ? (
-						<DiagramSwitcher
-							activeId={active?.id ?? ""}
-							diagrams={options}
-							onSelect={setSelectedId}
-						/>
-					) : null}
+					<DiagramSwitcher
+						activeId={active?.id ?? ""}
+						diagrams={options}
+						onSelect={setSelectedId}
+					/>
 					{active && scene ? <DiagramInspector diagram={active} scene={scene} /> : null}
 				</aside>
 
@@ -152,15 +133,11 @@ export function ExcalidrawWorkspace({
 					className="sketchi-excalidraw-app__canvas"
 					id="workspace-canvas"
 				>
-					{effectiveStatus === "loading" ? (
-						<WorkspaceState kind="loading" />
-					) : effectiveStatus === "error" ? (
-						<WorkspaceState
-							kind="error"
-							message={
-								errorMessage ?? (Result.isFailure(rendered) ? rendered.failure.message : undefined)
-							}
-						/>
+					{Result.isFailure(rendered) ? (
+						<div className="workspace-state" role="alert">
+							<h2 className="workspace-state__title">Scene unavailable</h2>
+							<p className="workspace-state__body">{rendered.failure.message}</p>
+						</div>
 					) : active && scene ? (
 						<DrawingEditor
 							revision={active.id}
@@ -169,45 +146,9 @@ export function ExcalidrawWorkspace({
 							viewModeEnabled={false}
 							zenModeEnabled={false}
 						/>
-					) : (
-						<WorkspaceState kind="empty" />
-					)}
+					) : null}
 				</section>
 			</div>
-		</div>
-	);
-}
-
-interface WorkspaceStateProps {
-	kind: "empty" | "error" | "loading";
-	message?: string | undefined;
-}
-
-const stateCopy: Record<WorkspaceStateProps["kind"], { body: string; title: string }> = {
-	empty: {
-		body: "Pick a sample diagram to render a deterministic scene.",
-		title: "No diagram selected",
-	},
-	error: {
-		body: "The diagram could not be rendered into a scene.",
-		title: "Scene unavailable",
-	},
-	loading: {
-		body: "Validating the diagram and laying out the scene.",
-		title: "Generating scene",
-	},
-};
-
-function WorkspaceState({ kind, message }: WorkspaceStateProps) {
-	const copy = stateCopy[kind];
-
-	return (
-		<div className={`workspace-state workspace-state--${kind}`} role="status">
-			<span className="workspace-state__glyph" aria-hidden="true">
-				{kind === "loading" ? <span className="workspace-state__spin" /> : "◇"}
-			</span>
-			<h2 className="workspace-state__title">{copy.title}</h2>
-			<p className="workspace-state__body">{message ?? copy.body}</p>
 		</div>
 	);
 }

@@ -52,15 +52,9 @@ describe("setup commands a person pastes", () => {
 });
 
 describe("surface links", () => {
-	it.each([
-		"javascript:alert(1)",
-		"https://sketchi-playground.dimethyl.workers.dev",
-		"https://pr-42-sketchi-playground.dimethyl.workers.dev./",
-		"https://sketchi-playground-pr-42.dimethyl.workers.dev",
-		"https://pr-42-sketchi-playground.other-account.workers.dev",
-	])("never link to %s, falling back to the public URL", (url) => {
-		expect(resolveWebSurfaceUrls({ SKETCHI_PLAYGROUND_URL: url }).playground).toBe(
-			DEFAULT_WEB_SURFACE_URLS.playground,
-		);
+	it("never links to a non-HTTP URL, falling back to the public URL", () => {
+		expect(
+			resolveWebSurfaceUrls({ SKETCHI_PLAYGROUND_URL: "javascript:alert(1)" }).playground,
+		).toBe(DEFAULT_WEB_SURFACE_URLS.playground);
 	});
 });

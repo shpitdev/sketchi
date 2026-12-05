@@ -19,13 +19,13 @@ import {
 } from "../build/export";
 import { catalogForRequest, embedSceneIcons } from "../build/icons";
 import {
-	codeModeInputIssues,
 	failureResult,
 	FailureContextSchema,
 	issue,
 	responseRequestId,
 	workflowFailure,
 } from "../build/issues";
+import { formatContractSchemaError, inputIssues } from "../build/input";
 import { BuildRuntimeEnvironment } from "../build/runtime";
 import { type CanvasInput } from "./input";
 import { canvasExportIssues, normalizeCanvasInput, serializedCanvasLimitIssue } from "./normalize";
@@ -66,7 +66,7 @@ function hintForContractIssue(path: string): string {
 }
 
 function patchInputIssues(error: Schema.SchemaError): BuildIssue[] {
-	return codeModeInputIssues(error, hintForContractIssue, (path) =>
+	return inputIssues(formatContractSchemaError(error), hintForContractIssue, (path) =>
 		isPatchOperationNamePath(path) ? "unsupported_patch_operation" : undefined,
 	);
 }

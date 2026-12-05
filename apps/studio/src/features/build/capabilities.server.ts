@@ -46,13 +46,7 @@ function artifactUrl(
 	return url.toString();
 }
 
-export function rendererOptions(
-	env: Context.Service.Shape<typeof StudioBindings>,
-	origin: string,
-): CloudflareBrowserRunRendererOptions {
-	if (env.SKETCHI_RENDER_ASSET_ORIGIN) {
-		return { assetOrigin: env.SKETCHI_RENDER_ASSET_ORIGIN };
-	}
+export function rendererOptions(origin: string): CloudflareBrowserRunRendererOptions {
 	if (!isLocalOrigin(origin)) {
 		return { assetOrigin: origin };
 	}
@@ -88,7 +82,7 @@ export const StudioBuildRequestLive = Layer.effectContext(
 					? {
 							renderer: browserRendering.renderer(
 								env.CODEMODE_PNG_RENDERER,
-								rendererOptions(env, metadata.origin),
+								rendererOptions(metadata.origin),
 							),
 						}
 					: {}),

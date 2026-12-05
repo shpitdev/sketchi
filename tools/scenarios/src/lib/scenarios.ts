@@ -2891,8 +2891,6 @@ const flowchartScenarioDefinitions = [
 
 export const flowchartScenarios = flowchartScenarioDefinitions.map(defineFlowchartScenario);
 
-export type FlowchartScenarioId = (typeof flowchartScenarioDefinitions)[number]["id"];
-
 export function getFlowchartScenario(id: string): FlowchartScenario {
 	const scenario = flowchartScenarios.find((candidate) => candidate.id === id);
 

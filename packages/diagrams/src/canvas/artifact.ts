@@ -1,15 +1,9 @@
 import { Effect, Result, Schema } from "effect";
 
-import { ArtifactStorage, isInlineArtifactFormat } from "../build/artifacts";
+import { ArtifactStorage, isInlineArtifactFormat, storageIssue } from "../build/artifacts";
 import { boundary, type CodeModeWorkflowEffect } from "../build/boundary";
-import {
-	codeModeInputIssues,
-	failureResult,
-	FailureContextSchema,
-	issue,
-	storageFailureIssue,
-	workflowFailure,
-} from "../build/issues";
+import { failureResult, FailureContextSchema, issue, workflowFailure } from "../build/issues";
+import { formatContractSchemaError, inputIssues } from "../build/input";
 import { BuildRuntimeEnvironment } from "../build/runtime";
 import {
 	GetArtifactRejected,
@@ -35,7 +29,7 @@ const getArtifactWorkflow = Effect.fn("codeMode.getArtifact.workflow")(function*
 		return yield* GetArtifactFailure.new({
 			status: "invalid_input",
 			context: {
-				issues: codeModeInputIssues(parsed.failure),
+				issues: inputIssues(formatContractSchemaError(parsed.failure)),
 			},
 		});
 	}
@@ -48,7 +42,7 @@ const getArtifactWorkflow = Effect.fn("codeMode.getArtifact.workflow")(function*
 			GetArtifactFailure.new({
 				status: "storage_failed",
 				context: {
-					issues: [storageFailureIssue(error, "storage_read_failed")],
+					issues: [storageIssue(error.message, "storage_read_failed")],
 				},
 			}),
 		),
@@ -93,7 +87,7 @@ const getArtifactWorkflow = Effect.fn("codeMode.getArtifact.workflow")(function*
 			GetArtifactFailure.new({
 				status: "storage_failed",
 				context: {
-					issues: [storageFailureIssue(error, "storage_read_failed")],
+					issues: [storageIssue(error.message, "storage_read_failed")],
 				},
 			}),
 		),

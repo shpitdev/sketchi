@@ -48,12 +48,6 @@ export interface IconLibraryProps {
 	/** Hand-drawn versions of catalog marks, keyed by slug; the view switch appears once any load. */
 	readonly drawings?: IconDrawings;
 	readonly errorMessage?: string;
-	readonly homeHref?: string;
-	/** Collections to filter by on first render. Empty means all. */
-	readonly initialCollections?: readonly string[];
-	readonly initialPreviewMode?: PreviewMode;
-	readonly initialQuery?: string;
-	readonly initialView?: IconView;
 	readonly onRetry?: () => void;
 	/** The Excalidraw library packs shown above the search. */
 	readonly packs?: PackShelfData;
@@ -67,8 +61,6 @@ const emptyData: IconManifest = {
 };
 
 const noDrawings: IconDrawings = {};
-
-const noCollections: readonly string[] = [];
 
 /**
  * Links, buttons and form controls, which keep their own arrow and Enter keys.
@@ -110,11 +102,6 @@ export function IconLibrary({
 	data = emptyData,
 	drawings = noDrawings,
 	errorMessage,
-	homeHref = SKETCHI_WEB_HOME_URL,
-	initialCollections = noCollections,
-	initialPreviewMode = "light",
-	initialQuery = "",
-	initialView = "svg",
 	onRetry,
 	packs,
 	status = "ready",
@@ -122,13 +109,13 @@ export function IconLibrary({
 	const registry = useContext(RegistryContext);
 	const [criteria] = useState(() =>
 		Atom.make<{ query: string; collections: ReadonlySet<string>; view: IconView }>({
-			query: initialQuery,
-			collections: new Set(initialCollections),
-			view: initialView,
+			query: "",
+			collections: new Set<string>(),
+			view: "svg",
 		}),
 	);
 	const [{ query, collections, view: chosenView }, setCriteria] = useAtom(criteria);
-	const [preview] = useState(() => Atom.make<PreviewMode>(initialPreviewMode));
+	const [preview] = useState(() => Atom.make<PreviewMode>("light"));
 	const [previewMode, setPreviewMode] = useAtom(preview);
 	const hasDrawings = Rec.keys(drawings).length > 0;
 	const [named, setNamed] = useAtom(drawnNames);
@@ -436,11 +423,11 @@ export function IconLibrary({
 
 	const links: readonly PaletteLink[] = [
 		{ href: "/community", name: "Community icons" },
-		{ href: `${homeHref}/docs`, name: "Docs" },
+		{ href: `${SKETCHI_WEB_HOME_URL}/docs`, name: "Docs" },
 		{ external: true, href: REPO_URL, name: "GitHub" },
 		{ href: "/llms.txt", name: "llms.txt" },
 		{ href: PLAYGROUND_URL, name: "Playground" },
-		{ href: homeHref, name: "Sketchi home" },
+		{ href: SKETCHI_WEB_HOME_URL, name: "Sketchi home" },
 	];
 
 	// Arrow and Enter shortcuts have to work both from the search field and from
@@ -592,7 +579,6 @@ export function IconLibrary({
 				<IconsChrome
 					commandShortcut={modifierLabel === "⌘" ? "⌘K" : "Ctrl K"}
 					detailOpen={Boolean(detailIcon)}
-					homeHref={homeHref}
 					onOpenCommands={() => setPaletteOpen(true)}
 				>
 					<main

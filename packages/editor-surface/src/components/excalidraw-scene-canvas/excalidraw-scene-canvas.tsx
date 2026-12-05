@@ -76,7 +76,6 @@ function useHydrated(): boolean {
 }
 
 export interface DrawingEditorProps {
-	onApiChange?: (api: ExcalidrawImperativeAPI) => void;
 	onChange?: ExcalidrawProps["onChange"];
 	onSceneChange?: (scene: ExcalidrawScene) => void;
 	revision?: number | string;
@@ -114,7 +113,6 @@ function sceneFromExcalidrawChange(
 }
 
 export function DrawingEditor({
-	onApiChange,
 	onChange,
 	onSceneChange,
 	revision = "scene",
@@ -137,17 +135,13 @@ export function DrawingEditor({
 	} | null>(null);
 	const synchronizeLabels = useRef(createBranchLabelSynchronizer());
 	const releaseRoutes = useRef<ReturnType<typeof createFoldedRouteRelease> | undefined>(undefined);
-	const handleApiChange = useCallback(
-		(api: ExcalidrawImperativeAPI) => {
-			if (apiRef.current !== api) {
-				synchronizeLabels.current = createBranchLabelSynchronizer();
-				releaseRoutes.current = mutateElement ? createFoldedRouteRelease(mutateElement) : undefined;
-			}
-			apiRef.current = api;
-			onApiChange?.(api);
-		},
-		[onApiChange],
-	);
+	const handleApiChange = useCallback((api: ExcalidrawImperativeAPI) => {
+		if (apiRef.current !== api) {
+			synchronizeLabels.current = createBranchLabelSynchronizer();
+			releaseRoutes.current = mutateElement ? createFoldedRouteRelease(mutateElement) : undefined;
+		}
+		apiRef.current = api;
+	}, []);
 	const sceneKey = revision;
 	// Excalidraw reports changes only once a mounted editor has loaded its scene.
 	// The first change from the current editor fits that scene to the viewport;

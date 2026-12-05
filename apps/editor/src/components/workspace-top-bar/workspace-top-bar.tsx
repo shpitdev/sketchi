@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-export type WorkspaceStatus = "empty" | "error" | "loading" | "ready";
+export type WorkspaceStatus = "error" | "loading" | "ready";
 
 export interface WorkspaceTopBarProps {
 	actions?: ReactNode;
@@ -10,7 +10,6 @@ export interface WorkspaceTopBarProps {
 }
 
 const statusMeta: Record<WorkspaceStatus, { dot: string; label: string }> = {
-	empty: { dot: "sk-pill__dot--blueprint", label: "Empty" },
 	error: { dot: "sk-pill__dot--danger", label: "Error" },
 	loading: { dot: "sk-pill__dot--accent", label: "Generating" },
 	ready: { dot: "sk-pill__dot--ok", label: "Ready" },

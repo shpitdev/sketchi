@@ -29,6 +29,7 @@
 	},
 	"devDependencies": {
 		"@types/pngjs": "6.0.5",
-		"pngjs": "7.0.0"
+		"pngjs": "7.0.0",
+		"@rspack/core": "2.3.3"
 	}
 }

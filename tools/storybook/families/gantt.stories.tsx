@@ -7,6 +7,7 @@ import { ganttScenarios } from "@sketchi/diagram-scenarios";
 import { parseGanttDiagram } from "@sketchi/diagrams/families/gantt/document";
 
 import { GenerationWorkspace } from "../../../apps/studio/src/features/generation-workspace/index";
+import { scenarioDiagram } from "./scenario";
 
 const ganttFixture = familyForType("gantt").fixture;
 
@@ -23,28 +24,22 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-function scenarioDiagram(id: string) {
-	const scenario = ganttScenarios.find((entry) => entry.id === id);
-	if (!scenario) throw new Error(`Unknown Gantt scenario ${id}`);
-	return scenario.expectedDiagram;
-}
-
 /** Day ticks under a month band, phases, progress, and elbow dependencies into each start. */
 export const ReleasePlan: Story = {};
 
 /** Week ticks, milestones, and dependencies routed around the bars between them. */
 export const AppRelease: Story = {
-	args: { diagram: scenarioDiagram("app-release-gantt-v2") },
+	args: { diagram: scenarioDiagram(ganttScenarios, "app-release-gantt-v2") },
 };
 
 /** Names indented under phases, with phase spans in the date column, and a Today line. */
 export const PhasesAndToday: Story = {
-	args: { diagram: scenarioDiagram("cafe-fit-out-gantt-v2") },
+	args: { diagram: scenarioDiagram(ganttScenarios, "cafe-fit-out-gantt-v2") },
 };
 
 /** 28 tasks over seven months: month ticks with weekly gridlines, and the axis repeated below. */
 export const LongPlan: Story = {
-	args: { diagram: scenarioDiagram("data-platform-migration-gantt-v2") },
+	args: { diagram: scenarioDiagram(ganttScenarios, "data-platform-migration-gantt-v2") },
 };
 
 /** A multi-year roadmap reads in quarters, and long names wrap in the name column. */

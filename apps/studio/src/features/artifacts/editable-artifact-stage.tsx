@@ -69,10 +69,7 @@ export function useEditedDrawingDownload(scene: CanvasSpec) {
 
 interface EditableArtifactStageProps {
 	artifactId: string;
-	downloadName: string;
 	headerLinks: ReactNode;
-	loadingMessage: string;
-	showSceneFile?: boolean;
 	state: ArtifactViewState;
 }
 
@@ -98,16 +95,12 @@ function EditorFrame({
 
 function ReadyEditor({
 	artifactId,
-	downloadName,
 	headerLinks,
 	scene,
-	showSceneFile,
 }: {
 	artifactId: string;
-	downloadName: string;
 	headerLinks: ReactNode;
 	scene: CanvasSpec;
-	showSceneFile: boolean;
 }) {
 	const { dirty, onSceneChange, onDownload } = useEditedDrawingDownload(scene);
 	const urls = artifactRouteUrls(artifactId);
@@ -116,9 +109,9 @@ function ReadyEditor({
 			headerLinks={headerLinks}
 			actions={
 				<>
-					{showSceneFile ? <IconLink href={urls.scene} icon="scene" label="Scene file" /> : null}
+					<IconLink href={urls.scene} icon="scene" label="Scene file" />
 					<IconLink
-						download={`${downloadName}.excalidraw`}
+						download={`${artifactId}.excalidraw`}
 						href={urls.drawing}
 						onClick={onDownload}
 						icon="download"
@@ -142,10 +135,7 @@ function ReadyEditor({
 
 export function EditableArtifactStage({
 	artifactId,
-	downloadName,
 	headerLinks,
-	loadingMessage,
-	showSceneFile = false,
 	state,
 }: EditableArtifactStageProps) {
 	if (AsyncResult.isSuccess(state))
@@ -153,10 +143,8 @@ export function EditableArtifactStage({
 			<ReadyEditor
 				key={artifactId}
 				artifactId={artifactId}
-				downloadName={downloadName}
 				headerLinks={headerLinks}
 				scene={state.value.scene}
-				showSceneFile={showSceneFile}
 			/>
 		);
 	return (
@@ -169,7 +157,7 @@ export function EditableArtifactStage({
 			>
 				{AsyncResult.isFailure(state)
 					? resourceError(state, "Artifact could not be loaded.")
-					: loadingMessage}
+					: "Loading artifact..."}
 			</p>
 		</EditorFrame>
 	);

@@ -5,13 +5,8 @@ import { Effect, Result, Schema } from "effect";
 
 import { boundary, type CodeModeWorkflowEffect } from "./boundary";
 import { type BuildCommunityIcon, type BuildIconCatalog } from "./icons";
-import {
-	codeModeInputIssues,
-	failureResult,
-	FailureContextSchema,
-	issue,
-	workflowFailure,
-} from "./issues";
+import { failureResult, FailureContextSchema, issue, workflowFailure } from "./issues";
+import { formatContractSchemaError, inputIssues } from "./input";
 import { BuildRuntimeEnvironment } from "./runtime";
 import {
 	DEFAULT_ICON_SEARCH_LIMIT,
@@ -91,7 +86,7 @@ const searchIconsWorkflow = Effect.fn("codeMode.searchIcons.workflow")(function*
 		return yield* SearchIconsFailure.new({
 			status: "invalid_input",
 			context: {
-				issues: codeModeInputIssues(parsed.failure),
+				issues: inputIssues(formatContractSchemaError(parsed.failure)),
 			},
 		});
 	}

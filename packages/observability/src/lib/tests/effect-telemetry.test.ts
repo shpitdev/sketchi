@@ -144,8 +144,6 @@ describe("Workers Effect telemetry", () => {
 				}).pipe(Effect.withSpan("codeMode.buildFlowchart")),
 				{ runId: "run_test" },
 			);
-			const snapshot = (yield* Metric.snapshot).find(({ id }) => id === "sketchi_test_requests");
-			assert.isDefined(snapshot);
 			const [exported] = probe.spans;
 			assert.strictEqual(probe.spans.length, 1);
 			assert.deepStrictEqual(exported?.attributes["gen_ai.input.messages"], [{ content: prompt }]);

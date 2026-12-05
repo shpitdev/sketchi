@@ -147,7 +147,8 @@ content policy and redaction boundary. Never record credentials. Correlation use
 `withTelemetryCorrelation`; request, run, attempt, scenario, project and artifact IDs
 join retained events but are not metric attributes.
 
-`@sketchi/observability` provides the request-owned tracer, logger and metric registry.
+`@sketchi/observability` provides the request-owned tracer and logger, and
+`recordMetric`, which exports each metric update as a row on the current span.
 Preserve the existing Pipeline row/content/cause format, correlation and request-end
 flush behavior during conversion. Verify emitted, retained and queryable evidence
 separately; configuring telemetry is not proof that a request was recorded.

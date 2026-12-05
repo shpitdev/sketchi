@@ -1,8 +1,4 @@
-/**
- * TanStack Start's Worker entry, which wraps `src/server.tsx` in a `{ fetch }` module. Without it
- * Alchemy deploys `src/server.tsx` itself, whose default export is a bare handler function that
- * Cloudflare rejects at startup.
- */
+/** TanStack Start's default server entry: a `{ fetch }` module Cloudflare runs as the Worker. */
 const SERVER_ENTRY = "@tanstack/react-start/server-entry";
 
 /** Durable Objects keep running while they wait on I/O, and see client disconnects. */

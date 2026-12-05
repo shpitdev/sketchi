@@ -373,7 +373,6 @@ function normalizedRequestRoute(pathname: string): string {
 		"/api/v1/mindmaps/build",
 		"/api/v1/sequences/build",
 		"/codemode-export-harness",
-		"/mcp",
 		"/projects",
 	]);
 	return staticRoutes.has(pathname) ? pathname : "/unmatched";

@@ -21,8 +21,9 @@ import {
 	ArtifactStorage,
 	jsonSizeBytes,
 	type StoredArtifactFormat,
+	storageIssue,
 } from "./artifacts";
-import { FailureContextSchema, issue, storageFailureIssue } from "./issues";
+import { FailureContextSchema, issue } from "./issues";
 import {
 	ArtifactRenderFailed,
 	BuildRuntimeEnvironment,
@@ -330,7 +331,7 @@ export const exportAndStoreScene = Effect.fn("codeMode.artifacts.exportAndStore"
 					new ArtifactStorageFailure({
 						status: "storage_failed",
 						cause,
-						issues: [storageFailureIssue(cause, "storage_write_failed")],
+						issues: [storageIssue(cause.message, "storage_write_failed")],
 					}),
 			),
 		);
