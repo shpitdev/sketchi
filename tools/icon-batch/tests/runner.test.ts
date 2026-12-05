@@ -3,15 +3,47 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setImmediate } from "node:timers/promises";
 
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { type SketchiIcon } from "@sketchi/icon-catalog";
 import { type IconAuthorModel } from "@sketchi/icon-draw";
+import { Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { attemptCeilingUsd, type BatchAuthor, drawMark, type MarkAttempt } from "../src/draw-mark";
+import { attemptCeilingUsd, drawMark, type MarkAttempt } from "../src/draw-mark";
 import { initializeResvg } from "../src/excalidraw-export";
-import { BatchWriteError, runBatch } from "../src/runner";
-import { RunStore } from "../src/store";
+import { BatchWriteError, runBatch, type RunOptions } from "../src/runner";
+import { type CatalogMark } from "../src/selection";
+import { type BatchAuthor, type MarkRecord, RunStore } from "../src/store";
 import { ledgerCsv, summarize } from "../src/summary";
+
+type Store = (typeof RunStore)["Service"];
+const openStore = (dir: string): Promise<Store> =>
+	Effect.runPromise(RunStore.make(dir).pipe(Effect.provide(NodeServices.layer)));
+const readRecords = (store: Store) => Effect.runPromise(store.records);
+const saveRecord = (store: Store, record: MarkRecord) => Effect.runPromise(store.save(record));
+/** A batch over `store`, with draws written as async functions or Effects. */
+const runWith = ({
+	store,
+	draw,
+	...options
+}: Omit<RunOptions, "draw"> & {
+	readonly store: Store;
+	readonly draw: (
+		mark: CatalogMark,
+		author: BatchAuthor,
+		index: number,
+	) => Promise<MarkAttempt> | Effect.Effect<MarkAttempt>;
+}) =>
+	Effect.runPromise(
+		runBatch({
+			...options,
+			draw: (mark, author, index) =>
+				Effect.suspend(() => {
+					const drawn = draw(mark, author, index);
+					return Effect.isEffect(drawn) ? drawn : Effect.promise(() => drawn);
+				}),
+		}).pipe(Effect.provideService(RunStore, store)),
+	);
 
 const SONNET: IconAuthorModel = "anthropic/claude-sonnet-5-5";
 const OPUS: IconAuthorModel = "anthropic/claude-opus-5-5";
@@ -83,7 +115,7 @@ afterEach(async () => {
 
 describe("runBatch", () => {
 	it("retries a missed mark once with the stronger author, and keeps the recognized drawing", async () => {
-		const store = new RunStore(root);
+		const store = await openStore(root);
 		const plans: Record<string, Array<"recognized" | "missed" | "failed">> = {
 			first: ["recognized"],
 			rescued: ["missed", "recognized"],
@@ -91,7 +123,7 @@ describe("runBatch", () => {
 			broken: ["failed", "failed"],
 		};
 		const calls: string[] = [];
-		const outcome = await runBatch({
+		const outcome = await runWith({
 			marks: Object.keys(plans).map((slug) => icon(slug)),
 			store,
 			concurrency: 2,
@@ -109,7 +141,7 @@ describe("runBatch", () => {
 			`rescued:${OPUS}`,
 		]);
 		const records = Object.fromEntries(
-			(await store.records()).map((record) => [record.slug, record]),
+			(await readRecords(store)).map((record) => [record.slug, record]),
 		);
 		expect(records["first"]).toMatchObject({ status: "recognized", chosen: 0 });
 		expect(records["rescued"]).toMatchObject({ status: "recognized", chosen: 1 });
@@ -132,12 +164,12 @@ describe("runBatch", () => {
 	});
 
 	it("starts no draw that could pass the spend cap, and resumes where it stopped", async () => {
-		const store = new RunStore(root);
+		const store = await openStore(root);
 		const marks = ["a", "b", "c", "d", "e"].map((slug) => icon(slug));
 		const draw = async (_mark: unknown, author: BatchAuthor) => attempt(author, "recognized", 0.05);
 		// Each draw holds its $0.06 ceiling: $0.20 fits three, one at a time.
 		const ceilingUsd = () => 0.06;
-		const stopped = await runBatch({
+		const stopped = await runWith({
 			marks,
 			store,
 			concurrency: 1,
@@ -149,7 +181,7 @@ describe("runBatch", () => {
 		expect(stopped).toMatchObject({ settled: 3, pending: 2, capped: true });
 		expect(stopped.spentUsd).toBeCloseTo(0.15);
 
-		const resumed = await runBatch({
+		const resumed = await runWith({
 			marks,
 			store,
 			concurrency: 2,
@@ -166,9 +198,9 @@ describe("runBatch", () => {
 		// A draw at the engine's limits costs far more than a typical one; a $0.10 cap fits none.
 		expect(attemptCeilingUsd(SONNET)).toBeGreaterThan(0.3);
 		expect(attemptCeilingUsd(OPUS)).toBeGreaterThan(attemptCeilingUsd(SONNET));
-		const store = new RunStore(root);
+		const store = await openStore(root);
 		let draws = 0;
-		const outcome = await runBatch({
+		const outcome = await runWith({
 			marks: [icon("dear")],
 			store,
 			concurrency: 1,
@@ -184,12 +216,12 @@ describe("runBatch", () => {
 	});
 
 	it("waits for draws in flight to settle before deciding the cap is reached", async () => {
-		const store = new RunStore(root);
+		const store = await openStore(root);
 		// Two $0.10 ceilings fill a $0.20 cap, but each draw costs a cent: all five fit.
 		const twoStarted = Promise.withResolvers<void>();
 		const release = Promise.withResolvers<void>();
 		let started = 0;
-		const batch = runBatch({
+		const batch = runWith({
 			marks: ["a", "b", "c", "d", "e"].map((slug) => icon(slug)),
 			store,
 			concurrency: 4,
@@ -214,10 +246,10 @@ describe("runBatch", () => {
 	});
 
 	it("does not strand a waiter when settled draws spend the exact cap", async () => {
-		const store = new RunStore(root);
+		const store = await openStore(root);
 		const ceiling = attemptCeilingUsd(OPUS);
 		const draw = vi.fn(async () => attempt(OPUS, "recognized", ceiling));
-		const outcome = await runBatch({
+		const outcome = await runWith({
 			marks: ["a", "b", "c", "d", "e"].map((slug) => icon(slug)),
 			store,
 			concurrency: 4,
@@ -230,7 +262,7 @@ describe("runBatch", () => {
 	}, 5_000);
 
 	it("keeps a failed checkpoint's reservation across restart without replaying the draw", async () => {
-		const store = new RunStore(root);
+		const store = await openStore(root);
 		const tmp = join(store.marksDir, "charged.json.tmp");
 		const ceiling = attemptCeilingUsd(OPUS);
 		const draw = vi
@@ -245,12 +277,12 @@ describe("runBatch", () => {
 			spendCapUsd: ceiling,
 			authors: { first: OPUS, retry: OPUS },
 		};
-		const failure = await runBatch({ ...options, store, draw }).catch((error: unknown) => error);
+		const failure = await runWith({ ...options, store, draw }).catch((error: unknown) => error);
 		expect(failure).toMatchObject({ spentUsd: ceiling });
 		await rm(tmp, { recursive: true });
-		const restart = new RunStore(root);
+		const restart = await openStore(root);
 		for (const spendCapUsd of [ceiling, 2 * ceiling]) {
-			const outcome = await runBatch({ ...options, store: restart, spendCapUsd, draw });
+			const outcome = await runWith({ ...options, store: restart, spendCapUsd, draw });
 			expect(outcome).toMatchObject({
 				settled: 0,
 				pending: 1,
@@ -258,22 +290,22 @@ describe("runBatch", () => {
 				unresolved: ["charged"],
 			});
 		}
-		const unresolved = await restart.records();
+		const unresolved = await readRecords(restart);
 		expect(summarize(unresolved)).toMatchObject({ attempts: 0, unresolved: 1, costUsd: ceiling });
 		expect(ledgerCsv(unresolved)).toContain("charged,CHARGED,devtools-ci,unresolved,0,");
 		if (!(failure instanceof BatchWriteError)) throw new Error("Expected a write failure");
-		for (const replacement of failure.unwritten) await restart.save(replacement);
-		const reconciled = await runBatch({ ...options, store: restart, draw });
+		for (const replacement of failure.unwritten) await saveRecord(restart, replacement);
+		const reconciled = await runWith({ ...options, store: restart, draw });
 		expect(reconciled).toMatchObject({ settled: 1, pending: 0, spentUsd: ceiling, unresolved: [] });
 		expect(draw).toHaveBeenCalledTimes(1);
 	});
 
 	it("does not dispatch if the reservation cannot be written", async () => {
-		const store = new RunStore(root);
+		const store = await openStore(root);
 		await mkdir(join(store.marksDir, "blocked.json.tmp"), { recursive: true });
 		const draw = vi.fn(async () => attempt(SONNET, "recognized"));
 		await expect(
-			runBatch({
+			runWith({
 				marks: [icon("blocked")],
 				store,
 				concurrency: 1,
@@ -283,7 +315,7 @@ describe("runBatch", () => {
 			}),
 		).rejects.toMatchObject({ spentUsd: 0 });
 		expect(draw).not.toHaveBeenCalled();
-		expect(await store.records()).toEqual([]);
+		expect(await readRecords(store)).toEqual([]);
 	});
 
 	it.each(["preview", "record"] as const)(
@@ -294,38 +326,46 @@ describe("runBatch", () => {
 			const finishLive = Promise.withResolvers<void>();
 			const liveStarted = Promise.withResolvers<void>();
 			const writeEnded = Promise.withResolvers<void>();
-			const fail = async (write: () => Promise<void>) => {
-				writing.resolve();
-				await failWrite.promise;
-				try {
-					await write();
-				} finally {
-					writeEnded.resolve();
-				}
-			};
-			const store = new RunStore(root);
+			const fail = <E>(write: Effect.Effect<void, E>) =>
+				Effect.promise(async () => {
+					writing.resolve();
+					await failWrite.promise;
+				}).pipe(Effect.andThen(write), Effect.ensuring(Effect.sync(() => writeEnded.resolve())));
+			const real = await openStore(root);
+			let store = real;
 			const broken = icon("broken");
 			const { previews: _, ...previous } = attempt(SONNET, "missed", 0.125);
-			const checkpoint = { ...broken, attempts: [previous] };
-			await store.save(checkpoint);
+			const checkpoint = {
+				slug: "broken",
+				name: "BROKEN",
+				collection: "devtools-ci",
+				attempts: [previous],
+			};
+			await saveRecord(store, checkpoint);
 			if (step === "preview") {
-				const savePreviews = store.savePreviews.bind(store);
-				vi.spyOn(store, "savePreviews").mockImplementation((slug, index, previews) => {
-					if (slug !== broken.slug) return savePreviews(slug, index, previews);
-					return fail(async () => {
-						await mkdir(store.previewPath(slug, index, 28), { recursive: true });
-						await savePreviews(slug, index, previews);
-					});
-				});
+				store = {
+					...real,
+					savePreviews: (slug, index, previews) =>
+						slug !== broken.slug
+							? real.savePreviews(slug, index, previews)
+							: fail(
+									Effect.promise(() =>
+										mkdir(real.previewPath(slug, index, 28), { recursive: true }),
+									).pipe(Effect.andThen(real.savePreviews(slug, index, previews))),
+								),
+				};
 			} else {
-				const save = store.save.bind(store);
-				vi.spyOn(store, "save").mockImplementation((record) => {
-					if (record.slug !== broken.slug || record.reservation) return save(record);
-					return fail(async () => {
-						await mkdir(join(store.marksDir, `${broken.slug}.json.tmp`));
-						await save(record);
-					});
-				});
+				store = {
+					...real,
+					save: (record) =>
+						record.slug !== broken.slug || record.reservation
+							? real.save(record)
+							: fail(
+									Effect.promise(() => mkdir(join(real.marksDir, `${broken.slug}.json.tmp`))).pipe(
+										Effect.andThen(real.save(record)),
+									),
+								),
+				};
 			}
 
 			const draws: string[] = [];
@@ -339,7 +379,7 @@ describe("runBatch", () => {
 				spendCapUsd: 2.125,
 			};
 			let finished = false;
-			const failure = runBatch({
+			const failure = runWith({
 				...options,
 				draw: async (mark, author, index) => {
 					draws.push(`${mark.slug}:${index}`);
@@ -368,7 +408,7 @@ describe("runBatch", () => {
 				finishedBeforeDrain: false,
 			});
 			expect(error).toMatchObject({ spentUsd: step === "record" ? 1.375 : 0.875 });
-			const records = await store.records();
+			const records = await readRecords(store);
 			expect(records.find((record) => record.slug === "live")).toMatchObject({
 				status: "recognized",
 				attempts: [{ costUsd: 0.25 }],
@@ -390,7 +430,7 @@ describe("runBatch", () => {
 				});
 				expect(error).toMatchObject({ unwritten: [] });
 				const resumed: string[] = [];
-				const outcome = await runBatch({
+				const outcome = await runWith({
 					...options,
 					draw: async (mark, author) => {
 						resumed.push(mark.slug);
@@ -404,8 +444,8 @@ describe("runBatch", () => {
 	);
 
 	it("keeps a draw that throws as a failed attempt counted at its ceiling", async () => {
-		const store = new RunStore(root);
-		const outcome = await runBatch({
+		const store = await openStore(root);
+		const outcome = await runWith({
 			marks: [icon("broken")],
 			store,
 			concurrency: 1,
@@ -418,7 +458,7 @@ describe("runBatch", () => {
 		});
 		expect(outcome).toMatchObject({ settled: 1, capped: false });
 		expect(outcome.spentUsd).toBeCloseTo(1.5);
-		const [record] = await store.records();
+		const [record] = await readRecords(store);
 		expect(record?.status).toBe("failed");
 		expect(record?.attempts.map((done) => done.error)).toEqual([
 			{ tag: "Defect", message: "logs unreachable" },
@@ -428,10 +468,10 @@ describe("runBatch", () => {
 
 	it("leaves the first author to the source, holding the dearer model's ceiling, and retries with Opus", async () => {
 		expect(attemptCeilingUsd("source")).toBe(attemptCeilingUsd(OPUS));
-		const store = new RunStore(root);
+		const store = await openStore(root);
 		const calls: BatchAuthor[] = [];
 		const held: BatchAuthor[] = [];
-		const outcome = await runBatch({
+		const outcome = await runWith({
 			marks: [icon("missed")],
 			store,
 			concurrency: 1,
@@ -449,15 +489,15 @@ describe("runBatch", () => {
 		expect(outcome).toMatchObject({ settled: 1, capped: false });
 		expect(calls).toEqual(["source", OPUS]);
 		expect(held).toContain("source");
-		const [record] = await store.records();
+		const [record] = await readRecords(store);
 		// The attempt records the model the source chose.
 		expect(record?.attempts.map((done) => done.author)).toEqual([SONNET, OPUS]);
 	});
 
 	it("counts a mark the cap left pending in spend and in the ledger", async () => {
-		const store = new RunStore(root);
+		const store = await openStore(root);
 		// The Sonnet attempt fits; the Opus retry's ceiling does not.
-		const outcome = await runBatch({
+		const outcome = await runWith({
 			marks: [icon("halfway")],
 			store,
 			concurrency: 1,
@@ -467,7 +507,7 @@ describe("runBatch", () => {
 			draw: async (_mark, author) => attempt(author, "missed", 0.02),
 		});
 		expect(outcome).toMatchObject({ settled: 0, pending: 1, capped: true });
-		const records = await store.records();
+		const records = await readRecords(store);
 		expect(summarize(records)).toMatchObject({ settled: 0, pending: 1, attempts: 1 });
 		expect(summarize(records).costUsd).toBeCloseTo(0.02);
 		const [, row] = ledgerCsv(records).split("\n");
@@ -479,7 +519,7 @@ it("charges the failed draw's ceiling when its log never prices and does not rep
 	await initializeResvg();
 	vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 	try {
-		const store = new RunStore(root);
+		const store = await openStore(root);
 		const reading = Promise.withResolvers<void>();
 		let posts = 0;
 		const fetch: typeof globalThis.fetch = async (_input, init) => {
@@ -494,7 +534,7 @@ it("charges the failed draw's ceiling when its log never prices and does not rep
 			return Response.json({ result: {} });
 		};
 		const ceiling = attemptCeilingUsd(SONNET);
-		const batch = runBatch({
+		const batch = runWith({
 			// Must reach the gateway even though the catalog name is too long for the draw input.
 			marks: [
 				{
@@ -515,7 +555,7 @@ it("charges the failed draw's ceiling when its log never prices and does not rep
 						name: mark.name,
 						author,
 						traceId: "unpriced-draw",
-						loadCatalogSvg: async (slug) => (slug === mark.slug ? validSvg : undefined),
+						loadCatalogSvg: (slug) => Effect.succeed(slug === mark.slug ? validSvg : undefined),
 					},
 				),
 		});
@@ -523,7 +563,7 @@ it("charges the failed draw's ceiling when its log never prices and does not rep
 		await vi.advanceTimersByTimeAsync(30_000);
 		expect(await batch).toMatchObject({ capped: true, pending: 2, spentUsd: ceiling });
 		expect(posts).toBe(1);
-		const [record] = await store.records();
+		const [record] = await readRecords(store);
 		expect(record?.attempts).toMatchObject([
 			{ outcome: "failed", estimatedCostUsd: ceiling, logIds: ["log-1"] },
 		]);
@@ -555,13 +595,13 @@ it.each(["disconnect", "refusal", "invalid SVG", "missing source", "oversized no
 				traceId: "dispatch-proof",
 				// 257 characters, 1028 UTF-8 bytes.
 				...(failure === "oversized note" ? { note: "🖍".repeat(257) } : {}),
-				loadCatalogSvg: async (slug) => {
-					if (slug !== "source") return undefined;
-					if (failure === "missing source") throw new Error("source unreadable");
-					return failure === "invalid SVG" ? "not an SVG" : validSvg;
+				loadCatalogSvg: (slug) => {
+					if (slug !== "source") return Effect.succeed(undefined);
+					if (failure === "missing source") return Effect.die(new Error("source unreadable"));
+					return Effect.succeed(failure === "invalid SVG" ? "not an SVG" : validSvg);
 				},
 			},
-		);
+		).pipe(Effect.runPromise);
 		const sent = failure === "disconnect" || failure === "refusal";
 		expect({ requests, mark }).toMatchObject({
 			requests: sent ? ["POST"] : [],
@@ -626,9 +666,9 @@ it.each(["missing", "reported"] as const)(
 				name: "Docker",
 				author: SONNET,
 				traceId: "judge-usage",
-				loadCatalogSvg: async () => validSvg,
+				loadCatalogSvg: () => Effect.succeed(validSvg),
 			},
-		);
+		).pipe(Effect.runPromise);
 		expect(dispatches).toEqual(["POST:icon-author", "POST:icon-author", "POST:icon-judge"]);
 		expect(result).toMatchObject({ outcome: "drawn", logIds: [] });
 		expect(result.estimatedCostUsd).toBeCloseTo(

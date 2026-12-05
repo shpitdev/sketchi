@@ -66,7 +66,9 @@ pnpm nx draw icon-batch -- recipe-sheets --collection palantir --theme dark
   unpriced draw that dispatched a POST without complete usage counts at its
   ceiling, even if no log ID came back. A failure before dispatch costs zero.
 - A write failure stops new draws. Admitted draws finish and the command
-  reports the full accounted spend before it exits with an error. A preview
+  reports the full accounted spend before it exits with an error.
+  Interrupting `draw` (Ctrl-C) also lets admitted draws finish and record
+  their charge; marks still waiting do not start. A preview
   failure does not discard the recipe or its charge. If a result could not
   be saved or the process died after reserving it, the next run counts the
   unresolved reservation at its ceiling and skips that mark, even if the

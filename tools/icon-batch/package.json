@@ -3,6 +3,7 @@
 	"private": true,
 	"type": "module",
 	"dependencies": {
+		"@effect/platform-node": "catalog:",
 		"@excalidraw/excalidraw": "0.18.1",
 		"@resvg/resvg-wasm": "2.6.2",
 		"@sketchi/icon-catalog": "workspace:*",

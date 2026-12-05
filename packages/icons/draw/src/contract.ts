@@ -44,7 +44,7 @@ const IconDrawUsage = Schema.Struct({
 });
 export interface IconDrawUsage extends Schema.Schema.Type<typeof IconDrawUsage> {}
 
-const IconJudgeVerdict = Schema.Struct({
+export const IconJudgeVerdict = Schema.Struct({
 	recognizable: Schema.Boolean,
 	/** `source` or a look-alike's catalog slug; omitted when the judge gave no answer. */
 	picked: Schema.optionalKey(Schema.String),
@@ -55,7 +55,7 @@ const IconJudgeVerdict = Schema.Struct({
 });
 export interface IconJudgeVerdict extends Schema.Schema.Type<typeof IconJudgeVerdict> {}
 
-const AuthorTurnOutcome = Schema.Struct({
+export const AuthorTurnOutcome = Schema.Struct({
 	outcome: Schema.Literals(["drawn", "accepted", "invalid"]),
 	issues: Schema.optionalKey(Schema.Array(Schema.String)),
 });
