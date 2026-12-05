@@ -76,6 +76,7 @@ const handle = Effect.fn("playground.http.chat")(function* (request: Request) {
 	);
 	const chat = yield* Chat.fromPrompt(Prompt.concat(studioSystemPrompt(logos), compact));
 	const events = studioReplyStream({
+		runId: body.runId,
 		run: () => chat.streamText({ prompt: [], toolkit, maxSteps: MAX_AGENT_STEPS, concurrency: 1 }),
 		outcome: studioTurnOutcome(turn),
 	}).pipe(
