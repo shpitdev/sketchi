@@ -7,7 +7,7 @@ stage holds depends on its name:
 | Stage | Holds | Deployed by |
 | --- | --- | --- |
 | `production` | the production Workers, their data and custom domains; refuses any plan that deletes or replaces a resource | `app-production-deploy`, on every push to `main` that reaches the apps or this stack |
-| `preview` | only the data every PR preview shares: D1, the Studio artifacts bucket and span storage; protected like production | `app-preview`, before each PR's stage |
+| `preview` | only the data every PR preview shares: D1, the Studio artifacts bucket and span storage; protected like production | `preview-data-deploy`, on a push to `main` that changes this stack or the span schema, or by dispatch; never from a PR |
 | `pr-<number>` | a Worker Preview of each production Worker, bound to the `preview` stage's data | `app-preview`, on each push to a PR labelled `preview`; destroyed when the PR closes |
 | anything else | its own copy of everything, suffixed with the stage, on workers.dev only | by hand |
 
@@ -21,7 +21,7 @@ Credentials come from the environment, never from a file in the repo:
 | Variable | What |
 | --- | --- |
 | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | Deploy token for the account |
-| `SKETCHI_TELEMETRY_CATALOG_TOKEN` | R2 Data Catalog token for the span sink and table maintenance. The catalog keeps the token it was given last, so `production` and `preview` need their long-lived ones, not a short-lived token. `pr-<number>` stages don't read it |
+| `SKETCHI_TELEMETRY_CATALOG_TOKEN` | R2 Data Catalog token for the span sink and table maintenance. The catalog keeps the token it was given last, so `production` and `preview` need their long-lived ones (GitHub `production` secrets `SKETCHI_TELEMETRY_CATALOG_TOKEN` and `SKETCHI_PREVIEW_TELEMETRY_CATALOG_TOKEN`), not a short-lived token. `pr-<number>` stages don't read it |
 | `ALCHEMY_STAGE` | Stage to plan or deploy; `infra:destroy` reads the stage only from here |
 | `SKETCHI_ALLOW_PRODUCTION=1` | Required to run the `production` stage; CI sets it |
 | `SKETCHI_WEB_DOMAIN` | Optional, non-production: `name[,alias...]` sketchi.app hostnames for the web Worker |

@@ -19,8 +19,8 @@ Web's preview links to the Icons and Playground previews of the same PR. `web`, 
 `icons` are public product surfaces; `editor` is internal and not linked from public
 navigation.
 
-A first deploy builds and uploads all four apps in about 40 seconds. Later pushes rebuild and
-upload only the apps whose inputs changed.
+A first preview run takes about two minutes. Later pushes rebuild and upload only the apps whose
+inputs changed: about 1.5 minutes when one app changed, under a minute when none did.
 
 ## Data isolation
 
@@ -32,9 +32,10 @@ Previews bind the shared preview data, never production's, and carry no secrets:
   `sketchi-telemetry-preview`.
 
 The stack's `preview` stage owns these resources. It has no Workers and, like production,
-refuses any plan that deletes or replaces a resource; `infra:destroy` refuses it too. A PR stage
-references them with `.ref(..., { stage: "preview" })` and creates no D1, bucket or pipeline of
-its own. Production-only settings stay off: icons doesn't open real Excalidraw library
+refuses any plan that deletes or replaces a resource; `infra:destroy` refuses it too. It deploys
+only from `main`, through `preview-data-deploy` (on a push that changes `infra/` or the span
+schema, or by dispatch), so no PR can change it. A PR stage references it with
+`.ref(..., { stage: "preview" })` and creates no D1, bucket or pipeline of its own. Production-only settings stay off: icons doesn't open real Excalidraw library
 submissions, and Studio's daily icon draws are capped at 100.
 
 AI, Browser Run and Worker Loader bindings are the same as production's. Durable Objects run in
@@ -43,24 +44,26 @@ each Preview's own namespaces.
 ## Workflow and comments
 
 `app-preview` runs on a labelled PR's pushes, on adding the `preview` label, and on close.
-Unlabelled PRs deploy nothing, adding another label runs nothing, and forks are excluded.
+Unlabelled PRs deploy nothing, adding another label runs nothing, and forks are excluded. Pushes
+deploy only PRs to `main`; closing cleans up a PR to any base.
 
 The deploy job:
 
 1. checks out the PR head and fails if its `infra/` predates Alchemy previews (rebase onto
    `main`);
-2. re-checks that the PR is still open once it holds the deploy lock, so a deploy queued at
-   close time doesn't recreate the previews;
-3. deploys the `preview` stage, which usually has no changes;
-4. deploys stage `pr-<number>` and reads each app's URL from the stack's outputs;
-5. updates one sticky bot comment (`<!-- sketchi-preview -->`) with the status, each app's URL,
+2. once it holds the deploy lock, skips unless the PR is still open at this run's commit, so a
+   deploy queued at close time doesn't recreate the previews and an older push can't overwrite a
+   newer one;
+3. deploys stage `pr-<number>` and reads each app's URL from the stack's outputs. Only this step
+   gets the Cloudflare token; install and builds run without it;
+4. updates one sticky bot comment (`<!-- sketchi-preview -->`) with the status, each app's URL,
    the commit and the workflow run.
 
 Manual dispatch takes an open same-repository PR number, including a stacked PR whose base is
 not `main`, and adds the `preview` label first so a later close cleans up.
 
 Deploys and cleanups share `cloudflare-pipeline-bound-upload` with production deploys: one at a
-time, queued, never cancelled.
+time, queued, never cancelled. Every job that holds it times out after 15 minutes.
 
 For routing or rendering changes, replay the relevant scenarios against the Studio preview MCP
 (`pr-<number>-sketchi-studio`) and inspect a small set of exported PNGs.
@@ -69,19 +72,25 @@ For routing or rendering changes, replay the relevant scenarios against the Stud
 
 Closing a PR that has the `preview` label or a preview comment runs `infra:destroy` for its
 stage, which deletes the four Previews in a few seconds, and marks the comment `deleted`. The
-Workers and the shared preview data are untouched. Cloudflare also evicts the least recently
+Workers and the shared preview data are untouched.
+
+Nothing retries a failed cleanup. If `cleanup-preview` fails, re-run it, or destroy the stage by
+hand with a token that can upload Workers:
+`ALCHEMY_STAGE=pr-<number> pnpm nx run infra:destroy`. Cloudflare also evicts the least recently
 deployed Preview at its limit (100 Free / 500 Paid per Worker).
 
 ## Required configuration
 
-- GitHub `staging`: `CLOUDFLARE_ACCOUNT_ID`; `ALCHEMY_CLOUDFLARE_API_TOKEN`, the preview deploy
-  token `sketchi-alchemy-preview-ci`; and `SKETCHI_TELEMETRY_CATALOG_TOKEN`, the catalog token
-  `sketchi-telemetry-catalog-preview` scoped to `sketchi-telemetry-preview`. The `preview`
-  stage's catalog keeps the token it was given last, so CI must keep passing this long-lived one.
-- GitHub `production`: `ALCHEMY_CLOUDFLARE_API_TOKEN` (the Alchemy deploy token) and
-  `SKETCHI_TELEMETRY_CATALOG_TOKEN` (the span sink and catalog maintenance token) for
-  production deploys. Its `CLOUDFLARE_API_TOKEN` is the Wrangler deploy token, kept for a
-  rollback.
+- GitHub `staging`: `CLOUDFLARE_ACCOUNT_ID` and `ALCHEMY_CLOUDFLARE_API_TOKEN`, the PR preview
+  token `sketchi-alchemy-pr-preview-ci`. It holds only Workers Scripts Write and Secrets Store
+  Write: enough to upload Previews and read Alchemy's state, whose access token lives in the
+  account Secrets Store, but no D1, R2, Pipelines or DNS rights.
+- GitHub `production` (deployable from `main` only): `ALCHEMY_CLOUDFLARE_API_TOKEN` (the Alchemy
+  deploy token), `SKETCHI_TELEMETRY_CATALOG_TOKEN` (production's span sink and catalog
+  maintenance token) and `SKETCHI_PREVIEW_TELEMETRY_CATALOG_TOKEN` (the `preview` stage's,
+  `sketchi-telemetry-catalog-preview`, scoped to `sketchi-telemetry-preview`). Each catalog keeps
+  the token it was given last, so these stay long-lived. Its `CLOUDFLARE_API_TOKEN` is the
+  Wrangler deploy token, kept for a rollback.
 
 Infisical project `sketchi`, path `/github`, is the source of GitHub environment
 secrets: `staging` maps to GitHub `staging`; `prod` maps to GitHub `production`.

@@ -1,13 +1,11 @@
 name: app-preview
 
-# Previews are opt-in. A same-repository PR labelled `preview` gets a Worker Preview of each of the
-# four apps, redeployed on every push, as the Alchemy stage `pr-<n>`; a dispatch previews any open
-# same-repository PR, including a stacked one, and labels it. Closing a PR destroys its stage
-# whenever it has the label or a preview comment.
+# Previews are opt-in. A same-repository PR to `main` labelled `preview` gets a Worker Preview of
+# each of the four apps, redeployed on every push, as the Alchemy stage `pr-<n>`; a dispatch
+# previews any open same-repository PR, including a stacked one, and labels it. Closing any PR
+# destroys its stage whenever it has the label or a preview comment, whatever its base.
 on:
   pull_request:
-    branches:
-      - main
     types:
       - opened
       - synchronize
@@ -133,9 +131,13 @@ jobs:
 
   deploy-preview:
     needs: resolve-preview-pr
-    if: github.event.action != 'closed'
+    # Pushes deploy PRs to `main`; a dispatch deploys any open PR, including a stacked one.
+    if: >-
+      github.event.action != 'closed' &&
+      (github.event_name == 'workflow_dispatch' || github.event.pull_request.base.ref == 'main')
     runs-on: ubuntu-latest
     environment: staging
+    timeout-minutes: 15
     concurrency:
       # One Alchemy deploy at a time in this account, shared with production; pending runs queue.
       group: cloudflare-pipeline-bound-upload
@@ -143,8 +145,7 @@ jobs:
       queue: max
     env:
       PR_NUMBER: ${{ needs.resolve-preview-pr.outputs.pr_number }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
-      CLOUDFLARE_API_TOKEN: ${{ secrets.ALCHEMY_CLOUDFLARE_API_TOKEN }}
+      PREVIEW_SHA: ${{ needs.resolve-preview-pr.outputs.sha }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -161,38 +162,37 @@ jobs:
 
       - uses: ./.github/actions/setup-workspace
 
-      - name: Re-check PR is open
+      - name: Re-check the PR is open at this commit
         id: still-open
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          # This job holds the deploy lock now. If the PR closed while it was queued, cleanup
-          # may already have run, so deploying would recreate the previews.
-          state="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --jq .state)"
-          if [ "$state" = open ]; then
-            echo "open=true" >> "$GITHUB_OUTPUT"
-          else
+          # This job holds the deploy lock now. If the PR closed while it was queued, cleanup may
+          # already have run, so deploying would recreate the previews. If it moved on, a newer
+          # run is queued, and deploying this commit after it would leave the previews stale.
+          read -r state head < <(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --jq '"\(.state) \(.head.sha)"')
+          if [ "$state" != open ]; then
             echo "open=false" >> "$GITHUB_OUTPUT"
             echo "::notice::PR #${PR_NUMBER} is ${state}; skipping the preview deploy."
+          elif [ "$head" != "$PREVIEW_SHA" ]; then
+            echo "open=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::PR #${PR_NUMBER} moved on to ${head:0:12}; its own run deploys that."
+          else
+            echo "open=true" >> "$GITHUB_OUTPUT"
           fi
 
-      # The `preview` stage owns the data every PR preview binds: D1, the artifacts bucket and
-      # span storage. It refuses any plan that deletes or replaces them; usually it has no changes.
-      - name: Deploy shared preview data
-        if: steps.still-open.outputs.open == 'true'
-        env:
-          ALCHEMY_STAGE: preview
-          SKETCHI_TELEMETRY_CATALOG_TOKEN: ${{ secrets.SKETCHI_TELEMETRY_CATALOG_TOKEN }}
-        run: pnpm nx run infra:deploy
-
       # Stage `pr-<n>`: a Worker Preview named `pr-<n>` of each production Worker, bound to the
-      # shared preview data and no secrets. Alchemy rebuilds and uploads only the apps that changed.
+      # shared data of the `preview` stage, which deploys from `main`, and no secrets. Alchemy
+      # rebuilds and uploads only the apps that changed. Only this step gets the Cloudflare token,
+      # which can upload Workers and read Alchemy's state, and nothing else.
       - name: Deploy PR previews
         if: steps.still-open.outputs.open == 'true'
         id: deploy
         env:
           ALCHEMY_STAGE: pr-${{ needs.resolve-preview-pr.outputs.pr_number }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.ALCHEMY_CLOUDFLARE_API_TOKEN }}
         run: |
           set -euo pipefail
           pnpm nx run infra:deploy | tee "$RUNNER_TEMP/deploy.log"
@@ -211,7 +211,7 @@ jobs:
         with:
           pr-number: ${{ env.PR_NUMBER }}
           status: ready
-          sha: ${{ needs.resolve-preview-pr.outputs.sha }}
+          sha: ${{ env.PREVIEW_SHA }}
           urls: ${{ steps.deploy.outputs.urls }}
 
       - name: Comment preview failure
@@ -220,10 +220,11 @@ jobs:
         with:
           pr-number: ${{ env.PR_NUMBER }}
           status: failed
-          sha: ${{ needs.resolve-preview-pr.outputs.sha }}
+          sha: ${{ env.PREVIEW_SHA }}
 
   cleanup-preview:
-    # Runs on a close whenever a preview can exist, so none outlives its PR.
+    # Runs on a close whenever a preview can exist, so none outlives its PR. A failed destroy
+    # leaves the stage behind; remove it by hand (docs/preview-deploys.md).
     needs: resolve-preview-pr
     if: >-
       github.event_name == 'pull_request' &&
@@ -232,6 +233,7 @@ jobs:
       needs.resolve-preview-pr.outputs.cleanup == 'true'
     runs-on: ubuntu-latest
     environment: staging
+    timeout-minutes: 15
     concurrency:
       # Same queue as deploy-preview, which re-checks the PR state once it holds the lock.
       group: cloudflare-pipeline-bound-upload

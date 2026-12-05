@@ -41,6 +41,8 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     environment: production
+    # A full deploy takes about a minute; a hung one must not hold the shared lock for hours.
+    timeout-minutes: 15
     concurrency:
       # One production deploy at a time, in push order. Shared with PR previews, which upload
       # Pipeline-bound Workers in the same account.

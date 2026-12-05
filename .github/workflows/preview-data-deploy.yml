@@ -1,0 +1,45 @@
+name: preview-data-deploy
+run-name: shared preview data at ${{ github.sha }}
+
+# The `preview` stage of the Alchemy stack: the D1, artifacts bucket and span storage every PR
+# preview binds. It deploys only from `main`, so a PR can never change shared preview data, and it
+# refuses any plan that deletes or replaces a resource. PR stages only read it.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "infra/**"
+      - "packages/observability/spans.schema.json"
+      - "!infra/README.md"
+  workflow_dispatch:
+
+env:
+  NX_DAEMON: "false"
+  NX_TUI: "false"
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    # Main-only, and its Alchemy token is the data-capable one; the `staging` token PRs get is not.
+    environment: production
+    timeout-minutes: 15
+    concurrency:
+      group: cloudflare-pipeline-bound-upload
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - uses: ./.github/actions/setup-workspace
+
+      - name: Deploy the shared preview data with Alchemy
+        env:
+          ALCHEMY_STAGE: preview
+          DO_NOT_TRACK: "1"
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.ALCHEMY_CLOUDFLARE_API_TOKEN }}
+          # The catalog keeps the token it was given last, so this stays the long-lived,
+          # bucket-scoped preview catalog token.
+          SKETCHI_TELEMETRY_CATALOG_TOKEN: ${{ secrets.SKETCHI_PREVIEW_TELEMETRY_CATALOG_TOKEN }}
+        run: pnpm nx run infra:deploy
