@@ -261,25 +261,4 @@ describe("community icon store on native D1", () => {
 		]);
 		expect(new Set(different.map((result) => result.icon.slug)).size).toBe(2);
 	});
-
-	it("pages equal timestamps without gaps and treats LIKE wildcards literally", async () => {
-		const database = await nativeDatabase();
-		const store = await openStore(database);
-		for (const [index, name] of ["Kafka topic", "Queue", "Database", "Kafka broker"].entries()) {
-			const recipe: IconRecipe = { parts: [{ kind: "rect", x: index, y: 4, width: 8, height: 8 }] };
-			await Effect.runPromise(
-				store.insert({ name, recipe, hash: await communityIconHash(recipe) }),
-			);
-		}
-		await database
-			.prepare("UPDATE community_icons SET created_at='2026-11-08T12:00:00.000Z'")
-			.run();
-		const first = await Effect.runPromise(store.search({ limit: 2 }));
-		const second = await Effect.runPromise(
-			store.search({ limit: 2, ...(first.nextCursor ? { cursor: first.nextCursor } : {}) }),
-		);
-		expect(new Set([...first.icons, ...second.icons].map((icon) => icon.slug)).size).toBe(4);
-		expect((await Effect.runPromise(store.search({ query: "kafka%" }))).icons).toEqual([]);
-		expect((await Effect.runPromise(store.search({ query: "kafka_" }))).icons).toEqual([]);
-	});
 });

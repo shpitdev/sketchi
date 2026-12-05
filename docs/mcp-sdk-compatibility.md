@@ -24,7 +24,7 @@ Sketchi constructs no SDK client.
 
 No test pins the SDK version. The MCP server tests
 (`apps/studio/src/features/mcp/tests/mcp.server.test.ts`,
-`apps/icons/tests/mcp.test.ts`) list and call tools without credentials, and
+`apps/icons/tests/mcp.test.ts`) list tools without credentials, and
 the hand-run `pnpm sanity` initializes a deployed Studio's MCP endpoint and
 calls `execute` without an Authorization header.
 

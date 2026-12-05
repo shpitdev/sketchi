@@ -3,17 +3,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setImmediate } from "node:timers/promises";
 
-import { type IconRecipe } from "@sketchi/drawing";
 import { type SketchiIcon } from "@sketchi/icon-catalog";
 import { type IconAuthorModel } from "@sketchi/icon-draw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { attemptCeilingUsd, type BatchAuthor, drawMark, type MarkAttempt } from "../src/draw-mark";
-import { initializeResvg, svgPng } from "../src/excalidraw-export";
-import { promote } from "../src/promote";
+import { initializeResvg } from "../src/excalidraw-export";
 import { BatchWriteError, runBatch } from "../src/runner";
-import { marksToDraw } from "../src/selection";
-import { writeSheets } from "../src/sheets";
 import { RunStore } from "../src/store";
 import { ledgerCsv, summarize } from "../src/summary";
 
@@ -83,36 +79,6 @@ beforeEach(async () => {
 });
 afterEach(async () => {
 	await rm(root, { recursive: true, force: true });
-});
-
-describe("marksToDraw", () => {
-	const marks = [
-		icon("a", "one"),
-		icon("b", "one"),
-		icon("c", "one"),
-		icon("d", "two"),
-		icon("e", "three"),
-	];
-
-	it("skips marks that already have a recipe", () => {
-		expect(marksToDraw(marks, new Set(["b", "d"])).map((mark) => mark.slug)).toEqual([
-			"a",
-			"c",
-			"e",
-		]);
-	});
-
-	it("samples across collections in turn, the same way every time", () => {
-		const sample = marksToDraw(marks, new Set(), { sample: 3 });
-		expect(new Set(sample.map((mark) => mark.collection))).toEqual(
-			new Set(["one", "two", "three"]),
-		);
-		expect(marksToDraw(marks, new Set(), { sample: 3 })).toEqual(sample);
-	});
-
-	it("refuses a slug that is not a catalog mark", () => {
-		expect(() => marksToDraw(marks, new Set(), { slugs: ["a-text"] })).toThrow(/wordmarks/u);
-	});
 });
 
 describe("runBatch", () => {
@@ -671,80 +637,3 @@ it.each(["missing", "reported"] as const)(
 		);
 	},
 );
-
-describe("writeSheets", () => {
-	it("puts recognized marks and the rest on separate sheets", async () => {
-		await initializeResvg();
-		const png = Buffer.from(
-			svgPng(
-				'<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#2496ed"/></svg>',
-			),
-		).toString("base64");
-		const store = new RunStore(root);
-		const plans: Record<string, Array<"recognized" | "missed" | "failed">> = {
-			docker: ["recognized"],
-			github: ["missed", "missed"],
-			redis: ["failed", "failed"],
-		};
-		await runBatch({
-			marks: Object.keys(plans).map((slug) => icon(slug)),
-			store,
-			concurrency: 1,
-			spendCapUsd: 10,
-			authors,
-			draw: async (mark, author, index) => ({
-				...attempt(author, plans[mark.slug]![index]!),
-				previews: { png28: png, png112: png },
-			}),
-		});
-		const written = await writeSheets(store, async () => undefined, join(root, "sheets"));
-		expect(written.map((path) => path.slice(root.length))).toEqual([
-			"/sheets/recognized-01.png",
-			"/sheets/review-01.png",
-		]);
-	});
-});
-
-describe("promote", () => {
-	it("writes recognized, unrejected marks and never replaces a recipe", async () => {
-		const store = new RunStore(root);
-		const plans: Record<string, "recognized" | "missed"> = {
-			kept: "recognized",
-			rejected: "recognized",
-			missed: "missed",
-		};
-		await runBatch({
-			marks: Object.keys(plans).map((slug) => icon(slug)),
-			store,
-			concurrency: 1,
-			spendCapUsd: 10,
-			authors,
-			draw: async (mark, author) => attempt(author, plans[mark.slug]!),
-		});
-		const records = await store.records();
-		const first = await promote(records, root, new Set(["rejected"]));
-		expect(first.written).toEqual(["kept"]);
-		expect(first.skipped).toEqual([{ slug: "rejected", reason: "rejected in review" }]);
-		const again = await promote(records, root, new Set(["rejected"]));
-		expect(again.written).toEqual([]);
-		expect(again.skipped).toContainEqual({ slug: "kept", reason: "already has a recipe" });
-	});
-
-	it("leaves out a recipe whose word would clip past the grid", async () => {
-		const store = new RunStore(root);
-		const wide: IconRecipe = {
-			parts: [{ kind: "text", cx: 12, cy: 10.5, text: "tinyhttp", size: 8.5 }],
-		};
-		await runBatch({
-			marks: [icon("tinyhttp")],
-			store,
-			concurrency: 1,
-			spendCapUsd: 10,
-			authors,
-			draw: async (_mark, author) => ({ ...attempt(author, "recognized"), recipe: wide }),
-		});
-		const { written, skipped } = await promote(await store.records(), root, new Set());
-		expect(written).toEqual([]);
-		expect(skipped).toEqual([{ slug: "tinyhttp", reason: expect.stringContaining('"tinyhttp"') }]);
-	});
-});

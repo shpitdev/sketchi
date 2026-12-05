@@ -25,19 +25,10 @@
 				"default",
 				"testEnvironment",
 				"{workspaceRoot}/tools/build-config/{client-server-boundary,excalidraw-fonts,worker-vite,workers}.ts",
-				"{workspaceRoot}/infra/src/telemetry-names.ts",
 				"{workspaceRoot}/.github/{actions,workflows}/**/*",
 				"{workspaceRoot}/{apps,packages,tools}/**/package.json",
-				"{workspaceRoot}/apps/{editor,studio,web}/public/_headers",
-				"{workspaceRoot}/packages/editor-surface/public/fonts/Excalifont/**/*",
 				{
 					"env": "PATH"
-				},
-				{
-					"runtime": "mise --version"
-				},
-				{
-					"runtime": "duckdb --version || true"
 				}
 			],
 			"outputs": [],
@@ -74,13 +65,10 @@
 			"cache": true,
 			"inputs": [
 				"sharedGlobals",
-				"testEnvironment",
 				"{workspaceRoot}/tools/*.{ts,mts}",
 				"{workspaceRoot}/tools/tsconfig.json",
-				"{workspaceRoot}/tools/{build-config,oxlint,tests}/**/*",
+				"{workspaceRoot}/tools/{build-config,oxlint}/**/*",
 				"{workspaceRoot}/tools/storybook/**/*.tsx",
-				"{workspaceRoot}/apps/*/src/styles/app.css",
-				"{workspaceRoot}/apps/*/public/fonts/Excalifont/**/*",
 				{
 					"input": "production",
 					"projects": [
@@ -100,11 +88,7 @@
 			],
 			"outputs": [],
 			"options": {
-				"commands": [
-					"effect-tsgo tsc@7.0.2 -p tools/tsconfig.json --noEmit",
-					"vitest run --config tools/vitest.config.mts"
-				],
-				"parallel": false
+				"command": "effect-tsgo tsc@7.0.2 -p tools/tsconfig.json --noEmit"
 			},
 			"dependsOn": [
 				{

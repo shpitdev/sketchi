@@ -423,9 +423,7 @@ Each result with a delivered Excalidraw scene carries `metrics`: how the scene
 holds up when a person drags its shapes in the editor. The scene runs through
 Excalidraw 0.18.1's own restore, drag and binding code, with the canvas's
 release step (`createRouteRelease`, drawing/excalidraw) after every pointer
-move. `edit-session.ts` is that session;
-[`arrow-edits.test.tsx`](../../packages/editor-surface/src/tests/arrow-edits.test.tsx)
-drags every maintained scenario through it too. `excalidraw-editor.ts` loads
+move. `edit-session.ts` is that session. `excalidraw-editor.ts` loads
 Excalidraw's editor module into plain Node with a linkedom DOM. The first touch
 re-places every bound arrow before anything moves. Then each shape holding a
 bound arrow is dragged from a freshly opened scene by one of seven offsets

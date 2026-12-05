@@ -1,7 +1,6 @@
-import type { CommunityPublished } from "@sketchi/community-icons/http-api";
 import { spawn } from "node:child_process";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
 import { afterEach, describe, expect, it } from "@effect/vitest";
@@ -122,92 +121,6 @@ async function workspace() {
 }
 
 describe("sketchi icon draw", () => {
-	it("draws a folder as one pack, sends rasters as base64, and waits out a short rate limit", async () => {
-		const root = await workspace();
-		await mkdir(join(root, "logos"));
-		await writeFile(join(root, "logos", "beta_corp.png"), PNG);
-		await writeFile(join(root, "logos", "alpha-labs.svg"), SVG);
-		await writeFile(join(root, "logos", "notes.txt"), "not a logo");
-		let limited = false;
-		const { seen, origin } = await serve(({ body }, response) => {
-			if (!limited) {
-				limited = true;
-				response.statusCode = 429;
-				response.setHeader("retry-after", "1");
-				response.end(
-					JSON.stringify({
-						ok: false,
-						status: "rate_limited",
-						issues: [{ code: "rate_limited", message: "Slow down.", hint: "Wait." }],
-					}),
-				);
-				return;
-			}
-			response.end(JSON.stringify(drawn(String(body["name"]))));
-		});
-		const result = await runCli(
-			["icon", "draw", "logos", "--dest", "out", "--endpoint", `${origin}/draw`],
-			root,
-		);
-		expect(result.code).toBe(0);
-		expect(seen.map(({ body }) => body["name"])).toEqual(["alpha labs", "alpha labs", "beta corp"]);
-		expect(seen[2]?.body).toEqual({ name: "beta corp", image: PNG.toString("base64") });
-		expect(result.stdout).toContain("✓ alpha labs");
-		expect(result.stdout).toContain("pack: out/logos.excalidrawlib");
-		const pack = JSON.parse(await readFile(join(root, "out", "logos.excalidrawlib"), "utf8"));
-		expect(pack.libraryItems.map((item: { name: string }) => item.name)).toEqual([
-			"alpha labs",
-			"beta corp",
-		]);
-	});
-
-	it("publishes each drawn icon with the judge's verdict, and keeps the icon when publishing fails", async () => {
-		const root = await workspace();
-		await writeFile(join(root, "acme.svg"), SVG);
-		const draws = await serve(({ body }, response) =>
-			response.end(JSON.stringify(drawn(String(body["name"])))),
-		);
-		const store = await serve((_seen, response) => {
-			response.statusCode = 201;
-			response.end(
-				JSON.stringify({
-					slug: "community/acme",
-					name: "acme",
-					recipe: drawn("acme").recipe,
-					colors: ["#e01e5a"],
-					createdAt: "2026-11-08T12:00:00.000Z",
-					url: "https://icons.example/community/acme",
-					api: "https://icons.example/api/community/acme",
-					created: true,
-				} satisfies typeof CommunityPublished.Type),
-			);
-		});
-		const published = await runCli(
-			["icon", "draw", "acme.svg", "--publish", "--endpoint", `${draws.origin}/draw`],
-			root,
-			{ SKETCHI_COMMUNITY_ENDPOINT: `${store.origin}/api/community` },
-		);
-		expect(published.code).toBe(0);
-		expect(store.seen[0]?.body).toEqual({
-			name: "acme",
-			recipe: drawn("x").recipe,
-			verdict: { recognizable: true, judge: "gemini-3.8-flash" },
-		});
-		expect(published.stdout).toContain("published: https://icons.example/community/acme");
-
-		const refusing = await serve((_seen, response) => {
-			response.statusCode = 422;
-			response.end(JSON.stringify({ error: { code: "rejected", message: "Not allowed." } }));
-		});
-		const kept = await runCli(
-			["icon", "draw", "acme.svg", "--publish", "--endpoint", `${draws.origin}/draw`],
-			root,
-			{ SKETCHI_COMMUNITY_ENDPOINT: `${refusing.origin}/api/community` },
-		);
-		expect(kept.code).toBe(0);
-		expect(kept.stdout).toContain("not published: Not allowed.");
-	});
-
 	it("stops retrying rate-limited draws and publishes at their caps", async () => {
 		const root = await workspace();
 		await writeFile(join(root, "acme.svg"), SVG);

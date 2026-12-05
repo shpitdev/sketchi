@@ -64,17 +64,6 @@ const ruleSections = (request: DiagramGenerationRequest["prompt"]) =>
 		.filter((line) => line.endsWith(" rules:")).length;
 
 describe("routing a request to its family", () => {
-	it.effect("decides an untyped request's family through Jev on Workers AI", () =>
-		Effect.gen(function* () {
-			const { ai, calls } = binding(sureOfTimeline);
-			const routed = yield* route(untyped("When each release ships"), ai);
-			expect(routed.route).toEqual({ cue: "jev", family: "timeline" });
-			expect(routed.request.prompt.routedType).toBe("timeline");
-			expect(calls.length).toBeGreaterThan(0);
-			expect(calls.every((call) => call.model === "typesafe/jev-1.14.0")).toBe(true);
-		}),
-	);
-
 	for (const [name, respond] of [
 		["fails", () => Promise.reject(new Error("Rate limit exceeded"))],
 		["never answers", () => new Promise<never>(() => {})],

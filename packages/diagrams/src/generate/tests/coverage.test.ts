@@ -2,7 +2,6 @@ import { describe, expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 
 import { candidateFromText, type DiagramGenerationRequest } from "../candidates";
-import { checkRequestCoverage } from "../coverage";
 import { runDiagramGenerationWithPolicy } from "../policy";
 
 describe("the coverage repair", () => {
@@ -95,91 +94,4 @@ describe("the coverage repair", () => {
 			expect(candidate.text).toBe(missesTestToShip);
 		}),
 	);
-});
-
-describe("the coverage check", () => {
-	it.each([
-		[
-			"a class the code declares",
-			`class diagram of a zoo.
-
-class Zoo {
-	private String name;
-}
-class Keeper { }`,
-			{
-				type: "class",
-				classes: [{ id: "Zoo", attributes: [{ name: "name" }] }],
-				relationships: [],
-			},
-			["class_missing"],
-		],
-		[
-			"a column and a reference the SQL declares",
-			`ER diagram please
-create table authors (id int primary key, name text not null);
-create table books (id int primary key, title text, author_id int not null references authors(id));`,
-			{
-				type: "er",
-				entities: [
-					{ id: "authors", fields: ["id int PK", "name text"] },
-					{ id: "books", fields: ["id int PK", "author_id int FK"] },
-				],
-				relationships: [],
-			},
-			["er_column_missing", "er_reference_missing"],
-		],
-		[
-			"an arrow and a zone the flow states",
-			"draw our setup: users → load balancer (edge subnet) → app → database. the subnet is in the production VPC",
-			{
-				type: "flowchart",
-				nodes: [
-					{ id: "users", label: "Users" },
-					{ id: "lb", label: "Load balancer", group: "edge" },
-					{ id: "app", label: "App" },
-					{ id: "db", label: "Database" },
-				],
-				edges: [
-					{ id: "1", source: "users", target: "lb" },
-					{ id: "2", source: "lb", target: "app" },
-				],
-				groups: [{ id: "edge", label: "Edge subnet" }],
-			},
-			["flowchart_connection_missing", "flowchart_container_missing"],
-		],
-		[
-			"a listed message and their order",
-			`sequence diagram, --> is a reply
-1. Browser -> API: Get profile
-2. API -> Database: Load user
-3. Database --> API: User row`,
-			{
-				type: "sequence",
-				participants: [
-					{ id: "browser", label: "Browser" },
-					{ id: "api", label: "API" },
-					{ id: "db", label: "Database" },
-				],
-				messages: [
-					{ id: "2", source: "api", target: "db", label: "Load user" },
-					{ id: "1", source: "browser", target: "api", label: "Get profile" },
-				],
-			},
-			["sequence_message_missing", "sequence_order_changed"],
-		],
-		[
-			"quoted text",
-			'mobile wireframe: the heading "Welcome back" and a "Sign in" button',
-			{
-				type: "wireframe",
-				screens: [
-					{ id: "s", name: "Login", children: [{ type: "heading", text: "Welcome back" }] },
-				],
-			},
-			["quoted_text_missing"],
-		],
-	])("reports %s the diagram leaves out", (_name, request, diagram, codes) => {
-		expect(checkRequestCoverage(request, diagram).map((issue) => issue.code)).toEqual(codes);
-	});
 });

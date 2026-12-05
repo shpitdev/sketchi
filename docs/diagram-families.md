@@ -11,26 +11,25 @@ Each [family](../packages/diagrams/src/families/) owns its document, layout and 
 
 | Stage | Where | Guard |
 | --- | --- | --- |
-| family folder | `packages/diagrams/src/families/<name>/`: `document.ts` (Effect Schema contract and semantic validation), `build.ts` (the `defineBuild` operation: normalize, check, render, counts), `docs.ts`, `rules.ts`, and layout, rendering, readout and fixtures as the family needs them. Follow the shared Effect diagnostic policy. | compile, family tests, generated-response pipeline |
+| family folder | `packages/diagrams/src/families/<name>/`: `document.ts` (Effect Schema contract and semantic validation), `build.ts` (the `defineBuild` operation: normalize, check, render, counts), `docs.ts`, `rules.ts`, and layout, rendering, readout and fixtures as the family needs them. Follow the shared Effect diagnostic policy. | compile, fuzz suite, generated-response pipeline |
 | registry | A descriptor in `families` (`packages/diagrams/src/family.ts`) with the operation, label, HTTP path, build, fixture, docs and any canvas roles. `DIAGRAM_TYPES`, `CanonicalDiagramSchema` and `renderDiagram` derive from it. Export the bound build from `build/builds.ts` and add the family to `canonicalDocumentFromDiagram` (`build/documents.ts`). | compile, offline-build pipeline |
 | family docs | `families/<name>/docs.ts`: the CLI wizard choice, the MCP catalog entry and examples, and the Studio chat tool name and description. MCP docs, the CLI wizard (`GENERATION_TYPE_OPTIONS` in `apps/cli/src/generation-types.ts`) and Studio chat tools loop over it. | compile, MCP tool list |
-| family tests | `families/<name>/tests/`: at most `<name>.test.ts`, `<name>-fuzz.test.ts` and `regressions.test.ts` (see the Tests section of `AGENTS.md`). Use `test-<name>` for the family suite. Timeline fuzz runs in `test-timeline`; families with larger fuzz runs have separate targets in `packages/diagrams/project.json`. | the family's own tests |
+| family fuzz suite | `families/<name>/tests/<name>-fuzz.test.ts`; flowchart and state-machine fuzz live in `graph/tests/routing*-fuzz.test.ts` (see the Tests section of `AGENTS.md`). `test-<name>` runs a sample; families with larger fuzz runs have separate targets in `packages/diagrams/project.json`. Timeline fuzz runs in `test-timeline`. | the family's fuzz suite |
 | Excalidraw conversion | `packages/drawing`. Any new renderer role must convert and validate (`src/scene.ts`). | offline-build pipeline |
 | generation prompt | The family's entries in `IR_INSTRUCTIONS` and `FAMILY_EXAMPLES` (`packages/diagrams/src/generate/messages.ts`) and in `FAMILY_OPTIONS` (`family-questions.ts`). | compile, generate tests; generated quality in Frontierclimb |
 | generation output parsing | The `parsers` entry and validation-error mapping in `generate/candidates.ts`. Diagnostics should carry repair hints. | compile, generated-response pipeline |
 | Studio chat | The family's `tool-<toolName>` entry in `BUILD_TOOLS` (`apps/studio/src/features/chat/build-result.ts`) and its line in the chat policy (`packages/diagrams/src/build/policy.ts`). | review; the chat agent test covers only the tool list |
 | CLI | `sketchi create`, `generate --type` and the offline builder read the registry. Add a changeset for `@sketchi/cli`. | offline-build pipeline, CLI behavior tests |
 | generate API request | `POST /api/v1/generate` decodes `GenerateRequest` (`packages/diagrams/src/generate/contract.ts`), whose `type` is any of `DIAGRAM_TYPES`, in `apps/studio/src/features/generate/api.server.ts`. | request schema |
-| maintained scenarios | `tools/scenarios`: scenarios with checks scored on the model's own diagram, registered in `diagramScenarios` or the reliability scenarios. | scenario regressions and Frontierclimb |
+| maintained scenarios | `tools/scenarios`: scenarios with checks scored on the model's own diagram, registered in `diagramScenarios` or the reliability scenarios. | grader calibration and Frontierclimb |
 | Gallery story | `tools/storybook/families/<name>.stories.tsx`. | Local visual review with `pnpm storybook` |
 
 The [offline CLI test](../apps/cli/tests/cli.test.ts) creates diagrams from JSON
-and exports a valid Excalidraw file. Family tests check document builds and
-rendering. The [Studio generate API test](../apps/studio/src/features/generate/tests/api.server.test.ts)
+and exports a valid Excalidraw file. The [Studio generate API test](../apps/studio/src/features/generate/tests/api.server.test.ts)
 feeds a model reply per family through HTTP and decodes the returned document,
 scene, and Excalidraw file as the CLI would. Frontierclimb owns the graded model
-quality checks. Run the affected family regressions and full fuzz targets when
-changing their implementations.
+quality checks. Run the affected family's full fuzz target when changing its
+implementation.
 
 Groups (labeled regions around related steps) are a flowchart feature, not a
 family; see `docs/flowchart-groups.md`. So are nested architecture zones and

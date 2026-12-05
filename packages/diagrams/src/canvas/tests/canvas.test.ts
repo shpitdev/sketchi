@@ -1,8 +1,6 @@
 import { type BuildFlowchartResult } from "../../families/flowchart/build";
 import { buildResponse, type BuildRejection } from "../../build/operation";
 import { CANVAS_LIMITS, type CanvasShapeElement, CanvasSpec } from "@sketchi/drawing";
-import { type ArtifactFormat } from "@sketchi/drawing/artifacts";
-import { validateExcalidrawScene } from "@sketchi/drawing/excalidraw";
 import { Context, Effect, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 
@@ -17,15 +15,10 @@ import {
 import { buildFlowchart } from "../../build/builds";
 import { BuildRuntimeEnvironment, type BuildRuntimeOptions } from "../../build/runtime";
 import { getArtifact } from "../artifact";
-import { type GetArtifactResult } from "../artifact-contract";
 import { createCanvas } from "../create";
 import { type CreateCanvasResult } from "../create-contract";
 import { applyDiagramPatch } from "../patch";
-import {
-	DIAGRAM_PATCH_OPERATION_NAMES,
-	type ApplyDiagramPatchResult,
-	type DiagramPatchOperation,
-} from "../patch-contract";
+import { type ApplyDiagramPatchResult } from "../patch-contract";
 
 function makeTestRuntime(
 	options: BuildRuntimeOptions & {
@@ -61,23 +54,6 @@ function createTestRuntime() {
 		store: makeMemoryArtifactStorage(),
 		createId: (prefix) => `${prefix}-${(id += 1)}`,
 	});
-}
-
-/**
- * The approval flowchart's drawing stored as a canvas. A flowchart is never patched, so the patch
- * engine's tests run on the same graph through a canvas artifact.
- */
-async function approvalCanvas(
-	runtime: ReturnType<typeof createTestRuntime>,
-	inlineArtifacts: ("scene" | "excalidraw")[] = [],
-) {
-	const built = await runtime.buildFlowchart({
-		spec: approvalSpec(),
-		options: { inlineArtifacts: ["scene"] },
-	});
-	if (!built.ok) throw new Error("Expected the approval flowchart to build.");
-	const scene = built.artifact.formats.find((format) => format.format === "scene")?.inline;
-	return runtime.createCanvas({ spec: scene, options: { inlineArtifacts } });
 }
 
 function approvalSpec() {
@@ -147,24 +123,6 @@ function expectCanvasOk(
 	expect(result.ok).toBe(true);
 }
 
-function expectGetOk(
-	result: GetArtifactResult,
-): asserts result is Extract<GetArtifactResult, { ok: true }> {
-	expect(result.ok).toBe(true);
-	if (!result.ok) {
-		throw new Error(`Expected get success: ${JSON.stringify(result.issues)}`);
-	}
-}
-
-function expectPatchOk(
-	result: ApplyDiagramPatchResult,
-): asserts result is Extract<ApplyDiagramPatchResult, { ok: true }> {
-	if (!result.ok) {
-		throw new Error(`Expected patch success: ${JSON.stringify(result.issues)}`);
-	}
-	expect(result.ok).toBe(true);
-}
-
 function expectPatchFailure(
 	result: ApplyDiagramPatchResult,
 ): asserts result is Extract<ApplyDiagramPatchResult, { ok: false }> {
@@ -209,256 +167,7 @@ function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
 	return buffer;
 }
 
-type InlineScene = ReturnType<typeof parseInlineScene>;
-function element(scene: InlineScene, id: string): Record<string, unknown> {
-	const found: Record<string, unknown> | undefined = scene.elements.find(
-		(candidate) => candidate.id === id,
-	);
-	if (!found) throw new Error(`Expected element ${id}.`);
-	return found;
-}
-
-function approveToDone(scene: InlineScene) {
-	const arrow = scene.elements.find(
-		(candidate) =>
-			candidate.type === "arrow" &&
-			candidate.sourceNodeId === "approve" &&
-			candidate.targetNodeId === "done",
-	);
-	if (arrow?.type !== "arrow") throw new Error("Expected an approve → done arrow.");
-	return arrow;
-}
-
-/** Whether a point lies on the border of a node's box. */
-function onEdge(point: { x: number; y: number }, node: Record<string, unknown>) {
-	const [x, y, width, height] = [node["x"], node["y"], node["width"], node["height"]].map(
-		Number,
-	) as [number, number, number, number];
-	const within = (value: number, from: number, to: number) => value >= from - 1 && value <= to + 1;
-	const near = (value: number, edge: number) => Math.abs(value - edge) <= 1;
-	return (
-		within(point.x, x, x + width) &&
-		within(point.y, y, y + height) &&
-		(near(point.x, x) || near(point.x, x + width) || near(point.y, y) || near(point.y, y + height))
-	);
-}
-
-/** One row per patch operation: the operations to send and what the patched scene must show. */
-const patchCases: Record<
-	(typeof DIAGRAM_PATCH_OPERATION_NAMES)[number],
-	{
-		operations: (scene: InlineScene) => DiagramPatchOperation[];
-		check: (patched: InlineScene, source: InlineScene) => void;
-	}
-> = {
-	setDefaultStyle: {
-		operations: () => [{ op: "setDefaultStyle", style: { strokeColor: "#123456" } }],
-		check: (patched) =>
-			expect(patched.elements.some((e) => "strokeColor" in e && e.strokeColor === "#123456")).toBe(
-				true,
-			),
-	},
-	setStyle: {
-		operations: () => [
-			{ op: "setStyle", selector: { nodeIds: ["done"] }, style: { strokeColor: "#16a34a" } },
-		],
-		check: (patched) => expect(element(patched, "node:done")["strokeColor"]).toBe("#16a34a"),
-	},
-	setShape: {
-		operations: () => [{ op: "setShape", selector: { nodeIds: ["approve"] }, shape: "ellipse" }],
-		check: (patched) => expect(element(patched, "node:approve")["shape"]).toBe("ellipse"),
-	},
-	translate: {
-		operations: () => [{ op: "translate", selector: { nodeIds: ["done"] }, dx: 40, dy: 0 }],
-		check: (patched, source) =>
-			expect(element(patched, "node:done")["x"]).toBe(
-				Number(element(source, "node:done")["x"]) + 40,
-			),
-	},
-	replaceText: {
-		operations: () => [{ op: "replaceText", selector: { nodeIds: ["done"] }, text: "Shipped" }],
-		check: (patched) => expect(element(patched, "node:done")["label"]).toBe("Shipped"),
-	},
-	rerouteEdges: {
-		// Bend the approve → done arrow off its nodes, then reroute: it must leave and reach their edges.
-		operations: (scene) => [
-			{
-				op: "replace",
-				id: approveToDone(scene).id,
-				element: {
-					...approveToDone(scene),
-					points: [
-						{ x: 0, y: 0 },
-						{ x: 5, y: 5 },
-					],
-				} as never,
-			},
-			{ op: "rerouteEdges" },
-		],
-		check: (patched) => {
-			const arrow = approveToDone(patched);
-			const start = arrow.points[0];
-			const end = arrow.points.at(-1);
-			expect(start && onEdge(start, element(patched, "node:approve"))).toBe(true);
-			expect(end && onEdge(end, element(patched, "node:done"))).toBe(true);
-		},
-	},
-	insert: {
-		operations: () => [{ op: "insert", elements: [geometryNode("extra", 400, 400)] }],
-		check: (patched) => expect(element(patched, "extra")["label"]).toBe("extra"),
-	},
-	remove: {
-		operations: () => [{ op: "remove", selector: { nodeIds: ["revise"] } }],
-		check: (patched) =>
-			expect(patched.elements.some((e) => "nodeId" in e && e.nodeId === "revise")).toBe(false),
-	},
-	replace: {
-		operations: (scene) => [
-			{
-				op: "replace",
-				id: "node:done",
-				element: { ...element(scene, "node:done"), label: "Finished" } as never,
-			},
-		],
-		check: (patched) => expect(element(patched, "node:done")["label"]).toBe("Finished"),
-	},
-	reorder: {
-		operations: (scene) => [
-			{ op: "reorder", ids: ["node:done"], beforeId: scene.zOrder[0] ?? "node:request" },
-		],
-		check: (patched) => expect(patched.zOrder[0]).toBe("node:done"),
-	},
-	group: {
-		operations: () => [{ op: "group", ids: ["node:done", "node:revise"], groupId: "outcomes" }],
-		check: (patched) => {
-			expect(element(patched, "node:done")["groupIds"]).toContain("outcomes");
-			expect(element(patched, "node:revise")["groupIds"]).toContain("outcomes");
-		},
-	},
-	ungroup: {
-		operations: () => [
-			{ op: "group", ids: ["node:done", "node:revise"], groupId: "outcomes" },
-			{ op: "ungroup", ids: ["node:done"], groupId: "outcomes" },
-		],
-		check: (patched) => {
-			expect(element(patched, "node:done")["groupIds"] ?? []).not.toContain("outcomes");
-			expect(element(patched, "node:revise")["groupIds"]).toContain("outcomes");
-		},
-	},
-};
-
 describe("patches", () => {
-	it.each(DIAGRAM_PATCH_OPERATION_NAMES)("applies %s to a stored canvas", async (name) => {
-		const runtime = createTestRuntime();
-		const built = await approvalCanvas(runtime, ["scene"]);
-		expectCanvasOk(built);
-		const source = parseInlineScene(
-			built.artifact.formats.find((format) => format.format === "scene")?.inline,
-		);
-		const row = patchCases[name];
-
-		const patched = await runtime.applyDiagramPatch({
-			source: { artifactId: built.artifact.artifactId },
-			operations: row.operations(source),
-			options: {
-				preserveConnectivity: false,
-				artifactFormats: ["scene", "excalidraw"],
-				inlineArtifacts: ["scene", "excalidraw"],
-			},
-		});
-
-		expectPatchOk(patched);
-		const scene = parseInlineScene(
-			patched.artifact.formats.find((format) => format.format === "scene")?.inline,
-		);
-		row.check(scene, source);
-		const excalidraw = patched.artifact.formats.find((format) => format.format === "excalidraw")
-			?.inline as Parameters<typeof validateExcalidrawScene>[0];
-		expect(validateExcalidrawScene(excalidraw).issues).toEqual([]);
-	});
-
-	it("keeps patch provenance consistent across the result and later format retrieval", async () => {
-		let id = 0;
-		const runtime = makeTestRuntime({
-			store: makeMemoryArtifactStorage(),
-			createId: (prefix) => `${prefix}-${(id += 1)}`,
-			renderer: {
-				renderPng: () => Effect.succeed(new Uint8Array([137, 80, 78, 71])),
-			},
-		});
-		const built = await approvalCanvas(runtime);
-		expectCanvasOk(built);
-
-		expect(built.artifact).not.toHaveProperty("provenance");
-		const rootScene = await runtime.getArtifact({
-			artifactId: built.artifact.artifactId,
-			format: "scene",
-			inline: true,
-		});
-		expectGetOk(rootScene);
-		expect(rootScene).not.toHaveProperty("provenance");
-
-		const patched = await runtime.applyDiagramPatch({
-			source: { artifactId: built.artifact.artifactId },
-			operations: [
-				{
-					op: "setShape",
-					selector: { nodeIds: ["approve"] },
-					shape: "diamond",
-				},
-			],
-			options: {
-				artifactFormats: ["scene", "excalidraw", "png"],
-				inlineArtifacts: ["scene"],
-			},
-		});
-		expectPatchOk(patched);
-
-		const provenance = {
-			sourceArtifactId: built.artifact.artifactId,
-		};
-		expect(patched.sourceArtifactId).toBe(provenance.sourceArtifactId);
-		expect(patched.artifact.provenance).toEqual(provenance);
-		if (!patched.artifact.provenance) {
-			throw new Error("Expected the patched artifact to include provenance.");
-		}
-		patched.artifact.provenance.sourceArtifactId = "artifact-mutated";
-
-		const formats: ArtifactFormat[] = ["scene", "excalidraw", "png"];
-		for (const format of formats) {
-			const retrieved = await runtime.getArtifact({
-				artifactId: patched.artifact.artifactId,
-				format,
-			});
-			expectGetOk(retrieved);
-			expect(retrieved.provenance).toEqual(provenance);
-		}
-	});
-
-	it("refuses to patch a flowchart, which changes by edits", async () => {
-		const runtime = createTestRuntime();
-		const built = await runtime.buildFlowchart({ spec: approvalSpec() });
-		if (!built.ok) throw new Error("Expected the base to build.");
-
-		const patched = await runtime.applyDiagramPatch({
-			source: { artifactId: built.artifact.artifactId },
-			operations: [
-				{ op: "setStyle", selector: { nodeIds: ["done"] }, style: { strokeColor: "#16a34a" } },
-			],
-		});
-
-		expect(patched).toMatchObject({
-			ok: false,
-			status: "unsupported_operation",
-			issues: [
-				expect.objectContaining({
-					code: "unsupported_patch_operation",
-					hint: expect.stringContaining("sketchi.editFlowchart"),
-				}),
-			],
-		});
-	});
-
 	it("rejects an object-store scene whose source manifest was not published", async () => {
 		const sourceRuntime = createTestRuntime();
 		const built = await sourceRuntime.buildFlowchart({

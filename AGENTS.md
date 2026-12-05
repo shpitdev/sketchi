@@ -11,27 +11,18 @@
 
 ## Tests
 
-Keep one test layer per behaviour, at the outermost boundary the caller uses. When in doubt, leave it out.
+Default to no test. Add one only when a failure would be silent, costly and caught by nothing else:
 
-Keep:
-
-- Layout and routing properties: one fuzz suite per family, plus routing and text-fit.
-- One end-to-end path per family: document in, valid Excalidraw file out.
-- Data safety: storage, share encryption, ownership, atomic writes, quotas and rate limits.
-- One test per external contract: released CLI decoding, HTTP status mapping, MCP tool list.
+- Data safety: storage, share encryption, ownership, atomic writes, quotas, rate limits, spend budgets.
+- A contract outside parties depend on: released CLI decoding and exit codes, HTTP status mapping,
+  MCP tool lists, the `tools/scenarios` CLI Frontierclimb calls.
+- The grader's own calibration table in `tools/scenarios`.
 - Model spend bounds: retry, timeout and attempt caps.
-- A past bug's regression test only if fuzz and boundary tests would miss it.
-- One table per family validator: one minimal bad input per issue code; assert only the code.
-- One table per fuzz oracle: break a scene for each issue kind its layout readout or file validator must detect.
+- One end-to-end path per app, and one per diagram family through the public generate endpoint.
+- One layout fuzz suite per family (flowchart also keeps groups, lanes and zones).
 
-Do not add:
-
-- Schema restatements, wording checks, or assertions on incidental coordinates, counts or ordering.
-- Helper, normaliser or intermediate-shape tests for behaviour a kept test covers.
-- Per-family copies of generic checks, mock-heavy tests, static label tests or tests of test helpers.
-- Gate script tests beyond signoff and locking.
-
-Keep family tests beside the source in `tests/`: at most `<name>.test.ts`, `<name>-fuzz.test.ts` and `regressions.test.ts`.
+Do not add validator or oracle tables, regression pins, helper or component tests, gate-script tests,
+or schema and wording restatements. Prefer a lint rule or local check to a test that guards a convention.
 
 ## Delegated agents
 

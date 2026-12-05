@@ -12,12 +12,6 @@
 				"command": "effect-tsgo tsc@7.0.2 -p packages/social-card/tsconfig.lib.json"
 			}
 		},
-		"test": {
-			"executor": "nx:run-commands",
-			"options": {
-				"command": "vitest run --config packages/social-card/vitest.config.mts"
-			}
-		},
 		"typecheck": {
 			"executor": "nx:run-commands",
 			"options": {

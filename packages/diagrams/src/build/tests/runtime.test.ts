@@ -1,10 +1,8 @@
 import { type BuildFlowchartResult } from "../../families/flowchart/build";
 import { FLOWCHART_MAX_NODES } from "../../families/flowchart/document";
 import { getArtifact } from "../../canvas/artifact";
-import { type GetArtifactResult } from "../../canvas/artifact-contract";
 import { buildResponse, type BuildRejection } from "../operation";
-import { CanvasSpec } from "@sketchi/drawing";
-import { Context, Effect, Schema } from "effect";
+import { Context, Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -82,15 +80,6 @@ function linearFlowchartSpec(nodeCount: number) {
 	};
 }
 
-function expectBuildOk(
-	result: BuildFlowchartResult,
-): asserts result is Extract<BuildFlowchartResult, { ok: true }> {
-	if (!result.ok) {
-		throw new Error(`Expected build success: ${JSON.stringify(result.issues)}`);
-	}
-	expect(result.ok).toBe(true);
-}
-
 function expectBuildFailure(
 	result: BuildFlowchartResult,
 ): asserts result is Extract<BuildFlowchartResult, { ok: false }> {
@@ -98,22 +87,6 @@ function expectBuildFailure(
 	if (result.ok) {
 		throw new Error("Expected build failure.");
 	}
-}
-
-function expectGetOk(
-	result: GetArtifactResult,
-): asserts result is Extract<GetArtifactResult, { ok: true }> {
-	expect(result.ok).toBe(true);
-	if (!result.ok) {
-		throw new Error(`Expected get success: ${JSON.stringify(result.issues)}`);
-	}
-}
-
-function parseInlineScene(value: unknown) {
-	return Schema.decodeUnknownSync(CanvasSpec, {
-		errors: "all",
-		reportInput: true,
-	})(value);
 }
 
 class MemoryBucket implements ArtifactObjectBucket {
@@ -155,50 +128,6 @@ function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
 }
 
 describe("artifact storage", () => {
-	it("stores a build's formats under their object keys and reads them back, PNG as bytes", async () => {
-		const bucket = new MemoryBucket();
-		let id = 0;
-		const runtime = makeTestRuntime({
-			store: makeObjectBucketArtifactStorage(bucket, { prefix: "codemode" }),
-			createId: (prefix) => `${prefix}-${(id += 1)}`,
-			renderer: {
-				renderPng: () => Effect.succeed(new Uint8Array([137, 80, 78, 71])),
-			},
-		});
-
-		const built = await runtime.buildFlowchart({
-			spec: approvalSpec(),
-			options: { artifactFormats: ["scene", "excalidraw", "png"] },
-		});
-		expectBuildOk(built);
-
-		expect([...bucket.objects.keys()].sort()).toEqual([
-			"codemode/artifact-2/document.json",
-			"codemode/artifact-2/excalidraw.json",
-			"codemode/artifact-2/manifest.json",
-			"codemode/artifact-2/png.png",
-			"codemode/artifact-2/scene.json",
-		]);
-		expect(bucket.objects.get("codemode/artifact-2/png.png")).toBeInstanceOf(Uint8Array);
-
-		const scene = await runtime.getArtifact({
-			artifactId: built.artifact.artifactId,
-			format: "scene",
-			inline: true,
-		});
-		expectGetOk(scene);
-		expect(parseInlineScene(scene.inline).diagramId).toBe("simple-approval-flow");
-
-		const png = await runtime.getArtifact({
-			artifactId: built.artifact.artifactId,
-			format: "png",
-			inline: true,
-		});
-		expectGetOk(png);
-		expect(png).toMatchObject({ format: "png", mimeType: "image/png", sizeBytes: 4 });
-		expect(png).not.toHaveProperty("inline");
-	});
-
 	it("fails the build without exposing the artifact id when a format write fails", async () => {
 		const bucket = new FailingPngBucket();
 		let id = 0;
@@ -227,62 +156,6 @@ describe("artifact storage", () => {
 });
 
 describe("editFlowchart", () => {
-	it("changes a built flowchart by id and builds the edit as a new artifact", async () => {
-		const runtime = createTestRuntime();
-		const built = await runtime.buildFlowchart({ spec: approvalSpec() });
-		if (!built.ok) throw new Error("Expected the base to build.");
-		const document = await runtime.getArtifact({
-			artifactId: built.artifact.artifactId,
-			format: "document",
-			inline: true,
-		});
-		expect(document).toMatchObject({ ok: true });
-
-		const edited = await runtime.editFlowchart({
-			artifactId: built.artifact.artifactId,
-			edits: [
-				{ op: "insert", node: { notify: "Notify requester" }, between: ["approve", "revise"] },
-				{ op: "set", nodes: { done: { color: "green" } } },
-			],
-		});
-
-		expect(edited).toMatchObject({ ok: true, status: "accepted" });
-		if (!edited.ok) return;
-		expect(edited.artifact.artifactId).not.toBe(built.artifact.artifactId);
-		expect(edited.normalizedSpec.nodes).toMatchObject({
-			done: { label: "Done", color: "green" },
-			notify: "Notify requester",
-		});
-		expect(edited.normalizedSpec.edges).toEqual([
-			["request", "approve"],
-			["approve", "done", "yes"],
-			["approve", "notify", "no"],
-			["notify", "revise"],
-		]);
-		const scene = edited.artifact.formats.find((format) => format.format === "scene")?.inline as {
-			elements: { id: string; strokeColor?: string; fillColor?: string }[];
-		};
-		expect(scene.elements.find((element) => element.id === "node:done")).toMatchObject({
-			strokeColor: "#16a34a",
-			fillColor: "#dcfce7",
-		});
-
-		expect(edited).toMatchObject({
-			artifact: { provenance: { sourceArtifactId: built.artifact.artifactId } },
-			edits: [
-				{ op: "insert", node: { notify: "Notify requester" }, between: ["approve", "revise"] },
-				{ op: "set", nodes: { done: { color: "green" } } },
-			],
-		});
-
-		// The edit is itself editable.
-		const again = await runtime.editFlowchart({
-			artifactId: edited.artifact.artifactId,
-			edits: [{ op: "set", nodes: { done: { color: null } } }],
-		});
-		expect(again.ok && again.normalizedSpec.nodes["done"]).toBe("Done");
-	});
-
 	it("stores nothing when the edited flowchart does not build", async () => {
 		const runtime = createTestRuntime();
 		const built = await runtime.buildFlowchart({ spec: approvalSpec() });

@@ -22,7 +22,7 @@ export class GateFailed extends Schema.TaggedError<GateFailed, { readonly brand:
 ) {}
 
 export const HELP = `Installs frozen dependencies, checks Nx reference sync, and runs native Nx affected checks:
-lint/format, scenario CLI smoke, deployment/process and domain/font tests, typecheck/build/test,
+lint/format, scenario CLI smoke, workflow and build-plugin tests, typecheck/build/test,
 and root TypeScript references. Full origin/main and --all gates also run sampled routing;
 unit gates select routing from its native target inputs.
 Changes include committed, staged, unstaged and untracked files. Logs go to .memory/ci-local/.

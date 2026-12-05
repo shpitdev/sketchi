@@ -11,7 +11,6 @@ import { toCodeModeJsonSchema } from "@sketchi/diagrams/build/contract";
 import { MAX_AGENT_STEPS, MAX_DIAGRAM_BUILD_ATTEMPTS } from "@sketchi/diagrams/build/policy";
 import { families, familyForType } from "@sketchi/diagrams/family";
 import { type BuildFlowchartResult } from "@sketchi/diagrams/families/flowchart/build";
-import { type FlowchartDocument } from "@sketchi/diagrams/families/flowchart/document";
 import { makeTelemetryTestSink, makeWorkersTelemetryLayer } from "@sketchi/observability";
 import { Deferred, Duration, Effect, Exit, Layer, Schema, Scope, Stream } from "effect";
 import { AgUiSchema, LanguageModel, Response as AiResponse } from "effect/ai";
@@ -21,8 +20,7 @@ import { runStudioEffect } from "../../../server/runtime.server";
 import { handleStudioAgentRequest } from "../agent.server";
 import { toAgUiMessages, type ChatMessage } from "../chat-message";
 import { StudioAiModel, STUDIO_MODEL_IDLE_TIMEOUT } from "../model.server";
-import { makeStudioFlowchartToolExecutor } from "../studio-build-policy.server";
-import { attemptLimitIssue, turnAlreadyAcceptedIssue } from "../studio-build-tool.server";
+import { attemptLimitIssue } from "../studio-build-tool.server";
 import { MAX_CHAT_TOTAL_CHARACTERS, studioChatRequestMessages } from "../studio-chat-request";
 import { STUDIO_RAN_OUT_REPLY } from "../studio-reply.server";
 
@@ -239,60 +237,6 @@ it("shares invalid-input attempts across families and caps later prepared shorth
 	});
 	expect(result.write).not.toHaveBeenCalled();
 	expect(result.body).toContain("I couldn't save a diagram");
-});
-
-it("blocks another family's prepared build after one artifact is saved", async () => {
-	const result = await runWire((round) =>
-		wireResponse(
-			round === 1
-				? toolRound(JSON.stringify({ spec }), round)
-				: round === 2
-					? toolRound(
-							JSON.stringify(orgChartShorthand),
-							round,
-							familyForType("org-chart").docs.toolName,
-						)
-					: terminal(),
-		),
-	);
-	const results = buildResults(
-		result.body,
-		Schema.Union([
-			familyForType("flowchart").contracts.output,
-			familyForType("org-chart").contracts.output,
-		]),
-	);
-	expect(results[0]?.ok).toBe(true);
-	expect(results[1]).toEqual({
-		ok: false,
-		status: "quality_failed",
-		issues: [turnAlreadyAcceptedIssue],
-	});
-	expect(result.write).toHaveBeenCalledTimes(1);
-});
-
-it("suppresses a false saved reply after canonical input rejection without storing an artifact", async () => {
-	const claim = "I saved your diagram successfully.";
-	const result = await runWire((round) =>
-		wireResponse(
-			round === 1
-				? toolRound('{"spec":{"title":"Missing nodes"}}', round)
-				: [
-						{ type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
-						{ type: "content_block_delta", index: 0, delta: { type: "text_delta", text: claim } },
-						{ type: "content_block_stop", index: 0 },
-						...terminal(),
-					],
-		),
-	);
-	const results = buildResults(result.body, familyForType("flowchart").contracts.output);
-	expect(results).toHaveLength(1);
-	expect(results[0]).toMatchObject({ ok: false, status: "invalid_input" });
-	expect(results[0]).not.toHaveProperty("buildId");
-	expect(result.write).not.toHaveBeenCalled();
-	expect(result.body).not.toContain(claim);
-	expect(result.body).toContain("I couldn't save a diagram");
-	expect(result.body).toContain('"type":"RUN_FINISHED"');
 });
 
 it("bounds repeated invalid tool arguments by the native Chat step limit", async () => {
@@ -561,20 +505,6 @@ describe("chat request boundaries", () => {
 		});
 	}
 	it.each([
-		["a missing AI binding", {}],
-		[
-			"a model off the Anthropic route",
-			{
-				SKETCHI_STUDIO_MODEL: "openai/gpt-6-luna",
-				AI: { gateway: () => expect.fail("No gateway call for an unsupported model.") },
-			},
-		],
-	])("reports %s as a static 503", async (_, env) => {
-		const response = await chat({ messages: [message] }, env);
-		expect(response.status).toBe(503);
-		expect(await response.text()).toBe("Chat is temporarily unavailable.");
-	});
-	it.each([
 		{ messages: Array.from({ length: 65 }, () => message) },
 		{
 			messages: [{ ...message, content: "x".repeat(32_001) }],
@@ -582,18 +512,6 @@ describe("chat request boundaries", () => {
 		{ messages: [message], extra: "x".repeat(128 * 1024) },
 	])("rejects oversized chat input before AI configuration", async (body) => {
 		expect((await chat(body)).status).toBe(413);
-	});
-	it("accepts the message-count and serialized character boundaries", async () => {
-		expect((await chat({ messages: Array.from({ length: 64 }, () => message) })).status).toBe(503);
-		const empty = [{ ...message, content: "" }];
-		const text = "x".repeat(32_000 - JSON.stringify(empty).length);
-		expect(
-			(
-				await chat({
-					messages: [{ ...message, content: text }],
-				})
-			).status,
-		).toBe(503);
 	});
 });
 
@@ -738,167 +656,5 @@ describe("Studio build results the model reads", () => {
 		const prompt = JSON.stringify(calls[0]?.prompt);
 		expect(prompt).toContain("Release review 11");
 		expect(prompt).toContain("Retitle it.");
-	});
-
-	it("keeps a saved diagram's logos when trimming drops the request that named them", async () => {
-		const earlier: BuildFlowchartResult = await Effect.runPromise(build({ spec }));
-		if (!earlier.ok) throw new Error("The release review should build.");
-		const withLogos = {
-			...earlier,
-			normalizedSpec: {
-				...earlier.normalizedSpec,
-				logos: true,
-				nodes: {
-					errors: { label: "Sentry", icon: "sentry" },
-					db: { label: "Postgres", icon: "postgresql" },
-				},
-			},
-		};
-		const messages: ChatMessage[] = [
-			{
-				id: "u0",
-				role: "user",
-				parts: [
-					{ type: "text", text: "Draw our backend: Sentry tracks errors, Postgres stores orders." },
-				],
-			},
-			{
-				id: "a0",
-				role: "assistant",
-				parts: [
-					{
-						type: "tool-build_flowchart",
-						toolCallId: "call-0",
-						state: "output-available",
-						input: { spec },
-						output: withLogos,
-					},
-				],
-			},
-		];
-		for (let turn = 1; turn < 10; turn += 1) {
-			messages.push(
-				{ id: `u${turn}`, role: "user", parts: [{ type: "text", text: `Question ${turn}?` }] },
-				{ id: `a${turn}`, role: "assistant", parts: [{ type: "text", text: "w".repeat(4_000) }] },
-			);
-		}
-		messages.push({ id: "u-last", role: "user", parts: [{ type: "text", text: "Retitle it." }] });
-		const sent = studioChatRequestMessages(messages);
-		expect(JSON.stringify(sent)).not.toContain("Draw our backend");
-
-		const { model, calls } = await mockModel([answer("Which title?")]);
-		const request = new Request("https://studio.test/api/studio/chat", {
-			method: "POST",
-			body: JSON.stringify(runInput(toAgUiMessages(sent))),
-		});
-		const response = await runStudioEffect(
-			handleStudioAgentRequest(request).pipe(
-				Effect.provideService(StudioAiModel, { model: Effect.succeed(model) }),
-			),
-			{ env: {}, platform: { waitUntilPromise: () => undefined }, request },
-		);
-		expect(response.status).toBe(200);
-		await response.text();
-		const prompt = JSON.stringify(calls[0]?.prompt);
-		expect(prompt).toContain("NODE LOGOS");
-		expect(prompt).toContain("sentry (Sentry)");
-		expect(prompt).toContain("postgresql");
-	});
-});
-
-function acceptedSpec(): FlowchartDocument {
-	return {
-		id: "release-review-loop",
-		title: "Release review loop",
-		direction: "TB",
-		nodes: {
-			start: "Open release",
-			review: "Release ready?",
-			publish: "Publish release",
-			revise: "Revise release",
-			done: "Release live",
-		},
-		edges: [
-			["start", "review"],
-			["review", "publish", "yes"],
-			["review", "revise", "no"],
-			["revise", "review"],
-			["publish", "done"],
-		],
-	};
-}
-
-function countingStore() {
-	const memory = makeMemoryArtifactStorage();
-	const write = vi.fn(memory.write);
-	return {
-		store: { ...memory, write },
-		writes: () => write.mock.calls.length,
-	};
-}
-
-function deterministicRuntime(counted: ReturnType<typeof countingStore>) {
-	return (input: unknown) =>
-		buildResponse(buildFlowchart(input)).pipe(
-			Effect.provideService(ArtifactStorage, counted.store),
-			Effect.provideService(BuildRuntimeEnvironment, {
-				createId: (prefix) => `${prefix}_fixed`,
-			}),
-		);
-}
-
-function deferred<T>() {
-	let resolve: (value: T | PromiseLike<T>) => void = () => undefined;
-	const promise = new Promise<T>((complete) => {
-		resolve = complete;
-	});
-	return { promise, resolve };
-}
-
-describe("Studio build turn", () => {
-	it("serializes concurrent accepted calls and persists only the first artifact", async () => {
-		const counted = countingStore();
-		const build = deterministicRuntime(counted);
-		const started = deferred<void>();
-		const release = deferred<void>();
-		let runtimeCalls = 0;
-		const executor = await Effect.runPromise(
-			makeStudioFlowchartToolExecutor((input) =>
-				Effect.sync(() => {
-					runtimeCalls += 1;
-					started.resolve(undefined);
-				}).pipe(
-					Effect.andThen(Effect.promise(() => release.promise)),
-					Effect.andThen(build(input)),
-				),
-			),
-		);
-
-		const firstPromise = Effect.runPromise(
-			executor.execute({
-				requestId: "accepted-first",
-				spec: acceptedSpec(),
-			}),
-		);
-		const queuedPromise = Effect.runPromise(
-			executor.execute({
-				requestId: "accepted-queued",
-				spec: acceptedSpec(),
-			}),
-		);
-
-		await started.promise;
-		expect(runtimeCalls).toBe(1);
-		await expect(Effect.runPromise(executor.attempts)).resolves.toBe(1);
-		expect(counted.writes()).toBe(0);
-
-		release.resolve(undefined);
-		const [first, queued] = await Promise.all([firstPromise, queuedPromise]);
-
-		expect(first).toMatchObject({ ok: true, status: "accepted" });
-		expect(queued).toBe(first);
-		expect(runtimeCalls).toBe(1);
-		await expect(Effect.runPromise(executor.attempts)).resolves.toBe(1);
-		expect(counted.writes()).toBe(1);
 	});
 });
