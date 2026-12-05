@@ -39,8 +39,9 @@ import { listAlternatives } from "@sketchi/diagrams/generate/messages";
 import { type DiagramPatchOperation } from "@sketchi/diagrams/canvas/patch-contract";
 import { withTelemetryCorrelation } from "@sketchi/observability";
 import { applyDiagramPatch } from "@sketchi/diagrams/canvas/patch";
-import { type JsonBody } from "../build/json-body.server";
-import { StudioBindings, StudioRequestMetadata } from "../../server/context.server";
+import { type JsonBody } from "../../server/request-body.server";
+import { StudioRequestMetadata } from "../../server/context.server";
+import { studioAi } from "../../server/ai-env.server";
 import { StudioGeneration } from "./service.server";
 
 const decodeGenerateRequest = Schema.decodeUnknownResult(GenerateRequest, { errors: "all" });
@@ -316,7 +317,6 @@ export interface GenerateOutcome {
  */
 export const generateDiagram = Effect.fn("playground.generate")(function* (bounded: JsonBody) {
 	const generation = yield* StudioGeneration;
-	const env = yield* StudioBindings;
 	const metadata = yield* StudioRequestMetadata;
 	const finish = (requestBody: unknown, result: GenerateResult) =>
 		Effect.succeed<GenerateOutcome>({ requestBody, result });
@@ -602,7 +602,7 @@ export const generateDiagram = Effect.fn("playground.generate")(function* (bound
 		generation: {
 			...(candidate.attempts === undefined ? {} : { attempts: candidate.attempts }),
 			...(candidate.durationMs === undefined ? {} : { durationMs: candidate.durationMs }),
-			model: candidate.model || generation.defaultModel(env),
+			model: candidate.model || studioAi.generateModel,
 			provider: candidate.provider,
 			...(candidate.usage?.outputTokens === undefined
 				? {}

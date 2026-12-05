@@ -19,10 +19,7 @@ export interface StudioEnv {
 	COMMUNITY_ICONS?: CommunityEnv["COMMUNITY_ICONS"];
 	LOADER?: import("../features/mcp/sandbox.server").SketchiWorkerLoader;
 	SKETCHI_ARTIFACTS?: ArtifactObjectBucket;
-	SKETCHI_AI_GATEWAY_ID?: string;
-	SKETCHI_AI_GENERATE_MODEL?: string;
-	SKETCHI_STUDIO_MODEL?: string;
-	/** Icon draws a day across every client; the bound on drawing spend. */
+	/** Icon draws a day across every client; the bound on drawing spend. Unset allows none. */
 	SKETCHI_ICON_DAILY_DRAWS?: string;
 	/** One limit object per client address, counting its icon draw requests. */
 	ICON_DRAW_CLIENT_LIMIT?: ClientLimitNamespace;

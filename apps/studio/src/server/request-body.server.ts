@@ -1,100 +1,56 @@
 import "@tanstack/react-start/server-only";
 
 import { SpanContent } from "@sketchi/observability";
-import { Effect, Schema } from "effect";
+import { ByteSize, Effect, Result, Schema } from "effect";
+import { HttpIncomingMessage, type HttpServerRequest } from "effect/http";
 
-export class RequestBodyReadError extends Schema.TaggedError<
-	RequestBodyReadError,
-	{ readonly brand: unique symbol }
->()("RequestBodyReadError", {
-	cause: Schema.Defect(),
-	message: Schema.String,
-}) {}
-
-export type BoundedJson =
+export type JsonBody =
 	| { readonly _tag: "TooLarge" }
 	| { readonly _tag: "InvalidJson" }
 	| { readonly _tag: "Body"; readonly body: unknown };
 
-/** What a bounded read got: the body as text, or how much arrived before the limit stopped it. */
-interface BodyRead {
-	readonly bytesRead: number;
-	readonly result: BoundedJson;
-	readonly text?: string;
-}
+const decodeJson = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Unknown));
 
 /**
- * Reads a JSON body up to `maxBytes`, then cancels the rest. The span records the body
- * as it arrived (unless `recordBody` is false), or, for one over the limit, how many bytes
- * came before the read stopped.
+ * Reads a JSON body of at most `maxBytes`. The native reader refuses a larger declared length
+ * before reading and stops counting bytes past the limit. The span records the body as it arrived
+ * (unless `recordBody` is false), or the outcome when there is none to record.
  */
-export const readBoundedJson = Effect.fn("playground.http.readBoundedJson")(
-	(request: Request, maxBytes: number, options: { readonly recordBody?: boolean } = {}) =>
-		Effect.tryPromise({
-			try: async (effectSignal): Promise<BodyRead> => {
-				const signal = AbortSignal.any([effectSignal, request.signal]);
-				signal.throwIfAborted();
-				const contentLength = Number(request.headers.get("content-length"));
-				if (Number.isFinite(contentLength) && contentLength > maxBytes) {
-					await request.body?.cancel("Request byte limit exceeded");
-					return { bytesRead: 0, result: { _tag: "TooLarge" } };
-				}
-				if (!request.body) return { bytesRead: 0, result: { _tag: "InvalidJson" } };
-
-				const reader = request.body.getReader();
-				const cancel = () => {
-					void reader.cancel(signal.reason).catch(() => undefined);
-				};
-				signal.addEventListener("abort", cancel, { once: true });
-				const chunks: Uint8Array[] = [];
-				let byteLength = 0;
-				try {
-					for (;;) {
-						signal.throwIfAborted();
-						const chunk = await reader.read();
-						signal.throwIfAborted();
-						if (chunk.done) break;
-						byteLength += chunk.value.byteLength;
-						if (byteLength > maxBytes) {
-							await reader.cancel("Request byte limit exceeded");
-							return { bytesRead: byteLength, result: { _tag: "TooLarge" } };
-						}
-						chunks.push(chunk.value);
-					}
-				} finally {
-					signal.removeEventListener("abort", cancel);
-					reader.releaseLock();
-				}
-				const bytes = new Uint8Array(byteLength);
-				let offset = 0;
-				for (const chunk of chunks) {
-					bytes.set(chunk, offset);
-					offset += chunk.byteLength;
-				}
-				const text = new TextDecoder().decode(bytes);
-				try {
-					// @effect-diagnostics-next-line globalJsonInEffect:off -- The bounded native reader preserves its malformed-JSON result and byte count for HTTP mapping.
-					return { bytesRead: byteLength, result: { _tag: "Body", body: JSON.parse(text) }, text };
-				} catch {
-					return { bytesRead: byteLength, result: { _tag: "InvalidJson" }, text };
-				}
-			},
-			catch: (cause) =>
-				RequestBodyReadError.make({
-					cause,
-					message: "The request body could not be read.",
-				}),
-		}).pipe(
-			Effect.tap(({ bytesRead, result, text }) =>
-				Effect.annotateCurrentSpan({
-					"http.request.body.size": bytesRead,
-					"http.request.body.outcome": result._tag,
-					// A body that carries an uploaded file is sized, not recorded.
-					...(text === undefined || options.recordBody === false
-						? {}
-						: { [SpanContent.httpRequestBody]: text }),
-				}),
-			),
-			Effect.map(({ result }) => result),
-		),
-);
+export const readJsonBody = Effect.fn("playground.http.readJsonBody")(function* (
+	request: HttpServerRequest.HttpServerRequest,
+	maxBytes: number,
+	options: { readonly recordBody?: boolean } = {},
+) {
+	const read = yield* request.arrayBuffer.pipe(
+		Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(maxBytes)),
+		Effect.result,
+	);
+	if (Result.isFailure(read)) {
+		const reason = read.failure.reason;
+		const tooLarge = reason._tag === "RequestParseError" && reason.reason === "BodyTooLarge";
+		// A declared length over the cap is refused before reading; stop the upload before answering.
+		const source = request.source;
+		if (tooLarge && source instanceof Request && !source.bodyUsed && source.body) {
+			const body = source.body;
+			yield* Effect.promise(() =>
+				body.cancel("Request byte limit exceeded").catch(() => undefined),
+			);
+		}
+		yield* Effect.annotateCurrentSpan({
+			"http.request.body.outcome": tooLarge ? "TooLarge" : "InvalidJson",
+		});
+		return tooLarge ? ({ _tag: "TooLarge" } as const) : ({ _tag: "InvalidJson" } as const);
+	}
+	const text = new TextDecoder().decode(read.success);
+	const parsed = decodeJson(text);
+	const body: JsonBody = Result.isSuccess(parsed)
+		? { _tag: "Body", body: parsed.success }
+		: { _tag: "InvalidJson" };
+	yield* Effect.annotateCurrentSpan({
+		"http.request.body.size": read.success.byteLength,
+		"http.request.body.outcome": body._tag,
+		// A body that carries an uploaded file is sized, not recorded.
+		...(options.recordBody === false ? {} : { [SpanContent.httpRequestBody]: text }),
+	});
+	return body;
+});

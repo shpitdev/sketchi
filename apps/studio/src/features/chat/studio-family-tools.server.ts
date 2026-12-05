@@ -5,7 +5,6 @@ import { type OfferedLogo } from "@sketchi/diagrams/generate/logo-placement";
 import "@tanstack/react-start/server-only";
 import { buildResponse, bindBuild } from "@sketchi/diagrams/build";
 import { toCodeModeJsonSchema } from "@sketchi/diagrams/build/contract";
-import type { StudioCallbackEffect } from "../../server/runtime.server";
 import {
 	makeStudioFlowchartToolExecutor,
 	makeStudioSequenceToolExecutor,
@@ -15,13 +14,13 @@ import {
 	studioModelResult,
 	type StudioBuildTurn,
 } from "./studio-build-tool.server";
-function buildTool<Output>(
+function buildTool<Output, R>(
 	family: {
 		readonly studioInput: Schema.Top;
 		readonly contracts: { readonly output: Schema.Codec<Output, unknown> };
 		readonly docs: { readonly toolDescription: string; readonly toolName: string };
 	},
-	executor: { readonly execute: (input: unknown) => StudioCallbackEffect<Output> },
+	executor: { readonly execute: (input: unknown) => Effect.Effect<Output, never, R> },
 ) {
 	const tool = Tool.dynamic(family.docs.toolName, {
 		description: family.docs.toolDescription,
@@ -37,7 +36,7 @@ function buildTool<Output>(
 	});
 	const toolkit = Toolkit.make(tool);
 	return Effect.gen(function* () {
-		const context = yield* Effect.context<Effect.Services<ReturnType<typeof executor.execute>>>();
+		const context = yield* Effect.context<R>();
 		const handlers = yield* toolkit.toHandlers({
 			[tool.name]: (input: unknown) => executor.execute(input).pipe(Effect.provide(context)),
 		});

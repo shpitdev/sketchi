@@ -3,12 +3,7 @@ import "@tanstack/react-start/server-only";
 import { ArtifactStorage, BuildRuntimeEnvironment } from "@sketchi/diagrams/build";
 import { Effect } from "effect";
 import { Tool, Toolkit } from "effect/ai";
-import {
-	StudioBindings,
-	StudioClock,
-	StudioIds,
-	StudioRequestMetadata,
-} from "../../server/context.server";
+import { StudioBindings, StudioRequestMetadata } from "../../server/context.server";
 import { StudioCodeModeUsage } from "../build/usage-events.server";
 import {
 	CodeModeDocsRequestSchema,
@@ -50,8 +45,6 @@ const Execute = Tool.make("execute", {
 	success: ExecuteResultSchema,
 	dependencies: [
 		StudioBindings,
-		StudioClock,
-		StudioIds,
 		StudioRequestMetadata,
 		ArtifactStorage,
 		BuildRuntimeEnvironment,

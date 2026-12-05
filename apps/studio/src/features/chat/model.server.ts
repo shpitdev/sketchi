@@ -5,7 +5,7 @@ import { AiError, type LanguageModel } from "effect/ai";
 import { HttpClient } from "effect/http";
 import { makeGatewayHttpClient, stripAnthropicModelPrefix } from "@sketchi/cloudflare/ai-gateway";
 import { MAX_AGENT_OUTPUT_TOKENS } from "@sketchi/diagrams/build/policy";
-import { aiEnvironment } from "../../server/ai-env.server";
+import { studioAi } from "../../server/ai-env.server";
 import { StudioBindings, StudioRequestMetadata } from "../../server/context.server";
 import { preserveOutputLimit } from "./response-stream.server";
 
@@ -43,14 +43,10 @@ const stalled = () =>
 const createStudioModel = Effect.fn("playground.ai.model")(function* () {
 	const env = yield* StudioBindings;
 	const metadata = yield* StudioRequestMetadata;
-	const config = aiEnvironment(env);
 	const gateway = yield* Effect.try({
 		try: () => {
-			// Studio chat runs on Claude through the gateway's stored Anthropic key only.
-			if (!config.studioModel.startsWith("anthropic/"))
-				throw new Error(`Studio chat needs an anthropic/ model, not ${config.studioModel}.`);
 			if (!env.AI) throw new Error("AI binding is not configured.");
-			return env.AI.gateway(config.gatewayId);
+			return env.AI.gateway(studioAi.gatewayId);
 		},
 		catch: (cause) =>
 			new StudioAiModelError({ cause, message: "Studio AI model configuration failed." }),
@@ -68,7 +64,7 @@ const createStudioModel = Effect.fn("playground.ai.model")(function* () {
 		Effect.provideService(HttpClient.HttpClient, transport),
 	);
 	return yield* AnthropicLanguageModel.make({
-		model: stripAnthropicModelPrefix(config.studioModel),
+		model: stripAnthropicModelPrefix(studioAi.studioModel),
 		config: {
 			// Haiku 5.5 rejects temperature, so Studio leaves sampling at the model's default.
 			thinking: { type: "disabled" },

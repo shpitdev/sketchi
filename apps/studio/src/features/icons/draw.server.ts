@@ -31,11 +31,12 @@ import {
 	HttpMiddleware,
 	HttpRouter,
 	HttpServer,
+	HttpServerRequest,
 	HttpServerResponse,
 } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 
-import { aiEnvironment } from "../../server/ai-env.server";
+import { studioAi } from "../../server/ai-env.server";
 import type { StudioEnv } from "../../server/studio-env.server";
 import {
 	browserRenderingRetrySchedule,
@@ -54,15 +55,13 @@ import {
 	type CodeModeUsageContext,
 	StudioCodeModeUsage,
 } from "../build/usage-events.server";
-import { StudioBindings, StudioClock, StudioRequestMetadata } from "../../server/context.server";
-import { readBoundedJson, type BoundedJson } from "../../server/request-body.server";
+import { StudioBindings, StudioRequestMetadata } from "../../server/context.server";
+import { readJsonBody, type JsonBody } from "../../server/request-body.server";
 
 const DEFAULT_JUDGE_MODEL = "gemini-3.8-flash";
 
 /** Draw requests one client address may send a minute, counted by its `ICON_DRAW_CLIENT_LIMIT` object. */
 export const ICON_DRAWS_PER_CLIENT_MINUTE = 6;
-/** Draws a day across every client when `SKETCHI_ICON_DAILY_DRAWS` is unset: the bound on model spend. */
-export const DEFAULT_DAILY_ICON_DRAWS = 200;
 
 function failure(status: IconDrawFailure["status"], issue: IconDrawIssue): IconDrawFailure {
 	return { ok: false, status, issues: [issue] };
@@ -180,10 +179,6 @@ function assetCatalogSvgs(assets: StudioAssetsBinding, origin: string) {
 	});
 }
 
-function envString(value: string | undefined): string | undefined {
-	return value?.trim() || undefined;
-}
-
 /** The services a draw needs, from this Worker's bindings; undefined when one is missing. */
 function iconDrawLayer(env: StudioEnv, origin: string, surface: IconDrawSurface) {
 	if (!env.AI || !env.CODEMODE_PNG_RENDERER || !env.ASSETS) return undefined;
@@ -196,7 +191,7 @@ function iconDrawLayer(env: StudioEnv, origin: string, surface: IconDrawSurface)
 				Layer.mergeAll(
 					Layer.succeed(CloudflareAiGatewayBinding, env.AI),
 					Layer.succeed(IconDrawGatewayConfig, {
-						gatewayId: aiEnvironment(env).gatewayId,
+						gatewayId: studioAi.gatewayId,
 						collectLog: true,
 						surface: `icon-draw-${surface}`,
 						judgeModel: DEFAULT_JUDGE_MODEL,
@@ -210,9 +205,10 @@ function iconDrawLayer(env: StudioEnv, origin: string, surface: IconDrawSurface)
 
 export type IconDrawSurface = "api" | "mcp";
 
+/** Draws a day across every client: the bound on model spend. Unset or invalid allows none. */
 export function dailyIconDraws(env: StudioEnv): number {
-	const cap = Number(envString(env.SKETCHI_ICON_DAILY_DRAWS));
-	return Number.isInteger(cap) && cap >= 0 ? cap : DEFAULT_DAILY_ICON_DRAWS;
+	const cap = Number(env.SKETCHI_ICON_DAILY_DRAWS);
+	return Number.isInteger(cap) && cap >= 0 ? cap : 0;
 }
 
 /** Whole seconds from `now` to the next UTC midnight, when the day's budget starts again. */
@@ -376,7 +372,7 @@ export const drawIconFromBody = Effect.fn("playground.icons.draw")(function* (
 class CurrentIconDrawRequest extends Context.Service<
 	CurrentIconDrawRequest,
 	{
-		readonly bounded: BoundedJson;
+		readonly bounded: JsonBody;
 		readonly startedAt: number;
 		readonly usageContext: CodeModeUsageContext;
 	}
@@ -384,13 +380,12 @@ class CurrentIconDrawRequest extends Context.Service<
 
 const drawIconRequest = Effect.fnUntraced(function* () {
 	const { bounded, startedAt, usageContext } = yield* CurrentIconDrawRequest;
-	const clock = yield* StudioClock;
 	const usage = yield* StudioCodeModeUsage;
 	const requestBody = bounded._tag === "Body" ? requestSummary(bounded.body) : {};
 	const respond = (body: IconDrawSuccess | IconDrawFailure, retryAfterSeconds?: number) =>
 		Effect.gen(function* () {
 			const result = body.ok ? Result.succeed(body) : Result.fail(iconDrawHttpFailure(body));
-			const finishedAt = yield* clock.nowMillis;
+			const finishedAt = yield* Clock.currentTimeMillis;
 			yield* usage.capture({
 				context: usageContext,
 				durationMs: finishedAt - startedAt,
@@ -442,20 +437,21 @@ const iconDrawApp = HttpRouter.toWebHandler(
 	{ disableLogger: true },
 );
 
-/** Read once at the Studio boundary, where read errors and upload redaction are already owned. */
+/** Reads the body once at the Studio boundary, sizing the upload without recording it. */
 export const handleDrawIconRequest = Effect.fn("playground.http.drawIcon")(function* (
 	request: Request,
 ) {
 	const context = yield* Effect.context<
-		StudioBindings | StudioClock | StudioCodeModeUsage | StudioRequestMetadata
+		StudioBindings | StudioCodeModeUsage | StudioRequestMetadata
 	>();
 	const usage = Context.get(context, StudioCodeModeUsage);
-	const clock = Context.get(context, StudioClock);
 	const usageContext = yield* usage.createContext;
-	const startedAt = yield* clock.nowMillis;
-	const bounded = yield* readBoundedJson(request, ICON_DRAW_REQUEST_MAX_BYTES, {
-		recordBody: false,
-	});
+	const startedAt = yield* Clock.currentTimeMillis;
+	const bounded = yield* readJsonBody(
+		HttpServerRequest.fromWeb(request),
+		ICON_DRAW_REQUEST_MAX_BYTES,
+		{ recordBody: false },
+	);
 	return yield* Effect.promise(() =>
 		iconDrawApp.handler(
 			request,

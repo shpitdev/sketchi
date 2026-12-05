@@ -2,6 +2,7 @@ import "@tanstack/react-start/server-only";
 import { Effect, Schema, Stream } from "effect";
 import { AgUi, AgUiSchema, Chat, IdGenerator, LanguageModel, Prompt } from "effect/ai";
 import { Sse } from "effect/encoding";
+import { HttpServerRequest } from "effect/http";
 import { MAX_AGENT_STEPS } from "@sketchi/diagrams/build/policy";
 import {
 	MAX_CHAT_MESSAGES,
@@ -11,7 +12,7 @@ import {
 import { chatMessageViews, messageText } from "./chat-message";
 import { StudioAiModel } from "./model.server";
 import { logosNamedIn, logosWithSlugs } from "../build/icon-catalog.server";
-import { readBoundedJson } from "../../server/request-body.server";
+import { readJsonBody } from "../../server/request-body.server";
 import { makeStudioFamilyTools } from "./studio-family-tools.server";
 import {
 	makeStudioBuildTurn,
@@ -26,7 +27,7 @@ const EventJson = Schema.fromJsonString(AgUiSchema.Event);
 const encodeEvent = Schema.encodeEffect(EventJson);
 const decodeEvent = Schema.decodeUnknownEffect(EventJson);
 const handle = Effect.fn("playground.http.chat")(function* (request: Request) {
-	const bounded = yield* readBoundedJson(request, MAX_CHAT_REQUEST_BYTES);
+	const bounded = yield* readJsonBody(HttpServerRequest.fromWeb(request), MAX_CHAT_REQUEST_BYTES);
 	if (bounded._tag === "TooLarge")
 		return new Response("Chat request is too large.", { status: 413 });
 	if (bounded._tag === "InvalidJson")

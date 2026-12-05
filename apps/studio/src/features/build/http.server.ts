@@ -1,6 +1,6 @@
 import "@tanstack/react-start/server-only";
 
-import { Array as Arr, Context, Effect, Layer, Predicate, Record as Rec } from "effect";
+import { Array as Arr, Clock, Context, Effect, Layer, Predicate, Record as Rec } from "effect";
 import {
 	HttpMiddleware,
 	HttpRouter,
@@ -46,14 +46,10 @@ import { type ArtifactFormat } from "@sketchi/drawing/artifacts";
 import { createExcalidrawFile, type ExcalidrawScene } from "@sketchi/drawing/excalidraw";
 import { withTelemetryCorrelation } from "@sketchi/observability";
 
-import {
-	type StudioBindings,
-	StudioClock,
-	StudioRequestMetadata,
-} from "../../server/context.server";
+import { type StudioBindings, StudioRequestMetadata } from "../../server/context.server";
 import { generateDiagram } from "../generate/api.server";
 import { type StudioGeneration } from "../generate/service.server";
-import { readJsonBody } from "./json-body.server";
+import { readJsonBody } from "../../server/request-body.server";
 import {
 	codeModeUsageResponseHeaders,
 	CurrentCodeModeUsage,
@@ -102,11 +98,10 @@ const answer = Effect.fn("playground.http.answer")(function* <
 	A extends { readonly ok: true },
 	B extends { readonly ok: false; readonly status: FailureStatus },
 >(operation: CodeModeUsageOperation, requestBody: unknown, result: A | B, httpStatus?: number) {
-	const clock = yield* StudioClock;
 	const usage = yield* StudioCodeModeUsage;
 	const current = yield* CurrentCodeModeUsage;
 	const status = result.ok ? 200 : (httpStatus ?? FAILURE_HTTP_STATUS[result.status]);
-	const finishedAt = yield* clock.nowMillis;
+	const finishedAt = yield* Clock.currentTimeMillis;
 	yield* usage.capture({
 		context: current,
 		durationMs: finishedAt - current.startedAt,
@@ -376,11 +371,9 @@ const diagramsApp = HttpRouter.toWebHandler(
 /** Serves one diagrams API request in the request's own context. */
 export const serveDiagramsApi = Effect.fn("playground.http.diagrams")(function* (request: Request) {
 	const ids = yield* StudioCodeModeUsage;
-	const clock = yield* StudioClock;
-	const usage = { ...(yield* ids.createContext), startedAt: yield* clock.nowMillis };
+	const usage = { ...(yield* ids.createContext), startedAt: yield* Clock.currentTimeMillis };
 	const context = yield* Effect.context<
 		| StudioBindings
-		| StudioClock
 		| StudioCodeModeUsage
 		| StudioGeneration
 		| StudioRequestMetadata
