@@ -9,16 +9,17 @@ export const PRODUCTION_STAGE = "production";
 export const isProduction = (stage: string) => stage === PRODUCTION_STAGE;
 
 /**
- * Why this stage may not run, if it may not. Production still deploys through Wrangler, so the
- * stack runs it only when `SKETCHI_ALLOW_PRODUCTION=1` marks a deliberate cutover. A stage that
- * differs from `production` only by case would get unprotected copies of every resource.
+ * Why this stage may not run, if it may not. Production deploys from the `app-production-deploy`
+ * workflow, which sets `SKETCHI_ALLOW_PRODUCTION=1`; anywhere else, running it takes the same
+ * deliberate opt-in. A stage that differs from `production` only by case would get unprotected
+ * copies of every resource.
  */
 export const stageRefusal = (stage: string, allowProduction: boolean) => {
 	if (!isProduction(stage) && stage.toLowerCase() === PRODUCTION_STAGE) {
 		return `Stage "${stage}" differs from "${PRODUCTION_STAGE}" only by case; use "${PRODUCTION_STAGE}" or another name.`;
 	}
 	if (isProduction(stage) && !allowProduction) {
-		return `Production still deploys through Wrangler. Set SKETCHI_ALLOW_PRODUCTION=1 to run the "${PRODUCTION_STAGE}" stage.`;
+		return `The "${PRODUCTION_STAGE}" stage deploys from the app-production-deploy workflow. Set SKETCHI_ALLOW_PRODUCTION=1 to run it anywhere else.`;
 	}
 	return undefined;
 };
@@ -43,18 +44,20 @@ const productionDomains: Partial<
 /**
  * An app's custom domains in this stage, always explicit: Alchemy leaves a domain attached when
  * the prop is merely omitted, so `null` is what detaches one. Production gets the approved
- * hostnames; any other stage serves on workers.dev only, unless the caller names a hostname.
+ * hostnames; any other stage serves on workers.dev only, unless the caller names hostnames as
+ * `name[,alias...]`.
  */
-export const workerDomain = (stage: string, project: WorkerProjectId, hostname?: string) => {
+export const workerDomain = (stage: string, project: WorkerProjectId, hostnames?: string) => {
+	const [name, ...aliases] = (hostnames ?? "").split(",").map((hostname) => hostname.trim());
 	const domain = isProduction(stage)
 		? productionDomains[project]
-		: hostname
-			? { name: hostname }
+		: name
+			? { name, aliases }
 			: undefined;
 	if (!domain) return null;
 	return {
 		name: domain.name,
 		zoneName: "sketchi.app",
-		...("aliases" in domain && domain.aliases ? { aliases: [...domain.aliases] } : {}),
+		...(domain.aliases?.length ? { aliases: [...domain.aliases] } : {}),
 	};
 };

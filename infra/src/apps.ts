@@ -6,8 +6,12 @@ import type { WorkerProjectId } from "../../tools/build-config/workers";
 import { isProduction, stageName, workerDomain, workerName } from "./stage";
 
 const COMPATIBILITY_DATE = "2026-06-06";
-const appRoot = (project: WorkerProjectId) =>
-	new URL(`../../apps/${project}`, import.meta.url).pathname;
+/**
+ * The app's Vite root, relative to `infra/`: every `infra:*` target runs there. Alchemy stores and
+ * compares it as a Worker prop, so an absolute path would make a deploy from another checkout,
+ * such as CI's, re-upload every Worker.
+ */
+const appRoot = (project: WorkerProjectId) => `../apps/${project}`;
 
 /** What every app shares: its Vite root, name, compatibility, logs and domain policy. */
 const appProps = (
@@ -44,7 +48,7 @@ const OBJECT_FLAGS = ["enable_request_signal", "durable_object_io_tasks_prevent_
 export interface AppsInput {
 	readonly stage: string;
 	readonly spans: Cloudflare.Pipelines.Stream;
-	/** A hostname to attach to the web Worker outside production, e.g. for a trial. */
+	/** Hostnames (`name[,alias...]`) to attach to the web Worker outside production. */
 	readonly webDomain?: string | undefined;
 	/** Upload a Preview of the Studio Worker with this name (Worker Previews). */
 	readonly studioPreview?: string | undefined;

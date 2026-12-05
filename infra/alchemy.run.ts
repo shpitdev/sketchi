@@ -5,7 +5,6 @@ import * as RemovalPolicy from "alchemy/RemovalPolicy";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
-import { AiGateway } from "./src/ai-gateway";
 import { Apps } from "./src/apps";
 import { isProduction, stageRefusal } from "./src/stage";
 import { Telemetry } from "./src/telemetry";
@@ -31,19 +30,16 @@ export default Alchemy.Stack(
 		if (refusal) return yield* Effect.die(new Error(refusal));
 		// Alchemy silently adopts a same-named D1 database or bucket it can't prove it owns, and
 		// deletes what leaves the stack. Production refuses any plan that deletes or replaces.
-		const { gateway, apps } = yield* Effect.gen(function* () {
+		const apps = yield* Effect.gen(function* () {
 			const telemetry = yield* Telemetry(stage);
-			const gateway = yield* AiGateway(stage);
-			const apps = yield* Apps({
+			return yield* Apps({
 				stage,
 				spans: telemetry.spans,
 				webDomain: yield* optional("SKETCHI_WEB_DOMAIN"),
 				studioPreview: yield* optional("SKETCHI_STUDIO_PREVIEW"),
 			});
-			return { gateway, apps };
 		}).pipe(RemovalPolicy.protect(isProduction(stage)));
 		return {
-			aiGateway: gateway.gatewayId,
 			web: apps.web.url,
 			editor: apps.editor.url,
 			icons: apps.icons.url,
