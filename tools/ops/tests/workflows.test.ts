@@ -129,7 +129,6 @@ describe("release guard", () => {
 });
 
 const sha = "a".repeat(40);
-const baseSha = "c".repeat(40);
 const resolverStep = stepRun(
 	workflow("app-preview.yml").jobs["resolve-preview-pr"]?.steps ?? [],
 	(step) => step.id === "pr",
@@ -163,7 +162,6 @@ const api = createServer((request, response) => {
 	response.end(JSON.stringify({
 		number: 42,
 		state: ${JSON.stringify(options.state ?? "open")},
-		base: { sha: ${JSON.stringify(baseSha)} },
 		head: { sha: ${JSON.stringify(sha)}, repo: { full_name: ${JSON.stringify(options.repository ?? "shpitdev/sketchi")} } },
 	}));
 }).listen(0, "127.0.0.1", async () => {
@@ -206,7 +204,7 @@ const api = createServer((request, response) => {
 describe("preview PR resolver", () => {
 	test("returns the PR head rather than the dispatch ref, or the event's immutable head", () => {
 		const resolved = resolvePr();
-		expect(resolved.outputs).toBe(`pr_number=42\nsha=${sha}\nbase_sha=${baseSha}\n`);
+		expect(resolved.outputs).toBe(`pr_number=42\nsha=${sha}\n`);
 		expect(resolved.requests).toEqual(["/repos/shpitdev/sketchi/pulls/42"]);
 		const eventSha = "b".repeat(40);
 		expect(resolvePr({ eventSha }).outputs).toContain(`sha=${eventSha}`);

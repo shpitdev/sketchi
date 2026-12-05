@@ -1,9 +1,17 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Alchemy from "alchemy";
+import * as Output from "alchemy/Output";
 import * as Effect from "effect/Effect";
 
 import type { WorkerProjectId } from "../../tools/build-config/workers";
-import { isProduction, stageName, workerDomain, workerName } from "./stage";
+import type { AppData } from "./data";
+import {
+	isProduction,
+	PRODUCTION_STAGE,
+	pullRequestNumber,
+	workerDomain,
+	workerName,
+} from "./stage";
 
 const COMPATIBILITY_DATE = "2026-06-06";
 /**
@@ -13,7 +21,25 @@ const COMPATIBILITY_DATE = "2026-06-06";
  */
 const appRoot = (project: WorkerProjectId) => `../apps/${project}`;
 
-/** What every app shares: its Vite root, name, compatibility, logs and domain policy. */
+/**
+ * Where an app's Worker lives. In a `pr-<n>` stage it is a Worker Preview of the production
+ * Worker, named after the stage, at `pr-<n>-<worker>.<subdomain>.workers.dev`; the parent keeps
+ * its name, domains and workers.dev settings, which a Preview may not set. Any other stage gets a
+ * Worker of its own.
+ */
+const placement = (stage: string, project: WorkerProjectId, hostname?: string) => {
+	const pr = pullRequestNumber(stage);
+	if (pr) {
+		return { preview: { of: workerName(PRODUCTION_STAGE, project), message: `PR #${pr}` } };
+	}
+	return {
+		name: workerName(stage, project),
+		workersDev: true,
+		domain: workerDomain(stage, project, hostname),
+	};
+};
+
+/** What every app shares: its Vite root, Worker, compatibility, logs and domain policy. */
 const appProps = (
 	stage: string,
 	project: WorkerProjectId,
@@ -22,7 +48,7 @@ const appProps = (
 ) => {
 	return {
 		rootDir: appRoot(project),
-		name: workerName(stage, project),
+		...placement(stage, project, hostname),
 		// Alchemy adds `new_module_registry` unless told otherwise; Wrangler-deployed production
 		// runs the legacy registry, so the stack keeps it.
 		compatibility: {
@@ -30,8 +56,6 @@ const appProps = (
 			flags: ["nodejs_compat", "legacy_module_registry", ...flags],
 		},
 		observability: { enabled: true },
-		workersDev: true,
-		domain: workerDomain(stage, project, hostname),
 	};
 };
 
@@ -47,28 +71,14 @@ const OBJECT_FLAGS = ["enable_request_signal", "durable_object_io_tasks_prevent_
 
 export interface AppsInput {
 	readonly stage: string;
-	readonly spans: Cloudflare.Pipelines.Stream;
+	readonly data: AppData;
 	/** Hostnames (`name[,alias...]`) to attach to the web Worker outside production. */
 	readonly webDomain?: string | undefined;
-	/** Upload a Preview of the Studio Worker with this name (Worker Previews). */
-	readonly studioPreview?: string | undefined;
 }
 
 export const Apps = Effect.fn("infra.apps")(function* (input: AppsInput) {
-	const { stage, spans } = input;
-
-	const communityIcons = yield* Cloudflare.D1.Database("CommunityIcons", {
-		name: stageName(stage, "sketchi-community-icons"),
-	});
-	const artifacts = yield* Cloudflare.R2.Bucket("StudioArtifacts", {
-		name: `sketchi-studio-codemode-artifacts-${stage}`,
-	});
-
-	const web = yield* Cloudflare.Website.Vite("Web", {
-		...appProps(stage, "web", [], input.webDomain),
-		main: SERVER_ENTRY,
-		env: { SKETCHI_APP_SURFACE: "web" },
-	});
+	const { stage } = input;
+	const { communityIcons, artifacts, spans } = input.data;
 
 	const editor = yield* Cloudflare.Website.Vite("Editor", {
 		...appProps(stage, "editor"),
@@ -121,15 +131,20 @@ export const Apps = Effect.fn("infra.apps")(function* (input: AppsInput) {
 	};
 	const studio = yield* Cloudflare.Website.Vite("Studio", studioProps);
 
-	// A Preview takes its name, domain and workers.dev settings from the parent Worker.
-	const { name: _name, domain: _domain, workersDev: _workersDev, ...previewProps } = studioProps;
-	const studioPreview =
-		input.studioPreview && !isProduction(stage)
-			? yield* Cloudflare.Website.Vite("StudioPreview", {
-					...previewProps,
-					preview: { of: studio, name: input.studioPreview },
-				})
-			: undefined;
+	const web = yield* Cloudflare.Website.Vite("Web", {
+		...appProps(stage, "web", [], input.webDomain),
+		main: SERVER_ENTRY,
+		env: {
+			SKETCHI_APP_SURFACE: "web",
+			// A PR preview links to its sibling previews; everywhere else, to production.
+			...(pullRequestNumber(stage)
+				? {
+						SKETCHI_ICONS_URL: Output.map(icons.url, (url) => url ?? ""),
+						SKETCHI_PLAYGROUND_URL: Output.map(studio.url, (url) => url ?? ""),
+					}
+				: {}),
+		},
+	});
 
-	return { communityIcons, artifacts, web, editor, icons, studio, studioPreview };
+	return { web, editor, icons, studio };
 });

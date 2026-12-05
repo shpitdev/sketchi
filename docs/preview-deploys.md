@@ -1,108 +1,83 @@
 # App Preview Deploys
 
-## Official Worker Previews
+## PR previews
 
-GitHub Actions builds each Nx app and runs `wrangler preview --name pr-<number>`
-against its existing Worker. It no longer creates a separate Worker per PR.
+A same-repository PR to `main` with the `preview` label gets a preview of all four apps, and
+every push redeploys it. Each PR is its own stage of the [Alchemy stack](../infra/README.md),
+`pr-<number>`, holding one [Worker Preview](https://developers.cloudflare.com/workers/previews/)
+of each production Worker. A Preview is a named copy of a Worker with its own code, bindings,
+variables and Durable Object namespaces; it never becomes a production version.
 
-| Project      | Source         | Worker               | Stable Preview hostname                                |
-| ------------ | -------------- | -------------------- | ------------------------------------------------------ |
-| `web`        | `apps/web`     | `sketchi-web`        | `pr-<number>-sketchi-web.<account>.workers.dev`        |
-| `studio`     | `apps/studio`  | `sketchi-studio`     | `pr-<number>-sketchi-studio.<account>.workers.dev`     |
-| `icons`      | `apps/icons`   | `sketchi-icons`      | `pr-<number>-sketchi-icons.<account>.workers.dev`      |
-| `editor`     | `apps/editor`  | `sketchi-excalidraw` | `pr-<number>-sketchi-excalidraw.<account>.workers.dev` |
+| App      | Worker               | Preview URL                                            |
+| -------- | -------------------- | ------------------------------------------------------ |
+| `web`    | `sketchi-web`        | `pr-<number>-sketchi-web.<account>.workers.dev`        |
+| `studio` | `sketchi-studio`     | `pr-<number>-sketchi-studio.<account>.workers.dev`     |
+| `icons`  | `sketchi-icons`      | `pr-<number>-sketchi-icons.<account>.workers.dev`      |
+| `editor` | `sketchi-excalidraw` | `pr-<number>-sketchi-excalidraw.<account>.workers.dev` |
 
-Cloudflare's [Worker Previews](https://developers.cloudflare.com/workers/previews/)
-provide branch-specific bindings, variables, secrets, and observability under an
-existing Worker. They are separate from production versions/deployments, so they
-cannot accidentally become a production version through `wrangler versions deploy`.
-[Version URLs](https://developers.cloudflare.com/workers/versions-and-deployments/version-urls/)
-created by `wrangler versions upload --preview-alias` use version resources and
-are not branch-isolated environments. We use Previews, not version aliases.
-Workers Builds supports Previews too, but this repo retains GitHub Actions and Nx
-as its build system.
+Web's preview links to the Icons and Playground previews of the same PR. `web`, `studio` and
+`icons` are public product surfaces; `editor` is internal and not linked from public
+navigation.
 
-A Preview did not confirm that Studio chat Stop ends the provider call. Closing an MCP transport interrupted the host `execute` spans, but that exercises a different path.
+A first deploy builds and uploads all four apps in about 40 seconds. Later pushes rebuild and
+upload only the apps whose inputs changed.
 
 ## Data isolation
 
-Each app declares a `previews` block in its checked-in Wrangler config. Production
-settings stay at the top level. Previews do not inherit production variables or
-bindings. Studio's Preview R2 bucket and both Pipeline streams are the existing
-preview resources listed below; no data resources are created by this workflow.
-AI, Browser Run, and Worker Loader bindings are configured explicitly where needed.
-Assets and compatibility settings remain at the top level as required by Wrangler.
+Previews bind the shared preview data, never production's, and carry no secrets:
 
-The workflow uses `--ignore-base-config` to exclude dashboard Preview base settings
-when a PR Preview is created. It does not import production secrets or upload
-secrets. These apps use configured API bindings without Worker secrets. If a future
-feature requires secrets, provision preview-only credentials through a separately
-reviewed change. Do not copy production secrets into the Preview base.
+- D1 `sketchi-community-icons-preview` (icons publishes to it, Studio reads it);
+- R2 `sketchi-studio-codemode-artifacts-preview` (Studio's Code Mode artifacts);
+- the span stream `sketchi_telemetry_spans_preview`, which feeds the preview catalog in
+  `sketchi-telemetry-preview`.
 
-`pnpm ops preview settings` checks the generated build config before
-upload: Worker identity, explicit runtime bindings, and that `previews` binds every
-production R2, D1 and Pipeline binding to a non-production target. When a binding declares `preview_bucket_name` or `preview_database_id`, the preview
-bucket name or database ID must match it.
-Icons Previews share that preview database, not the production database. The
-[validator](../tools/ops/src/deploy/preview.ts) rejects unreviewed binding keys
-and unsupported fields such as KV and service bindings.
-Cloudflare [resources and isolation](https://developers.cloudflare.com/workers/previews/resources/)
-explains that R2 and Pipelines isolation depends on binding separate resources;
-service bindings currently call the target Worker's production deployment.
+The stack's `preview` stage owns these resources. It has no Workers and, like production,
+refuses any plan that deletes or replaces a resource; `infra:destroy` refuses it too. A PR stage
+references them with `.ref(..., { stage: "preview" })` and creates no D1, bucket or pipeline of
+its own. Production-only settings stay off: icons doesn't open real Excalidraw library
+submissions, and Studio's daily icon draws are capped at 100.
+
+AI, Browser Run and Worker Loader bindings are the same as production's. Durable Objects run in
+each Preview's own namespaces.
 
 ## Workflow and comments
 
-Previews are opt-in. A same-repository pull request to `main` with the `preview`
-label deploys affected Worker builds on every push (`nx show projects --affected
---withTarget=build` from the PR's merge base to its head). A change to
-[preview tooling](../tools/ops/src/deploy/preview.ts) selects all four Workers. Unlabelled PRs deploy nothing, and adding another label runs
-nothing. Forks are excluded. Closing a same-repository PR deletes all four
-Previews when one can exist: the PR carries the `preview` label or a preview
-comment, however the Preview was deployed (including before previews were
-opt-in). Closing a PR with neither runs no cleanup jobs.
+`app-preview` runs on a labelled PR's pushes, on adding the `preview` label, and on close.
+Unlabelled PRs deploy nothing, adding another label runs nothing, and forks are excluded.
 
-Manual dispatch takes an open same-repository PR number, including a stacked PR
-whose base is not `main`, and a `project` choice (`affected`, `all`, or one app).
-Use a workflow ref with the same project names as the PR head. The dispatch
-choices come from the workflow ref; the build and selectors come from the PR head.
-The workflow resolves the PR head SHA before checkout; that SHA appears in deploy
-metadata and comments. It also adds the `preview` label before anything uploads,
-so closing the PR cleans up even if no Preview comment exists yet, and later
-pushes keep the PR's affected Previews current. Dispatch only the project you need.
-Remove the label between completed runs, and only once the bot's Preview comment exists for cleanup.
-For routing or rendering changes, replay the relevant scenarios against the Studio
-preview MCP (`pr-<number>-sketchi-studio`) and inspect a small set of exported PNGs.
+The deploy job:
 
-- The shared mise setup uses the repository's exact Node/pnpm pins and a frozen lockfile.
-- Each build writes assets to `dist/apps/<project>/client` and the deploy snapshot
-  to `dist/apps/<project>/server/wrangler.json`. There is no transformed preview config.
-- `wrangler preview` writes a `preview` entry to its structured output file
-  (`WRANGLER_OUTPUT_FILE_PATH`) with the stable Preview URL and an immutable
-  deployment URL. The URL reader checks the Worker and Preview name and comments
-  only the stable workers.dev URL. Missing or disabled Preview URLs fail the job.
-- One owned sticky bot comment per app reports status, commit, URL, and workflow run.
-- Web receives sibling official Preview URLs through `--var` so its Icons and
-  Playground links stay on the same PR when the same run deploys them; otherwise
-  they point at production. These overrides affect only the Preview.
+1. checks out the PR head and fails if its `infra/` predates Alchemy previews (rebase onto
+   `main`);
+2. re-checks that the PR is still open once it holds the deploy lock, so a deploy queued at
+   close time doesn't recreate the previews;
+3. deploys the `preview` stage, which usually has no changes;
+4. deploys stage `pr-<number>` and reads each app's URL from the stack's outputs;
+5. updates one sticky bot comment (`<!-- sketchi-preview -->`) with the status, each app's URL,
+   the commit and the workflow run.
 
-`web`, `studio`, and `icons` are public product surfaces. `editor` remains
-internal and is not linked from public navigation. The [diagram family gallery](../tools/storybook/native-conversion/README.md)
-is for local visual review, not Worker Preview or deployment verification.
+Manual dispatch takes an open same-repository PR number, including a stacked PR whose base is
+not `main`, and adds the `preview` label first so a later close cleans up.
 
-Pipeline-bound Studio and Icons uploads share
-`cloudflare-pipeline-bound-upload` with production. `queue: max` queues pending
-jobs without cancelling active uploads; other apps retain their per-app/per-PR
-concurrency policies.
+Deploys and cleanups share `cloudflare-pipeline-bound-upload` with production deploys: one at a
+time, queued, never cancelled.
 
-Wrangler retries transient `assets-upload-session` failures, including HTTP 500
-with code 10013, up to three total attempts. This retries the session request,
-not the deployment command
-([cloudflare/workers-sdk#16562](https://github.com/cloudflare/workers-sdk/pull/16562)).
+For routing or rendering changes, replay the relevant scenarios against the Studio preview MCP
+(`pr-<number>-sketchi-studio`) and inspect a small set of exported PNGs.
+
+## Cleanup
+
+Closing a PR that has the `preview` label or a preview comment runs `infra:destroy` for its
+stage, which deletes the four Previews in a few seconds, and marks the comment `deleted`. The
+Workers and the shared preview data are untouched. Cloudflare also evicts the least recently
+deployed Preview at its limit (100 Free / 500 Paid per Worker).
 
 ## Required configuration
 
-- GitHub `staging`: `CLOUDFLARE_ACCOUNT_ID` variable or secret and
-  `CLOUDFLARE_API_TOKEN` secret with Workers edit/deploy and bound-resource access.
+- GitHub `staging`: `CLOUDFLARE_ACCOUNT_ID`; `ALCHEMY_CLOUDFLARE_API_TOKEN`, the preview deploy
+  token `sketchi-alchemy-preview-ci`; and `SKETCHI_TELEMETRY_CATALOG_TOKEN`, the catalog token
+  `sketchi-telemetry-catalog-preview` scoped to `sketchi-telemetry-preview`. The `preview`
+  stage's catalog keeps the token it was given last, so CI must keep passing this long-lived one.
 - GitHub `production`: `ALCHEMY_CLOUDFLARE_API_TOKEN` (the Alchemy deploy token) and
   `SKETCHI_TELEMETRY_CATALOG_TOKEN` (the span sink and catalog maintenance token) for
   production deploys. Its `CLOUDFLARE_API_TOKEN` is the Wrangler deploy token, kept for a
@@ -113,43 +88,8 @@ secrets: `staging` maps to GitHub `staging`; `prod` maps to GitHub `production`.
 Do not combine both environments in repository-wide secrets. `GRAPHITE_TOKEN` is
 optional and is not required by these workflows.
 
-The existing Workers must have workers.dev Preview URLs enabled. The Alchemy stack
-keeps them enabled (`workersDev: true`); never publish PR code with `wrangler deploy`. Missing Cloudflare credentials produce
-an `unconfigured` comment rather than a successful preview claim.
-
-## Cleanup and legacy Workers
-
-Closing a PR runs `cleanup-preview`. `pnpm ops preview delete` deletes
-Preview `pr-<number>` from each of the four Workers through the Cloudflare Previews
-API; a missing Preview (HTTP 404) counts as already deleted. A successful delete
-can leave the Preview hostname serving the deleted code
-([cloudflare/workers-sdk#15945](https://github.com/cloudflare/workers-sdk/issues/15945)),
-so the command then checks the Preview URL every 10 seconds (each check bounded to 10
-seconds) for up to 2 minutes until
-Cloudflare answers with its no-Preview 404 (`x-preview-user-error: true`). Only then
-is the sticky comment marked `deleted`. If the URL still serves, the comment is
-marked `deletion-pending` with the reachable URL and the job fails, so the leak
-stays visible. The job
-shares `deploy-preview`'s concurrency group. Once a deploy job holds that lock, it
-re-checks the PR state right before `wrangler preview` and skips the upload if the
-PR has closed, so a deploy that was queued at close time doesn't recreate the
-Preview. A PR that closes during the upload itself is still handled: its cleanup
-job waits for the same lock and deletes the Preview afterwards. Cloudflare also evicts the least recently deployed
-Preview at its limit (100 Free / 500 Paid per Worker; 100 deployments per Preview).
-
-Legacy `sketchi-*-pr-*` Workers from the previous per-PR Worker flow are untouched
-by this migration. Remove them separately; this workflow never deletes a Worker.
-
-## Operator commands
-
-The workflows run typed `pnpm ops` commands from `tools/ops`; `pnpm ops --help` lists them.
-
-- `worker resolve`: resolve and validate project/Worker identity.
-- `preview select`: choose the Worker apps a run deploys.
-- `preview settings`: validate the built Preview settings and PR name, and write Web's sibling Preview URLs.
-- `preview url`: read the Preview entry from Wrangler's output file.
-- `preview comment`: update only the owned, anchored bot comment.
-- `preview delete`: delete this PR's Preview of one Worker and confirm its URL stopped serving.
+The production Workers must keep workers.dev enabled for Preview URLs; the stack sets
+`workersDev: true`.
 
 ## Production Worker Deploys
 
@@ -170,39 +110,24 @@ has none). Production refuses any plan that deletes or replaces a resource. A fa
 leaves the last deployed version active until the next push or dispatch. The `production`
 environment has no approval gate.
 
-The Wrangler configs no longer deploy production. Previews still read them, so they keep
-production's names, resource IDs and `migrations`. Because Alchemy declares Durable Objects
+The Wrangler configs no longer deploy production or previews; local development and the
+Wrangler dry-runs still read them, so they keep production's names, resource IDs and
+`migrations`. Their `previews` blocks are unused and go with the configs. Because Alchemy declares Durable Objects
 through `exports`, Cloudflare refuses a `wrangler deploy` or `wrangler rollback` of the icons
 or Studio Worker unless the config declares every Durable Object class under `exports`
 instead of `migrations`.
 
-[Studio's Wrangler config](../apps/studio/wrangler.jsonc) binds `SKETCHI_ARTIFACTS`
-(Code Mode artifacts) and `TELEMETRY_SPANS` (request spans, including Code Mode usage)
-to separate preview and production resources.
+Studio binds `SKETCHI_ARTIFACTS` (Code Mode artifacts) and `TELEMETRY_SPANS` (request spans,
+including Code Mode usage); each stage binds its own bucket and stream, and PR previews bind the
+`preview` stage's.
 
 `TELEMETRY_SPANS` is not `remote`, so local development writes to a local stream
-rather than production's. Every Preview shares the preview spans stream; the
-`url.full` attribute of `playground.request` names the Preview host. The spans
+rather than production's. Every preview shares the preview spans stream; the
+`url.full` attribute of `playground.request` names the preview host. The spans
 path is described in [architecture](architecture.md#persistence-and-telemetry),
-and `pnpm db --preview` queries what a Preview recorded.
+and `pnpm db --preview` queries what a preview recorded.
 
-The checked-in `previews` block binds Studio Previews directly to the preview
-bucket and preview spans stream. There is no generated resource rewrite.
-Production deploys keep production buckets and the production stream. All
-Worker-bound buckets and streams must exist before their Workers deploy. The
-downstream R2 Data Catalog sinks are long-lived Cloudflare Pipeline resources,
-not Worker bindings. They write into `sketchi-telemetry-production` and
-`sketchi-telemetry-preview`; `pnpm telemetry:resources` prints their map.
-Preview resources are named explicitly and must already exist; Preview deploys do not
-provision data resources. The CI token does not need R2 object read access just
-to deploy.
-
-To check that a Preview records a call, send it with a unique `x-sketchi-run-id`
+To check that a preview records a call, send it with a unique `x-sketchi-run-id`
 and wait about two minutes for the sink to roll. Then
 `pnpm db --preview -c "FROM usage_events WHERE run_id = '<id>'"` returns its
 usage row, and `span_tree` on its `trace_id` returns its spans.
-
-Wrangler accepts Pipeline stream names in local dry-runs, but the deploy API
-requires stream IDs for Worker bindings. Keep `apps/studio/wrangler.jsonc` on
-the production stream IDs and keep `previews.pipelines`
-on the preview stream IDs. The validator rejects Previews bound to production targets.
