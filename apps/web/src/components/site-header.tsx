@@ -3,33 +3,23 @@ import { GitHubMark, HeaderIconLink } from "@sketchi/ui/components/header-icon-l
 import { SketchiWordmark } from "@sketchi/ui/components/sketchi-wordmark";
 import { TooltipProvider } from "@sketchi/ui/components/tooltip";
 import { Icon } from "@sketchi/ui/components/icon";
+import { createLink, Link } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { CLI_NPM_URL, REPO_URL } from "../lib/cli-package";
 import { DEFAULT_WEB_SURFACE_URLS, type WebSurfaceUrls } from "../lib/surface-urls";
 import { IconsGlyph } from "./icons-glyph";
 
-export interface SiteHeaderNavItem {
-	href: string;
-	label: string;
-}
-
 export interface SiteHeaderProps {
-	activePath?: string;
-	docsHref?: string;
-	/** Extra text links beside the brand. The default header has none. */
-	navItems?: readonly SiteHeaderNavItem[];
 	npmUrl?: string;
 	repoUrl?: string;
 	surfaceUrls?: WebSurfaceUrls;
 }
 
-const defaultNavItems: readonly SiteHeaderNavItem[] = [];
+/** A header icon link to one of this site's pages; the router marks the current one. */
+const HeaderRouteLink = createLink(HeaderIconLink);
 
 export function SiteHeader({
-	activePath,
-	docsHref = "/docs",
-	navItems = defaultNavItems,
 	npmUrl = CLI_NPM_URL,
 	repoUrl = REPO_URL,
 	surfaceUrls = DEFAULT_WEB_SURFACE_URLS,
@@ -39,7 +29,7 @@ export function SiteHeader({
 	return (
 		<header className="site-header">
 			<div className="sk-shell site-header__bar">
-				<a aria-label="Sketchi home" className="site-header__brand" href="/">
+				<Link aria-label="Sketchi home" className="site-header__brand" to="/">
 					<img
 						alt=""
 						className="sk-icon site-header__brand-icon"
@@ -48,31 +38,16 @@ export function SiteHeader({
 						width="30"
 					/>
 					<SketchiWordmark />
-				</a>
-
-				{navItems.length > 0 ? (
-					<nav aria-label="Primary" className="site-header__nav">
-						{navItems.map((item) => (
-							<a
-								aria-current={activePath === item.href ? "page" : undefined}
-								className="site-header__link"
-								href={item.href}
-								key={item.href}
-							>
-								{item.label}
-							</a>
-						))}
-					</nav>
-				) : null}
+				</Link>
 
 				<div className="site-header__actions">
 					<TooltipProvider>
 						<HeaderIconLink href={surfaceUrls.icons} label="Icons">
 							<IconsGlyph />
 						</HeaderIconLink>
-						<HeaderIconLink current={activePath === docsHref} href={docsHref} label="Docs">
+						<HeaderRouteLink label="Docs" to="/docs">
 							<Icon name="book-open" aria-hidden="true" />
-						</HeaderIconLink>
+						</HeaderRouteLink>
 						<HeaderIconLink external href={repoUrl} label="Sketchi on GitHub" tooltip="GitHub">
 							<GitHubMark />
 						</HeaderIconLink>
@@ -101,23 +76,12 @@ export function SiteHeader({
 
 			{open ? (
 				<div className="sk-shell site-header__sheet" id="site-menu">
-					{navItems.map((item) => (
-						<a
-							aria-current={activePath === item.href ? "page" : undefined}
-							className="site-header__link"
-							href={item.href}
-							key={item.href}
-							onClick={() => setOpen(false)}
-						>
-							{item.label}
-						</a>
-					))}
 					<div className="site-header__sheet-actions">
 						<Button asChild className="w-full" size="xl" variant="outline">
-							<a aria-current={activePath === docsHref ? "page" : undefined} href={docsHref}>
+							<Link onClick={() => setOpen(false)} to="/docs">
 								<Icon name="book-open" aria-hidden="true" />
 								Docs
-							</a>
+							</Link>
 						</Button>
 						<Button asChild className="w-full" size="xl" variant="outline">
 							<a href={surfaceUrls.icons}>

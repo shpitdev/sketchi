@@ -1,6 +1,4 @@
 import { useCallback, useState } from "react";
-import { useAtom } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
 
 import type { PackExcalidrawState, PublishResult } from "./publication";
 
@@ -10,10 +8,8 @@ import type { PackExcalidrawState, PublishResult } from "./publication";
  * request, and is not offered again.
  */
 export function usePackPublishing(initial: Readonly<Record<string, PackExcalidrawState>> = {}) {
-	const [state] = useState(() => Atom.make(initial));
-	const [states, setStates] = useAtom(state);
-	const [dialog] = useState(() => Atom.make<string | undefined>(undefined));
-	const [publishing, setPublishing] = useAtom(dialog);
+	const [states, setStates] = useState(initial);
+	const [publishing, setPublishing] = useState<string | undefined>(undefined);
 	const published = useCallback(
 		(id: string, result: PublishResult) => {
 			setStates((current) => {
@@ -31,7 +27,7 @@ export function usePackPublishing(initial: Readonly<Record<string, PackExcalidra
 	return {
 		states,
 		publishing,
-		open: setPublishing,
+		open: (id: string) => setPublishing(id),
 		close: useCallback(() => setPublishing(undefined), [setPublishing]),
 		published,
 	};

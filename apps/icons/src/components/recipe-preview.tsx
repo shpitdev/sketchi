@@ -1,9 +1,10 @@
 import { Array } from "effect";
 import { type IconRecipe } from "@sketchi/drawing";
+import { useAtomValue } from "@effect/atom-react";
 import { useMemo } from "react";
 
+import { previewMode as previewModeAtom } from "../features/browser/preview-mode";
 import { RECIPE_PREVIEW_SIZE, recipePreview } from "../shared/recipe-drawing";
-import { type PreviewMode } from "./preview-toggle";
 
 /** Excalidraw inverts the entire light canvas, including brand colors, in dark mode. */
 const PALETTE = { ink: "#1e1e1e", paper: "#ffffff" } as const;
@@ -13,15 +14,14 @@ const DARK_FILTER = "invert(93%) hue-rotate(180deg)";
 export function RecipePreview({
 	className,
 	label,
-	previewMode,
 	recipe,
 }: {
 	readonly className?: string;
 	/** Accessible name; omitted, the drawing is decorative. */
 	readonly label?: string;
-	readonly previewMode: PreviewMode;
 	readonly recipe: IconRecipe;
 }) {
+	const previewMode = useAtomValue(previewModeAtom);
 	const drawing = useMemo(() => recipePreview(recipe, PALETTE), [recipe]);
 	const pad = 4;
 	return (

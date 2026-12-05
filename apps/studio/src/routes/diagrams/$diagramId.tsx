@@ -1,11 +1,11 @@
 import { DrawingEditor } from "@sketchi/editor-surface";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useAtomValue } from "@effect/atom-react";
 import { AsyncResult } from "effect/reactivity";
 import { resourceError } from "@/features/projects/client";
 
 import { diagramDrawing } from "@/features/projects/diagram-drawing";
-import { IconActionBar, IconLink } from "@/components/icon-action";
+import { IconActionBar, IconRouteLink } from "@/components/icon-action";
 import { StudioHeader } from "@/components/studio-header";
 
 export const Route = createFileRoute("/diagrams/$diagramId")({
@@ -19,16 +19,25 @@ function DiagramRoute() {
 		<main className="artifact-view">
 			<StudioHeader className="studio-header--ruled">
 				{AsyncResult.isSuccess(state) ? (
-					<a className="studio-header__link" href={`/projects/${state.value.project.id}`}>
+					<Link
+						className="studio-header__link"
+						params={{ projectId: state.value.project.id }}
+						to="/projects/$projectId"
+					>
 						Project
-					</a>
+					</Link>
 				) : null}
-				<a className="studio-header__link" href="/projects">
+				<Link className="studio-header__link" to="/projects">
 					Projects
-				</a>
+				</Link>
 				{AsyncResult.isSuccess(state) ? (
 					<IconActionBar>
-						<IconLink href={state.value.diagram.editUrl} icon="edit" label="Edit" />
+						<IconRouteLink
+							icon="edit"
+							label="Edit"
+							params={{ diagramId }}
+							to="/diagrams/$diagramId/edit"
+						/>
 					</IconActionBar>
 				) : null}
 			</StudioHeader>

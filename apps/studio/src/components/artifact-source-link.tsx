@@ -1,7 +1,6 @@
 import { type ArtifactProvenance } from "@sketchi/drawing/artifacts";
 
-import { IconLink } from "@/components/icon-action";
-import { artifactRouteUrls } from "@/features/artifacts/artifact-view-client";
+import { IconRouteLink } from "@/components/icon-action";
 
 export function ArtifactSourceLink({ provenance }: { provenance?: ArtifactProvenance }) {
 	if (!provenance) {
@@ -9,10 +8,11 @@ export function ArtifactSourceLink({ provenance }: { provenance?: ArtifactProven
 	}
 
 	return (
-		<IconLink
-			href={artifactRouteUrls(provenance.sourceArtifactId).review}
+		<IconRouteLink
 			icon="review"
 			label="Source artifact"
+			params={{ artifactId: provenance.sourceArtifactId }}
+			to="/artifacts/$artifactId"
 		/>
 	);
 }

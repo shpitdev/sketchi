@@ -7,7 +7,7 @@ import { renderFlowchartDiagram } from "@sketchi/diagrams/families/flowchart/ren
 import { renderMindmap } from "@sketchi/diagrams/families/mindmap/index";
 
 import { DrawingEditor } from "@sketchi/editor-surface";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo } from "react";
 
 import { StudioHeader } from "@/components/studio-header";
@@ -88,9 +88,9 @@ function ExampleRoute() {
 		<main className="artifact-view">
 			<StudioHeader className="studio-header--ruled">
 				{example && scene ? <span className="studio__note">{example.blurb}</span> : null}
-				<a className="studio-header__link" href="/">
+				<Link className="studio-header__link" to="/">
 					Playground
-				</a>
+				</Link>
 			</StudioHeader>
 
 			<section className="artifact-view__stage">

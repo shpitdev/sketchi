@@ -14,7 +14,7 @@ export function SiteShell({
 }) {
 	return (
 		<div className="sketchi-web">
-			<SiteHeader activePath={activePath} surfaceUrls={surfaceUrls} />
+			<SiteHeader surfaceUrls={surfaceUrls} />
 			<main id={activePath === "/" ? "top" : undefined}>{children}</main>
 			<SiteFooter surfaceUrls={surfaceUrls} />
 		</div>

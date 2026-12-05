@@ -1,3 +1,4 @@
+import { createLink } from "@tanstack/react-router";
 import type { ComponentProps, ReactNode } from "react";
 
 import { Icon, type IconName } from "@sketchi/ui/components/icon";
@@ -42,6 +43,7 @@ function actionClass(tone: IconActionShared["tone"], showLabel: boolean, classNa
 
 export type IconLinkProps = IconActionShared & Omit<ComponentProps<"a">, "aria-label" | "children">;
 
+/** A file or other URL outside Studio's routes. */
 export function IconLink({
 	icon,
 	label,
@@ -59,6 +61,9 @@ export function IconLink({
 		</IconTooltip>
 	);
 }
+
+/** A Studio route, opened without a page load so the playground's conversation survives. */
+export const IconRouteLink = createLink(IconLink);
 
 export type IconButtonProps = IconActionShared &
 	Omit<ComponentProps<"button">, "aria-label" | "children">;

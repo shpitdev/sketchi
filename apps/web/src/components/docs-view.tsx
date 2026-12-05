@@ -1,3 +1,5 @@
+import { Link } from "@tanstack/react-router";
+
 import { CommandBlock } from "./command-block";
 import {
 	CLI_INSTALL_COMMAND,
@@ -76,7 +78,7 @@ export function DocsView({
 								<li>The diagram is saved in your project.</li>
 							</ol>
 							<p className="docs-lane__state">
-								Set up on the <a href="/agents">agents page</a>.
+								Set up on the <Link to="/agents">agents page</Link>.
 							</p>
 						</div>
 

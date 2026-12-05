@@ -1,12 +1,11 @@
 import { type CanvasSpec } from "@sketchi/drawing";
-import { convertSceneToExcalidraw } from "@sketchi/drawing/excalidraw";
 import { useStudioChat } from "@/features/chat/chat-client";
 
 import { DrawingEditor } from "@sketchi/editor-surface";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { type ChatMessage } from "@/features/chat/chat-message";
 import { Icon } from "@sketchi/ui/components/icon";
-import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 import {
 	Conversation,
@@ -27,8 +26,8 @@ import {
 	type ReadyStudioArtifact,
 } from "@/features/chat/surface";
 import {
-	deriveBuildState,
 	isDiagramToolPart,
+	sceneDrawing,
 	type StudioBuildResult,
 } from "@/features/chat/build-result";
 import { DiagramToolCard } from "@/features/chat/diagram-tool-card";
@@ -181,7 +180,7 @@ function DiagramStage({
 					<DrawingEditor
 						{...(artifact ? { revision: artifact.artifactId } : {})}
 						title={scene.title}
-						scene={convertSceneToExcalidraw(scene)}
+						scene={sceneDrawing(scene)}
 						viewModeEnabled={true}
 						zenModeEnabled={true}
 					/>
@@ -211,45 +210,23 @@ function DiagramStage({
 function StudioRoute() {
 	const [mobilePanel, setMobilePanel] = useState<"chat" | "diagram">("chat");
 	const composerRef = useRef<HTMLTextAreaElement>(null);
-	const { error, messages, sendMessage, status, stop, retry } = useStudioChat();
-	const busy = status === "submitted" || status === "streaming";
+	const { build, busy, error, messages, status, stop, submit } = useStudioChat();
+	const { buildMode, displayResult, activePart, scene, artifact, ghostLabels } = build;
 
-	const { buildMode, displayResult, activePart, scene, artifact, ghostLabels } = useMemo(
-		() => deriveBuildState(messages, busy),
-		[messages, busy],
-	);
+	const send = (text: string) => {
+		const trimmed = text.trim();
+		if (trimmed && !busy) submit(trimmed);
+	};
 
-	const send = useCallback(
-		(text: string) => {
-			const trimmed = text.trim();
-			if (trimmed && !busy) {
-				sendMessage({ text: trimmed });
-			}
-		},
-		[busy, sendMessage],
-	);
+	const handleSubmit = (message: { text?: string }) => {
+		if (busy) stop();
+		else if (message.text) send(message.text);
+	};
 
-	const handleStop = useCallback(() => {
-		stop();
-	}, [stop]);
-
-	const handleSubmit = useCallback(
-		(message: { text?: string }) => {
-			if (busy) {
-				handleStop();
-				return;
-			}
-			if (message.text) {
-				send(message.text);
-			}
-		},
-		[busy, send, handleStop],
-	);
-
-	const focusComposer = useCallback(() => {
+	const focusComposer = () => {
 		setMobilePanel("chat");
 		requestAnimationFrame(() => composerRef.current?.focus());
-	}, []);
+	};
 
 	const isEmpty = messages.length === 0;
 	const latestMessage = messages.at(-1);
@@ -263,9 +240,9 @@ function StudioRoute() {
 				data-mobile-panel={mobilePanel}
 			>
 				<StudioHeader>
-					<a className="studio-header__link" href="/projects">
+					<Link className="studio-header__link" to="/projects">
 						Projects
-					</a>
+					</Link>
 				</StudioHeader>
 
 				{!isEmpty ? (
@@ -298,7 +275,11 @@ function StudioRoute() {
 					{error ?? null}
 				</p>
 				{error ? (
-					<button className="studio__artifact-link" onClick={retry} type="button">
+					<button
+						className="studio__artifact-link"
+						onClick={() => submit({ retry: true })}
+						type="button"
+					>
 						Try again
 					</button>
 				) : null}
@@ -314,7 +295,7 @@ function StudioRoute() {
 							result={displayResult}
 							scene={scene}
 							onCompose={focusComposer}
-							onStop={handleStop}
+							onStop={() => stop()}
 						/>
 					) : null}
 

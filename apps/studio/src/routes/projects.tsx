@@ -1,10 +1,9 @@
 import { Array } from "effect";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useAtomValue } from "@effect/atom-react";
 import { AsyncResult } from "effect/reactivity";
 import { projectsQuery, resourceError } from "@/features/projects/client";
 
-import { studioDiagramUrl, studioProjectUrl } from "@/features/projects/contracts";
 import { StudioHeader } from "@/components/studio-header";
 
 export const Route = createFileRoute("/projects")({
@@ -16,9 +15,9 @@ function ProjectsRoute() {
 	return (
 		<main className="studio-workspace">
 			<StudioHeader className="studio-header--ruled">
-				<a className="studio-header__link" href="/">
+				<Link className="studio-header__link" to="/">
 					Playground
-				</a>
+				</Link>
 			</StudioHeader>
 
 			<section className="studio-workspace__body">
@@ -37,9 +36,9 @@ function ProjectsRoute() {
 				{AsyncResult.isSuccess(state) && state.value.projects.length === 0 ? (
 					<div className="studio-workspace__empty">
 						<p>No saved projects yet.</p>
-						<a className="studio__artifact-link" href="/">
+						<Link className="studio__artifact-link" to="/">
 							Open Playground
-						</a>
+						</Link>
 					</div>
 				) : null}
 				{AsyncResult.isSuccess(state) && state.value.projects.length > 0 ? (
@@ -55,16 +54,21 @@ function ProjectsRoute() {
 								</div>
 								<div className="studio-project-row__actions">
 									{project.primaryDiagramId ? (
-										<a
+										<Link
 											className="studio__artifact-link"
-											href={studioDiagramUrl(project.primaryDiagramId)}
+											params={{ diagramId: project.primaryDiagramId }}
+											to="/diagrams/$diagramId"
 										>
 											Diagram
-										</a>
+										</Link>
 									) : null}
-									<a className="studio__artifact-link" href={studioProjectUrl(project.id)}>
+									<Link
+										className="studio__artifact-link"
+										params={{ projectId: project.id }}
+										to="/projects/$projectId"
+									>
 										Project
-									</a>
+									</Link>
 								</div>
 							</article>
 						))}

@@ -1,36 +1,16 @@
+import { useAtom, useAtomValue } from "@effect/atom-react";
 import { Icon } from "@sketchi/ui/components/icon";
 import type { RefObject } from "react";
-import type { SketchiIcon } from "@sketchi/icon-catalog";
 
-import { PreviewToggle, type PreviewMode } from "../../components/preview-toggle";
+import { PreviewToggle } from "../../components/preview-toggle";
+import { activeIcon as activeIconAtom, criteria } from "./catalog-state";
 import { CollectionFilter } from "./collection-filter";
 
 /** The page heading, search field, collection filter, and preview background. */
-export function IconToolbar({
-	activeIcon,
-	collections,
-	collectionOptions,
-	onClearCollections,
-	onCollectionMenuChange,
-	onPreviewModeChange,
-	onQueryChange,
-	onToggleCollection,
-	previewMode,
-	query,
-	searchRef,
-}: {
-	activeIcon: SketchiIcon | undefined;
-	collections: ReadonlySet<string>;
-	collectionOptions: readonly (readonly [string, number])[];
-	onClearCollections: () => void;
-	onCollectionMenuChange: (open: boolean) => void;
-	onPreviewModeChange: (value: PreviewMode) => void;
-	onQueryChange: (value: string) => void;
-	onToggleCollection: (collection: string) => void;
-	previewMode: PreviewMode;
-	query: string;
-	searchRef: RefObject<HTMLInputElement | null>;
-}) {
+export function IconToolbar({ searchRef }: { searchRef: RefObject<HTMLInputElement | null> }) {
+	const [{ query }, setCriteria] = useAtom(criteria);
+	const activeIcon = useAtomValue(activeIconAtom);
+	const changeQuery = (query: string) => setCriteria((current) => ({ ...current, query }));
 	return (
 		<div className="icons-toolbar">
 			<h2 className="icons-title">Icons</h2>
@@ -42,7 +22,7 @@ export function IconToolbar({
 					aria-label="Search icons"
 					autoComplete="off"
 					enterKeyHint="search"
-					onChange={(event) => onQueryChange(event.currentTarget.value)}
+					onChange={(event) => changeQuery(event.currentTarget.value)}
 					placeholder="Search icons"
 					ref={searchRef}
 					spellCheck={false}
@@ -54,7 +34,7 @@ export function IconToolbar({
 						aria-label="Clear search"
 						className="icons-search__clear"
 						onClick={() => {
-							onQueryChange("");
+							changeQuery("");
 							searchRef.current?.focus();
 						}}
 						title="Clear search"
@@ -68,14 +48,8 @@ export function IconToolbar({
 					</kbd>
 				)}
 			</div>
-			<CollectionFilter
-				collections={collections}
-				onClear={onClearCollections}
-				onOpenChange={onCollectionMenuChange}
-				onToggle={onToggleCollection}
-				options={collectionOptions}
-			/>
-			<PreviewToggle onChange={onPreviewModeChange} value={previewMode} />
+			<CollectionFilter />
+			<PreviewToggle />
 		</div>
 	);
 }

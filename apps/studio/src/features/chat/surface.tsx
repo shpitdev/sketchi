@@ -14,13 +14,16 @@ import {
 	PromptInputSubmit,
 	PromptInputTextarea,
 } from "@/components/ai-elements/prompt-input";
-import { IconActionBar, IconLink } from "@/components/icon-action";
+import { IconActionBar, IconLink, IconRouteLink } from "@/components/icon-action";
 import { Suggestion } from "@/components/ai-elements/suggestion";
 
-import { type ArtifactRouteUrls } from "@/features/artifacts/artifact-view-client";
+import { type ArtifactFileUrls } from "@/features/artifacts/artifact-view-client";
 import { DEPLOY_PIPELINE_SCENE } from "./deploy-pipeline-sample";
 
 /** Each chip shows a short label and sends the full prompt. */
+/** The sample never changes, so it is converted once. */
+const DEPLOY_PIPELINE_DRAWING = convertSceneToExcalidraw(DEPLOY_PIPELINE_SCENE);
+
 const STARTERS = [
 	{
 		label: "AWS architecture",
@@ -56,15 +59,27 @@ const STARTERS = [
 
 export interface ReadyStudioArtifact {
 	artifactId: string;
-	urls: ArtifactRouteUrls;
+	urls: ArtifactFileUrls;
 }
 
 export function ArtifactActions({ artifact }: { artifact: ReadyStudioArtifact }) {
 	return (
 		<div className="studio__artifact-actions">
 			<IconActionBar aria-label="Diagram actions">
-				<IconLink href={artifact.urls.review} icon="open" label="View diagram" showLabel />
-				<IconLink href={artifact.urls.edit} icon="edit" label="Edit diagram" showLabel />
+				<IconRouteLink
+					icon="open"
+					label="View diagram"
+					params={{ artifactId: artifact.artifactId }}
+					showLabel
+					to="/artifacts/$artifactId"
+				/>
+				<IconRouteLink
+					icon="edit"
+					label="Edit diagram"
+					params={{ artifactId: artifact.artifactId }}
+					showLabel
+					to="/artifacts/$artifactId/edit"
+				/>
 				<IconLink
 					download={`${artifact.artifactId}.json`}
 					href={artifact.urls.scene}
@@ -289,8 +304,8 @@ export function StudioStarters({ onSelect }: { onSelect: (prompt: string) => voi
 				<div className="studio__sample-canvas">
 					<DrawingEditor
 						title={DEPLOY_PIPELINE_SCENE.title}
-						revision={JSON.stringify(DEPLOY_PIPELINE_SCENE)}
-						scene={convertSceneToExcalidraw(DEPLOY_PIPELINE_SCENE)}
+						revision="deploy-pipeline-sample"
+						scene={DEPLOY_PIPELINE_DRAWING}
 						viewModeEnabled={true}
 						zenModeEnabled={true}
 					/>

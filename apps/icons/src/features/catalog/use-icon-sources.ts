@@ -6,7 +6,9 @@ import { HttpClient } from "effect/http";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { useCallback, useContext, useState } from "react";
 
+import { drawnNames } from "../browser/drawn-names";
 import { queryRuntime, IconQueryError } from "../browser/query";
+import { catalog, selected, view } from "./catalog-state";
 import { permanentSvgUrl } from "./permanent-svg-url";
 import { useExportFeedback } from "../browser/feedback";
 import { copyText, downloadBlob } from "@sketchi/ui/lib/browser-actions";
@@ -23,10 +25,7 @@ const drawingClipboard = (icon: SketchiIcon, drawing: IconRecipe, named: boolean
 const clipboard = (text: string | Promise<string>) => Effect.tryPromise(() => copyText(text));
 
 /** Each mounted library owns its cache, actions, interruption and progress. */
-export function useIconSources(
-	selectedIcons: () => readonly SketchiIcon[],
-	{ named }: { readonly named: boolean },
-) {
+export function useIconSources() {
 	const registry = useContext(RegistryContext);
 	const feedback = useExportFeedback();
 	const { showNotice, showCopied } = feedback;
@@ -207,17 +206,23 @@ export function useIconSources(
 			? AsyncResult.getOrElse(selectionState, () => undefined)
 			: undefined,
 		selectionProgress: useAtomValue(actions.progress),
+		/** Copies the icon as the grid shows it: its SVG, or in the drawn view its drawing. */
 		copySvg: useCallback(
-			(icon: SketchiIcon, drawing?: IconRecipe) => {
-				if (!registry.get(actions.copy).waiting)
-					copy({ icon, ...(drawing ? { drawing } : {}), named });
+			(icon: SketchiIcon) => {
+				if (registry.get(actions.copy).waiting) return;
+				const drawing =
+					registry.get(view) === "drawn" ? registry.get(catalog).drawings[icon.slug] : undefined;
+				copy({ icon, ...(drawing ? { drawing } : {}), named: registry.get(drawnNames) });
 			},
-			[actions.copy, copy, named, registry],
+			[actions.copy, copy, registry],
 		),
-		runDetailAction: (action: IconDetailAction, icon: SketchiIcon, drawing?: IconRecipe) =>
-			detail({ action, icon, ...(drawing ? { drawing } : {}), named }),
+		runDetailAction: (action: IconDetailAction, icon: SketchiIcon) => {
+			const drawing = registry.get(catalog).drawings[icon.slug];
+			detail({ action, icon, ...(drawing ? { drawing } : {}), named: registry.get(drawnNames) });
+		},
 		runSelectionAction: (action: SelectionAction) => {
-			const batch = selectedIcons();
+			const slugs = registry.get(selected);
+			const batch = Array.filter(registry.get(catalog).icons, (icon) => slugs.has(icon.slug));
 			if (batch.length && !registry.get(actions.selection).waiting) selection({ action, batch });
 		},
 	};

@@ -1,4 +1,5 @@
 import { Badge } from "@sketchi/ui/components/badge";
+import { Link } from "@tanstack/react-router";
 import type { CSSProperties } from "react";
 
 import { BrandIcon } from "./brand-icon";
@@ -32,9 +33,9 @@ function AgentSetupHub() {
 
 				<div className="agent-grid">
 					{agentSetupEntries.map((entry) => (
-						<a
+						<Link
 							className="agent-card"
-							href={entry.href}
+							to={entry.href}
 							key={entry.id}
 							style={{ "--tile-accent": entry.accent } as CSSProperties}
 						>
@@ -44,7 +45,7 @@ function AgentSetupHub() {
 								<Badge variant="outline">{entry.badge}</Badge>
 							</span>
 							<span className="agent-card__cta">Set up →</span>
-						</a>
+						</Link>
 					))}
 				</div>
 
@@ -64,9 +65,9 @@ function AgentSetupDetail({ entry }: { entry: AgentSetupEntry }) {
 			style={{ "--tile-accent": entry.accent } as CSSProperties}
 		>
 			<div className="sk-shell agent-detail">
-				<a className="agent-backlink" href="/agents">
+				<Link className="agent-backlink" to="/agents">
 					← All agents
-				</a>
+				</Link>
 				<div className="agent-detail__title">
 					<BrandIcon label="" size={40} src={entry.icon} tile />
 					<h1>{entry.name}</h1>

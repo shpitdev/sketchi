@@ -1,23 +1,40 @@
-import { Record as Rec, String as Str, Array as Arr, Option as Opt } from "effect";
+import { Array as Arr, Record as Rec, String as Str } from "effect";
 import { TooltipProvider } from "@sketchi/ui/components/tooltip";
 import { useHotkeys, type UseHotkeyDefinition } from "@tanstack/react-hotkeys";
-import { useCallback, useContext, useMemo, useRef, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import { useCallback, useContext, useRef } from "react";
 
-import { formatCollectionLabel, type IconManifest, type SketchiIcon } from "@sketchi/icon-catalog";
-import { DRAWINGS_LIBRARY_PATH, type IconDrawings } from "./drawings";
-import { filterIcons, toggleCollection } from "./filter";
+import type { SketchiIcon } from "@sketchi/icon-catalog";
+import { DRAWINGS_LIBRARY_PATH } from "./drawings";
 import { PLAYGROUND_URL, REPO_URL, SKETCHI_WEB_HOME_URL } from "../../shared/site";
 import type { PackShelfData } from "../packs/shelf";
 import { permanentSvgUrl } from "./permanent-svg-url";
-import { RegistryContext, useAtom } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
-import { drawnNames } from "../browser/drawn-names";
+import { RegistryContext, useAtom, useAtomRefresh, useAtomValue } from "@effect/atom-react";
+import { previewMode } from "../browser/preview-mode";
 import { useLoadOnScroll } from "../browser/use-load-on-scroll";
 import { useModifierLabel } from "../browser/use-modifier-label";
 import {
+	activeIndex as activeIndexAtom,
+	allCollections,
+	catalog,
+	collectionMenuOpen,
+	criteria,
+	detail as detailAtom,
+	detailIcon as detailIconAtom,
+	filtered as filteredAtom,
+	NO_ACTIVE_INDEX,
+	PAGE_SIZE,
+	paletteOpen,
+	position,
+	results as resultsAtom,
+	selected,
+	selection,
+	view as viewAtom,
+} from "./catalog-state";
+import { manifestQuery } from "./queries";
+import {
 	applySelectionEvent,
 	describeSelectionNotice,
-	remainingCapacity,
 	SELECTION_LIMIT,
 	selectResultsLabel,
 	type SelectionEvent,
@@ -26,41 +43,12 @@ import { IconCard } from "./icon-card";
 import { IconDetail } from "./icon-detail";
 import { NamesToggle } from "../../components/names-toggle";
 import { PackShelf } from "../packs/pack-shelf";
-import type { PreviewMode } from "../../components/preview-toggle";
 import { CommandPalette, type IconCommand, type PaletteLink } from "./command-palette";
 import { IconsChrome } from "../../components/icons-chrome";
 import { IconToolbar } from "./icon-toolbar";
 import { SelectionBar } from "./selection-bar";
-import { type SelectionAction, useIconSources } from "./use-icon-sources";
-import { type IconView, ViewSwitch } from "./view-switch";
-
-export type { IconManifest, SketchiIcon } from "@sketchi/icon-catalog";
-
-/** Results render a page at a time as the grid nears the viewport; 96 fills whole rows at 2–8 columns. */
-const PAGE_SIZE = 96;
-/** Nothing is highlighted until the user actually navigates with the keyboard. */
-const NO_ACTIVE_INDEX = -1;
-
-type LoadStatus = "error" | "loading" | "ready";
-
-export interface IconLibraryProps {
-	readonly data?: IconManifest;
-	/** Hand-drawn versions of catalog marks, keyed by slug; the view switch appears once any load. */
-	readonly drawings?: IconDrawings;
-	readonly errorMessage?: string;
-	readonly onRetry?: () => void;
-	/** The Excalidraw library packs shown above the search. */
-	readonly packs?: PackShelfData;
-	readonly status?: LoadStatus;
-}
-
-const emptyData: IconManifest = {
-	icons: [],
-	summary: { collectionCounts: {}, totalIcons: 0 },
-	version: 1,
-};
-
-const noDrawings: IconDrawings = {};
+import { useIconSources } from "./use-icon-sources";
+import { ViewSwitch } from "./view-switch";
 
 /**
  * Links, buttons and form controls, which keep their own arrow and Enter keys.
@@ -98,68 +86,39 @@ function plural(count: number, one: string, many: string): string {
 	return `${count.toLocaleString()} ${count === 1 ? one : many}`;
 }
 
-export function IconLibrary({
-	data = emptyData,
-	drawings = noDrawings,
-	errorMessage,
-	onRetry,
-	packs,
-	status = "ready",
-}: IconLibraryProps) {
+/** The catalog page: its parts read the catalog atoms; this lays them out and owns the keyboard. */
+export function IconLibrary({ packs }: { readonly packs?: PackShelfData }) {
 	const registry = useContext(RegistryContext);
-	const [criteria] = useState(() =>
-		Atom.make<{ query: string; collections: ReadonlySet<string>; view: IconView }>({
-			query: "",
-			collections: new Set<string>(),
-			view: "svg",
-		}),
-	);
-	const [{ query, collections, view: chosenView }, setCriteria] = useAtom(criteria);
-	const [preview] = useState(() => Atom.make<PreviewMode>("light"));
-	const [previewMode, setPreviewMode] = useAtom(preview);
+	const navigate = useNavigate();
+	const { drawings, errorMessage, status } = useAtomValue(catalog);
+	const retry = useAtomRefresh(manifestQuery);
+	const [{ collections, query }, setCriteria] = useAtom(criteria);
+	const view = useAtomValue(viewAtom);
 	const hasDrawings = Rec.keys(drawings).length > 0;
-	const [named, setNamed] = useAtom(drawnNames);
-	const view: IconView = hasDrawings ? chosenView : "svg";
-	const drawingFor = (icon: SketchiIcon) => (view === "drawn" ? drawings[icon.slug] : undefined);
-	const [position] = useState(() => {
-		type Position = { readonly visibleCount: number; readonly highlightedIndex: number };
-		const atom: Atom.Writable<Position, Position> = Atom.writable(
-			(get) => {
-				get(criteria);
-				return { visibleCount: PAGE_SIZE, highlightedIndex: NO_ACTIVE_INDEX };
-			},
-			(context, value) => context.setSelf(value),
-		);
-		return atom;
-	});
-	const [{ visibleCount, highlightedIndex }, setPosition] = useAtom(position);
-	const [palette] = useState(() => Atom.make(false));
-	const [paletteOpen, setPaletteOpen] = useAtom(palette);
-	const [details] = useState(() =>
-		Atom.make<{ readonly opener: HTMLElement | null; readonly slug: string } | undefined>(
-			undefined,
-		),
-	);
-	const [detail, setDetail] = useAtom(details);
-	const [selected] = useState(() => Atom.make(new Set<string>() as ReadonlySet<string>));
-	const [selectedSlugs] = useAtom(selected);
+	const results = useAtomValue(resultsAtom);
+	const filtered = useAtomValue(filteredAtom);
+	const [{ visibleCount }, setPosition] = useAtom(position);
+	const activeIndex = useAtomValue(activeIndexAtom);
+	const [paletteIsOpen, setPaletteOpen] = useAtom(paletteOpen);
+	const menuOpen = useAtomValue(collectionMenuOpen);
+	const detailIcon = useAtomValue(detailIconAtom);
+	const [detail, setDetail] = useAtom(detailAtom);
+	const [preview, setPreview] = useAtom(previewMode);
+	const { capacityLeft, count: selectedCount, inResults } = useAtomValue(selection);
 	const searchRef = useRef<HTMLInputElement>(null);
-	const collectionOptions = useMemo(
-		() =>
-			Rec.toEntries(data.summary.collectionCounts).sort(([left], [right]) =>
-				Str.localeCompare(formatCollectionLabel(right))(formatCollectionLabel(left)),
-			),
-		[data.summary.collectionCounts],
-	);
-	const results = useMemo(() => {
-		const matches = filterIcons(data.icons, { collections, query });
-		return view === "drawn" ? Arr.filter(matches, (icon) => Boolean(drawings[icon.slug])) : matches;
-	}, [collections, data.icons, drawings, query, view]);
-	const filtered = Str.trim(query) !== "" || collections.size > 0;
-	// A highlight past the end of the current results (for example after the
-	// manifest changes) reads as no highlight.
-	const activeIndex = highlightedIndex < results.length ? highlightedIndex : NO_ACTIVE_INDEX;
-	const visibleIcons = results.slice(0, visibleCount);
+	const pendingCount = results.length - inResults;
+	const allResultsSelected = results.length > 0 && pendingCount === 0;
+	// Selecting the whole unfiltered library is never the point, so the
+	// checkbox, its shortcut, and its command only appear once a search or
+	// filter has narrowed things down, or when everything fits under the cap.
+	const showSelectResults =
+		status === "ready" && results.length > 0 && (filtered || results.length <= SELECTION_LIMIT);
+	const canSelectResults = showSelectResults && pendingCount > 0 && capacityLeft > 0;
+	// The grid's keys stand down whenever a dialog or menu owns the keyboard.
+	const gridKeysActive = !detailIcon && !paletteIsOpen && !menuOpen;
+	const closeDetail = () => setDetail(undefined);
+	// Hydration-safe: the server renders "Ctrl", and Mac clients switch after.
+	const modifierLabel = useModifierLabel();
 	const showMoreResults = useCallback(
 		() =>
 			setPosition((current) => ({ ...current, visibleCount: current.visibleCount + PAGE_SIZE })),
@@ -169,33 +128,6 @@ export function IconLibrary({
 		status === "ready" && visibleCount < results.length ? visibleCount : undefined,
 		showMoreResults,
 	);
-	const detailIcon = detail
-		? Opt.getOrElse(
-				Arr.findFirst(data.icons, (icon) => icon.slug === detail.slug),
-				() => undefined,
-			)
-		: undefined;
-	const selectedIcons = Arr.filter(data.icons, (icon) => selectedSlugs.has(icon.slug));
-	const capacityLeft = remainingCapacity(selectedSlugs);
-	const selectionIsFull = capacityLeft === 0;
-	const selectedInResults = Arr.filter(results, (icon) => selectedSlugs.has(icon.slug)).length;
-	const pendingCount = results.length - selectedInResults;
-	const hiddenSelectedCount = selectedIcons.length - selectedInResults;
-	const allResultsSelected = results.length > 0 && pendingCount === 0;
-	// Selecting the whole unfiltered library is never the point, so the
-	// checkbox, its shortcut, and its command only appear once a search or
-	// filter has narrowed things down, or when everything fits under the cap.
-	const showSelectResults =
-		status === "ready" && results.length > 0 && (filtered || results.length <= SELECTION_LIMIT);
-	const canSelectResults = showSelectResults && pendingCount > 0 && capacityLeft > 0;
-	// The grid's keys stand down whenever a dialog or menu owns the keyboard.
-	const overlayOpen = Boolean(detailIcon) || paletteOpen;
-	const [menu] = useState(() => Atom.make(false));
-	const [menuOpen, setMenuOpen] = useAtom(menu);
-	const gridKeysActive = !overlayOpen && !menuOpen;
-	const closeDetail = useCallback(() => setDetail(undefined), [setDetail]);
-	// Hydration-safe: the server renders "Ctrl", and Mac clients switch after.
-	const modifierLabel = useModifierLabel();
 
 	const {
 		busyDetailAction,
@@ -208,52 +140,30 @@ export function IconLibrary({
 		runSelectionAction,
 		selectionProgress,
 		showNotice,
-	} = useIconSources(
-		() => Arr.filter(data.icons, (icon) => registry.get(selected).has(icon.slug)),
-		{ named },
-	);
+	} = useIconSources();
 
-	const changeQuery = useCallback(
-		(query: string) => setCriteria((current) => ({ ...current, query })),
-		[setCriteria],
-	);
-	const changeCollection = useCallback(
-		(collection: string) =>
-			setCriteria((current) => ({
-				...current,
-				collections: toggleCollection(current.collections, collection),
-			})),
-		[setCriteria],
-	);
-	const clearCollections = useCallback(
-		() => setCriteria((current) => ({ ...current, collections: new Set() })),
-		[setCriteria],
-	);
-	const clearFilters = useCallback(
-		() => setCriteria((current) => ({ ...current, query: "", collections: new Set() })),
-		[setCriteria],
-	);
-	const moveActive = useCallback(
-		(direction: -1 | 1) => {
-			if (!results.length) return;
-			const next =
-				registry.get(position).highlightedIndex === NO_ACTIVE_INDEX
-					? direction === 1
-						? 0
-						: results.length - 1
-					: (registry.get(position).highlightedIndex + direction + results.length) % results.length;
-			setPosition((current) => ({
-				visibleCount: Math.max(current.visibleCount, next + 1),
-				highlightedIndex: next,
-			}));
-			const slug = results[next]?.slug;
-			if (!slug) return;
-			requestAnimationFrame(() => {
-				document.getElementById(`icon-result-${slug}`)?.scrollIntoView?.({ block: "nearest" });
-			});
-		},
-		[position, registry, results, setPosition],
-	);
+	const clearCollections = () => setCriteria(allCollections);
+	const clearFilters = () =>
+		setCriteria((current) => ({ ...current, collections: new Set(), query: "" }));
+
+	function moveActive(direction: -1 | 1) {
+		if (!results.length) return;
+		const next =
+			activeIndex === NO_ACTIVE_INDEX
+				? direction === 1
+					? 0
+					: results.length - 1
+				: (activeIndex + direction + results.length) % results.length;
+		setPosition((current) => ({
+			highlightedIndex: next,
+			visibleCount: Math.max(current.visibleCount, next + 1),
+		}));
+		const slug = results[next]?.slug;
+		if (!slug) return;
+		requestAnimationFrame(() => {
+			document.getElementById(`icon-result-${slug}`)?.scrollIntoView?.({ block: "nearest" });
+		});
+	}
 
 	// The store reports what an event did as data; the handler that caused it
 	// announces it, so no selection update fires a side effect mid-update.
@@ -261,10 +171,9 @@ export function IconLibrary({
 		(event: SelectionEvent) => {
 			const next = applySelectionEvent(registry.get(selected), event);
 			registry.set(selected, next.slugs);
-			const selectionNotice = next.notice;
-			if (selectionNotice) showNotice(describeSelectionNotice(selectionNotice));
+			if (next.notice) showNotice(describeSelectionNotice(next.notice));
 		},
-		[registry, selected, showNotice],
+		[registry, showNotice],
 	);
 
 	// Stable per-card handlers keep the memoized cards from re-rendering on every page.
@@ -272,98 +181,52 @@ export function IconLibrary({
 		(icon: SketchiIcon) => dispatchSelection({ slug: icon.slug, type: "toggle" }),
 		[dispatchSelection],
 	);
+	const selectAllResults = () =>
+		dispatchSelection({ slugs: Arr.map(results, (icon) => icon.slug), type: "select-all" });
+	const deselectResults = () =>
+		dispatchSelection({ slugs: Arr.map(results, (icon) => icon.slug), type: "deselect" });
+	const clearSelection = () => dispatchSelection({ type: "clear" });
+	const focusSearch = () => searchRef.current?.focus();
 
-	const copyResult = useCallback(
-		(icon: SketchiIcon) => copySvg(icon, view === "drawn" ? drawings[icon.slug] : undefined),
-		[copySvg, drawings, view],
-	);
-
-	const openDetails = useCallback(
-		(icon: SketchiIcon) => {
-			setDetail({
-				opener: document.activeElement instanceof HTMLElement ? document.activeElement : null,
-				slug: icon.slug,
-			});
-		},
-		[setDetail],
-	);
-
-	const selectAllResults = useCallback(() => {
-		dispatchSelection({
-			slugs: Arr.map(results, (icon) => icon.slug),
-			type: "select-all",
-		});
-	}, [dispatchSelection, results]);
-
-	const deselectResults = useCallback(() => {
-		dispatchSelection({
-			slugs: Arr.map(results, (icon) => icon.slug),
-			type: "deselect",
-		});
-	}, [dispatchSelection, results]);
-
-	const clearSelection = useCallback(
-		() => dispatchSelection({ type: "clear" }),
-		[dispatchSelection],
-	);
-
-	const focusSearch = useCallback(() => searchRef.current?.focus(), []);
-
-	const clearSearch = useCallback(() => {
+	function clearSearch() {
 		setPosition((current) => ({ ...current, highlightedIndex: NO_ACTIVE_INDEX }));
 		if (!query) return;
-		changeQuery("");
+		setCriteria((current) => ({ ...current, query: "" }));
 		searchRef.current?.focus();
-	}, [changeQuery, query, setPosition]);
+	}
 
 	/**
 	 * Copies the keyboard-highlighted icon. With nothing highlighted, Enter from
 	 * the search field falls back to the top result so "type, Enter" still works.
 	 */
-	const copyKeyboardTarget = useCallback(
-		(event: KeyboardEvent, allowTopResult: boolean) => {
-			if (event.defaultPrevented) return;
-			const icon =
-				activeIndex === NO_ACTIVE_INDEX
-					? allowTopResult
-						? results[0]
-						: undefined
-					: results[activeIndex];
-			if (!icon) return;
-			event.preventDefault();
-			copySvg(icon, view === "drawn" ? drawings[icon.slug] : undefined);
-		},
-		[activeIndex, copySvg, drawings, results, view],
-	);
+	function copyKeyboardTarget(event: KeyboardEvent, allowTopResult: boolean) {
+		if (event.defaultPrevented) return;
+		const icon =
+			activeIndex === NO_ACTIVE_INDEX
+				? allowTopResult
+					? results[0]
+					: undefined
+				: results[activeIndex];
+		if (!icon) return;
+		event.preventDefault();
+		copySvg(icon);
+	}
 
-	const changeView = useCallback(
-		(view: IconView) => setCriteria((current) => ({ ...current, view })),
-		[setCriteria],
-	);
+	const changeView = (view: "drawn" | "svg") => setCriteria((current) => ({ ...current, view }));
 
 	/**
 	 * Buttons and links are not "inputs", so the hotkey manager would happily
 	 * steal their arrow keys. Leave them alone, and only swallow the default
 	 * scroll when the highlight actually moves.
 	 */
-	const moveFromKey = useCallback(
-		(event: KeyboardEvent, direction: -1 | 1, fromSearch: boolean) => {
-			if (event.defaultPrevented) return;
-			if (!fromSearch && isActionTarget(event.target)) return;
-			if (!results.length) return;
-			event.preventDefault();
-			moveActive(direction);
-		},
-		[moveActive, results.length],
-	);
+	function moveFromKey(event: KeyboardEvent, direction: -1 | 1, fromSearch: boolean) {
+		if (event.defaultPrevented) return;
+		if (!fromSearch && isActionTarget(event.target)) return;
+		if (!results.length) return;
+		event.preventDefault();
+		moveActive(direction);
+	}
 
-	// The selection bar and the palette start the same bulk export.
-	const startSelectionAction = useCallback(
-		(action: SelectionAction) => runSelectionAction(action),
-		[runSelectionAction],
-	);
-
-	const selectedCount = selectedIcons.length;
 	const selectionBusy = busySelectionAction !== undefined;
 	const selectedLabel = plural(selectedCount, "selected SVG", "selected SVGs");
 
@@ -385,12 +248,12 @@ export function IconLibrary({
 			{
 				id: "copy-selected",
 				name: `Copy ${selectedLabel}`,
-				run: () => startSelectionAction("copy"),
+				run: () => runSelectionAction("copy"),
 			},
 			{
 				id: "download-selected",
 				name: `Download ${selectedLabel} as zip`,
-				run: () => startSelectionAction("zip"),
+				run: () => runSelectionAction("zip"),
 			},
 		),
 		...commandsWhen(selectedCount > 0, {
@@ -416,13 +279,13 @@ export function IconLibrary({
 		}),
 		{
 			id: "preview",
-			name: previewMode === "light" ? "Use dark preview" : "Use light preview",
-			run: () => setPreviewMode(previewMode === "light" ? "dark" : "light"),
+			name: preview === "light" ? "Use dark preview" : "Use light preview",
+			run: () => setPreview(preview === "light" ? "dark" : "light"),
 		},
 	];
 
 	const links: readonly PaletteLink[] = [
-		{ href: "/community", name: "Community icons" },
+		{ name: "Community icons", to: "/community" },
 		{ href: `${SKETCHI_WEB_HOME_URL}/docs`, name: "Docs" },
 		{ external: true, href: REPO_URL, name: "GitHub" },
 		{ href: "/llms.txt", name: "llms.txt" },
@@ -568,8 +431,9 @@ export function IconLibrary({
 		},
 	]);
 
-	function navigate(link: PaletteLink) {
-		if (link.external) window.open(link.href, "_blank", "noopener,noreferrer");
+	function openLink(link: PaletteLink) {
+		if ("to" in link) void navigate({ to: link.to });
+		else if (link.external) window.open(link.href, "_blank", "noopener,noreferrer");
 		else window.location.assign(link.href);
 	}
 
@@ -588,26 +452,8 @@ export function IconLibrary({
 					>
 						<div className="icons-shell">
 							<h1 className="sr-only">Sketchi Icons</h1>
-							{packs ? (
-								<PackShelf
-									excalidraw={packs.excalidraw}
-									packs={packs.packs}
-									previewMode={previewMode}
-								/>
-							) : null}
-							<IconToolbar
-								activeIcon={results[activeIndex]}
-								collectionOptions={collectionOptions}
-								collections={collections}
-								onClearCollections={clearCollections}
-								onCollectionMenuChange={setMenuOpen}
-								onPreviewModeChange={setPreviewMode}
-								onQueryChange={changeQuery}
-								onToggleCollection={changeCollection}
-								previewMode={previewMode}
-								query={query}
-								searchRef={searchRef}
-							/>
+							{packs ? <PackShelf excalidraw={packs.excalidraw} packs={packs.packs} /> : null}
+							<IconToolbar searchRef={searchRef} />
 
 							<div className="icons-results-bar">
 								{/* "No icons found" below says what a zero count would. */}
@@ -626,8 +472,8 @@ export function IconLibrary({
 								</p>
 								{hasDrawings ? (
 									<div className="icons-results-bar__view">
-										<ViewSwitch onChange={changeView} value={view} />
-										{view === "drawn" ? <NamesToggle onChange={setNamed} value={named} /> : null}
+										<ViewSwitch />
+										{view === "drawn" ? <NamesToggle /> : null}
 									</div>
 								) : null}
 								{showSelectResults ? (
@@ -643,7 +489,7 @@ export function IconLibrary({
 											onChange={allResultsSelected ? deselectResults : selectAllResults}
 											ref={(element) => {
 												if (element) {
-													element.indeterminate = selectedInResults > 0 && !allResultsSelected;
+													element.indeterminate = inResults > 0 && !allResultsSelected;
 												}
 											}}
 											type="checkbox"
@@ -665,12 +511,10 @@ export function IconLibrary({
 							{status === "error" ? (
 								<section className="icons-state" role="alert">
 									<h2>Could not load the icon library</h2>
-									<p>{errorMessage ?? "Check your connection and try again."}</p>
-									{onRetry ? (
-										<button onClick={onRetry} type="button">
-											Try again
-										</button>
-									) : null}
+									<p>{errorMessage}</p>
+									<button onClick={retry} type="button">
+										Try again
+									</button>
 								</section>
 							) : null}
 
@@ -697,25 +541,16 @@ export function IconLibrary({
 
 							{status === "ready" && results.length ? (
 								<section aria-label="Icon results" className="icons-grid" id="icon-results">
-									{Arr.map(visibleIcons, (icon, index) => {
-										const drawing = drawingFor(icon);
-										return (
-											<IconCard
-												active={index === activeIndex}
-												copied={copiedSlug === icon.slug}
-												copying={copyingSlug === icon.slug}
-												{...(drawing ? { drawing } : {})}
-												icon={icon}
-												key={icon.slug}
-												named={named}
-												onCopy={copyResult}
-												onDetails={openDetails}
-												onToggleSelected={toggleSelected}
-												previewMode={previewMode}
-												selected={selectedSlugs.has(icon.slug)}
-											/>
-										);
-									})}
+									{Arr.map(results.slice(0, visibleCount), (icon) => (
+										<IconCard
+											copied={copiedSlug === icon.slug}
+											copying={copyingSlug === icon.slug}
+											icon={icon}
+											key={icon.slug}
+											onCopy={copySvg}
+											onToggleSelected={toggleSelected}
+										/>
+									))}
 								</section>
 							) : null}
 							<div aria-hidden="true" className="icons-scroll-sentinel" ref={sentinel} />
@@ -736,38 +571,20 @@ export function IconLibrary({
 							{...(busyDetailAction ? { busyAction: busyDetailAction } : {})}
 							{...(drawings[detailIcon.slug] ? { drawing: drawings[detailIcon.slug] } : {})}
 							icon={detailIcon}
-							named={named}
-							onAction={(action, icon) => runDetailAction(action, icon, drawings[icon.slug])}
+							onAction={runDetailAction}
 							onClose={closeDetail}
-							onNamedChange={setNamed}
-							onPreviewModeChange={setPreviewMode}
 							permanentUrl={permanentSvgUrl(detailIcon.slug)}
-							previewMode={previewMode}
 							returnFocusTo={detail?.opener ?? null}
 						/>
 					</div>
 				) : null}
 
-				<CommandPalette
-					collections={collections}
-					commands={commands}
-					links={links}
-					onClearCollections={clearCollections}
-					onNavigate={navigate}
-					onOpenChange={setPaletteOpen}
-					onToggleCollection={changeCollection}
-					open={paletteOpen}
-					options={collectionOptions}
-				/>
+				<CommandPalette commands={commands} links={links} onNavigate={openLink} />
 
 				<SelectionBar
 					busySelectionAction={busySelectionAction}
-					detailOpen={Boolean(detailIcon)}
-					hiddenCount={hiddenSelectedCount}
-					onAction={startSelectionAction}
+					onAction={runSelectionAction}
 					onClear={clearSelection}
-					selectedCount={selectedCount}
-					selectionIsFull={selectionIsFull}
 					selectionProgress={selectionProgress}
 				/>
 

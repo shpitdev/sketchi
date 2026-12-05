@@ -1,4 +1,5 @@
 import { SketchiWordmark } from "@sketchi/ui/components/sketchi-wordmark";
+import { Link } from "@tanstack/react-router";
 
 import { CLI_NPM_URL, REPO_URL } from "../lib/cli-package";
 import { DEFAULT_WEB_SURFACE_URLS, type WebSurfaceUrls } from "../lib/surface-urls";
@@ -49,13 +50,15 @@ export function SiteFooter({
 							<a href={surfaceUrls.icons}>Icons</a>
 						</li>
 						<li>
-							<a href="/#cli">CLI</a>
+							<Link hash="cli" to="/">
+								CLI
+							</Link>
 						</li>
 						<li>
-							<a href="/agents">Agents</a>
+							<Link to="/agents">Agents</Link>
 						</li>
 						<li>
-							<a href="/docs">Docs</a>
+							<Link to="/docs">Docs</Link>
 						</li>
 					</ul>
 				</nav>
@@ -63,16 +66,16 @@ export function SiteFooter({
 				<nav aria-label="Agents" className="site-footer__col">
 					<ul>
 						<li>
-							<a href="/agents/claude-code">Claude Code</a>
+							<Link to="/agents/claude-code">Claude Code</Link>
 						</li>
 						<li>
-							<a href="/agents/codex">Codex</a>
+							<Link to="/agents/codex">Codex</Link>
 						</li>
 						<li>
-							<a href="/agents/opencode">OpenCode</a>
+							<Link to="/agents/opencode">OpenCode</Link>
 						</li>
 						<li>
-							<a href="/agents/antigravity">Antigravity</a>
+							<Link to="/agents/antigravity">Antigravity</Link>
 						</li>
 					</ul>
 				</nav>

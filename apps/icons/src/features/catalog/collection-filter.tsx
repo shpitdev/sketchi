@@ -1,3 +1,4 @@
+import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react";
 import { Array as Arr } from "effect";
 import {
 	DropdownMenu,
@@ -9,6 +10,14 @@ import {
 } from "@sketchi/ui/components/dropdown-menu";
 import { formatCollectionLabel } from "@sketchi/icon-catalog";
 import { Icon } from "@sketchi/ui/components/icon";
+
+import {
+	allCollections,
+	catalog,
+	collectionMenuOpen,
+	criteria,
+	toggledCollection,
+} from "./catalog-state";
 
 export function collectionSummary(collections: ReadonlySet<string>): string {
 	const [only] = collections;
@@ -22,19 +31,10 @@ export function collectionSummary(collections: ReadonlySet<string>): string {
  * of them; ticking none shows the whole library. The menu stays open while
  * ticking so several collections can be picked in one visit.
  */
-export function CollectionFilter({
-	collections,
-	onClear,
-	onOpenChange,
-	onToggle,
-	options,
-}: {
-	collections: ReadonlySet<string>;
-	onClear: () => void;
-	onOpenChange: (open: boolean) => void;
-	onToggle: (collection: string) => void;
-	options: readonly (readonly [string, number])[];
-}) {
+export function CollectionFilter() {
+	const [{ collections }, setCriteria] = useAtom(criteria);
+	const options = useAtomValue(catalog).collectionOptions;
+	const onOpenChange = useAtomSet(collectionMenuOpen);
 	const summary = collectionSummary(collections);
 	return (
 		<DropdownMenu modal={false} onOpenChange={onOpenChange}>
@@ -47,7 +47,7 @@ export function CollectionFilter({
 				<Icon name="chevron-down" aria-hidden="true" />
 			</DropdownMenuTrigger>
 			<DropdownMenuContent align="end" className="collection-filter__menu">
-				<DropdownMenuItem disabled={!collections.size} onSelect={onClear}>
+				<DropdownMenuItem disabled={!collections.size} onSelect={() => setCriteria(allCollections)}>
 					All collections
 				</DropdownMenuItem>
 				<DropdownMenuSeparator />
@@ -55,7 +55,7 @@ export function CollectionFilter({
 					<DropdownMenuCheckboxItem
 						checked={collections.has(name)}
 						key={name}
-						onCheckedChange={() => onToggle(name)}
+						onCheckedChange={() => setCriteria(toggledCollection(name))}
 						onSelect={(event) => event.preventDefault()}
 					>
 						<span className="collection-filter__name">{formatCollectionLabel(name)}</span>

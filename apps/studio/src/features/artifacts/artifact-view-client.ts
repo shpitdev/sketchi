@@ -11,19 +11,15 @@ export interface ArtifactReview {
 	scene: CanvasSpec;
 }
 
-export interface ArtifactRouteUrls {
+export interface ArtifactFileUrls {
 	drawing: string;
-	edit: string;
-	review: string;
 	scene: string;
 }
 
-export function artifactRouteUrls(artifactId: string): ArtifactRouteUrls {
+export function artifactFileUrls(artifactId: string): ArtifactFileUrls {
 	const encoded = encodeURIComponent(artifactId);
 	return {
 		drawing: `/api/v1/artifacts/${encoded}?format=excalidraw&raw=true`,
-		edit: `/artifacts/${encoded}/edit`,
-		review: `/artifacts/${encoded}`,
 		scene: `/api/v1/artifacts/${encoded}?format=scene&raw=true`,
 	};
 }

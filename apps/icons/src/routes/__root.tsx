@@ -1,5 +1,5 @@
 import { RegistryProvider } from "@effect/atom-react";
-import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
+import { createRootRoute, HeadContent, Link, Outlet, Scripts } from "@tanstack/react-router";
 
 import { pageMeta, SITE_DESCRIPTION, SITE_IMAGE, SITE_TITLE } from "../shared/site";
 import appStyles from "../styles/app.css?url";
@@ -70,7 +70,7 @@ function NotFoundComponent() {
 	return (
 		<main className="sketchi-icons-not-found">
 			<h1>Not found</h1>
-			<a href="/">Browse icons</a>
+			<Link to="/">Browse icons</Link>
 		</main>
 	);
 }

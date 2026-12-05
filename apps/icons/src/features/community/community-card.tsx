@@ -1,27 +1,26 @@
+import { useAtomValue } from "@effect/atom-react";
 import { String as Str } from "effect";
 import { Icon } from "@sketchi/ui/components/icon";
 
 import type { CommunityIconEntry } from "./entry";
+import { drawnNames } from "../browser/drawn-names";
+import { previewMode } from "../browser/preview-mode";
 import { DrawnIcon } from "../../components/drawn-icon";
-import type { PreviewMode } from "../../components/preview-toggle";
 
 /** One community icon. The tile copies it as Excalidraw shapes; the corner opens its details. */
 export function CommunityCard({
 	copied,
 	icon,
-	named,
 	onCopy,
 	onDetails,
-	previewMode,
 }: {
 	readonly copied: boolean;
 	readonly icon: CommunityIconEntry;
-	/** Write the name under the drawing, as its copy will. */
-	readonly named: boolean;
 	readonly onCopy: (icon: CommunityIconEntry) => void;
 	readonly onDetails: (icon: CommunityIconEntry) => void;
-	readonly previewMode: PreviewMode;
 }) {
+	const named = useAtomValue(drawnNames);
+	const preview = useAtomValue(previewMode);
 	const metaId = `community-meta-${Str.replace("/", "-")(icon.slug)}`;
 	return (
 		<article className="icon-card">
@@ -32,11 +31,10 @@ export function CommunityCard({
 				onClick={() => onCopy(icon)}
 				type="button"
 			>
-				<span className="icon-card__preview" data-preview={previewMode}>
+				<span className="icon-card__preview" data-preview={preview}>
 					<DrawnIcon
 						className="community-card__drawing"
 						name={named ? icon.name : undefined}
-						previewMode={previewMode}
 						recipe={icon.recipe}
 					/>
 					<span className="icon-card__copy-cue">{copied ? "Copied" : "Copy"}</span>

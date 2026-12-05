@@ -1,25 +1,21 @@
-import { type IconRecipe } from "@sketchi/drawing";
+import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { formatCollectionLabel, type SketchiIcon } from "@sketchi/icon-catalog";
 import { Icon } from "@sketchi/ui/components/icon";
 import { memo } from "react";
 
+import { drawnNames } from "../browser/drawn-names";
+import { previewMode } from "../browser/preview-mode";
 import { DrawnIcon } from "../../components/drawn-icon";
 import { IconMark } from "../../components/icon-mark";
+import { catalog, detail, isActive, isSelected, view } from "./catalog-state";
 
 export interface IconCardProps {
-	readonly active?: boolean;
-	readonly copied?: boolean;
-	readonly copying?: boolean;
-	/** The mark's hand-drawn version: shown instead of the SVG, and copied for Excalidraw. */
-	readonly drawing?: IconRecipe;
+	readonly copied: boolean;
+	readonly copying: boolean;
 	readonly icon: SketchiIcon;
-	/** Write the name under the drawing, as its copy will. */
-	readonly named?: boolean;
-	readonly onCopy?: (icon: SketchiIcon) => void;
-	readonly onDetails?: (icon: SketchiIcon) => void;
-	readonly onToggleSelected?: (icon: SketchiIcon) => void;
-	readonly previewMode?: "dark" | "light";
-	readonly selected?: boolean;
+	/** Copies the SVG, or the hand-drawn version for Excalidraw in the drawn view. */
+	readonly onCopy: (icon: SketchiIcon) => void;
+	readonly onToggleSelected: (icon: SketchiIcon) => void;
 }
 
 /**
@@ -29,19 +25,20 @@ export interface IconCardProps {
  * the cards already on screen alone.
  */
 export const IconCard = memo(function IconCard({
-	active = false,
-	copied = false,
-	copying = false,
-	drawing,
+	copied,
+	copying,
 	icon,
-	named = false,
 	onCopy,
-	onDetails,
 	onToggleSelected,
-	previewMode = "light",
-	selected = false,
 }: IconCardProps) {
-	const drawnName = drawing && named ? icon.name : undefined;
+	const active = useAtomValue(isActive(icon.slug));
+	const selected = useAtomValue(isSelected(icon.slug));
+	const drawing = useAtomValue(catalog).drawings[icon.slug];
+	const shown = useAtomValue(view) === "drawn" ? drawing : undefined;
+	const named = useAtomValue(drawnNames);
+	const preview = useAtomValue(previewMode);
+	const openDetail = useAtomSet(detail);
+	const drawnName = shown && named ? icon.name : undefined;
 	return (
 		<article
 			className="icon-card"
@@ -49,26 +46,21 @@ export const IconCard = memo(function IconCard({
 			data-selected={selected ? "true" : "false"}
 		>
 			<button
-				aria-label={drawing ? `Copy ${icon.name} for Excalidraw` : `Copy ${icon.name} SVG`}
+				aria-label={shown ? `Copy ${icon.name} for Excalidraw` : `Copy ${icon.name} SVG`}
 				aria-describedby={`icon-meta-${icon.slug}`}
 				className="icon-card__copy"
 				id={`icon-result-${icon.slug}`}
-				onClick={() => onCopy?.(icon)}
+				onClick={() => onCopy(icon)}
 				type="button"
 			>
-				<span className="icon-card__preview" data-preview={previewMode}>
-					{drawing ? (
-						<DrawnIcon
-							className="icon-card__drawing"
-							name={drawnName}
-							previewMode={previewMode}
-							recipe={drawing}
-						/>
+				<span className="icon-card__preview" data-preview={preview}>
+					{shown ? (
+						<DrawnIcon className="icon-card__drawing" name={drawnName} recipe={shown} />
 					) : (
-						<IconMark icon={icon} lazy surface={previewMode} />
+						<IconMark icon={icon} lazy />
 					)}
 					<span className="icon-card__copy-cue">
-						{copying ? "Copying" : copied ? "Copied" : drawing ? "Copy" : "Copy SVG"}
+						{copying ? "Copying" : copied ? "Copied" : shown ? "Copy" : "Copy SVG"}
 					</span>
 				</span>
 				{/* Named, the tile already writes the name. */}
@@ -81,7 +73,7 @@ export const IconCard = memo(function IconCard({
 				<input
 					aria-label={`Select ${icon.name}`}
 					checked={selected}
-					onChange={() => onToggleSelected?.(icon)}
+					onChange={() => onToggleSelected(icon)}
 					type="checkbox"
 				/>
 				<span aria-hidden="true" className="icon-card__box">
@@ -91,7 +83,12 @@ export const IconCard = memo(function IconCard({
 			<button
 				aria-label={`View ${icon.name} details`}
 				className="icon-card__details"
-				onClick={() => onDetails?.(icon)}
+				onClick={() =>
+					openDetail({
+						opener: document.activeElement instanceof HTMLElement ? document.activeElement : null,
+						slug: icon.slug,
+					})
+				}
 				title="Details"
 				type="button"
 			>

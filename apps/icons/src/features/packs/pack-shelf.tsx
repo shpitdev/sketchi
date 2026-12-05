@@ -1,17 +1,11 @@
 import { Array as Arr, Option as Opt } from "effect";
 import { useState } from "react";
-import { useAtom } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
+import { useAtomValue } from "@effect/atom-react";
+import { Link } from "@tanstack/react-router";
 
 import type { PackExcalidrawState } from "./publication";
-import {
-	ALL_ICONS_PACK_ID,
-	iconCount,
-	packPagePath,
-	SHELF_FIRST_PACK_IDS,
-	type PackSummary,
-} from "./packs";
-import type { PreviewMode } from "../../components/preview-toggle";
+import { ALL_ICONS_PACK_ID, iconCount, SHELF_FIRST_PACK_IDS, type PackSummary } from "./packs";
+import { previewMode } from "../browser/preview-mode";
 import { RecipePreview } from "../../components/recipe-preview";
 import { PackActions } from "./pack-actions";
 import { PackPublishDialog } from "./pack-publish-dialog";
@@ -21,15 +15,13 @@ import { usePackPublishing } from "./use-pack-publishing";
 export function PackShelf({
 	excalidraw,
 	packs,
-	previewMode,
 }: {
 	readonly excalidraw?: Readonly<Record<string, PackExcalidrawState>>;
 	readonly packs: readonly PackSummary[];
-	readonly previewMode: PreviewMode;
 }) {
+	const preview = useAtomValue(previewMode);
 	const publishing = usePackPublishing(excalidraw);
-	const [expansion] = useState(() => Atom.make(false));
-	const [expanded, setExpanded] = useAtom(expansion);
+	const [expanded, setExpanded] = useState(false);
 	if (!packs.length) return null;
 	// A wide shelf shows the catalog and the vendor packs first; the rest wait behind "More packs".
 	// A narrow one scrolls sideways and shows them all.
@@ -55,20 +47,20 @@ export function PackShelf({
 						data-whole-catalog={pack.id === ALL_ICONS_PACK_ID ? "true" : undefined}
 						key={pack.id}
 					>
-						<span aria-hidden="true" className="pack-card__strip" data-preview={previewMode}>
+						<span aria-hidden="true" className="pack-card__strip" data-preview={preview}>
 							{Arr.map(pack.preview, (icon) => (
-								<RecipePreview
-									className="pack-card__icon"
-									key={icon.slug}
-									previewMode={previewMode}
-									recipe={icon.recipe}
-								/>
+								<RecipePreview className="pack-card__icon" key={icon.slug} recipe={icon.recipe} />
 							))}
 						</span>
 						<span className="pack-card__head">
-							<a className="pack-card__name" href={packPagePath(pack.id)} id={`pack-${pack.id}`}>
+							<Link
+								className="pack-card__name"
+								id={`pack-${pack.id}`}
+								params={{ id: pack.id }}
+								to="/packs/$id"
+							>
 								{pack.name}
-							</a>
+							</Link>
 							<span className="pack-card__count">{iconCount(pack.count)}</span>
 						</span>
 						<PackActions

@@ -1,4 +1,5 @@
 import { CanvasSpec } from "@sketchi/drawing";
+import { convertSceneToExcalidraw } from "@sketchi/drawing/excalidraw";
 import { sequenceBuild } from "@sketchi/diagrams/families/sequence/build";
 import { familyForType } from "@sketchi/diagrams/family";
 import { stateLabel } from "@sketchi/diagrams/families/state-machine/document";
@@ -9,7 +10,7 @@ import {
 
 import { Result, Schema } from "effect";
 import { type ChatMessage } from "@/features/chat/chat-message";
-import { artifactRouteUrls } from "@/features/artifacts/artifact-view-client";
+import { artifactFileUrls } from "@/features/artifacts/artifact-view-client";
 import { type ReadyStudioArtifact } from "./surface";
 
 type MessagePart = ChatMessage["parts"][number];
@@ -262,12 +263,31 @@ export function diagramToolCardStatus(
 	};
 }
 
+// Parsed tool outputs keep their identity across chat updates (see `chatMessageViews`),
+// so each build result and its scene are decoded once.
+const decodedResults = new WeakMap<object, StudioBuildResult | undefined>();
+const decodedScenes = new WeakMap<StudioBuildResult, CanvasSpec | null>();
+const drawings = new WeakMap<CanvasSpec, ReturnType<typeof convertSceneToExcalidraw>>();
+
+/** The accepted scene as Excalidraw draws it, converted once per scene. */
+export function sceneDrawing(scene: CanvasSpec) {
+	const cached = drawings.get(scene);
+	if (cached) return cached;
+	const drawing = convertSceneToExcalidraw(scene);
+	drawings.set(scene, drawing);
+	return drawing;
+}
+
 export function buildResultOf(part: DiagramToolPart): StudioBuildResult | undefined {
 	if (part.state !== "output-available") return undefined;
-	const decoded: Result.Result<StudioBuildResult, unknown> = BUILD_TOOLS[part.type].decodeResult(
-		part.output,
-	);
-	return Result.isSuccess(decoded) ? decoded.success : undefined;
+	const output = part.output;
+	const cacheable = typeof output === "object" && output !== null;
+	if (cacheable && decodedResults.has(output)) return decodedResults.get(output);
+	const decoded: Result.Result<StudioBuildResult, unknown> =
+		BUILD_TOOLS[part.type].decodeResult(output);
+	const result = Result.isSuccess(decoded) ? decoded.success : undefined;
+	if (cacheable) decodedResults.set(output, result);
+	return result;
 }
 
 export function artifactFromResponse(result: StudioBuildResult): ReadyStudioArtifact | null {
@@ -279,19 +299,23 @@ export function artifactFromResponse(result: StudioBuildResult): ReadyStudioArti
 	if (!formats.has("scene") || !formats.has("excalidraw")) {
 		return null;
 	}
-	return { artifactId, urls: artifactRouteUrls(artifactId) };
+	return { artifactId, urls: artifactFileUrls(artifactId) };
 }
 
 export function sceneFromResult(result: StudioBuildResult | undefined): CanvasSpec | null {
 	if (!result?.ok) {
 		return null;
 	}
+	const cached = decodedScenes.get(result);
+	if (cached !== undefined) return cached;
 	const scene = result.artifact.formats.find((format) => format.format === "scene")?.inline;
 	const decoded = Schema.decodeUnknownResult(CanvasSpec, {
 		errors: "all",
 		reportInput: true,
 	})(scene);
-	return Result.isSuccess(decoded) ? decoded.success : null;
+	const spec = Result.isSuccess(decoded) ? decoded.success : null;
+	decodedScenes.set(result, spec);
+	return spec;
 }
 
 export interface StudioBuildState {

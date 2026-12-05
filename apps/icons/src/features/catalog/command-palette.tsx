@@ -1,3 +1,4 @@
+import { useAtom, useAtomValue } from "@effect/atom-react";
 import { Array as Arr } from "effect";
 import {
 	Command,
@@ -19,6 +20,8 @@ import { useFormatForDisplay, type Hotkey } from "@tanstack/react-hotkeys";
 import { Icon } from "@sketchi/ui/components/icon";
 import { useRef } from "react";
 
+import { allCollections, catalog, criteria, paletteOpen, toggledCollection } from "./catalog-state";
+
 /**
  * Something the palette can run. The library builds one list of these and
  * registers the same entries with `useHotkeys`, so a command's name and key
@@ -36,33 +39,23 @@ export interface IconCommand {
 	readonly takesFocus?: boolean;
 }
 
-export interface PaletteLink {
-	readonly external?: boolean;
-	readonly href: string;
-	readonly name: string;
-}
+/** A page of this site, opened in place, or any other URL. */
+export type PaletteLink =
+	| { readonly name: string; readonly to: "/community" }
+	| { readonly external?: boolean; readonly href: string; readonly name: string };
 
 export function CommandPalette({
-	collections,
 	commands,
 	links,
-	onClearCollections,
 	onNavigate,
-	onOpenChange,
-	onToggleCollection,
-	open,
-	options,
 }: {
-	collections: ReadonlySet<string>;
 	commands: readonly IconCommand[];
 	links: readonly PaletteLink[];
-	onClearCollections: () => void;
 	onNavigate: (link: PaletteLink) => void;
-	onOpenChange: (open: boolean) => void;
-	onToggleCollection: (collection: string) => void;
-	open: boolean;
-	options: readonly (readonly [string, number])[];
 }) {
+	const [open, onOpenChange] = useAtom(paletteOpen);
+	const [{ collections }, setCriteria] = useAtom(criteria);
+	const options = useAtomValue(catalog).collectionOptions;
 	const formatForDisplay = useFormatForDisplay();
 	// The palette opens from Mod+K or a header button, never a DialogTrigger, so
 	// Radix has no trigger to hand focus back to. It records whatever had focus
@@ -124,7 +117,10 @@ export function CommandPalette({
 						</CommandGroup>
 						<CommandGroup heading="Collections">
 							{collections.size ? (
-								<CommandItem onSelect={() => choose(onClearCollections)} value="All collections">
+								<CommandItem
+									onSelect={() => choose(() => setCriteria(allCollections))}
+									value="All collections"
+								>
 									All collections
 								</CommandItem>
 							) : null}
@@ -135,7 +131,7 @@ export function CommandPalette({
 									<CommandItem
 										key={name}
 										keywords={[name]}
-										onSelect={() => choose(() => onToggleCollection(name))}
+										onSelect={() => choose(() => setCriteria(toggledCollection(name)))}
 										value={`collection ${label}`}
 									>
 										<Icon
@@ -154,7 +150,7 @@ export function CommandPalette({
 						<CommandGroup heading="Links">
 							{Arr.map(links, (link) => (
 								<CommandItem
-									key={link.href}
+									key={link.name}
 									onSelect={() => choose(() => onNavigate(link))}
 									value={link.name}
 								>

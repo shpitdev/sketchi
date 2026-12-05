@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import { Array as Arr } from "effect";
 import { type IconRecipe } from "@sketchi/drawing";
 import { Icon } from "@sketchi/ui/components/icon";
@@ -6,6 +7,8 @@ import { Dialog as Modal } from "radix-ui";
 
 import { formatCollectionLabel, type SketchiIcon } from "@sketchi/icon-catalog";
 
+import { drawnNames } from "../browser/drawn-names";
+import { previewMode } from "../browser/preview-mode";
 import { IconMark } from "../../components/icon-mark";
 import { DrawnIcon } from "../../components/drawn-icon";
 import { NamesToggle } from "../../components/names-toggle";
@@ -31,15 +34,10 @@ export interface IconDetailProps {
 	/** The mark's hand-drawn version, shown beside the SVG when it has one. */
 	readonly drawing?: IconRecipe;
 	readonly icon: SketchiIcon;
-	/** Write the name under the drawing, and copy it that way. */
-	readonly named?: boolean;
-	readonly onAction?: (action: IconDetailAction, icon: SketchiIcon) => void;
-	readonly onClose?: () => void;
-	readonly onNamedChange?: (named: boolean) => void;
-	readonly onPreviewModeChange?: (mode: "dark" | "light") => void;
+	readonly onAction: (action: IconDetailAction, icon: SketchiIcon) => void;
+	readonly onClose: () => void;
 	readonly permanentUrl: string;
-	readonly previewMode?: "dark" | "light";
-	readonly returnFocusTo?: HTMLElement | null;
+	readonly returnFocusTo: HTMLElement | null;
 }
 
 const actionLabels: Readonly<Record<IconDetailAction, string>> = {
@@ -63,22 +61,20 @@ export function IconDetail({
 	busyAction,
 	drawing,
 	icon,
-	named = false,
 	onAction,
 	onClose,
-	onNamedChange,
-	onPreviewModeChange,
 	permanentUrl,
-	previewMode = "light",
 	returnFocusTo,
 }: IconDetailProps) {
+	const named = useAtomValue(drawnNames);
+	const preview = useAtomValue(previewMode);
 	const closeButtonRef = useRef<HTMLButtonElement>(null);
 
 	return (
 		<Modal.Root
 			open
 			onOpenChange={(open) => {
-				if (!open) onClose?.();
+				if (!open) onClose();
 			}}
 		>
 			<Modal.Content
@@ -122,18 +118,17 @@ export function IconDetail({
 					{drawing ? (
 						<div className="icon-detail__previews">
 							<figure className="icon-detail__figure">
-								<div className="icon-detail__preview" data-preview={previewMode}>
-									<IconMark alt={`${icon.name} SVG`} icon={icon} surface={previewMode} />
+								<div className="icon-detail__preview" data-preview={preview}>
+									<IconMark alt={`${icon.name} SVG`} icon={icon} />
 								</div>
 								<figcaption>SVG</figcaption>
 							</figure>
 							<figure className="icon-detail__figure">
-								<div className="icon-detail__preview" data-preview={previewMode}>
+								<div className="icon-detail__preview" data-preview={preview}>
 									<DrawnIcon
 										className="icon-detail__drawing"
 										label={`${icon.name} hand-drawn`}
 										name={named ? icon.name : undefined}
-										previewMode={previewMode}
 										recipe={drawing}
 									/>
 								</div>
@@ -141,16 +136,14 @@ export function IconDetail({
 							</figure>
 						</div>
 					) : (
-						<div className="icon-detail__preview" data-preview={previewMode}>
-							<IconMark alt={`${icon.name} preview`} icon={icon} surface={previewMode} />
+						<div className="icon-detail__preview" data-preview={preview}>
+							<IconMark alt={`${icon.name} preview`} icon={icon} />
 						</div>
 					)}
 
 					<div className="icon-detail__preview-row">
-						{drawing ? (
-							<NamesToggle onChange={(next) => onNamedChange?.(next)} value={named} />
-						) : null}
-						<PreviewToggle onChange={(mode) => onPreviewModeChange?.(mode)} value={previewMode} />
+						{drawing ? <NamesToggle /> : null}
+						<PreviewToggle />
 					</div>
 
 					<dl className="icon-detail__meta">
@@ -185,7 +178,7 @@ export function IconDetail({
 									className={action === "copy-svg" ? "is-primary" : undefined}
 									disabled={busyAction !== undefined}
 									key={action}
-									onClick={() => onAction?.(action, icon)}
+									onClick={() => onAction(action, icon)}
 									type="button"
 								>
 									{busyAction === action ? "Working" : actionLabels[action]}

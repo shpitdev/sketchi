@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { IconActionBar, IconButton } from "@/components/icon-action";
 import { StudioHeader } from "@/components/studio-header";
@@ -23,12 +23,16 @@ function DiagramEditRoute() {
 				draft={state.value.draft}
 				headerLinks={
 					<>
-						<a className="studio-header__link" href={state.value.diagram.reviewUrl}>
+						<Link className="studio-header__link" params={{ diagramId }} to="/diagrams/$diagramId">
 							View
-						</a>
-						<a className="studio-header__link" href={`/projects/${state.value.project.id}`}>
+						</Link>
+						<Link
+							className="studio-header__link"
+							params={{ projectId: state.value.project.id }}
+							to="/projects/$projectId"
+						>
 							Project
-						</a>
+						</Link>
 					</>
 				}
 				scene={state.value.scene}
