@@ -428,14 +428,15 @@ class ExportingSpan extends Tracer.NativeSpan {
 	#request: RequestSpans | undefined;
 
 	constructor(options: Parameters<Tracer.Tracer["span"]>[0], exporter: SpanExporter) {
-		super(options);
-		this.#exporter = exporter;
-		this.#startSeq = exporter.nextSeq();
 		// A remote parent (an MCP `_meta.traceparent`) keeps the request's span only as a link.
+		// The span then joins that request and follows its sampling, not the caller's.
 		const parent = Option.getOrUndefined(options.parent);
 		const local = [parent, ...options.links.map((link) => link.span)].find(
 			(span): span is ExportingSpan => span instanceof ExportingSpan && span.#exporter === exporter,
 		);
+		super(local && local !== parent ? { ...options, sampled: local.sampled } : options);
+		this.#exporter = exporter;
+		this.#startSeq = exporter.nextSeq();
 		if (local) this.#request = local.#request;
 	}
 
