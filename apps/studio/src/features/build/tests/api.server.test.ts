@@ -284,6 +284,27 @@ describe("Code Mode API handlers", () => {
 		]);
 	});
 
+	it("records the usage capture when the caller sends a traceparent", async () => {
+		// The CLI and sanity checks send Effect HttpClient's default traceparent on every call.
+		const spans = new SpanPipeline();
+		const response = await handleBuildFlowchartRequest(
+			{ SKETCHI_ARTIFACTS: new MemoryBucket(), TELEMETRY_SPANS: spans },
+			new Request("https://studio.test/api/v1/flowcharts/build", {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+					traceparent: "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+				},
+				body: JSON.stringify({ spec: approvalSpec() }),
+			}),
+		);
+
+		expect(response.status).toBe(200);
+		expect(usageCaptures(spans)).toMatchObject([
+			{ event: { operation: "buildFlowchart", status_code: 200 } },
+		]);
+	});
+
 	it("stops and cancels an oversized chunked flowchart body", async () => {
 		let cancelled = false;
 		let pullCount = 0;

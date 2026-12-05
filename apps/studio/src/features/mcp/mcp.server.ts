@@ -96,6 +96,7 @@ function makeStudioMcpHandler(origin: string | null, env: StudioEnv): McpWebHand
 				const target = yield* StudioMcpExport;
 				const metadata = yield* StudioRequestMetadata;
 				const request = yield* HttpServerRequest.HttpServerRequest;
+				const rayId = request.headers["cf-ray"];
 				return yield* effect.pipe(
 					Effect.tap((response) =>
 						Effect.annotateCurrentSpan({
@@ -110,6 +111,7 @@ function makeStudioMcpHandler(origin: string | null, env: StudioEnv): McpWebHand
 					(program) =>
 						withTelemetryCorrelation(program, {
 							attemptId: metadata.attemptId,
+							...(rayId ? { rayId } : {}),
 							runId: metadata.runId,
 							traceId: metadata.traceId,
 						}),
