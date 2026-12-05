@@ -107,11 +107,12 @@ pnpm nx dev studio          # one app
 | Icons  | http://127.0.0.1:6203 |
 | Studio | http://127.0.0.1:6210 |
 
-The dev servers use fixed ports and fail if a port is in use. Icons and Studio
-use remote Cloudflare bindings. If your Cloudflare login can access multiple
-accounts, set `CLOUDFLARE_ACCOUNT_ID` to the Sketchi account before starting dev, e.g. in a
-gitignored `mise.local.toml` `[env]` table alongside `INFISICAL_PROJECT_ID`.
-To make Web link to local Icons and Studio, see
+Both commands run the [Alchemy stack](infra/README.md#local-development) with `alchemy dev`:
+each app in local workerd under Vite, with hot reload, on fixed ports that fail if taken. D1,
+R2 and Durable Objects are local. Web and Editor need no Cloudflare account. Icons and Studio
+bind Workers AI (and Studio Browser Run) remotely, so they need `CLOUDFLARE_ACCOUNT_ID` and
+`CLOUDFLARE_API_TOKEN` for the Sketchi account, e.g. in a gitignored `mise.local.toml` `[env]`
+table alongside `INFISICAL_PROJECT_ID`. To make Web link to local Icons and Studio, see
 [Web's local setup](apps/web/README.md#local-sibling-links).
 
 `pnpm ci:local` is the gate: lint and format, typecheck with the native

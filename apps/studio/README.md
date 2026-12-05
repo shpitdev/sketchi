@@ -27,7 +27,6 @@ pnpm nx dev studio          # http://127.0.0.1:6210
 pnpm nx test studio
 pnpm nx typecheck studio
 pnpm nx build studio
-pnpm nx cf-typegen studio
 ```
 
 ## Usage

@@ -1,32 +1,36 @@
 /**
- * The deployed Worker apps: each Nx project id resolves to one durable Worker identity and its
- * build paths. Vite configs read this synchronously, so it throws instead of returning Effects.
+ * TanStack Start's Worker entry, which wraps `src/server.tsx` in a `{ fetch }` module. Without it
+ * Alchemy deploys `src/server.tsx` itself, whose default export is a bare handler function that
+ * Cloudflare rejects at startup.
+ */
+const SERVER_ENTRY = "@tanstack/react-start/server-entry";
+
+/** Durable Objects keep running while they wait on I/O, and see client disconnects. */
+const OBJECT_FLAGS = ["enable_request_signal", "durable_object_io_tasks_prevent_eviction"] as const;
+
+const COMPATIBILITY_DATE = "2026-06-06";
+
+/**
+ * The deployed Worker apps: each Nx project id resolves to one durable Worker identity, the port
+ * `pnpm nx dev` serves it on, and the Worker build settings the Alchemy stack and a standalone
+ * `vite build` share. Vite configs read this synchronously, so it throws instead of returning
+ * Effects.
  */
 const workerProjects = {
-	editor: {
-		buildOutputPath: "dist/apps/editor",
-		projectRoot: "apps/editor",
-		workerName: "sketchi-excalidraw",
-		wranglerInputConfigPath: "apps/editor/wrangler.jsonc",
-	},
+	editor: { workerName: "sketchi-excalidraw", devPort: 6202, main: SERVER_ENTRY, flags: [] },
 	icons: {
-		buildOutputPath: "dist/apps/icons",
-		projectRoot: "apps/icons",
 		workerName: "sketchi-icons",
-		wranglerInputConfigPath: "apps/icons/wrangler.jsonc",
+		devPort: 6203,
+		main: "./src/worker-entry.ts",
+		flags: OBJECT_FLAGS,
 	},
 	studio: {
-		buildOutputPath: "dist/apps/studio",
-		projectRoot: "apps/studio",
 		workerName: "sketchi-studio",
-		wranglerInputConfigPath: "apps/studio/wrangler.jsonc",
+		devPort: 6210,
+		main: "./src/worker-entry.ts",
+		flags: OBJECT_FLAGS,
 	},
-	web: {
-		buildOutputPath: "dist/apps/web",
-		projectRoot: "apps/web",
-		workerName: "sketchi-web",
-		wranglerInputConfigPath: "apps/web/wrangler.jsonc",
-	},
+	web: { workerName: "sketchi-web", devPort: 6201, main: SERVER_ENTRY, flags: [] },
 } as const;
 
 export type WorkerProjectId = keyof typeof workerProjects;
@@ -35,12 +39,13 @@ export const workerProjectIds = Object.freeze(Object.keys(workerProjects) as Wor
 
 export interface WorkerProject {
 	readonly projectId: WorkerProjectId;
-	readonly buildOutputPath: string;
 	readonly projectRoot: string;
 	readonly workerName: string;
-	readonly wranglerInputConfigPath: string;
-	readonly serverOutputPath: string;
-	readonly generatedWranglerConfigPath: string;
+	/** The local port `pnpm nx dev` serves the app on. */
+	readonly devPort: number;
+	/** The Worker entry: a path relative to the app, or a package export. */
+	readonly main: string;
+	readonly compatibility: { readonly date: string; readonly flags: string[] };
 }
 
 export function isWorkerProjectId(value: string): value is WorkerProjectId {
@@ -54,12 +59,16 @@ export function workerProjectConfig(project: string | undefined): WorkerProject 
 	if (!isWorkerProjectId(projectId)) {
 		throw new Error(`Unknown Worker project "${projectId}". ${expected}`);
 	}
-	const config = workerProjects[projectId];
-	const serverOutputPath = `${config.buildOutputPath}/server`;
+	const { flags, ...config } = workerProjects[projectId];
 	return {
 		projectId,
+		projectRoot: `apps/${projectId}`,
 		...config,
-		serverOutputPath,
-		generatedWranglerConfigPath: `${serverOutputPath}/wrangler.json`,
+		compatibility: {
+			date: COMPATIBILITY_DATE,
+			// Alchemy adds `new_module_registry` unless told otherwise; production was first deployed
+			// on the legacy registry, so the apps keep it.
+			flags: ["nodejs_compat", "legacy_module_registry", ...flags],
+		},
 	};
 }

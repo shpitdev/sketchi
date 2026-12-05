@@ -1,10 +1,8 @@
 // @vitest-environment node
 
-import { mkdir, mkdtemp, writeFile, rm } from "node:fs/promises";
-import { resolve } from "node:path";
-import { getPlatformProxy } from "wrangler";
+import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 
-import { COMMUNITY_ICON_LIMITS, type CommunityEnv } from "@sketchi/community-icons";
+import { COMMUNITY_ICON_LIMITS } from "@sketchi/community-icons";
 import { Effect } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -17,35 +15,11 @@ afterEach(async () => {
 	for (const cleanup of cleanups.splice(0)) await cleanup();
 });
 async function nativeDatabase() {
-	const base = resolve(".memory/icons-server");
-	await mkdir(base, { recursive: true });
-	const directory = await mkdtemp(`${base}/studio-d1-`);
-	const configPath = `${directory}/wrangler.json`;
-	await writeFile(
-		configPath,
-		JSON.stringify({
-			name: "studio-community-local",
-			compatibility_date: "2026-11-01",
-			d1_databases: [
-				{
-					binding: "DB",
-					database_name: "studio-community-local",
-					database_id: "00000000-0000-0000-0000-000000000001",
-				},
-			],
-		}),
+	const runtime = new Miniflare(
+		convertV4MiniflareOptions({ modules: true, script: "export default {}", d1Databases: ["DB"] }),
 	);
-	const proxy = await getPlatformProxy<{ DB: NonNullable<CommunityEnv["COMMUNITY_ICONS"]> }>({
-		configPath,
-		persist: false,
-		remoteBindings: false,
-		envFiles: [],
-	});
-	cleanups.push(async () => {
-		await proxy.dispose();
-		await rm(directory, { recursive: true, force: true });
-	});
-	return proxy.env.DB;
+	cleanups.push(() => runtime.dispose());
+	return runtime.getD1Database("DB");
 }
 const RING = { parts: [{ kind: "ellipse", cx: 12, cy: 12, rx: 9, ry: 9 }] };
 

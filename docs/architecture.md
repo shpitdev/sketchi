@@ -27,9 +27,9 @@ deploys as `sketchi-studio` and owns chat, the HTTP build and artifact APIs, MCP
 Browser Rendering, and Studio persistence. The internal `editor` app deploys as
 `sketchi-excalidraw`; the reusable drawing surface in `packages/editor-surface` is the
 separate `editor-surface` project. The Worker map in `tools/build-config/workers.ts`
-resolves project IDs to deployed identities. The Alchemy stack in `infra/`
-defines production, its custom domains included; `tools/ops/src/deploy/` owns
-Preview policy. Operator commands (`pnpm ops`, `pnpm ci:local`,
+resolves project IDs to deployed identities, dev ports and Worker build settings. The Alchemy
+stack in `infra/` defines every stage, its custom domains included, and runs local
+development. Operator commands (`pnpm ops`, `pnpm ci:local`,
 `pnpm db`, `pnpm sanity`) are typed Effect in `tools/ops`.
 
 ## Package ownership

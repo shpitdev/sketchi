@@ -4,13 +4,9 @@ dist/
 coverage/
 storybook-static/
 .output/
-.wrangler/
-.dev.vars*
-!.dev.vars.example
 .env*
 .infisical.json
 !.env.example
-worker-configuration.d.ts
 .memory/
 packages/**/src/**/*.js
 packages/**/src/**/*.d.ts
@@ -34,3 +30,11 @@ mise.local.toml
 
 # Alchemy local state and dev data; deployed state lives in the Cloudflare state store.
 .alchemy/
+
+# Sketchi deploys and runs locally through Alchemy (infra/). Wrangler configs never belong here;
+# its old local state and secrets files stay ignored in existing checkouts.
+wrangler.json
+wrangler.jsonc
+wrangler.toml
+.wrangler/
+.dev.vars*

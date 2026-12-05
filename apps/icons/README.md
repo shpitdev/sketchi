@@ -117,15 +117,16 @@ first goes there the way excalidraw.com's "Publish library" dialog sends one.
   production and previews leave it unset, which hides the button and answers
   404. `EXCALIDRAW_LIBRARY_BACKEND` and `EXCALIDRAW_LIBRARY_GITHUB_API` point
   a local Worker at stand-ins for Excalidraw's backend and GitHub's API (in
-  `apps/icons/.dev.vars`).
+  `infra/.env`, which `pnpm nx dev icons` reads).
 
 ### Reconciling a held submission
 
-List the versions that are held or missing an install link:
+List the versions that are held or missing an install link in production's
+`sketchi-community-icons` database:
 
 ```sh
-pnpm exec wrangler d1 execute sketchi-community-icons --remote --config apps/icons/wrangler.jsonc \
-  --command "SELECT pack_id, version, status, author_name, datetime(created_at / 1000, 'unixepoch') AS sent, pull_request_url, install_url, pull_request FROM excalidraw_library_submissions WHERE status != 'submitted' OR install_url IS NULL"
+cf d1 query 2f12d256-d5c2-471c-97c7-bcefad4a558c \
+  --sql "SELECT pack_id, version, status, author_name, datetime(created_at / 1000, 'unixepoch') AS sent, pull_request_url, install_url, pull_request FROM excalidraw_library_submissions WHERE status != 'submitted' OR install_url IS NULL"
 ```
 
 Look for the pull request in `excalidraw/excalidraw-libraries`, opened around

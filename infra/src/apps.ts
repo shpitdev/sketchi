@@ -1,9 +1,11 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Alchemy from "alchemy";
 import * as Output from "alchemy/Output";
+import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 
-import type { WorkerProjectId } from "../../tools/build-config/workers";
+import { workerProjectConfig, type WorkerProjectId } from "../../tools/build-config/workers";
 import type { AppData } from "./data";
 import {
 	isProduction,
@@ -13,7 +15,6 @@ import {
 	workerName,
 } from "./stage";
 
-const COMPATIBILITY_DATE = "2026-06-06";
 /**
  * The app's Vite root, relative to `infra/`: every `infra:*` target runs there. Alchemy stores and
  * compares it as a Worker prop, so an absolute path would make a deploy from another checkout,
@@ -39,38 +40,45 @@ const placement = (stage: string, project: WorkerProjectId, hostname?: string) =
 	};
 };
 
-/** What every app shares: its Vite root, Worker, compatibility, logs and domain policy. */
-const appProps = (
-	stage: string,
-	project: WorkerProjectId,
-	flags: readonly string[] = [],
-	hostname?: string,
-) => {
+/**
+ * What every app shares: its Vite root, entry, Worker, compatibility, logs and domain policy,
+ * and under `alchemy dev` the port it serves on. Deployed stages leave `dev` out, so their
+ * Worker props stay as deployed.
+ */
+const appProps = (input: AppsInput, project: WorkerProjectId, hostname?: string) => {
+	const { main, compatibility, devPort } = workerProjectConfig(project);
 	return {
 		rootDir: appRoot(project),
-		...placement(stage, project, hostname),
-		// Alchemy adds `new_module_registry` unless told otherwise; Wrangler-deployed production
-		// runs the legacy registry, so the stack keeps it.
-		compatibility: {
-			date: COMPATIBILITY_DATE,
-			flags: ["nodejs_compat", "legacy_module_registry", ...flags],
-		},
+		main,
+		...placement(input.stage, project, hostname),
+		compatibility,
 		observability: { enabled: true },
+		...(input.dev ? { dev: { host: "127.0.0.1", port: devPort, strictPort: true } } : {}),
 	};
 };
 
 /**
- * TanStack Start's Worker entry, which wraps `src/server.tsx` in a `{ fetch }` module. Without it
- * Alchemy deploys `src/server.tsx` itself, whose default export is a bare handler function that
- * Cloudflare rejects at startup.
+ * Variables `alchemy dev` passes to an app from the environment, typically `infra/.env`: web's
+ * links to the local Icons and Studio servers, and the icons app's stand-ins for Excalidraw's
+ * backend and GitHub. Deployed stages never read them.
  */
-const SERVER_ENTRY = "@tanstack/react-start/server-entry";
-
-/** Durable Objects keep running while they wait on I/O, and see client disconnects. */
-const OBJECT_FLAGS = ["enable_request_signal", "durable_object_io_tasks_prevent_eviction"];
+const devOverrides = Effect.fn("infra.devOverrides")(function* (
+	dev: boolean,
+	names: readonly string[],
+) {
+	const overrides: Record<string, string> = {};
+	if (!dev) return overrides;
+	for (const name of names) {
+		const value = yield* Config.String(name).pipe(Config.option);
+		if (Option.isSome(value)) overrides[name] = value.value;
+	}
+	return overrides;
+});
 
 export interface AppsInput {
 	readonly stage: string;
+	/** Running under `alchemy dev`. */
+	readonly dev: boolean;
 	readonly data: AppData;
 	/** Hostnames (`name[,alias...]`) to attach to the web Worker outside production. */
 	readonly webDomain?: string | undefined;
@@ -81,14 +89,12 @@ export const Apps = Effect.fn("infra.apps")(function* (input: AppsInput) {
 	const { communityIcons, artifacts, spans } = input.data;
 
 	const editor = yield* Cloudflare.Website.Vite("Editor", {
-		...appProps(stage, "editor"),
-		main: SERVER_ENTRY,
+		...appProps(input, "editor"),
 		env: { SKETCHI_APP_SURFACE: "excalidraw" },
 	});
 
 	const icons = yield* Cloudflare.Website.Vite("Icons", {
-		...appProps(stage, "icons", OBJECT_FLAGS),
-		main: "./src/worker-entry.ts",
+		...appProps(input, "icons"),
 		env: {
 			SKETCHI_APP_SURFACE: "icons",
 			// Only production opens real submissions to Excalidraw's library collection.
@@ -98,13 +104,19 @@ export const Apps = Effect.fn("infra.apps")(function* (input: AppsInput) {
 			COMMUNITY_ICONS: communityIcons,
 			// One object per client IP counts its publishes, an exact limit.
 			COMMUNITY_CLIENT_LIMIT: Cloudflare.DurableObject("ClientRateLimit"),
-			TELEMETRY_SPANS: spans,
+			...(spans ? { TELEMETRY_SPANS: spans } : {}),
+			...(yield* devOverrides(input.dev, [
+				"COMMUNITY_ADMIN_TOKEN",
+				"EXCALIDRAW_LIBRARY_SUBMIT",
+				"EXCALIDRAW_LIBRARY_BACKEND",
+				"EXCALIDRAW_LIBRARY_GITHUB_API",
+				"EXCALIDRAW_LIBRARY_RAW_ORIGIN",
+			])),
 		},
 	});
 
 	const studioProps = {
-		...appProps(stage, "studio", OBJECT_FLAGS),
-		main: "./src/worker-entry.ts",
+		...appProps(input, "studio"),
 		observability: { enabled: true, traces: { enabled: true, headSamplingRate: 1 } },
 		env: {
 			SKETCHI_APP_SURFACE: "studio",
@@ -126,14 +138,13 @@ export const Apps = Effect.fn("infra.apps")(function* (input: AppsInput) {
 			SKETCHI_ARTIFACTS: artifacts,
 			// Community icons the icons app publishes; Studio only reads them.
 			COMMUNITY_ICONS: communityIcons,
-			TELEMETRY_SPANS: spans,
+			...(spans ? { TELEMETRY_SPANS: spans } : {}),
 		},
 	};
 	const studio = yield* Cloudflare.Website.Vite("Studio", studioProps);
 
 	const web = yield* Cloudflare.Website.Vite("Web", {
-		...appProps(stage, "web", [], input.webDomain),
-		main: SERVER_ENTRY,
+		...appProps(input, "web", input.webDomain),
 		env: {
 			SKETCHI_APP_SURFACE: "web",
 			// A PR preview links to its sibling previews; everywhere else, to production.
@@ -143,6 +154,7 @@ export const Apps = Effect.fn("infra.apps")(function* (input: AppsInput) {
 						SKETCHI_PLAYGROUND_URL: Output.map(studio.url, (url) => url ?? ""),
 					}
 				: {}),
+			...(yield* devOverrides(input.dev, ["SKETCHI_ICONS_URL", "SKETCHI_PLAYGROUND_URL"])),
 		},
 	});
 

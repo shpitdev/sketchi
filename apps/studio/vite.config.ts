@@ -1,4 +1,3 @@
-import { cloudflare } from "@cloudflare/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
@@ -6,25 +5,10 @@ import { defineConfig } from "vite";
 
 import { clientServerBoundary } from "../../tools/build-config/client-server-boundary";
 import { excalidrawFonts } from "../../tools/build-config/excalidraw-fonts";
-import { localInspectorPort, localViteCacheDir } from "../../tools/build-config/local-dev-ports";
-import { workerProjectConfig } from "../../tools/build-config/workers";
-
-const workerProject = workerProjectConfig("studio");
-const devPort = 6210;
-// Set while Alchemy builds or serves this app (infra/alchemy.run.ts).
-const alchemy = process.env["ALCHEMY_CLOUDFLARE_VITE_INJECTED"] === "1";
+import { viteCacheDir, workerVitePlugin } from "../../tools/build-config/worker-vite";
 
 export default defineConfig({
 	root: new URL(".", import.meta.url).pathname,
-	server: { host: "127.0.0.1", port: devPort, strictPort: true },
-	preview: { strictPort: false },
-	build: {
-		emptyOutDir: true,
-		// Alchemy names Worker modules relative to the app, so its build stays inside the app.
-		...(alchemy
-			? {}
-			: { outDir: new URL(`../../${workerProject.buildOutputPath}`, import.meta.url).pathname }),
-	},
 	environments: {
 		ssr: {
 			build: {
@@ -34,21 +18,12 @@ export default defineConfig({
 			},
 		},
 	},
-	cacheDir: localViteCacheDir("studio"),
+	cacheDir: viteCacheDir("studio"),
 	publicDir: new URL("./public", import.meta.url).pathname,
 	plugins: [
 		excalidrawFonts(),
-		clientServerBoundary(workerProject.projectId),
-		// Alchemy injects its own Cloudflare plugin when it builds or serves the app.
-		alchemy
-			? null
-			: cloudflare({
-					configPath: new URL("./wrangler.jsonc", import.meta.url).pathname,
-					inspectorPort: localInspectorPort(devPort),
-					viteEnvironment: {
-						name: "ssr",
-					},
-				}),
+		clientServerBoundary("studio"),
+		workerVitePlugin("studio"),
 		tanstackStart({
 			router: {
 				quoteStyle: "double",

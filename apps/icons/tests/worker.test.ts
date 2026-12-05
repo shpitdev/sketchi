@@ -1,21 +1,27 @@
 // @vitest-environment node
 
+import * as Assets from "@alchemy.run/cloudflare-runtime/core/bindings/assets/Assets";
+import * as D1 from "@alchemy.run/cloudflare-runtime/core/bindings/d1";
+import * as DurableObjectNamespace from "@alchemy.run/cloudflare-runtime/core/bindings/DurableObjectNamespace";
+import * as Text from "@alchemy.run/cloudflare-runtime/core/bindings/Text";
+import cloudflare, { type CloudflareVitePluginOptions } from "@alchemy.run/cloudflare-runtime/vite";
 import { Effect, Layer } from "effect";
 import { McpClient, McpProtocol } from "effect/ai";
 import { FetchHttpClient } from "effect/http";
-import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { createServer } from "node:net";
 import { request as httpRequest } from "node:http";
-import { dirname, resolve } from "node:path";
-import { mkdir, mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
+import { resolve } from "node:path";
+import { preview, type PreviewServer } from "vite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-const workerConfig = resolve(process.cwd(), "dist/apps/icons/server/wrangler.json");
+// The shared Worker settings sit outside this project's TypeScript root, so load them at runtime.
+const { workerBuildOptions } = (await import(
+	new URL("../../../tools/build-config/worker-vite.ts", import.meta.url).href
+)) as { workerBuildOptions: (project: string) => CloudflareVitePluginOptions };
 
 let origin = "";
-let worker: ChildProcessWithoutNullStreams | undefined;
-let workerOutput = "";
-let localDirectory = "";
+let port = 0;
+let worker: PreviewServer | undefined;
 
 async function availablePort(): Promise<number> {
 	const server = createServer();
@@ -33,89 +39,52 @@ async function availablePort(): Promise<number> {
 	return address.port;
 }
 
-async function waitForWorker(url: string): Promise<void> {
-	const deadline = Date.now() + 30_000;
-	while (Date.now() < deadline) {
-		if (worker?.exitCode !== null) {
-			throw new Error(`Local Worker exited early.\n${workerOutput}`);
-		}
-		try {
-			const response = await fetch(url);
-			if (response.ok) return;
-		} catch {
-			// Wrangler is still starting.
-		}
-		await new Promise((resolveWait) => setTimeout(resolveWait, 100));
-	}
-	throw new Error(`Timed out waiting for local Worker.\n${workerOutput}`);
-}
-
-let localConfig = "";
-let port = 0;
-
+/**
+ * Serves the built Worker in local workerd, the way Alchemy serves it: the app's Vite config with
+ * Alchemy's plugin injected. The bindings are local only; a runtime test never reaches Workers AI
+ * or telemetry.
+ */
 async function startWorker(): Promise<void> {
-	workerOutput = "";
-	worker = spawn(
-		"pnpm",
-		[
-			"exec",
-			"wrangler",
-			"dev",
-			"--config",
-			localConfig,
-			"--local",
-			"--persist-to",
-			localDirectory,
-			"--ip",
-			"127.0.0.1",
-			"--port",
-			String(port),
+	process.env["ALCHEMY_CLOUDFLARE_VITE_INJECTED"] = "1";
+	worker = await preview({
+		configFile: resolve(process.cwd(), "apps/icons/vite.config.ts"),
+		logLevel: "warn",
+		// Vite's own CORS middleware would answer OPTIONS before the Worker.
+		preview: { host: "127.0.0.1", port, strictPort: true, cors: false },
+		plugins: [
+			cloudflare({
+				...workerBuildOptions("icons"),
+				worker: {
+					name: "sketchi-icons-test",
+					bindings: [
+						Assets.local("ASSETS"),
+						Text.local("SKETCHI_APP_SURFACE", "icons"),
+						D1.local({ binding: "COMMUNITY_ICONS" }),
+						DurableObjectNamespace.local({
+							binding: "COMMUNITY_CLIENT_LIMIT",
+							className: "ClientRateLimit",
+						}),
+					],
+					durableObjectNamespaces: [{ className: "ClientRateLimit", sql: true }],
+				},
+			}),
 		],
-		{ cwd: process.cwd(), env: process.env, detached: true },
-	);
-	worker.stdout.on("data", (chunk: Buffer) => {
-		workerOutput += chunk.toString();
 	});
-	worker.stderr.on("data", (chunk: Buffer) => {
-		workerOutput += chunk.toString();
-	});
-	await waitForWorker(`${origin}/api/icons?q=k8s&limit=1`);
 }
 
 async function stopWorker(): Promise<void> {
-	if (!worker || worker.exitCode !== null) return;
-	const exited = new Promise<void>((resolveExit) => worker?.once("exit", () => resolveExit()));
-	process.kill(-worker.pid!, "SIGTERM");
-	await Promise.race([exited, new Promise<void>((resolveWait) => setTimeout(resolveWait, 5_000))]);
-	if (worker.exitCode === null) {
-		process.kill(-worker.pid!, "SIGKILL");
-		await exited;
-	}
+	await worker?.close();
+	worker = undefined;
 }
 
 describe("built icons Worker", () => {
 	beforeAll(async () => {
-		// Exercise the built product with local bindings; never connect its configured
-		// production AI or telemetry from a runtime test.
-		await mkdir(resolve(process.cwd(), ".memory/worker-tests"), { recursive: true });
-		localDirectory = await mkdtemp(resolve(process.cwd(), ".memory/worker-tests/icons-"));
-		const config = JSON.parse(await readFile(workerConfig, "utf8"));
-		delete config.ai;
-		delete config.previews;
-		delete config.pipelines;
-		config.main = resolve(dirname(workerConfig), config.main);
-		config.assets.directory = resolve(dirname(workerConfig), config.assets.directory);
-		localConfig = resolve(localDirectory, "wrangler.json");
-		await writeFile(localConfig, JSON.stringify(config));
 		port = await availablePort();
 		origin = `http://127.0.0.1:${port}`;
 		await startWorker();
 	}, 35_000);
 
-	afterAll(async () => {
-		await stopWorker();
-		if (localDirectory) await rm(localDirectory, { recursive: true, force: true });
-	});
+	afterAll(stopWorker);
 
 	it("serves icon detail, SVG, and HTTP method responses through the Worker", async () => {
 		const detail = await fetch(`${origin}/api/icons/kubernetes`);

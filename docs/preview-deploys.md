@@ -89,8 +89,7 @@ deployed Preview at its limit (100 Free / 500 Paid per Worker).
   deploy token), `SKETCHI_TELEMETRY_CATALOG_TOKEN` (production's span sink and catalog
   maintenance token) and `SKETCHI_PREVIEW_TELEMETRY_CATALOG_TOKEN` (the `preview` stage's,
   `sketchi-telemetry-catalog-preview`, scoped to `sketchi-telemetry-preview`). Each catalog keeps
-  the token it was given last, so these stay long-lived. Its `CLOUDFLARE_API_TOKEN` is the
-  Wrangler deploy token, kept for a rollback.
+  the token it was given last, so these stay long-lived.
 
 Infisical project `sketchi`, path `/github`, is the source of GitHub environment
 secrets: `staging` maps to GitHub `staging`; `prod` maps to GitHub `production`.
@@ -119,12 +118,7 @@ has none). Production refuses any plan that deletes or replaces a resource. A fa
 leaves the last deployed version active until the next push or dispatch. The `production`
 environment has no approval gate.
 
-The Wrangler configs no longer deploy production or previews; local development and the
-Wrangler dry-runs still read them, so they keep production's names, resource IDs and
-`migrations`. Their `previews` blocks are unused and go with the configs. Because Alchemy declares Durable Objects
-through `exports`, Cloudflare refuses a `wrangler deploy` or `wrangler rollback` of the icons
-or Studio Worker unless the config declares every Durable Object class under `exports`
-instead of `migrations`.
+To roll back, revert the change on `main`; the push redeploys the previous code.
 
 Studio binds `SKETCHI_ARTIFACTS` (Code Mode artifacts) and `TELEMETRY_SPANS` (request spans,
 including Code Mode usage); each stage binds its own bucket and stream, and PR previews bind the

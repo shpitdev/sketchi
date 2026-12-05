@@ -53,6 +53,14 @@
 					{
 						"name": "zod",
 						"message": "Sketchi models data with Effect Schema; decode with Schema instead of Zod."
+					},
+					{
+						"name": "wrangler",
+						"message": "Sketchi runs on Alchemy (infra/); use @alchemy.run/cloudflare-runtime or Miniflare."
+					},
+					{
+						"name": "@cloudflare/vite-plugin",
+						"message": "Alchemy injects its Cloudflare plugin; see tools/build-config/worker-vite.ts."
 					}
 				],
 				"patterns": [
@@ -209,6 +217,14 @@
 								"name": "zod",
 								"message": "Sketchi models data with Effect Schema; decode with Schema instead of Zod."
 							},
+							{
+								"name": "wrangler",
+								"message": "Sketchi runs on Alchemy (infra/); use @alchemy.run/cloudflare-runtime or Miniflare."
+							},
+							{
+								"name": "@cloudflare/vite-plugin",
+								"message": "Alchemy injects its Cloudflare plugin; see tools/build-config/worker-vite.ts."
+							},
 							{ "name": "node:fs", "message": "Use Effect FileSystem." },
 							{ "name": "node:fs/promises", "message": "Use Effect FileSystem." },
 							{ "name": "node:child_process", "message": "Use Effect ChildProcess." },
@@ -275,7 +291,7 @@
 						"allow": [
 							// Storybook composes the Studio-owned workspace and its stylesheet.
 							"^@sketchi/studio/styles\\.css$",
-							"^\\.\\./\\.\\./tools/build-config/(client-server-boundary|excalidraw-fonts|local-dev-ports|workers)$",
+							"^\\.\\./\\.\\./tools/build-config/(client-server-boundary|excalidraw-fonts|worker-vite|workers)$",
 							"^\\.\\./\\.\\./\\.\\./build-config/(excalidraw-fonts|workers)$",
 							"^\\.\\./\\.\\./build-config/(client-server-boundary|excalidraw-fonts|workers)$"
 						],
@@ -344,7 +360,6 @@
 		".memory/**",
 		".nx/**",
 		"**/.output/**",
-		"**/.wrangler/**",
 		"**/cloudflare-workers.d.ts",
 		"**/dist/**",
 		"**/routeTree.gen.ts",

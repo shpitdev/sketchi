@@ -13,9 +13,9 @@
 				"{workspaceRoot}/tools/build-config/excalidraw-fonts.ts",
 				"{workspaceRoot}/tools/build-config/client-server-boundary.ts",
 				"{workspaceRoot}/tools/build-config/workers.ts",
-				"{workspaceRoot}/tools/build-config/local-dev-ports.ts"
+				"{workspaceRoot}/tools/build-config/worker-vite.ts"
 			],
-			"outputs": ["{workspaceRoot}/dist/apps/studio", "{projectRoot}/.wrangler/deploy/config.json"],
+			"outputs": ["{projectRoot}/dist"],
 			"options": {
 				"command": "vite build --config apps/studio/vite.config.ts"
 			},
@@ -24,28 +24,10 @@
 		"dev": {
 			"executor": "nx:run-commands",
 			"options": {
-				"command": "vite dev --config apps/studio/vite.config.ts"
+				"cwd": "infra",
+				"command": "DO_NOT_TRACK=1 alchemy dev --include Studio"
 			},
 			"dependsOn": ["sync-node-logos"]
-		},
-		"preview": {
-			"executor": "nx:run-commands",
-			"options": {
-				"command": "vite preview --config apps/studio/vite.config.ts --host 127.0.0.1 --port 6310"
-			}
-		},
-		"deploy": {
-			"executor": "nx:run-commands",
-			"dependsOn": ["build"],
-			"options": {
-				"command": "wrangler deploy --config dist/apps/studio/server/wrangler.json"
-			}
-		},
-		"cf-typegen": {
-			"executor": "nx:run-commands",
-			"options": {
-				"command": "wrangler types --config apps/studio/wrangler.jsonc"
-			}
 		},
 		"test": {
 			"executor": "nx:run-commands",

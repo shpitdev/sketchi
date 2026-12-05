@@ -105,29 +105,3 @@ export const runToLog = Effect.fn("ops.process.runToLog")(function* (
 		),
 	);
 });
-
-/**
- * Runs a command with inherited stdio and returns its exit code. It stays in our process group,
- * so an interactive child such as DuckDB keeps the terminal and receives Ctrl-C itself.
- */
-export const runInherited = Effect.fn("ops.process.runInherited")(function* (
-	file: string,
-	args: readonly string[],
-	options: RunOptions = {},
-) {
-	return yield* Effect.scoped(
-		Effect.gen(function* () {
-			const handle = yield* ChildProcess.make(file, args, {
-				...KILL,
-				...(options.cwd ? { cwd: options.cwd } : {}),
-				...(options.env ? { env: options.env } : {}),
-				extendEnv: !options.replaceEnv,
-				detached: false,
-				stdin: "inherit",
-				stdout: "inherit",
-				stderr: "inherit",
-			});
-			return Number(yield* handle.exitCode);
-		}),
-	).pipe(Effect.mapError((error) => opsError(`Could not run ${file}: ${error.message}`)));
-});
