@@ -7,11 +7,11 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import {
 	EXCALIDRAW_LIBRARY_BACKEND,
 	type ExcalidrawPublishEnv,
-	handlePackPublish,
 	packExcalidrawStates,
 	type SubmissionRow,
 } from "../src/features/packs/publication.server";
 import { packVersion } from "../src/features/packs/packs";
+import { makeIconsHttpHandler } from "../src/http.server";
 
 // Native Fetch references keep one transport identity; dispatch stays local to this suite.
 let activeFetch: typeof fetch = async () => {
@@ -22,7 +22,11 @@ vi.stubGlobal("fetch", dispatch);
 const setFetch = (fetch: typeof globalThis.fetch) => {
 	activeFetch = fetch;
 };
-afterAll(() => vi.unstubAllGlobals());
+const icons = makeIconsHttpHandler();
+afterAll(async () => {
+	vi.unstubAllGlobals();
+	await icons.dispose();
+});
 const requestHref = (input: RequestInfo | URL | undefined) =>
 	typeof input === "string" ? input : input instanceof URL ? input.href : (input?.url ?? "");
 const cleanup: (() => Promise<void>)[] = [];
@@ -127,7 +131,7 @@ function publish(
 	pack = "palantir",
 	signal?: AbortSignal,
 ) {
-	return handlePackPublish(
+	return icons.fetch(
 		new Request(`https://icons.sketchi.app/api/packs/${pack}/excalidraw`, {
 			method: "POST",
 			...(signal ? { signal } : {}),
@@ -135,6 +139,7 @@ function publish(
 			body: typeof body === "string" ? body : JSON.stringify(body),
 		}),
 		env,
+		{ waitUntil: () => undefined },
 	);
 }
 

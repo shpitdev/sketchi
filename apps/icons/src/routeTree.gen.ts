@@ -13,7 +13,6 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as CommunityIndexRouteImport } from './routes/community/index'
 import { Route as CommunitySlugRouteImport } from './routes/community/$slug'
 import { Route as PacksIdRouteImport } from './routes/packs/$id'
-import { Route as ApiPacksIdExcalidrawRouteImport } from './routes/api/packs/$id/excalidraw'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -35,25 +34,18 @@ const PacksIdRoute = PacksIdRouteImport.update({
   path: '/packs/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiPacksIdExcalidrawRoute = ApiPacksIdExcalidrawRouteImport.update({
-  id: '/api/packs/$id/excalidraw',
-  path: '/api/packs/$id/excalidraw',
-  getParentRoute: () => rootRouteImport,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/community/$slug': typeof CommunitySlugRoute
   '/packs/$id': typeof PacksIdRoute
   '/community/': typeof CommunityIndexRoute
-  '/api/packs/$id/excalidraw': typeof ApiPacksIdExcalidrawRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/community/$slug': typeof CommunitySlugRoute
   '/packs/$id': typeof PacksIdRoute
   '/community': typeof CommunityIndexRoute
-  '/api/packs/$id/excalidraw': typeof ApiPacksIdExcalidrawRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -61,30 +53,13 @@ export interface FileRoutesById {
   '/community/$slug': typeof CommunitySlugRoute
   '/packs/$id': typeof PacksIdRoute
   '/community/': typeof CommunityIndexRoute
-  '/api/packs/$id/excalidraw': typeof ApiPacksIdExcalidrawRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths:
-    | '/'
-    | '/community/$slug'
-    | '/packs/$id'
-    | '/community/'
-    | '/api/packs/$id/excalidraw'
+  fullPaths: '/' | '/community/$slug' | '/packs/$id' | '/community/'
   fileRoutesByTo: FileRoutesByTo
-  to:
-    | '/'
-    | '/community/$slug'
-    | '/packs/$id'
-    | '/community'
-    | '/api/packs/$id/excalidraw'
-  id:
-    | '__root__'
-    | '/'
-    | '/community/$slug'
-    | '/packs/$id'
-    | '/community/'
-    | '/api/packs/$id/excalidraw'
+  to: '/' | '/community/$slug' | '/packs/$id' | '/community'
+  id: '__root__' | '/' | '/community/$slug' | '/packs/$id' | '/community/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -92,7 +67,6 @@ export interface RootRouteChildren {
   CommunitySlugRoute: typeof CommunitySlugRoute
   PacksIdRoute: typeof PacksIdRoute
   CommunityIndexRoute: typeof CommunityIndexRoute
-  ApiPacksIdExcalidrawRoute: typeof ApiPacksIdExcalidrawRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -125,13 +99,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PacksIdRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/packs/$id/excalidraw': {
-      id: '/api/packs/$id/excalidraw'
-      path: '/api/packs/$id/excalidraw'
-      fullPath: '/api/packs/$id/excalidraw'
-      preLoaderRoute: typeof ApiPacksIdExcalidrawRouteImport
-      parentRoute: typeof rootRouteImport
-    }
   }
 }
 
@@ -140,7 +107,6 @@ const rootRouteChildren: RootRouteChildren = {
   CommunitySlugRoute: CommunitySlugRoute,
   PacksIdRoute: PacksIdRoute,
   CommunityIndexRoute: CommunityIndexRoute,
-  ApiPacksIdExcalidrawRoute: ApiPacksIdExcalidrawRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

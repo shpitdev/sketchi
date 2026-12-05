@@ -18,10 +18,8 @@ import {
 	FetchHttpClient,
 	HttpClient,
 	HttpClientRequest,
-	HttpServer,
 	HttpServerRequest,
 	HttpServerError,
-	HttpEffect,
 	HttpRouter,
 } from "effect/http";
 import { HttpApiBuilder, HttpApiMiddleware } from "effect/http-api";
@@ -419,7 +417,11 @@ const AdmissionLive = Layer.effect(
 	Effect.gen(function* () {
 		return PublicationAdmission.of((httpEffect) =>
 			Effect.gen(function* () {
-				const { env } = yield* PublicationRequest;
+				// The Icons handler supplies it with each request. Declared as the middleware's
+				// `requires`, Effect 4.2 would demand it when the shared router is built instead.
+				const { env } = yield* Effect.serviceOption(PublicationRequest).pipe(
+					Effect.map(Option.getOrThrow),
+				);
 				const request = yield* HttpServerRequest.HttpServerRequest;
 				if (!publishingEnabled(env))
 					return yield* Effect.fail(
@@ -660,36 +662,28 @@ const publish = Effect.fn("Icons.publication.publish")(function* (
 		);
 	}).pipe(Effect.provide(Layer.merge(D1Client.layer({ db: database }), FetchHttpClient.layer)));
 });
-const handlers = HttpApiBuilder.group(PackPublicationApi, "packs", (handlers) =>
-	handlers.handle("publish", ({ params, payload }) =>
-		publish(params.id, payload).pipe(
-			Effect.catch((error) =>
-				"body" in error
-					? Effect.fail(error)
-					: Effect.logError("Excalidraw publication failed", { error }).pipe(
-							Effect.andThen(
-								Effect.fail(
-									publicationFailure(
-										500,
-										"unavailable",
-										"Publishing is unavailable; try again later.",
+/** Served by the Icons HTTP handler, which supplies `PublicationRequest` per request. */
+export const PackPublicationHttpHandlers = HttpApiBuilder.group(
+	PackPublicationApi,
+	"packs",
+	(handlers) =>
+		handlers.handle("publish", ({ params, payload }) =>
+			publish(params.id, payload).pipe(
+				Effect.catch((error) =>
+					"body" in error
+						? Effect.fail(error)
+						: Effect.logError("Excalidraw publication failed", { error }).pipe(
+								Effect.andThen(
+									Effect.fail(
+										publicationFailure(
+											500,
+											"unavailable",
+											"Publishing is unavailable; try again later.",
+										),
 									),
 								),
 							),
-						),
+				),
 			),
 		),
-	),
-);
-const publicationHttp = HttpRouter.toHttpEffect(
-	HttpApiBuilder.layer(PackPublicationApi).pipe(
-		Layer.provide(handlers.pipe(Layer.provide(Layer.merge(AdmissionLive, SchemaErrorsLive)))),
-		Layer.provide(HttpServer.layerServices),
-	),
-).pipe(Effect.flatten);
-const handler = HttpEffect.toWebHandlerWith<never, Effect.Services<typeof publicationHttp>>(
-	Context.empty(),
-)(publicationHttp);
-/** The TanStack route hands request-owned bindings to the native HttpApi runtime. */
-export const handlePackPublish = (request: Request, env: ExcalidrawPublishEnv) =>
-	handler(request, Context.make(PublicationRequest, { env, origin: new URL(request.url).origin }));
+).pipe(Layer.provide(Layer.merge(AdmissionLive, SchemaErrorsLive)));

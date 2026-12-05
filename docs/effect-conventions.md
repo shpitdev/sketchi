@@ -80,7 +80,7 @@ failures keep the author's retry classification.
 Studio's `features/mcp/toolkit.server.ts` owns the public `docs`, `search` and
 `execute` definitions and handlers. `execute.server.ts` owns sandbox settlement,
 receipts and model delivery. Icons' `features/mcp/toolkit.server.ts` owns
-`search_icons` and `get_icon`, with the request origin and source loader supplied
+`search_icons` and `get_icon`, with the request origin and `ASSETS` binding supplied
 through `IconSource`. Both hosts use native `McpServer.toolkit` registration.
 
 MCP is stateless across requests. `serveStatelessMcp` opens a request-owned

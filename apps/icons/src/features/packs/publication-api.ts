@@ -6,7 +6,6 @@ import {
 	HttpApiMiddleware,
 	HttpApiSchema,
 } from "effect/http-api";
-import type { PublicationRequest } from "./publication.server";
 import { PublishPayload, PublishResult } from "./publication";
 const FailureBody = Schema.Struct({
 	error: Schema.Struct({ code: Schema.String, message: Schema.String }),
@@ -37,10 +36,10 @@ export function publicationFailure(
 		headers: { ...(retryAfter !== undefined ? { "retry-after": `${retryAfter}` } : {}) },
 	});
 }
-export class PublicationAdmission extends HttpApiMiddleware.Service<
-	PublicationAdmission,
-	{ requires: PublicationRequest }
->()("IconsPublicationAdmission", { error: failures }) {}
+export class PublicationAdmission extends HttpApiMiddleware.Service<PublicationAdmission>()(
+	"IconsPublicationAdmission",
+	{ error: failures },
+) {}
 export class PublicationSchemaErrors extends HttpApiMiddleware.Service<PublicationSchemaErrors>()(
 	"IconsPublicationSchemaErrors",
 	{ error: failures },
