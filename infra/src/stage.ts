@@ -24,7 +24,10 @@ export const pullRequestNumber = (stage: string) => /^pr-([1-9][0-9]*)$/.exec(st
  * deliberate opt-in. A stage that differs from `production` or `preview` only by case would get
  * unprotected copies of their resources.
  */
-export const stageRefusal = (stage: string, allowProduction: boolean) => {
+export const stageRefusal = (stage: string, allowProduction: boolean, dev: boolean) => {
+	if (dev && (stage === PRODUCTION_STAGE || stage === PREVIEW_DATA_STAGE)) {
+		return `\`alchemy dev\` never runs on the "${stage}" stage; use your own (the default is dev_<user>).`;
+	}
 	for (const reserved of [PRODUCTION_STAGE, PREVIEW_DATA_STAGE]) {
 		if (stage !== reserved && stage.toLowerCase() === reserved) {
 			return `Stage "${stage}" differs from "${reserved}" only by case; use "${reserved}" or another name.`;

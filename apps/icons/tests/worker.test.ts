@@ -75,6 +75,7 @@ async function startWorker(): Promise<void> {
 async function stopWorker(): Promise<void> {
 	await worker?.close();
 	worker = undefined;
+	delete process.env["ALCHEMY_CLOUDFLARE_VITE_INJECTED"];
 }
 
 describe("built icons Worker", () => {

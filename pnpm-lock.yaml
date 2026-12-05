@@ -164,6 +164,12 @@ settings:
 
 catalogs:
   default:
+    '@alchemy.run/cloudflare':
+      specifier: 2.0.0-beta.88
+      version: 2.0.0-beta.88
+    '@alchemy.run/cloudflare-runtime':
+      specifier: 2.0.0-beta.88
+      version: 2.0.0-beta.88
     '@effect/ai-anthropic':
       specifier: 4.2.0
       version: 4.2.0
@@ -188,6 +194,9 @@ catalogs:
     '@effect/vitest':
       specifier: 4.2.0
       version: 4.2.0
+    alchemy:
+      specifier: 2.0.0-beta.88
+      version: 2.0.0-beta.88
     effect:
       specifier: 4.2.0
       version: 4.2.0
@@ -228,7 +237,7 @@ importers:
         version: 19.3.1(react@19.3.1)
     devDependencies:
       '@alchemy.run/cloudflare-runtime':
-        specifier: 2.0.0-beta.88
+        specifier: 'catalog:'
         version: 2.0.0-beta.88(@distilled.cloud/cloudflare@1.0.0-rc.23(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.0(@node-rs/xxhash@1.7.8)(@opentelemetry/api@1.10.0)))(@types/node@26.6.6)(@typescript/typescript6@6.0.2)(effect@4.2.0)(rolldown@1.2.16)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.0))
       '@babel/core':
         specifier: 8.1.2
@@ -601,10 +610,10 @@ importers:
   infra:
     dependencies:
       '@alchemy.run/cloudflare':
-        specifier: 2.0.0-beta.88
+        specifier: 'catalog:'
         version: 2.0.0-beta.88(@cloudflare/workers-types@5.20261201.1)(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.0(@node-rs/xxhash@1.7.8)(@opentelemetry/api@1.10.0)))(@types/node@26.6.6)(@typescript/typescript6@6.0.2)(alchemy@2.0.0-beta.88(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.0(@node-rs/xxhash@1.7.8)(@opentelemetry/api@1.10.0)))(@types/react@19.3.0)(effect@4.2.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(ws@8.23.1))(effect@4.2.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
       alchemy:
-        specifier: 2.0.0-beta.88
+        specifier: 'catalog:'
         version: 2.0.0-beta.88(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.0(@node-rs/xxhash@1.7.8)(@opentelemetry/api@1.10.0)))(@types/react@19.3.0)(effect@4.2.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(ws@8.23.1)
       effect:
         specifier: 'catalog:'

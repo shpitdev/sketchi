@@ -53,6 +53,7 @@ Keep family tests beside the source in `tests/`: at most `<name>.test.ts`, `<nam
 - For a single workspace check, run `pnpm nx run ops:check-lint`, `pnpm nx run ops:check-format` or `pnpm nx run ops:check-tools`.
 - Declare external fixtures and environment inputs on the target. Do not clear or relocate the shared Nx cache for routine gates.
 - Run `pnpm nx run drawing:corpus-renderer` when its inputs change.
+- `nx build` stops at Vite; Cloudflare first bundles a Worker for upload on deploy. A PR that changes Worker dependencies, entries or Vite config needs the `preview` label and a passing `deploy-preview` before merge.
 - Verify rendering at the product entrypoint. For UI changes use headless `agent-browser` on the PR preview or production; never open a visible browser. See [Worker previews](docs/preview-deploys.md) for routing and rendering proof.
 
 ## Deploy and release triggers

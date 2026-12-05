@@ -17,6 +17,10 @@ catalog:
   "@effect/ai-typesafe": 4.2.0
   "@effect/platform-node": 4.2.0
   "@effect/vitest": 4.2.0
+  # One Alchemy version for the stack (infra) and the standalone Worker build and tests (root).
+  alchemy: 2.0.0-beta.88
+  "@alchemy.run/cloudflare": 2.0.0-beta.88
+  "@alchemy.run/cloudflare-runtime": 2.0.0-beta.88
 
 saveExact: true
 minimumReleaseAge: 1440

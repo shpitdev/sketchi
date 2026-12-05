@@ -10,7 +10,7 @@
 			"cache": true,
 			"inputs": [
 				"default",
-				"{workspaceRoot}/tools/build-config/{client-server-boundary,excalidraw-fonts,workers}.ts"
+				"{workspaceRoot}/tools/build-config/{client-server-boundary,excalidraw-fonts,worker-vite,workers}.ts"
 			],
 			"outputs": [],
 			"options": {
@@ -23,7 +23,7 @@
 			"inputs": [
 				"default",
 				"testEnvironment",
-				"{workspaceRoot}/tools/build-config/{client-server-boundary,excalidraw-fonts,workers}.ts",
+				"{workspaceRoot}/tools/build-config/{client-server-boundary,excalidraw-fonts,worker-vite,workers}.ts",
 				"{workspaceRoot}/.github/{actions,workflows}/**/*",
 				"{workspaceRoot}/{apps,packages,tools}/**/package.json",
 				"{workspaceRoot}/apps/{editor,studio,web}/public/_headers",
