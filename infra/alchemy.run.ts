@@ -36,7 +36,7 @@ export default Alchemy.Stack(
 		const allowProduction = yield* Config.String("SKETCHI_ALLOW_PRODUCTION").pipe(
 			Config.withDefault(""),
 		);
-		const refusal = stageRefusal(stage, allowProduction === "1");
+		const refusal = stageRefusal(stage, allowProduction === "1", dev);
 		if (refusal) return yield* Effect.die(new Error(refusal));
 		// Alchemy silently adopts a same-named D1 database or bucket it can't prove it owns, and
 		// deletes what leaves the stack. Production and the shared preview data refuse any plan that

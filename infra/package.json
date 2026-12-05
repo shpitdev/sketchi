@@ -3,8 +3,8 @@
 	"private": true,
 	"type": "module",
 	"dependencies": {
-		"@alchemy.run/cloudflare": "2.0.0-beta.88",
-		"alchemy": "2.0.0-beta.88",
+		"@alchemy.run/cloudflare": "catalog:",
+		"alchemy": "catalog:",
 		"effect": "catalog:"
 	},
 	"devDependencies": {
