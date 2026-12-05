@@ -4,11 +4,8 @@ import { vi } from "vitest";
 
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { makeIsoDateString, makeStudioRecordId } from "../contracts";
-import {
-	makeStudioObjectStoreLayer,
-	MemoryStudioObjectBucket,
-	type StudioObjectBucketBody,
-} from "../bucket.server";
+import { makeStudioObjectStoreLayer, type StudioObjectBucketBody } from "../bucket.server";
+import { MemoryStudioObjectBucket } from "./memory-bucket";
 import {
 	makeStudioRecordFactoryLayer,
 	StudioProjectsLive,

@@ -25,15 +25,8 @@ import {
 	type IconDrawSuccess,
 } from "@sketchi/icon-draw/http-api";
 import { limitClient } from "@sketchi/community-icons";
-import { Clock, Context, Effect, Layer, Result } from "effect";
-import {
-	HttpEffect,
-	HttpMiddleware,
-	HttpRouter,
-	HttpServer,
-	HttpServerRequest,
-	HttpServerResponse,
-} from "effect/http";
+import { Clock, Effect, Layer, Result } from "effect";
+import { HttpEffect, type HttpServerRequest, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 
 import { studioAi } from "../../server/ai-env.server";
@@ -50,13 +43,9 @@ import {
 } from "../render/browser-renderer.server";
 import { NODE_LOGO_ASSET_PATH, type StudioAssetsBinding } from "../build/icon-catalog.server";
 import { rendererOptions } from "../build/capabilities.server";
-import {
-	codeModeUsageResponseHeaders,
-	type CodeModeUsageContext,
-	StudioCodeModeUsage,
-} from "../build/usage-events.server";
+import { CurrentCodeModeUsage, StudioCodeModeUsage } from "../build/usage-events.server";
 import { StudioBindings, StudioRequestMetadata } from "../../server/context.server";
-import { readJsonBody, type JsonBody } from "../../server/request-body.server";
+import { readJsonBody } from "../../server/request-body.server";
 
 const DEFAULT_JUDGE_MODEL = "gemini-3.8-flash";
 
@@ -369,43 +358,36 @@ export const drawIconFromBody = Effect.fn("playground.icons.draw")(function* (
 	return done({ ok: true, status: "drawn", ...drawn });
 });
 
-class CurrentIconDrawRequest extends Context.Service<
-	CurrentIconDrawRequest,
-	{
-		readonly bounded: JsonBody;
-		readonly startedAt: number;
-		readonly usageContext: CodeModeUsageContext;
-	}
->()("@sketchi/studio/CurrentIconDrawRequest") {}
-
-const drawIconRequest = Effect.fnUntraced(function* () {
-	const { bounded, startedAt, usageContext } = yield* CurrentIconDrawRequest;
+/**
+ * The HTTP draw: reads the body without recording the upload, draws, and records the call as a
+ * usage event. The diagrams API adds the usage ids and `Cache-Control` to the response.
+ */
+const drawIconRequest = Effect.fn("playground.http.drawIcon")(function* (
+	request: HttpServerRequest.HttpServerRequest,
+) {
 	const usage = yield* StudioCodeModeUsage;
+	const current = yield* CurrentCodeModeUsage;
+	const bounded = yield* readJsonBody(request, ICON_DRAW_REQUEST_MAX_BYTES, { recordBody: false });
 	const requestBody = bounded._tag === "Body" ? requestSummary(bounded.body) : {};
 	const respond = (body: IconDrawSuccess | IconDrawFailure, retryAfterSeconds?: number) =>
 		Effect.gen(function* () {
 			const result = body.ok ? Result.succeed(body) : Result.fail(iconDrawHttpFailure(body));
 			const finishedAt = yield* Clock.currentTimeMillis;
 			yield* usage.capture({
-				context: usageContext,
-				durationMs: finishedAt - startedAt,
+				context: current,
+				durationMs: finishedAt - current.startedAt,
 				operation: "drawIcon",
 				requestBody,
 				responseBody: responseSummary(body),
 				statusCode: Result.isFailure(result) ? result.failure.httpStatus : 200,
 				surface: "api",
 			});
-			yield* HttpEffect.appendPreResponseHandler((_request, response) =>
-				Effect.succeed(
-					HttpServerResponse.setHeaders(response, {
-						...codeModeUsageResponseHeaders(usageContext),
-						"Cache-Control": "no-store",
-						...(retryAfterSeconds === undefined
-							? {}
-							: { "Retry-After": String(retryAfterSeconds) }),
-					}),
-				),
-			);
+			if (retryAfterSeconds !== undefined)
+				yield* HttpEffect.appendPreResponseHandler((_request, response) =>
+					Effect.succeed(
+						HttpServerResponse.setHeader(response, "Retry-After", String(retryAfterSeconds)),
+					),
+				);
 			return yield* Effect.fromResult(result);
 		});
 	if (bounded._tag !== "Body") {
@@ -424,45 +406,10 @@ const drawIconRequest = Effect.fnUntraced(function* () {
 	return yield* respond(outcome.body, outcome.retryAfterSeconds);
 });
 
-const IconDrawHandlers = HttpApiBuilder.group(IconDrawHttpApi, "icons", (handlers) =>
-	handlers.handleRaw("draw", drawIconRequest),
+/** The draw endpoint, served by the diagrams API. */
+export const IconDrawLive = HttpApiBuilder.group(IconDrawHttpApi, "icons", (handlers) =>
+	handlers.handleRaw("draw", ({ request }) => drawIconRequest(request)),
 );
-const iconDrawApp = HttpRouter.toWebHandler(
-	HttpApiBuilder.layer(IconDrawHttpApi).pipe(
-		Layer.provide(IconDrawHandlers),
-		Layer.provide(HttpServer.layerServices),
-		// The outer request already owns the span; see `diagramsApp`.
-		Layer.provideMerge(Layer.succeed(HttpMiddleware.TracerDisabledWhen, () => true)),
-	),
-	{ disableLogger: true },
-);
-
-/** Reads the body once at the Studio boundary, sizing the upload without recording it. */
-export const handleDrawIconRequest = Effect.fn("playground.http.drawIcon")(function* (
-	request: Request,
-) {
-	const context = yield* Effect.context<
-		StudioBindings | StudioCodeModeUsage | StudioRequestMetadata
-	>();
-	const usage = Context.get(context, StudioCodeModeUsage);
-	const usageContext = yield* usage.createContext;
-	const startedAt = yield* Clock.currentTimeMillis;
-	const bounded = yield* readJsonBody(
-		HttpServerRequest.fromWeb(request),
-		ICON_DRAW_REQUEST_MAX_BYTES,
-		{ recordBody: false },
-	);
-	return yield* Effect.promise(() =>
-		iconDrawApp.handler(
-			request,
-			Context.add(context, CurrentIconDrawRequest, {
-				bounded,
-				startedAt,
-				usageContext,
-			}),
-		),
-	);
-});
 
 /**
  * What an agent's Code Mode script gets back from `sketchi.drawIcon`: the recipe, the judge's

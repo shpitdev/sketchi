@@ -1,8 +1,4 @@
 declare module "cloudflare:workers" {
-	export const env: import("./server/studio-env.server").StudioEnv;
-
-	export function waitUntil(promise: Promise<unknown>): void;
-
 	/** The Durable Object storage calls Studio's objects make. */
 	export interface DurableObjectStorage {
 		get<T>(key: string): Promise<T | undefined>;

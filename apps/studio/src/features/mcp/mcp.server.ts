@@ -17,7 +17,7 @@ import { HttpMiddleware, HttpRouter, HttpServer, HttpServerRequest } from "effec
 import type { StudioEnv } from "../../server/studio-env.server";
 import { StudioBindings, StudioRequestMetadata } from "../../server/context.server";
 import { correlationIdHeader } from "../../server/correlation.server";
-import { StudioBuildHostLive, StudioBuildRequestLive } from "../build/capabilities.server";
+import { StudioBuildRequestLive } from "../build/capabilities.server";
 import { StudioCodeModeUsageLive } from "../build/usage-events.server";
 import { SKETCHI_CODE_MODE_VERSION, formatCodeModeDocs } from "./mcp-docs.server";
 import { CodeModeSandboxLive } from "./sandbox.server";
@@ -71,9 +71,7 @@ function makeStudioMcpHandler(origin: string | null, env: StudioEnv): McpWebHand
 		registrations: StudioMcpRegistrations,
 	}).pipe(
 		Layer.provide(HttpServer.layerServices),
-		Layer.provideMerge(
-			Layer.mergeAll(StudioBuildHostLive, StudioCodeModeUsageLive, CodeModeSandboxLive),
-		),
+		Layer.provideMerge(Layer.merge(StudioCodeModeUsageLive, CodeModeSandboxLive)),
 		Layer.provideMerge(makeWorkersTelemetryLayer({ resource: { serviceName: "sketchi-studio" } })),
 		Layer.provideMerge(Layer.succeed(HttpMiddleware.TracerDisabledWhen, () => true)),
 		Layer.provideMerge(Layer.succeed(Scheduler.Scheduler, new Scheduler.MixedScheduler("sync"))),

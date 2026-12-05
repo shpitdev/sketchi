@@ -41,9 +41,8 @@ project persistence.
 ## Playground artifact retention
 
 Anonymous Playground handoff URLs use the same artifact store as Code Mode.
-Deployed Workers write artifacts to the configured `SKETCHI_ARTIFACTS` object
-bucket. Local development falls back to process memory, so local artifact URLs
-survive page reloads but not dev-server restarts.
+The Worker writes artifacts to its `SKETCHI_ARTIFACTS` object bucket, which every
+stage binds, local development included.
 
 Review routes live at `/artifacts/:artifactId`; the product canvas entry lives
 at `/artifacts/:artifactId/edit`. The standalone `apps/editor` workspace
@@ -69,8 +68,7 @@ the `studio/` prefix in the same `SKETCHI_ARTIFACTS` object bucket that stores
 generated artifact payloads. Project lists are derived by listing the owner's
 membership prefix instead of rewriting one shared index object, so concurrent
 saves for the same owner cannot drop each other from the list. The records point
-at the durable artifact id rather than copying scene data. Local development
-falls back to process memory when the Worker binding is not available.
+at the durable artifact id rather than copying scene data.
 
 The persistence model supports authenticated owners, but the deployed resolver
 currently issues anonymous session-cookie owners until a real product auth
