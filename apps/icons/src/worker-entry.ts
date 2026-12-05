@@ -22,6 +22,7 @@ export default {
 			String.startsWith("/api/icons/")(path) ||
 			path === "/api/community" ||
 			String.startsWith("/api/community/")(path) ||
+			String.startsWith("/api/packs/")(path) ||
 			path === "/api/openapi.json"
 			? api.fetch(request, env, execution)
 			: handler.fetch(request);

@@ -11,11 +11,7 @@ import { Context, Effect, Exit, Layer, Predicate, Scheduler, Scope } from "effec
 import { SecureRandom } from "effect/crypto";
 import { McpProtocol, McpSchema, McpServer } from "effect/ai";
 import { HttpMiddleware, HttpRouter, HttpServer, HttpServerRequest } from "effect/http";
-import {
-	createIconSourceLoader,
-	type IconAssetsBinding,
-	IconSource,
-} from "../catalog/catalog.server";
+import { type IconAssetsBinding, IconSource } from "../catalog/catalog.server";
 import { corsPreflight, withCors } from "../../shared/cors";
 import { IconToolkit, IconToolHandlers } from "./toolkit.server";
 
@@ -94,7 +90,7 @@ function makeIconMcpHandler(request: Request, env: IconsMcpEnv): McpWebHandler {
 				request,
 				Context.make(IconSource, {
 					origin: new URL(request.url).origin,
-					sourceLoader: createIconSourceLoader(env.ASSETS),
+					assets: env.ASSETS,
 				}).pipe(
 					Context.add(IconMcpExport, {
 						pipeline: replay ? undefined : env.TELEMETRY_SPANS,

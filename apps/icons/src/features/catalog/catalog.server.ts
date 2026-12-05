@@ -4,27 +4,8 @@ import { getIconBySlug, getIconSourcePath, iconManifest } from "@sketchi/icon-ca
 import { Array, Context, Effect, Schema, String } from "effect";
 import type { IconDetail, IconSearchResult } from "@sketchi/icon-catalog/http-api";
 
-export type IconSourceLoader = (request: Request, icon: SketchiIcon) => Promise<string>;
-
 export interface IconAssetsBinding {
 	fetch(input: Request | URL | string, init?: RequestInit): Promise<Response>;
-}
-
-export function createIconSourceLoader(assets: IconAssetsBinding): IconSourceLoader {
-	// @effect-diagnostics-next-line asyncFunction:off -- Cloudflare ASSETS and the retained MCP transport require this cancellable Promise loader.
-	return async (request, icon) => {
-		const sourcePath = getIconSourcePath(icon.slug);
-		if (!sourcePath) {
-			throw new Error(`Source path not found for ${icon.slug}.`);
-		}
-		const response = await assets.fetch(new URL(sourcePath, request.url), {
-			signal: request.signal,
-		});
-		if (!response.ok) {
-			throw new Error(`Icon source returned HTTP ${response.status}.`);
-		}
-		return response.text();
-	};
 }
 
 const DEFAULT_LIMIT = 50;
@@ -34,7 +15,7 @@ export class IconSource extends Context.Service<
 	IconSource,
 	{
 		readonly origin: string;
-		readonly sourceLoader: IconSourceLoader;
+		readonly assets: IconAssetsBinding;
 	}
 >()("sketchi/icons/Source") {}
 export class IconSourceError extends Schema.TaggedError<
@@ -98,16 +79,28 @@ export function searchIconResults(input: {
 }
 
 export const getIconDetail = Effect.fn("Icons.detail")(function* (slug: string) {
-	const { origin, sourceLoader } = yield* IconSource;
+	const { origin, assets } = yield* IconSource;
 	const icon = getIconBySlug(slug);
 	if (!icon) return undefined;
+	const sourceFailure = (cause: unknown) =>
+		new IconSourceError({
+			cause,
+			message: cause instanceof Error ? cause.message : "Icon source failed.",
+		});
+	const sourcePath = getIconSourcePath(icon.slug);
+	if (!sourcePath)
+		return yield* Effect.fail(sourceFailure(new Error(`Source path not found for ${icon.slug}.`)));
+	// One signal owns the request and the body read, so interruption cancels both.
 	const svg = yield* Effect.tryPromise({
-		try: (signal) => sourceLoader(new Request(origin, { signal }), icon),
-		catch: (cause) =>
-			new IconSourceError({
-				cause,
-				message: cause instanceof Error ? cause.message : "Icon source failed.",
-			}),
+		try: (signal) =>
+			assets
+				.fetch(new URL(sourcePath, origin), { signal })
+				.then((response) =>
+					response.ok
+						? response.text()
+						: Promise.reject(new Error(`Icon source returned HTTP ${response.status}.`)),
+				),
+		catch: sourceFailure,
 	});
 	return {
 		...iconSearchResult(icon, origin),

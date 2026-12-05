@@ -11,13 +11,13 @@ afterEach(async () => {
 	for (const cleanup of cleanups.splice(0)) await cleanup();
 });
 
-it("exports only safe request headers while retaining request correlation", async () => {
+it("exports only safe request headers, even in a failed response's error, while retaining request correlation", async () => {
 	const runtime = makeIconsHttpHandler();
 	const rows: unknown[] = [];
 	const pending: Promise<unknown>[] = [];
 	try {
 		const response = await runtime.fetch(
-			new Request("https://headers.example/api/icons?q=k8s", {
+			new Request("https://headers.example/api/icons/kubernetes", {
 				headers: {
 					"cf-connecting-ip": "192.0.2.41",
 					"cf-connecting-ipv6": "2001:db8::41",
@@ -38,7 +38,7 @@ it("exports only safe request headers while retaining request correlation", asyn
 				},
 			}),
 			{
-				ASSETS: { fetch: async () => new Response("unused") },
+				ASSETS: { fetch: async () => new Response("", { status: 503 }) },
 				TELEMETRY_SPANS: {
 					send: async (batch) => {
 						rows.push(...batch);
@@ -52,7 +52,7 @@ it("exports only safe request headers while retaining request correlation", asyn
 			},
 		);
 		await Promise.all(pending);
-		expect(response.status).toBe(200);
+		expect(response.status).toBe(500);
 		expect(rows).toEqual(
 			expect.arrayContaining([
 				expect.objectContaining({
@@ -60,6 +60,7 @@ it("exports only safe request headers while retaining request correlation", asyn
 					kind: "server",
 					trace_id: "0123456789abcdef0123456789abcdef",
 					parent_span_id: "0123456789abcdef",
+					outcome: "failure",
 				}),
 			]),
 		);

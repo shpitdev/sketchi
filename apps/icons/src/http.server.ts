@@ -14,41 +14,22 @@ import {
 	type TelemetryPipeline,
 	type TelemetrySpanSink,
 } from "@sketchi/observability";
-import {
-	Array,
-	Clock,
-	Context,
-	Effect,
-	Exit,
-	Layer,
-	Option,
-	Record,
-	Scheduler,
-	Scope,
-	String,
-} from "effect";
+import { Array, Context, Effect, Exit, Layer, Scheduler, Scope, String } from "effect";
 import { SecureRandom } from "effect/crypto";
-import {
-	Headers,
-	HttpMiddleware,
-	HttpRouter,
-	HttpServer,
-	HttpServerRequest,
-	HttpServerError,
-	HttpServerResponse,
-	HttpTraceContext,
-} from "effect/http";
+import { Headers, HttpMiddleware, HttpRouter, HttpServer, HttpServerResponse } from "effect/http";
 import { HttpApi, HttpApiBuilder, OpenApi } from "effect/http-api";
 
-import {
-	createIconSourceLoader,
-	type IconAssetsBinding,
-	IconSource,
-} from "./features/catalog/catalog.server";
+import { type IconAssetsBinding, IconSource } from "./features/catalog/catalog.server";
 import { IconCatalogHttpHandlers } from "./features/catalog/http.server";
+import { PackPublicationApi } from "./features/packs/publication-api";
+import {
+	type ExcalidrawPublishEnv,
+	PackPublicationHttpHandlers,
+	PublicationRequest,
+} from "./features/packs/publication.server";
 import { ICONS_CORS_HEADERS } from "./shared/cors";
 
-export interface IconsHttpEnv extends CommunityEnv {
+export interface IconsHttpEnv extends CommunityEnv, ExcalidrawPublishEnv {
 	readonly ASSETS: IconAssetsBinding;
 	readonly TELEMETRY_SPANS?: TelemetryPipeline;
 }
@@ -59,14 +40,13 @@ class IconsHttpRequest extends Context.Service<
 		readonly requestId: string;
 		readonly runId: string;
 		readonly rayId?: string;
-		readonly method: string;
-		readonly url: string;
-		readonly headers: Readonly<Record<string, string>>;
+		/** Pack publishing is same-origin; every other Icons API is public. */
+		readonly crossOrigin: boolean;
 	}
 >()("sketchi/IconsHttpRequest") {}
 
 // Capture protocol/correlation metadata, never client addresses or arbitrary forwarded headers.
-const telemetryRequestHeaders = [
+const telemetryRequestHeaders: readonly string[] = [
 	"accept",
 	"accept-encoding",
 	"accept-language",
@@ -79,6 +59,8 @@ const telemetryRequestHeaders = [
 	"tracestate",
 	"x-sketchi-client",
 ];
+// A 5xx span exports its request, headers included; redact every header outside the list.
+const unlistedHeader = new RegExp(`^(?!(?:${Array.join(telemetryRequestHeaders, "|")})$)`, "u");
 
 const responsePolicy = HttpRouter.middleware(
 	(effect) =>
@@ -87,7 +69,7 @@ const responsePolicy = HttpRouter.middleware(
 			const response = yield* effect;
 			return response.pipe(
 				HttpServerResponse.setHeaders({
-					...(response.status === 500 ? {} : ICONS_CORS_HEADERS),
+					...(response.status === 500 || !request.crossOrigin ? {} : ICONS_CORS_HEADERS),
 					"x-sketchi-run-id": request.runId,
 					"x-sketchi-request-id": request.requestId,
 				}),
@@ -102,9 +84,10 @@ const preflight = HttpServerResponse.empty({ status: 204, headers: ICONS_CORS_HE
 
 /** Pure module-time composition. Bindings and the export target arrive on each request. */
 export function makeIconsHttpHandler(options: { readonly sink?: TelemetrySpanSink } = {}) {
-	const routes = Layer.merge(
+	const routes = Layer.mergeAll(
 		HttpApiBuilder.layer(CommunityHttpApi).pipe(Layer.provide(CommunityHttpHandlers)),
 		HttpApiBuilder.layer(IconCatalogHttpApi).pipe(Layer.provide(IconCatalogHttpHandlers)),
+		HttpApiBuilder.layer(PackPublicationApi).pipe(Layer.provide(PackPublicationHttpHandlers)),
 	);
 	const app = Layer.mergeAll(
 		routes,
@@ -120,9 +103,16 @@ export function makeIconsHttpHandler(options: { readonly sink?: TelemetrySpanSin
 		HttpRouter.add("OPTIONS", "/api/community/:slug", Effect.succeed(preflight)),
 	).pipe(
 		Layer.provide(HttpServer.layerServices),
-		// icons.http owns the complete request/export lifetime; an automatic outer span
-		// would belong to no request and not be stored.
-		Layer.provideMerge(Layer.succeed(HttpMiddleware.TracerDisabledWhen, () => true)),
+		Layer.provideMerge(
+			Layer.mergeAll(
+				Layer.succeed(HttpMiddleware.SpanNameGenerator, () => "icons.http"),
+				Layer.succeed(
+					HttpMiddleware.TracerHeaderFilter,
+					(name, phase) => phase === "request" && Array.contains(telemetryRequestHeaders, name),
+				),
+				Layer.succeed(Headers.CurrentRedactedNames, [unlistedHeader]),
+			),
+		),
 		Layer.provideMerge(
 			makeWorkersTelemetryLayer({ resource: { serviceName: "sketchi-icons" }, ...options }),
 		),
@@ -130,53 +120,26 @@ export function makeIconsHttpHandler(options: { readonly sink?: TelemetrySpanSin
 	);
 	const runtime = HttpRouter.toWebHandler(app, {
 		disableLogger: true,
+		// Runs inside the server span upstream names icons.http, which roots the request's export.
 		middleware: (effect) =>
 			Effect.gen(function* () {
 				const request = yield* IconsHttpRequest;
-				const incoming = yield* HttpServerRequest.HttpServerRequest;
+				yield* Effect.annotateCurrentSpan({
+					"sketchi.request_id": request.requestId,
+					"sketchi.run_id": request.runId,
+					...(request.rayId ? { "cf.ray_id": request.rayId } : {}),
+				});
 				return yield* effect.pipe(
 					Effect.tap((response) =>
-						Effect.gen(function* () {
-							yield* Effect.annotateCurrentSpan({
-								"http.response.status_code": response.status,
-								"http.response.headers": response.headers,
-								...(response.body._tag === "Uint8Array"
-									? { [SpanContent.httpResponseBody]: new TextDecoder().decode(response.body.body) }
-									: {}),
-							});
-							if (response.status >= 500 && response.status < 600) {
-								const span = yield* Effect.currentSpan.pipe(Effect.orDie);
-								const now = yield* Clock.currentTimeNanos;
-								// Match HTTP server outcome classification without failing the sent response.
-								// The error is exported too: reuse the safe headers and omit peer addresses.
-								span.end(
-									now,
-									Exit.fail(
-										new HttpServerError.HttpServerError({
-											reason: new HttpServerError.ResponseError({
-												request: incoming.modify({
-													headers: Headers.fromInput(request.headers),
-													remoteAddress: Option.none(),
-													peerAddress: Option.none(),
-												}),
-												response,
-											}),
-										}),
-									),
-								);
-							}
+						Effect.annotateCurrentSpan({
+							// A plain copy: the request-header allowlist would redact Headers on export.
+							"http.response.headers": { ...response.headers },
+							...(response.body._tag === "Uint8Array"
+								? { [SpanContent.httpResponseBody]: new TextDecoder().decode(response.body.body) }
+								: {}),
 						}),
 					),
 					withTelemetryExport(request.target),
-					Effect.withSpan("icons.http", {
-						kind: "server",
-						parent: Option.getOrUndefined(HttpTraceContext.fromHeaders(incoming.headers)),
-						attributes: {
-							"http.request.method": request.method,
-							"url.full": request.url,
-							"http.request.headers": request.headers,
-						},
-					}),
 					(program) =>
 						withTelemetryCorrelation(program, {
 							requestId: request.requestId,
@@ -197,23 +160,19 @@ export function makeIconsHttpHandler(options: { readonly sink?: TelemetrySpanSin
 			const requestId = `req_${String.replaceAll("-", "")(SecureRandom.uuidV4Unsafe())}`;
 			const runId = `run_${String.replaceAll("-", "")(SecureRandom.uuidV4Unsafe())}`;
 			const rayId = request.headers.get("cf-ray");
+			const url = new URL(request.url);
+			const origin = url.origin;
 			const response = runtime.handler(
 				request,
-				Context.make(CommunityHttpRequest, { env, origin: new URL(request.url).origin }).pipe(
-					Context.add(IconSource, {
-						origin: new URL(request.url).origin,
-						sourceLoader: createIconSourceLoader(env.ASSETS),
-					}),
+				Context.make(CommunityHttpRequest, { env, origin }).pipe(
+					Context.add(PublicationRequest, { env, origin }),
+					Context.add(IconSource, { origin, assets: env.ASSETS }),
 					Context.add(IconsHttpRequest, {
 						target: { pipeline: env.TELEMETRY_SPANS, scope },
 						requestId,
 						runId,
 						...(rayId ? { rayId } : {}),
-						method: request.method,
-						url: request.url,
-						headers: Record.fromEntries(
-							Array.filter([...request.headers], ([key]) => telemetryRequestHeaders.includes(key)),
-						),
+						crossOrigin: !String.startsWith("/api/packs/")(url.pathname),
 					}),
 				),
 			);
