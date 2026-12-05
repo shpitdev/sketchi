@@ -26,7 +26,13 @@ import {
 } from "@sketchi/icon-draw/http-api";
 import { limitClient } from "@sketchi/community-icons";
 import { Clock, Context, Effect, Layer, Result } from "effect";
-import { HttpEffect, HttpRouter, HttpServer, HttpServerResponse } from "effect/http";
+import {
+	HttpEffect,
+	HttpMiddleware,
+	HttpRouter,
+	HttpServer,
+	HttpServerResponse,
+} from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 
 import { aiEnvironment } from "../../server/ai-env.server";
@@ -430,6 +436,8 @@ const iconDrawApp = HttpRouter.toWebHandler(
 	HttpApiBuilder.layer(IconDrawHttpApi).pipe(
 		Layer.provide(IconDrawHandlers),
 		Layer.provide(HttpServer.layerServices),
+		// The outer request already owns the span; see `diagramsApp`.
+		Layer.provideMerge(Layer.succeed(HttpMiddleware.TracerDisabledWhen, () => true)),
 	),
 	{ disableLogger: true },
 );

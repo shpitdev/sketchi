@@ -340,8 +340,20 @@ class RequestSpans {
 						spans: spans.length,
 					}),
 				);
+			// A span whose rows cannot be built is logged and skipped; the others are still sent.
+			const rows = spans.flatMap((span) => {
+				try {
+					return spanRows(span);
+				} catch (error) {
+					console.error("Span rows could not be built", {
+						error: toJsonValue(error),
+						name: span.name,
+					});
+					return [];
+				}
+			});
 			return Effect.forEach(
-				rowBatches(spans.flatMap((span) => spanRows(span))),
+				rowBatches(rows),
 				(batch) => Effect.promise(() => pipeline.send(batch)).pipe(Effect.catchCause(failed)),
 				{ concurrency: "unbounded", discard: true },
 			).pipe(Effect.catchCause(failed));
@@ -419,10 +431,12 @@ class ExportingSpan extends Tracer.NativeSpan {
 		super(options);
 		this.#exporter = exporter;
 		this.#startSeq = exporter.nextSeq();
+		// A remote parent (an MCP `_meta.traceparent`) keeps the request's span only as a link.
 		const parent = Option.getOrUndefined(options.parent);
-		if (parent instanceof ExportingSpan && parent.#exporter === exporter) {
-			this.#request = parent.#request;
-		}
+		const local = [parent, ...options.links.map((link) => link.span)].find(
+			(span): span is ExportingSpan => span instanceof ExportingSpan && span.#exporter === exporter,
+		);
+		if (local) this.#request = local.#request;
 	}
 
 	get request(): RequestSpans | undefined {

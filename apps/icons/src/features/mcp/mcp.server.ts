@@ -71,11 +71,16 @@ function makeIconMcpHandler(request: Request, env: IconsMcpEnv): McpWebHandler {
 			Effect.gen(function* () {
 				const target = yield* IconMcpExport;
 				const request = yield* HttpServerRequest.HttpServerRequest;
+				const rayId = request.headers["cf-ray"];
 				return yield* effect.pipe(
 					withTelemetryExport(target),
 					Effect.withSpan("icons.mcp", { attributes: { "http.request.method": request.method } }),
 					(program) =>
-						withTelemetryCorrelation(program, { requestId: SecureRandom.uuidV4Unsafe() }),
+						withTelemetryCorrelation(program, {
+							...(rayId ? { rayId } : {}),
+							requestId: SecureRandom.uuidV4Unsafe(),
+							runId: SecureRandom.uuidV4Unsafe(),
+						}),
 				);
 			}),
 	});

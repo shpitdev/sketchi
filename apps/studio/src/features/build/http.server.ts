@@ -1,7 +1,13 @@
 import "@tanstack/react-start/server-only";
 
 import { Array as Arr, Context, Effect, Layer, Predicate, Record as Rec } from "effect";
-import { HttpRouter, HttpServer, type HttpServerRequest, HttpServerResponse } from "effect/http";
+import {
+	HttpMiddleware,
+	HttpRouter,
+	HttpServer,
+	type HttpServerRequest,
+	HttpServerResponse,
+} from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 
 import {
@@ -360,6 +366,9 @@ const diagramsApp = HttpRouter.toWebHandler(
 			Layer.mergeAll(EditLive, CanvasLive, GenerateLive, ...Arr.map(families, familyGroup)),
 		),
 		Layer.provide(HttpServer.layerServices),
+		// The outer request already owns the span; a nested server span would parent itself on
+		// the caller's traceparent and leave the request's telemetry.
+		Layer.provideMerge(Layer.succeed(HttpMiddleware.TracerDisabledWhen, () => true)),
 	),
 	{ disableLogger: true, routerConfig: { maxParamLength: 2048 } },
 );

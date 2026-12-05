@@ -505,7 +505,9 @@ function withModelDelivery(request: unknown): unknown {
 	};
 }
 type BuildServices = ArtifactStorage | BuildRuntimeEnvironment;
-const makeSketchiFunctions = Effect.fn("studio.mcp.functions")(function* (
+// Untraced: `runtimePromise` captures the current span, and the sandbox's builds belong under
+// `studio.mcp.execute`, not under a span that ends before they start.
+const makeSketchiFunctions = Effect.fnUntraced(function* (
 	receipts: Ref.Ref<readonly ExecuteBuild[]>,
 	fibers: FiberSet.FiberSet<unknown, unknown>,
 	deadline: number,
