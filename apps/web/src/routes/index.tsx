@@ -7,7 +7,7 @@ import { getWebSurfaceUrls } from "../lib/surface-urls-rpc";
 export const Route = createFileRoute("/")({
 	head: () =>
 		pageMeta({
-			title: "Sketchi: Excalidraw diagrams from a description (throwaway 1)",
+			title: "Sketchi: Excalidraw diagrams from a description (throwaway 2)",
 			description: SITE_DESCRIPTION,
 			path: "/",
 		}),
