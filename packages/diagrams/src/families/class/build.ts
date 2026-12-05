@@ -1,4 +1,4 @@
-import { Array, Result } from "effect";
+import { Array } from "effect";
 import { defineBuild } from "../../build/operation";
 import { PublishedBuildIssue } from "../../build/result";
 import {
@@ -23,12 +23,7 @@ export const classBuild = defineBuild({
 	issueCodes: ClassValidationIssueCodeSchema,
 	publishedIssues: PublishedBuildIssue,
 	invalidStatus: "invalid_class_diagram",
-	prepare: (input: unknown) =>
-		Result.succeed(
-			typeof input === "object" && input !== null && "spec" in input
-				? { ...input, spec: resolveClassShorthand(input.spec) }
-				: input,
-		),
+	shorthand: resolveClassShorthand,
 	normalize: normalizeClass,
 	check: validateClassDiagram,
 	counts,

@@ -7,6 +7,7 @@ import {
 	Array as Arr,
 	Option,
 	Result,
+	Predicate,
 } from "effect";
 import { cleanToolString, slug } from "../../clean-text";
 import { DiagramStyle, SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
@@ -312,8 +313,6 @@ export function parseVennDiagram(
 		validateVennDiagram,
 	);
 }
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-	typeof value === "object" && value !== null && !Arr.isArray(value);
 /**
  * Read the ways people write a Venn diagram into the canonical shape: a set
  * without an id takes its label, regions may name sets by label, a lone set
@@ -322,7 +321,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
  * region of exactly the sets that list it.
  */
 export function resolveVennShorthand(input: unknown): unknown {
-	if (!isRecord(input) || !Arr.isArray(input["sets"])) return input;
+	if (!Predicate.isObject(input) || !Arr.isArray(input["sets"])) return input;
 	const memberships = new Map<
 		string,
 		{
@@ -332,7 +331,7 @@ export function resolveVennShorthand(input: unknown): unknown {
 	>();
 	const sets = Arr.map(input["sets"], (set) => {
 		if (typeof set === "string") return { id: set, label: set };
-		if (!isRecord(set)) return set;
+		if (!Predicate.isObject(set)) return set;
 		const { items, members, name, ...rest } = set;
 		const label = rest["label"] ?? name;
 		const id = rest["id"] ?? label;
@@ -353,20 +352,21 @@ export function resolveVennShorthand(input: unknown): unknown {
 	});
 	const byLabel = new Map(
 		Arr.flatMap(sets, (set) =>
-			isRecord(set) && typeof set["label"] === "string"
+			Predicate.isObject(set) && typeof set["label"] === "string"
 				? [[sameText(set["label"]), set["id"]]]
 				: [],
 		),
 	);
-	const byId = new Set(Arr.flatMap(sets, (set) => (isRecord(set) ? [set["id"]] : [])));
+	const byId = new Set(Arr.flatMap(sets, (set) => (Predicate.isObject(set) ? [set["id"]] : [])));
 	const setRef = (ref: unknown) =>
 		typeof ref === "string" && !byId.has(ref) ? (byLabel.get(sameText(ref)) ?? ref) : ref;
 	const stated = input["regions"];
 	// A lone region object reads as a list of one; any other non-list is left for the schema to reject.
-	if (stated !== undefined && !Arr.isArray(stated) && !isRecord(stated)) return { ...input, sets };
-	const listed = Arr.isArray(stated) ? stated : isRecord(stated) ? [stated] : [];
+	if (stated !== undefined && !Arr.isArray(stated) && !Predicate.isObject(stated))
+		return { ...input, sets };
+	const listed = Arr.isArray(stated) ? stated : Predicate.isObject(stated) ? [stated] : [];
 	const regions: unknown[] = Arr.map(listed, (region) => {
-		if (!isRecord(region)) return region;
+		if (!Predicate.isObject(region)) return region;
 		const { members, in: within, ...rest } = region;
 		const raw = rest["sets"] ?? within;
 		const refs = typeof raw === "string" ? [raw] : raw;
@@ -395,13 +395,13 @@ export function resolveVennShorthand(input: unknown): unknown {
 			Arr.findFirst(
 				regions,
 				(region) =>
-					isRecord(region) &&
+					Predicate.isObject(region) &&
 					Arr.isArray(region["sets"]) &&
 					region["sets"].length === within.length &&
 					Arr.every(within, (id) => (region["sets"] as unknown[]).includes(id)),
 			),
 		);
-		if (isRecord(same) && same["count"] === undefined) {
+		if (Predicate.isObject(same) && same["count"] === undefined) {
 			const existing = Arr.isArray(same["items"]) ? same["items"] : [];
 			const known = new Set(
 				Arr.map(existing, (item) => (typeof item === "string" ? sameText(item) : item)),

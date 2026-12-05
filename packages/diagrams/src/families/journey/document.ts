@@ -7,6 +7,7 @@ import {
 	Result,
 	String as Str,
 	MutableHashSet as Set,
+	Predicate,
 } from "effect";
 
 import { cleanToolString, slug } from "../../clean-text";
@@ -398,9 +399,6 @@ export function parseJourneyDiagram(
 	);
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-	typeof value === "object" && value !== null && !Arr.isArray(value);
-
 /** The first of `keys` a record sets, removed from `rest`. */
 function take(rest: Record<string, unknown>, keys: readonly string[]): unknown {
 	let found: unknown;
@@ -423,7 +421,7 @@ const NOTE_TEXT_KEYS = ["text", "label", "name", "title", "description"];
 
 /** A name written as text or as `{ name }`. */
 function nameOf(value: unknown): unknown {
-	if (!isRecord(value)) return value;
+	if (!Predicate.isObject(value)) return value;
 	return value["name"] ?? value["label"] ?? value["title"] ?? value;
 }
 
@@ -439,7 +437,7 @@ function notesOf(value: unknown): unknown {
 	const list = typeof value === "string" ? [value] : value;
 	if (!Arr.isArray(list)) return list;
 	return Arr.map(list, (note) => {
-		if (!isRecord(note)) return note;
+		if (!Predicate.isObject(note)) return note;
 		for (const key of NOTE_TEXT_KEYS) if (typeof note[key] === "string") return note[key];
 		return note;
 	});
@@ -464,7 +462,7 @@ function stepFromText(text: string): unknown {
 
 function resolveStep(step: unknown): unknown {
 	if (typeof step === "string") return stepFromText(step);
-	if (!isRecord(step)) return step;
+	if (!Predicate.isObject(step)) return step;
 	const rest: Record<string, unknown> = { ...step };
 	delete rest["stage"];
 	const label = take(rest, STEP_LABEL_KEYS);
@@ -483,7 +481,7 @@ function resolveStep(step: unknown): unknown {
 		rest["actor"] = listed;
 		delete rest["actors"];
 	}
-	if (isRecord(rest["actor"])) rest["actor"] = nameOf(rest["actor"]);
+	if (Predicate.isObject(rest["actor"])) rest["actor"] = nameOf(rest["actor"]);
 	return {
 		...rest,
 		...(label === undefined ? {} : { label }),
@@ -493,7 +491,7 @@ function resolveStep(step: unknown): unknown {
 }
 
 function resolveStage(stage: unknown): unknown {
-	if (!isRecord(stage)) return stage;
+	if (!Predicate.isObject(stage)) return stage;
 	const rest: Record<string, unknown> = { ...stage };
 	const name = take(rest, STAGE_NAME_KEYS);
 	const steps = take(rest, STEP_LIST_KEYS);
@@ -520,7 +518,7 @@ function resolveStage(stage: unknown): unknown {
  * that each name their `stage`, grouped in first-use order.
  */
 export function resolveJourneyShorthand(input: unknown): unknown {
-	if (!isRecord(input)) return input;
+	if (!Predicate.isObject(input)) return input;
 	const rest: Record<string, unknown> = { ...input };
 	const listed = take(rest, STAGE_LIST_KEYS);
 	const flatSteps = take(rest, STEP_LIST_KEYS);
@@ -536,13 +534,16 @@ export function resolveJourneyShorthand(input: unknown): unknown {
 		const groups: unknown[] =
 			stages === undefined
 				? []
-				: Arr.map(stages, (stage) => (isRecord(stage) ? { ...stage } : stage));
+				: Arr.map(stages, (stage) => (Predicate.isObject(stage) ? { ...stage } : stage));
 		for (const step of flat) {
-			const named = isRecord(step) ? nameOf(step["stage"]) : undefined;
+			const named = Predicate.isObject(step) ? nameOf(step["stage"]) : undefined;
 			const stageName =
 				typeof named === "string" && Str.trim(named).length > 0 ? named : JOURNEY_UNPLACED_STAGE;
 			let group = Option.getOrUndefined(
-				Arr.findFirst(Arr.filter(groups, isRecord), (entry) => entry["name"] === stageName),
+				Arr.findFirst(
+					Arr.filter(groups, Predicate.isObject),
+					(entry) => entry["name"] === stageName,
+				),
 			);
 			if (!group) {
 				group = { name: stageName, steps: [] };
@@ -563,24 +564,27 @@ export function resolveJourneyShorthand(input: unknown): unknown {
 	] as const) {
 		if (entries === undefined || !Arr.isArray(stages)) continue;
 		for (const note of Arr.isArray(entries) ? entries : [entries]) {
-			const named = isRecord(note) ? nameOf(note["stage"]) : undefined;
+			const named = Predicate.isObject(note) ? nameOf(note["stage"]) : undefined;
 			const stageName =
 				typeof named === "string" && Str.trim(named).length > 0 ? named : JOURNEY_UNPLACED_STAGE;
 			let stage = Option.getOrUndefined(
-				Arr.findFirst(Arr.filter(stages, isRecord), (entry) => entry["name"] === stageName),
+				Arr.findFirst(
+					Arr.filter(stages, Predicate.isObject),
+					(entry) => entry["name"] === stageName,
+				),
 			);
 			if (!stage) {
 				stage = { name: stageName, steps: [] };
 				stages.push(stage);
 			}
-			const text = isRecord(note) ? notesOf([note]) : [note];
+			const text = Predicate.isObject(note) ? notesOf([note]) : [note];
 			const current = stage[kind];
 			if (current !== undefined && !Arr.isArray(current)) continue;
 			stage[kind] = [...(current ?? []), ...(Arr.isArray(text) ? text : [text])];
 		}
 	}
 	const persona = rest["persona"];
-	if (isRecord(persona)) {
+	if (Predicate.isObject(persona)) {
 		const name = persona["name"];
 		const about = persona["description"] ?? persona["role"] ?? persona["summary"];
 		rest["persona"] =

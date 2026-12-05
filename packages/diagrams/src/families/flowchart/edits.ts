@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Schema, Predicate } from "effect";
 
 import {
 	FLOWCHART_NODE_SHAPES,
@@ -370,11 +370,7 @@ function toDocument(state: Mutable): FlowchartDocument {
 function mergeChanges(left: unknown, right: unknown): unknown {
 	if (left === null || right === null) return left === right ? null : undefined;
 	const fields = (value: unknown): Record<string, unknown> | undefined =>
-		typeof value === "string"
-			? { label: value }
-			: typeof value === "object" && !Array.isArray(value)
-				? (value as Record<string, unknown>)
-				: undefined;
+		typeof value === "string" ? { label: value } : Predicate.isObject(value) ? value : undefined;
 	const a = fields(left);
 	const b = fields(right);
 	if (a === undefined || b === undefined) return left === right ? left : undefined;

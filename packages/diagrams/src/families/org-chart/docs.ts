@@ -10,6 +10,11 @@ export const docs = {
 	catalogOrder: 12,
 	fastPathOrder: 8,
 	studioOrder: 8,
+	/** The names a Studio chat user calls this family by, and when the chat agent uses its tool. */
+	chatNames: ["org chart", "organization chart", "team structure"],
+	chatUse: `with { spec: OrgChartSpec } for org charts and team structures: who reports to whom. Give each person an id, name, title and department as stated. ${[ORG_CHART_RULES.manager("the user"), ORG_CHART_RULES.noCycles, ORG_CHART_RULES.assistant, ORG_CHART_RULES.avatar, ORG_CHART_RULES.dottedLines("the user"), ORG_CHART_RULES.groupOnlyWhenAsked("the user"), ORG_CHART_RULES.copy("the user")].join(" ")} The host lays out the tree, stacking long lists of reports.`,
+	/** How Studio chat names one in prose: "Drawing your …". */
+	noun: "org chart",
 	toolName: "build_org_chart" as const,
 	toolDescription:
 		"Build and persist a native org chart: one card per person with their name, title and department, each manager above the reports they lead, long lists of reports stacked in columns, assistants beside their manager, and dotted-line (matrix) reports dashed. Give each person an id, name and manager, with optional title, department, assistant: true and avatar: true; add dottedLines: [{ report, manager }] for secondary reports and groupByDepartment: true for department regions. The host lays out the chart. Repair structured issues, up to three total attempts.",

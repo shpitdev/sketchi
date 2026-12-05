@@ -1,5 +1,5 @@
 // Maintained fixture literals/factories are trusted: invalid fixture data is a startup defect, not user input.
-import { Effect, Schema, Array as Arr, Option, Result } from "effect";
+import { Effect, Schema, Array as Arr, Option, Result, Predicate } from "effect";
 
 import { cleanToolString, slug } from "../../clean-text";
 
@@ -902,9 +902,6 @@ export function resolveClassMultiplicity(value: unknown): unknown {
 	return trimmed.replace(/\s*\.\.\s*/gu, "..").replace(/(^|\.\.)[nm]$/iu, "$1*");
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-	typeof value === "object" && value !== null && !Array.isArray(value);
-
 /**
  * Resolve the shapes models write for a class diagram before it is decoded:
  * members on one line (`"- radius: double"`, `"+ area(): double"`), parameters
@@ -914,13 +911,13 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
  * decoding still reports it.
  */
 export function resolveClassShorthand(input: unknown): unknown {
-	if (!isRecord(input)) return input;
+	if (!Predicate.isObject(input)) return input;
 	const visibility = (value: unknown) =>
 		typeof value === "string" ? (VISIBILITY_WORDS[value.trim().toLowerCase()] ?? value) : value;
 	const member = (value: unknown, method: boolean) => {
 		if (typeof value === "string")
 			return method ? parseClassMethodShorthand(value) : parseClassAttributeShorthand(value);
-		if (!isRecord(value)) return value;
+		if (!Predicate.isObject(value)) return value;
 		const resolved: Record<string, unknown> = { ...value };
 		if (resolved["visibility"] !== undefined)
 			resolved["visibility"] = visibility(resolved["visibility"]);
@@ -941,7 +938,7 @@ export function resolveClassShorthand(input: unknown): unknown {
 	};
 	const classes = Array.isArray(input["classes"])
 		? input["classes"].map((node) => {
-				if (!isRecord(node)) return node;
+				if (!Predicate.isObject(node)) return node;
 				const { values, ...rest } = node;
 				const attributes = Array.isArray(rest["attributes"])
 					? rest["attributes"]
@@ -972,7 +969,7 @@ export function resolveClassShorthand(input: unknown): unknown {
 		: input["classes"];
 	const relationships = Array.isArray(input["relationships"])
 		? input["relationships"].map((relationship) => {
-				if (!isRecord(relationship)) return relationship;
+				if (!Predicate.isObject(relationship)) return relationship;
 				const { source, target, type, ...rest } = relationship;
 				const resolved: Record<string, unknown> = {
 					...rest,

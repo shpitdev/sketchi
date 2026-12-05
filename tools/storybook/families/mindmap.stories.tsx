@@ -3,7 +3,7 @@ import { familyForType } from "@sketchi/diagrams/family";
 import { type Meta, type StoryObj } from "@storybook/react-vite";
 import { Result } from "effect";
 
-import { type MindmapTopic, parseMindmap } from "@sketchi/diagrams/families/mindmap/index";
+import { type MindmapTopic, parseMindmap } from "@sketchi/diagrams/families/mindmap/document";
 
 import { mindmapScenarios } from "@sketchi/diagram-scenarios";
 

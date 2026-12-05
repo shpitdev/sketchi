@@ -1,5 +1,6 @@
 import { convertSceneToExcalidraw } from "@sketchi/drawing/excalidraw";
-import { mindmapTopics } from "@sketchi/diagrams/families/mindmap/index";
+import { mindmapTopics } from "@sketchi/diagrams/families/mindmap/document";
+import { isFamilyInvalidStatus } from "@sketchi/diagrams/family";
 import { type StudioBuildResult } from "./build-result";
 import { DrawingEditor } from "@sketchi/editor-surface";
 import { useHydrated } from "@tanstack/react-router";
@@ -217,30 +218,17 @@ function failureCopy(status: Exclude<StudioBuildResult, { ok: true }>["status"])
 	hint: string;
 	message: string;
 } {
+	if (isFamilyInvalidStatus(status)) {
+		return {
+			message: "This draft needs a clearer structure before it can be drawn.",
+			hint: "Clarify the steps or simplify the connections, then try again.",
+		};
+	}
 	switch (status) {
 		case "invalid_input":
 			return {
 				message: "I couldn’t understand part of that diagram request.",
 				hint: "Describe the main steps and how they connect, then try again.",
-			};
-		case "invalid_flowchart":
-		case "invalid_mindmap":
-		case "invalid_sequence":
-		case "invalid_timeline":
-		case "invalid_chart":
-		case "invalid_state_machine":
-		case "invalid_gantt":
-		case "invalid_er_diagram":
-		case "invalid_class_diagram":
-		case "invalid_org_chart":
-		case "invalid_venn_diagram":
-		case "invalid_journey":
-		case "invalid_sankey":
-		case "invalid_wireframe":
-		case "invalid_quadrant_chart":
-			return {
-				message: "This draft needs a clearer structure before it can be drawn.",
-				hint: "Clarify the steps or simplify the connections, then try again.",
 			};
 		case "quality_failed":
 			return {

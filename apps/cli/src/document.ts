@@ -8,7 +8,7 @@ import {
 	type CanonicalDiagramDocument,
 	type CanonicalValidationError,
 } from "@sketchi/diagrams/family";
-import { Effect, Schema, SchemaIssue } from "effect";
+import { Effect, Predicate, Schema, SchemaIssue } from "effect";
 
 import { CliInputError, CliValidationError } from "./errors";
 
@@ -79,16 +79,10 @@ function canvasDocument(spec: CanvasSpec): CanvasDiagramDocument {
 function documentFields(
 	input: unknown,
 ): { readonly type: unknown; readonly spec: unknown } | undefined {
-	if (
-		typeof input !== "object" ||
-		input === null ||
-		Array.isArray(input) ||
-		!("type" in input) ||
-		!("spec" in input)
-	) {
+	if (!Predicate.isObject(input) || !("type" in input) || !("spec" in input)) {
 		return undefined;
 	}
-	return { type: input.type, spec: input.spec };
+	return { type: input["type"], spec: input["spec"] };
 }
 
 export const decodeCanonicalDiagramDocument = Effect.fn("sketchi.cli.document.decodeCanonical")(

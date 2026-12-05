@@ -10,6 +10,11 @@ export const docs = {
 	catalogOrder: 15,
 	fastPathOrder: 11,
 	studioOrder: 11,
+	/** The names a Studio chat user calls this family by, and when the chat agent uses its tool. */
+	chatNames: ["Sankey diagram"],
+	chatUse: `with { spec: SankeySpec } for weighted flows between stages: budgets, traffic, funnels with drop-offs, energy or material flows. ${[SANKEY_RULES.links, SANKEY_RULES.optional, SANKEY_RULES.copy, SANKEY_RULES.structure, SANKEY_RULES.color("the user"), SANKEY_RULES.dropOff("the user")].join(" ")} The host lays out columns, bars and bands and writes every total and value.`,
+	/** How Studio chat names one in prose: "Drawing your …". */
+	noun: "Sankey diagram",
 	toolName: "build_sankey" as const,
 	toolDescription:
 		"Build and persist a native Sankey diagram of weighted flows: budgets, traffic, funnels with drop-offs, energy or material flows. Give nodes [{ id, label }] and links [{ source, target, value }] with every stated amount (value > 0), an optional label per link, and an optional unit. The host lays out columns, bars as tall as each node's total and bands as wide as each value, and writes every total and value. Repair structured issues, up to three total attempts.",

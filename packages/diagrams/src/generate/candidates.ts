@@ -1,7 +1,6 @@
 import { slug } from "../clean-text";
 import { isDiagramIconSlug, SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
-import { Array as Arr, Match, Result, Schema, SchemaIssue } from "effect";
-import { ChartDiagram, validateChartDiagram } from "../families/chart/document";
+import { Array as Arr, Predicate, Result, Schema, SchemaIssue } from "effect";
 import {
 	ClassDiagram,
 	resolveClassShorthand,
@@ -25,24 +24,7 @@ import {
 	type FlowchartEdit,
 } from "../families/flowchart/edits";
 import { FLOWCHART_RULES } from "../families/flowchart/rules";
-import { GanttDiagram, validateGanttDiagram } from "../families/gantt/document";
-import {
-	JourneyDiagram,
-	resolveJourneyShorthand,
-	validateJourneyDiagram,
-} from "../families/journey/document";
-import { MindmapInputError, parseMindmap } from "../families/mindmap/index";
-import {
-	OrgChartDiagram,
-	resolveOrgChartShorthand,
-	validateOrgChartDiagram,
-} from "../families/org-chart/document";
-import { QuadrantDiagram, validateQuadrantDiagram } from "../families/quadrant/document";
-import {
-	resolveSankeyShorthand,
-	SankeyDiagram,
-	validateSankeyDiagram,
-} from "../families/sankey/document";
+import { MindmapInputError, parseMindmap } from "../families/mindmap/document";
 import { SequenceDiagram, validateSequenceDiagram } from "../families/sequence/document";
 import {
 	getStateMachineDefaultWarnings,
@@ -52,15 +34,10 @@ import {
 	validateStateMachineDiagram,
 	type StateMachineDefaultWarning,
 } from "../families/state-machine/document";
-import { TimelineDiagram, validateTimelineDiagram } from "../families/timeline/document";
-import { resolveVennShorthand, validateVennDiagram, VennDiagram } from "../families/venn/document";
-import {
-	prepareWireframe,
-	validateWireframeDiagram,
-	WireframeDiagram,
-} from "../families/wireframe/document";
 import {
 	CanonicalDiagramSchema,
+	families,
+	familyForType,
 	type CanonicalDiagram,
 	type CanonicalValidationError,
 } from "../family";
@@ -72,7 +49,6 @@ import {
 } from "./intent";
 import { placeNodeLogos, type OfferedLogo } from "./logo-placement";
 import { DiagramGenerationPrompt } from "./messages";
-import { isUnknownRecord, objectValue } from "./unknown-record";
 
 import { repeatedJsonKeys } from "./repeated-keys";
 import { DiagramStyle, flowchartStylesAsNodeColors, generatedStyles } from "./styling";
@@ -193,8 +169,12 @@ export function extractJsonObject(text: string): unknown {
 	}
 }
 
+function objectValue(value: unknown, key: string): unknown {
+	return Predicate.isObject(value) ? value[key] : undefined;
+}
+
 function withSketchiDiagramStyle(input: unknown): unknown {
-	return isUnknownRecord(input) ? { ...input, style: { ...SKETCHI_DIAGRAM_STYLE } } : input;
+	return Predicate.isObject(input) ? { ...input, style: { ...SKETCHI_DIAGRAM_STYLE } } : input;
 }
 
 /**
@@ -208,7 +188,7 @@ function sanitizeGeneratedNodeIcons(
 ): unknown {
 	if (!Array.isArray(nodes)) return nodes;
 	return nodes.map((node) => {
-		if (!isUnknownRecord(node) || node["icon"] === undefined) return node;
+		if (!Predicate.isObject(node) || node["icon"] === undefined) return node;
 		const { icon, ...withoutIcon } = node;
 		const raw = objectValue(icon, "slug");
 		const slug = typeof raw === "string" ? raw.trim().toLowerCase() : "";
@@ -222,7 +202,7 @@ function sanitizeGeneratedNodeIcons(
 
 /** Models name shapes such as "ellipse" that Sketchi doesn't draw; such a node draws plain. */
 function withKnownShape(id: string, node: unknown, diagnostics: string[]): unknown {
-	if (!isUnknownRecord(node) || node["shape"] === undefined) return node;
+	if (!Predicate.isObject(node) || node["shape"] === undefined) return node;
 	if (node["shape"] === "diamond" || Schema.is(FlowchartNodeShapeSchema)(node["shape"]))
 		return node;
 	const { shape, ...withoutShape } = node;
@@ -235,7 +215,7 @@ function withKnownShape(id: string, node: unknown, diagnostics: string[]): unkno
 /** A generated team's stray kind is presentation metadata, not a reason to rebuild the graph. */
 function withKnownGroupKind(id: string, group: unknown, diagnostics: string[]): unknown {
 	if (
-		!isUnknownRecord(group) ||
+		!Predicate.isObject(group) ||
 		group["kind"] === undefined ||
 		Schema.is(FlowchartZoneKindSchema)(group["kind"])
 	)
@@ -258,7 +238,7 @@ function withoutStrayCopies(
 ): Record<string, unknown> {
 	const nodes = input["nodes"];
 	const edges = input["edges"];
-	if (!isUnknownRecord(nodes) || !Array.isArray(edges)) return input;
+	if (!Predicate.isObject(nodes) || !Array.isArray(edges)) return input;
 	const ends = new Set(
 		edges.flatMap((edge) =>
 			Array.isArray(edge)
@@ -269,7 +249,7 @@ function withoutStrayCopies(
 	const labelOf = (node: unknown) =>
 		(typeof node === "string"
 			? node
-			: isUnknownRecord(node) && typeof node["label"] === "string"
+			: Predicate.isObject(node) && typeof node["label"] === "string"
 				? node["label"]
 				: ""
 		)
@@ -290,12 +270,12 @@ function withoutStrayCopies(
 	return {
 		...input,
 		nodes: Object.fromEntries(Object.entries(nodes).filter(([id]) => !stray.includes(id))),
-		...(isUnknownRecord(groups)
+		...(Predicate.isObject(groups)
 			? {
 					groups: Object.fromEntries(
 						Object.entries(groups).map(([id, group]) => [
 							id,
-							isUnknownRecord(group) && Array.isArray(group["contains"])
+							Predicate.isObject(group) && Array.isArray(group["contains"])
 								? {
 										...group,
 										contains: group["contains"].filter(
@@ -340,13 +320,13 @@ function parseGeneratedFlowchart(
 	const groups = fields["groups"];
 	const edges = fields["edges"];
 	// A drawn graph's node and edge objects fail on every entry; one line says what to write.
-	if (Array.isArray(nodes) || (Array.isArray(edges) && edges.some(isUnknownRecord))) {
+	if (Array.isArray(nodes) || (Array.isArray(edges) && edges.some(Predicate.isObject))) {
 		const diagnostic = `flowchart.invalid_type: nodes map each id to its label, and each edge is a list, not an object. Hint: ${FLOWCHART_RULES.documentShape}`;
 		return { diagnostics: [diagnostic], error: diagnostic, success: false };
 	}
 	const decoded = decodeFlowchartDocument({
 		...fields,
-		...(isUnknownRecord(groups)
+		...(Predicate.isObject(groups)
 			? {
 					groups: Object.fromEntries(
 						Object.entries(groups).map(([id, group]) => [
@@ -356,7 +336,7 @@ function parseGeneratedFlowchart(
 					),
 				}
 			: {}),
-		...(isUnknownRecord(nodes)
+		...(Predicate.isObject(nodes)
 			? {
 					nodes: Object.fromEntries(
 						Object.entries(nodes).map(([id, node]) => [id, withKnownShape(id, node, diagnostics)]),
@@ -412,7 +392,7 @@ function drawnFlowchart(
 
 function normalizeGeneratedSequenceInput(input: unknown, diagnostics: string[]): unknown {
 	const styled = withSketchiDiagramStyle(input);
-	if (!isUnknownRecord(styled)) return styled;
+	if (!Predicate.isObject(styled)) return styled;
 	return {
 		...styled,
 		participants: sanitizeGeneratedNodeIcons(styled["participants"], diagnostics, "participant"),
@@ -425,16 +405,18 @@ function normalizeGeneratedSequenceInput(input: unknown, diagnostics: string[]):
  */
 function normalizeGeneratedStateMachineInput(input: unknown): unknown {
 	const styled = splitContinuingFinalStates(withSketchiDiagramStyle(input));
-	if (!isUnknownRecord(styled) || !Array.isArray(styled["transitions"])) return styled;
+	if (!Predicate.isObject(styled) || !Array.isArray(styled["transitions"])) return styled;
 	const used = new Set(
 		styled["transitions"].flatMap((transition) =>
-			isUnknownRecord(transition) && typeof transition["id"] === "string" ? [transition["id"]] : [],
+			Predicate.isObject(transition) && typeof transition["id"] === "string"
+				? [transition["id"]]
+				: [],
 		),
 	);
 	return {
 		...styled,
 		transitions: styled["transitions"].map((transition) => {
-			if (!isUnknownRecord(transition)) return transition;
+			if (!Predicate.isObject(transition)) return transition;
 			const cleaned = Object.fromEntries(
 				Object.entries(transition).filter(
 					([key, value]) =>
@@ -461,10 +443,10 @@ function normalizeGeneratedStateMachineInput(input: unknown): unknown {
  */
 function normalizeGeneratedErInput(input: unknown): unknown {
 	const resolved = resolveErShorthand(withSketchiDiagramStyle(input));
-	if (!isUnknownRecord(resolved) || !Array.isArray(resolved["relationships"])) return resolved;
+	if (!Predicate.isObject(resolved) || !Array.isArray(resolved["relationships"])) return resolved;
 	const used = new Set(
 		resolved["relationships"].flatMap((relationship) =>
-			isUnknownRecord(relationship) && typeof relationship["id"] === "string"
+			Predicate.isObject(relationship) && typeof relationship["id"] === "string"
 				? [relationship["id"]]
 				: [],
 		),
@@ -472,7 +454,7 @@ function normalizeGeneratedErInput(input: unknown): unknown {
 	return {
 		...resolved,
 		relationships: resolved["relationships"].map((relationship) => {
-			if (!isUnknownRecord(relationship)) return relationship;
+			if (!Predicate.isObject(relationship)) return relationship;
 			if (typeof relationship["id"] === "string" && relationship["id"].length > 0)
 				return relationship;
 			const base = `${String(relationship["from"])}-${String(relationship["to"])}`.replace(
@@ -493,10 +475,10 @@ function normalizeGeneratedErInput(input: unknown): unknown {
  */
 function normalizeGeneratedClassInput(input: unknown): unknown {
 	const resolved = resolveClassShorthand(withSketchiDiagramStyle(input));
-	if (!isUnknownRecord(resolved) || !Array.isArray(resolved["relationships"])) return resolved;
+	if (!Predicate.isObject(resolved) || !Array.isArray(resolved["relationships"])) return resolved;
 	const used = new Set(
 		resolved["relationships"].flatMap((relationship) =>
-			isUnknownRecord(relationship) && typeof relationship["id"] === "string"
+			Predicate.isObject(relationship) && typeof relationship["id"] === "string"
 				? [relationship["id"]]
 				: [],
 		),
@@ -504,7 +486,7 @@ function normalizeGeneratedClassInput(input: unknown): unknown {
 	return {
 		...resolved,
 		relationships: resolved["relationships"].map((relationship) => {
-			if (!isUnknownRecord(relationship)) return relationship;
+			if (!Predicate.isObject(relationship)) return relationship;
 			if (typeof relationship["id"] === "string" && relationship["id"].length > 0)
 				return relationship;
 			const base =
@@ -604,26 +586,15 @@ function diagramValidationFailure(
 		error: error.message,
 		success: false,
 	});
-	return Match.value(error).pipe(
-		Match.tagsExhaustive({
-			MindmapInputError: generic,
-			FlowchartValidationError: generic,
-			SchemaError: generic,
-			SequenceValidationError: (error) => family("sequence", error),
-			TimelineValidationError: (error) => family("timeline", error),
-			ChartValidationError: (error) => family("chart", error),
-			StateMachineValidationError: (error) => family("state-machine", error),
-			GanttValidationError: (error) => family("gantt", error),
-			ErValidationError: (error) => family("er", error),
-			ClassValidationError: (error) => family("class", error),
-			OrgChartValidationError: (error) => family("org-chart", error),
-			VennValidationError: (error) => family("venn", error),
-			JourneyValidationError: (error) => family("journey", error),
-			SankeyValidationError: (error) => family("sankey", error),
-			WireframeValidationError: (error) => family("wireframe", error),
-			QuadrantValidationError: (error) => family("quadrant", error),
-		}),
-	);
+	// Mindmap and flowchart failures read as one message; other families list each issue.
+	if (
+		error._tag === "SchemaError" ||
+		error._tag === "MindmapInputError" ||
+		error._tag === "FlowchartValidationError"
+	)
+		return generic(error);
+	const owner = families.find((candidate) => Schema.is(candidate.validationError)(error));
+	return owner ? family(owner.type, error) : generic(error);
 }
 
 /** "API p50 latency, one week" as "api-p50-latency-one-week". */
@@ -651,12 +622,12 @@ function parseFlowchartRevision(
 	const keepingNull =
 		(field: string, known: (id: string, value: unknown, diagnostics: string[]) => unknown) =>
 		(id: string, value: unknown, diagnostics: string[]) =>
-			isUnknownRecord(value) && value[field] === null ? value : known(id, value, diagnostics);
+			Predicate.isObject(value) && value[field] === null ? value : known(id, value, diagnostics);
 	const lenient = (
 		values: unknown,
 		known: (id: string, value: unknown, diagnostics: string[]) => unknown,
 	) =>
-		isUnknownRecord(values)
+		Predicate.isObject(values)
 			? Object.fromEntries(
 					Object.entries(values).map(([id, value]) => [id, known(id, value, notes)]),
 				)
@@ -664,7 +635,7 @@ function parseFlowchartRevision(
 	const edits = decodeFlowchartEdits(
 		Array.isArray(rawEdits)
 			? rawEdits.map((edit) =>
-					isUnknownRecord(edit)
+					Predicate.isObject(edit)
 						? {
 								...edit,
 								...(edit["node"] === undefined
@@ -760,7 +731,7 @@ function parseCandidateDiagram(
 				}
 			: drawn;
 	}
-	if (!isUnknownRecord(rawDiagram)) {
+	if (!Predicate.isObject(rawDiagram)) {
 		return {
 			diagnostics: ["diagram_missing: the response must include one diagram object."],
 			error: "Generated response omitted its diagram.",
@@ -789,15 +760,7 @@ function parseCandidateDiagram(
 
 	const repairs: string[] = [];
 	const warnings: StateMachineDefaultWarning[] = [];
-	const parsers = {
-		chart: () =>
-			decodeAndValidate(ChartDiagram, withSketchiDiagramStyle(titledDiagram), validateChartDiagram),
-		timeline: () =>
-			decodeAndValidate(
-				TimelineDiagram,
-				withSketchiDiagramStyle(titledDiagram),
-				validateTimelineDiagram,
-			),
+	const overrides: Partial<Record<typeof type, () => CandidateParseResult>> = {
 		flowchart: () => parseGeneratedFlowchart(titledDiagram, repeatedJsonKeys(text), repairs),
 		mindmap: (): CandidateParseResult => {
 			const parsed = parseMindmap(withSketchiDiagramStyle(titledDiagram));
@@ -813,8 +776,6 @@ function parseCandidateDiagram(
 							: {}),
 					};
 		},
-		gantt: () =>
-			decodeAndValidate(GanttDiagram, withSketchiDiagramStyle(titledDiagram), validateGanttDiagram),
 		"state-machine": () => {
 			const result = decodeAndValidate(
 				StateMachineDiagram,
@@ -834,48 +795,6 @@ function parseCandidateDiagram(
 				normalizeGeneratedClassInput(titledDiagram),
 				validateClassDiagram,
 			),
-		sankey: () =>
-			decodeAndValidate(
-				SankeyDiagram,
-				resolveSankeyShorthand(withSketchiDiagramStyle(titledDiagram)),
-				validateSankeyDiagram,
-			),
-		"org-chart": () =>
-			decodeAndValidate(
-				OrgChartDiagram,
-				resolveOrgChartShorthand(withSketchiDiagramStyle(titledDiagram)),
-				validateOrgChartDiagram,
-			),
-		venn: () =>
-			decodeAndValidate(
-				VennDiagram,
-				resolveVennShorthand(withSketchiDiagramStyle(titledDiagram)),
-				validateVennDiagram,
-			),
-		journey: () =>
-			decodeAndValidate(
-				JourneyDiagram,
-				resolveJourneyShorthand(withSketchiDiagramStyle(titledDiagram)),
-				validateJourneyDiagram,
-			),
-		wireframe: () => {
-			const prepared = prepareWireframe({ spec: withSketchiDiagramStyle(titledDiagram) });
-			if (Result.isFailure(prepared)) return diagramValidationFailure(prepared.failure);
-			const request = prepared.success;
-			return decodeAndValidate(
-				WireframeDiagram,
-				typeof request === "object" && request !== null && "spec" in request
-					? request.spec
-					: undefined,
-				validateWireframeDiagram,
-			);
-		},
-		quadrant: () =>
-			decodeAndValidate(
-				QuadrantDiagram,
-				withSketchiDiagramStyle(titledDiagram),
-				validateQuadrantDiagram,
-			),
 		sequence: () => {
 			const result = decodeAndValidate(
 				SequenceDiagram,
@@ -885,7 +804,22 @@ function parseCandidateDiagram(
 			return result.success && repairs.length > 0 ? { ...result, diagnostics: repairs } : result;
 		},
 	};
-	const parsed = parsers[type]();
+	// Every other family is parsed as its build reads a document: shorthand, then its canonical checks.
+	const parseFamily = (): CandidateParseResult => {
+		const owner = familyForType(type);
+		const prepared: Result.Result<unknown, CanonicalValidationError | Schema.SchemaError> =
+			owner.prepare({
+				spec: withSketchiDiagramStyle(titledDiagram),
+			});
+		if (Result.isFailure(prepared)) return diagramValidationFailure(prepared.failure);
+		const request = prepared.success;
+		return decodeAndValidate(
+			owner.canonical.schema,
+			Predicate.isObject(request) ? request["spec"] : undefined,
+			owner.canonical.validate,
+		);
+	};
+	const parsed = (overrides[type] ?? parseFamily)();
 	if (!parsed.success || rawStyles === undefined) return parsed;
 	const styleDiagnostics: string[] = [];
 	const generated = generatedStyles(rawStyles, styleDiagnostics);

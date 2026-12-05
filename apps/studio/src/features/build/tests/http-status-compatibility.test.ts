@@ -31,9 +31,9 @@ const runtimeResults = vi.hoisted(() => {
 
 vi.mock("@sketchi/diagrams/build", async (importOriginal) => ({
 	...(await importOriginal<typeof import("@sketchi/diagrams/build")>()),
-	bindBuild: (operation: string) => () =>
+	buildFamily: (family: { readonly operation: string }) => () =>
 		Effect.succeed(
-			operation === "buildMindmap"
+			family.operation === "buildMindmap"
 				? runtimeResults.getBuildMindmap()
 				: runtimeResults.getBuildFlowchart(),
 		),

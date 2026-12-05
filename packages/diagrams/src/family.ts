@@ -2,9 +2,7 @@ import { flowchartBuild } from "./families/flowchart/build";
 import { sequenceFixture } from "./families/sequence/fixtures";
 import { sequenceBuild } from "./families/sequence/build";
 import { vennBuild } from "./families/venn/build";
-import { Effect, Result, Schema } from "effect";
-import type * as Builds from "./build/builds";
-import type { BuildRuntimeEnvironment } from "./build/runtime";
+import { Effect, Predicate, Result, Schema } from "effect";
 import { docs as chartFamilyDocs } from "./families/chart/docs";
 import * as chartFamily from "./families/chart/document";
 import { chartBuild } from "./families/chart/build";
@@ -114,7 +112,29 @@ function canonical<S extends Schema.Top & { readonly Type: { readonly type: stri
 	};
 }
 
-/** Canonical documents already owned by a build need only the dispatch tag removed for storage. */
+/** A family's canonical diagram as the `{ type, spec }` document a build reads and stores. */
+function documentFrom<N extends { readonly type: string }, Spec>(
+	type: string,
+	spec: (diagram: N) => Spec,
+) {
+	const matches = (diagram: { readonly type: string }): diagram is N => diagram.type === type;
+	return (diagram: {
+		readonly type: string;
+	}): { readonly type: N["type"]; readonly spec: Spec } => {
+		if (!matches(diagram)) throw new Error("Mismatched canonical family");
+		return { type: diagram.type, spec: spec(diagram) };
+	};
+}
+
+const withoutTag = <N extends { readonly type: string }>({
+	type: _type,
+	...spec
+}: N): Omit<N, "type"> => spec;
+
+/**
+ * Canonical documents already owned by a build need only the dispatch tag removed for storage,
+ * unless the family supplies its own spec.
+ */
 function fromBuild<
 	D,
 	N extends { readonly type: string },
@@ -122,7 +142,10 @@ function fromBuild<
 	const S extends string,
 	T extends Schema.Top,
 	R,
->(build: ReturnType<typeof import("./build/operation").defineBuild<D, N, E, S, T, R>>) {
+>(
+	build: ReturnType<typeof import("./build/operation").defineBuild<D, N, E, S, T, R>>,
+	toSpec?: (diagram: N) => D,
+) {
 	return {
 		canonical: canonical(
 			build.normalized,
@@ -135,11 +158,7 @@ function fromBuild<
 			build.counts,
 		),
 		validationError: build.error,
-		toDocument: (diagram: N) => {
-			const { type: _type, ...spec } = diagram;
-			const type: N["type"] = diagram.type;
-			return { type, spec };
-		},
+		toDocument: toSpec ? documentFrom(build.name, toSpec) : documentFrom(build.name, withoutTag<N>),
 	};
 }
 
@@ -150,12 +169,11 @@ function family<
 	C,
 	E,
 	const S extends string,
-	T extends Schema.Top,
+	T extends Schema.Top & { readonly DecodingServices: never },
 	P extends Schema.Codec<import("./build/result").BuildIssue>,
 	R extends import("./build/icons").BuildIconSource,
 	const F extends {
 		readonly operation: O;
-		readonly label: string;
 		readonly path: string;
 		readonly fixture: { readonly type: string };
 		readonly canonical: {
@@ -165,7 +183,11 @@ function family<
 			}) => import("./build/result").DiagramCounts;
 		};
 		readonly validationError: Schema.Top;
-		readonly docs: unknown;
+		readonly docs: {
+			readonly choice: { readonly label: string };
+			readonly noun: string;
+			readonly toolName: string;
+		};
 		readonly canvasRoles?: CanvasRoles;
 	},
 >(
@@ -173,13 +195,17 @@ function family<
 		readonly build: ReturnType<
 			typeof import("./build/operation").defineBuild<D, N, E, S, T, R, C, P>
 		>;
+		/** The labels a Studio chat tool call names, drawn faintly while the diagram builds. */
+		readonly toolLabels: (spec: T["Type"]) => readonly string[];
 	},
 ) {
 	const build = definition.build;
+	const decodeToolSpec = Schema.decodeUnknownResult(build.tool);
 	const type: F["fixture"]["type"] = definition.fixture.type;
 	const document = Schema.Struct({ type: Schema.Literal(type), spec: build.document });
 	return {
 		...definition,
+		label: definition.docs.choice.label,
 		type,
 		spec: build.document,
 		request: build.request,
@@ -191,6 +217,11 @@ function family<
 		},
 		canvasRoles: definition.canvasRoles ?? NO_CANVAS_ROLES,
 		studioInput: build.toolInput,
+		toolPart: `tool-${definition.docs.toolName}` as const,
+		toolLabels: (input: unknown): readonly string[] => {
+			const decoded = decodeToolSpec(Predicate.isObject(input) ? input["spec"] : undefined);
+			return Result.isSuccess(decoded) ? definition.toolLabels(decoded.success) : [];
+		},
 		counts: definition.canonical.counts,
 		prepare: build.prepare,
 		decode: build.decode,
@@ -206,14 +237,17 @@ function family<
 				),
 				Effect.map((spec) => ({ type, spec })),
 			),
-		build: (host: Pick<typeof Builds, "bindBuild">) => host.bindBuild(definition.operation, build),
 	};
 }
+
+const topicLabels = (topic: {
+	readonly label: string;
+	readonly children?: readonly { readonly label: string }[] | undefined;
+}): string[] => [topic.label, ...(topic.children ?? []).flatMap(topicLabels)];
 
 /** One composition of the existing family owners. Runtime selection is bound by the server host. */
 const flowchartDescriptor = family({
 	operation: "buildFlowchart",
-	label: "Flowchart",
 	path: "/api/v1/flowcharts/build",
 	canvasRoles: {
 		swimlane: (_scene, node) => node.shape === "rectangle" && !node.icon,
@@ -232,21 +266,29 @@ const flowchartDescriptor = family({
 	fixture: flowchartFixture,
 	build: flowchartBuild,
 	docs: flowchartFamilyDocs,
+	toolLabels: (spec) =>
+		Object.values(spec.nodes).map((node) => (typeof node === "string" ? node : node.label)),
 });
 
 const mindmapDescriptor = family({
 	operation: "buildMindmap",
-	label: "Mindmap",
 	path: "/api/v1/mindmaps/build",
 	build: mindmapBuild,
-	...fromBuild(mindmapBuild),
+	// A stored mind map lays out left or right of its root.
+	...fromBuild(mindmapBuild, (diagram) => ({
+		id: diagram.id,
+		title: diagram.title,
+		root: diagram.root,
+		layout: { direction: diagram.layout.direction === "RL" ? ("RL" as const) : ("LR" as const) },
+		style: diagram.style,
+	})),
 	fixture: mindmapFixture,
 	docs: mindmapFamilyDocs,
+	toolLabels: (spec) => topicLabels(spec.root),
 });
 
 const sequenceDiagramDescriptor = family({
 	operation: "buildSequenceDiagram",
-	label: "Sequence diagram",
 	path: "/api/v1/sequences/build",
 	canvasRoles: {
 		"sequence-lifeline": isStructurallyValidSequenceLifeline,
@@ -256,33 +298,33 @@ const sequenceDiagramDescriptor = family({
 	...fromBuild(sequenceBuild),
 	fixture: sequenceFixture,
 	docs: sequenceFamilyDocs,
+	toolLabels: (spec) => spec.participants.map((participant) => participant.label),
 });
 
 const timelineDescriptor = family({
 	operation: "buildTimeline",
-	label: "Timeline",
 	path: "/api/v1/timelines/build",
 	canvasRoles: { "timeline-marker": (_scene, node) => isStructurallyValidTimelineMarker(node) },
 	build: timelineBuild,
 	...fromBuild(timelineBuild),
 	fixture: timelineFamily.timelineFixture,
 	docs: timelineFamilyDocs,
+	toolLabels: (spec) => spec.events.map((event) => event.label),
 });
 
 const chartDescriptor = family({
 	operation: "buildChart",
-	label: "Chart",
 	path: "/api/v1/charts/build",
 	canvasRoles: { "chart-mark": (_scene, node) => isStructurallyValidChartMark(node) },
 	build: chartBuild,
 	...fromBuild(chartBuild),
 	fixture: chartFamily.chartFixture,
 	docs: chartFamilyDocs,
+	toolLabels: (spec) => spec.categories,
 });
 
 const stateMachineDescriptor = family({
 	operation: "buildStateMachine",
-	label: "State machine",
 	path: "/api/v1/state-machines/build",
 	canvasRoles: { "state-marker": (_scene, node) => isStructurallyValidStateMarker(node) },
 	build: stateMachineBuild,
@@ -295,25 +337,29 @@ const stateMachineDescriptor = family({
 		stateMachineFamily.counts,
 	),
 	validationError: stateMachineFamily.StateMachineValidationError,
-	toDocument: ({ type, ...spec }: stateMachineFamily.StateMachineDiagram) => ({ type, spec }),
+	toDocument: documentFrom("state-machine", withoutTag<stateMachineFamily.StateMachineDiagram>),
 	fixture: stateMachineFamily.stateMachineFixture,
 	docs: stateMachineFamilyDocs,
+	toolLabels: (spec) =>
+		spec.states.flatMap((state) => {
+			const label = stateMachineFamily.stateLabel(state);
+			return label === undefined ? [] : [label];
+		}),
 });
 
 const ganttDescriptor = family({
 	operation: "buildGantt",
-	label: "Gantt chart",
 	path: "/api/v1/gantts/build",
 	canvasRoles: { "gantt-mark": (_scene, node) => isStructurallyValidGanttMark(node) },
 	build: ganttBuild,
 	...fromBuild(ganttBuild),
 	fixture: ganttFamily.ganttFixture,
 	docs: ganttFamilyDocs,
+	toolLabels: (spec) => spec.tasks.map((task) => task.label),
 });
 
 const erDiagramDescriptor = family({
 	operation: "buildErDiagram",
-	label: "ER diagram",
 	path: "/api/v1/er-diagrams/build",
 	canvasRoles: {
 		"er-table": (_scene, node) => isStructurallyValidErTable(node),
@@ -323,65 +369,65 @@ const erDiagramDescriptor = family({
 	...fromBuild(erBuild),
 	fixture: erFamily.erFixture,
 	docs: erFamilyDocs,
+	toolLabels: (spec) => spec.entities.map((entity) => entity.name ?? entity.id),
 });
 
 const classDiagramDescriptor = family({
 	operation: "buildClassDiagram",
-	label: "Class diagram",
 	path: "/api/v1/class-diagrams/build",
 	canvasRoles: { "class-box": (_scene, node) => isStructurallyValidClassBox(node) },
 	build: classBuild,
 	...fromBuild(classBuild),
 	fixture: classFamily.classFixture,
 	docs: classFamilyDocs,
+	toolLabels: (spec) => spec.classes.map((node) => node.name ?? node.id),
 });
 
 const orgChartDescriptor = family({
 	operation: "buildOrgChart",
-	label: "Org chart",
 	path: "/api/v1/org-charts/build",
 	build: orgChartBuild,
 	...fromBuild(orgChartBuild),
 	fixture: orgChartFamily.orgChartFixture,
 	docs: orgChartFamilyDocs,
+	toolLabels: (spec) => spec.people.map((person) => person.name),
 });
 
 const vennDiagramDescriptor = family({
 	operation: "buildVennDiagram",
-	label: "Venn diagram",
 	path: "/api/v1/venn-diagrams/build",
 	canvasRoles: { "venn-set": (_scene, node) => isStructurallyValidVennSet(node) },
 	build: vennBuild,
 	...fromBuild(vennBuild),
 	fixture: vennFamily.vennFixture,
 	docs: vennFamilyDocs,
+	toolLabels: (spec) => spec.sets.map((set) => set.label),
 });
 
 const journeyMapDescriptor = family({
 	operation: "buildJourneyMap",
-	label: "Journey map",
 	path: "/api/v1/journey-maps/build",
 	canvasRoles: { "journey-mark": (_scene, node) => isStructurallyValidJourneyMark(node) },
 	build: journeyBuild,
 	...fromBuild(journeyBuild),
 	fixture: journeyFamily.journeyFixture,
 	docs: journeyFamilyDocs,
+	toolLabels: (spec) => spec.stages.flatMap((stage) => stage.steps.map((step) => step.label)),
 });
 
 const sankeyDescriptor = family({
 	operation: "buildSankey",
-	label: "Sankey diagram",
 	path: "/api/v1/sankey-diagrams/build",
 	canvasRoles: { "sankey-mark": (_scene, node) => isStructurallyValidSankeyMark(node) },
 	build: sankeyBuild,
 	...fromBuild(sankeyBuild),
 	fixture: sankeyFamily.sankeyFixture,
 	docs: sankeyFamilyDocs,
+	toolLabels: (spec) => spec.nodes.map((node) => node.label),
 });
 
 const wireframeDescriptor = family({
 	operation: "buildWireframe",
-	label: "Wireframe",
 	path: "/api/v1/wireframes/build",
 	canvasRoles: {
 		"wireframe-widget": (_scene, node) => !node.icon,
@@ -391,17 +437,18 @@ const wireframeDescriptor = family({
 	...fromBuild(wireframeBuild),
 	fixture: wireframeFamily.wireframeFixture,
 	docs: wireframeFamilyDocs,
+	toolLabels: (spec) => spec.screens.map((screen) => screen.name),
 });
 
 const quadrantChartDescriptor = family({
 	operation: "buildQuadrantChart",
-	label: "Quadrant chart",
 	path: "/api/v1/quadrant-charts/build",
 	canvasRoles: { "quadrant-mark": (_scene, node) => isStructurallyValidQuadrantMark(node) },
 	build: quadrantBuild,
 	...fromBuild(quadrantBuild),
 	fixture: quadrantFamily.quadrantFixture,
 	docs: quadrantFamilyDocs,
+	toolLabels: (spec) => spec.points.map((point) => point.label),
 });
 
 export const families: readonly [
@@ -443,6 +490,11 @@ export type DiagramTypeValue = DiagramFamily["type"];
 export type FamilyBuildOperation = DiagramFamily["operation"];
 export type FamilyBuildResult = DiagramFamily["contracts"]["output"]["Type"];
 export const DIAGRAM_TYPES = families.map((family) => family.type);
+/** The status a family's build refuses its own invalid document with, such as invalid_venn_diagram. */
+export type FamilyInvalidStatus = DiagramFamily["build"]["invalidStatus"];
+export function isFamilyInvalidStatus(status: string): status is FamilyInvalidStatus {
+	return families.some((family) => family.build.invalidStatus === status);
+}
 export const FAMILY_BUILD_OPERATIONS = families.map((family) => family.operation);
 export const CanonicalDiagramSchema = Schema.Union(
 	families.map((family) => family.canonical.schema),
@@ -489,20 +541,6 @@ export function renderDiagram(
 	CanonicalValidationError | Schema.SchemaError
 > {
 	return familyForType(diagram.type).canonical.render(diagram);
-}
-
-/** A host supplies the existing runtime; the browser family list never imports it. */
-export interface FamilyOperation<A> {
-	readonly operation: FamilyBuildOperation;
-	readonly build: (
-		host: Pick<typeof Builds, "bindBuild">,
-	) => (
-		input: unknown,
-	) => Effect.Effect<
-		A,
-		import("./build/operation").BuildRejection<A>,
-		import("./build/artifacts").ArtifactStorage | BuildRuntimeEnvironment
-	>;
 }
 
 export type CanonicalDiagramDocument = DiagramFamily["document"]["Type"];

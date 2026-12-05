@@ -13,7 +13,7 @@ export {
 	type StoredArtifactFormat,
 } from "./artifacts";
 export { observeCodeModeBoundary } from "./boundary";
-export { bindBuild, buildFlowchart } from "./builds";
+export { buildFamily, buildFlowchart } from "./builds";
 export {
 	buildCanonicalDocument,
 	canonicalDocumentFromDiagram,

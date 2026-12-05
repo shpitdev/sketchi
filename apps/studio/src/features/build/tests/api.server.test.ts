@@ -1,3 +1,4 @@
+import { Predicate } from "effect";
 import {
 	MAX_BUILD_REQUEST_BYTES as MAX_CODE_MODE_BUILD_REQUEST_BYTES,
 	MAX_CANVAS_REQUEST_BYTES,
@@ -67,14 +68,10 @@ function postRequest(url: string, body: unknown): Request {
 	});
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
-
 function artifactIdFrom(value: unknown): string {
 	if (
-		isRecord(value) &&
-		isRecord(value.artifact) &&
+		Predicate.isObject(value) &&
+		Predicate.isObject(value.artifact) &&
 		typeof value.artifact.artifactId === "string"
 	) {
 		return value.artifact.artifactId;

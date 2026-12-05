@@ -1,3 +1,4 @@
+import { Predicate } from "effect";
 import { fnv1a32 } from "../hash";
 import { XMLParser, XMLValidator } from "fast-xml-parser";
 
@@ -129,12 +130,8 @@ function isPrimitiveName(name: string): name is SvgPrimitiveName {
 	);
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function stringAttributes(value: unknown): SvgAttributes {
-	if (!isRecord(value)) {
+	if (!Predicate.isObject(value)) {
 		return {};
 	}
 	return Object.fromEntries(
@@ -146,7 +143,7 @@ function stringAttributes(value: unknown): SvgAttributes {
 
 function nodesFromPreserveOrder(values: readonly unknown[]): readonly SvgNode[] {
 	return values.flatMap((value) => {
-		if (!isRecord(value)) {
+		if (!Predicate.isObject(value)) {
 			return [];
 		}
 		const name = Object.keys(value).find(
@@ -159,7 +156,7 @@ function nodesFromPreserveOrder(values: readonly unknown[]): readonly SvgNode[] 
 		const rawChildren = Array.isArray(childrenValue) ? childrenValue : [];
 		const text = rawChildren
 			.flatMap((child) =>
-				isRecord(child) && typeof child["#text"] === "string" ? [child["#text"]] : [],
+				Predicate.isObject(child) && typeof child["#text"] === "string" ? [child["#text"]] : [],
 			)
 			.join("");
 		return [
@@ -1143,7 +1140,9 @@ export function parseSvg(source: string, options: SvgParseOptions = {}): SvgPars
 	const validation = XMLValidator.validate(source);
 	if (validation !== true) {
 		const message =
-			isRecord(validation) && isRecord(validation.err) && typeof validation.err.msg === "string"
+			Predicate.isObject(validation) &&
+			Predicate.isObject(validation.err) &&
+			typeof validation.err.msg === "string"
 				? validation.err.msg
 				: "Malformed SVG XML.";
 		return parseFailure(message);

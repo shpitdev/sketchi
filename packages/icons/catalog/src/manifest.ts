@@ -1,3 +1,4 @@
+import { Predicate } from "effect";
 import { type IconColor, isIconColor } from "./color-mode";
 
 export interface SketchiIconViewBox {
@@ -29,17 +30,13 @@ export interface IconManifest {
 	readonly version: 1;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function isStringArray(value: unknown): value is string[] {
 	return Array.isArray(value) && value.every((item) => typeof item === "string");
 }
 
 function isViewBox(value: unknown): value is SketchiIconViewBox {
 	return (
-		isRecord(value) &&
+		Predicate.isObject(value) &&
 		typeof value.height === "number" &&
 		typeof value.minX === "number" &&
 		typeof value.minY === "number" &&
@@ -49,7 +46,7 @@ function isViewBox(value: unknown): value is SketchiIconViewBox {
 
 function isSketchiIcon(value: unknown): value is SketchiIcon {
 	return (
-		isRecord(value) &&
+		Predicate.isObject(value) &&
 		isIconColor(value) &&
 		isStringArray(value.aliases) &&
 		typeof value.bytes === "number" &&
@@ -64,7 +61,7 @@ function isSketchiIcon(value: unknown): value is SketchiIcon {
 }
 
 function decodeCollectionCounts(value: unknown): Record<string, number> {
-	if (!isRecord(value)) {
+	if (!Predicate.isObject(value)) {
 		throw new Error("Icon manifest collection counts are invalid.");
 	}
 
@@ -80,11 +77,11 @@ function decodeCollectionCounts(value: unknown): Record<string, number> {
 
 export function decodeIconManifest(value: unknown): IconManifest {
 	if (
-		!isRecord(value) ||
+		!Predicate.isObject(value) ||
 		value.version !== 1 ||
 		!Array.isArray(value.icons) ||
 		!value.icons.every(isSketchiIcon) ||
-		!isRecord(value.summary) ||
+		!Predicate.isObject(value.summary) ||
 		typeof value.summary.totalIcons !== "number" ||
 		(value.generatedAt !== undefined && typeof value.generatedAt !== "string")
 	) {

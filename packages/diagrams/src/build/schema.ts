@@ -1,6 +1,6 @@
 import { contractMissingKeyCodeAnnotation } from "./input";
 
-import { Effect, Schema, SchemaAST, SchemaGetter, SchemaIssue } from "effect";
+import { Effect, Schema, SchemaAST, SchemaGetter, SchemaIssue, Predicate } from "effect";
 
 const codeModeJsonSchemaAnnotationKeys = new Set([
 	"x-sketchi-default",
@@ -20,10 +20,6 @@ const codeModeJsonSchemaAnnotationKeys = new Set([
 const contractDefaultAnnotation = "x-sketchi-default";
 export const contractOneOfAnnotation = "x-sketchi-one-of";
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
 /**
  * Effect 4 preserves soundness by downgrading `oneOf` to `anyOf` whenever a
  * branch contains a JSON Schema approximation. Our tagged scene and patch
@@ -36,7 +32,7 @@ function normalizeCodeModeJsonSchema(value: unknown): unknown {
 	if (Array.isArray(value)) {
 		return value.map(normalizeCodeModeJsonSchema);
 	}
-	if (!isRecord(value)) return value;
+	if (!Predicate.isObject(value)) return value;
 
 	const normalized = Object.fromEntries(
 		Object.entries(value).map(([key, nested]) => [key, normalizeCodeModeJsonSchema(nested)]),
@@ -53,7 +49,7 @@ function normalizeCodeModeJsonSchema(value: unknown): unknown {
 	if (Array.isArray(allOf)) {
 		const remaining: unknown[] = [];
 		for (const clause of allOf) {
-			if (isRecord(clause) && Object.hasOwn(clause, contractDefaultAnnotation)) {
+			if (Predicate.isObject(clause) && Object.hasOwn(clause, contractDefaultAnnotation)) {
 				normalized["default"] = clause[contractDefaultAnnotation];
 			} else {
 				remaining.push(clause);

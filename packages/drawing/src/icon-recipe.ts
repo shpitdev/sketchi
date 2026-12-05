@@ -8,6 +8,7 @@
  * scene's text color, while brand colors stay fixed.
  */
 
+import { Predicate } from "effect";
 import { type IconRecipeSchema } from "./recipe-schema";
 import { excalifontInkBox, type InkBox } from "./geometry/excalifont-ink";
 
@@ -40,10 +41,6 @@ export type IconRecipePoint = IconRecipeStroke["points"][number];
 export type IconRecipePaint = Pick<IconRecipeRect, "stroke" | "fill" | "pen">;
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/u;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function isFiniteNumber(value: unknown): value is number {
 	return typeof value === "number" && Number.isFinite(value);
@@ -91,7 +88,11 @@ function pointsIssues(value: unknown, path: string, minimum: number): string[] {
 }
 
 function partIssues(part: unknown, path: string): string[] {
-	if (!isRecord(part) || typeof part["kind"] !== "string" || !(part["kind"] in PART_FIELDS)) {
+	if (
+		!Predicate.isObject(part) ||
+		typeof part["kind"] !== "string" ||
+		!(part["kind"] in PART_FIELDS)
+	) {
 		return [`${path}.kind must be one of ${Object.keys(PART_FIELDS).join(", ")}.`];
 	}
 	const kind = part["kind"] as IconRecipePart["kind"];
@@ -149,7 +150,7 @@ function partIssues(part: unknown, path: string): string[] {
 
 /** Problems with an untrusted recipe; empty when it can be drawn. */
 export function iconRecipeIssues(value: unknown): string[] {
-	if (!isRecord(value) || !Array.isArray(value["parts"])) {
+	if (!Predicate.isObject(value) || !Array.isArray(value["parts"])) {
 		return ["recipe must be an object with a parts array."];
 	}
 	const extra = Object.keys(value).filter((key) => key !== "parts");

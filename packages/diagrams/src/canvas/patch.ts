@@ -195,7 +195,7 @@ const applyDiagramPatchWorkflow = Effect.fn("codeMode.applyDiagramPatch.workflow
 ) {
 	const raw = Schema.decodeUnknownResult(RawInlinePatchInput)(input);
 	const rawIssue = Result.isSuccess(raw)
-		? yield* serializedCanvasLimitIssue(raw.success.source.scene, "source.scene")
+		? serializedCanvasLimitIssue(raw.success.source.scene, "source.scene")
 		: undefined;
 	if (rawIssue) {
 		return yield* ApplyDiagramPatchFailure.new({

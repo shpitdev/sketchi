@@ -1,5 +1,5 @@
 import { PublishedBuildIssue } from "../../build/result";
-import { Array, Result } from "effect";
+import { Array } from "effect";
 import { defineBuild } from "../../build/operation";
 import {
 	SankeyDocument,
@@ -23,12 +23,7 @@ export const sankeyBuild = defineBuild({
 	error: SankeyValidationError,
 	issueCodes: SankeyValidationIssueCodeSchema,
 	invalidStatus: "invalid_sankey",
-	prepare: (input: unknown) =>
-		Result.succeed(
-			typeof input === "object" && input !== null && "spec" in input
-				? { ...input, spec: resolveSankeyShorthand(input.spec) }
-				: input,
-		),
+	shorthand: resolveSankeyShorthand,
 	normalize: normalizeSankey,
 	check: validateSankeyDiagram,
 	counts,

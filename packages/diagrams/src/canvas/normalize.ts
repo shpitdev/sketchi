@@ -13,7 +13,7 @@ import {
 	type IconRecipe,
 } from "@sketchi/drawing";
 import { type validateExcalidrawScene } from "@sketchi/drawing/excalidraw";
-import { Effect } from "effect";
+import { Result } from "effect";
 
 import { jsonSizeBytes } from "../build/artifacts";
 import { exportIssues } from "../build/export";
@@ -243,28 +243,31 @@ export function normalizeCanvasInput(scene: CanvasInput): CanvasSpec | null {
 }
 
 /** A raw canvas that cannot serialize, or serializes past the limit, fails before decoding. */
-export const serializedCanvasLimitIssue = Effect.fn("codeMode.canvas.serializedLimit")(
-	(canvas: unknown, path: "spec" | "source.scene") =>
-		Effect.try(() => jsonSizeBytes(canvas)).pipe(
-			Effect.match({
-				onFailure: () =>
-					issue({
-						code: "invalid_type",
-						stage: "input",
-						ref: { kind: "request", path },
-						message: "CanvasSpec could not be serialized as JSON.",
-						hint: "Remove non-JSON values or reduce deeply nested fields and retry.",
-					}),
-				onSuccess: (sizeBytes) =>
-					sizeBytes <= CANVAS_LIMITS.maxSerializedBytes
-						? undefined
-						: issue({
-								code: "canvas_limit_exceeded",
-								stage: "canvas",
-								ref: { kind: "request", path },
-								message: `CanvasSpec exceeds ${CANVAS_LIMITS.maxSerializedBytes} serialized bytes.`,
-								hint: "Split the visualization into a smaller canvas or reduce repeated text and points.",
-							}),
-			}),
-		),
-);
+export function serializedCanvasLimitIssue(
+	canvas: unknown,
+	path: "spec" | "source.scene",
+): BuildIssue | undefined {
+	return Result.match(
+		Result.try(() => jsonSizeBytes(canvas)),
+		{
+			onFailure: () =>
+				issue({
+					code: "invalid_type",
+					stage: "input",
+					ref: { kind: "request", path },
+					message: "CanvasSpec could not be serialized as JSON.",
+					hint: "Remove non-JSON values or reduce deeply nested fields and retry.",
+				}),
+			onSuccess: (sizeBytes) =>
+				sizeBytes <= CANVAS_LIMITS.maxSerializedBytes
+					? undefined
+					: issue({
+							code: "canvas_limit_exceeded",
+							stage: "canvas",
+							ref: { kind: "request", path },
+							message: `CanvasSpec exceeds ${CANVAS_LIMITS.maxSerializedBytes} serialized bytes.`,
+							hint: "Split the visualization into a smaller canvas or reduce repeated text and points.",
+						}),
+		},
+	);
+}

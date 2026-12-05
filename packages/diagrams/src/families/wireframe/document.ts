@@ -1,5 +1,14 @@
 // Maintained fixture literals/factories are trusted: invalid fixture data is a startup defect, not user input.
-import { Effect, Schema, Array as Arr, Option, Result, String as Str, Record as Rec } from "effect";
+import {
+	Effect,
+	Schema,
+	Array as Arr,
+	Option,
+	Result,
+	String as Str,
+	Record as Rec,
+	Predicate,
+} from "effect";
 import { cleanToolString, slug } from "../../clean-text";
 
 import { DiagramStyle, SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
@@ -675,9 +684,6 @@ export function parseWireframeDiagram(
 	);
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-	typeof value === "object" && value !== null && !Arr.isArray(value);
-
 /**
  * The first of `keys` a record sets, removed from `rest`. An empty string or
  * null reads as unset, except where a list belongs (`list`): a null there is
@@ -823,7 +829,7 @@ const ITEM_KEYS = ["items", "options", "links", "tabs", "entries", "crumbs", "va
 
 /** An item written as an object reads as its text; `active: true` marks it the active one. */
 function itemText(item: unknown): unknown {
-	if (!isRecord(item)) return words(item);
+	if (!Predicate.isObject(item)) return words(item);
 	// An object naming none of these stays as written, for the schema to reject.
 	return words(
 		item["text"] ?? item["label"] ?? item["title"] ?? item["name"] ?? item["value"] ?? item,
@@ -854,7 +860,7 @@ function chartKind(value: string): (typeof WIREFRAME_CHART_KINDS)[number] | unde
 }
 
 function resolveComponent(input: unknown): unknown {
-	if (!isRecord(input)) return input;
+	if (!Predicate.isObject(input)) return input;
 	const rest: Record<string, unknown> = { ...input };
 	delete rest["id"];
 	let raw = take(rest, ["type", "component", "widget", "element"]);
@@ -920,7 +926,7 @@ function resolveComponent(input: unknown): unknown {
 		if (title !== undefined) resolved["title"] = words(title);
 		// A container's items written as components are its children.
 		const items = rest["items"];
-		const nested = Arr.isArray(items) && Arr.some(items, isRecord) ? items : undefined;
+		const nested = Arr.isArray(items) && Arr.some(items, Predicate.isObject) ? items : undefined;
 		if (nested) delete rest["items"];
 		const list = children !== undefined ? children : nested;
 		if (Arr.isArray(list)) resolved["children"] = Arr.map(list, resolveComponent);
@@ -959,7 +965,7 @@ function resolveComponent(input: unknown): unknown {
 				Arr.findFirst(
 					items,
 					(item) =>
-						isRecord(item) &&
+						Predicate.isObject(item) &&
 						(item["active"] === true || item["selected"] === true || item["current"] === true),
 				),
 			);
@@ -1111,7 +1117,7 @@ const DEVICE_ALIASES: Readonly<Record<string, string>> = {
  * name.
  */
 export function resolveWireframeShorthand(input: unknown): unknown {
-	if (!isRecord(input)) return input;
+	if (!Predicate.isObject(input)) return input;
 	const chart: Record<string, unknown> = { ...input };
 	let screens = take(chart, ["screens", "pages", "views", "frames"], true);
 	// A lone screen's components at the top read as that screen; anything else there is left as written.
@@ -1136,11 +1142,11 @@ export function resolveWireframeShorthand(input: unknown): unknown {
 	if (!Arr.isArray(screens)) return screens === undefined ? chart : { ...chart, screens };
 	const used = new Set(
 		Arr.flatMap(screens, (screen) =>
-			isRecord(screen) && typeof screen["id"] === "string" ? [screen["id"]] : [],
+			Predicate.isObject(screen) && typeof screen["id"] === "string" ? [screen["id"]] : [],
 		),
 	);
 	const resolvedScreens = Arr.map(screens, (screen, index) => {
-		if (!isRecord(screen)) return screen;
+		if (!Predicate.isObject(screen)) return screen;
 		const rest: Record<string, unknown> = { ...screen };
 		const name = words(take(rest, ["name", "title", "label"]));
 		const children = take(rest, CHILDREN_KEYS, true);
@@ -1168,7 +1174,7 @@ export function resolveWireframeShorthand(input: unknown): unknown {
 			id,
 			...(name === undefined ? {} : { name }),
 			...(deviceName === undefined ? {} : { device: deviceName }),
-			...(isRecord(resolvedAlign) && resolvedAlign["align"] !== undefined
+			...(Predicate.isObject(resolvedAlign) && resolvedAlign["align"] !== undefined
 				? { align: resolvedAlign["align"] }
 				: {}),
 			...(Arr.isArray(children)
@@ -1187,7 +1193,7 @@ export function resolveWireframeShorthand(input: unknown): unknown {
 	const index = (map: Map<string, string | undefined>, spelling: string, id: string) =>
 		map.set(spelling, map.has(spelling) && map.get(spelling) !== id ? undefined : id);
 	for (const screen of resolvedScreens)
-		if (isRecord(screen) && typeof screen["id"] === "string") {
+		if (Predicate.isObject(screen) && typeof screen["id"] === "string") {
 			ids.add(screen["id"]);
 			index(byId, squash(screen["id"]), screen["id"]);
 			if (typeof screen["name"] === "string") index(byName, squash(screen["name"]), screen["id"]);
@@ -1198,7 +1204,7 @@ export function resolveWireframeShorthand(input: unknown): unknown {
 		return byId.has(spelling) ? byId.get(spelling) : byName.get(spelling);
 	};
 	const retarget = (component: unknown): unknown => {
-		if (!isRecord(component)) return component;
+		if (!Predicate.isObject(component)) return component;
 		const target = component["target"];
 		const named = typeof target === "string" ? lookup(target) : undefined;
 		const children = component["children"];
@@ -1211,7 +1217,7 @@ export function resolveWireframeShorthand(input: unknown): unknown {
 	return {
 		...chart,
 		screens: Arr.map(resolvedScreens, (screen) =>
-			isRecord(screen) && Arr.isArray(screen["children"])
+			Predicate.isObject(screen) && Arr.isArray(screen["children"])
 				? { ...screen, children: Arr.map(screen["children"], retarget) }
 				: screen,
 		),
@@ -1325,7 +1331,7 @@ export function normalizeWireframe(spec: WireframeDocument): WireframeDiagram {
 }
 /** Refuse oversized/deep unknown trees before recursive aliases or Schema decoding. */
 function inputSizeIssue(input: unknown): WireframeValidationIssue | undefined {
-	if (!isRecord(input)) return undefined;
+	if (!Predicate.isObject(input)) return undefined;
 	const issue = (path: string, message: string, hint: string): WireframeValidationIssue => ({
 		code: "wireframe_too_large",
 		path,
@@ -1360,7 +1366,7 @@ function inputSizeIssue(input: unknown): WireframeValidationIssue | undefined {
 					`Components nest more than ${WIREFRAME_MAX_DEPTH} levels deep.`,
 					"Drop wrapper rows and columns that hold a single child.",
 				);
-			if (!isRecord(item)) continue;
+			if (!Predicate.isObject(item)) continue;
 			const children = take({ ...item }, CHILDREN_KEYS, true);
 			const rawType =
 				item["type"] ?? item["component"] ?? item["widget"] ?? item["element"] ?? item["kind"];
@@ -1377,7 +1383,7 @@ function inputSizeIssue(input: unknown): WireframeValidationIssue | undefined {
 	};
 	if (Arr.isArray(screens)) {
 		for (const [index, screen] of screens.entries()) {
-			if (!isRecord(screen)) continue;
+			if (!Predicate.isObject(screen)) continue;
 			const result = visit(
 				take({ ...screen }, CHILDREN_KEYS, true),
 				1,
@@ -1394,7 +1400,7 @@ function inputSizeIssue(input: unknown): WireframeValidationIssue | undefined {
 	return undefined;
 }
 export function prepareWireframe(input: unknown): Result.Result<unknown, WireframeValidationError> {
-	if (!isRecord(input) || !("spec" in input)) return Result.succeed(input);
+	if (!Predicate.isObject(input) || !("spec" in input)) return Result.succeed(input);
 	const sizeIssue = inputSizeIssue(input["spec"]);
 	return sizeIssue
 		? Result.fail(WireframeValidationError.fromIssues([sizeIssue]))

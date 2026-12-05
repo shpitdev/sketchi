@@ -4,8 +4,8 @@ import {
 	type Mindmap,
 	type MindmapTopic,
 	parseMindmap,
-	mindmapLayoutIssues,
-} from "@sketchi/diagrams/families/mindmap/index";
+} from "@sketchi/diagrams/families/mindmap/document";
+import { mindmapLayoutIssues } from "@sketchi/diagrams/families/mindmap/readout";
 // Maintained scenario literals are trusted fixture data; invalid construction is a fixture defect.
 import { Result } from "effect";
 

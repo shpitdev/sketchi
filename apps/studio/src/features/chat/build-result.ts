@@ -1,12 +1,6 @@
 import { CanvasSpec } from "@sketchi/drawing";
 import { convertSceneToExcalidraw } from "@sketchi/drawing/excalidraw";
-import { sequenceBuild } from "@sketchi/diagrams/families/sequence/build";
-import { familyForType } from "@sketchi/diagrams/family";
-import { stateLabel } from "@sketchi/diagrams/families/state-machine/document";
-import {
-	flowchartBuild,
-	type BuildFlowchartResult,
-} from "@sketchi/diagrams/families/flowchart/build";
+import { families, type DiagramFamily, type FamilyBuildResult } from "@sketchi/diagrams/family";
 
 import { Result, Schema } from "effect";
 import { type ChatMessage } from "@/features/chat/chat-message";
@@ -16,188 +10,9 @@ import { type ReadyStudioArtifact } from "./surface";
 type MessagePart = ChatMessage["parts"][number];
 
 /** A canonical build result from any Studio build tool. */
-export type StudioBuildResult =
-	| BuildFlowchartResult
-	| ReturnType<typeof familyForType<"mindmap">>["contracts"]["output"]["Type"]
-	| typeof sequenceBuild.result.Type
-	| ReturnType<typeof familyForType<"timeline">>["contracts"]["output"]["Type"]
-	| ReturnType<typeof familyForType<"chart">>["contracts"]["output"]["Type"]
-	| ReturnType<typeof familyForType<"state-machine">>["contracts"]["output"]["Type"]
-	| ReturnType<typeof familyForType<"gantt">>["contracts"]["output"]["Type"]
-	| ReturnType<typeof familyForType<"er">>["contracts"]["output"]["Type"]
-	| ReturnType<typeof familyForType<"class">>["contracts"]["output"]["Type"]
-	| ReturnType<typeof familyForType<"org-chart">>["contracts"]["output"]["Type"]
-	| ReturnType<typeof familyForType<"venn">>["contracts"]["output"]["Type"]
-	| ReturnType<typeof familyForType<"journey">>["contracts"]["output"]["Type"]
-	| ReturnType<typeof familyForType<"sankey">>["contracts"]["output"]["Type"]
-	| ReturnType<typeof familyForType<"wireframe">>["contracts"]["output"]["Type"]
-	| ReturnType<typeof familyForType<"quadrant">>["contracts"]["output"]["Type"];
+export type StudioBuildResult = FamilyBuildResult;
 
-type MindmapTopic = {
-	readonly label: string;
-	readonly children?: readonly MindmapTopic[] | undefined;
-};
-const topicLabels = (topic: MindmapTopic): string[] => [
-	topic.label,
-	...(topic.children ?? []).flatMap(topicLabels),
-];
-
-const BUILD_TOOLS = {
-	"tool-build_mindmap": {
-		family: "mindmap",
-		decodeResult: Schema.decodeUnknownResult(familyForType("mindmap").contracts.output),
-		labels: (input: unknown) => {
-			const decoded = Schema.decodeUnknownResult(familyForType("mindmap").studioInput)(input);
-			return Result.isSuccess(decoded) ? topicLabels(decoded.success.spec.root) : [];
-		},
-	},
-	"tool-build_chart": {
-		family: "chart",
-		decodeResult: Schema.decodeUnknownResult(familyForType("chart").contracts.output),
-		labels: (input: unknown) => {
-			const decoded = Schema.decodeUnknownResult(familyForType("chart").studioInput)(input);
-			return Result.isSuccess(decoded) ? [...decoded.success.spec.categories] : [];
-		},
-	},
-	"tool-build_timeline": {
-		family: "timeline",
-		decodeResult: Schema.decodeUnknownResult(familyForType("timeline").contracts.output),
-		labels: (input: unknown) => {
-			const decoded = Schema.decodeUnknownResult(familyForType("timeline").studioInput)(input);
-			return Result.isSuccess(decoded)
-				? decoded.success.spec.events.map((event) => event.label)
-				: [];
-		},
-	},
-	"tool-build_flowchart": {
-		family: "flowchart",
-		decodeResult: Schema.decodeUnknownResult(flowchartBuild.result),
-		labels: (input: unknown) => {
-			const decoded = Schema.decodeUnknownResult(flowchartBuild.request, {
-				errors: "all",
-				reportInput: true,
-			})(input);
-			return Result.isSuccess(decoded)
-				? Object.values(decoded.success.spec.nodes).map((node) =>
-						typeof node === "string" ? node : node.label,
-					)
-				: [];
-		},
-	},
-	"tool-build_sequence_diagram": {
-		family: "sequence",
-		decodeResult: Schema.decodeUnknownResult(sequenceBuild.result),
-		labels: (input: unknown) => {
-			const decoded = Schema.decodeUnknownResult(sequenceBuild.toolInput, {
-				errors: "all",
-				reportInput: true,
-			})(input);
-			return Result.isSuccess(decoded)
-				? decoded.success.spec.participants.map((participant) => participant.label)
-				: [];
-		},
-	},
-	"tool-build_gantt": {
-		family: "gantt",
-		decodeResult: Schema.decodeUnknownResult(familyForType("gantt").contracts.output),
-		labels: (input: unknown) => {
-			const decoded = Schema.decodeUnknownResult(familyForType("gantt").studioInput)(input);
-			return Result.isSuccess(decoded) ? decoded.success.spec.tasks.map((task) => task.label) : [];
-		},
-	},
-	"tool-build_state_machine": {
-		family: "state-machine",
-		decodeResult: Schema.decodeUnknownResult(familyForType("state-machine").contracts.output),
-		labels: (input: unknown) => {
-			const decoded = Schema.decodeUnknownResult(familyForType("state-machine").studioInput)(input);
-			return Result.isSuccess(decoded)
-				? decoded.success.spec.states.flatMap((state) => {
-						const label = stateLabel(state);
-						return label === undefined ? [] : [label];
-					})
-				: [];
-		},
-	},
-	"tool-build_er_diagram": {
-		family: "er",
-		decodeResult: Schema.decodeUnknownResult(familyForType("er").contracts.output),
-		labels: (input: unknown) => {
-			const decoded = Schema.decodeUnknownResult(familyForType("er").studioInput)(input);
-			return Result.isSuccess(decoded)
-				? decoded.success.spec.entities.map((entity) => entity.name ?? entity.id)
-				: [];
-		},
-	},
-	"tool-build_class_diagram": {
-		family: "class",
-		decodeResult: Schema.decodeUnknownResult(familyForType("class").contracts.output),
-		labels: (input: unknown) => {
-			const decoded = Schema.decodeUnknownResult(familyForType("class").studioInput)(input);
-			return Result.isSuccess(decoded)
-				? decoded.success.spec.classes.map((node) => node.name ?? node.id)
-				: [];
-		},
-	},
-	"tool-build_wireframe": {
-		family: "wireframe",
-		decodeResult: Schema.decodeUnknownResult(familyForType("wireframe").contracts.output),
-		labels: (input: unknown) => {
-			const decoded = Schema.decodeUnknownResult(familyForType("wireframe").studioInput)(input);
-			return Result.isSuccess(decoded)
-				? decoded.success.spec.screens.map((screen) => screen.name)
-				: [];
-		},
-	},
-	"tool-build_org_chart": {
-		family: "org-chart",
-		decodeResult: Schema.decodeUnknownResult(familyForType("org-chart").contracts.output),
-		labels: (input: unknown) => {
-			const decoded = Schema.decodeUnknownResult(familyForType("org-chart").studioInput)(input);
-			return Result.isSuccess(decoded)
-				? decoded.success.spec.people.map((person) => person.name)
-				: [];
-		},
-	},
-	"tool-build_venn_diagram": {
-		family: "venn",
-		decodeResult: Schema.decodeUnknownResult(familyForType("venn").contracts.output),
-		labels: (input: unknown) => {
-			const decoded = Schema.decodeUnknownResult(familyForType("venn").studioInput)(input);
-			return Result.isSuccess(decoded) ? decoded.success.spec.sets.map((set) => set.label) : [];
-		},
-	},
-	"tool-build_journey_map": {
-		family: "journey",
-		decodeResult: Schema.decodeUnknownResult(familyForType("journey").contracts.output),
-		labels: (input: unknown) => {
-			const decoded = Schema.decodeUnknownResult(familyForType("journey").studioInput)(input);
-			return Result.isSuccess(decoded)
-				? decoded.success.spec.stages.flatMap((stage) => stage.steps.map((step) => step.label))
-				: [];
-		},
-	},
-	"tool-build_sankey": {
-		family: "sankey",
-		decodeResult: Schema.decodeUnknownResult(familyForType("sankey").contracts.output),
-		labels: (input: unknown) => {
-			const decoded = Schema.decodeUnknownResult(familyForType("sankey").studioInput)(input);
-			return Result.isSuccess(decoded) ? decoded.success.spec.nodes.map((node) => node.label) : [];
-		},
-	},
-	"tool-build_quadrant_chart": {
-		family: "quadrant",
-		decodeResult: Schema.decodeUnknownResult(familyForType("quadrant").contracts.output),
-		labels: (input: unknown) => {
-			const decoded = Schema.decodeUnknownResult(familyForType("quadrant").studioInput)(input);
-			return Result.isSuccess(decoded)
-				? decoded.success.spec.points.map((point) => point.label)
-				: [];
-		},
-	},
-} as const;
-
-export type DiagramToolPartType = keyof typeof BUILD_TOOLS;
-export type DiagramToolFamily = (typeof BUILD_TOOLS)[DiagramToolPartType]["family"];
+export type DiagramToolPartType = DiagramFamily["toolPart"];
 
 export interface DiagramToolPart {
 	type: DiagramToolPartType;
@@ -208,31 +23,22 @@ export interface DiagramToolPart {
 	errorText?: string;
 }
 
+const BUILD_TOOLS = new Map(
+	families.map((family) => [
+		family.toolPart,
+		{ family, decodeResult: Schema.decodeUnknownResult(family.contracts.output) },
+	]),
+);
+
+function buildTool(part: DiagramToolPart) {
+	const tool = BUILD_TOOLS.get(part.type);
+	if (!tool) throw new Error(`Unknown diagram tool: ${part.type}`);
+	return tool;
+}
+
 export function isDiagramToolPart(part: MessagePart): part is DiagramToolPart & MessagePart {
-	return Object.hasOwn(BUILD_TOOLS, part.type);
+	return families.some((family) => family.toolPart === part.type);
 }
-
-export function diagramToolFamily(part: DiagramToolPart): DiagramToolFamily {
-	return BUILD_TOOLS[part.type].family;
-}
-
-const FAMILY_NAMES: Readonly<Record<DiagramToolFamily, string>> = {
-	flowchart: "flowchart",
-	mindmap: "mindmap",
-	sequence: "sequence diagram",
-	timeline: "timeline",
-	chart: "chart",
-	"state-machine": "state machine",
-	gantt: "Gantt chart",
-	er: "ER diagram",
-	class: "class diagram",
-	"org-chart": "org chart",
-	venn: "Venn diagram",
-	journey: "journey map",
-	sankey: "Sankey diagram",
-	wireframe: "wireframe",
-	quadrant: "quadrant chart",
-};
 
 /**
  * The tool card heading, and whether the call is still being written or
@@ -243,7 +49,7 @@ export function diagramToolCardStatus(
 	part: DiagramToolPart,
 	active: boolean,
 ): { readonly stopped: boolean; readonly title: string; readonly writing: boolean } {
-	const family = FAMILY_NAMES[diagramToolFamily(part)];
+	const family = buildTool(part).family.docs.noun;
 	if (part.state === "input-streaming" || part.state === "input-available") {
 		if (!active) return { stopped: true, title: `Stopped drawing your ${family}`, writing: false };
 		return {
@@ -283,8 +89,7 @@ export function buildResultOf(part: DiagramToolPart): StudioBuildResult | undefi
 	const output = part.output;
 	const cacheable = typeof output === "object" && output !== null;
 	if (cacheable && decodedResults.has(output)) return decodedResults.get(output);
-	const decoded: Result.Result<StudioBuildResult, unknown> =
-		BUILD_TOOLS[part.type].decodeResult(output);
+	const decoded: Result.Result<StudioBuildResult, unknown> = buildTool(part).decodeResult(output);
 	const result = Result.isSuccess(decoded) ? decoded.success : undefined;
 	if (cacheable) decodedResults.set(output, result);
 	return result;
@@ -343,8 +148,8 @@ export function deriveBuildState(
 				.find((part) => part.state === "input-streaming" || part.state === "input-available")
 		: undefined;
 	const ghostLabels = activePart
-		? BUILD_TOOLS[activePart.type]
-				.labels(activePart.input)
+		? buildTool(activePart)
+				.family.toolLabels(activePart.input)
 				.map((label) => label.trim())
 				.filter((label) => label.length > 0)
 				.slice(0, 24)

@@ -1,3 +1,4 @@
+import { Predicate } from "effect";
 import generatedCatalogJson from "./generated/icon-catalog.json" with { type: "json" };
 import { decodeIconManifest, type IconManifest, type SketchiIcon } from "./manifest";
 import { canonicalIconSlug } from "./folded-slugs";
@@ -8,12 +9,8 @@ interface IconCatalog {
 	readonly sources: Readonly<Record<string, string>>;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function decodeSources(value: unknown): Record<string, string> {
-	if (!isRecord(value)) {
+	if (!Predicate.isObject(value)) {
 		throw new Error("Generated icon source map is invalid.");
 	}
 	const sources: Record<string, string> = {};
@@ -27,7 +24,7 @@ function decodeSources(value: unknown): Record<string, string> {
 }
 
 function decodeCatalog(value: unknown): IconCatalog {
-	if (!isRecord(value)) {
+	if (!Predicate.isObject(value)) {
 		throw new Error("Generated icon catalog is invalid.");
 	}
 	const manifest = decodeIconManifest(value.manifest);

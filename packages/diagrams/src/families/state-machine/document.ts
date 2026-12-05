@@ -1,5 +1,5 @@
 // Maintained fixture literals/factories are trusted: invalid fixture data is a startup defect, not user input.
-import { Effect, Schema, Array as Arr, Option, Result } from "effect";
+import { Effect, Schema, Array as Arr, Option, Result, Predicate } from "effect";
 import { cleanToolString, slug } from "../../clean-text";
 
 import { DiagramStyle, SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
@@ -607,9 +607,6 @@ export const mediaPlayerStateMachine = parseStateMachineDiagram({
 	],
 }).pipe(Result.getOrThrow);
 
-const isStateRecord = (value: unknown): value is Record<string, unknown> =>
-	typeof value === "object" && value !== null && !Array.isArray(value);
-
 /**
  * A final state with outgoing transitions both ends the machine and continues, so it becomes a
  * regular state with a transition to its own unnamed final state. Ids built only from "end" and
@@ -617,17 +614,21 @@ const isStateRecord = (value: unknown): value is Record<string, unknown> =>
  * every surface that accepts a state machine repairs it the same way before validation.
  */
 export function splitContinuingFinalStates(input: unknown): unknown {
-	if (!isStateRecord(input)) return input;
+	if (!Predicate.isObject(input)) return input;
 	const { states, transitions } = input;
 	if (!Array.isArray(states) || !Array.isArray(transitions)) return input;
 	const sources = new Set(
-		transitions.map((transition) => (isStateRecord(transition) ? transition["source"] : undefined)),
+		transitions.map((transition) =>
+			Predicate.isObject(transition) ? transition["source"] : undefined,
+		),
 	);
 	const continuing = (state: unknown): state is Record<string, unknown> =>
-		isStateRecord(state) && state["kind"] === "final" && sources.has(state["id"]);
+		Predicate.isObject(state) && state["kind"] === "final" && sources.has(state["id"]);
 	if (!states.some(continuing)) return input;
 	const unused = (entries: readonly unknown[]) => {
-		const used = new Set(entries.map((entry) => (isStateRecord(entry) ? entry["id"] : undefined)));
+		const used = new Set(
+			entries.map((entry) => (Predicate.isObject(entry) ? entry["id"] : undefined)),
+		);
 		return (base: string) => {
 			let id = base;
 			for (let suffix = 2; used.has(id); suffix += 1) id = `${base}-${suffix}`;

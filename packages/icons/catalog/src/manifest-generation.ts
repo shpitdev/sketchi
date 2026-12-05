@@ -1,3 +1,4 @@
+import { Predicate } from "effect";
 import { type IconColor, isIconColor } from "./color-mode";
 import type { IconManifest, SketchiIcon, SketchiIconViewBox } from "./manifest";
 import { canonicalIconSlug, FOLDED_INTO_SLUG } from "./folded-slugs";
@@ -685,13 +686,9 @@ const UPPERCASE_WORDS = new Set([
 	"ux",
 ]);
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function isViewBox(value: unknown): value is SketchiIconViewBox {
 	return (
-		isRecord(value) &&
+		Predicate.isObject(value) &&
 		typeof value.height === "number" &&
 		typeof value.minX === "number" &&
 		typeof value.minY === "number" &&
@@ -701,9 +698,9 @@ function isViewBox(value: unknown): value is SketchiIconViewBox {
 
 function isSourceIcon(value: unknown): value is SourceIcon {
 	return (
-		isRecord(value) &&
+		Predicate.isObject(value) &&
 		// A folded mark lends only its names, so it is never measured for color.
-		(value.color === undefined || (isRecord(value.color) && isIconColor(value.color))) &&
+		(value.color === undefined || (Predicate.isObject(value.color) && isIconColor(value.color))) &&
 		typeof value.bytes === "number" &&
 		typeof value.collection === "string" &&
 		typeof value.slug === "string" &&
@@ -720,7 +717,7 @@ function isSourceIcon(value: unknown): value is SourceIcon {
 
 function decodeSourceData(value: unknown): SourceData {
 	if (
-		!isRecord(value) ||
+		!Predicate.isObject(value) ||
 		!Array.isArray(value.icons) ||
 		!value.icons.every(isSourceIcon) ||
 		(value.generatedAt !== undefined && typeof value.generatedAt !== "string")

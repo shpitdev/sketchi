@@ -13,6 +13,7 @@ import {
 import {
 	DIAGRAM_TYPES,
 	familyForType,
+	isFamilyInvalidStatus,
 	type CanonicalDiagramDocument,
 	type FamilyBuildResult,
 } from "@sketchi/diagrams/family";
@@ -206,6 +207,7 @@ export function buildFailure(
 	if (Arr.some(result.issues, (entry) => Str.endsWith("_too_large")(entry.code))) {
 		return failure("limit_exceeded", issues);
 	}
+	if (isFamilyInvalidStatus(result.status)) return failure("invalid_generated_document", issues);
 	switch (result.status) {
 		// So is a drawing too large for one canvas. As with a family limit, repair could only
 		// fit it by dropping what the request states, so the caller splits the request.
@@ -219,21 +221,6 @@ export function buildFailure(
 				),
 			);
 		case "invalid_input":
-		case "invalid_flowchart":
-		case "invalid_mindmap":
-		case "invalid_sequence":
-		case "invalid_timeline":
-		case "invalid_chart":
-		case "invalid_state_machine":
-		case "invalid_gantt":
-		case "invalid_er_diagram":
-		case "invalid_class_diagram":
-		case "invalid_org_chart":
-		case "invalid_venn_diagram":
-		case "invalid_journey":
-		case "invalid_sankey":
-		case "invalid_wireframe":
-		case "invalid_quadrant_chart":
 			return failure("invalid_generated_document", issues);
 		case "quality_failed":
 			return failure("quality_failed", issues);
