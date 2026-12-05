@@ -121,9 +121,15 @@ export const runGenerator = Effect.fn("diagramScenarios.runGenerator")(function*
 			const handle = yield* ChildProcess.make(command, {
 				...generatorKill,
 				env,
+				extendEnv: true,
 				shell: true,
 				stdin: Stream.make(new TextEncoder().encode(stdin)),
 			});
+			// The spawner signals the process group as soon as the shell exits nonzero. Unreferenced,
+			// the group's descendants keep the output grace below; re-referencing on scope close
+			// lets the spawner terminate the group then.
+			const reference = yield* handle.unref;
+			yield* Effect.addFinalizer(() => Effect.ignore(reference));
 			const stdout: Uint8Array[] = [];
 			const stderr: Uint8Array[] = [];
 			const collect = (stream: typeof handle.stdout, into: Uint8Array[]) =>

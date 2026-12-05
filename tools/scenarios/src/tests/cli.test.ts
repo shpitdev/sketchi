@@ -328,6 +328,30 @@ describe("generator command", () => {
 		});
 
 	it.live.runIf(process.platform !== "win32")(
+		"inherits the environment and keeps descendants' stderr after a failing exit",
+		() =>
+			Effect.gen(function* () {
+				process.env.SKETCHI_TEST_GENERATOR_SENTINEL = "yes";
+				const command = [
+					'test "$SKETCHI_TEST_GENERATOR_SENTINEL" = yes || { echo "missing env" >&2; exit 37; }',
+					"(sleep .2; printf 'late error\\n' >&2) &",
+					"exit 7",
+				].join("\n");
+				const exit = yield* Effect.exit(
+					runGenerator(command, "", {}).pipe(Effect.provide(NodeServices.layer)),
+				);
+				delete process.env.SKETCHI_TEST_GENERATOR_SENTINEL;
+				assert.isTrue(Exit.isFailure(exit));
+				if (Exit.isFailure(exit))
+					assert.strictEqual(
+						(Cause.squash(exit.cause) as { message?: string }).message,
+						"Generator command exited with 7.\nlate error\n",
+					);
+			}),
+		10_000,
+	);
+
+	it.live.runIf(process.platform !== "win32")(
 		"kills the generator and its descendants at the timeout, with the grader's message",
 		() =>
 			Effect.scoped(
