@@ -545,6 +545,27 @@
       }
     }
   },
+  "createCanvas": {
+    "invalid_canvas": {
+      "status": 422,
+      "cacheControl": "no-store",
+      "body": {
+        "status": "invalid_canvas",
+        "issues": [
+          {
+            "code": "export_invalid_scene",
+            "severity": "error",
+            "stage": "export",
+            "ref": {
+              "kind": "artifact"
+            },
+            "message": "Excalidraw scene must contain at least one shape.",
+            "hint": "Inspect the rendered scene and retry with a simpler layout or patch."
+          }
+        ]
+      }
+    }
+  },
   "requestTooLarge": {
     "status": 413,
     "cacheControl": "no-store",

@@ -262,6 +262,43 @@ const patchCases = [
 	["storage_failed", failure("storage_failed", "storage_write_failed")],
 ] as const;
 
+function canvasSpec(elements: unknown[], layers: unknown[] = []) {
+	return {
+		kind: "canvas",
+		version: 1,
+		diagramId: "canvas-http",
+		title: "HTTP compatibility",
+		width: 600,
+		height: 600,
+		accentColor: "#111827",
+		backgroundColor: "#ffffff",
+		layers,
+		layouts: [],
+		elements,
+		zOrder: elements.map((element) => (element as { readonly id: string }).id),
+	};
+}
+
+// createCanvas runs for real: its status comes from the workflow, not a stub.
+// Every shape sits on a hidden layer, so the export is empty: the caller's canvas to repair.
+const hiddenCanvas = canvasSpec(
+	[
+		{
+			type: "node",
+			id: "hidden",
+			nodeId: "hidden",
+			shape: "rectangle",
+			x: 10,
+			y: 10,
+			width: 100,
+			height: 60,
+			label: "Hidden",
+			layerId: "back",
+		},
+	],
+	[{ id: "back", visible: false }],
+);
+
 describe("exact-base Code Mode HTTP status compatibility corpus", () => {
 	it("maps every public result family through the production handlers", async () => {
 		const flowchart: Record<string, unknown> = {};
@@ -312,6 +349,21 @@ describe("exact-base Code Mode HTTP status compatibility corpus", () => {
 			);
 		}
 
+		const canvas = await observe(
+			await serve(
+				env,
+				postRequest("https://studio.test/api/v1/canvases/create", { spec: hiddenCanvas }),
+			),
+		);
+		// Build ids are random; the status and issues are the contract.
+		const createCanvas = {
+			invalid_canvas: {
+				status: canvas.status,
+				cacheControl: canvas.cacheControl,
+				body: { status: canvas.body.status, issues: canvas.body.issues },
+			},
+		};
+
 		const requestTooLarge = await observe(
 			await handleBuildFlowchartRequest(
 				env,
@@ -337,6 +389,7 @@ describe("exact-base Code Mode HTTP status compatibility corpus", () => {
 			mindmap,
 			getArtifact,
 			applyDiagramPatch,
+			createCanvas,
 			requestTooLarge,
 		};
 		const fixturePath = `${process.cwd()}/apps/studio/src/features/build/tests/fixtures/http-status-compatibility-v1.json`;
