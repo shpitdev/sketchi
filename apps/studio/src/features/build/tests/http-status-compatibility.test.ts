@@ -253,7 +253,7 @@ const patchCases = [
 	[
 		"invalid_canvas",
 		failure("invalid_canvas", "invalid_canvas_geometry", {
-			hint: "Use shorter text that fits the node, or rebuild the diagram with the new label.",
+			hint: "Use shorter text that fits the node. A patch of only replaceText on mindmap topics, org-chart names, or sequence participants and messages lays the diagram out again.",
 			message: 'Label does not fit inside node "node:topic-0-1" without changing its geometry.',
 			stage: "canvas",
 		}),

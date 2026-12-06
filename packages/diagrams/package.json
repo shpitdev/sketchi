@@ -39,6 +39,10 @@
 			"types": "./dist/canvas/patch-contract.d.ts",
 			"default": "./dist/canvas/patch-contract.js"
 		},
+		"./canvas/patch-rename": {
+			"types": "./dist/canvas/patch-rename.d.ts",
+			"default": "./dist/canvas/patch-rename.js"
+		},
 		"./families/chart/document": {
 			"types": "./dist/families/chart/document.d.ts",
 			"default": "./dist/families/chart/document.js"

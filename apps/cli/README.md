@@ -258,6 +258,10 @@ sketchi patch launch-map --json '{"operations":[{"op":"setStyle","selector":{"la
 `rerouteEdges`) without exposing raw Excalidraw mutation. It is fully offline,
 preserves the prior full revision, retains `document.json` unchanged as
 provenance, and makes `scene.json` authoritative.
+A patch of only `replaceText` operations that rename mindmap topics, org-chart
+names, or sequence participants and messages is the exception: it changes
+`document.json` and lays the diagram out again, so a longer label fits and the
+record stays canonical.
 Patched records report `authority: "patched"` and
 `documentAuthoritative: false`; restore a canonical revision before using
 `edit` again.

@@ -382,6 +382,37 @@ function applyTranslate(
 	return [];
 }
 
+/** A node or edge a replaceText names by the domain id its family drew it with. */
+export interface LabelRef {
+	readonly kind: "node" | "edge";
+	readonly id: string;
+}
+
+/**
+ * The nodes and edges a replaceText relabels, or undefined when it selects nothing or a text
+ * that is neither inside a selected element nor a copy of a selected label.
+ */
+export function replaceTextLabelRefs(
+	scene: CanvasInput,
+	operation: Extract<DiagramPatchOperation, { op: "replaceText" }>,
+): LabelRef[] | undefined {
+	const targets = resolveTargets(scene, operation.selector);
+	const elements = [...targets.nodes, ...targets.arrows];
+	if (elements.length === 0) return undefined;
+	const containers = new Set(elements.map((element) => element.id));
+	const labels = elements.flatMap((element) => (element.label ? [element.label] : []));
+	const covered = targets.texts.every(
+		(text) =>
+			(text.containerId !== undefined && containers.has(text.containerId)) ||
+			labelsMatch(labels, text.text),
+	);
+	if (!covered) return undefined;
+	return [
+		...targets.nodes.map((node): LabelRef => ({ kind: "node", id: node.nodeId })),
+		...targets.arrows.map((arrow): LabelRef => ({ kind: "edge", id: arrow.edgeId })),
+	];
+}
+
 function applyReplaceText(
 	scene: CanvasInput,
 	operation: Extract<DiagramPatchOperation, { op: "replaceText" }>,

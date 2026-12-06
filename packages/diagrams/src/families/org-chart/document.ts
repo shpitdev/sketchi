@@ -666,3 +666,21 @@ export function counts(diagram: OrgChartDiagram) {
 		edgeNoun: "reporting lines",
 	};
 }
+
+/** The document with the person a scene node id names renamed; undefined for any other id. */
+export function renameOrgPerson(
+	document: OrgChartDocument,
+	nodeId: string,
+	name: string,
+): OrgChartDocument | undefined {
+	return Option.getOrUndefined(
+		Option.flatMap(
+			Arr.findFirstIndex(document.people, (person) => cleanToolString(person.id) === nodeId),
+			(index) =>
+				Option.map(
+					Arr.modify(document.people, index, (person) => ({ ...person, name })),
+					(people) => ({ ...document, people }),
+				),
+		),
+	);
+}

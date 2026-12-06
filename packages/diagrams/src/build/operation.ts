@@ -83,7 +83,7 @@ export function defineBuild<
 			readonly document: N;
 			/** A family that resolves icons while validating reuses that checked model. */
 			readonly checked?: Result.Result<C, E>;
-			/** The authored document retained for an actual edit operation. */
+			/** The authored document to store, when it is not the decoded request spec. */
 			readonly storedDocument?: unknown;
 			readonly issues: P["Type"][];
 			readonly render: (scene: CanvasSpec) => Effect.Effect<{
@@ -338,12 +338,13 @@ export function defineBuild<
 				reason: { _tag: "Quality", quality: finalQuality },
 				context: finalContext,
 			});
+		// The authored spec, encoded, so a later rename rebuilds it through the same decode.
+		const document = resolved?.storedDocument ?? {
+			type: policy.name,
+			spec: yield* Schema.encodeEffect(policy.document)(request.spec).pipe(Effect.orDie),
+		};
 		const exported = yield* capabilities
-			.exportScene(scene, {
-				...request,
-				...delivery,
-				...(resolved?.storedDocument === undefined ? {} : { document: resolved.storedDocument }),
-			})
+			.exportScene(scene, { ...request, ...delivery, document })
 			.pipe(
 				Effect.mapError((error) =>
 					failure({

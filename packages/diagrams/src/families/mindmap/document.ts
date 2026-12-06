@@ -1,5 +1,5 @@
 import { DiagramStyle, SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
-import { Array, Effect, Result, Schema } from "effect";
+import { Array, Effect, Option, Result, Schema, String as Str } from "effect";
 import { cleanToolString, slug } from "../../clean-text";
 
 /** The document people and models author, and the CLI persists. Children are in reading order. */
@@ -172,4 +172,30 @@ export function counts(diagram: Mindmap) {
 		nodeCount: [...mindmapTopics(diagram.root)].length,
 		edgeCount: [...mindmapTopics(diagram.root)].length - 1,
 	};
+}
+
+/** The document with the topic a scene node id (`topic-0-…`) names relabelled; undefined for any other id. */
+export function renameMindmapTopic(
+	document: MindmapDocument,
+	nodeId: string,
+	label: string,
+): MindmapDocument | undefined {
+	const match = /^topic-0((?:-\d+)*)$/.exec(nodeId);
+	if (!match) return undefined;
+	const relabel = (topic: MindmapTopic, path: readonly number[]): Option.Option<MindmapTopic> => {
+		const [index, ...rest] = path;
+		if (index === undefined) return Option.some({ ...topic, label });
+		return Option.flatMap(Array.get(topic.children ?? [], index), (child) =>
+			Option.flatMap(relabel(child, rest), (renamed) =>
+				Option.map(Array.replace(topic.children ?? [], index, renamed), (children) => ({
+					...topic,
+					children,
+				})),
+			),
+		);
+	};
+	const path = Array.map(Array.drop(Str.split(match[1] ?? "", "-"), 1), Number);
+	return Option.getOrUndefined(
+		Option.map(relabel(document.root, path), (root) => ({ ...document, root })),
+	);
 }
