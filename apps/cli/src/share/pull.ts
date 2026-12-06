@@ -3,7 +3,7 @@ import { Effect } from "effect";
 import type { StoredDiagram } from "../contracts";
 import { encodeJson, validateStorageId } from "../document";
 import { CliShareError } from "../errors";
-import { CliPngRenderer } from "../render/png-renderer";
+import { CliPngRenderer, decodeRenderInput } from "../render/png-renderer";
 import { ExcalidrawShare } from "./excalidraw";
 import { validateShareScene } from "./protocol";
 import { DiagramStore } from "../store/service";
@@ -45,9 +45,10 @@ export const pullIntoStore = Effect.fn("sketchi.cli.pullIntoStore")(function* (
 		.normalizeExcalidraw(raw)
 		.pipe(Effect.mapError(unsupportedPulledScene));
 	yield* validateShareScene(normalized);
-	yield* renderer
-		.renderPng({ excalidraw: normalized })
-		.pipe(Effect.mapError(unsupportedPulledScene));
+	yield* decodeRenderInput(normalized).pipe(
+		Effect.flatMap((excalidraw) => renderer.renderPng({ excalidraw })),
+		Effect.mapError(unsupportedPulledScene),
+	);
 	const diagram = yield* store.replaceWithDetached(
 		id,
 		new TextEncoder().encode(encodeJson(normalized)),

@@ -3,14 +3,12 @@ import { Effect, Option } from "effect";
 
 import { alternativeList } from "../document";
 import { type GenerationDestination, runGenerateWorkflow } from "../generate-workflow";
-import { DEFAULT_GENERATE_ENDPOINT, SKETCHI_GENERATE_ENDPOINT_ENV } from "../generation";
 import {
-	Command,
-	endpointFlag,
-	Flag,
-	invalidFlagValue,
-	missingRequiredFlag,
-} from "../terminal/effect-cli";
+	DEFAULT_GENERATE_ENDPOINT,
+	resolveGenerateEndpoint,
+	SKETCHI_GENERATE_ENDPOINT_ENV,
+} from "../generation";
+import { Command, Flag, invalidFlagValue, missingRequiredFlag } from "../terminal/effect-cli";
 import {
 	GenerateWizard,
 	liveGenerateWizardAvailable,
@@ -92,10 +90,12 @@ export const generateCommand = Command.make(
 				Flag.withMetavar("TYPE"),
 			),
 		),
-		endpoint: endpointFlag(
-			SKETCHI_GENERATE_ENDPOINT_ENV,
-			DEFAULT_GENERATE_ENDPOINT,
-			"Unauthenticated generate API URL; defaults to the production Sketchi endpoint.",
+		endpoint: Flag.String("endpoint").pipe(
+			Flag.withDefault(resolveGenerateEndpoint()),
+			Flag.withDescription(
+				"Unauthenticated generate API URL; defaults to the production Sketchi endpoint.",
+			),
+			Flag.withMetavar("URL"),
 		),
 		format: Flag.optional(
 			Flag.Literals("format", ["png", "excalidraw", "scene"]).pipe(
