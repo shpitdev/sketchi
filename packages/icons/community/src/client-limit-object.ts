@@ -1,10 +1,9 @@
-import "@tanstack/react-start/server-only";
-
-import { type ClientLimitDecision, takeClientRequest } from "@sketchi/community-icons";
 import { DurableObject } from "cloudflare:workers";
 
+import { type ClientLimitDecision, takeClientRequest } from "./client-limit";
+
 /**
- * One client address's recent requests, for an exact per-client limit. Studio names one
+ * One client address's recent requests, for an exact per-client limit. Each Worker names one
  * object per address, so concurrent requests from that address are counted one at a time.
  */
 export class ClientRateLimit extends DurableObject {

@@ -12,6 +12,10 @@
 		"./http-api": {
 			"types": "./dist/http-api.d.ts",
 			"default": "./dist/http-api.js"
+		},
+		"./client-limit-object": {
+			"types": "./dist/client-limit-object.d.ts",
+			"default": "./dist/client-limit-object.js"
 		}
 	},
 	"dependencies": {

@@ -6,7 +6,7 @@ import { type IconsHttpEnv, makeIconsHttpHandler } from "./http.server";
 
 import { handleIconMcpRequest, type IconsMcpEnv } from "./features/mcp/mcp.server";
 
-export { ClientRateLimit } from "./features/community/client-rate-limit.server";
+export { ClientRateLimit } from "@sketchi/community-icons/client-limit-object";
 
 const api = makeIconsHttpHandler();
 export default {

@@ -4,7 +4,7 @@ import handler from "@tanstack/react-start/server-entry";
 
 export { CodeModePngRenderer } from "./features/render/png-renderer-object.server";
 export { IconDrawBudget } from "./features/icons/budget-object.server";
-export { ClientRateLimit } from "./features/icons/client-rate-limit.server";
+export { ClientRateLimit } from "@sketchi/community-icons/client-limit-object";
 
 import { handleSketchiMcpRequest } from "./features/mcp/mcp.server";
 import type { StudioRequestBoundary } from "./server/runtime.server";
