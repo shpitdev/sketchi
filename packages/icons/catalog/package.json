@@ -17,10 +17,6 @@
 			"types": "./dist/concepts.d.ts",
 			"default": "./dist/concepts.js"
 		},
-		"./generic-prompts": {
-			"types": "./dist/generic-prompts.d.ts",
-			"default": "./dist/generic-prompts.js"
-		},
 		"./node-logo-svgs": {
 			"types": "./dist/node-logo-svgs.d.ts",
 			"default": "./dist/node-logo-svgs.json"
@@ -33,7 +29,6 @@
 			"types": "./dist/look-alikes.d.ts",
 			"default": "./dist/look-alikes.js"
 		},
-		"./node-logos/*": "./dist/node-logos/*",
 		"./svg/*": "./svg/*",
 		"./package.json": "./package.json",
 		"./http-api": {

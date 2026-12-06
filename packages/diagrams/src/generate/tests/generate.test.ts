@@ -76,7 +76,7 @@ function clientLayer(
 		Layer.provide(
 			Layer.mergeAll(
 				Layer.succeed(CloudflareAiGatewayBinding, {
-					gateway: () => ({ run, getUrl: () => Promise.resolve("https://gateway.invalid") }),
+					gateway: () => ({ run }),
 				}),
 				Layer.succeed(CloudflareGatewayChatConfig, {
 					collectLog: true,

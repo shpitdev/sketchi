@@ -151,7 +151,7 @@ function throughGateway(
 		Layer.provide(
 			Layer.mergeAll(
 				Layer.succeed(CloudflareAiGatewayBinding, {
-					gateway: () => ({ run, getUrl: () => Promise.resolve("https://gateway.invalid") }),
+					gateway: () => ({ run }),
 				}),
 				Layer.succeed(IconDrawGatewayConfig, {
 					gatewayId: "test",

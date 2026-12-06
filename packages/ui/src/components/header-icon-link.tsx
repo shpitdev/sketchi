@@ -12,13 +12,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip"
 function HeaderIconLink({
   children,
   className,
-  current = false,
   external = false,
   label,
   tooltip,
   ...props
 }: Omit<React.ComponentProps<"a">, "aria-label"> & {
-  current?: boolean
   external?: boolean
   /** Accessible name, e.g. "Sketchi on GitHub". */
   label: string
@@ -29,7 +27,6 @@ function HeaderIconLink({
     <Tooltip>
       <TooltipTrigger asChild>
         <a
-          aria-current={current ? "page" : undefined}
           aria-label={label}
           className={cn(
             "inline-flex h-10 min-w-10 shrink-0 items-center justify-center rounded-sm px-2 text-foreground/75 transition-colors hover:bg-card/70 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground pointer-coarse:h-11 pointer-coarse:min-w-11 [&_svg]:size-5 [&_svg]:shrink-0",

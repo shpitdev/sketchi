@@ -102,7 +102,6 @@ function fakeAiGateway(
 					),
 				);
 			},
-			getUrl: () => Promise.resolve("https://gateway.invalid"),
 		}),
 	};
 }

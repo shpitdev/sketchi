@@ -73,7 +73,6 @@ const wireResponse = (events: unknown[]) =>
 it("keeps the gateway settings, all family contracts and compact build results on the real handler/provider path", async () => {
 	const calls: GatewayData[] = [];
 	const gateway: CloudflareAiGateway = {
-		getUrl: async () => "",
 		run: async (data, options) => {
 			calls.push(data);
 			expect(options?.gateway).toEqual({
@@ -169,7 +168,6 @@ async function runWire(respond: (round: number) => Response, content = "Draw a f
 				SKETCHI_ARTIFACTS: new MemoryStudioObjectBucket(),
 				AI: {
 					gateway: () => ({
-						getUrl: async () => "",
 						run: async (data) => {
 							calls.push(data);
 							return respond(calls.length);
@@ -313,7 +311,6 @@ it.each(["request", "response body", "response body with stalled gateway cleanup
 				SKETCHI_ARTIFACTS: new MemoryStudioObjectBucket(),
 				AI: {
 					gateway: () => ({
-						getUrl: async () => "",
 						run: async (_data, options) => {
 							calls++;
 							options?.signal?.addEventListener("abort", () => gatewayAborted.resolve(), {
@@ -398,7 +395,6 @@ it.each(["response headers", "the next event"])(
 					SKETCHI_ARTIFACTS: new MemoryStudioObjectBucket(),
 					AI: {
 						gateway: () => ({
-							getUrl: async () => "",
 							run: async (_data, options) => {
 								calls++;
 								signal = options?.signal;
