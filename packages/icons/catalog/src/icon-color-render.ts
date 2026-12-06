@@ -1,8 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- The standalone Node renderer loads a local WASM asset before rasterizing icons.
-import { readFile } from "node:fs/promises";
-import { createRequire } from "node:module";
-
-import { initWasm, Resvg } from "@resvg/resvg-wasm";
+import { Resvg } from "@resvg/resvg-wasm";
 
 import { iconColor } from "./color-mode";
 import type { IconColor } from "./manifest";
@@ -13,17 +9,7 @@ import type { IconColor } from "./manifest";
 /** Marks are measured at this longest side: enough for thin strokes to count, fast for the whole catalog. */
 const ICON_COLOR_RENDER_SIZE = 128;
 
-let initialized = false;
-
-export async function initIconColorRenderer(): Promise<void> {
-	if (initialized) return;
-	initialized = true;
-	await initWasm(
-		await readFile(createRequire(import.meta.url).resolve("@resvg/resvg-wasm/index_bg.wasm")),
-	);
-}
-
-/** Render an SVG on a transparent canvas and classify it. Call initIconColorRenderer first. */
+/** Render an SVG on a transparent canvas and classify it. Call `initResvg` first. */
 export function measureIconColor(svg: string, name: string): IconColor {
 	const rendered = new Resvg(svg, {
 		fitTo: { mode: "width", value: ICON_COLOR_RENDER_SIZE },

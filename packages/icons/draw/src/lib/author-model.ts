@@ -1,6 +1,7 @@
 import { AnthropicClient, AnthropicLanguageModel } from "@effect/ai-anthropic";
 import {
 	type CloudflareAiGateway,
+	isTransientHttpStatus,
 	makeGatewayHttpClient,
 	stripAnthropicModelPrefix,
 } from "@sketchi/cloudflare/ai-gateway";
@@ -20,7 +21,6 @@ export const makeAuthorCall = (options: {
 	readonly config: IconDrawGatewayConfigValue;
 	readonly timeoutMs: number;
 	readonly retry: Schedule.Schedule<unknown, IconModelError>;
-	readonly transient: (status: number) => boolean;
 	readonly maxTokens: number;
 }) =>
 	Effect.fn("iconDraw.models.author")(function* (request: {
@@ -42,7 +42,7 @@ export const makeAuthorCall = (options: {
 					"anthropic-version": "2023-06-01",
 					"anthropic-beta": "server-side-fallback-2026-07-01",
 				},
-				collectLog: options.config.collectLog,
+				collectLog: true,
 				metadata: {
 					sketchiSurface: options.config.surface,
 					sketchiOperation: "icon-author",
@@ -68,7 +68,8 @@ export const makeAuthorCall = (options: {
 						max_tokens: options.maxTokens,
 						cache_control: { type: "ephemeral" },
 						thinking: { type: "adaptive" },
-						output_config: { effort: options.config.authorEffort },
+						// Low is enough to draw a mark and keeps rounds short.
+						output_config: { effort: "low" },
 						fallbacks: "default",
 					},
 				}).pipe(Effect.provideService(AnthropicClient.AnthropicClient, api));
@@ -97,7 +98,7 @@ export const makeAuthorCall = (options: {
 								: cause.message,
 						retryable:
 							status !== undefined && (status < 200 || status >= 300)
-								? options.transient(status)
+								? isTransientHttpStatus(status)
 								: cause.reason._tag === "NetworkError",
 					}),
 				),

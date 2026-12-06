@@ -63,7 +63,7 @@ export const publishCommunityIcon = Effect.fn("communityIcons.publish")(function
 			issues: fit,
 		});
 	}
-	const hash = yield* Effect.promise(() => communityIconHash(recipe));
+	const hash = yield* communityIconHash(recipe);
 	const store = yield* CommunityIconStore;
 	const existing = yield* store.findByHash(hash);
 	if (existing) {

@@ -2,6 +2,8 @@ import { Schema } from "effect";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 
+import { initResvg } from "@sketchi/social-card";
+
 import { catalogCommonWords, loadCommonEnglishWords } from "../src/common-words-generation";
 import {
 	buildIconCatalog,
@@ -9,7 +11,7 @@ import {
 	type SourceIcon,
 	shippedSourceIcons,
 } from "../src/manifest-generation";
-import { initIconColorRenderer, measureIconColor } from "../src/icon-color-render";
+import { measureIconColor } from "../src/icon-color-render";
 
 const packageRoot = resolve(import.meta.dirname, "..");
 const sourcePath = resolve(packageRoot, "pipeline-output/review/review-data.json");
@@ -22,7 +24,7 @@ const source = Schema.decodeUnknownSync(Schema.fromJsonString(IconSourceData))(
 );
 
 // Classify every mark from its SVG, so the manifest says how it meets light and dark surfaces.
-await initIconColorRenderer();
+await initResvg();
 // A folded mark ships under another product's slug, so only shipped marks are measured.
 const shipped = new Set(shippedSourceIcons(source.icons));
 const icons: SourceIcon[] = [];

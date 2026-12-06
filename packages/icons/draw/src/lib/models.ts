@@ -1,4 +1,4 @@
-import { CloudflareAiGatewayBinding, stripGoogleModelPrefix } from "@sketchi/cloudflare/ai-gateway";
+import { CloudflareAiGatewayBinding } from "@sketchi/cloudflare/ai-gateway";
 
 import { Array, Context, Effect, Layer, Option, Schedule, String } from "effect";
 
@@ -7,7 +7,7 @@ import type { Prompt } from "effect/ai";
 import { IconModelError } from "./errors";
 import type { ModelCall } from "../contract";
 import { type IconSource, svgCurveSegments } from "./input";
-import { makeJudgeCall } from "./judge-model";
+import { ICON_JUDGE_MODEL, makeJudgeCall } from "./judge-model";
 
 /** Author models a draw request may name. */
 export const ICON_AUTHOR_MODELS = [
@@ -78,11 +78,7 @@ export class IconDrawModels extends Context.Service<
 
 export interface IconDrawGatewayConfigValue {
 	readonly gatewayId: string;
-	readonly collectLog: boolean;
 	readonly surface: string;
-	readonly judgeModel: string;
-	/** How hard the author thinks; low is enough to draw a mark and keeps rounds short. */
-	readonly authorEffort: "low" | "medium" | "high";
 	/** Budgeted operators can forbid replay of a model request on ambiguous transport errors. */
 	readonly retryModelPosts?: false;
 }
@@ -105,10 +101,6 @@ const transientRetry = Schedule.exponential(500, 2).pipe(
 	Schedule.while(({ input }) => input.retryable),
 );
 
-function isTransient(status: number): boolean {
-	return status === 408 || status === 425 || status === 429 || status >= 500;
-}
-
 /** Author and judge calls through the Cloudflare AI Gateway, with the keys it stores. */
 export const IconDrawModelsGateway = Layer.effect(IconDrawModels)(
 	Effect.gen(function* () {
@@ -122,7 +114,6 @@ export const IconDrawModelsGateway = Layer.effect(IconDrawModels)(
 			config,
 			timeoutMs: AUTHOR_TIMEOUT_MS,
 			retry,
-			transient: isTransient,
 			maxTokens: AUTHOR_MAX_TOKENS,
 		});
 
@@ -131,14 +122,13 @@ export const IconDrawModelsGateway = Layer.effect(IconDrawModels)(
 			config,
 			timeoutMs: JUDGE_TIMEOUT_MS,
 			retry,
-			transient: isTransient,
 			maxOutputTokens: JUDGE_MAX_OUTPUT_TOKENS,
 		});
 
 		return IconDrawModels.of({
 			author,
 			judge,
-			judgeModel: stripGoogleModelPrefix(config.judgeModel),
+			judgeModel: ICON_JUDGE_MODEL,
 		});
 	}),
 );

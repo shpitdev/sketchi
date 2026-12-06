@@ -1,5 +1,6 @@
 import { type IconRecipe } from "@sketchi/drawing";
 import { Context, Effect, Layer, ManagedRuntime } from "effect";
+import { Digest } from "effect/crypto";
 import { HttpRouter, HttpServer } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
@@ -244,11 +245,13 @@ describe("community icon store on native D1", () => {
 		cleanups.push(() => store.dispose());
 		return store.runPromise(CommunityIconStore);
 	}
+	const hashOf = (recipe: IconRecipe) =>
+		Effect.runPromise(communityIconHash(recipe).pipe(Effect.provide(Digest.layerWebCrypto)));
 
 	it("keeps one slug per drawing and distinct slugs per name under overlapping writers", async () => {
 		const database = await nativeDatabase();
 		const [a, b] = [await openStore(database), await openStore(database)];
-		const hash = await communityIconHash(RING);
+		const hash = await hashOf(RING);
 		const same = await Promise.all([
 			Effect.runPromise(a.insert({ name: "Ring", recipe: RING, hash })),
 			Effect.runPromise(b.insert({ name: "Other ring", recipe: RING, hash })),
@@ -256,7 +259,7 @@ describe("community icon store on native D1", () => {
 		expect(same.filter((result) => result.created)).toHaveLength(1);
 		expect(new Set(same.map((result) => result.icon.slug)).size).toBe(1);
 		const different = await Promise.all([
-			Effect.runPromise(a.insert({ name: "Box", recipe: BOX, hash: await communityIconHash(BOX) })),
+			Effect.runPromise(a.insert({ name: "Box", recipe: BOX, hash: await hashOf(BOX) })),
 			Effect.runPromise(b.insert({ name: "Box", recipe: RING, hash: "deliberate-distinct-hash" })),
 		]);
 		expect(new Set(different.map((result) => result.icon.slug)).size).toBe(2);

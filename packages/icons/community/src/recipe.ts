@@ -6,6 +6,7 @@ import {
 	type IconRecipe,
 	type IconRecipePart,
 } from "@sketchi/drawing";
+import { Digest } from "effect/crypto";
 
 /** The longest name a community icon keeps; also bounds its slug. */
 export const COMMUNITY_ICON_NAME_MAX_LENGTH = 48;
@@ -86,10 +87,7 @@ function canonicalJson(value: unknown): string {
 }
 
 /** SHA-256 of the recipe's canonical JSON, hex: two uploads of one drawing share it. */
-export async function communityIconHash(recipe: IconRecipe): Promise<string> {
-	const digest = await crypto.subtle.digest(
-		"SHA-256",
-		new TextEncoder().encode(canonicalJson(recipe)),
+export const communityIconHash = (recipe: IconRecipe) =>
+	Digest.Digest.use((digest) =>
+		digest.digestHex(Digest.sha256, new TextEncoder().encode(canonicalJson(recipe))),
 	);
-	return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-}
