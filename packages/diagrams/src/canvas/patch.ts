@@ -7,7 +7,7 @@ import {
 	getCanvasValidationIssues,
 	type CanvasValidationIssue,
 } from "@sketchi/drawing";
-import { Effect, Result, Schema } from "effect";
+import { Effect, Predicate, Result, Schema } from "effect";
 
 import { ArtifactStorage, storageIssue } from "../build/artifacts";
 import { boundary, type CodeModeWorkflowEffect } from "../build/boundary";
@@ -27,6 +27,15 @@ import {
 } from "../build/issues";
 import { formatContractSchemaError, inputIssues } from "../build/input";
 import { BuildRuntimeEnvironment } from "../build/runtime";
+import { runFamilyBuild } from "../build/builds";
+import { isCanonicalDocumentType } from "../build/documents";
+import { buildResponse, type BuildRejection } from "../build/operation";
+import {
+	familyForType,
+	type CanonicalDiagramDocument,
+	type CanonicalValidationError,
+	type FamilyBuildResult,
+} from "../family";
 import { type CanvasInput } from "./input";
 import { canvasExportIssues, normalizeCanvasInput, serializedCanvasLimitIssue } from "./normalize";
 import {
@@ -36,6 +45,7 @@ import {
 	type ApplyDiagramPatchResult,
 } from "./patch-contract";
 import { applyPatchOperation, sameConnectivity, sourceConnectivity } from "./patch-operations";
+import { renamedDocument } from "./patch-rename";
 
 const ApplyDiagramPatchFailure = workflowFailure(
 	"ApplyDiagramPatchFailure",
@@ -75,7 +85,7 @@ function patchInputIssues(error: Schema.SchemaError): BuildIssue[] {
 function patchRepairHint(validationIssue: CanvasValidationIssue): string {
 	switch (validationIssue.code) {
 		case "label_overflow":
-			return "Use shorter text that fits the node, or rebuild the diagram with the new label.";
+			return "Use shorter text that fits the node. A patch of only replaceText on mindmap topics, org-chart names, or sequence participants and messages lays the diagram out again.";
 		case "limit_exceeded":
 			return "Patch a smaller scene: remove elements or split the diagram.";
 		default:
@@ -83,19 +93,71 @@ function patchRepairHint(validationIssue: CanvasValidationIssue): string {
 	}
 }
 
+/** A renamed document the family refuses is the caller's text; a renderer crash is ours. */
+function renameRejectionStatus(
+	rejected: Extract<FamilyBuildResult, { ok: false }>,
+): ApplyDiagramPatchRejected["status"] {
+	switch (rejected.status) {
+		case "limit_exceeded":
+		case "export_failed":
+		case "storage_failed":
+			return rejected.status;
+		case "render_failed":
+			return rejected.issues.some((entry) => entry.stage === "canvas")
+				? "invalid_canvas"
+				: "export_failed";
+		default:
+			return "invalid_input";
+	}
+}
+
 const RawInlinePatchInput = Schema.Struct({
 	source: Schema.Struct({ scene: Schema.Unknown }),
 });
+
+interface PatchSource {
+	readonly scene: CanvasInput;
+	readonly sourceArtifactId?: string;
+	/** The family document an accepted artifact was built from; flowcharts never get here. */
+	readonly document?: CanonicalDiagramDocument;
+}
 
 function cloneScene(scene: CanvasInput): CanvasInput {
 	return structuredClone(scene);
 }
 
+/**
+ * The family document an artifact was built from: "flowchart" for a flowchart, which is never
+ * patched, or undefined when it cannot be read back.
+ */
+const storedDocument = Effect.fn("codeMode.patch.readDocument")(function* (artifactId: string) {
+	const store = yield* ArtifactStorage;
+	const stored = yield* store.read(artifactId, "document").pipe(
+		Effect.mapError((error) =>
+			ApplyDiagramPatchFailure.new({
+				status: "storage_failed",
+				context: { issues: [storageIssue(error.message, "storage_read_failed")] },
+			}),
+		),
+	);
+	const data = Predicate.isObject(stored?.data) ? stored.data : undefined;
+	const type = data?.["type"];
+	if (type === "flowchart") return "flowchart" as const;
+	if (!data || !isCanonicalDocumentType(type)) return undefined;
+	const decoded: Effect.Effect<
+		CanonicalDiagramDocument,
+		Schema.SchemaError | CanonicalValidationError
+	> = familyForType(type).decodeDocument(data["spec"]);
+	const document = yield* Effect.result(decoded);
+	return Result.isSuccess(document) ? document.success : undefined;
+});
+
 const resolvePatchSource = Effect.fn("codeMode.patch.resolveSource")(function* (
 	input: ApplyDiagramPatchRequest,
 ) {
 	if ("scene" in input.source) {
-		return { scene: cloneScene(input.source.scene) };
+		const inline: PatchSource = { scene: cloneScene(input.source.scene) };
+		return inline;
 	}
 
 	const store = yield* ArtifactStorage;
@@ -131,7 +193,10 @@ const resolvePatchSource = Effect.fn("codeMode.patch.resolveSource")(function* (
 	}
 
 	// A flowchart is changed through its document, so its drawing is never patched.
-	if (manifest.formats.some((format) => format.format === "document")) {
+	const document = manifest.formats.some((format) => format.format === "document")
+		? yield* storedDocument(input.source.artifactId)
+		: undefined;
+	if (document === "flowchart") {
 		return yield* ApplyDiagramPatchFailure.new({
 			status: "unsupported_operation",
 			context: {
@@ -196,10 +261,12 @@ const resolvePatchSource = Effect.fn("codeMode.patch.resolveSource")(function* (
 		});
 	}
 
-	return {
+	const stored: PatchSource = {
 		scene: cloneScene(parsed.success),
 		sourceArtifactId: input.source.artifactId,
+		...(document ? { document } : {}),
 	};
+	return stored;
 });
 
 const applyDiagramPatchWorkflow = Effect.fn("codeMode.applyDiagramPatch.workflow")(function* (
@@ -250,6 +317,48 @@ const applyDiagramPatchWorkflow = Effect.fn("codeMode.applyDiagramPatch.workflow
 		...(source.sourceArtifactId ? { sourceArtifactId: source.sourceArtifactId } : {}),
 	};
 	const scene = source.scene;
+	const renamed = source.document && renamedDocument(source.document, scene, request.operations);
+	if (renamed) {
+		const built = yield* buildResponse(
+			runFamilyBuild<FamilyBuildResult, BuildRejection<FamilyBuildResult>>(
+				familyForType(renamed.type).build,
+				{
+					spec: renamed.spec,
+					// The caller chose the text; the source already passed its quality bar.
+					options: {
+						minQualityScore: 0,
+						...(request.options?.artifactFormats
+							? { artifactFormats: request.options.artifactFormats }
+							: {}),
+						...(request.options?.inlineArtifacts
+							? { inlineArtifacts: request.options.inlineArtifacts }
+							: {}),
+					},
+					...(request.requestId ? { requestId: request.requestId } : {}),
+				},
+				source.sourceArtifactId
+					? { provenance: { sourceArtifactId: source.sourceArtifactId } }
+					: undefined,
+			),
+		);
+		if (!built.ok) {
+			return yield* ApplyDiagramPatchFailure.new({
+				status: renameRejectionStatus(built),
+				context: {
+					...sourceContext,
+					...(built.partial ? { partial: built.partial } : {}),
+					issues: built.issues,
+				},
+			});
+		}
+		return {
+			ok: true,
+			status: "accepted",
+			...sourceContext,
+			artifact: built.artifact,
+			issues: built.issues,
+		} satisfies Extract<ApplyDiagramPatchResult, { ok: true }>;
+	}
 	let sourceLimits: CanvasValidationIssue[];
 	// Count limits must hold even when malformed geometry cannot normalize.
 	if (scene.elements.length > CANVAS_LIMITS.maxElements) {

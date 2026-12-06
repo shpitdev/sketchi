@@ -1,4 +1,7 @@
+import { renamedDocument } from "@sketchi/diagrams/canvas/patch-rename";
 import { Effect } from "effect";
+
+import { DiagramBuilder } from "../builder";
 
 import { resolveDiagramId } from "../diagram-catalog";
 import { CliValidationError } from "../errors";
@@ -21,6 +24,7 @@ export const patchCommand = Command.make(
 			const { output } = yield* rootCommand;
 			const source = yield* resolveInputSource({ fileInput, jsonInput });
 			const patcher = yield* DiagramPatcher;
+			const builder = yield* DiagramBuilder;
 			const store = yield* DiagramStore;
 			const operation = Effect.gen(function* () {
 				const id = yield* resolveDiagramId(diagramId);
@@ -35,6 +39,15 @@ export const patchCommand = Command.make(
 					});
 				}
 				const current = yield* store.readPatchSource(id);
+				// A rename the family draws from its document rebuilds it, so the record stays canonical.
+				const renamed =
+					stored.authority === "canonical" && stored.document.type !== "canvas"
+						? renamedDocument(stored.document, current.scene, input.operations)
+						: undefined;
+				if (renamed) {
+					const built = yield* builder.build(renamed);
+					return yield* store.edit(id, built, stored.manifest.revision);
+				}
 				const artifacts = yield* patcher.patch(
 					current.scene,
 					input,
@@ -52,7 +65,7 @@ export const patchCommand = Command.make(
 		}),
 ).pipe(
 	Command.withDescription(
-		"Apply Sketchi semantic setStyle, setDefaultStyle, setShape, translate, replaceText, or rerouteEdges operations to the current stored scene of any diagram but a flowchart, which changes with sketchi edit. The CLI owns source and requestId; input contains operations plus optional options or intent. The prior full revision is recoverable, document.json remains unchanged provenance, and the patched scene becomes authoritative. This command is strictly offline. Edit remains blocked until a canonical revision is restored.",
+		"Apply Sketchi semantic setStyle, setDefaultStyle, setShape, translate, replaceText, or rerouteEdges operations to the current stored scene of any diagram but a flowchart, which changes with sketchi edit. The CLI owns source and requestId; input contains operations plus optional options or intent. The prior full revision is recoverable. A patch of only replaceText operations that rename mindmap topics, org-chart names, or sequence participants and messages changes document.json and lays the diagram out again, so the record stays canonical. Any other patch leaves document.json as unchanged provenance and makes the patched scene authoritative; edit is then blocked until a canonical revision is restored. This command is strictly offline.",
 	),
 	Command.withShortDescription("Apply semantic edits to a stored diagram."),
 	Command.withExamples([

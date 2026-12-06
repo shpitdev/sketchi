@@ -36,7 +36,7 @@ const HELPERS = {
 	editFlowchart:
 		"editFlowchart({ artifactId, edits }) changes a built flowchart by node id or label and stores the result as a new artifact",
 	getArtifact:
-		'getArtifact({ artifactId, format?, inline? }) reads a stored artifact; format "document" is a flowchart\'s document',
+		'getArtifact({ artifactId, format?, inline? }) reads a stored artifact; format "document" is the document a diagram was built from',
 	applyDiagramPatch:
 		'applyDiagramPatch applies deterministic style, shape, text, move or structural edits to an accepted artifact other than a flowchart; docs({ topic: "applyDiagramPatch" })',
 };
@@ -67,7 +67,7 @@ const COPY_RULE =
 const EXECUTE_HELPERS = [
 	"searchIcons({ q }) resolves to { icons: [{ slug, match }] }; drawIcon draws a logo it lacks",
 	"editFlowchart({ artifactId, edits }) changes a flowchart; never rebuild or patch one",
-	'getArtifact({ artifactId, format? }) reads an artifact; "document" is a flowchart\'s',
+	'getArtifact({ artifactId, format? }) reads an artifact; "document" is the document it was built from',
 	'applyDiagramPatch edits other artifacts; docs({ topic: "applyDiagramPatch" })',
 ];
 
@@ -165,7 +165,7 @@ const PATCH_OPERATION_SUMMARY = [
 	"- setStyle: style selected nodes, edges, labels, or scopes.",
 	"- setShape: change selected node shapes to rectangle, diamond, ellipse, circle, or polygon.",
 	"- translate: move selected nodes/edges/text by dx and dy; connectivity is preserved by default.",
-	"- replaceText: replace selected node labels, edge labels, or text elements. Use this for label edits.",
+	"- replaceText: replace selected node labels, edge labels, or text elements. Use this for label edits. On a mindmap, org chart or sequence artifact, a patch of only replaceText operations on topics, names, participants or messages lays the diagram out again, so a longer label fits; mixed with other operations, the text must fit its node.",
 	"- rerouteEdges: reroute selected edges after movement or shape changes.",
 	"- insert/remove/replace: structurally edit elements while retaining stable ids.",
 	"- reorder: move existing ids in the explicit back-to-front zOrder.",
@@ -304,7 +304,7 @@ const REPLACE_TEXT_EXAMPLE = `async () => {
       {
         op: "replaceText",
         selector: { labels: ["Operations"] },
-        text: "Launch ops",
+        text: "Launch operations",
       },
     ],
     options: ${DELIVERY_OPTIONS},

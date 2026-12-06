@@ -288,3 +288,34 @@ export function counts(diagram: SequenceDiagram) {
 		edgeNoun: "messages",
 	};
 }
+
+/** The document with the participant (node) or message (edge) a scene id names relabelled. */
+export function renameSequenceLabel(
+	document: SequenceDocument,
+	ref: { readonly kind: "node" | "edge"; readonly id: string },
+	label: string,
+): SequenceDocument | undefined {
+	const normalized = normalizeSequence(document);
+	const renamed =
+		ref.kind === "node"
+			? Option.flatMap(
+					Arr.findFirstIndex(normalized.participants, (participant) => participant.id === ref.id),
+					(index) =>
+						Option.map(
+							Arr.modify(document.participants, index, (participant) => ({
+								...participant,
+								label,
+							})),
+							(participants) => ({ ...document, participants }),
+						),
+				)
+			: Option.flatMap(
+					Arr.findFirstIndex(normalized.messages, (message) => message.id === ref.id),
+					(index) =>
+						Option.map(
+							Arr.modify(document.messages, index, (message) => ({ ...message, label })),
+							(messages) => ({ ...document, messages }),
+						),
+				);
+	return Option.getOrUndefined(renamed);
+}

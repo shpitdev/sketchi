@@ -139,7 +139,9 @@ Offline boundary and storage:
   under revisions/<revision>/; legacy document-only revisions/<revision>.json remain readable.
   A pulled record is detached: diagram.excalidraw is authoritative while document.json and
   scene.json remain non-authoritative provenance. A patched record makes scene.json authoritative
-  while retaining document.json as provenance. show/list expose these states; edit refuses both.
+  while retaining document.json as provenance; a patch that only renames mindmap topics, org-chart
+  names, or sequence participants and messages changes document.json instead and stays canonical.
+  show/list expose these states; edit refuses patched and detached records.
   Formats are scene, excalidraw, and png. generate and canvas persist the local record before exporting
   the requested artifact; a later destination failure leaves that record recoverable. Records never
   store a PNG: export renders one on demand, deterministically, from the local scene and Excalidraw
