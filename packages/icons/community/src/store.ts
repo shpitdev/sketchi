@@ -1,6 +1,7 @@
 import { isIconRecipe, type IconRecipe } from "@sketchi/drawing";
 import { D1Client } from "@effect/sql-d1";
-import { Array, Context, DateTime, Effect, Layer, Option, Schema, String } from "effect";
+import { Array, Context, DateTime, Effect, Layer, Option, Result, Schema, String } from "effect";
+import { Base64Url } from "effect/encoding";
 
 import {
 	COMMUNITY_ICON_LIMITS,
@@ -100,18 +101,10 @@ const decodeCursorJson = Schema.decodeUnknownOption(Cursor);
 const encodeCursorJson = Schema.encodeEffect(Cursor);
 const decodeCursor = (cursor: string | undefined) =>
 	cursor
-		? Effect.try(() => atob(String.replaceAll("_", "/")(String.replaceAll("-", "+")(cursor)))).pipe(
-				Effect.map(decodeCursorJson),
-				Effect.orElseSucceed(() => Option.none()),
-			)
-		: Effect.succeed(Option.none<readonly [string, string]>());
+		? Option.flatMap(Result.getSuccess(Base64Url.decodeString(cursor)), decodeCursorJson)
+		: Option.none<readonly [string, string]>();
 const encodeCursor = (createdAt: string, slug: string) =>
-	encodeCursorJson([createdAt, slug]).pipe(
-		Effect.map((text) => btoa(text)),
-		Effect.map(String.replaceAll("+", "-")),
-		Effect.map(String.replaceAll("/", "_")),
-		Effect.map(String.replace(/=+$/u, "")),
-	);
+	encodeCursorJson([createdAt, slug]).pipe(Effect.map(Base64Url.encode));
 function pageSize(limit: number | undefined): number {
 	return limit === undefined || !Number.isInteger(limit) || limit < 1
 		? COMMUNITY_ICON_LIMITS.defaultPageSize
@@ -198,7 +191,7 @@ const storeLayer = Layer.effect(
 				function* (input) {
 					const limit = pageSize(input.limit);
 					const text = String.slice(0, 100)(String.trim(input.query ?? ""));
-					const after = yield* decodeCursor(input.cursor);
+					const after = decodeCursor(input.cursor);
 					const clauses = [sql`hidden = 0`];
 					if (text)
 						clauses.push(

@@ -1,8 +1,8 @@
 import { readFile, writeFile } from "node:fs/promises";
-import { createRequire } from "node:module";
 import { resolve } from "node:path";
 
-import { initWasm, Resvg } from "@resvg/resvg-wasm";
+import { Resvg } from "@resvg/resvg-wasm";
+import { initResvg } from "@sketchi/social-card";
 
 import { getIconSourceFile, nodeLogoIcons } from "../src/catalog";
 import { LOOK_ALIKE_RENDER_SIZE } from "../src/look-alikes";
@@ -15,10 +15,7 @@ import { sanitizeSvg } from "../src/svg-input";
 const packageRoot = resolve(import.meta.dirname, "..");
 const target = resolve(packageRoot, "src/generated/look-alikes.json");
 
-const wasm = await readFile(
-	createRequire(import.meta.url).resolve("@resvg/resvg-wasm/index_bg.wasm"),
-);
-await initWasm(wasm);
+await initResvg();
 
 const marks: Record<string, unknown> = {};
 for (const icon of [...nodeLogoIcons].sort((left, right) => left.slug.localeCompare(right.slug))) {

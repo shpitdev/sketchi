@@ -19,9 +19,6 @@ import { type GatewayAccess, httpGateway, priceLogs, SKETCHI_GATEWAY_ID } from "
 import { NodeIconImaging } from "./imaging";
 import { type BatchAuthor, type StoredAttempt } from "./store";
 
-/** Studio's judge (`DEFAULT_JUDGE_MODEL` in apps/studio/src/features/icons/draw.server.ts). */
-const JUDGE_MODEL = "gemini-3.8-flash";
-
 /** USD per million tokens, to estimate a draw's cost before the gateway's logs price it. */
 const PRICES: Readonly<
 	Record<string, { input: number; output: number; cacheRead: number; cacheWrite: number }>
@@ -29,7 +26,7 @@ const PRICES: Readonly<
 	"claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.2, cacheWrite: 2.5 },
 	"claude-opus-5-5": { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
 };
-/** Gemini 3.8 Flash, as the gateway's logs priced it (cache reads assumed at a tenth). */
+/** Gemini 3.8 Flash, the engine's judge, as the gateway's logs priced it (cache reads assumed at a tenth). */
 const JUDGE_PRICE = { input: 0.825, output: 4.125, cacheRead: 0.0825, cacheWrite: 0 };
 
 function authorPrice(model: string) {
@@ -161,10 +158,7 @@ export const drawMark = Effect.fn("sketchi.iconBatch.drawMark")(function* (
 					),
 					Layer.succeed(IconDrawGatewayConfig, {
 						gatewayId: SKETCHI_GATEWAY_ID,
-						collectLog: true,
 						surface: "icon-batch",
-						judgeModel: JUDGE_MODEL,
-						authorEffort: "low",
 						retryModelPosts: false,
 					}),
 				),

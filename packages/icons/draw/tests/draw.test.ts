@@ -155,10 +155,7 @@ function throughGateway(
 				}),
 				Layer.succeed(IconDrawGatewayConfig, {
 					gatewayId: "test",
-					collectLog: false,
 					surface: "test",
-					judgeModel: "google/gemini-3.8-flash",
-					authorEffort: "low",
 				}),
 			),
 		),

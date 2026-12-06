@@ -47,8 +47,6 @@ import { CurrentCodeModeUsage, StudioCodeModeUsage } from "../build/usage-events
 import { StudioBindings, StudioRequestMetadata } from "../../server/context.server";
 import { readJsonBody } from "../../server/request-body.server";
 
-const DEFAULT_JUDGE_MODEL = "gemini-3.8-flash";
-
 /** Draw requests one client address may send a minute, counted by its `ICON_DRAW_CLIENT_LIMIT` object. */
 const ICON_DRAWS_PER_CLIENT_MINUTE = 6;
 
@@ -181,10 +179,7 @@ function iconDrawLayer(env: StudioEnv, origin: string, surface: IconDrawSurface)
 					Layer.succeed(CloudflareAiGatewayBinding, env.AI),
 					Layer.succeed(IconDrawGatewayConfig, {
 						gatewayId: studioAi.gatewayId,
-						collectLog: true,
 						surface: `icon-draw-${surface}`,
-						judgeModel: DEFAULT_JUDGE_MODEL,
-						authorEffort: "low",
 					}),
 				),
 			),

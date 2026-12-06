@@ -2,6 +2,7 @@
 import { D1Client } from "@effect/sql-d1";
 import type { WorkersAiRunner } from "@sketchi/cloudflare/jev-workers-ai";
 import { Array, ByteSize, Context, Effect, Layer, Schema, String } from "effect";
+import { Digest } from "effect/crypto";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 
@@ -156,7 +157,13 @@ const publish = Effect.fn("CommunityHttp.publish")(function* () {
 				{ status: created ? 201 : 200 },
 			).pipe(Effect.orDie),
 		),
-		Effect.provide(Layer.merge(communityIconStoreLayer(env.COMMUNITY_ICONS), moderation)),
+		Effect.provide(
+			Layer.mergeAll(
+				communityIconStoreLayer(env.COMMUNITY_ICONS),
+				moderation,
+				Digest.layerWebCrypto,
+			),
+		),
 		Effect.catchTags({
 			CommunityIconInvalidRequestError: (error) =>
 				Effect.succeed(

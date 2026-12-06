@@ -302,11 +302,13 @@
 							},
 							{
 								"sourceTag": "domain:icons",
+								// The catalog's generators share social-card's resvg loader.
 								"onlyDependOnLibsWithTags": [
 									"domain:icons",
 									"domain:drawing",
 									"domain:cloudflare",
-									"domain:observability"
+									"domain:observability",
+									"domain:social-card"
 								]
 							},
 							{

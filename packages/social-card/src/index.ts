@@ -99,15 +99,17 @@ export function card(body: string, { title }: { title: string }): string {
 
 const require = createRequire(import.meta.url);
 
+let resvg: Promise<void> | undefined;
+/** Load resvg's WebAssembly once per process, however many modules in it draw with resvg. */
+export function initResvg(): Promise<void> {
+	resvg ??= initWasm(readFileSync(require.resolve("@resvg/resvg-wasm/index_bg.wasm")));
+	return resvg;
+}
+
 let ready: Promise<Uint8Array[]> | undefined;
 function siteFonts(): Promise<Uint8Array[]> {
 	ready ??= (async () => {
-		try {
-			await initWasm(readFileSync(require.resolve("@resvg/resvg-wasm/index_bg.wasm")));
-		} catch (error) {
-			// Another module in this process (a pack preview, say) loaded it first.
-			if (!String(error).includes("Already initialized")) throw error;
-		}
+		await initResvg();
 		return [500, 700].map(
 			(weight) =>
 				new Uint8Array(

@@ -1,5 +1,6 @@
 import { sanitizeSvg, SVG_INPUT_MAX_BYTES } from "@sketchi/icon-catalog";
 import { Effect, Result, Schema } from "effect";
+import { Base64 } from "effect/encoding";
 
 import { ICON_IMAGE_MAX_BYTES, ICON_NAME_MAX_LENGTH, IconDrawRequestSchema } from "../contract";
 import { IconInputError } from "./errors";
@@ -56,17 +57,6 @@ export function svgCurveSegments(svg: string): number {
 
 function inputError(code: string, message: string, hint: string) {
 	return IconInputError.make({ code, message, hint });
-}
-
-function decodeBase64(value: string): Uint8Array | undefined {
-	try {
-		const binary = atob(value);
-		const bytes = new Uint8Array(binary.length);
-		for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
-		return bytes;
-	} catch {
-		return undefined;
-	}
 }
 
 function uint16(bytes: Uint8Array, offset: number, littleEndian = false): number {
@@ -198,7 +188,8 @@ export const prepareIconInput = Effect.fn("iconDraw.prepareInput")(function* (re
 		} satisfies IconDrawInput;
 	}
 	const base64 = (image ?? "").replace(DATA_URL, "").replace(/\s+/gu, "");
-	const bytes = decodeBase64(base64);
+	// Lenient, as `atob` was: the padding may be left off.
+	const bytes = Result.getOrUndefined(Base64.decodeLenient(base64));
 	if (!bytes || bytes.length === 0) {
 		return yield* inputError(
 			"invalid_image",

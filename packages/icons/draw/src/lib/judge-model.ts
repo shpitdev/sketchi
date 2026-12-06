@@ -1,8 +1,8 @@
 import { OpenAiClient, OpenAiLanguageModel } from "@effect/ai-openai-compat";
 import {
 	type CloudflareAiGateway,
+	isTransientHttpStatus,
 	makeGatewayHttpClient,
-	stripGoogleModelPrefix,
 } from "@sketchi/cloudflare/ai-gateway";
 
 import { TelemetryCorrelation } from "@sketchi/observability";
@@ -44,20 +44,22 @@ const JUDGE_REPLY_FORMAT = {
 	},
 } as const;
 
+/** The judge every draw uses; the icon batch's price table assumes it. */
+export const ICON_JUDGE_MODEL = "gemini-3.8-flash";
+
 /** One forced choice over Gemini's OpenAI-compatible chat API, through the gateway's stored Google key. */
 export const makeJudgeCall = (options: {
 	readonly gateway: CloudflareAiGateway;
 	readonly config: IconDrawGatewayConfigValue;
 	readonly timeoutMs: number;
 	readonly retry: Schedule.Schedule<unknown, IconModelError>;
-	readonly transient: (status: number) => boolean;
 	readonly maxOutputTokens: number;
 }) =>
 	Effect.fn("iconDraw.models.judge")(function* (request: {
 		readonly sketch: string;
 		readonly lineup: readonly string[];
 	}) {
-		const model = stripGoogleModelPrefix(options.config.judgeModel);
+		const model = ICON_JUDGE_MODEL;
 		const startedAt = yield* Clock.currentTimeMillis;
 		const correlation = yield* TelemetryCorrelation;
 		const span = yield* Effect.option(Effect.currentSpan);
@@ -85,7 +87,7 @@ export const makeJudgeCall = (options: {
 			const client = makeGatewayHttpClient({
 				gateway: options.gateway,
 				provider: "google-ai-studio",
-				collectLog: options.config.collectLog,
+				collectLog: true,
 				metadata: {
 					sketchiSurface: options.config.surface,
 					sketchiOperation: "icon-judge",
@@ -147,7 +149,7 @@ export const makeJudgeCall = (options: {
 								: cause.message,
 						retryable:
 							status !== undefined && (status < 200 || status >= 300)
-								? options.transient(status)
+								? isTransientHttpStatus(status)
 								: cause.reason._tag === "NetworkError",
 					}),
 				),
