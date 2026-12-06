@@ -98,36 +98,38 @@ export function prepareSvg(item: IconImagePrepare): PreparedIconImage | undefine
 	return { png: base64(out.png), features };
 }
 
-export async function runImagingJob(job: IconImagingJob): Promise<IconImagingResult> {
-	await initializeResvg();
-	const prepared: Record<string, PreparedIconImage> = {};
-	for (const item of job.prepare) {
-		const image = prepareSvg(item);
-		if (image) prepared[item.id] = image;
-	}
-	const exported: Record<string, string> = {};
-	for (const item of job.exports) {
-		exported[item.id] = base64(
-			await exportScenePng(item.scene, {
-				backgroundColor: PAPER,
-				padding: item.padding,
-				scale: item.scale,
-			}),
-		);
-	}
-	return { prepared, exported };
-}
+const imagingError = (stage: "prepare" | "export") => (cause: unknown) =>
+	IconImagingError.make({
+		cause,
+		message: cause instanceof Error ? cause.message : "Imaging failed.",
+		stage,
+	});
 
 /** `IconImaging` in this process. */
 export const NodeIconImaging = Layer.succeed(IconImaging, {
-	run: (job: IconImagingJob) =>
-		Effect.tryPromise({
-			try: () => runImagingJob(job),
-			catch: (cause) =>
-				IconImagingError.make({
-					cause,
-					message: cause instanceof Error ? cause.message : "Imaging failed.",
-					stage: job.exports.length > 0 ? "export" : "prepare",
-				}),
-		}),
+	run: Effect.fn("sketchi.iconBatch.imaging")(function* (job: IconImagingJob) {
+		yield* Effect.promise(initializeResvg);
+		const prepared: Record<string, PreparedIconImage> = {};
+		for (const item of job.prepare) {
+			const image = yield* Effect.try({
+				try: () => prepareSvg(item),
+				catch: imagingError("prepare"),
+			});
+			if (image) prepared[item.id] = image;
+		}
+		const exported: Record<string, string> = {};
+		for (const item of job.exports) {
+			const png = yield* Effect.tryPromise({
+				try: () =>
+					exportScenePng(item.scene, {
+						backgroundColor: PAPER,
+						padding: item.padding,
+						scale: item.scale,
+					}),
+				catch: imagingError("export"),
+			});
+			exported[item.id] = base64(png);
+		}
+		return { prepared, exported } satisfies IconImagingResult;
+	}),
 });
