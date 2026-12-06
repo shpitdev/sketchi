@@ -1,7 +1,8 @@
 // Positive fixtures deliberately unwrap Results: failure here is invalid test/story data, not user input.
 import { Result } from "effect";
 import { describe, expect, it } from "vitest";
-import { getCanvasValidationIssues, groupRegionIssues, type CanvasSpec } from "@sketchi/drawing";
+import { getCanvasValidationIssues, type CanvasSpec } from "@sketchi/drawing";
+import { groupRegionIssues } from "../../../graph/tests/region-checks";
 import { type OrgChartDiagram, parseOrgChartDiagram } from "../document";
 import { orgChartLayoutIssues } from "../readout";
 import { renderOrgChartDiagram } from "../render";
