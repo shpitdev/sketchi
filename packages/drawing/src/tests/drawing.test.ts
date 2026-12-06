@@ -9,7 +9,7 @@ import {
 	type CanvasIconAsset,
 	type CanvasShapeElement,
 	type CanvasSpec,
-} from "../scene";
+} from "../index";
 import { convertSceneToExcalidraw, validateExcalidrawScene } from "../excalidraw";
 
 type Elements = CanvasSpec["elements"];

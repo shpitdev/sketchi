@@ -1,5 +1,6 @@
 import { renderGraphDiagram } from "../scene";
-import { getCanvasValidationIssues, groupRegionIssues } from "@sketchi/drawing";
+import { getCanvasValidationIssues } from "@sketchi/drawing";
+import { groupRegionIssues } from "./region-checks";
 import { describe, expect, it } from "vitest";
 import { convertSceneToExcalidraw, validateExcalidrawScene } from "@sketchi/drawing/excalidraw";
 import { type ExportedElement } from "./text-fit-helpers";

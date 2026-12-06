@@ -1,7 +1,8 @@
 import type { CanvasSpec } from "@sketchi/drawing";
 import { parseFlowchartDiagram } from "../../families/flowchart/document";
 import { renderFlowchartDiagram } from "../../families/flowchart/render";
-import { getCanvasValidationIssues, zoneRegionIssues } from "@sketchi/drawing";
+import { getCanvasValidationIssues } from "@sketchi/drawing";
+import { zoneRegionIssues } from "./region-checks";
 import { Result } from "effect";
 import { describe, expect, it } from "vitest";
 import { convertSceneToExcalidraw, validateExcalidrawScene } from "@sketchi/drawing/excalidraw";
