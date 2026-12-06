@@ -1,103 +1,92 @@
-import { Predicate } from "effect";
-import { type IconColor, isIconColor } from "./color-mode";
+import { Schema } from "effect";
 
-export interface SketchiIconViewBox {
-	readonly height: number;
-	readonly minX: number;
-	readonly minY: number;
-	readonly width: number;
-}
+/**
+ * How a mark meets light and dark surfaces, measured from its pixels drawn on
+ * a transparent canvas.
+ *
+ * - `mono-dark`: neutral (black or gray) ink, mostly darker than mid-tone.
+ * - `mono-light`: neutral ink, mostly lighter than mid-tone.
+ * - `multicolor`: brand colors, never recolored.
+ */
+export const IconColorMode = Schema.Literals(["mono-dark", "mono-light", "multicolor"]);
+export type IconColorMode = typeof IconColorMode.Type;
 
-export interface SketchiIcon extends IconColor {
-	readonly aliases: readonly string[];
-	readonly bytes: number;
-	readonly collection: string;
-	readonly keywords: readonly string[];
-	readonly name: string;
-	readonly slug: string;
-	readonly svgPath: string;
-	readonly variant?: string;
-	readonly viewBox: SketchiIconViewBox;
-}
+/**
+ * What keeps a mark visible on a surface it would blend into: `invert` (a
+ * neutral mark only, so no brand color changes) or a neutral `plate` behind
+ * it (a multicolor mark, whose artwork is never touched).
+ */
+export const IconSurfaceTreatment = Schema.Literals(["invert", "plate"]);
+export type IconSurfaceTreatment = typeof IconSurfaceTreatment.Type;
 
-export interface IconManifest {
-	readonly generatedAt?: string;
-	readonly icons: readonly SketchiIcon[];
-	readonly summary: {
-		readonly collectionCounts: Readonly<Record<string, number>>;
-		readonly totalIcons: number;
-	};
-	readonly version: 1;
-}
+const colorFields = {
+	colorMode: IconColorMode,
+	onDark: Schema.optionalKey(IconSurfaceTreatment),
+	onLight: Schema.optionalKey(IconSurfaceTreatment),
+};
 
-function isStringArray(value: unknown): value is string[] {
-	return Array.isArray(value) && value.every((item) => typeof item === "string");
-}
+/** A neutral mark is only inverted, a multicolor one only plated. */
+const treatmentFitsColorMode = Schema.makeFilter(
+	(color: Schema.Struct.Type<typeof colorFields>) => {
+		const treatment = color.colorMode === "multicolor" ? "plate" : "invert";
+		return [color.onDark, color.onLight].every(
+			(surface) => surface === undefined || surface === treatment,
+		);
+	},
+	{ message: "A neutral mark is only inverted and a multicolor mark only plated." },
+);
 
-function isViewBox(value: unknown): value is SketchiIconViewBox {
-	return (
-		Predicate.isObject(value) &&
-		typeof value.height === "number" &&
-		typeof value.minX === "number" &&
-		typeof value.minY === "number" &&
-		typeof value.width === "number"
-	);
-}
+export const IconColor = Schema.Struct(colorFields).check(treatmentFitsColorMode);
+export interface IconColor extends Schema.Schema.Type<typeof IconColor> {}
 
-function isSketchiIcon(value: unknown): value is SketchiIcon {
-	return (
-		Predicate.isObject(value) &&
-		isIconColor(value) &&
-		isStringArray(value.aliases) &&
-		typeof value.bytes === "number" &&
-		typeof value.collection === "string" &&
-		isStringArray(value.keywords) &&
-		typeof value.name === "string" &&
-		typeof value.slug === "string" &&
-		typeof value.svgPath === "string" &&
-		(value.variant === undefined || typeof value.variant === "string") &&
-		isViewBox(value.viewBox)
-	);
-}
+// Field order is the generated JSON's key order, which decoding keeps.
+export const SketchiIconViewBox = Schema.Struct({
+	minX: Schema.Number,
+	minY: Schema.Number,
+	width: Schema.Number,
+	height: Schema.Number,
+});
+export interface SketchiIconViewBox extends Schema.Schema.Type<typeof SketchiIconViewBox> {}
 
-function decodeCollectionCounts(value: unknown): Record<string, number> {
-	if (!Predicate.isObject(value)) {
-		throw new Error("Icon manifest collection counts are invalid.");
-	}
+export const SketchiIcon = Schema.Struct({
+	aliases: Schema.Array(Schema.String),
+	bytes: Schema.Number,
+	collection: Schema.String,
+	colorMode: colorFields.colorMode,
+	keywords: Schema.Array(Schema.String),
+	name: Schema.String,
+	onDark: colorFields.onDark,
+	onLight: colorFields.onLight,
+	slug: Schema.String,
+	svgPath: Schema.String,
+	variant: Schema.optionalKey(Schema.String),
+	viewBox: SketchiIconViewBox,
+}).check(treatmentFitsColorMode);
+export interface SketchiIcon extends Schema.Schema.Type<typeof SketchiIcon> {}
 
-	const counts: Record<string, number> = {};
-	for (const [collection, count] of Object.entries(value)) {
-		if (typeof count !== "number") {
-			throw new Error(`Icon manifest count for ${collection} is invalid.`);
-		}
-		counts[collection] = count;
-	}
-	return counts;
-}
+export const IconManifest = Schema.Struct({
+	generatedAt: Schema.optionalKey(Schema.String),
+	icons: Schema.Array(SketchiIcon),
+	summary: Schema.Struct({
+		collectionCounts: Schema.Record(Schema.String, Schema.Number),
+		totalIcons: Schema.Number,
+	}),
+	version: Schema.Literal(1),
+});
+export interface IconManifest extends Schema.Schema.Type<typeof IconManifest> {}
 
-export function decodeIconManifest(value: unknown): IconManifest {
-	if (
-		!Predicate.isObject(value) ||
-		value.version !== 1 ||
-		!Array.isArray(value.icons) ||
-		!value.icons.every(isSketchiIcon) ||
-		!Predicate.isObject(value.summary) ||
-		typeof value.summary.totalIcons !== "number" ||
-		(value.generatedAt !== undefined && typeof value.generatedAt !== "string")
-	) {
-		throw new Error("Icon manifest does not match the public contract.");
-	}
-
-	return {
-		...(typeof value.generatedAt === "string" ? { generatedAt: value.generatedAt } : {}),
-		icons: value.icons,
-		summary: {
-			collectionCounts: decodeCollectionCounts(value.summary.collectionCounts),
-			totalIcons: value.summary.totalIcons,
-		},
-		version: 1,
-	};
-}
+/** The generated catalog: the public manifest and each mark's SVG source path. */
+export const IconCatalog = Schema.Struct({
+	manifest: IconManifest,
+	sources: Schema.Record(Schema.String, Schema.String.check(Schema.isStartingWith("/"))),
+}).check(
+	Schema.makeFilter(({ manifest, sources }) =>
+		manifest.icons
+			.filter((icon) => !Object.hasOwn(sources, icon.slug))
+			.map((icon) => ({ path: ["sources", icon.slug], issue: "Icon has no source path." })),
+	),
+);
+export interface IconCatalog extends Schema.Schema.Type<typeof IconCatalog> {}
 
 export function formatCollectionLabel(collection: string): string {
 	if (collection === "gcp") return "Google Cloud";

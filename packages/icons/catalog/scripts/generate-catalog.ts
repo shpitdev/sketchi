@@ -1,8 +1,14 @@
+import { Schema } from "effect";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 
 import { catalogCommonWords, loadCommonEnglishWords } from "../src/common-words-generation";
-import { buildIconCatalog, shippedSourceIcons } from "../src/manifest-generation";
+import {
+	buildIconCatalog,
+	IconSourceData,
+	type SourceIcon,
+	shippedSourceIcons,
+} from "../src/manifest-generation";
 import { initIconColorRenderer, measureIconColor } from "../src/icon-color-render";
 
 const packageRoot = resolve(import.meta.dirname, "..");
@@ -11,21 +17,27 @@ const catalogPath = resolve(packageRoot, "src/generated/icon-catalog.json");
 const commonWordsPath = resolve(packageRoot, "src/generated/common-words.json");
 const SVG_URL_PREFIX = "/output/upload-ready/svg/";
 
-const source = JSON.parse(await readFile(sourcePath, "utf8")) as {
-	icons: { collection: string; slug: string; urlPath: string }[];
-};
+const source = Schema.decodeUnknownSync(Schema.fromJsonString(IconSourceData))(
+	await readFile(sourcePath, "utf8"),
+);
 
 // Classify every mark from its SVG, so the manifest says how it meets light and dark surfaces.
 await initIconColorRenderer();
 // A folded mark ships under another product's slug, so only shipped marks are measured.
-for (const icon of shippedSourceIcons(source.icons)) {
+const shipped = new Set(shippedSourceIcons(source.icons));
+const icons: SourceIcon[] = [];
+for (const icon of source.icons) {
+	if (!shipped.has(icon)) {
+		icons.push(icon);
+		continue;
+	}
 	if (!icon.urlPath.startsWith(SVG_URL_PREFIX)) {
 		throw new Error(`Icon source ${icon.urlPath} is outside the SVG directory.`);
 	}
 	const file = resolve(packageRoot, "svg", icon.urlPath.slice(SVG_URL_PREFIX.length));
-	Object.assign(icon, { color: measureIconColor(await readFile(file, "utf8"), icon.urlPath) });
+	icons.push({ ...icon, color: measureIconColor(await readFile(file, "utf8"), icon.urlPath) });
 }
-const generated = buildIconCatalog(source);
+const generated = buildIconCatalog({ ...source, icons });
 
 await mkdir(dirname(catalogPath), { recursive: true });
 await writeFile(catalogPath, `${JSON.stringify(generated)}\n`, "utf8");

@@ -1,30 +1,27 @@
 import { Schema, SchemaGetter } from "effect";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
+import { SketchiIcon } from "./manifest";
 
-const surfaceTreatment = Schema.Literals(["invert", "plate"]);
+const icon = SketchiIcon.fields;
+// Field order is the response's key order, which encoding keeps.
 export const IconSearchResult = Schema.Struct({
-	aliases: Schema.Array(Schema.String),
-	collection: Schema.String,
-	colorMode: Schema.Literals(["mono-dark", "mono-light", "multicolor"]),
+	aliases: icon.aliases,
+	collection: icon.collection,
+	colorMode: icon.colorMode,
 	detailUrl: Schema.String,
 	svgUrl: Schema.String,
-	keywords: Schema.Array(Schema.String),
-	name: Schema.String,
-	onDark: Schema.optionalKey(surfaceTreatment),
-	onLight: Schema.optionalKey(surfaceTreatment),
-	slug: Schema.String,
+	keywords: icon.keywords,
+	name: icon.name,
+	onDark: icon.onDark,
+	onLight: icon.onLight,
+	slug: icon.slug,
 });
 export const IconDetail = Schema.Struct({
 	...IconSearchResult.fields,
-	bytes: Schema.Number,
+	bytes: icon.bytes,
 	svg: Schema.String,
-	variant: Schema.optionalKey(Schema.String),
-	viewBox: Schema.Struct({
-		minX: Schema.Number,
-		minY: Schema.Number,
-		width: Schema.Number,
-		height: Schema.Number,
-	}),
+	variant: icon.variant,
+	viewBox: icon.viewBox,
 });
 
 export interface IconSearchResult extends Schema.Schema.Type<typeof IconSearchResult> {}
