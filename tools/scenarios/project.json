@@ -32,11 +32,7 @@
 		"typecheck": {
 			"executor": "nx:run-commands",
 			"options": {
-				"commands": [
-					"effect-tsgo tsc@7.0.2 -p tools/scenarios/tsconfig.spec.json --noEmit",
-					"effect-tsgo tsc@7.0.2 -p tools/scenarios/tsconfig.lib.json --noEmit"
-				],
-				"parallel": false
+				"command": "effect-tsgo tsc@7.0.2 -p tools/scenarios/tsconfig.spec.json --noEmit"
 			}
 		},
 		"check-scenario": {

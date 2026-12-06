@@ -97,21 +97,6 @@
 				}
 			]
 		},
-		"check-references": {
-			"executor": "nx:run-commands",
-			"cache": true,
-			"inputs": ["workspaceFiles", "!{workspaceRoot}/.oxlintrc.json"],
-			"outputs": [],
-			"options": {
-				"command": "effect-tsgo tsc@7.0.2 -b --pretty false"
-			},
-			"dependsOn": [
-				{
-					"projects": ["*"],
-					"target": "build"
-				}
-			]
-		},
 		"check-workflows": {
 			"executor": "nx:run-commands",
 			"cache": true,

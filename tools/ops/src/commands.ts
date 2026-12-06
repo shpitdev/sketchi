@@ -25,7 +25,7 @@ const ciLocal = Command.make(
 		),
 		all: Flag.Boolean("all").pipe(
 			Flag.withDefault(false),
-			Flag.withDescription("Run every project and sampled routing."),
+			Flag.withDescription("Run every project."),
 		),
 		base: Flag.String("base").pipe(
 			Flag.withDescription("Git commit/ref to compare with (default origin/main)."),

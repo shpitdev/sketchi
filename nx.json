@@ -28,19 +28,16 @@
 				"runtime": "node -p \"process.platform + '-' + process.arch\""
 			},
 			{
-				"env": "CI"
-			},
-			{
 				"env": "NODE_ENV"
 			},
 			{
 				"env": "NODE_OPTIONS"
-			},
-			{
-				"env": "PORT"
 			}
 		],
 		"testEnvironment": [
+			{
+				"env": "CI"
+			},
 			{
 				"env": "ROUTING_FUZZ"
 			},
