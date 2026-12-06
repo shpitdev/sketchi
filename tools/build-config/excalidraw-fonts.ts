@@ -76,6 +76,15 @@ export function excalidrawFontHeaders(files = excalidrawFontFiles()) {
 	].join("\n");
 }
 
+/**
+ * Excalidraw's prebuilt chunk files. Its font-subsetting worker loads its own chunk as a module
+ * worker, importing only these chunks. Left to automatic chunking, Rolldown merges the small
+ * shared ones into the main Excalidraw chunk, which imports the app entry; the worker then runs
+ * `hydrateRoot(document)`, fails, and Excalidraw logs the error and subsets on the main thread.
+ * One output chunk per package chunk keeps the worker's imports free of the DOM.
+ */
+const EXCALIDRAW_CHUNK = /@excalidraw[\\/]excalidraw[\\/]dist[\\/][^\\/]+[\\/](chunk-[^\\/]+)\.js$/;
+
 export function excalidrawFonts(): Plugin {
 	const directory = excalidrawFontsDirectory();
 	const files = new Set(excalidrawFontFiles(directory));
@@ -83,6 +92,27 @@ export function excalidrawFonts(): Plugin {
 
 	return {
 		name: "sketchi:excalidraw-fonts",
+		configEnvironment(name) {
+			if (name !== "client") return;
+			return {
+				build: {
+					rolldownOptions: {
+						output: {
+							codeSplitting: {
+								groups: [
+									{
+										name: (id) => {
+											const chunk = EXCALIDRAW_CHUNK.exec(id)?.[1];
+											return chunk ? `excalidraw-${chunk}` : null;
+										},
+									},
+								],
+							},
+						},
+					},
+				},
+			};
+		},
 		configResolved(config) {
 			publicDirectory = config.publicDir;
 		},
