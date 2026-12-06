@@ -1,5 +1,7 @@
 import { openD1 } from "./support/d1";
 
+import { readFile } from "node:fs/promises";
+
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -28,18 +30,17 @@ afterAll(async () => {
 const requestHref = (input: RequestInfo | URL | undefined) =>
 	typeof input === "string" ? input : input instanceof URL ? input.href : (input?.url ?? "");
 const cleanup: (() => Promise<void>)[] = [];
+// The tables the deployed databases get from their migration.
+const MIGRATION = new URL(
+	"../../../infra/migrations/community-icons/0002_excalidraw_library.sql",
+	import.meta.url,
+);
 async function nativeDatabase() {
 	const fixture = await openD1();
 	cleanup.push(fixture.dispose);
 	const db = fixture.database;
-	await db.batch([
-		db.prepare(
-			"CREATE TABLE excalidraw_library_submissions(pack_id TEXT NOT NULL,version TEXT NOT NULL,status TEXT NOT NULL,author_name TEXT NOT NULL,pull_request_url TEXT,install_url TEXT,pull_request TEXT,created_at INTEGER NOT NULL,PRIMARY KEY(pack_id,version))",
-		),
-		db.prepare(
-			"CREATE TABLE excalidraw_library_pull_requests(url TEXT PRIMARY KEY,state TEXT,etag TEXT,checked_at INTEGER NOT NULL)",
-		),
-	]);
+	const statements = (await readFile(MIGRATION, "utf8")).split(";").filter((sql) => sql.trim());
+	await db.batch(statements.map((sql) => db.prepare(sql)));
 	return db;
 }
 type Database = NonNullable<ExcalidrawPublishEnv["COMMUNITY_ICONS"]>;

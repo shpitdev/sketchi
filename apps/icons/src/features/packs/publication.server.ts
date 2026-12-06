@@ -77,12 +77,6 @@ export interface ExcalidrawPublishEnv {
 }
 export const publishingEnabled = (env: ExcalidrawPublishEnv) =>
 	env.EXCALIDRAW_LIBRARY_SUBMIT === "on" && env.COMMUNITY_ICONS !== undefined;
-const SCHEMA = [
-	`CREATE TABLE IF NOT EXISTS excalidraw_library_submissions (
- pack_id TEXT NOT NULL,version TEXT NOT NULL,status TEXT NOT NULL,author_name TEXT NOT NULL,
- pull_request_url TEXT,install_url TEXT,pull_request TEXT,created_at INTEGER NOT NULL,PRIMARY KEY(pack_id,version))`,
-	`CREATE TABLE IF NOT EXISTS excalidraw_library_pull_requests (url TEXT PRIMARY KEY,state TEXT,etag TEXT,checked_at INTEGER NOT NULL)`,
-];
 const State = Schema.Literals(["open", "closed", "merged"]);
 const SubmissionRow = Schema.Struct({
 	pack_id: Schema.String,
@@ -102,11 +96,6 @@ export class PublicationRequest extends Context.Service<
 	PublicationRequest,
 	{ readonly env: ExcalidrawPublishEnv; readonly origin: string }
 >()("icons/PackPublicationRequest") {}
-const initialize = Effect.gen(function* () {
-	const sql = yield* D1Client.D1Client;
-	yield* sql.batch(Array.map(SCHEMA, (statement) => sql.unsafe(statement)));
-	return sql;
-});
 const rows = Effect.gen(function* () {
 	const sql = yield* D1Client.D1Client;
 	return yield* sql`SELECT s.pack_id,s.version,s.status,s.pull_request_url,s.install_url,s.created_at,p.state AS pull_request_state,p.checked_at AS pull_request_checked_at FROM excalidraw_library_submissions s LEFT JOIN excalidraw_library_pull_requests p ON p.url=s.pull_request_url ORDER BY s.created_at DESC`.pipe(
@@ -277,7 +266,6 @@ const refreshPullRequests = Effect.fn("Icons.publication.refresh")(function* (
 	pulls: readonly DuePullRequest[],
 	now: number,
 ) {
-	// Page initialization completed before scheduling; this fresh background client needs no second DDL batch.
 	const sql = yield* D1Client.D1Client;
 	yield* Effect.forEach(
 		pulls,
@@ -371,7 +359,6 @@ export const loadPackExcalidrawStates = Effect.fn("Icons.publication.pageStates"
 ) {
 	if (!env.COMMUNITY_ICONS) return {};
 	return yield* Effect.gen(function* () {
-		yield* initialize;
 		const stored = yield* rows;
 		const now = options.now ?? (yield* Clock.currentTimeMillis);
 		const due = Array.map(
@@ -496,7 +483,7 @@ const publish = Effect.fn("Icons.publication.publish")(function* (
 	};
 
 	return yield* Effect.gen(function* () {
-		const sql = yield* initialize;
+		const sql = yield* D1Client.D1Client;
 		const assets = (yield* HttpClient.HttpClient).pipe(
 			HttpClient.withScope,
 			HttpClient.mapRequest((request) => HttpClientRequest.prependUrl(origin)(request)),
