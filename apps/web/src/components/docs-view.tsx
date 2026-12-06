@@ -71,7 +71,7 @@ export function DocsView({ nav = defaultNav, repoUrl = REPO_URL, surfaceUrls }: 
 							<ol className="docs-lane__steps">
 								<li>Ask your agent for a diagram.</li>
 								<li>It calls Sketchi over MCP.</li>
-								<li>The diagram is saved in your project.</li>
+								<li>It returns a hosted Excalidraw and PNG link.</li>
 							</ol>
 							<p className="docs-lane__state">
 								Set up on the <Link to="/agents">agents page</Link>.
@@ -174,8 +174,8 @@ export function DocsView({ nav = defaultNav, repoUrl = REPO_URL, surfaceUrls }: 
 						<div className="docs-defs__row">
 							<dt>Where are my diagrams saved?</dt>
 							<dd>
-								The playground keeps them as unlisted links tied to your browser. Agents and the CLI
-								save them on your machine.
+								The playground keeps them as unlisted links tied to your browser. Agents get
+								unlisted hosted links. The CLI saves them on your machine.
 							</dd>
 						</div>
 						<div className="docs-defs__row">

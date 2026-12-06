@@ -350,7 +350,7 @@ export const catalog: CatalogEntry[] = [
 				OPERATION_LIST,
 				"Write JavaScript only: no TypeScript annotations, interfaces, generics, imports, or named wrapper functions. Pass the arrow function itself, for example async () => { const result = await sketchi.buildFlowchart(...); return result; }. An outer code fence and a trailing semicolon are accepted.",
 				"The sandbox has no secrets, storage bindings, model credentials, or network access. Call sketchi methods sequentially when possible so failures can be inspected and retried deliberately.",
-				"The response is { ok, result, logs, builds, artifactDelivery?, finalResponseText?, error? }. result is the script return value, or { buildId, ok, artifactId?, png? } when it exactly repeats a reference-only build receipt; resolve buildId in builds for the full receipt. Pre-ID failures, custom values and explicit inline exports stay unchanged. builds lists every buildFlowchart, editFlowchart, buildMindmap, buildSequenceDiagram, buildTimeline, buildChart, and createCanvas attempt in call order, even when the script returns other data, nothing, or an error. Each receipt has operation, zero-based index, ok, status, and issues, plus buildId, quality, normalizedSpec, and artifact or partial references when available; inline exports are not duplicated. Retrieval and patch calls are not builds. A build still running when the executor times out or aborts has status: incomplete and ok: false.",
+				"The response is { ok, result, logs, builds, artifactDelivery?, finalResponseText?, error? }. result is the script return value, or { buildId, ok, artifactId?, png? } when it exactly repeats a reference-only build receipt; resolve buildId in builds for the full receipt. Pre-ID failures, custom values and explicit inline exports stay unchanged. builds lists every builder, editFlowchart and createCanvas attempt in call order, even when the script returns other data, nothing, or an error. Each receipt has operation, zero-based index, ok, status, and issues, plus buildId, quality, normalizedSpec, and artifact or partial references when available; inline exports are not duplicated. Retrieval and patch calls are not builds. A build still running when the executor times out or aborts has status: incomplete and ok: false.",
 				"When the script returns an accepted artifact, execute adds artifactDelivery (artifactId, format refs, raw Excalidraw/PNG URLs, and final-response instructions) and puts its finalResponseText first in the text content. Copy that text verbatim as the final chat answer and stop.",
 				"For user-facing completion, return the accepted Sketchi artifactId plus Excalidraw and PNG URLs. Do not synthesize a Mermaid or Markdown replacement after Sketchi accepts an artifact. Do not call file/create/artifact tools, inspect nested inline Excalidraw JSON, or create an Antigravity artifact after that point.",
 				"",
@@ -564,7 +564,7 @@ export const catalog: CatalogEntry[] = [
 			snippet: "Build once with the styles the request states; change a flowchart with edits.",
 			content: [
 				'A flowchart states its colors and shapes in the build (\'a purple decision diamond\' is { label, shape: "diamond", color: "purple" }); other families get them by patch after the build:',
-				"1. Choose buildFlowchart for a process graph, buildMindmap for a nested topic hierarchy, buildSequenceDiagram for chronological participant interactions, buildTimeline for milestones and event chronologies, buildChart for numbers compared across categories, or createCanvas only for layouts no builder covers.",
+				"1. Choose the family's builder (the execute description lists them), or createCanvas only for layouts no builder covers.",
 				"2. Inspect issues. If the build is not accepted, repair the spec and call the same build operation again.",
 				"3. Once accepted, change a flowchart with editFlowchart (applyDiagramPatch refuses flowcharts); for other artifacts, use applyDiagramPatch for circle, diamond, color, movement, rerouteEdges, or replaceText tweaks.",
 				"4. Return the accepted build or patch; do not fetch the scene just to summarize it. Paste artifactDelivery.finalResponseText when present, otherwise the artifactId and Excalidraw/PNG URLs. Do not create a second Markdown, Mermaid, local file, or Antigravity artifact.",
@@ -683,7 +683,7 @@ export const catalog: CatalogEntry[] = [
 			snippet:
 				"When Sketchi accepts an artifact, the final result is that artifact bundle, not a recreated Markdown diagram.",
 			content:
-				"Do not create a Markdown, Mermaid, local file, Antigravity artifact, or prose-only artifact after buildFlowchart, buildMindmap, buildSequenceDiagram, buildTimeline, buildChart, createCanvas, or applyDiagramPatch succeeds. Do not call getArtifact for scene just to make a local summary. Paste execute.artifactDelivery.finalResponseText when present, or return the Sketchi artifactId, available formats, and raw Excalidraw/PNG URLs so the caller can open the actual generated artifact.",
+				"Do not create a Markdown, Mermaid, local file, Antigravity artifact, or prose-only artifact after a builder, editFlowchart, createCanvas or applyDiagramPatch succeeds. Do not call getArtifact for scene just to make a local summary. Paste execute.artifactDelivery.finalResponseText when present, or return the Sketchi artifactId, available formats, and raw Excalidraw/PNG URLs so the caller can open the actual generated artifact.",
 		},
 	},
 	{
@@ -694,10 +694,9 @@ export const catalog: CatalogEntry[] = [
 			title: "Do not edit raw Excalidraw JSON as the primary path",
 			topic: "overview" as const,
 			keywords: ["non-goal", "excalidraw", "raw", "json", "structural"],
-			snippet:
-				"Native Excalidraw is an output format. Prefer a semantic flowchart document, MindmapDocument, SequenceDiagramSpec, TimelineSpec, or ChartSpec input.",
+			snippet: "Native Excalidraw is an output format. Build from the family's spec instead.",
 			content:
-				"Do not use native Excalidraw JSON as build input. Use the flowchart document, nested MindmapDocument, SequenceDiagramSpec, TimelineSpec, ChartSpec, or the renderer-independent CanvasSpec v1; scene and Excalidraw remain intentional output formats; editFlowchart changes a flowchart and applyDiagramPatch any other diagram.",
+				"Do not use native Excalidraw JSON as build input. Use the family's builder spec or the renderer-independent CanvasSpec v1; scene and Excalidraw remain intentional output formats; editFlowchart changes a flowchart and applyDiagramPatch any other diagram.",
 		},
 	},
 	{
