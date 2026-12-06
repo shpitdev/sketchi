@@ -118,7 +118,9 @@ has none). Production refuses any plan that deletes or replaces a resource. A fa
 leaves the last deployed version active until the next push or dispatch. The `production`
 environment has no approval gate.
 
-To roll back, revert the change on `main`; the push redeploys the previous code.
+To roll back, revert the change on `main`; the push redeploys the previous code. If the change
+added a D1 migration that has been applied, keep the migration file byte-for-byte and revert only
+the rest: Alchemy refuses to deploy when an applied migration is missing or edited.
 
 Studio binds `SKETCHI_ARTIFACTS` (Code Mode artifacts) and `TELEMETRY_SPANS` (request spans,
 including Code Mode usage); each stage binds its own bucket and stream, and PR previews bind the
