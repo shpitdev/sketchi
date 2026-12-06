@@ -2,10 +2,9 @@ import { join } from "node:path";
 
 import {
 	EXCALIDRAW_FILE,
-	PNG_FILE,
 	SCENE_FILE,
 	type DiagramAuthority,
-	type DiagramFormat,
+	type StoredFormat,
 } from "../contracts";
 import { CliStorageError, type CliFilesystemError } from "../errors";
 import type { LocalEntry } from "../filesystem";
@@ -54,13 +53,8 @@ export function compareRevisionEntries(left: string, right: string): number {
 		: compareCodeUnits(leftDigits, rightDigits) || compareCodeUnits(left, right);
 }
 
-export function formatsFor(
-	authority: DiagramAuthority,
-	hasPng: boolean,
-): ReadonlyArray<DiagramFormat> {
-	const formats: DiagramFormat[] =
-		authority === "detached" ? ["excalidraw"] : ["scene", "excalidraw"];
-	return hasPng ? [...formats, "png"] : formats;
+export function formatsFor(authority: DiagramAuthority): ReadonlyArray<StoredFormat> {
+	return authority === "detached" ? ["excalidraw"] : ["scene", "excalidraw"];
 }
 
 export function filesystemErrorHasCode(error: CliFilesystemError, code: string): boolean {
@@ -76,15 +70,8 @@ export function recordPath(root: string, diagramId: string): string {
 	return join(root, diagramId);
 }
 
-export function artifactFile(format: DiagramFormat): string {
-	switch (format) {
-		case "scene":
-			return SCENE_FILE;
-		case "excalidraw":
-			return EXCALIDRAW_FILE;
-		case "png":
-			return PNG_FILE;
-	}
+export function artifactFile(format: StoredFormat): string {
+	return format === "scene" ? SCENE_FILE : EXCALIDRAW_FILE;
 }
 
 export function isVisibleRecord(entry: LocalEntry): boolean {

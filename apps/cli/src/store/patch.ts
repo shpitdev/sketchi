@@ -6,7 +6,6 @@ import { Effect } from "effect";
 import {
 	DiagramRecordManifest,
 	EXCALIDRAW_FILE,
-	PNG_FILE,
 	RECORD_SCHEMA_VERSION,
 	SCENE_FILE,
 	type PatchedDiagramArtifacts,
@@ -98,7 +97,7 @@ export function makePatch(
 							title: current.manifest.title,
 							revision: current.manifest.revision + 1,
 							authority: "patched",
-							formats: formatsFor("patched", false),
+							formats: formatsFor("patched"),
 						});
 						return manifest;
 					}),
@@ -110,7 +109,6 @@ export function makePatch(
 							encodeJson(artifacts.excalidraw),
 							true,
 						);
-						yield* fs.remove(join(stage, PNG_FILE));
 						return { manifest, document: current.document };
 					}),
 			),

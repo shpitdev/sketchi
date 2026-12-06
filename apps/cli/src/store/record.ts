@@ -7,7 +7,6 @@ import {
 	DiagramRecordManifest,
 	EXCALIDRAW_FILE,
 	MANIFEST_FILE,
-	PNG_FILE,
 	RECORD_SCHEMA_VERSION,
 	REVISIONS_DIRECTORY,
 	SCENE_FILE,
@@ -15,7 +14,6 @@ import {
 } from "../contracts";
 import { decodeStoredDiagramDocument, parseJsonText } from "../document";
 import type { CliFilesystemError, CliStorageError } from "../errors";
-import { hasPngStructure } from "../render/png-validate";
 import {
 	compareRevisionEntries,
 	formatsFor,
@@ -24,6 +22,7 @@ import {
 	unsafeEntry,
 } from "./entries";
 import type { StoreContext } from "./service";
+import { STRAY_PNG_FILE, hasPngStructure } from "./stray-png";
 
 /** Reads and validates one record directory; callers hold its lock. */
 export function makeRecordReader({ fs, root }: StoreContext) {
@@ -136,11 +135,11 @@ export function makeRecordReader({ fs, root }: StoreContext) {
 				);
 			}
 		}
-		const pngKind = yield* fs.kind(join(path, PNG_FILE));
+		const pngKind = yield* fs.kind(join(path, STRAY_PNG_FILE));
 		if (pngKind !== "file" && pngKind !== "missing") {
-			return yield* unsafeEntry(join(path, PNG_FILE), diagramId);
+			return yield* unsafeEntry(join(path, STRAY_PNG_FILE), diagramId);
 		}
-		if (pngKind === "file" && !hasPngStructure(yield* fs.readBytes(join(path, PNG_FILE)))) {
+		if (pngKind === "file" && !hasPngStructure(yield* fs.readBytes(join(path, STRAY_PNG_FILE)))) {
 			return yield* storageError(
 				"corrupt_record",
 				`Diagram "${diagramId}" has an invalid stored PNG artifact.`,
@@ -148,8 +147,9 @@ export function makeRecordReader({ fs, root }: StoreContext) {
 				diagramId,
 			);
 		}
-		const expectedFormats = formatsFor(manifest.authority, pngKind === "file");
+		const expectedFormats = formatsFor(manifest.authority);
 		if (
+			pngKind === "file" ||
 			manifest.formats.length !== expectedFormats.length ||
 			manifest.formats.some((format, index) => format !== expectedFormats[index])
 		) {

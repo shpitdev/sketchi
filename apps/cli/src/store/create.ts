@@ -41,7 +41,7 @@ export function makeCreate(
 					title: diagram.title,
 					revision: 1,
 					authority: "canonical",
-					formats: formatsFor("canonical", diagram.png !== undefined),
+					formats: formatsFor("canonical"),
 					createdAt,
 					...(diagram.prompt === undefined ? {} : { prompt: diagram.prompt }),
 				});
