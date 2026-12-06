@@ -1,4 +1,5 @@
-import { checkRequestCoverage, type CoverageIssue, keepsStatedStructure } from "./coverage";
+import { type CoverageIssue } from "../request-coverage";
+import { checkRequestCoverage, keepsStatedStructure } from "./coverage";
 import {
 	recordMetric,
 	SpanContent,

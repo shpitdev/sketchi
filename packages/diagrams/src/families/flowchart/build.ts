@@ -9,10 +9,10 @@ import {
 	fillGroupLogos,
 	embedSceneIcons,
 } from "../../build/icons";
-import { checkRequestCoverage, type CoverageIssueCode } from "../../generate/coverage";
+import { quotedTextIssues } from "../../request-coverage";
 import { longNodeDescriptions } from "../../graph/compose";
 import { NODE_DESCRIPTION_MAX_LINES } from "../../graph/measure";
-import { FLOWCHART_COVERAGE_CODES } from "./coverage-codes";
+import { flowchartCoverage } from "./coverage";
 import {
 	FlowchartDocumentSchema,
 	NormalizedFlowchartSpecSchema,
@@ -49,11 +49,6 @@ function check(document: NormalizedFlowchartSpec) {
 		? Result.succeed(built.diagram)
 		: Result.fail(FlowchartValidationError.fromIssues(built.issues));
 }
-
-const coverage = new Set<CoverageIssueCode>(FLOWCHART_COVERAGE_CODES);
-const isFlowchartCoverageCode = (
-	code: CoverageIssueCode,
-): code is (typeof FLOWCHART_COVERAGE_CODES)[number] => coverage.has(code);
 
 export const flowchartBuild = defineBuild({
 	name: "flowchart",
@@ -211,19 +206,16 @@ export const flowchartBuild = defineBuild({
 		})),
 		...(request === undefined
 			? []
-			: Array.flatMap(checkRequestCoverage(request, diagram), (entry): BuildIssue[] =>
-					isFlowchartCoverageCode(entry.code)
-						? [
-								{
-									code: entry.code,
-									severity: "warning",
-									stage: "coverage",
-									ref: { kind: "diagram" },
-									message: entry.message,
-									hint: "Fix it with editFlowchart({ artifactId, edits }) before you answer.",
-								},
-							]
-						: [],
+			: Array.map(
+					[...quotedTextIssues(request, diagram), ...flowchartCoverage.check(request, diagram)],
+					(entry): BuildIssue => ({
+						code: entry.code,
+						severity: "warning",
+						stage: "coverage",
+						ref: { kind: "diagram" },
+						message: entry.message,
+						hint: "Fix it with editFlowchart({ artifactId, edits }) before you answer.",
+					}),
 				)),
 	],
 	renderHint: "Simplify the graph or retry with a smaller flowchart.",

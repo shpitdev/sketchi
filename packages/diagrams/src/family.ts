@@ -65,6 +65,11 @@ import { isStructurallyValidTimelineMarker } from "./families/timeline/render";
 import { isStructurallyValidVennSet } from "./families/venn/render";
 import { isStructurallyValidStateMarker } from "./graph/compose";
 import type { CanvasInput } from "./canvas/input";
+import { classCoverage } from "./families/class/coverage";
+import { erCoverage } from "./families/er/coverage";
+import { flowchartCoverage } from "./families/flowchart/coverage";
+import { sequenceCoverage } from "./families/sequence/coverage";
+import type { CoverageIssue } from "./request-coverage";
 
 type CanvasNodeInput = Extract<CanvasInput["elements"][number], { readonly type: "node" }>;
 /**
@@ -109,6 +114,38 @@ function canonical<S extends Schema.Top & { readonly Type: { readonly type: stri
 			if (!matches(diagram)) throw new Error("Mismatched canonical family");
 			return render(diagram);
 		},
+	};
+}
+
+/**
+ * What a family checks of a generated diagram against what its request states outright, and
+ * whether a repair keeps what the original drew of the request.
+ */
+export interface FamilyCoverage {
+	readonly check: (request: string, diagram: { readonly type: string }) => readonly CoverageIssue[];
+	readonly keeps: (
+		request: string,
+		original: { readonly type: string },
+		repaired: { readonly type: string },
+	) => boolean;
+}
+
+function coverage<N extends { readonly type: string }>(
+	type: N["type"],
+	owner: {
+		readonly check: (request: string, diagram: N) => readonly CoverageIssue[];
+		readonly keeps: (request: string, original: N, repaired: N) => boolean;
+	},
+): FamilyCoverage {
+	const matches = (diagram: { readonly type: string }): diagram is N => diagram.type === type;
+	return {
+		check: (request, diagram) => {
+			if (!matches(diagram)) throw new Error("Mismatched canonical family");
+			return owner.check(request, diagram);
+		},
+		// A repair drawn as another family keeps nothing of the original.
+		keeps: (request, original, repaired) =>
+			matches(original) && matches(repaired) && owner.keeps(request, original, repaired),
 	};
 }
 
@@ -189,6 +226,7 @@ function family<
 			readonly toolName: string;
 		};
 		readonly canvasRoles?: CanvasRoles;
+		readonly coverage?: FamilyCoverage;
 	},
 >(
 	definition: F & {
@@ -203,6 +241,7 @@ function family<
 	const decodeToolSpec = Schema.decodeUnknownResult(build.tool);
 	const type: F["fixture"]["type"] = definition.fixture.type;
 	const document = Schema.Struct({ type: Schema.Literal(type), spec: build.document });
+	const familyCoverage: FamilyCoverage | undefined = definition.coverage;
 	return {
 		...definition,
 		label: definition.docs.choice.label,
@@ -216,6 +255,7 @@ function family<
 			rejected: build.rejected,
 		},
 		canvasRoles: definition.canvasRoles ?? NO_CANVAS_ROLES,
+		coverage: familyCoverage,
 		studioInput: build.toolInput,
 		toolPart: `tool-${definition.docs.toolName}` as const,
 		toolLabels: (input: unknown): readonly string[] => {
@@ -263,6 +303,7 @@ const flowchartDescriptor = family({
 		flowchartFamily.counts,
 	),
 	validationError: flowchartFamily.FlowchartValidationError,
+	coverage: coverage(flowchartFixture.type, flowchartCoverage),
 	fixture: flowchartFixture,
 	build: flowchartBuild,
 	docs: flowchartFamilyDocs,
@@ -296,6 +337,7 @@ const sequenceDiagramDescriptor = family({
 	},
 	build: sequenceBuild,
 	...fromBuild(sequenceBuild),
+	coverage: coverage(sequenceFixture.type, sequenceCoverage),
 	fixture: sequenceFixture,
 	docs: sequenceFamilyDocs,
 	toolLabels: (spec) => spec.participants.map((participant) => participant.label),
@@ -367,6 +409,7 @@ const erDiagramDescriptor = family({
 	},
 	build: erBuild,
 	...fromBuild(erBuild),
+	coverage: coverage(erFamily.erFixture.type, erCoverage),
 	fixture: erFamily.erFixture,
 	docs: erFamilyDocs,
 	toolLabels: (spec) => spec.entities.map((entity) => entity.name ?? entity.id),
@@ -378,6 +421,7 @@ const classDiagramDescriptor = family({
 	canvasRoles: { "class-box": (_scene, node) => isStructurallyValidClassBox(node) },
 	build: classBuild,
 	...fromBuild(classBuild),
+	coverage: coverage(classFamily.classFixture.type, classCoverage),
 	fixture: classFamily.classFixture,
 	docs: classFamilyDocs,
 	toolLabels: (spec) => spec.classes.map((node) => node.name ?? node.id),
