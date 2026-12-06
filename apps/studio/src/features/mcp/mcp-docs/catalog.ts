@@ -192,7 +192,7 @@ const FULL_PATCH_REQUEST_EXAMPLE = `{
   intent: "Highlight one topic and rename another",
   operations: [
     { op: "setStyle", selector: { labels: ["Product"] }, style: { strokeColor: "#7c3aed", fillColor: "#ede9fe" } },
-    { op: "replaceText", selector: { labels: ["Operations"] }, text: "Launch operations" }
+    { op: "replaceText", selector: { labels: ["Operations"] }, text: "Launch ops" }
   ],
   options: { artifactFormats: ["scene", "excalidraw", "png"], inlineArtifacts: [], preserveConnectivity: true }
 }`;
@@ -304,7 +304,7 @@ const REPLACE_TEXT_EXAMPLE = `async () => {
       {
         op: "replaceText",
         selector: { labels: ["Operations"] },
-        text: "Launch operations",
+        text: "Launch ops",
       },
     ],
     options: ${DELIVERY_OPTIONS},
@@ -467,7 +467,11 @@ export const catalog: CatalogEntry[] = [
 				{
 					title: "Insert a step, color another and remove a third",
 					language: "js" as const,
-					code: `async () => sketchi.editFlowchart({ artifactId: "artifact_…", edits: [{ op: "insert", node: { fraud: "Check for fraud" }, between: ["review", "pay"] }, { op: "set", nodes: { "Seat party": { color: "green" }, wait: null } }] })`,
+					code: `async () => {
+  const built = await sketchi.buildFlowchart({ spec: { title: "Table service", nodes: { arrive: "Arrive", wait: "Wait for a table", seat: "Seat party", review: "Review the bill", pay: "Pay" }, edges: [["arrive", "wait"], ["wait", "seat"], ["seat", "review"], ["review", "pay"]] } });
+  if (!built.ok) return built;
+  return sketchi.editFlowchart({ artifactId: built.artifact.artifactId, edits: [{ op: "insert", node: { fraud: "Check for fraud" }, between: ["review", "pay"] }, { op: "set", nodes: { "Seat party": { color: "green" }, wait: null } }] });
+}`,
 				},
 			],
 		},

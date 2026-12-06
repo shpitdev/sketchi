@@ -253,6 +253,7 @@ export const ApplyDiagramPatchRejected = Schema.Struct({
 		"target_not_found",
 		"unsupported_operation",
 		"connectivity_changed",
+		"invalid_canvas",
 		"limit_exceeded",
 		"render_failed",
 		"export_failed",
