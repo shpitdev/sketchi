@@ -44,7 +44,6 @@ export function makeRead(
 				if (format !== "png") {
 					return yield* CliExportError.make({
 						code: "format_unavailable",
-						format,
 						message: `Diagram "${diagramId}" has no stored ${format} artifact.`,
 						hint: "Edit the diagram to rebuild its local artifacts.",
 					});
@@ -61,7 +60,6 @@ export function makeRead(
 					if (!stored.manifest.formats.includes(renderFormat)) {
 						return yield* CliExportError.make({
 							code: "format_unavailable",
-							format: renderFormat,
 							message: `Diagram "${diagramId}" has no stored ${renderFormat} artifact.`,
 							hint: "Edit the diagram to rebuild its local artifacts.",
 						});

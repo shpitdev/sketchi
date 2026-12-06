@@ -40,7 +40,7 @@ export const pullCommand = Command.make(
 			const operation = Effect.gen(function* () {
 				const target = yield* resolveDiagramId(diagramId).pipe(Effect.flatMap(preflightPullTarget));
 				const suppliedLink = yield* readLinkInput(link);
-				return yield* pullIntoStore(target.id, suppliedLink, target);
+				return yield* pullIntoStore(target, suppliedLink);
 			});
 			yield* runReported(
 				"pull",

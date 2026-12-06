@@ -3,6 +3,7 @@ import { join, resolve } from "node:path";
 
 import { assert, describe, it } from "@effect/vitest";
 import { Deferred, Effect, Fiber, Layer, Ref } from "effect";
+import { SecureRandom } from "effect/crypto";
 import { TestClock } from "effect/testing";
 
 import { CliFilesystemError } from "../src/errors";
@@ -50,7 +51,11 @@ function storeLayer(
 ) {
 	return Layer.fresh(DiagramStoreLive).pipe(
 		Layer.provide(
-			Layer.mergeAll(Layer.succeed(LocalFileSystem, filesystem), makeStorageRootLayer(root)),
+			Layer.mergeAll(
+				Layer.succeed(LocalFileSystem, filesystem),
+				makeStorageRootLayer(root),
+				SecureRandom.layerWebCrypto,
+			),
 		),
 	);
 }
@@ -59,6 +64,7 @@ function exportFileLayer(root: string) {
 	return Layer.mergeAll(
 		Layer.succeed(LocalFileSystem, localFileSystemLive),
 		makeStorageRootLayer(root),
+		SecureRandom.layerWebCrypto,
 	);
 }
 

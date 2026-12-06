@@ -3,11 +3,15 @@ import { type ApplyDiagramPatchRequest } from "@sketchi/diagrams/canvas/patch-co
 import { type CanonicalDiagramDocument, type DIAGRAM_TYPES } from "@sketchi/diagrams/family";
 
 import { ExcalidrawFile } from "@sketchi/drawing/excalidraw";
-import { Effect, Result, Schema } from "effect";
-import { FetchHttpClient } from "effect/http";
+import { Effect } from "effect";
 
 import { type BuiltDiagram, type StoredDiagram } from "./contracts";
-import { decodeCanonicalDiagramDocument, documentId, validateStorageId } from "./document";
+import {
+	decodeCanonicalDiagramDocument,
+	decodeOr,
+	documentId,
+	validateStorageId,
+} from "./document";
 import { CliGenerationError, CliValidationError } from "./errors";
 import { DiagramPatcher } from "./patch";
 import { decodeGenerate, diagramsClient } from "./diagrams-client";
@@ -45,15 +49,6 @@ export interface GenerateDiagramResult {
 	readonly outputTokens?: number;
 	/** A flowchart revision's edits, as the hosted model wrote them. */
 	readonly edits?: ReadonlyArray<unknown>;
-}
-
-/**
- * Resolve the default generate endpoint: the production Sketchi generate API,
- * overridable only for preview or local testing through the environment.
- */
-export function resolveGenerateEndpoint(): string {
-	// @effect-diagnostics-next-line processEnv:off -- The CLI reads the generation endpoint override before building its HTTP client.
-	return process.env[SKETCHI_GENERATE_ENDPOINT_ENV]?.trim() || DEFAULT_GENERATE_ENDPOINT;
 }
 
 function networkFailure(): CliGenerationError {
@@ -144,25 +139,8 @@ function timeoutFailure(): CliGenerationError {
 	});
 }
 
-function decodeScene(value: unknown): Effect.Effect<CanvasSpec, CliGenerationError> {
-	const decoded = Schema.decodeUnknownResult(CanvasSpec, {
-		errors: "all",
-		reportInput: true,
-	})(value);
-	return Result.isSuccess(decoded)
-		? Effect.succeed(decoded.success)
-		: Effect.fail(malformedResponse());
-}
-
-function decodeExcalidraw(value: unknown): Effect.Effect<ExcalidrawFile, CliGenerationError> {
-	const decoded = Schema.decodeUnknownResult(ExcalidrawFile, {
-		errors: "all",
-		reportInput: true,
-	})(value);
-	return Result.isSuccess(decoded)
-		? Effect.succeed(decoded.success)
-		: Effect.fail(malformedResponse());
-}
+const decodeScene = decodeOr(CanvasSpec, malformedResponse);
+const decodeExcalidraw = decodeOr(ExcalidrawFile, malformedResponse);
 
 const requestGeneration = Effect.fn("sketchi.cli.generate.request")(
 	function* (
@@ -220,8 +198,6 @@ const requestGeneration = Effect.fn("sketchi.cli.generate.request")(
 		duration: GENERATE_REQUEST_TIMEOUT,
 		orElse: () => Effect.fail(timeoutFailure()),
 	}),
-	// @effect-diagnostics-next-line strictEffectProvide:off -- Generate and revise are the outgoing network entry points and own their Fetch transport.
-	Effect.provide(FetchHttpClient.layer),
 );
 
 /**

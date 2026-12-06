@@ -35,7 +35,6 @@ export const copyCommand = Command.make(
 					return yield* CliExportError.make({
 						code: "clipboard_unavailable",
 						diagramId: id,
-						format: "png",
 						message: `Could not copy "${id}": ${outcome.reason}.`,
 						hint: `Write the PNG to a file instead: sketchi export ${id} --format png --dest ${id}.png`,
 					});

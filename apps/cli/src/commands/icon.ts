@@ -3,12 +3,12 @@ import { Effect, Option } from "effect";
 import {
 	drawIcons,
 	iconDrawText,
-	resolveCommunityEndpoint,
-	resolveIconDrawEndpoint,
+	DEFAULT_COMMUNITY_ENDPOINT,
+	DEFAULT_ICON_DRAW_ENDPOINT,
 	SKETCHI_COMMUNITY_ENDPOINT_ENV,
 	SKETCHI_ICON_DRAW_ENDPOINT_ENV,
 } from "../icon-draw";
-import { Argument, Command, Flag } from "../terminal/effect-cli";
+import { Argument, Command, endpointConfig, endpointFlag, Flag } from "../terminal/effect-cli";
 import { runReported } from "../terminal/output";
 import { rootCommand } from "./root";
 
@@ -56,10 +56,10 @@ const iconDrawCommand = Command.make(
 			Flag.withDefault(false),
 			Flag.withDescription("Also add each drawn icon to the public community set."),
 		),
-		endpoint: Flag.String("endpoint").pipe(
-			Flag.withDefault(resolveIconDrawEndpoint()),
-			Flag.withDescription("Unauthenticated icon draw API URL; defaults to production."),
-			Flag.withMetavar("URL"),
+		endpoint: endpointFlag(
+			SKETCHI_ICON_DRAW_ENDPOINT_ENV,
+			DEFAULT_ICON_DRAW_ENDPOINT,
+			"Unauthenticated icon draw API URL; defaults to production.",
 		),
 	},
 	({ dest, endpoint, model, name, path, publish }) =>
@@ -74,7 +74,16 @@ const iconDrawCommand = Command.make(
 					endpoint,
 					...(Option.isSome(name) ? { name: name.value } : {}),
 					...(Option.isSome(model) ? { model: model.value } : {}),
-					...(publish ? { publish: { endpoint: resolveCommunityEndpoint() } } : {}),
+					...(publish
+						? {
+								publish: {
+									endpoint: yield* endpointConfig(
+										SKETCHI_COMMUNITY_ENDPOINT_ENV,
+										DEFAULT_COMMUNITY_ENDPOINT,
+									),
+								},
+							}
+						: {}),
 				}),
 				iconDrawText,
 			);

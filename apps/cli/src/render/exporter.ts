@@ -1,8 +1,9 @@
-import { Context, Effect, Layer } from "effect";
+import { CanvasSpec } from "@sketchi/drawing";
+import { ExcalidrawFile } from "@sketchi/drawing/excalidraw";
+import { Context, Effect, Layer, type Schema } from "effect";
 
-import { decodeInlineArtifacts } from "../code-mode-artifacts";
 import type { DiagramFormat } from "../contracts";
-import { parseJsonText } from "../document";
+import { decodeOr, parseJsonText } from "../document";
 import { CliExportError, CliFilesystemError, CliStorageError } from "../errors";
 import { CliPngRenderer, type HeadlessPngRenderError } from "./png-renderer";
 import { DiagramStore } from "../store/service";
@@ -21,7 +22,6 @@ function renderFailed(diagramId: string, error?: HeadlessPngRenderError) {
 	const recoveryCommand = `sketchi export ${diagramId} --format png --dest ${diagramId}.png`;
 	return CliExportError.make({
 		code: error?.code ?? "invalid_render_artifact",
-		format: "png",
 		diagramId,
 		storagePath: `~/.sketchi/diagrams/${diagramId}`,
 		recoveryCommand,
@@ -31,8 +31,16 @@ function renderFailed(diagramId: string, error?: HeadlessPngRenderError) {
 	});
 }
 
-function decodeJson(diagramId: string, bytes: Uint8Array): Effect.Effect<unknown, CliExportError> {
-	return parseJsonText(new TextDecoder().decode(bytes), () => renderFailed(diagramId));
+/** Decode one stored JSON artifact; anything unreadable is a render failure of the record. */
+function decodeStored<S extends Schema.Decoder<unknown>>(
+	diagramId: string,
+	schema: S,
+	bytes: Uint8Array,
+) {
+	const failed = () => renderFailed(diagramId);
+	return parseJsonText(new TextDecoder().decode(bytes), failed).pipe(
+		Effect.flatMap(decodeOr(schema, failed)),
+	);
 }
 
 export const DiagramExporterLive = Layer.effect(
@@ -48,26 +56,13 @@ export const DiagramExporterLive = Layer.effect(
 				readonly excalidraw: Uint8Array;
 			},
 		) {
-			const formats = [
-				{
-					format: "excalidraw",
-					inline: yield* decodeJson(diagramId, artifacts.excalidraw),
-				},
-			];
-			if (artifacts.scene)
-				formats.unshift({
-					format: "scene",
-					inline: yield* decodeJson(diagramId, artifacts.scene),
-				});
-			const decoded = yield* decodeInlineArtifacts({ formats }, "export").pipe(
-				Effect.mapError(() => renderFailed(diagramId)),
-			);
-			const png = yield* renderer
-				.renderPng({
-					...decoded,
-				})
+			const excalidraw = yield* decodeStored(diagramId, ExcalidrawFile, artifacts.excalidraw);
+			const scene = artifacts.scene
+				? yield* decodeStored(diagramId, CanvasSpec, artifacts.scene)
+				: undefined;
+			return yield* renderer
+				.renderPng({ excalidraw, ...(scene ? { scene } : {}) })
 				.pipe(Effect.mapError((error) => renderFailed(diagramId, error)));
-			return png;
 		});
 
 		const exportArtifact = Effect.fn("sketchi.cli.export.artifact")(function* (

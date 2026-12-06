@@ -1,11 +1,10 @@
 import { formatContractSchemaError } from "@sketchi/diagrams/build/contract";
 import { CreateCanvasRequest } from "@sketchi/diagrams/canvas/create-contract";
 import { ExcalidrawFile } from "@sketchi/drawing/excalidraw";
-import { Effect, Schema, SchemaIssue, Result } from "effect";
-import { FetchHttpClient } from "effect/http";
+import { Effect, Schema, SchemaIssue } from "effect";
 
 import { type BuiltDiagram, type StoredDiagram } from "./contracts";
-import { parseJsonText, validateStorageId } from "./document";
+import { decodeOr, parseJsonText, validateStorageId } from "./document";
 import { CliCanvasError, CliInputError, CliValidationError } from "./errors";
 import { type InputSource } from "./terminal/effect-cli";
 import { InputReader } from "./terminal/input";
@@ -24,11 +23,6 @@ export interface CreateCanvasInput {
 export interface CreateCanvasDiagramResult {
 	readonly artifactId: string;
 	readonly diagram: StoredDiagram;
-}
-
-export function resolveCanvasEndpoint(): string {
-	// @effect-diagnostics-next-line processEnv:off -- The CLI reads the endpoint override from the invoking process before building its HTTP client.
-	return process.env[SKETCHI_CANVAS_ENDPOINT_ENV]?.trim() || DEFAULT_CANVAS_ENDPOINT;
 }
 
 const formatSchemaIssue = SchemaIssue.makeFormatterStandardSchemaV1();
@@ -204,8 +198,6 @@ const requestCanvas = Effect.fn("sketchi.cli.canvas.request")(
 				}),
 			),
 	}),
-	// @effect-diagnostics-next-line strictEffectProvide:off -- The canvas command is the outgoing network entry point and owns its Fetch transport.
-	Effect.provide(FetchHttpClient.layer),
 );
 
 export const createCanvasDiagram = Effect.fn("sketchi.cli.canvas.create")(function* (
@@ -233,17 +225,13 @@ export const createCanvasDiagram = Effect.fn("sketchi.cli.canvas.create")(functi
 	if (excalidrawReference?.inline === undefined) {
 		return yield* malformedResponse(["artifact.formats.excalidraw.inline"]);
 	}
-	const decodedExcalidraw = Schema.decodeUnknownResult(ExcalidrawFile, {
-		errors: "all",
-		reportInput: true,
-	})(excalidrawReference.inline);
-	if (!Result.isSuccess(decodedExcalidraw)) {
-		return yield* malformedResponse(
-			formatContractSchemaError(decodedExcalidraw.failure).issues.map(
+	const excalidraw = yield* decodeOr(ExcalidrawFile, (error) =>
+		malformedResponse(
+			formatContractSchemaError(error).issues.map(
 				(issue) => `${issue.path.join(".")}: ${issue.message}`,
 			),
-		);
-	}
+		),
+	)(excalidrawReference.inline);
 	const id = yield* validateStorageId(response.normalizedSpec.diagramId).pipe(
 		Effect.mapError(() => malformedResponse(["normalizedSpec.diagramId is not storage-safe"])),
 	);
@@ -256,7 +244,7 @@ export const createCanvasDiagram = Effect.fn("sketchi.cli.canvas.create")(functi
 		title: response.normalizedSpec.title,
 		document: { type: "canvas", spec: response.normalizedSpec },
 		scene: response.normalizedSpec,
-		excalidraw: decodedExcalidraw.success,
+		excalidraw,
 	};
 	const diagram = yield* store.create(built);
 	return {

@@ -46,7 +46,6 @@ describe("output envelopes and exits", () => {
 			}),
 			CliExportError.make({
 				code: "format_unavailable",
-				format: "png",
 				message: "m",
 				hint: "h",
 			}),

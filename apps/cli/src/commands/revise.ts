@@ -3,8 +3,8 @@ import { Effect, Option } from "effect";
 
 import { resolveDiagramId } from "../diagram-catalog";
 import { runReviseWorkflow } from "../generate-workflow";
-import { resolveGenerateEndpoint, SKETCHI_GENERATE_ENDPOINT_ENV } from "../generation";
-import { Command, Flag } from "../terminal/effect-cli";
+import { DEFAULT_GENERATE_ENDPOINT, SKETCHI_GENERATE_ENDPOINT_ENV } from "../generation";
+import { Command, endpointFlag, Flag } from "../terminal/effect-cli";
 import { copyGeneratedArtifact, reportGenerateOperation, textNeedsDisplayHint } from "./generated";
 import { diagramIdArgument, rootCommand } from "./root";
 
@@ -34,12 +34,10 @@ export const reviseCommand = Command.make(
 				Flag.withMetavar("TYPE"),
 			),
 		),
-		endpoint: Flag.String("endpoint").pipe(
-			Flag.withDefault(resolveGenerateEndpoint()),
-			Flag.withDescription(
-				"Unauthenticated generate API URL; defaults to the production Sketchi endpoint.",
-			),
-			Flag.withMetavar("URL"),
+		endpoint: endpointFlag(
+			SKETCHI_GENERATE_ENDPOINT_ENV,
+			DEFAULT_GENERATE_ENDPOINT,
+			"Unauthenticated generate API URL; defaults to the production Sketchi endpoint.",
 		),
 		format: Flag.optional(
 			Flag.Literals("format", ["png", "excalidraw", "scene"]).pipe(

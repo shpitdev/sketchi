@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 
-import { afterEach, describe, it } from "@effect/vitest";
-import { Deferred, Effect, Fiber } from "effect";
+import { describe, it } from "@effect/vitest";
+import { Deferred, Effect, Fiber, Layer } from "effect";
 import { TestClock } from "effect/testing";
 
 import { ShareTransport, ShareTransportLive } from "../src/share/excalidraw";
@@ -12,29 +12,28 @@ import {
 	parseShareLink,
 	ShareCryptoLive,
 } from "../src/share/protocol";
+import { fetchClient } from "./fixtures";
 
-const originalFetch = globalThis.fetch;
+function transportLayer(fetch: typeof globalThis.fetch) {
+	return ShareTransportLive.pipe(Layer.provide(fetchClient(fetch)));
+}
 
 function requestUrl(input: RequestInfo | URL): string {
 	if (typeof input === "string") return input;
 	return input instanceof URL ? input.href : input.url;
 }
 
-afterEach(() => {
-	globalThis.fetch = originalFetch;
-});
-
 describe("Excalidraw share transport", () => {
-	it.effect("bounds a stalled download and aborts its fetch", () =>
-		Effect.gen(function* () {
-			const started = yield* Deferred.make<void>();
-			let requestSignal: AbortSignal | null | undefined;
-			globalThis.fetch = (_input, init) => {
-				requestSignal = init?.signal;
-				return new Promise<Response>(() => {
-					Deferred.doneUnsafe(started, Effect.void);
-				});
-			};
+	it.effect("bounds a stalled download and aborts its fetch", () => {
+		const started = Deferred.makeUnsafe<void>();
+		let requestSignal: AbortSignal | null | undefined;
+		const fetch: typeof globalThis.fetch = (_input, init) => {
+			requestSignal = init?.signal;
+			return new Promise<Response>(() => {
+				Deferred.doneUnsafe(started, Effect.void);
+			});
+		};
+		return Effect.gen(function* () {
 			const transport = yield* ShareTransport;
 			const fiber = yield* Effect.flip(transport.download("fixture_id")).pipe(Effect.forkChild);
 			yield* Deferred.await(started);
@@ -42,11 +41,11 @@ describe("Excalidraw share transport", () => {
 			assert.notEqual(fiber.pollUnsafe(), undefined);
 			assert.equal((yield* Fiber.join(fiber)).code, "share_timeout");
 			assert.equal(requestSignal?.aborted, true);
-		}).pipe(Effect.provide(ShareTransportLive)),
-	);
+		}).pipe(Effect.provide(transportLayer(fetch)));
+	});
 	it.effect("uploads once to the pinned endpoint without redirects", () => {
 		let calls = 0;
-		globalThis.fetch = (input, init) => {
+		const fetch: typeof globalThis.fetch = (input, init) => {
 			calls += 1;
 			assert.equal(requestUrl(input), "https://json.excalidraw.com/api/v2/post/");
 			assert.equal(init?.method, "POST");
@@ -66,7 +65,7 @@ describe("Excalidraw share transport", () => {
 			const transport = yield* ShareTransport;
 			assert.equal(yield* transport.upload(new Uint8Array([1, 2, 3])), "fixture_id");
 			assert.equal(calls, 1);
-		}).pipe(Effect.provide(ShareTransportLive));
+		}).pipe(Effect.provide(transportLayer(fetch)));
 	});
 });
 

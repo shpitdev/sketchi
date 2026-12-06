@@ -141,6 +141,15 @@ export const decodeStoredDiagramDocument = Effect.fn("sketchi.cli.document.decod
 	},
 );
 
+/** Decodes unknown input against a schema, reporting every issue; a mismatch fails with `onError`. */
+export function decodeOr<S extends Schema.Decoder<unknown>, E>(
+	schema: S,
+	onError: (error: Schema.SchemaError) => E,
+): (input: unknown) => Effect.Effect<S["Type"], E, S["DecodingServices"]> {
+	const decode = Schema.decodeUnknownEffect(schema, { errors: "all", reportInput: true });
+	return (input) => decode(input).pipe(Effect.mapError(onError));
+}
+
 const decodeJsonText = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
 
 /** Parses JSON text; malformed text fails with `onError()`. */

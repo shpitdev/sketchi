@@ -163,7 +163,6 @@ export class CliExportError extends Schema.TaggedError<
 	storagePath: Schema.optionalKey(Schema.String),
 	recoveryCommand: Schema.optionalKey(Schema.String),
 	details: Schema.optionalKey(Schema.Array(Schema.String)),
-	format: Schema.String,
 	message: Schema.String,
 	hint: Schema.String,
 }) {}

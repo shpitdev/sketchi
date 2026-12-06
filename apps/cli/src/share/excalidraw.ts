@@ -1,5 +1,12 @@
 import { Context, Effect, Layer, Schema } from "effect";
 import { Aead, SecureRandom } from "effect/crypto";
+import {
+	FetchHttpClient,
+	HttpBody,
+	HttpClient,
+	HttpClientRequest,
+	HttpClientResponse,
+} from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { CliShareError } from "../errors";
@@ -48,14 +55,6 @@ function transportFailure() {
 	);
 }
 
-const request = Effect.fn("sketchi.cli.share.request")(function* (url: string, init: RequestInit) {
-	return yield* Effect.tryPromise({
-		// @effect-diagnostics-next-line globalFetchInEffect:off -- The external Excalidraw share backend uses the request signal and forbids redirects.
-		try: (signal) => fetch(url, { ...init, redirect: "error", signal }),
-		catch: transportFailure,
-	});
-});
-
 const decodeUploadResponse = Schema.decodeUnknownEffect(
 	Schema.Struct({ id: Schema.String, data: Schema.String }),
 );
@@ -77,61 +76,84 @@ export class ShareTransport extends Context.Service<
 	}
 >()("@sketchi/cli/ShareTransport") {}
 
-export const ShareTransportLive = Layer.succeed(ShareTransport, {
-	upload: Effect.fn("sketchi.cli.share.transport.upload")(
-		function* (body: Uint8Array) {
-			const response = yield* request(EXCALIDRAW_POST_ENDPOINT, {
-				method: "POST",
-				body: Uint8Array.from(body),
-			});
-			const text = yield* readBoundedText(response, MAX_POST_RESPONSE_BYTES, transportFailure);
-			if (!response.ok) return yield* transportFailure();
-			const parsed = yield* decodeUploadJson(text).pipe(Effect.mapError(transportFailure));
-			const value = yield* decodeUploadResponse(parsed).pipe(Effect.mapError(apiChangedFailure));
-			if (
-				!/^[A-Za-z0-9_-]{1,128}$/.test(value.id) ||
-				value.data !== `${EXCALIDRAW_GET_ENDPOINT}${value.id}`
-			) {
-				return yield* apiChangedFailure();
-			}
-			return value.id;
-		},
-		Effect.timeoutOrElse({
-			duration: SHARE_BACKEND_TIMEOUT_MS,
-			orElse: () => Effect.fail(timeoutFailure()),
-		}),
-	),
-	download: Effect.fn("sketchi.cli.share.transport.download")(
-		function* (id: string) {
-			const response = yield* request(`${EXCALIDRAW_GET_ENDPOINT}${id}`, {
-				method: "GET",
-			});
-			if (!response.ok) {
-				const body = response.body;
-				if (body) {
-					// Release the unread body without replacing the status-based error.
-					yield* Effect.tryPromise({
-						try: () => body.cancel(),
-						catch: transportFailure,
-					}).pipe(Effect.ignore);
-				}
-				if (response.status === 404) {
-					return yield* shareFailure(
-						"share_link_unavailable",
-						"The Excalidraw share link is unavailable.",
-						"Verify the complete bearer link or ask its sender to export a new link.",
+/**
+ * The unofficial Excalidraw backend gets plain requests: no redirects, no trace headers, and the
+ * body read under the share byte caps.
+ */
+export const ShareTransportLive = Layer.effect(
+	ShareTransport,
+	Effect.gen(function* () {
+		const http = (yield* HttpClient.HttpClient).pipe(
+			HttpClient.transformResponse((effect) =>
+				effect.pipe(
+					Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
+					Effect.provideService(HttpClient.TracerPropagationEnabled, false),
+				),
+			),
+		);
+		const send = (request: HttpClientRequest.HttpClientRequest) =>
+			http.execute(request).pipe(
+				Effect.flatMap((response) => Effect.fromOption(HttpClientResponse.toWeb(response))),
+				Effect.mapError(transportFailure),
+			);
+		return ShareTransport.of({
+			upload: Effect.fn("sketchi.cli.share.transport.upload")(
+				function* (body: Uint8Array) {
+					const response = yield* send(
+						HttpClientRequest.post(EXCALIDRAW_POST_ENDPOINT).pipe(
+							HttpClientRequest.setBody(HttpBody.raw(body)),
+						),
 					);
-				}
-				return yield* transportFailure();
-			}
-			return yield* readBoundedBody(response, MAX_SHARE_BODY_BYTES, transportFailure);
-		},
-		Effect.timeoutOrElse({
-			duration: SHARE_BACKEND_TIMEOUT_MS,
-			orElse: () => Effect.fail(timeoutFailure()),
-		}),
-	),
-});
+					const text = yield* readBoundedText(response, MAX_POST_RESPONSE_BYTES, transportFailure);
+					if (!response.ok) return yield* transportFailure();
+					const parsed = yield* decodeUploadJson(text).pipe(Effect.mapError(transportFailure));
+					const value = yield* decodeUploadResponse(parsed).pipe(
+						Effect.mapError(apiChangedFailure),
+					);
+					if (
+						!/^[A-Za-z0-9_-]{1,128}$/.test(value.id) ||
+						value.data !== `${EXCALIDRAW_GET_ENDPOINT}${value.id}`
+					) {
+						return yield* apiChangedFailure();
+					}
+					return value.id;
+				},
+				Effect.timeoutOrElse({
+					duration: SHARE_BACKEND_TIMEOUT_MS,
+					orElse: () => Effect.fail(timeoutFailure()),
+				}),
+			),
+			download: Effect.fn("sketchi.cli.share.transport.download")(
+				function* (id: string) {
+					const response = yield* send(HttpClientRequest.get(`${EXCALIDRAW_GET_ENDPOINT}${id}`));
+					if (!response.ok) {
+						const body = response.body;
+						if (body) {
+							// Release the unread body without replacing the status-based error.
+							yield* Effect.tryPromise({
+								try: () => body.cancel(),
+								catch: transportFailure,
+							}).pipe(Effect.ignore);
+						}
+						if (response.status === 404) {
+							return yield* shareFailure(
+								"share_link_unavailable",
+								"The Excalidraw share link is unavailable.",
+								"Verify the complete bearer link or ask its sender to export a new link.",
+							);
+						}
+						return yield* transportFailure();
+					}
+					return yield* readBoundedBody(response, MAX_SHARE_BODY_BYTES, transportFailure);
+				},
+				Effect.timeoutOrElse({
+					duration: SHARE_BACKEND_TIMEOUT_MS,
+					orElse: () => Effect.fail(timeoutFailure()),
+				}),
+			),
+		});
+	}),
+);
 
 export class LinkOpener extends Context.Service<
 	LinkOpener,

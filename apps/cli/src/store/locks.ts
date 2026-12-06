@@ -1,4 +1,3 @@
-// @effect-diagnostics cryptoRandomUUIDInEffect:off -- Filesystem lease tokens must stay unpredictable across processes sharing the lock directory.
 import { join } from "node:path";
 
 import { Effect, Schedule } from "effect";
@@ -95,7 +94,7 @@ interface LockEntry {
 
 /** Per-record cross-process locks: one writer, readers wait briefly for it. */
 export function makeLocks(
-	{ fs, root }: StoreContext,
+	{ fs, root, random }: StoreContext,
 	{ ensureRoot, recoverStages, recoverRecordTransactions }: ReturnType<typeof makeRecovery>,
 ) {
 	const lockDirectory = (diagramId: string) =>
@@ -113,7 +112,7 @@ export function makeLocks(
 				fs.makeTempDirectory(parent, `${LOCK_INIT_PREFIX}${encodedId(diagramId)}.`),
 				(candidate) =>
 					Effect.gen(function* () {
-						const token = crypto.randomUUID();
+						const token = yield* random.uuidV4();
 						yield* fs.writeText(
 							join(candidate, `${LOCK_FREE_PREFIX}${token}${LOCK_ENTRY_SUFFIX}`),
 							encodeJson({ token }),
@@ -241,7 +240,7 @@ export function makeLocks(
 			};
 		}
 
-		const token = crypto.randomUUID();
+		const token = yield* random.uuidV4();
 		const ownerPath = join(directory, `${LOCK_OWNER_PREFIX}${token}${LOCK_ENTRY_SUFFIX}`);
 		const candidatePath = join(
 			directory,
@@ -297,7 +296,7 @@ export function makeLocks(
 		diagramId: string,
 		lock: LockHandle,
 	) {
-		const token = crypto.randomUUID();
+		const token = yield* random.uuidV4();
 		const freePath = join(
 			lock.directory,
 			`${LOCK_FREE_PREFIX}${token}.${lock.token}${LOCK_ENTRY_SUFFIX}`,

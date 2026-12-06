@@ -2,7 +2,7 @@
  * Reviewed boundary for Effect's stable CLI package.
  * No other Sketchi CLI source may import `effect/cli` directly.
  */
-import { Console, Effect, Option } from "effect";
+import { Config, Console, Effect, Option } from "effect";
 import { Argument, CliConfig, CliError, CliOutput, Command, Flag, GlobalFlag } from "effect/cli";
 
 import type { OutputFormat } from "../contracts";
@@ -53,6 +53,23 @@ export const resolveInputSource = Effect.fn("sketchi.cli.input.source")(function
 		"exactly one of --file PATH|- or --json VALUE",
 	);
 });
+
+/** An endpoint override from the environment, trimmed; unset or blank keeps the production default. */
+export function endpointConfig(variable: string, fallback: string) {
+	return Config.String(variable).pipe(
+		Config.map((value) => value.trim() || fallback),
+		Config.withDefault(fallback),
+	);
+}
+
+/** `--endpoint URL`, falling back to the environment override and then to production. */
+export function endpointFlag(variable: string, fallback: string, description: string) {
+	return Flag.String("endpoint").pipe(
+		Flag.withFallbackConfig(endpointConfig(variable, fallback)),
+		Flag.withDescription(description),
+		Flag.withMetavar("URL"),
+	);
+}
 
 export function exactlyOnceStringFlag(name: string, metavar: string, description: string) {
 	return Flag.String(name).pipe(

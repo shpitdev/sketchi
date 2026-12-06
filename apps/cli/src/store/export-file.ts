@@ -1,6 +1,7 @@
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import { Effect } from "effect";
+import { SecureRandom } from "effect/crypto";
 
 import { CliExportError } from "../errors";
 import { LocalFileSystem } from "../filesystem";
@@ -12,12 +13,12 @@ export const writeExportFile = Effect.fn("sketchi.cli.export.writeFile")(functio
 ) {
 	const fs = yield* LocalFileSystem;
 	const root = yield* StorageRoot;
+	const random = yield* SecureRandom.SecureRandom;
 	const absoluteDestination = resolve(destination);
 	const parent = dirname(absoluteDestination);
 	const destinationDirectoryError = () =>
 		CliExportError.make({
 			code: "export_write_failed",
-			format: basename(destination),
 			message: `Export destination directory does not exist: ${parent}.`,
 			hint: "Create the destination directory and retry.",
 		});
@@ -40,15 +41,13 @@ export const writeExportFile = Effect.fn("sketchi.cli.export.writeFile")(functio
 	) {
 		return yield* CliExportError.make({
 			code: "invalid_destination",
-			format: basename(destination),
 			message: `Export destination is inside Sketchi's diagram storage: ${destination}.`,
 			hint: "Choose a destination outside ~/.sketchi/diagrams so the stored record remains valid.",
 		});
 	}
 	const temp = join(
 		resolvedParent,
-		// @effect-diagnostics-next-line cryptoRandomUUIDInEffect:off -- The on-disk export stage needs a process-independent unique temporary sibling.
-		`.${basename(destination)}.sketchi.${String(process.pid)}.${crypto.randomUUID()}`,
+		`.${basename(destination)}.sketchi.${String(process.pid)}.${yield* random.uuidV4()}`,
 	);
 	return yield* Effect.acquireUseRelease(
 		Effect.succeed(temp),
@@ -58,7 +57,6 @@ export const writeExportFile = Effect.fn("sketchi.cli.export.writeFile")(functio
 				Effect.mapError(() =>
 					CliExportError.make({
 						code: "export_write_failed",
-						format: basename(destination),
 						message: `Unable to write export destination ${destination}.`,
 						hint: "Check the destination path and permissions, then retry.",
 					}),

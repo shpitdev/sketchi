@@ -127,7 +127,6 @@ export function preserveCreatedRecordOnExportFailure(
 		storagePath: `~/.sketchi/diagrams/${diagramId}`,
 		recoveryCommand,
 		...(details ? { details } : {}),
-		format,
 		message: error.message,
 		hint: `The local record is preserved. Retry with: ${recoveryCommand}`,
 	});

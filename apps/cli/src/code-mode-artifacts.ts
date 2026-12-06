@@ -4,9 +4,10 @@ import { formatContractSchemaError, type BuildIssue } from "@sketchi/diagrams/bu
 import { ArtifactStorage, BuildRuntimeEnvironment } from "@sketchi/diagrams/build";
 import { isFamilyInvalidStatus } from "@sketchi/diagrams/family";
 import { ExcalidrawFile } from "@sketchi/drawing/excalidraw";
-import { Effect, Schema, Result } from "effect";
+import { Effect, type Schema } from "effect";
 
 import { type PatchedDiagramArtifacts } from "./contracts";
+import { decodeOr } from "./document";
 import { CliBuildError, CliStorageError, CliValidationError } from "./errors";
 
 const INLINE_FORMATS: Array<"scene" | "excalidraw"> = ["scene", "excalidraw"];
@@ -68,15 +69,15 @@ export function codeModeFailure(
 	return CliBuildError.make({ status: result.status, message, hint, details });
 }
 
-/** Decode the same schemas for inline Code Mode output and stored render inputs. */
-const decodeArtifacts = Effect.fn("sketchi.cli.codeMode.decodeArtifacts")(function* (
+/** Decode the scene and Excalidraw artifacts Code Mode returned inline. */
+export const decodeInlineArtifacts = Effect.fn("sketchi.cli.codeMode.decodeArtifacts")(function* (
 	artifact: {
 		readonly formats: ReadonlyArray<{
 			readonly format: string;
 			readonly inline?: unknown;
 		}>;
 	},
-	operation: "build" | "patch" | "export",
+	operation: "build" | "patch",
 ) {
 	const patched = operation === "patch" ? "patched " : "";
 	const hint =
@@ -98,62 +99,20 @@ const decodeArtifacts = Effect.fn("sketchi.cli.codeMode.decodeArtifacts")(functi
 			}),
 		);
 	};
-	const sceneRef = artifact.formats.find((candidate) => candidate.format === "scene");
-	const scene =
-		operation === "export" && !sceneRef
-			? undefined
-			: Schema.decodeUnknownResult(CanvasSpec, {
-					errors: "all",
-					reportInput: true,
-				})(yield* inline("scene"));
-	if (scene && !Result.isSuccess(scene))
-		return yield* CliBuildError.make({
-			status: "invalid_scene_artifact",
-			message: `Code Mode returned an invalid ${patched}scene artifact.`,
+	const invalid = (status: string, label: string) => (error: Schema.SchemaError) =>
+		CliBuildError.make({
+			status,
+			message: `Code Mode returned an invalid ${patched}${label} artifact.`,
 			hint,
-			details: formatContractSchemaError(scene.failure).issues.map((issue) => issue.message),
+			details: formatContractSchemaError(error).issues.map((issue) => issue.message),
 		});
-	const excalidraw = Schema.decodeUnknownResult(ExcalidrawFile, {
-		errors: "all",
-		reportInput: true,
-	})(yield* inline("excalidraw"));
-	if (!Result.isSuccess(excalidraw))
-		return yield* CliBuildError.make({
-			status: "invalid_excalidraw_artifact",
-			message: `Code Mode returned an invalid ${patched}Excalidraw artifact.`,
-			hint,
-			details: formatContractSchemaError(excalidraw.failure).issues.map((issue) => issue.message),
-		});
-	return {
-		...(scene && Result.isSuccess(scene) ? { scene: scene.success } : {}),
-		excalidraw: excalidraw.success,
-	};
+	const scene = yield* decodeOr(
+		CanvasSpec,
+		invalid("invalid_scene_artifact", "scene"),
+	)(yield* inline("scene"));
+	const excalidraw = yield* decodeOr(
+		ExcalidrawFile,
+		invalid("invalid_excalidraw_artifact", "Excalidraw"),
+	)(yield* inline("excalidraw"));
+	return { scene, excalidraw } satisfies PatchedDiagramArtifacts;
 });
-
-interface InlineArtifacts {
-	readonly formats: ReadonlyArray<{
-		readonly format: string;
-		readonly inline?: unknown;
-	}>;
-}
-
-export function decodeInlineArtifacts(
-	artifact: InlineArtifacts,
-	operation: "build" | "patch",
-): Effect.Effect<PatchedDiagramArtifacts, CliBuildError>;
-export function decodeInlineArtifacts(
-	artifact: InlineArtifacts,
-	operation: "export",
-): Effect.Effect<
-	{
-		readonly scene?: PatchedDiagramArtifacts["scene"];
-		readonly excalidraw: PatchedDiagramArtifacts["excalidraw"];
-	},
-	CliBuildError
->;
-export function decodeInlineArtifacts(
-	artifact: InlineArtifacts,
-	operation: "build" | "patch" | "export",
-) {
-	return decodeArtifacts(artifact, operation);
-}
