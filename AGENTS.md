@@ -40,7 +40,7 @@ or schema and wording restatements. Prefer a lint rule or local check to a test 
 - Before pushing: `pnpm ci:local --no-signoff`. After opening the PR: `pnpm ci:local` from the clean, pushed head to post `local-ci`. Signoff requires the `origin/main` base commit. Logs: `.memory/ci-local/`.
 - Restacks and retargets carry `local-ci` only for an unchanged patch. A changed patch needs fresh relevant proof and a full gate before signoff.
 - Skip duplicate runtime gates for docs-only or unchanged patches. Keep heavy and timing-sensitive suites local; PR CI typechecks the affected head.
-- For layout, drawing or graph changes, retain artifact identity, affected fuzz results and timing. The `*-fuzz` targets on `diagrams` are the full local suites; list them with `pnpm nx show project diagrams`.
+- For layout, drawing or graph changes, retain artifact identity, affected fuzz results and timing. The `*-fuzz` targets on `diagrams` are the full local suites (timeline's runs in `test-timeline`; flowchart groups, lanes, zones and state machines in `routing-fuzz`); list them with `pnpm nx show project diagrams`.
 - For a single workspace check, run `pnpm nx run ops:check-lint`, `pnpm nx run ops:check-format` or `pnpm nx run ops:check-tools`.
 - Declare external fixtures and environment inputs on the target. Do not clear or relocate the shared Nx cache for routine gates.
 - Run `pnpm nx run drawing:corpus-renderer` when its inputs change.

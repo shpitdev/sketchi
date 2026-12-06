@@ -48,7 +48,7 @@ development. Operator commands (`pnpm ops`, `pnpm ci:local`,
 | Telemetry           | `packages/observability`                 | span rows with full content, batched per request to a Pipelines stream           |
 | UI                  | `packages/editor-surface` and app components | React rendering and local view state                                             |
 | UI primitives       | `packages/ui`                            | shared shadcn primitives, tokens and line icons for the Tailwind apps            |
-| Worker adapters     | `packages/cloudflare`                    | the AI Gateway binding and the stateless MCP host Studio and Icons share         |
+| Worker adapters     | `packages/cloudflare`                    | the AI Gateway binding, the Jev Workers AI adapter and the stateless MCP host Studio and Icons share |
 
 Studio chat, the HTTP build endpoints and MCP `execute` run the same
 `diagrams/build` operation, `buildFamily(family)`. An accepted build writes artifacts once; adapters do

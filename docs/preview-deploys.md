@@ -93,8 +93,7 @@ deployed Preview at its limit (100 Free / 500 Paid per Worker).
 
 Infisical project `sketchi`, path `/github`, is the source of GitHub environment
 secrets: `staging` maps to GitHub `staging`; `prod` maps to GitHub `production`.
-Do not combine both environments in repository-wide secrets. `GRAPHITE_TOKEN` is
-optional and is not required by these workflows.
+Do not combine both environments in repository-wide secrets.
 
 The production Workers must keep workers.dev enabled for Preview URLs; the stack sets
 `workersDev: true`.
@@ -105,8 +104,9 @@ Production is the `production` stage of the [Alchemy stack](../infra/README.md).
 `main` runs `app-production-deploy`, which runs `pnpm nx run infra:deploy` with
 `SKETCHI_ALLOW_PRODUCTION=1`; a manual dispatch runs the same deploy. The
 [push filter](../.github/workflows/app-production-deploy.yml) covers `apps/`, `packages/`,
-`infra/`, `tools/scenarios/`, `tools/build-config/` and shared root build inputs. Project
-READMEs, test directories, Vitest configs and `tsconfig.spec.json` alone do not trigger it.
+`infra/`, `tools/build-config/` and shared root build inputs. The CLI (`apps/cli/`), Markdown
+under `apps/` and `packages/`, `infra/README.md`, test directories, Vitest configs and
+`tsconfig.spec.json` alone do not trigger it.
 Alchemy rebuilds and uploads only the apps whose inputs changed. Deploys run one at a time,
 in the `cloudflare-pipeline-bound-upload` queue shared with Previews.
 
@@ -126,8 +126,8 @@ Studio binds `SKETCHI_ARTIFACTS` (Code Mode artifacts) and `TELEMETRY_SPANS` (re
 including Code Mode usage); each stage binds its own bucket and stream, and PR previews bind the
 `preview` stage's.
 
-`TELEMETRY_SPANS` is not `remote`, so local development writes to a local stream
-rather than production's. Every preview shares the preview spans stream; the
+Local development binds no span stream (Pipelines have no local emulation), so it exports no
+spans. Every preview shares the preview spans stream; the
 `url.full` attribute of `playground.request` names the preview host. The spans
 path is described in [architecture](architecture.md#persistence-and-telemetry),
 and `pnpm db --preview` queries what a preview recorded.

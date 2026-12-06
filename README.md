@@ -69,7 +69,7 @@ prompt ─▶ model candidate ─▶ typed diagram ─▶ deterministic layout �
 | Package                       | Owns                                                                    |
 | ----------------------------- | ----------------------------------------------------------------------- |
 | `packages/diagrams`          | family contracts, layout, readout, shared graph, build and generation    |
-| `packages/cloudflare`        | the AI Gateway binding adapter and the stateless MCP host Studio and Icons share |
+| `packages/cloudflare`        | the AI Gateway binding adapter, the Jev Workers AI adapter and the stateless MCP host Studio and Icons share |
 | `packages/drawing` | Excalidraw conversion, real-scene validation and SVG import             |
 | `tools/scenarios`             | maintained scenarios and the scenario CLI                               |
 | `packages/editor-surface`     | reusable React drawing surface (Nx `editor-surface`)                    |

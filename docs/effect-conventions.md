@@ -39,8 +39,9 @@ Its credential-free `TypeSafeClient` receives an Effect `HttpClient` that transp
 System One through Workers AI `AI.run`, prefixes the model with `typesafe/`, and
 unwraps the binding response. `AI.run` has no abort signal: interruption stops waiting
 but cannot establish that inference or billing stopped. This adapter
-(`@sketchi/cloudflare/jev-workers-ai`) is promoted to native diagnostic errors; questions,
-thresholds and timeout policy stay with its callers, family narrowing and community moderation.
+(`@sketchi/cloudflare/jev-workers-ai`) is one of the stricter files whose advisory
+diagnostics are errors; questions, thresholds and timeout policy stay with its callers,
+family narrowing and community moderation.
 
 The icon author uses `@effect/ai-anthropic` with `Prompt` history and provider
 metadata for signed/redacted thinking replay. Its native gateway transport forwards
@@ -131,9 +132,8 @@ Zod restrictions and React synchronization restrictions remain enforced.
 Upstream diagnostics are not a census of Promise syntax. Assigned `Promise.resolve`
 and `.then` calls and outer runtime runners can escape those diagnostics. Review
 whether those operations have an actual host owner; prove lifecycle behavior with
-relevant application tests. Do not recreate the removed compiler walker or exact file
-counts to pretend coverage is identical. Nx isolates dependencies; it does not prove
-that a runtime invocation inside a permitted package has the right owner.
+relevant application tests. Nx isolates dependencies; it does not prove that a runtime
+invocation inside a permitted package has the right owner.
 
 ## Observability
 
@@ -146,5 +146,5 @@ join retained events but are not metric attributes.
 `@sketchi/observability` provides the request-owned tracer and logger, and
 `recordMetric`, which exports each metric update as a row on the current span.
 Preserve the existing Pipeline row/content/cause format, correlation and request-end
-flush behavior during conversion. Verify emitted, retained and queryable evidence
+flush behavior. Verify emitted, retained and queryable evidence
 separately; configuring telemetry is not proof that a request was recorded.

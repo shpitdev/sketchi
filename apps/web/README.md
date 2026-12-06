@@ -1,6 +1,6 @@
 # web
 
-Public Sketchi home and docs surface for the v2 product direction.
+Public Sketchi home, docs and agent setup.
 
 ```mermaid
 flowchart LR
@@ -14,7 +14,7 @@ flowchart LR
 | ------------------------------- | -------------------------------- |
 | public home and docs routes     | diagram generation runtime       |
 | marketing and product copy UI   | Code Mode MCP/API implementation |
-| Worker deployment for `sketchi` | Excalidraw nav                   |
+| Worker deployment for `sketchi-web` | Excalidraw nav                   |
 
 ## Commands
 
