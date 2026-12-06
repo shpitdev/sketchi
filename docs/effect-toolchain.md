@@ -1,6 +1,6 @@
 # Effect compiler and lint toolchain
 
-Project `typecheck` targets run native TypeScript 7 through `effect-tsgo`. Package emit and the root reference check also use the native runner. Lint runs `effect-tsgo oxlint`. These runners select the compiler and load the matching Oxlint binding directly; do not run `effect-tsgo patch`.
+Project `typecheck` targets run native TypeScript 7 through `effect-tsgo`. Package emit also uses the native runner. Lint runs `effect-tsgo oxlint`. These runners select the compiler and load the matching Oxlint binding directly; do not run `effect-tsgo patch`.
 
 Check the [runner's supported versions](https://github.com/Effect-TS/tsgo#supported-package-versions) before upgrading `@effect/tsgo`, `@typescript/native`, Oxlint, `@oxlint/plugins` or `oxlint-tsgolint`. Use `pnpm toolchain:verify` to check the executables the workspace selects.
 

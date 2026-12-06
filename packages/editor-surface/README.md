@@ -19,7 +19,6 @@ flowchart LR
 ## Commands
 
 ```sh
-pnpm nx test editor-surface
 pnpm nx typecheck editor-surface
 pnpm nx build editor-surface
 ```
@@ -27,8 +26,7 @@ pnpm nx build editor-surface
 ## Usage
 
 Apps compose this package when they need a diagram preview or an Excalidraw
-canvas. Keep reusable state and component
-coverage here; app-specific routing and service calls stay inside `apps/*`.
+canvas. Keep reusable state and components here; app-specific routing and service calls stay inside `apps/*`.
 
 See the [local diagram family gallery](../../tools/storybook/native-conversion/README.md)
 for canvas examples.

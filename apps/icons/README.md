@@ -55,6 +55,7 @@ through the Worker.
 - `PATCH /api/community/:slug` with `{ "hidden": true }` and
   `Authorization: Bearer $COMMUNITY_ADMIN_TOKEN` hides an icon (`false`
   restores it).
+- `/llms.txt` documents the contracts for agents.
 
 ## Community icons
 
@@ -66,7 +67,6 @@ Workers AI `AI` binding (`typesafe/jev`), and each client address may publish 10
 icons a minute, counted exactly by its own `ClientRateLimit` Durable Object. Studio reads the same database, so a
 flowchart or canvas node's `icon` can name `community/<slug>`; a catalog slug
 never resolves to a community icon.
-- `/llms.txt` documents the contracts for agents.
 
 API and MCP responses have permissive CORS. Source reports and the source data
 used to build the manifest are not copied into the public application.

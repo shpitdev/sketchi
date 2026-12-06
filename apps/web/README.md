@@ -20,7 +20,6 @@ flowchart LR
 
 ```sh
 pnpm nx dev web               # http://127.0.0.1:6201
-pnpm nx test web
 pnpm nx typecheck web
 pnpm nx build web
 pnpm nx run web:social-card    # redraw the link-preview card

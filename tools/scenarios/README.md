@@ -450,14 +450,14 @@ no bound arrow (charts, Venn diagrams, journeys and the like) reports only
 
 ## Testing
 
-Vitest covers label normalization, missing steps, wrong kinds/connections/
-branches, deterministic fixture exports, and offline CLI replay of captured
-MCP results. The local gate (`pnpm ci:local`) runs these Nx tests, typechecks,
-builds, and repository lint/format gates. Capture replay is not a live MCP call;
-these checks do not establish current deployed behavior.
+Vitest keeps the grader's calibration table (every maintained scenario passes
+on its own diagram, and each listed break fails the check it names) and the CLI
+contract, including MCP result inputs. The local gate (`pnpm ci:local`) runs
+them. None of it calls a live MCP server, so it does not prove deployed
+behavior.
 
 ## Usage
 
-Generation packages, Studio routes, and harness evals use these scenarios as
-the stable product-quality substrate. Add new scenarios here when a diagram
+Studio's generate API test and Frontierclimb's graded evals use these
+scenarios. Add new scenarios here when a diagram
 failure should become repeatable before it grows into heavier eval tooling.

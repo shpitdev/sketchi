@@ -72,8 +72,8 @@ Diagrams embed only compact marks in nodes: no `-text` wordmarks and no source
 over `NODE_LOGO_MAX_BYTES` (64 KB). A standalone canvas icon may draw a
 wordmark under the same cap (`isStandaloneWordmark`); static hosts get those
 files in `dist/node-logos` too, while the bundled `node-logo-svgs` map leaves
-them out. A test holds every non-wordmark source file
-under that cap, so every mark is a node logo; shrink an oversized source
+them out. Keep every non-wordmark source under that cap, so every mark is a
+node logo: shrink an oversized source
 (fewer paths, coarser precision, a vector instead of an embedded raster)
 rather than raising the cap. `normalizeNodeLogoSvg` adds the intrinsic
 `width` and `height` from the viewBox, because browsers size a viewBox-only SVG
@@ -98,8 +98,8 @@ for exact marks.
 
 A recipe's word is measured as Excalifont paints it, and must sit inside the
 grid and clear of the pen of the shape around it at the 112 px review size
-(`iconRecipeFitIssues`). A test holds every committed recipe to that; shrink
-or move a word that crowds its frame, or redraw the mark.
+(`iconRecipeFitIssues`, which `icon-batch promote` reports). Shrink or move a
+word that crowds its frame, or redraw the mark.
 
 ## Concept icons
 
@@ -124,9 +124,8 @@ viewBox) and reads the exact paint colors it uses. `markFeatures` measures a
 mark drawn on white paper: its ink box, dominant colors and an 8x8 coverage
 grid. `@sketchi/icon-catalog/look-alikes` keeps those features for every node
 logo in `src/generated/look-alikes.json` and ranks the marks a new logo most
-resembles, which the icon draw service shows its judge. A test fails when a
-mark's source changes without the index; regenerate it with
-`pnpm nx generate-look-alikes icon-catalog`.
+resembles, which the icon draw service shows its judge. When a mark's source
+changes, regenerate the index with `pnpm nx generate-look-alikes icon-catalog`.
 
 ## Light and dark surfaces
 
@@ -136,8 +135,8 @@ for one neutral ink, `multicolor` for brand colors. `onDark` and `onLight` name
 what keeps a mark visible on a surface it would blend into: `invert` for a
 neutral mark, `plate` for a multicolor one, whose colors are never changed. A
 backdrop tile that blends in leaves the mark drawn on it, and paint enclosed
-by other paint reads as a cutout, so neither alone calls for treatment. A test
-fails when a source changes without the manifest.
+by other paint reads as a cutout, so neither alone calls for treatment.
+Regenerate the catalog when a source changes.
 
 ## Commands
 

@@ -83,11 +83,13 @@ receipts and model delivery. Icons' `features/mcp/toolkit.server.ts` owns
 `search_icons` and `get_icon`, with the request origin and `ASSETS` binding supplied
 through `IconSource`. Both hosts use native `McpServer.toolkit` registration.
 
-MCP is stateless across requests. `serveStatelessMcp` opens a request-owned
-`McpServer.layerHttp` handler, initializes it internally for non-initialize POSTs,
-and strips the native session header from the public response. The handler closes
-after body consumption or cancellation. No Durable Object owns an MCP session.
-HTTP middleware supplies request bindings and telemetry. Studio's
+MCP is stateless across requests. Each app hands `serveStatelessMcp`
+(`@sketchi/cloudflare/mcp-http`) an `McpHost`: its registrations and a `context`
+that supplies the request's services and correlation IDs. `serveStatelessMcp`
+opens a request-owned `McpServer.layerHttp` handler, initializes it internally for
+non-initialize POSTs, strips the native session header from the public response
+and exports the request's spans. The handler closes after body consumption or
+cancellation. No Durable Object owns an MCP session. Studio's
 `features/build/capabilities.server.ts` supplies concrete artifact, icon and render
 capabilities to the public diagram operations; it defines no operation facade.
 
