@@ -6,6 +6,7 @@ import { useCallback, useContext, useRef } from "react";
 
 import type { SketchiIcon } from "@sketchi/icon-catalog";
 import { DRAWINGS_LIBRARY_PATH } from "./drawings";
+import { plural } from "../../shared/plural";
 import { PLAYGROUND_URL, REPO_URL, SKETCHI_WEB_HOME_URL } from "../../shared/site";
 import type { PackShelfData } from "../packs/shelf";
 import { permanentSvgUrl } from "./permanent-svg-url";
@@ -80,10 +81,6 @@ function isTextEntry(target: EventTarget | null): boolean {
 /** The commands, if they currently apply. */
 function commandsWhen(applies: boolean, ...commands: IconCommand[]): readonly IconCommand[] {
 	return applies ? commands : [];
-}
-
-function plural(count: number, one: string, many: string): string {
-	return `${count.toLocaleString()} ${count === 1 ? one : many}`;
 }
 
 /** The catalog page: its parts read the catalog atoms; this lays them out and owns the keyboard. */

@@ -3,11 +3,13 @@ import { TooltipProvider } from "@sketchi/ui/components/tooltip";
 import { Icon } from "@sketchi/ui/components/icon";
 import { useCallback, useRef, useState } from "react";
 
-import { copyText, downloadBlob } from "@sketchi/ui/lib/browser-actions";
+import { downloadBlob } from "@sketchi/ui/lib/browser-actions";
 import { bareSlug, type CommunityIconEntry } from "./entry";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import { useExportFeedback } from "../browser/feedback";
+import { loadExcalidrawExport, preloadExcalidrawExport } from "../export/load-excalidraw-export";
+import { plural } from "../../shared/plural";
 import { drawnNames } from "../browser/drawn-names";
 import { useLoadOnScroll } from "../browser/use-load-on-scroll";
 import { IconsChrome } from "../../components/icons-chrome";
@@ -35,16 +37,6 @@ export interface CommunityGalleryProps {
 	readonly onRetryLinked?: () => void;
 }
 
-function plural(count: number, one: string, many: string): string {
-	return `${count.toLocaleString()} ${count === 1 ? one : many}`;
-}
-
-const loadExcalidrawExport = () => import("../export/excalidraw-export");
-// A failed prefetch is retried by the action that needs the code, which reports it.
-const preloadExcalidrawExport = () => {
-	loadExcalidrawExport().catch(() => undefined);
-};
-
 export function CommunityGallery({
 	errorMessage,
 	hasMore = false,
@@ -64,7 +56,7 @@ export function CommunityGallery({
 	const [detail, setDetail] = useState<
 		{ readonly opener: HTMLElement | null; readonly slug: string } | undefined
 	>(initialIcon ? { opener: null, slug: initialIcon.slug } : undefined);
-	const { notice, copiedSlug, showNotice, showCopied } = useExportFeedback();
+	const { notice, copiedSlug, showNotice, copy } = useExportFeedback();
 	const searchRef = useRef<HTMLInputElement>(null);
 	const detailIcon = detail
 		? (Opt.getOrElse(
@@ -79,51 +71,22 @@ export function CommunityGallery({
 		loadMore,
 	);
 
-	const [copyAction] = useState(() =>
-		Atom.fn(
-			Effect.fn("Icons.community.copy")(function* ({
-				value,
-				done,
-				icon,
-			}: {
-				readonly value: string | Promise<string>;
-				readonly done: string;
-				readonly icon: CommunityIconEntry;
-			}) {
-				yield* Effect.tryPromise(() => copyText(value)).pipe(
-					Effect.match({
-						onFailure: () => showNotice(`Could not copy ${icon.name}. Try again.`),
-						onSuccess: () => {
-							showCopied(icon.slug);
-							showNotice(done);
-						},
-					}),
-				);
-			}),
-		).pipe(Atom.setIdleTTL(0)),
-	);
-	const startCopy = useAtomSet(copyAction);
-	const copy = useCallback(
-		(value: string | Promise<string>, done: string, icon: CommunityIconEntry) =>
-			startCopy({ value, done, icon }),
-		[startCopy],
-	);
 	// The clipboard write starts inside the click while the export code loads.
-	const copyForExcalidraw = useCallback(
-		(icon: CommunityIconEntry) =>
-			copy(
-				loadExcalidrawExport().then(({ excalidrawClipboard }) =>
-					excalidrawClipboard(
-						{ slug: bareSlug(icon.slug), name: icon.name, recipe: icon.recipe },
-						"community",
-						{ named },
-					),
+	const copyForExcalidraw = (icon: CommunityIconEntry) =>
+		copy(
+			loadExcalidrawExport().then(({ excalidrawClipboard }) =>
+				excalidrawClipboard(
+					{ slug: bareSlug(icon.slug), name: icon.name, recipe: icon.recipe },
+					"community",
+					{ named },
 				),
-				`${icon.name} copied. Paste it into Excalidraw.`,
-				icon,
 			),
-		[copy, named],
-	);
+			{
+				slug: icon.slug,
+				done: `${icon.name} copied. Paste it into Excalidraw.`,
+				failed: `Could not copy ${icon.name}. Try again.`,
+			},
+		);
 
 	const [downloadAction] = useState(() =>
 		Atom.fn(
@@ -163,7 +126,12 @@ export function CommunityGallery({
 
 	function runDetailAction(action: CommunityDetailAction, icon: CommunityIconEntry) {
 		if (action === "copy-excalidraw") copyForExcalidraw(icon);
-		else if (action === "copy-slug") copy(icon.slug, `${icon.slug} copied.`, icon);
+		else if (action === "copy-slug")
+			copy(icon.slug, {
+				slug: icon.slug,
+				done: `${icon.slug} copied.`,
+				failed: `Could not copy ${icon.name}. Try again.`,
+			});
 		else downloadLibrary([icon], `${bareSlug(icon.slug)}${namedSuffix}.excalidrawlib`);
 	}
 

@@ -1,5 +1,5 @@
 import { Cause, Effect, Layer, Schedule, Schema, Stream } from "effect";
-import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { Atom, AsyncResult } from "effect/reactivity";
 
 export class IconQueryError extends Schema.TaggedError<
@@ -14,24 +14,20 @@ export class IconQueryError extends Schema.TaggedError<
 export const queryHttpLayer = Atom.make<Layer.Layer<HttpClient.HttpClient>>(FetchHttpClient.layer);
 export const queryRuntime = Atom.runtime((get) => get(queryHttpLayer));
 
-/** One published site asset, decoded by its owner. */
+/** One published site asset, decoded with its owner's schema. */
 export const loadPublished = Effect.fn("Icons.assets.load")(
-	function* <A>(path: string, what: string, decode: (payload: unknown) => A) {
+	function* <A>(path: string, what: string, schema: Schema.Decoder<A>) {
 		const client = yield* HttpClient.HttpClient;
 		const response = yield* client.get(new URL(path, window.location.origin).href);
 		if (response.status < 200 || response.status >= 300)
 			return yield* Effect.fail(
 				new IconQueryError({ message: `${what} returned HTTP ${response.status}.` }),
 			);
-		const payload = yield* response.json;
-		return yield* Effect.try({
-			try: () => decode(payload),
-			catch: (cause) =>
-				new IconQueryError({
-					message: cause instanceof Error ? cause.message : `${what} could not be decoded.`,
-					cause,
-				}),
-		});
+		return yield* HttpClientResponse.schemaBodyJson(schema)(response).pipe(
+			Effect.catchTag("SchemaError", (cause) =>
+				Effect.fail(new IconQueryError({ message: `${what} could not be decoded.`, cause })),
+			),
+		);
 	},
 	Effect.provideService(FetchHttpClient.RequestInit, { cache: "no-cache" }),
 );

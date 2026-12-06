@@ -1,13 +1,12 @@
-import { Array as Arr, Effect } from "effect";
+import { Array as Arr } from "effect";
 import { TooltipProvider } from "@sketchi/ui/components/tooltip";
 import { useCallback, useState } from "react";
 
-import { copyText } from "@sketchi/ui/lib/browser-actions";
 import type { PackExcalidrawState } from "./publication";
 import { iconCount, type PackIcon, type PackSummary } from "./packs";
-import { useAtomSet, useAtomValue } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
+import { useAtomValue } from "@effect/atom-react";
 import { useExportFeedback } from "../browser/feedback";
+import { loadExcalidrawExport, preloadExcalidrawExport } from "../export/load-excalidraw-export";
 import { drawnNames } from "../browser/drawn-names";
 import { previewMode } from "../browser/preview-mode";
 import { useLoadOnScroll } from "../browser/use-load-on-scroll";
@@ -20,12 +19,6 @@ import { PackPublishDialog } from "./pack-publish-dialog";
 import { usePackPublishing } from "./use-pack-publishing";
 
 const PAGE_SIZE = 96;
-
-const loadExcalidrawExport = () => import("../export/excalidraw-export");
-// A failed prefetch is retried by the copy that needs the code, which reports it.
-const preloadExcalidrawExport = () => {
-	loadExcalidrawExport().catch(() => undefined);
-};
 
 type LoadStatus = "error" | "loading" | "ready";
 
@@ -56,42 +49,25 @@ export function PackPage({
 	const named = useAtomValue(drawnNames);
 	const publishing = usePackPublishing(excalidraw ? { [pack.id]: excalidraw } : {});
 	const [shown, setShown] = useState(PAGE_SIZE);
-	const { copiedSlug, notice, showNotice, showCopied } = useExportFeedback();
+	const { copiedSlug, notice, copy } = useExportFeedback();
 	const showMore = useCallback(() => setShown((count) => count + PAGE_SIZE), []);
 	const sentinel = useLoadOnScroll<HTMLDivElement>(
 		status === "ready" && shown < icons.length ? shown : undefined,
 		showMore,
 	);
 
-	const [copyAction] = useState(() =>
-		Atom.fn(
-			Effect.fn("Icons.packs.copy")(function* ({
-				pending,
-				icon,
-			}: {
-				readonly pending: Promise<string>;
-				readonly icon: PackIcon;
-			}) {
-				yield* Effect.tryPromise(() => copyText(pending)).pipe(
-					Effect.match({
-						onFailure: () => showNotice(`Could not copy ${icon.name}. Try again.`),
-						onSuccess: () => {
-							showCopied(icon.slug);
-							showNotice(`${icon.name} copied. Paste it into Excalidraw.`);
-						},
-					}),
-				);
-			}),
-		).pipe(Atom.setIdleTTL(0)),
-	);
-	const startCopy = useAtomSet(copyAction);
-	const copy = (icon: PackIcon) =>
-		startCopy({
-			icon,
-			pending: loadExcalidrawExport().then(({ excalidrawClipboard }) =>
+	// The clipboard write starts inside the click while the export code loads.
+	const copyForExcalidraw = (icon: PackIcon) =>
+		copy(
+			loadExcalidrawExport().then(({ excalidrawClipboard }) =>
 				excalidrawClipboard(icon, "catalog", { named }),
 			),
-		});
+			{
+				slug: icon.slug,
+				done: `${icon.name} copied. Paste it into Excalidraw.`,
+				failed: `Could not copy ${icon.name}. Try again.`,
+			},
+		);
 
 	return (
 		<TooltipProvider>
@@ -155,7 +131,7 @@ export function PackPage({
 											<button
 												aria-label={`Copy ${icon.name} for Excalidraw`}
 												className="icon-card__copy"
-												onClick={() => copy(icon)}
+												onClick={() => copyForExcalidraw(icon)}
 												type="button"
 											>
 												<span className="icon-card__preview" data-preview={preview}>

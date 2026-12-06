@@ -1,5 +1,5 @@
-import { Predicate } from "effect";
-import { type IconRecipe } from "@sketchi/drawing";
+import { Record as Rec, Schema, SchemaGetter } from "effect";
+import { type IconRecipe, IconRecipeSchema } from "@sketchi/drawing";
 
 /** Every catalog mark's hand-drawn recipe, keyed by slug, published beside the manifest. */
 export const DRAWINGS_PATH = "/icon-drawings.json";
@@ -23,20 +23,10 @@ export function catalogDrawings(
 	return drawings;
 }
 
-/** The published drawings file, keeping only entries shaped like a recipe. */
-export function decodeDrawings(payload: unknown): IconDrawings {
-	if (!Predicate.isObject(payload)) {
-		throw new Error("Drawings file is not an object.");
-	}
-	const drawings: Record<string, IconRecipe> = {};
-	for (const [slug, recipe] of Object.entries(payload)) {
-		if (
-			typeof recipe === "object" &&
-			recipe !== null &&
-			Array.isArray((recipe as { parts?: unknown }).parts)
-		) {
-			drawings[slug] = recipe as IconRecipe;
-		}
-	}
-	return drawings;
-}
+/** The published drawings file; an entry that is not a recipe is dropped, not fatal. */
+export const PublishedDrawings = Schema.Record(Schema.String, Schema.Unknown).pipe(
+	Schema.decodeTo(Schema.Record(Schema.String, IconRecipeSchema), {
+		decode: SchemaGetter.transform(Rec.filter(Schema.is(IconRecipeSchema))),
+		encode: SchemaGetter.transform((drawings) => drawings),
+	}),
+);
