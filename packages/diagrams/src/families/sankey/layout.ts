@@ -1,5 +1,10 @@
 import { estimateTextWidth, wrapTextToWidth } from "@sketchi/drawing";
-import { sankeyColumns, sankeyNodeTotals, type SankeyDiagram } from "./document";
+import {
+	sankeyColumns,
+	sankeyNodeTotals,
+	type SankeyDiagram,
+	type SankeyNodeTotals,
+} from "./document";
 
 import { formatValue, unitParts } from "../chart/scale";
 
@@ -401,16 +406,116 @@ export function sankeyFlowText(
 	return restated.includes(bare(link.label)) ? value : `${link.label}\n${value}`;
 }
 
+type Measured = ReturnType<typeof measure>;
+
+/** What the layout knows before any scale: measured text, the items in each column and the segments between them. */
+interface SankeyGraph {
+	readonly diagram: SankeyDiagram;
+	readonly totals: ReadonlyMap<string, SankeyNodeTotals>;
+	readonly columnOf: ReadonlyMap<string, number>;
+	readonly columns: number;
+	readonly colorOf: ReadonlyMap<string, string>;
+	readonly labelOf: ReadonlyMap<string, Measured>;
+	readonly flowText: readonly Measured[];
+	/** Each column's items, top to bottom; ordering rewrites the columns in place. */
+	readonly items: Item[][];
+	readonly nodeItem: ReadonlyMap<string, Item>;
+	readonly segments: readonly Segment[];
+	/** Each link's segments, from its source through every column it passes to its target. */
+	readonly chains: readonly (readonly Segment[])[];
+	readonly segmentsInto: ReadonlyMap<Item, readonly Segment[]>;
+	readonly segmentsOutOf: ReadonlyMap<Item, readonly Segment[]>;
+	/** The segments leaving each column, by the gap they cross. */
+	readonly gapSegments: readonly (readonly Segment[])[];
+	/** Pair comparisons spent ordering so far. */
+	work: number;
+}
+
+/** The horizontal plan and band stacking, fixed once the columns are ordered. */
+interface SankeyPlan {
+	/** Straight run out of each gap's source column, where a middle column's labels ride. */
+	readonly leadOut: readonly number[];
+	/** Straight run into each gap's target column, where flow values ride. */
+	readonly leadIn: readonly number[];
+	/** Width of everything but the curves. */
+	readonly fixedWidth: number;
+	/** Each item's segments in the order they stack, leaving it and entering it. */
+	readonly outSlots: ReadonlyMap<Item, readonly Segment[]>;
+	readonly inSlots: ReadonlyMap<Item, readonly Segment[]>;
+}
+
+type DrawnBand = Omit<SankeyLayoutBand, "text" | "leader">;
+
+interface Drawn {
+	readonly nodes: readonly SankeyLayoutNode[];
+	readonly bands: readonly SankeyLayoutBand[];
+	readonly crowdedValues: number;
+	readonly unplacedValues: number;
+	readonly bars: number;
+	readonly height: number;
+	readonly width: number;
+}
+
+/** What a flow value must keep clear of: labels and values placed so far, leaders, bars and bands. */
+interface ValueRoom {
+	readonly placed: SankeyBox[];
+	readonly bars: readonly SankeyBox[];
+	readonly outlines: readonly { readonly band: DrawnBand; readonly bounds: SankeyBox }[];
+	readonly leaders: (readonly [Point, Point])[];
+}
+
+interface LeaderSpot {
+	readonly text: SankeyText;
+	readonly leader: readonly [Point, Point];
+}
+
 /** Lay out a Sankey diagram: columns, bars, bands and every label, in absolute coordinates. */
 export function layoutSankeyDiagram(
 	diagram: SankeyDiagram,
 	options: SankeyLayoutOptions = {},
 ): SankeyLayout {
-	const totals = sankeyNodeTotals(diagram);
-	const columnOf = sankeyColumns(diagram);
-	const columns = Math.max(...columnOf.values()) + 1;
-	// Palette colors go to nodes with outflow, column by column, so the sources whose
-	// bands meet take distinct colors first; a node nothing leaves draws in neutral gray.
+	const graph = sankeyGraph(diagram);
+	size(graph, 1);
+	if (options.ordering !== "authored") orderColumns(graph);
+	const { count: crossings, weighted: weightedCrossings } = score(graph);
+	const plan = sankeyPlan(graph);
+	const scale = baseScale(graph, plan);
+	let drawn = settle(graph, plan, scale, 1, CROWD_MAX_TALL, CROWD_MAX_FLOW_HEIGHT);
+	// A value with no clear spot anywhere reflows the diagram: wider gaps between the
+	// columns and room to grow taller. What still finds none is reported, never hidden.
+	if (drawn.unplacedValues > 0) {
+		const reflowed = settle(
+			graph,
+			plan,
+			scale,
+			REFLOW_SPREAD,
+			REFLOW_MAX_TALL,
+			REFLOW_MAX_FLOW_HEIGHT,
+		);
+		if (
+			reflowed.unplacedValues < drawn.unplacedValues ||
+			(reflowed.unplacedValues === drawn.unplacedValues &&
+				reflowed.crowdedValues < drawn.crowdedValues)
+		)
+			drawn = reflowed;
+	}
+	return {
+		nodes: drawn.nodes,
+		bands: drawn.bands,
+		columns: graph.columns,
+		crossings,
+		weightedCrossings,
+		work: graph.work,
+		crowdedValues: drawn.crowdedValues,
+		unplacedValues: drawn.unplacedValues,
+	};
+}
+
+/**
+ * Palette colors go to nodes with outflow, column by column, so the sources whose
+ * bands meet take distinct colors first; a node nothing leaves draws in neutral gray.
+ */
+function nodeColors(diagram: SankeyDiagram, columnOf: ReadonlyMap<string, number>) {
 	const sources = new Set(diagram.links.map((link) => link.source));
 	const colorOf = new Map<string, string>(
 		diagram.nodes
@@ -421,6 +526,13 @@ export function layoutSankeyDiagram(
 	);
 	for (const node of diagram.nodes)
 		colorOf.set(node.id, node.color ?? colorOf.get(node.id) ?? SANKEY_SINK_COLOR);
+	return colorOf;
+}
+
+function sankeyGraph(diagram: SankeyDiagram): SankeyGraph {
+	const totals = sankeyNodeTotals(diagram);
+	const columnOf = sankeyColumns(diagram);
+	const columns = Math.max(...columnOf.values()) + 1;
 	const labelOf = new Map(
 		diagram.nodes.map((node) => [
 			node.id,
@@ -475,685 +587,840 @@ export function layoutSankeyDiagram(
 	const gapSegments = Array.from({ length: Math.max(0, columns - 1) }, (_, gap) =>
 		segments.filter((segment) => segment.from.column === gap),
 	);
-
-	const gapBetween = (a: Item, b: Item) =>
-		Math.max(NODE_GAP, a.overhang + b.overhang + LABEL_CLEAR);
-	const columnHeight = (column: readonly Item[]) =>
-		column.reduce(
-			(sum, item, index) =>
-				sum + item.height + (index > 0 ? gapBetween(column[index - 1]!, item) : 0),
-			0,
-		);
-
-	/** Size every band and bar for `scale` pixels per unit of value. */
-	const size = (scale: number) => {
-		for (const segment of segments)
-			segment.width = Math.max(diagram.links[segment.link]!.value * scale, SANKEY_MIN_BAND);
-		for (const column of items)
-			for (const item of column) {
-				const sum = (list: readonly Segment[] | undefined) =>
-					(list ?? []).reduce((total, segment) => total + segment.width, 0);
-				item.height = Math.max(sum(segmentsInto.get(item)), sum(segmentsOutOf.get(item)));
-				const label = item.node === undefined ? undefined : labelOf.get(item.node);
-				item.overhang = label ? Math.max(0, (label.height - item.height) / 2) : 0;
-			}
+	return {
+		diagram,
+		totals,
+		columnOf,
+		columns,
+		colorOf: nodeColors(diagram, columnOf),
+		labelOf,
+		flowText,
+		items,
+		nodeItem,
+		segments,
+		chains,
+		segmentsInto,
+		segmentsOutOf,
+		gapSegments,
+		work: 0,
 	};
+}
 
-	// Order each column so as little band weight crosses as possible: barycenter sweeps,
-	// then moving each item to its best place in its column, keeping the authored order
-	// whenever nothing beats it. Crossing count breaks ties.
-	let work = 0;
-	const positions = () => {
-		const position = new Map<Item, number>();
-		for (const column of items) column.forEach((item, index) => position.set(item, index));
-		return position;
-	};
-	const scoreGaps = (gaps: readonly number[]): CrossingScore => {
-		const position = positions();
-		let count = 0;
-		let weighted = 0;
-		for (const gap of gaps) {
-			const result = gapCrossings(gapSegments[gap]!, position);
-			count += result.count;
-			weighted += result.weighted;
-			work += result.work;
+function gapBetween(a: Item, b: Item) {
+	return Math.max(NODE_GAP, a.overhang + b.overhang + LABEL_CLEAR);
+}
+
+function columnHeight(column: readonly Item[]) {
+	return column.reduce(
+		(sum, item, index) =>
+			sum + item.height + (index > 0 ? gapBetween(column[index - 1]!, item) : 0),
+		0,
+	);
+}
+
+/** Size every band and bar for `scale` pixels per unit of value. */
+function size(graph: SankeyGraph, scale: number) {
+	for (const segment of graph.segments)
+		segment.width = Math.max(graph.diagram.links[segment.link]!.value * scale, SANKEY_MIN_BAND);
+	const sum = (list: readonly Segment[] | undefined) =>
+		(list ?? []).reduce((total, segment) => total + segment.width, 0);
+	for (const column of graph.items)
+		for (const item of column) {
+			item.height = Math.max(sum(graph.segmentsInto.get(item)), sum(graph.segmentsOutOf.get(item)));
+			const label = item.node === undefined ? undefined : graph.labelOf.get(item.node);
+			item.overhang = label ? Math.max(0, (label.height - item.height) / 2) : 0;
 		}
-		return { count, weighted };
-	};
-	const allGaps = gapSegments.map((_, gap) => gap);
-	const score = () => scoreGaps(allGaps);
-	// Scores compare relative to their own size: weights scale with the square of the
-	// values, so an absolute tolerance would let the unit decide the order.
-	const better = (a: CrossingScore, b: CrossingScore) => {
-		const tolerance = 1e-9 * Math.max(Math.abs(a.weighted), Math.abs(b.weighted));
-		return (
-			a.weighted < b.weighted - tolerance ||
-			(Math.abs(a.weighted - b.weighted) <= tolerance && a.count < b.count)
-		);
-	};
-	size(1);
-	if (options.ordering !== "authored") {
-		let best = items.map((column) => [...column]);
-		let bestScore = score();
-		const centers = (column: readonly Item[]) => {
-			const center = new Map<Item, number>();
-			let y = 0;
-			for (const item of column) {
-				center.set(item, y + item.height / 2);
-				y += item.height + NODE_GAP;
-			}
-			return center;
-		};
-		const reorder = (column: number, side: "in" | "out") => {
-			const other = centers(items[side === "in" ? column - 1 : column + 1]!);
-			const own = centers(items[column]!);
-			const key = new Map(
-				items[column]!.map((item) => {
-					const list = (side === "in" ? segmentsInto : segmentsOutOf).get(item) ?? [];
-					const weight = list.reduce((sum, segment) => sum + segment.value, 0);
-					if (weight === 0) return [item, own.get(item)!] as const;
-					const sum = list.reduce(
-						(total, segment) =>
-							total + segment.value * other.get(side === "in" ? segment.from : segment.to)!,
-						0,
-					);
-					return [item, sum / weight] as const;
-				}),
+}
+
+// Ordering: each column is ordered so as little band weight crosses as possible: barycenter
+// sweeps, then moving each item to its best place in its column, keeping the authored order
+// whenever nothing beats it. Crossing count breaks ties.
+
+function positions(items: readonly (readonly Item[])[]) {
+	const position = new Map<Item, number>();
+	for (const column of items) column.forEach((item, index) => position.set(item, index));
+	return position;
+}
+
+function scoreGaps(graph: SankeyGraph, gaps: readonly number[]): CrossingScore {
+	const position = positions(graph.items);
+	let count = 0;
+	let weighted = 0;
+	for (const gap of gaps) {
+		const result = gapCrossings(graph.gapSegments[gap]!, position);
+		count += result.count;
+		weighted += result.weighted;
+		graph.work += result.work;
+	}
+	return { count, weighted };
+}
+
+function score(graph: SankeyGraph): CrossingScore {
+	return scoreGaps(
+		graph,
+		graph.gapSegments.map((_, gap) => gap),
+	);
+}
+
+/**
+ * Scores compare relative to their own size: weights scale with the square of the
+ * values, so an absolute tolerance would let the unit decide the order.
+ */
+function better(a: CrossingScore, b: CrossingScore) {
+	const tolerance = 1e-9 * Math.max(Math.abs(a.weighted), Math.abs(b.weighted));
+	return (
+		a.weighted < b.weighted - tolerance ||
+		(Math.abs(a.weighted - b.weighted) <= tolerance && a.count < b.count)
+	);
+}
+
+function centers(column: readonly Item[]) {
+	const center = new Map<Item, number>();
+	let y = 0;
+	for (const item of column) {
+		center.set(item, y + item.height / 2);
+		y += item.height + NODE_GAP;
+	}
+	return center;
+}
+
+function reorder(graph: SankeyGraph, column: number, side: "in" | "out") {
+	const { items } = graph;
+	const other = centers(items[side === "in" ? column - 1 : column + 1]!);
+	const own = centers(items[column]!);
+	const key = new Map(
+		items[column]!.map((item) => {
+			const list = (side === "in" ? graph.segmentsInto : graph.segmentsOutOf).get(item) ?? [];
+			const weight = list.reduce((sum, segment) => sum + segment.value, 0);
+			if (weight === 0) return [item, own.get(item)!] as const;
+			const sum = list.reduce(
+				(total, segment) =>
+					total + segment.value * other.get(side === "in" ? segment.from : segment.to)!,
+				0,
 			);
-			items[column]!.sort((a, b) => key.get(a)! - key.get(b)!);
-		};
-		const snapshot = () => items.map((column) => [...column]);
-		const restore = (order: readonly Item[][]) =>
-			items.splice(0, items.length, ...order.map((column) => [...column]));
-		/** Barycenter sweeps from the current order; the best order they pass through. */
-		const sweeps = () => {
-			let found = snapshot();
-			let foundScore = score();
-			for (let sweep = 0; sweep < ORDER_SWEEPS && work < ORDER_WORK_BUDGET; sweep += 1) {
-				for (let column = 1; column < columns; column += 1) reorder(column, "in");
-				for (let column = columns - 2; column >= 0; column -= 1) reorder(column, "out");
-				const current = score();
-				if (better(current, foundScore)) {
-					foundScore = current;
-					found = snapshot();
-				}
-			}
-			return found;
-		};
-		// Move each item to the place in its column where the least weight crosses, while
-		// a move helps; an adjacent swap is the smallest such move.
-		const sift = () => {
-			for (let pass = 0, improved = true; improved && pass < SIFT_PASSES; pass += 1) {
-				improved = false;
-				for (const [column, list] of items.entries()) {
-					const gaps = [column - 1, column].filter((gap) => gap >= 0 && gap < gapSegments.length);
-					for (const item of [...list]) {
-						if (work >= ORDER_WORK_BUDGET) break;
-						const from = list.indexOf(item);
-						let place = from;
-						let placeScore = scoreGaps(gaps);
-						list.splice(from, 1);
-						for (let index = 0; index <= list.length; index += 1) {
-							if (index === from) continue;
-							list.splice(index, 0, item);
-							const moved = scoreGaps(gaps);
-							list.splice(index, 1);
-							if (better(moved, placeScore)) {
-								place = index;
-								placeScore = moved;
-							}
-						}
-						list.splice(place, 0, item);
-						if (place !== from) improved = true;
+			return [item, sum / weight] as const;
+		}),
+	);
+	items[column]!.sort((a, b) => key.get(a)! - key.get(b)!);
+}
+
+function snapshot(items: readonly (readonly Item[])[]) {
+	return items.map((column) => [...column]);
+}
+
+function restore(items: Item[][], order: readonly (readonly Item[])[]) {
+	items.splice(0, items.length, ...order.map((column) => [...column]));
+}
+
+/** Barycenter sweeps from the current order; the best order they pass through. */
+function sweeps(graph: SankeyGraph) {
+	let found = snapshot(graph.items);
+	let foundScore = score(graph);
+	for (let sweep = 0; sweep < ORDER_SWEEPS && graph.work < ORDER_WORK_BUDGET; sweep += 1) {
+		for (let column = 1; column < graph.columns; column += 1) reorder(graph, column, "in");
+		for (let column = graph.columns - 2; column >= 0; column -= 1) reorder(graph, column, "out");
+		const current = score(graph);
+		if (better(current, foundScore)) {
+			foundScore = current;
+			found = snapshot(graph.items);
+		}
+	}
+	return found;
+}
+
+/**
+ * Move each item to the place in its column where the least weight crosses, while
+ * a move helps; an adjacent swap is the smallest such move.
+ */
+function sift(graph: SankeyGraph) {
+	for (let pass = 0, improved = true; improved && pass < SIFT_PASSES; pass += 1) {
+		improved = false;
+		for (const [column, list] of graph.items.entries()) {
+			const gaps = [column - 1, column].filter((gap) => gap >= 0 && gap < graph.gapSegments.length);
+			for (const item of [...list]) {
+				if (graph.work >= ORDER_WORK_BUDGET) break;
+				const from = list.indexOf(item);
+				let place = from;
+				let placeScore = scoreGaps(graph, gaps);
+				list.splice(from, 1);
+				for (let index = 0; index <= list.length; index += 1) {
+					if (index === from) continue;
+					list.splice(index, 0, item);
+					const moved = scoreGaps(graph, gaps);
+					list.splice(index, 1);
+					if (better(moved, placeScore)) {
+						place = index;
+						placeScore = moved;
 					}
 				}
-			}
-			return score();
-		};
-		// Local search finds local optima, so it starts from several orders: the authored
-		// one, the barycenter sweeps' best, and the sweeps' best from the reversed authored
-		// order. The lightest result wins.
-		const authored = snapshot();
-		const starts = [authored, sweeps()];
-		restore(authored.map((column) => column.toReversed()));
-		starts.push(sweeps());
-		for (const start of starts) {
-			if (work >= ORDER_WORK_BUDGET) break;
-			restore(start);
-			const sifted = sift();
-			if (better(sifted, bestScore)) {
-				bestScore = sifted;
-				best = snapshot();
+				list.splice(place, 0, item);
+				if (place !== from) improved = true;
 			}
 		}
-		restore(best);
 	}
-	const { count: crossings, weighted: weightedCrossings } = score();
+	return score(graph);
+}
 
-	// Horizontal plan: labels left of the first column and right of the last; a middle
-	// column's labels ride its bands' straight leads out; flow values ride the leads in.
-	const nodeLabelWidth = (column: number) =>
-		Math.max(
-			0,
-			...items[column]!.flatMap((item) =>
-				item.node === undefined ? [] : [labelOf.get(item.node)!.width],
-			),
-		);
+/**
+ * Local search finds local optima, so it starts from several orders: the authored
+ * one, the barycenter sweeps' best, and the sweeps' best from the reversed authored
+ * order. The lightest result wins.
+ */
+function orderColumns(graph: SankeyGraph) {
+	const { items } = graph;
+	let best = snapshot(items);
+	let bestScore = score(graph);
+	const authored = snapshot(items);
+	const starts = [authored, sweeps(graph)];
+	restore(
+		items,
+		authored.map((column) => column.toReversed()),
+	);
+	starts.push(sweeps(graph));
+	for (const start of starts) {
+		if (graph.work >= ORDER_WORK_BUDGET) break;
+		restore(items, start);
+		const sifted = sift(graph);
+		if (better(sifted, bestScore)) {
+			bestScore = sifted;
+			best = snapshot(items);
+		}
+	}
+	restore(items, best);
+}
+
+function nodeLabelWidth(graph: SankeyGraph, column: number) {
+	return Math.max(
+		0,
+		...graph.items[column]!.flatMap((item) =>
+			item.node === undefined ? [] : [graph.labelOf.get(item.node)!.width],
+		),
+	);
+}
+
+/**
+ * Horizontal plan: labels left of the first column and right of the last; a middle
+ * column's labels ride its bands' straight leads out; flow values ride the leads in.
+ * Bands stack at each item in the order of the items at their other ends.
+ */
+function sankeyPlan(graph: SankeyGraph): SankeyPlan {
+	const { columns, diagram, items } = graph;
 	const leadOut = Array.from({ length: Math.max(0, columns - 1) }, (_, gap) =>
-		gap > 0 ? nodeLabelWidth(gap) + 2 * LABEL_GAP : 0,
+		gap > 0 ? nodeLabelWidth(graph, gap) + 2 * LABEL_GAP : 0,
 	);
 	const leadIn = Array.from({ length: Math.max(0, columns - 1) }, (_, gap) => {
 		const widths = diagram.links.flatMap((link, index) =>
-			columnOf.get(link.target) === gap + 1 ? [flowText[index]!.width] : [],
+			graph.columnOf.get(link.target) === gap + 1 ? [graph.flowText[index]!.width] : [],
 		);
 		return widths.length > 0 ? Math.max(...widths) + 2 * LABEL_GAP : 0;
 	});
 	const fixedWidth =
-		nodeLabelWidth(0) +
+		nodeLabelWidth(graph, 0) +
 		2 * LABEL_GAP +
-		nodeLabelWidth(columns - 1) +
+		nodeLabelWidth(graph, columns - 1) +
 		columns * SANKEY_NODE_WIDTH +
 		[...leadOut, ...leadIn].reduce((sum, width) => sum + width, 0);
 
-	const order = positions();
+	const order = positions(items);
 	const outSlots = new Map<Item, Segment[]>();
 	const inSlots = new Map<Item, Segment[]>();
 	const slotOrder = (list: readonly Segment[], end: "from" | "to") =>
 		list.toSorted((a, b) => order.get(a[end])! - order.get(b[end])! || a.link - b.link);
 	for (const column of items)
 		for (const item of column) {
-			outSlots.set(item, slotOrder(segmentsOutOf.get(item) ?? [], "to"));
-			inSlots.set(item, slotOrder(segmentsInto.get(item) ?? [], "from"));
+			outSlots.set(item, slotOrder(graph.segmentsOutOf.get(item) ?? [], "to"));
+			inSlots.set(item, slotOrder(graph.segmentsInto.get(item) ?? [], "from"));
 		}
-	const offsetIn = (slots: readonly Segment[], segment: Segment) => {
-		let offset = 0;
-		for (const slot of slots) {
-			if (slot === segment) return offset;
-			offset += slot.width;
-		}
-		return offset;
-	};
-	const sourceTop = (segment: Segment) =>
-		segment.from.y + offsetIn(outSlots.get(segment.from)!, segment);
-	const targetTop = (segment: Segment) =>
-		segment.to.y + offsetIn(inSlots.get(segment.to)!, segment);
+	return { leadOut, leadIn, fixedWidth, outSlots, inSlots };
+}
 
-	// Vertical placement: center each column, then relax every item toward the bands it
-	// joins, keeping the order and the gaps.
-	const place = (column: readonly Item[], height: number) => {
-		let y = 0;
+function offsetIn(slots: readonly Segment[], segment: Segment) {
+	let offset = 0;
+	for (const slot of slots) {
+		if (slot === segment) return offset;
+		offset += slot.width;
+	}
+	return offset;
+}
+
+function sourceTop(plan: SankeyPlan, segment: Segment) {
+	return segment.from.y + offsetIn(plan.outSlots.get(segment.from)!, segment);
+}
+
+function targetTop(plan: SankeyPlan, segment: Segment) {
+	return segment.to.y + offsetIn(plan.inSlots.get(segment.to)!, segment);
+}
+
+/** Keep a column's items in order and apart by their gaps, inside `height`, moving each as little as it can. */
+function place(column: readonly Item[], height: number) {
+	let y = 0;
+	column.forEach((item, index) => {
+		if (index > 0) y += gapBetween(column[index - 1]!, item);
+		item.y = Math.max(item.y, y);
+		y = item.y + item.height;
+	});
+	let bottom = height;
+	for (let index = column.length - 1; index >= 0; index -= 1) {
+		const item = column[index]!;
+		item.y = Math.min(item.y, bottom - item.height);
+		if (index > 0) bottom = item.y - gapBetween(column[index - 1]!, item);
+	}
+}
+
+/**
+ * Vertical placement: center each column, then relax every item toward the bands it
+ * joins, keeping the order and the gaps.
+ */
+function arrange(graph: SankeyGraph, plan: SankeyPlan, height: number) {
+	const { items, columns } = graph;
+	for (const column of items) {
+		let y = (height - columnHeight(column)) / 2;
 		column.forEach((item, index) => {
 			if (index > 0) y += gapBetween(column[index - 1]!, item);
-			item.y = Math.max(item.y, y);
-			y = item.y + item.height;
+			item.y = y;
+			y += item.height;
 		});
-		let bottom = height;
-		for (let index = column.length - 1; index >= 0; index -= 1) {
-			const item = column[index]!;
-			item.y = Math.min(item.y, bottom - item.height);
-			if (index > 0) bottom = item.y - gapBetween(column[index - 1]!, item);
-		}
-	};
-	const arrange = (height: number) => {
-		for (const column of items) {
-			let y = (height - columnHeight(column)) / 2;
-			column.forEach((item, index) => {
-				if (index > 0) y += gapBetween(column[index - 1]!, item);
-				item.y = y;
-				y += item.height;
-			});
-		}
-		for (let iteration = 0; iteration < RELAX_ITERATIONS; iteration += 1) {
-			const alpha = 0.9 ** iteration * 0.8;
-			for (let column = 1; column < columns; column += 1) {
-				for (const item of items[column]!) {
-					const list = segmentsInto.get(item) ?? [];
-					const weight = list.reduce((sum, segment) => sum + segment.width, 0);
-					if (weight === 0) continue;
-					const want =
-						list.reduce(
-							(sum, segment) =>
-								sum + segment.width * (sourceTop(segment) - (targetTop(segment) - item.y)),
-							0,
-						) / weight;
-					item.y += (want - item.y) * alpha;
-				}
-				place(items[column]!, height);
+	}
+	for (let iteration = 0; iteration < RELAX_ITERATIONS; iteration += 1) {
+		const alpha = 0.9 ** iteration * 0.8;
+		for (let column = 1; column < columns; column += 1) {
+			for (const item of items[column]!) {
+				const list = graph.segmentsInto.get(item) ?? [];
+				const weight = list.reduce((sum, segment) => sum + segment.width, 0);
+				if (weight === 0) continue;
+				const want =
+					list.reduce(
+						(sum, segment) =>
+							sum +
+							segment.width * (sourceTop(plan, segment) - (targetTop(plan, segment) - item.y)),
+						0,
+					) / weight;
+				item.y += (want - item.y) * alpha;
 			}
-			for (let column = columns - 2; column >= 0; column -= 1) {
-				for (const item of items[column]!) {
-					const list = segmentsOutOf.get(item) ?? [];
-					const weight = list.reduce((sum, segment) => sum + segment.width, 0);
-					if (weight === 0) continue;
-					const want =
-						list.reduce(
-							(sum, segment) =>
-								sum + segment.width * (targetTop(segment) - (sourceTop(segment) - item.y)),
-							0,
-						) / weight;
-					item.y += (want - item.y) * alpha;
-				}
-				place(items[column]!, height);
-			}
+			place(items[column]!, height);
 		}
-		// A flow passing columns runs as straight as the room between its neighbors allows.
-		for (const chain of chains) {
-			if (chain.length < 2) continue;
-			const from = sourceTop(chain[0]!);
-			const to = targetTop(chain.at(-1)!);
-			const first = chain[0]!.from.column;
-			const span = chain.at(-1)!.to.column - first;
-			for (const segment of chain.slice(1)) {
-				const item = segment.from;
-				const column = items[item.column]!;
-				const index = column.indexOf(item);
-				const above = column[index - 1];
-				const below = column[index + 1];
-				const low = above ? above.y + above.height + gapBetween(above, item) : 0;
-				const high = below ? below.y - gapBetween(item, below) - item.height : height - item.height;
-				const want = from + ((to - from) * (item.column - first)) / span;
-				if (low <= high) item.y = Math.min(high, Math.max(low, want));
+		for (let column = columns - 2; column >= 0; column -= 1) {
+			for (const item of items[column]!) {
+				const list = graph.segmentsOutOf.get(item) ?? [];
+				const weight = list.reduce((sum, segment) => sum + segment.width, 0);
+				if (weight === 0) continue;
+				const want =
+					list.reduce(
+						(sum, segment) =>
+							sum +
+							segment.width * (targetTop(plan, segment) - (sourceTop(plan, segment) - item.y)),
+						0,
+					) / weight;
+				item.y += (want - item.y) * alpha;
 			}
+			place(items[column]!, height);
 		}
-	};
+	}
+	straighten(graph, plan, height);
+}
 
-	// Vertical scale: the tallest column's bars span the base flow height, and grow
-	// while the diagram would read wider than the target aspect. Each curve runs at
-	// least as far as its steepest band climbs, so no band turns too sharply.
+/** A flow passing columns runs as straight as the room between its neighbors allows. */
+function straighten(graph: SankeyGraph, plan: SankeyPlan, height: number) {
+	for (const chain of graph.chains) {
+		if (chain.length < 2) continue;
+		const from = sourceTop(plan, chain[0]!);
+		const to = targetTop(plan, chain.at(-1)!);
+		const first = chain[0]!.from.column;
+		const span = chain.at(-1)!.to.column - first;
+		for (const segment of chain.slice(1)) {
+			const item = segment.from;
+			const column = graph.items[item.column]!;
+			const index = column.indexOf(item);
+			const above = column[index - 1];
+			const below = column[index + 1];
+			const low = above ? above.y + above.height + gapBetween(above, item) : 0;
+			const high = below ? below.y - gapBetween(item, below) - item.height : height - item.height;
+			const want = from + ((to - from) * (item.column - first)) / span;
+			if (low <= high) item.y = Math.min(high, Math.max(low, want));
+		}
+	}
+}
+
+/** Size, place and space everything for `scale`. */
+function fit(graph: SankeyGraph, plan: SankeyPlan, scale: number, spread = 1) {
+	size(graph, scale);
+	const height = Math.max(...graph.items.map(columnHeight));
+	arrange(graph, plan, height);
+	const runs = graph.gapSegments.map(
+		(gap) =>
+			spread *
+			Math.min(
+				CURVE_MAX_RUN,
+				Math.max(
+					CURVE_RUN,
+					CURVE_SLOPE *
+						Math.max(
+							0,
+							...gap.map((segment) =>
+								Math.abs(sourceTop(plan, segment) - targetTop(plan, segment)),
+							),
+						),
+				),
+			),
+	);
+	const bars = Math.max(
+		...graph.items.map((column) => column.reduce((sum, item) => sum + item.height, 0)),
+	);
+	return { height, runs, bars };
+}
+
+/**
+ * Vertical scale: the tallest column's bars span the base flow height, and grow
+ * while the diagram would read wider than the target aspect. Each curve runs at
+ * least as far as its steepest band climbs, so no band turns too sharply.
+ */
+function baseScale(graph: SankeyGraph, plan: SankeyPlan) {
+	const { diagram } = graph;
 	const maxColumnValue = Math.max(
-		...items.map((column) =>
+		...graph.items.map((column) =>
 			column.reduce((sum, item) => {
 				const value = (side: readonly Segment[] | undefined) =>
 					(side ?? []).reduce((total, segment) => total + diagram.links[segment.link]!.value, 0);
-				return sum + Math.max(value(segmentsInto.get(item)), value(segmentsOutOf.get(item)));
+				return (
+					sum + Math.max(value(graph.segmentsInto.get(item)), value(graph.segmentsOutOf.get(item)))
+				);
 			}, 0),
 		),
 	);
-	const tallest = () => Math.max(...items.map(columnHeight));
-	/** Size, place and space everything for `scale`. */
-	const fit = (scale: number, spread = 1) => {
-		size(scale);
-		const height = tallest();
-		arrange(height);
-		const runs = gapSegments.map(
-			(gap) =>
-				spread *
-				Math.min(
-					CURVE_MAX_RUN,
-					Math.max(
-						CURVE_RUN,
-						CURVE_SLOPE *
-							Math.max(
-								0,
-								...gap.map((segment) => Math.abs(sourceTop(segment) - targetTop(segment))),
-							),
-					),
-				),
-		);
-		const bars = Math.max(
-			...items.map((column) => column.reduce((sum, item) => sum + item.height, 0)),
-		);
-		return { height, runs, bars };
-	};
 	let scale = BASE_FLOW_HEIGHT / maxColumnValue;
 	for (let pass = 0; pass < 2; pass += 1) {
-		const { height, runs, bars } = fit(scale);
-		const width = fixedWidth + runs.reduce((sum, run) => sum + run, 0);
+		const { height, runs, bars } = fit(graph, plan, scale);
+		const width = plan.fixedWidth + runs.reduce((sum, run) => sum + run, 0);
 		const wanted = width / TARGET_ASPECT - HEADER_HEIGHT;
 		if (height >= wanted - 1 || bars >= MAX_FLOW_HEIGHT) break;
 		scale *= Math.min(MAX_FLOW_HEIGHT, bars + (wanted - height)) / bars;
 	}
+	return scale;
+}
 
-	const draw = (scale: number, spread = 1) => {
-		const { runs, bars: barsHeight, height: flowHeight } = fit(scale, spread);
-		const columnX: number[] = [];
-		let x = 0;
-		for (let column = 0; column < columns; column += 1) {
-			columnX.push(x);
-			if (column < columns - 1)
-				x += SANKEY_NODE_WIDTH + leadOut[column]! + runs[column]! + leadIn[column]!;
-		}
+/**
+ * Values that find no clear spot ask for a taller diagram first: thicker bands hold
+ * their own values and wider gaps hold the rest. Leaders are the last resort.
+ */
+function settle(
+	graph: SankeyGraph,
+	plan: SankeyPlan,
+	scale: number,
+	spread: number,
+	maxTall: number,
+	maxFlowHeight: number,
+): Drawn {
+	let current = scale;
+	let settled = draw(graph, plan, current, spread);
+	for (let retry = 0; retry < CROWD_RETRIES && settled.crowdedValues > 0; retry += 1) {
+		const grown = settled.height + settled.bars * (CROWD_GROWTH - 1);
+		if (settled.bars * CROWD_GROWTH > maxFlowHeight || grown > settled.width * maxTall) break;
+		const next = draw(graph, plan, current * CROWD_GROWTH, spread);
+		if (
+			next.unplacedValues > settled.unplacedValues ||
+			(next.unplacedValues === settled.unplacedValues &&
+				next.crowdedValues >= settled.crowdedValues)
+		)
+			break;
+		current *= CROWD_GROWTH;
+		settled = next;
+	}
+	return settled;
+}
 
-		// Bars and their labels.
-		const nodes: SankeyLayoutNode[] = diagram.nodes.map((node) => {
-			const item = nodeItem.get(node.id)!;
-			const label = labelOf.get(node.id)!;
-			const barX = columnX[item.column]!;
-			const centerY = item.y + item.height / 2;
-			const top = centerY - label.height / 2;
-			const align = item.column === 0 && columns > 1 ? "right" : "left";
-			const left =
-				align === "right" ? barX - LABEL_GAP - label.width : barX + SANKEY_NODE_WIDTH + LABEL_GAP;
-			const total = totals.get(node.id)!;
-			const box = { left, top, right: left + label.width, bottom: top + label.height };
-			// Only a middle column's label rides its node's own bands out; a sink has none.
-			const middle =
-				item.column > 0 && item.column < columns - 1 && (segmentsOutOf.get(item)?.length ?? 0) > 0;
-			return {
-				...(middle
-					? {
-							knockout: {
-								left: box.left - KNOCKOUT_PAD,
-								top: box.top,
-								right: box.right + KNOCKOUT_PAD,
-								bottom: box.bottom,
-							},
-						}
-					: {}),
-				id: node.id,
-				label: node.label,
-				color: colorOf.get(node.id)!,
-				column: item.column,
-				x: round(barX),
-				y: round(item.y),
-				width: SANKEY_NODE_WIDTH,
-				height: round(Math.max(item.height, 0.5)),
-				inflow: total.inflow,
-				outflow: total.outflow,
-				total: total.total,
-				text: {
-					...label,
-					fontSize: SANKEY_LABEL_FONT,
-					align,
-					box,
-				},
-			};
-		});
+function draw(graph: SankeyGraph, plan: SankeyPlan, scale: number, spread = 1): Drawn {
+	const { runs, bars, height } = fit(graph, plan, scale, spread);
+	const columnX: number[] = [];
+	let x = 0;
+	for (let column = 0; column < graph.columns; column += 1) {
+		columnX.push(x);
+		if (column < graph.columns - 1)
+			x += SANKEY_NODE_WIDTH + plan.leadOut[column]! + runs[column]! + plan.leadIn[column]!;
+	}
+	const nodes = drawNodes(graph, columnX);
+	const values = placeValues(graph, plan, columnX, nodes, drawBands(graph, plan, columnX));
+	return {
+		nodes,
+		bands: values.bands,
+		crowdedValues: values.crowded,
+		unplacedValues: values.unplaced,
+		bars,
+		height,
+		width: plan.fixedWidth + runs.reduce((sum, run) => sum + run, 0),
+	};
+}
 
-		// Bands: one closed outline per flow through every column it crosses.
-		const samples = (gaps: number) =>
-			Math.max(6, Math.min(20, Math.floor((MAX_RIBBON_POINTS / 2 - 6 * gaps) / gaps)));
-		const edge = (
-			chain: readonly Segment[],
-			offset: (segment: Segment) => number,
-			top: (segment: Segment) => number,
-			end: (segment: Segment) => number,
-		): Point[] => {
-			const points: Point[] = [];
-			const steps = samples(chain.length);
-			for (const segment of chain) {
-				const gap = segment.from.column;
-				const x0 = columnX[gap]! + SANKEY_NODE_WIDTH;
-				const x1 = columnX[gap + 1]!;
-				const y0 = top(segment) + offset(segment);
-				const y1 = end(segment) + offset(segment);
-				const curveStart = x0 + leadOut[gap]!;
-				const curveEnd = x1 - leadIn[gap]!;
-				if (points.length === 0) points.push({ x: x0, y: y0 });
-				if (curveStart > x0) points.push({ x: curveStart, y: y0 });
-				for (let step = 1; step <= steps; step += 1)
-					points.push(curvePoint(curveStart, y0, curveEnd, y1, step / steps));
-				if (curveEnd < x1) points.push({ x: x1, y: y1 });
-				// A flow passing a column runs straight across it.
-				if (segment.to.node === undefined) points.push({ x: x1 + SANKEY_NODE_WIDTH, y: y1 });
-			}
-			return points.map((point) => ({ x: round(point.x), y: round(point.y) }));
+/** Bars and their labels. */
+function drawNodes(graph: SankeyGraph, columnX: readonly number[]): SankeyLayoutNode[] {
+	const { columns } = graph;
+	return graph.diagram.nodes.map((node) => {
+		const item = graph.nodeItem.get(node.id)!;
+		const label = graph.labelOf.get(node.id)!;
+		const barX = columnX[item.column]!;
+		const centerY = item.y + item.height / 2;
+		const top = centerY - label.height / 2;
+		const align = item.column === 0 && columns > 1 ? "right" : "left";
+		const left =
+			align === "right" ? barX - LABEL_GAP - label.width : barX + SANKEY_NODE_WIDTH + LABEL_GAP;
+		const total = graph.totals.get(node.id)!;
+		const box = { left, top, right: left + label.width, bottom: top + label.height };
+		// Only a middle column's label rides its node's own bands out; a sink has none.
+		const middle =
+			item.column > 0 &&
+			item.column < columns - 1 &&
+			(graph.segmentsOutOf.get(item)?.length ?? 0) > 0;
+		return {
+			...(middle
+				? {
+						knockout: {
+							left: box.left - KNOCKOUT_PAD,
+							top: box.top,
+							right: box.right + KNOCKOUT_PAD,
+							bottom: box.bottom,
+						},
+					}
+				: {}),
+			id: node.id,
+			label: node.label,
+			color: graph.colorOf.get(node.id)!,
+			column: item.column,
+			x: round(barX),
+			y: round(item.y),
+			width: SANKEY_NODE_WIDTH,
+			height: round(Math.max(item.height, 0.5)),
+			inflow: total.inflow,
+			outflow: total.outflow,
+			total: total.total,
+			text: {
+				...label,
+				fontSize: SANKEY_LABEL_FONT,
+				align,
+				box,
+			},
 		};
-		const bands = diagram.links.map((link, index) => {
-			const chain = chains[index]!;
-			const width = chain[0]!.width;
-			const top = edge(chain, () => 0, sourceTop, targetTop);
-			const bottom = edge(chain, () => width, sourceTop, targetTop);
-			return {
-				index,
-				source: link.source,
-				target: link.target,
-				value: link.value,
-				width: round(width),
-				color: colorOf.get(link.source)!,
-				sourceTop: round(sourceTop(chain[0]!)),
-				targetTop: round(targetTop(chain.at(-1)!)),
-				points: [...top, ...bottom.toReversed()],
-			};
-		});
+	});
+}
 
-		// Flow values: inside the band on its lead into the target when the band is thick
-		// enough; otherwise just above or below it wherever that is clear.
-		const placed: SankeyBox[] = nodes.map((node) => node.knockout ?? node.text.box);
-		const bars = nodes.map((node) => ({
+/** Curve samples per gap, so a ribbon crossing `gaps` gaps keeps under the point limit. */
+function ribbonSamples(gaps: number) {
+	return Math.max(6, Math.min(20, Math.floor((MAX_RIBBON_POINTS / 2 - 6 * gaps) / gaps)));
+}
+
+/** One edge of a band's ribbon, `offset` below its top, through every column it crosses. */
+function bandEdge(
+	plan: SankeyPlan,
+	columnX: readonly number[],
+	chain: readonly Segment[],
+	offset: number,
+): Point[] {
+	const points: Point[] = [];
+	const steps = ribbonSamples(chain.length);
+	for (const segment of chain) {
+		const gap = segment.from.column;
+		const x0 = columnX[gap]! + SANKEY_NODE_WIDTH;
+		const x1 = columnX[gap + 1]!;
+		const y0 = sourceTop(plan, segment) + offset;
+		const y1 = targetTop(plan, segment) + offset;
+		const curveStart = x0 + plan.leadOut[gap]!;
+		const curveEnd = x1 - plan.leadIn[gap]!;
+		if (points.length === 0) points.push({ x: x0, y: y0 });
+		if (curveStart > x0) points.push({ x: curveStart, y: y0 });
+		for (let step = 1; step <= steps; step += 1)
+			points.push(curvePoint(curveStart, y0, curveEnd, y1, step / steps));
+		if (curveEnd < x1) points.push({ x: x1, y: y1 });
+		// A flow passing a column runs straight across it.
+		if (segment.to.node === undefined) points.push({ x: x1 + SANKEY_NODE_WIDTH, y: y1 });
+	}
+	return points.map((point) => ({ x: round(point.x), y: round(point.y) }));
+}
+
+/** Bands: one closed outline per flow through every column it crosses. */
+function drawBands(graph: SankeyGraph, plan: SankeyPlan, columnX: readonly number[]): DrawnBand[] {
+	return graph.diagram.links.map((link, index) => {
+		const chain = graph.chains[index]!;
+		const width = chain[0]!.width;
+		const top = bandEdge(plan, columnX, chain, 0);
+		const bottom = bandEdge(plan, columnX, chain, width);
+		return {
+			index,
+			source: link.source,
+			target: link.target,
+			value: link.value,
+			width: round(width),
+			color: graph.colorOf.get(link.source)!,
+			sourceTop: round(sourceTop(plan, chain[0]!)),
+			targetTop: round(targetTop(plan, chain.at(-1)!)),
+			points: [...top, ...bottom.toReversed()],
+		};
+	});
+}
+
+/**
+ * Whether a value fits at `box`: clear of labels, leaders and bars, and of every
+ * other band by `margin`. A value beside its band at either end keeps to its stack
+ * (margin 0); one along the curves, where bands pass and cross, keeps its distance.
+ */
+function clear(room: ValueRoom, box: SankeyBox, own: number, margin = 0) {
+	const reach = {
+		left: box.left - margin,
+		top: box.top - margin,
+		right: box.right + margin,
+		bottom: box.bottom + margin,
+	};
+	return (
+		!room.placed.some((other) => sankeyBoxesOverlap(box, other, 2)) &&
+		!room.leaders.some(([from, to]) => segmentMeetsBox(from, to, box)) &&
+		!room.bars.some((bar) => sankeyBoxesOverlap(box, bar, 2)) &&
+		!room.outlines.some(
+			({ band, bounds }) => band.index !== own && sankeyBoxMeetsPolygon(reach, band.points, bounds),
+		)
+	);
+}
+
+function leaderClear(room: ValueRoom, from: Point, to: Point) {
+	return ![...room.placed, ...room.bars].some((box) => segmentMeetsBox(from, to, box));
+}
+
+function valueAt(graph: SankeyGraph, index: number, left: number, top: number): SankeyText {
+	const text = graph.flowText[index]!;
+	return {
+		...text,
+		fontSize: SANKEY_VALUE_FONT,
+		align: "center",
+		box: { left, top, right: left + text.width, bottom: top + text.height },
+	};
+}
+
+/** Where a segment's curve starts and ends, between its straight leads. */
+function curveSpan(plan: SankeyPlan, columnX: readonly number[], segment: Segment) {
+	const gap = segment.from.column;
+	return [
+		columnX[gap]! + SANKEY_NODE_WIDTH + plan.leadOut[gap]!,
+		columnX[gap + 1]! - plan.leadIn[gap]!,
+	] as const;
+}
+
+/**
+ * Flow values: inside the band on its lead into the target when the band is thick
+ * enough; otherwise just above or below it wherever that is clear.
+ */
+function placeValues(
+	graph: SankeyGraph,
+	plan: SankeyPlan,
+	columnX: readonly number[],
+	nodes: readonly SankeyLayoutNode[],
+	bands: readonly DrawnBand[],
+) {
+	const room: ValueRoom = {
+		placed: nodes.map((node) => node.knockout ?? node.text.box),
+		bars: nodes.map((node) => ({
 			left: node.x,
 			top: node.y,
 			right: node.x + node.width,
 			bottom: node.y + node.height,
-		}));
-		const outlines = bands.map((band) => ({ band, bounds: polygonBounds(band.points) }));
-		const leaders: (readonly [Point, Point])[] = [];
-		/**
-		 * Whether a value fits at `box`: clear of labels, leaders and bars, and of every
-		 * other band by `margin`. A value beside its band at either end keeps to its stack
-		 * (margin 0); one along the curves, where bands pass and cross, keeps its distance.
-		 */
-		const clear = (box: SankeyBox, own: number, margin = 0) => {
-			const reach = {
-				left: box.left - margin,
-				top: box.top - margin,
-				right: box.right + margin,
-				bottom: box.bottom + margin,
-			};
-			return (
-				!placed.some((other) => sankeyBoxesOverlap(box, other, 2)) &&
-				!leaders.some(([from, to]) => segmentMeetsBox(from, to, box)) &&
-				!bars.some((bar) => sankeyBoxesOverlap(box, bar, 2)) &&
-				!outlines.some(
-					({ band, bounds }) =>
-						band.index !== own && sankeyBoxMeetsPolygon(reach, band.points, bounds),
-				)
-			);
-		};
-		let crowdedValues = 0;
-		let unplacedValues = 0;
-		const valueAt = (index: number, left: number, top: number): SankeyText => {
-			const text = flowText[index]!;
-			return {
-				...text,
-				fontSize: SANKEY_VALUE_FONT,
-				align: "center",
-				box: { left, top, right: left + text.width, bottom: top + text.height },
-			};
-		};
-		const insides = bands.map((band) => {
-			const text = flowText[band.index]!;
-			const right = columnX[columnOf.get(band.target)!]! - LABEL_GAP;
-			return valueAt(
-				band.index,
-				right - text.width,
-				band.targetTop + (band.width - text.height) / 2,
-			);
-		});
-		const thick = (band: (typeof bands)[number]) => band.width >= flowText[band.index]!.height + 2;
-		// Values inside thick bands are fixed first, so no value or leader placed before
-		// one of them lands on it.
-		for (const band of bands) if (thick(band)) placed.push(insides[band.index]!.box);
-		const texted = bands.map((band): SankeyLayoutBand => {
-			const text = flowText[band.index]!;
-			const gap = columnOf.get(band.target)! - 1;
-			const right = columnX[gap + 1]! - LABEL_GAP;
-			const at = (left: number, top: number) => valueAt(band.index, left, top);
-			const inside = insides[band.index]!;
-			if (thick(band)) return { ...band, text: inside };
-			const chain = chains[band.index]!;
-			const first = chain[0]!;
-			const sourceLeft = columnX[first.from.column]! + SANKEY_NODE_WIDTH + LABEL_GAP;
-			// Beside the band where it meets its target, then its source, then along its curves.
-			const ends: SankeyText[] = [
-				at(right - text.width, band.targetTop - text.height - 1),
-				at(right - text.width, band.targetTop + band.width + 1),
-				at(sourceLeft, band.sourceTop - text.height - 1),
-				at(sourceLeft, band.sourceTop + band.width + 1),
-			];
-			const candidates: SankeyText[] = [];
-			for (const t of [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.1, 0.9])
-				for (const segment of chain) {
-					const g = segment.from.column;
-					const x0 = columnX[g]! + SANKEY_NODE_WIDTH + leadOut[g]!;
-					const x1 = columnX[g + 1]! - leadIn[g]!;
-					const y0 = sourceTop(segment);
-					const y1 = targetTop(segment);
-					const middle = curvePoint(x0, y0, x1, y1, t);
-					const left = middle.x - text.width / 2;
-					// The curve climbs or falls monotonically, so its ends bound it over the box.
-					const ys = [left, left + text.width].map((px) => curveYAt(x0, y0, x1, y1, px));
-					candidates.push(
-						at(left, Math.min(...ys) - text.height - 2),
-						at(left, Math.max(...ys) + band.width + 2),
-					);
-				}
-			const found =
-				ends.find((candidate) => clear(candidate.box, band.index)) ??
-				candidates.find((candidate) => clear(candidate.box, band.index, MID_CLEARANCE)) ??
-				(clear(inside.box, band.index) ? inside : undefined);
-			if (found) {
-				placed.push(found.box);
-				return { ...band, text: found };
-			}
-			// Last resort: the nearest clear spot, on a short leader from the band's middle
-			// that crosses no label or bar and as few other bands as it can.
-			crowdedValues += 1;
-			const anchors: Point[] = [];
-			for (const t of [0.5, 0.3, 0.7])
-				for (const segment of chain) {
-					const g = segment.from.column;
-					const x0 = columnX[g]! + SANKEY_NODE_WIDTH + leadOut[g]!;
-					const x1 = columnX[g + 1]! - leadIn[g]!;
-					const point = curvePoint(x0, sourceTop(segment), x1, targetTop(segment), t);
-					anchors.push({ x: point.x, y: point.y + band.width / 2 });
-				}
-			const leaderClear = (from: Point, to: Point) =>
-				![...placed, ...bars].some((box) => segmentMeetsBox(from, to, box));
-			let best: { text: SankeyText; leader: readonly [Point, Point]; crossed: number } | undefined;
-			for (const radius of LEADER_RADII) {
-				for (const anchor of anchors)
-					for (let step = 0; step < 16; step += 1) {
-						const angle = (step * Math.PI) / 8;
-						const center = {
-							x: anchor.x + radius * Math.cos(angle) * 1.6,
-							y: anchor.y + radius * Math.sin(angle),
-						};
-						const candidate = at(center.x - text.width / 2, center.y - text.height / 2);
-						if (!clear(candidate.box, band.index, MID_CLEARANCE)) continue;
-						const end = {
-							x: Math.min(Math.max(anchor.x, candidate.box.left), candidate.box.right),
-							y: Math.min(Math.max(anchor.y, candidate.box.top - 1), candidate.box.bottom + 1),
-						};
-						if (!leaderClear(anchor, end)) continue;
-						const crossed = outlines.filter(
-							({ band: other, bounds }) =>
-								other.index !== band.index &&
-								segmentMeetsPolygon(anchor, end, other.points, bounds),
-						).length;
-						if (!best || crossed < best.crossed)
-							best = { text: candidate, leader: [anchor, end], crossed };
-					}
-				if (best) break;
-			}
-			// Nowhere near: the nearest clear spot anywhere around the diagram, on a grid
-			// of bounded size. Once one value in a drawing has none, the drawing reflows
-			// or is rejected, so the rest skip this search.
-			if (!best && unplacedValues === 0) {
-				const extent = [...bars, ...placed, ...outlines.map((outline) => outline.bounds)].reduce(
-					(all, box) => ({
-						left: Math.min(all.left, box.left),
-						top: Math.min(all.top, box.top),
-						right: Math.max(all.right, box.right),
-						bottom: Math.max(all.bottom, box.bottom),
-					}),
-				);
-				const anchor = anchors[0]!;
-				const spots: Point[] = [];
-				const spanX = extent.right - extent.left + text.width + 16;
-				const spanY = extent.bottom - extent.top + text.height + 16;
-				const step = Math.max(8, Math.sqrt((spanX * spanY) / GRID_SPOTS));
-				for (let y = extent.top - text.height - 8; y <= extent.bottom + 8; y += step)
-					for (let x = extent.left - text.width - 8; x <= extent.right + 8; x += step)
-						spots.push({ x, y });
-				spots.sort(
-					(a, b) =>
-						Math.hypot(a.x + text.width / 2 - anchor.x, a.y + text.height / 2 - anchor.y) -
-						Math.hypot(b.x + text.width / 2 - anchor.x, b.y + text.height / 2 - anchor.y),
-				);
-				for (const spot of spots) {
-					const candidate = at(spot.x, spot.y);
-					if (!clear(candidate.box, band.index, MID_CLEARANCE)) continue;
-					const end = {
-						x: Math.min(Math.max(anchor.x, candidate.box.left), candidate.box.right),
-						y: Math.min(Math.max(anchor.y, candidate.box.top - 1), candidate.box.bottom + 1),
-					};
-					if (!leaderClear(anchor, end)) continue;
-					best = { text: candidate, leader: [anchor, end], crossed: 0 };
-					break;
-				}
-			}
-			if (!best) unplacedValues += 1;
-			const chosen = best ?? {
-				text: inside,
-				leader: undefined,
-			};
-			placed.push(chosen.text.box);
-			if (chosen.leader) leaders.push(chosen.leader);
-			return {
-				...band,
-				text: chosen.text,
-				...(chosen.leader
-					? {
-							leader: [
-								{ x: round(chosen.leader[0].x), y: round(chosen.leader[0].y) },
-								{ x: round(chosen.leader[1].x), y: round(chosen.leader[1].y) },
-							] as const,
-						}
-					: {}),
-			};
-		});
-
-		return {
-			nodes,
-			bands: texted,
-			crowdedValues,
-			unplacedValues,
-			bars: barsHeight,
-			height: flowHeight,
-			width: fixedWidth + runs.reduce((sum, run) => sum + run, 0),
-		};
+		})),
+		outlines: bands.map((band) => ({ band, bounds: polygonBounds(band.points) })),
+		leaders: [],
 	};
-	// Values that find no clear spot ask for a taller diagram first: thicker bands hold
-	// their own values and wider gaps hold the rest. Leaders are the last resort.
-	const settle = (spread: number, maxTall: number, maxFlowHeight: number) => {
-		let current = scale;
-		let settled = draw(current, spread);
-		for (let retry = 0; retry < CROWD_RETRIES && settled.crowdedValues > 0; retry += 1) {
-			const grown = settled.height + settled.bars * (CROWD_GROWTH - 1);
-			if (settled.bars * CROWD_GROWTH > maxFlowHeight || grown > settled.width * maxTall) break;
-			const next = draw(current * CROWD_GROWTH, spread);
-			if (
-				next.unplacedValues > settled.unplacedValues ||
-				(next.unplacedValues === settled.unplacedValues &&
-					next.crowdedValues >= settled.crowdedValues)
-			)
-				break;
-			current *= CROWD_GROWTH;
-			settled = next;
+	let crowded = 0;
+	let unplaced = 0;
+	const insides = bands.map((band) => {
+		const text = graph.flowText[band.index]!;
+		const right = columnX[graph.columnOf.get(band.target)!]! - LABEL_GAP;
+		return valueAt(
+			graph,
+			band.index,
+			right - text.width,
+			band.targetTop + (band.width - text.height) / 2,
+		);
+	});
+	const thick = (band: DrawnBand) => band.width >= graph.flowText[band.index]!.height + 2;
+	// Values inside thick bands are fixed first, so no value or leader placed before
+	// one of them lands on it.
+	for (const band of bands) if (thick(band)) room.placed.push(insides[band.index]!.box);
+	const texted = bands.map((band): SankeyLayoutBand => {
+		const inside = insides[band.index]!;
+		if (thick(band)) return { ...band, text: inside };
+		const found = valueBeside(graph, plan, columnX, room, band, inside);
+		if (found) {
+			room.placed.push(found.box);
+			return { ...band, text: found };
 		}
-		return settled;
-	};
-	let drawn = settle(1, CROWD_MAX_TALL, CROWD_MAX_FLOW_HEIGHT);
-	// A value with no clear spot anywhere reflows the diagram: wider gaps between the
-	// columns and room to grow taller. What still finds none is reported, never hidden.
-	if (drawn.unplacedValues > 0) {
-		const reflowed = settle(REFLOW_SPREAD, REFLOW_MAX_TALL, REFLOW_MAX_FLOW_HEIGHT);
-		if (
-			reflowed.unplacedValues < drawn.unplacedValues ||
-			(reflowed.unplacedValues === drawn.unplacedValues &&
-				reflowed.crowdedValues < drawn.crowdedValues)
-		)
-			drawn = reflowed;
-	}
+		// Last resort: the nearest clear spot, on a short leader from the band's middle
+		// that crosses no label or bar and as few other bands as it can.
+		crowded += 1;
+		const anchors = leaderAnchors(plan, columnX, graph.chains[band.index]!, band);
+		// Nowhere near: the nearest clear spot anywhere around the diagram. Once one value
+		// in a drawing has none, the drawing reflows or is rejected, so the rest skip this search.
+		const best =
+			leaderSpot(graph, room, band, anchors) ??
+			(unplaced === 0 ? gridSpot(graph, room, band, anchors[0]!) : undefined);
+		if (!best) unplaced += 1;
+		const chosen = best ?? {
+			text: inside,
+			leader: undefined,
+		};
+		room.placed.push(chosen.text.box);
+		if (chosen.leader) room.leaders.push(chosen.leader);
+		return {
+			...band,
+			text: chosen.text,
+			...(chosen.leader
+				? {
+						leader: [
+							{ x: round(chosen.leader[0].x), y: round(chosen.leader[0].y) },
+							{ x: round(chosen.leader[1].x), y: round(chosen.leader[1].y) },
+						] as const,
+					}
+				: {}),
+		};
+	});
+	return { bands: texted, crowded, unplaced };
+}
+
+/**
+ * A clear spot beside the band where it meets its target, then its source, then along
+ * its curves; failing those, inside the band if that is clear.
+ */
+function valueBeside(
+	graph: SankeyGraph,
+	plan: SankeyPlan,
+	columnX: readonly number[],
+	room: ValueRoom,
+	band: DrawnBand,
+	inside: SankeyText,
+): SankeyText | undefined {
+	const text = graph.flowText[band.index]!;
+	const right = columnX[graph.columnOf.get(band.target)!]! - LABEL_GAP;
+	const chain = graph.chains[band.index]!;
+	const sourceLeft = columnX[chain[0]!.from.column]! + SANKEY_NODE_WIDTH + LABEL_GAP;
+	const ends: SankeyText[] = [
+		valueAt(graph, band.index, right - text.width, band.targetTop - text.height - 1),
+		valueAt(graph, band.index, right - text.width, band.targetTop + band.width + 1),
+		valueAt(graph, band.index, sourceLeft, band.sourceTop - text.height - 1),
+		valueAt(graph, band.index, sourceLeft, band.sourceTop + band.width + 1),
+	];
+	const candidates: SankeyText[] = [];
+	for (const t of [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.1, 0.9])
+		for (const segment of chain) {
+			const [x0, x1] = curveSpan(plan, columnX, segment);
+			const y0 = sourceTop(plan, segment);
+			const y1 = targetTop(plan, segment);
+			const middle = curvePoint(x0, y0, x1, y1, t);
+			const left = middle.x - text.width / 2;
+			// The curve climbs or falls monotonically, so its ends bound it over the box.
+			const ys = [left, left + text.width].map((px) => curveYAt(x0, y0, x1, y1, px));
+			candidates.push(
+				valueAt(graph, band.index, left, Math.min(...ys) - text.height - 2),
+				valueAt(graph, band.index, left, Math.max(...ys) + band.width + 2),
+			);
+		}
+	return (
+		ends.find((candidate) => clear(room, candidate.box, band.index)) ??
+		candidates.find((candidate) => clear(room, candidate.box, band.index, MID_CLEARANCE)) ??
+		(clear(room, inside.box, band.index) ? inside : undefined)
+	);
+}
+
+/** Points along the middle of a band's curves that a leader may start from, best first. */
+function leaderAnchors(
+	plan: SankeyPlan,
+	columnX: readonly number[],
+	chain: readonly Segment[],
+	band: DrawnBand,
+): Point[] {
+	const anchors: Point[] = [];
+	for (const t of [0.5, 0.3, 0.7])
+		for (const segment of chain) {
+			const [x0, x1] = curveSpan(plan, columnX, segment);
+			const point = curvePoint(x0, sourceTop(plan, segment), x1, targetTop(plan, segment), t);
+			anchors.push({ x: point.x, y: point.y + band.width / 2 });
+		}
+	return anchors;
+}
+
+/** Where a leader from `anchor` meets a value's box: its nearest edge. */
+function leaderEnd(anchor: Point, box: SankeyBox): Point {
 	return {
-		nodes: drawn.nodes,
-		bands: drawn.bands,
-		columns,
-		crossings,
-		weightedCrossings,
-		work,
-		crowdedValues: drawn.crowdedValues,
-		unplacedValues: drawn.unplacedValues,
+		x: Math.min(Math.max(anchor.x, box.left), box.right),
+		y: Math.min(Math.max(anchor.y, box.top - 1), box.bottom + 1),
 	};
+}
+
+/** The clear spot in the smallest ring around an anchor whose leader crosses the fewest other bands. */
+function leaderSpot(
+	graph: SankeyGraph,
+	room: ValueRoom,
+	band: DrawnBand,
+	anchors: readonly Point[],
+): LeaderSpot | undefined {
+	const text = graph.flowText[band.index]!;
+	let best: (LeaderSpot & { readonly crossed: number }) | undefined;
+	for (const radius of LEADER_RADII) {
+		for (const anchor of anchors)
+			for (let step = 0; step < 16; step += 1) {
+				const angle = (step * Math.PI) / 8;
+				const center = {
+					x: anchor.x + radius * Math.cos(angle) * 1.6,
+					y: anchor.y + radius * Math.sin(angle),
+				};
+				const candidate = valueAt(
+					graph,
+					band.index,
+					center.x - text.width / 2,
+					center.y - text.height / 2,
+				);
+				if (!clear(room, candidate.box, band.index, MID_CLEARANCE)) continue;
+				const end = leaderEnd(anchor, candidate.box);
+				if (!leaderClear(room, anchor, end)) continue;
+				const crossed = room.outlines.filter(
+					({ band: other, bounds }) =>
+						other.index !== band.index && segmentMeetsPolygon(anchor, end, other.points, bounds),
+				).length;
+				if (!best || crossed < best.crossed)
+					best = { text: candidate, leader: [anchor, end], crossed };
+			}
+		if (best) break;
+	}
+	return best;
+}
+
+/** The nearest clear spot anywhere around the diagram, on a grid of bounded size. */
+function gridSpot(
+	graph: SankeyGraph,
+	room: ValueRoom,
+	band: DrawnBand,
+	anchor: Point,
+): LeaderSpot | undefined {
+	const text = graph.flowText[band.index]!;
+	const extent = [
+		...room.bars,
+		...room.placed,
+		...room.outlines.map((outline) => outline.bounds),
+	].reduce((all, box) => ({
+		left: Math.min(all.left, box.left),
+		top: Math.min(all.top, box.top),
+		right: Math.max(all.right, box.right),
+		bottom: Math.max(all.bottom, box.bottom),
+	}));
+	const spots: Point[] = [];
+	const spanX = extent.right - extent.left + text.width + 16;
+	const spanY = extent.bottom - extent.top + text.height + 16;
+	const step = Math.max(8, Math.sqrt((spanX * spanY) / GRID_SPOTS));
+	for (let y = extent.top - text.height - 8; y <= extent.bottom + 8; y += step)
+		for (let x = extent.left - text.width - 8; x <= extent.right + 8; x += step)
+			spots.push({ x, y });
+	spots.sort(
+		(a, b) =>
+			Math.hypot(a.x + text.width / 2 - anchor.x, a.y + text.height / 2 - anchor.y) -
+			Math.hypot(b.x + text.width / 2 - anchor.x, b.y + text.height / 2 - anchor.y),
+	);
+	for (const spot of spots) {
+		const candidate = valueAt(graph, band.index, spot.x, spot.y);
+		if (!clear(room, candidate.box, band.index, MID_CLEARANCE)) continue;
+		const end = leaderEnd(anchor, candidate.box);
+		if (!leaderClear(room, anchor, end)) continue;
+		return { text: candidate, leader: [anchor, end] };
+	}
+	return undefined;
 }
