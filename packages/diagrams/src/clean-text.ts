@@ -45,6 +45,16 @@ export function slug(
 	return options.trimEnd ? Str.replace(/-+$/g, "")(result) : result;
 }
 
+/** The first of `keys` a shorthand record sets, removed from `rest`. */
+export function take(rest: Record<string, unknown>, keys: readonly string[]): unknown {
+	let found: unknown;
+	for (const key of keys) {
+		if (found === undefined && rest[key] !== undefined) found = rest[key];
+		delete rest[key];
+	}
+	return found;
+}
+
 /** `base`, or `base-2`, `base-3`… when taken; the id returned is marked used. */
 export function uniqueId(
 	base: string,

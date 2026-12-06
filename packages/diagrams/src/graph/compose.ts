@@ -21,6 +21,7 @@ import {
 	type CanvasShapeKind as NodeSceneShape,
 	canvasGroupIconRun,
 	boundLabelWidth,
+	SKETCHI_DIAGRAM_PALETTE,
 	type CanvasConnectorElement as ArrowSceneElement,
 	type CanvasFrameElement as FrameSceneElement,
 } from "@sketchi/drawing";
@@ -352,7 +353,7 @@ export function laneElements(lanes: LaneLayout): (NodeSceneElement | TextSceneEl
 }
 
 /** A zone label's ink: quieter than the steps, which read first. */
-const ZONE_LABEL_COLOR = "#4c4639";
+const ZONE_LABEL_COLOR = SKETCHI_DIAGRAM_PALETTE.muted;
 
 /** Fills that set a subnet or a namespace apart from the zone around it. */
 const ZONE_FILL: Readonly<Record<string, string | undefined>> = {

@@ -21,6 +21,7 @@ import {
 	type CanvasTextElement as TextSceneElement,
 	type CanvasSpec,
 } from "@sketchi/drawing";
+import { LINE_HEIGHT, measure, type Measured } from "../measure-text";
 
 import {
 	GANTT_BAND_FONT_SIZE,
@@ -78,7 +79,6 @@ export function isStructurallyValidGanttMark(element: {
 }
 
 const PADDING = 40;
-const LINE_HEIGHT = 1.35;
 const TITLE_FONT = 20;
 const LABEL_FONT = 14;
 const CAPTION_FONT = 12;
@@ -86,7 +86,7 @@ const PHASE_FONT = 15;
 const TODAY_FONT = 12;
 
 const INK = SKETCHI_DIAGRAM_PALETTE.ink;
-const MUTED_INK = "#4c4639";
+const MUTED_INK = SKETCHI_DIAGRAM_PALETTE.muted;
 const GRID_COLOR = "#e6dfd2";
 const ROW_RULE_COLOR = "#ebe4d8";
 const BAND_GRID_COLOR = "#cbbfa9";
@@ -200,20 +200,6 @@ interface Box {
 	readonly top: number;
 	readonly right: number;
 	readonly bottom: number;
-}
-
-interface Measured {
-	readonly text: string;
-	readonly width: number;
-	readonly height: number;
-}
-
-function measure(text: string, fontSize: number): Measured {
-	return {
-		text,
-		width: Math.ceil(estimateTextWidth(text, fontSize)),
-		height: Math.ceil(text.split("\n").length * fontSize * LINE_HEIGHT),
-	};
 }
 
 /** Wrap at word boundaries; words stay whole even when wider than the line. */

@@ -10,7 +10,7 @@ import {
 	Predicate,
 } from "effect";
 
-import { cleanToolString, slug } from "../../clean-text";
+import { cleanToolString, slug, take } from "../../clean-text";
 
 import { DiagramStyle, SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
 
@@ -397,16 +397,6 @@ export function parseJourneyDiagram(
 		Schema.decodeUnknownResult(JourneyDiagram, { errors: "all" })(input),
 		validateJourneyDiagram,
 	);
-}
-
-/** The first of `keys` a record sets, removed from `rest`. */
-function take(rest: Record<string, unknown>, keys: readonly string[]): unknown {
-	let found: unknown;
-	for (const key of keys) {
-		if (found === undefined && rest[key] !== undefined) found = rest[key];
-		delete rest[key];
-	}
-	return found;
 }
 
 const STAGE_LIST_KEYS = ["stages", "sections", "phases"];

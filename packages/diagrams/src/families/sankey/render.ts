@@ -40,7 +40,7 @@ const PADDING = 40;
 const TITLE_FONT = 20;
 const TITLE_GAP = 20;
 const INK = SKETCHI_DIAGRAM_PALETTE.ink;
-const LEADER_INK = "#4c4639";
+const LEADER_INK = SKETCHI_DIAGRAM_PALETTE.muted;
 /** Bands are translucent so overlaps read and the bars stay the strongest marks. */
 const BAND_OPACITY = 45;
 /** Paper behind a middle label lets its bands show faintly through, so they still leave the bar. */

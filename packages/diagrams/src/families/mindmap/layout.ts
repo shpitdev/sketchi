@@ -7,7 +7,8 @@ import {
 	cubicConnectorPoints,
 	type EdgeBox,
 	estimateTextWidth,
-	wrapTextToWidth,
+	balancedWrapToWidth,
+	tint,
 	CHART_SERIES_COLORS,
 	type CanvasConnectorElement as ArrowSceneElement,
 	type CanvasShapeElement as NodeSceneElement,
@@ -125,21 +126,6 @@ function level(depth: number) {
 	return LEVELS[Math.min(depth, LEVELS.length - 1)]!;
 }
 
-/** Wrap to the narrowest width that keeps the line count, so lines balance. */
-function balancedWrap(text: string, maxWidth: number, fontSize: number): string {
-	const lines = (value: string) => value.split("\n").length;
-	const wrapped = wrapTextToWidth(text, maxWidth, fontSize);
-	if (lines(wrapped) === 1) return wrapped;
-	let low = fontSize;
-	let high = maxWidth;
-	while (high - low > 1) {
-		const middle = Math.floor((low + high) / 2);
-		if (lines(wrapTextToWidth(text, middle, fontSize)) <= lines(wrapped)) high = middle;
-		else low = middle;
-	}
-	return wrapTextToWidth(text, high, fontSize);
-}
-
 /** The central topic is an ellipse whose inscribed text box, as Excalidraw computes it, holds the label. */
 function rootSize(textWidth: number, textHeight: number): { width: number; height: number } {
 	let width = Math.ceil((textWidth + 2 * ROOT_INSET.x) * Math.SQRT2);
@@ -154,7 +140,7 @@ function rootSize(textWidth: number, textHeight: number): { width: number; heigh
 function measureTopics(document: Mindmap): Topic {
 	const build = (node: MindmapTopic, depth: number, path: readonly number[]): Topic => {
 		const { fontSize, textWidth, padX, padY } = level(depth);
-		const text = balancedWrap(node.label, textWidth, fontSize);
+		const text = balancedWrapToWidth(node.label, textWidth, fontSize);
 		const width = Math.ceil(
 			Math.max(estimateTextWidth(text, fontSize), boundLabelWidth(text, fontSize, textWidth)),
 		);
@@ -564,22 +550,6 @@ function connector(
 		{ x: end.x - side * reach, y: end.y },
 		end,
 	]);
-}
-
-/** A color `share` of the way from the background to `color`. */
-function tint(color: string, background: string, share: number): string {
-	const channel = (hex: string, offset: number) =>
-		Number.parseInt(hex.slice(offset, offset + 2), 16);
-	return `#${[1, 3, 5]
-		.map((offset) =>
-			Math.round(
-				channel(background, offset) +
-					(channel(color, offset) - channel(background, offset)) * share,
-			)
-				.toString(16)
-				.padStart(2, "0"),
-		)
-		.join("")}`;
 }
 
 /**

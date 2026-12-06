@@ -13,7 +13,8 @@ import {
 	estimateTextWidth,
 	SKETCHI_DIAGRAM_PALETTE,
 	wrappedLabelWidth,
-	wrapTextToWidth,
+	balancedWrapToWidth,
+	tint,
 	CHART_SERIES_COLORS,
 	type CanvasConnectorElement as ArrowSceneElement,
 	type CanvasFrameElement as FrameSceneElement,
@@ -87,37 +88,6 @@ interface Card {
 	readonly avatar: boolean;
 	width: number;
 	height: number;
-}
-
-/** A color `share` of the way from the background to `color`. */
-function tint(color: string, background: string, share: number): string {
-	const channel = (hex: string, offset: number) =>
-		Number.parseInt(hex.slice(offset, offset + 2), 16);
-	return `#${[1, 3, 5]
-		.map((offset) =>
-			Math.round(
-				channel(background, offset) +
-					(channel(color, offset) - channel(background, offset)) * share,
-			)
-				.toString(16)
-				.padStart(2, "0"),
-		)
-		.join("")}`;
-}
-
-/** Wrap to the narrowest width that keeps the line count, so lines balance. */
-function balancedWrap(text: string, maxWidth: number, fontSize: number): string {
-	const lines = (value: string) => value.split("\n").length;
-	const wrapped = wrapTextToWidth(text, maxWidth, fontSize);
-	if (lines(wrapped) === 1) return wrapped;
-	let low = fontSize;
-	let high = maxWidth;
-	while (high - low > 1) {
-		const middle = Math.floor((low + high) / 2);
-		if (lines(wrapTextToWidth(text, middle, fontSize)) <= lines(wrapped)) high = middle;
-		else low = middle;
-	}
-	return wrapTextToWidth(text, high, fontSize);
 }
 
 const lineCount = (text: string | undefined) => (text === undefined ? 0 : text.split("\n").length);
@@ -205,11 +175,11 @@ function measureCards(diagram: OrgChartDiagram, regions: ReadonlyMap<string, str
 				: undefined;
 		const detailLines = [person.title, department]
 			.filter((line): line is string => line !== undefined)
-			.map((line) => balancedWrap(line.trim(), textWidth, DETAIL_FONT_SIZE));
+			.map((line) => balancedWrapToWidth(line.trim(), textWidth, DETAIL_FONT_SIZE));
 		cards.set(person.id, {
 			person,
 			depth: depthOf.get(person.id) ?? 0,
-			name: balancedWrap(person.name.trim(), textWidth, NAME_FONT_SIZE),
+			name: balancedWrapToWidth(person.name.trim(), textWidth, NAME_FONT_SIZE),
 			details: detailLines.length > 0 ? detailLines.join("\n") : undefined,
 			color: colorOf(person),
 			avatar: person.avatar === true,
@@ -627,7 +597,7 @@ function dottedElements(
 			const text =
 				lines === 1
 					? label
-					: balancedWrap(
+					: balancedWrapToWidth(
 							label,
 							Math.ceil(singleWidth / lines) + DOTTED_LABEL_FONT_SIZE,
 							DOTTED_LABEL_FONT_SIZE,

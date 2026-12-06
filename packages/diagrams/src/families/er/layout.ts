@@ -8,6 +8,8 @@
  * line runs straight.
  */
 
+import { compactRanks, isotonic } from "../../graph/ranks";
+
 /** A table to place: its size. */
 export interface ErLayoutTable {
 	readonly id: string;
@@ -252,13 +254,6 @@ function layoutCost(
 	return cost + OVERFLOW * wider * wider;
 }
 
-/** Columns numbered from 0 with none left empty, in their order. */
-function compact(column: readonly number[]): number[] {
-	const used = [...new Set(column)].sort((a, b) => a - b);
-	const rank = new Map(used.map((value, at) => [value, at]));
-	return column.map((value) => rank.get(value)!);
-}
-
 function neighborSets(graph: Graph): Set<number>[] {
 	const neighbors = graph.tables.map(() => new Set<number>());
 	for (const { parent, child } of graph.pairs) {
@@ -356,7 +351,7 @@ function assignColumns(graph: Graph, options: ErPlacementOptions): number[] {
 	descend(graph, column, MAX_ROUNDS, (values) => layoutCost(graph, values, target, sameColumn));
 	const crossings = new Map<string, number>();
 	descend(graph, column, CROSSING_ROUNDS, (values) => {
-		const compacted = compact(values);
+		const compacted = compactRanks(values);
 		const key = compacted.join(",");
 		let count = crossings.get(key);
 		if (count === undefined) {
@@ -365,7 +360,7 @@ function assignColumns(graph: Graph, options: ErPlacementOptions): number[] {
 		}
 		return layoutCost(graph, values, target, sameColumn) + CROSSING * count;
 	});
-	return compact(column);
+	return compactRanks(column);
 }
 
 /**
@@ -570,28 +565,6 @@ function orderColumns(layers: Layers, swaps = true): Stack {
 			}
 	}
 	return { columns, top: stacked(layers, columns), crossings };
-}
-
-/**
- * The closest nondecreasing sequence to `values`, each weighted: pool
- * neighbors that fall out of order into their weighted mean.
- */
-function isotonic(values: readonly number[], weights: readonly number[]): number[] {
-	const blocks: { count: number; weight: number; sum: number }[] = [];
-	for (const [index, value] of values.entries()) {
-		const weight = weights[index]!;
-		blocks.push({ count: 1, weight, sum: value * weight });
-		while (blocks.length > 1) {
-			const last = blocks.at(-1)!;
-			const previous = blocks.at(-2)!;
-			if (previous.sum / previous.weight <= last.sum / last.weight) break;
-			blocks.pop();
-			previous.count += last.count;
-			previous.weight += last.weight;
-			previous.sum += last.sum;
-		}
-	}
-	return blocks.flatMap((block) => Array<number>(block.count).fill(block.sum / block.weight));
 }
 
 /** How strongly a corridor holds to its parent's row against the tables beside it. */

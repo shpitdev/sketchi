@@ -28,7 +28,7 @@ import {
 	type ErPlacementOptions,
 	placeErTables,
 } from "./layout";
-import { arrowCrossings } from "../../graph/readability";
+import { arrowCrossings, arrowDetour } from "../../graph/readability";
 import { type GraphAnchor } from "../../graph/options";
 import { renderGraphDiagram } from "../../graph/scene";
 
@@ -580,7 +580,7 @@ function routedCost(scene: CanvasSpec): number {
 			routingQualityScale({ width: scene.width, height: scene.height }),
 		).length +
 		(aspect > READABLE_ASPECT ? 4 * (aspect - READABLE_ASPECT) : 0) +
-		arrows.reduce((sum, arrow) => sum + detour(arrow), 0) +
+		arrows.reduce((sum, arrow) => sum + arrowDetour(arrow, END_RUN), 0) +
 		bunchedPorts(arrows) +
 		wraps(scene, arrows) +
 		PASSED_TABLE * passedTables(scene, arrows)
@@ -668,17 +668,6 @@ function bunchedPorts(arrows: readonly ArrowSceneElement[]): number {
 		}
 	}
 	return bunches;
-}
-
-/** How much longer than the way between its ends a line runs, past a little slack. */
-function detour(arrow: ArrowSceneElement): number {
-	const [start, end] = [arrow.points[0], arrow.points.at(-1)!];
-	let length = 0;
-	for (const [index, point] of arrow.points.slice(1).entries())
-		length +=
-			Math.abs(point.x - arrow.points[index]!.x) + Math.abs(point.y - arrow.points[index]!.y);
-	const direct = Math.abs(end.x - start.x) + Math.abs(end.y - start.y);
-	return Math.max(0, length / (direct + 2 * END_RUN + 200) - 1);
 }
 
 /** A placement, and the tables and links it was made for and the option it was made with. */
