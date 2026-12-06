@@ -112,6 +112,10 @@ describe("Code Mode MCP docs", { timeout: 60_000 }, () => {
 				expect(tools.map((tool) => tool.name).sort()).toEqual(["docs", "execute", "search"]);
 				// Every client pays for discovery up front; per-family types come from docs on demand.
 				expect(new TextEncoder().encode(JSON.stringify(tools)).byteLength).toBeLessThan(30_000);
+				// Claude Code before v2.1.296 cuts tool descriptions at 2,048 characters.
+				expect(
+					tools.find((tool) => tool.name === "execute")!.description!.length,
+				).toBeLessThanOrEqual(2048);
 				const docs = tools.find((tool) => tool.name === "docs")!;
 				for (const [topic, types] of onDemandTypes) {
 					yield* coldStart;

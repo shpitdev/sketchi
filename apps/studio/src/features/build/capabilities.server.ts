@@ -2,8 +2,6 @@ import "@tanstack/react-start/server-only";
 
 import {
 	ArtifactStorage,
-	ArtifactStorageError,
-	type ArtifactStorageShape,
 	makeObjectBucketArtifactStorage,
 	BuildRuntimeEnvironment,
 } from "@sketchi/diagrams/build";
@@ -11,7 +9,6 @@ import type { ArtifactFormat } from "@sketchi/drawing/artifacts";
 import { Context, Effect, Layer } from "effect";
 import { StudioBindings, StudioRequestMetadata } from "../../server/context.server";
 import { createId } from "@sketchi/observability";
-import type { StudioEnv } from "../../server/studio-env.server";
 import {
 	createCloudflareBrowserRunArtifactRenderer,
 	DEFAULT_ASSET_ORIGIN,
@@ -19,27 +16,6 @@ import {
 } from "../render/browser-renderer.server";
 import { studioCommunityIcons } from "./community-icons.server";
 import { studioIconCatalog } from "./icon-catalog.server";
-
-export const ARTIFACTS_UNBOUND = "SKETCHI_ARTIFACTS is not bound to this Worker.";
-
-/** Storage for a Worker deployed without its bucket: every use logs and fails. */
-const unboundArtifactStorage: ArtifactStorageShape = (() => {
-	const unbound = (operation: "read" | "readManifest" | "write") =>
-		Effect.logError(ARTIFACTS_UNBOUND).pipe(
-			Effect.andThen(
-				ArtifactStorageError.make({
-					cause: new Error(ARTIFACTS_UNBOUND),
-					message: ARTIFACTS_UNBOUND,
-					operation,
-				}),
-			),
-		);
-	return {
-		read: () => unbound("read"),
-		readManifest: () => unbound("readManifest"),
-		write: () => unbound("write"),
-	};
-})();
 
 function artifactUrl(
 	origin: string,
@@ -67,18 +43,14 @@ function isLocalOrigin(origin: string): boolean {
 	}
 }
 
-/** Build once in the HTTP request scope; callbacks receive this same context. */
+/** Build once in the HTTP request scope. */
 export const StudioBuildRequestLive = Layer.effectContext(
 	Effect.gen(function* () {
 		const env = yield* StudioBindings;
 		const metadata = yield* StudioRequestMetadata;
-		// Required, but a Worker deployed without it must fail where the bucket is used.
-		const bucket: StudioEnv["SKETCHI_ARTIFACTS"] | undefined = env.SKETCHI_ARTIFACTS;
 		return Context.make(
 			ArtifactStorage,
-			bucket
-				? makeObjectBucketArtifactStorage(bucket, { prefix: "codemode" })
-				: unboundArtifactStorage,
+			makeObjectBucketArtifactStorage(env.SKETCHI_ARTIFACTS, { prefix: "codemode" }),
 		).pipe(
 			Context.add(BuildRuntimeEnvironment, {
 				createId,
