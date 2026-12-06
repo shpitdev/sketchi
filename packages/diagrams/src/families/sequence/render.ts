@@ -75,6 +75,25 @@ const MIN_HEADER_GAP = 40;
 const COLUMN_LABEL_CLEARANCE = 24;
 
 /** The box the Excalidraw adapter wraps a self-message's label into. */
+/** A message's label, wrapped as the adapter wraps it and centered on its line; a loop's is beside it. */
+function messageLabelSize(message: {
+	readonly source: string;
+	readonly target: string;
+	readonly label: string;
+}): { readonly width: number; readonly height: number } {
+	if (message.source === message.target) return { width: 0, height: 0 };
+	const text = wrapTextToWidth(message.label, MESSAGE_LABEL_MAX_WIDTH, MESSAGE_LABEL_FONT_SIZE);
+	return {
+		width: wrappedLabelWidth(text, MESSAGE_LABEL_FONT_SIZE, MESSAGE_LABEL_MAX_WIDTH),
+		height: text.split("\n").length * MESSAGE_LABEL_FONT_SIZE * LABEL_LINE_HEIGHT,
+	};
+}
+
+/** Half of each of two stacked labels plus the clearance between them. */
+function labelRoom(above: number, below: number): number {
+	return Math.ceil((above + below) / 2 + ROW_LABEL_CLEARANCE);
+}
+
 function selfLabelSize(label: string): { readonly width: number; readonly height: number } {
 	const text = wrapTextToWidth(label, SELF_LABEL_MAX_WIDTH, SELF_LABEL_FONT_SIZE);
 	return {
@@ -217,14 +236,7 @@ function spacing(
 	if (fitted(Math.max(height(MESSAGE_GAP), width(naturalStep))) >= READABLE_FITTED_LABEL)
 		return natural;
 	// Each message's label, wrapped as the adapter wraps it, centered on its line.
-	const labels = input.messages.map((message) => {
-		if (message.source === message.target) return { width: 0, height: 0 };
-		const text = wrapTextToWidth(message.label, MESSAGE_LABEL_MAX_WIDTH, MESSAGE_LABEL_FONT_SIZE);
-		return {
-			width: wrappedLabelWidth(text, MESSAGE_LABEL_FONT_SIZE, MESSAGE_LABEL_MAX_WIDTH),
-			height: text.split("\n").length * MESSAGE_LABEL_FONT_SIZE * LABEL_LINE_HEIGHT,
-		};
-	});
+	const labels = input.messages.map(messageLabelSize);
 	const leastGap = Math.ceil(
 		Math.max(
 			MIN_MESSAGE_GAP,
@@ -320,7 +332,9 @@ export function renderSequenceDiagram(
 	);
 	const headerY = PADDING;
 	const lifelineY = headerY + headerHeight;
-	const firstMessageY = lifelineY + MESSAGE_TOP_GAP;
+	// A label taller than its row's room pushes the rows apart instead of drawing over them.
+	const labelHeights = input.messages.map((message) => messageLabelSize(message).height);
+	const firstMessageY = lifelineY + Math.max(MESSAGE_TOP_GAP, labelRoom(labelHeights[0] ?? 0, 0));
 	// A self-message's row grows by its loop, which is as tall as its label.
 	const selfLabels = new Map(
 		input.messages.flatMap((message) =>
@@ -373,15 +387,20 @@ export function renderSequenceDiagram(
 	const draw = (messageGap: number, columnStep: number): CanvasSpec => {
 		const rowYs: number[] = [];
 		let nextRowY = firstMessageY;
-		for (const message of input.messages) {
+		input.messages.forEach((message, index) => {
 			rowYs.push(nextRowY);
-			nextRowY += messageGap + loopHeight(message.id);
-		}
+			nextRowY +=
+				Math.max(messageGap, labelRoom(labelHeights[index] ?? 0, labelHeights[index + 1] ?? 0)) +
+				loopHeight(message.id);
+		});
 		const lastMessage = input.messages.at(-1);
 		const lastRowBottom = lastMessage
 			? (rowYs.at(-1) ?? firstMessageY) + loopHeight(lastMessage.id)
 			: firstMessageY;
-		const lifelineHeight = lastRowBottom - lifelineY + LIFELINE_BOTTOM_GAP;
+		const lifelineHeight =
+			lastRowBottom -
+			lifelineY +
+			Math.max(LIFELINE_BOTTOM_GAP, labelRoom(labelHeights.at(-1) ?? 0, 0));
 
 		const columnGaps = selfReach.map((reach) => Math.max(columnStep, reach));
 		const centerXByParticipant = new Map<string, number>();

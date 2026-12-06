@@ -1,10 +1,70 @@
+import { cleanToolString } from "../clean-text";
 import { renameMindmapTopic } from "../families/mindmap/document";
 import { renameOrgPerson } from "../families/org-chart/document";
 import { renameSequenceLabel } from "../families/sequence/document";
 import { type CanonicalDiagramDocument } from "../family";
 import { type CanvasInput } from "./input";
 import { type DiagramPatchOperation } from "./patch-contract";
-import { applyPatchOperation, replaceTextLabelRefs, type LabelRef } from "./patch-operations";
+import { applyPatchOperation, labelsMatch, resolveTargets } from "./patch-operations";
+
+/** A node or edge a replaceText names by the domain id its family drew it with. */
+interface LabelRef {
+	readonly kind: "node" | "edge";
+	readonly id: string;
+}
+
+type ReplaceText = Extract<DiagramPatchOperation, { op: "replaceText" }>;
+type SceneText = Extract<CanvasInput["elements"][number], { type: "text" }>;
+
+/**
+ * The element whose label a text draws, or undefined when the text is not that label: an org
+ * chart draws a card's name apart from its title line, a sequence a loop's label beside it.
+ */
+function labelOwnerId(
+	type: CanonicalDiagramDocument["type"],
+	scene: CanvasInput,
+	text: SceneText,
+): string | undefined {
+	if (type === "org-chart") {
+		const name = /^text:(.+):name$/.exec(text.id);
+		if (name) return `node:${name[1]}`;
+		// The card's bound text is its name unless the name is drawn apart above it.
+		const card = /^label:(.+)$/.exec(text.id);
+		return card && !scene.elements.some((element) => element.id === `text:${card[1]}:name`)
+			? text.containerId
+			: undefined;
+	}
+	if (type === "sequence" && !text.containerId) return /^(arrow:.+):label$/.exec(text.id)?.[1];
+	return text.containerId;
+}
+
+/**
+ * The nodes and edges a replaceText relabels, or undefined when it selects nothing or a text
+ * that draws something else. A text selected only through its node or edge rides along.
+ */
+function labelRefs(
+	type: CanonicalDiagramDocument["type"],
+	scene: CanvasInput,
+	operation: ReplaceText,
+): LabelRef[] | undefined {
+	const targets = resolveTargets(scene, operation.selector);
+	const refs: LabelRef[] = [
+		...targets.nodes.map((node): LabelRef => ({ kind: "node", id: node.nodeId })),
+		...targets.arrows.map((arrow): LabelRef => ({ kind: "edge", id: arrow.edgeId })),
+	];
+	for (const text of targets.texts) {
+		const named =
+			(operation.selector.ids ?? []).includes(text.id) ||
+			labelsMatch(operation.selector.labels, text.text);
+		if (!named) continue;
+		const ownerId = labelOwnerId(type, scene, text);
+		const owner = scene.elements.find((element) => element.id === ownerId);
+		if (owner?.type === "node") refs.push({ kind: "node", id: owner.nodeId });
+		else if (owner?.type === "arrow") refs.push({ kind: "edge", id: owner.edgeId });
+		else return undefined;
+	}
+	return refs.length > 0 ? refs : undefined;
+}
 
 function renameLabel(
 	document: CanonicalDiagramDocument,
@@ -33,7 +93,8 @@ function renameLabel(
 /**
  * The document a patch of only replaceText operations makes, when each one renames labels its
  * family draws from the document: mindmap topics, org-chart names, sequence participants and
- * messages. Undefined for any other patch, which then changes the scene instead.
+ * messages. Undefined for any other patch, which then changes the scene instead; so is text the
+ * build would clean, since the rebuilt drawing must show exactly the requested text.
  */
 export function renamedDocument(
 	document: CanonicalDiagramDocument,
@@ -44,8 +105,9 @@ export function renamedDocument(
 	const working = structuredClone(scene);
 	let renamed = document;
 	for (const operation of operations) {
-		if (operation.op !== "replaceText") return undefined;
-		const refs = replaceTextLabelRefs(working, operation);
+		if (operation.op !== "replaceText" || cleanToolString(operation.text) !== operation.text)
+			return undefined;
+		const refs = labelRefs(document.type, working, operation);
 		if (!refs) return undefined;
 		for (const ref of refs) {
 			const next = renameLabel(renamed, ref, operation.text);
