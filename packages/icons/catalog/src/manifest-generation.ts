@@ -1,34 +1,33 @@
-import { Predicate } from "effect";
-import { type IconColor, isIconColor } from "./color-mode";
-import type { IconManifest, SketchiIcon, SketchiIconViewBox } from "./manifest";
+import { Schema } from "effect";
+import type { IconCatalog, SketchiIcon } from "./manifest";
+import { IconColor, SketchiIconViewBox } from "./manifest";
 import { canonicalIconSlug, FOLDED_INTO_SLUG } from "./folded-slugs";
 import { vendorAliases } from "./vendor-aliases";
 
-interface SourceIcon {
+/** One mark in the pipeline's review data; the record carries more fields, which decoding drops. */
+const SourceIcon = Schema.Struct({
 	/** Other official names a vendor icon set gives the product ("Amazon Simple Storage Service"). */
-	readonly aliases?: readonly string[];
-	readonly baseSlug?: string;
-	readonly bytes: number;
-	/** Measured from the SVG by the generator for every shipped mark. */
-	readonly color?: IconColor;
-	readonly collection: string;
+	aliases: Schema.optionalKey(Schema.Array(Schema.String)),
+	baseSlug: Schema.optionalKey(Schema.String),
+	bytes: Schema.Number,
+	/** Measured from the SVG by the generator for every shipped mark; a folded mark is never measured. */
+	color: Schema.optionalKey(IconColor),
+	collection: Schema.String,
 	/** The product name a vendor icon set gives the mark ("Amazon S3"); others derive it from the slug. */
-	readonly name?: string;
-	readonly slug: string;
-	readonly urlPath: string;
-	readonly variant?: string | null;
-	readonly viewBox: SketchiIconViewBox;
-}
+	name: Schema.optionalKey(Schema.String),
+	slug: Schema.String,
+	urlPath: Schema.String,
+	variant: Schema.optionalKey(Schema.NullOr(Schema.String)),
+	viewBox: SketchiIconViewBox,
+});
+export interface SourceIcon extends Schema.Schema.Type<typeof SourceIcon> {}
 
-interface SourceData {
-	readonly generatedAt?: string;
-	readonly icons: readonly SourceIcon[];
-}
-
-export interface GeneratedIconCatalog {
-	readonly manifest: IconManifest;
-	readonly sources: Readonly<Record<string, string>>;
-}
+/** The pipeline's `review-data.json`. */
+export const IconSourceData = Schema.Struct({
+	generatedAt: Schema.optionalKey(Schema.String),
+	icons: Schema.Array(SourceIcon),
+});
+export interface IconSourceData extends Schema.Schema.Type<typeof IconSourceData> {}
 
 export const COLLISION_CANONICAL_COLLECTIONS: Readonly<Record<string, string>> = {
 	aihubmix: "ai-ecosystem",
@@ -686,61 +685,20 @@ const UPPERCASE_WORDS = new Set([
 	"ux",
 ]);
 
-function isViewBox(value: unknown): value is SketchiIconViewBox {
-	return (
-		Predicate.isObject(value) &&
-		typeof value.height === "number" &&
-		typeof value.minX === "number" &&
-		typeof value.minY === "number" &&
-		typeof value.width === "number"
-	);
-}
-
-function isSourceIcon(value: unknown): value is SourceIcon {
-	return (
-		Predicate.isObject(value) &&
-		// A folded mark lends only its names, so it is never measured for color.
-		(value.color === undefined || (Predicate.isObject(value.color) && isIconColor(value.color))) &&
-		typeof value.bytes === "number" &&
-		typeof value.collection === "string" &&
-		typeof value.slug === "string" &&
-		typeof value.urlPath === "string" &&
-		(value.baseSlug === undefined || typeof value.baseSlug === "string") &&
-		(value.name === undefined || typeof value.name === "string") &&
-		(value.aliases === undefined ||
-			(Array.isArray(value.aliases) &&
-				value.aliases.every((alias) => typeof alias === "string"))) &&
-		(value.variant === undefined || value.variant === null || typeof value.variant === "string") &&
-		isViewBox(value.viewBox)
-	);
-}
-
-function decodeSourceData(value: unknown): SourceData {
-	if (
-		!Predicate.isObject(value) ||
-		!Array.isArray(value.icons) ||
-		!value.icons.every(isSourceIcon) ||
-		(value.generatedAt !== undefined && typeof value.generatedAt !== "string")
-	) {
-		throw new Error("Icon source data is invalid.");
-	}
-	return {
-		...(typeof value.generatedAt === "string" ? { generatedAt: value.generatedAt } : {}),
-		icons: value.icons.map((icon) => {
-			if (PRODUCTS_NAMED_TEXT.has(icon.slug))
-				return { ...icon, baseSlug: icon.slug, variant: null };
-			// Named provider lockups can omit variant metadata; the suffix still makes them wordmarks.
-			if (icon.slug.endsWith("-text") && !icon.variant) {
-				return {
-					...icon,
-					baseSlug: icon.slug.slice(0, -5),
-					variant: "text",
-					...(icon.name ? { name: `${icon.name} Wordmark` } : {}),
-				};
-			}
-			return icon;
-		}),
-	};
+function normalizeSourceIcons(icons: readonly SourceIcon[]): SourceIcon[] {
+	return icons.map((icon) => {
+		if (PRODUCTS_NAMED_TEXT.has(icon.slug)) return { ...icon, baseSlug: icon.slug, variant: null };
+		// Named provider lockups can omit variant metadata; the suffix still makes them wordmarks.
+		if (icon.slug.endsWith("-text") && !icon.variant) {
+			return {
+				...icon,
+				baseSlug: icon.slug.slice(0, -5),
+				variant: "text",
+				...(icon.name ? { name: `${icon.name} Wordmark` } : {}),
+			};
+		}
+		return icon;
+	});
 }
 
 function titleWord(word: string): string {
@@ -819,13 +777,13 @@ function keywordsForIcon(icon: SourceIcon): readonly string[] {
 	).sort();
 }
 
-export function buildIconCatalog(value: unknown): GeneratedIconCatalog {
-	const sourceData = decodeSourceData(value);
-	const slugs = publicSlugs(sourceData.icons);
-	const shipped = shippedSourceIcons(sourceData.icons);
+export function buildIconCatalog(source: IconSourceData): IconCatalog {
+	const sourceIcons = normalizeSourceIcons(source.icons);
+	const slugs = publicSlugs(sourceIcons);
+	const shipped = shippedSourceIcons(sourceIcons);
 	const shippedSlugs = new Set(shipped.map((icon) => slugs.get(icon)!));
 	const foldedInto = new Map<string, SourceIcon[]>();
-	for (const icon of sourceData.icons) {
+	for (const icon of sourceIcons) {
 		const slug = slugs.get(icon)!;
 		const target = FOLDED_INTO_SLUG[slug];
 		if (target === undefined) continue;
@@ -871,7 +829,7 @@ export function buildIconCatalog(value: unknown): GeneratedIconCatalog {
 
 	return {
 		manifest: {
-			...(sourceData.generatedAt ? { generatedAt: sourceData.generatedAt } : {}),
+			...(source.generatedAt ? { generatedAt: source.generatedAt } : {}),
 			icons,
 			summary: {
 				collectionCounts,

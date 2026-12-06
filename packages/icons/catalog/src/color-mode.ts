@@ -1,44 +1,5 @@
+import type { IconColor, IconSurfaceTreatment } from "./manifest";
 import type { MarkPixels } from "./mark-features";
-
-/**
- * How a mark meets light and dark surfaces, measured from its pixels drawn on
- * a transparent canvas.
- *
- * - `mono-dark`: neutral (black or gray) ink, mostly darker than mid-tone.
- * - `mono-light`: neutral ink, mostly lighter than mid-tone.
- * - `multicolor`: brand colors, never recolored.
- */
-export type IconColorMode = "mono-dark" | "mono-light" | "multicolor";
-
-/**
- * What keeps a mark visible on a surface it would blend into: `invert` (a
- * neutral mark only, so no brand color changes) or a neutral `plate` behind
- * it (a multicolor mark, whose artwork is never touched).
- */
-export type IconSurfaceTreatment = "invert" | "plate";
-
-export interface IconColor {
-	readonly colorMode: IconColorMode;
-	readonly onDark?: IconSurfaceTreatment;
-	readonly onLight?: IconSurfaceTreatment;
-}
-
-const COLOR_MODES: readonly unknown[] = [
-	"mono-dark",
-	"mono-light",
-	"multicolor",
-] satisfies IconColorMode[];
-
-/** Whether a record carries a valid classification: a neutral mark is only inverted, a multicolor one only plated. */
-export function isIconColor(value: Readonly<Record<string, unknown>>): boolean {
-	const treatment: IconSurfaceTreatment = value["colorMode"] === "multicolor" ? "plate" : "invert";
-	return (
-		COLOR_MODES.includes(value["colorMode"]) &&
-		[value["onDark"], value["onLight"]].every(
-			(surface) => surface === undefined || surface === treatment,
-		)
-	);
-}
 
 /** The surfaces a mark is judged against: the darkest and lightest backgrounds it meets. */
 export const ICON_SURFACES = Object.freeze({ dark: "#1e1e1e", light: "#ffffff" });

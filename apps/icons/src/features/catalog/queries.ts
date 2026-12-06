@@ -1,19 +1,14 @@
-import { Effect, Result, Schema } from "effect";
+import { Effect } from "effect";
 import { Atom } from "effect/reactivity";
-import { decodeIconManifest, type IconManifest } from "@sketchi/icon-catalog";
+import { IconManifest } from "@sketchi/icon-catalog";
 
 import { loadPublished, queryRuntime, retryOnce } from "../browser/query";
 import { DRAWINGS_PATH, PublishedDrawings } from "./drawings";
 
-// The catalog package owns the manifest contract, which the CLI shares.
-const PublishedManifest = Schema.declare((payload): payload is IconManifest =>
-	Result.isSuccess(Result.try(() => decodeIconManifest(payload))),
-);
-
 // The manifest loads once per visit, so returning to the catalog paints at once; a failed
 // manifest offers its own retry. Drawings reload on each mount, so a failed load retries.
 export const manifestQuery = queryRuntime
-	.atom(loadPublished("/icons-manifest.json", "Icon library", PublishedManifest))
+	.atom(loadPublished("/icons-manifest.json", "Icon library", IconManifest))
 	.pipe(Atom.keepAlive, Atom.withServerValueInitial);
 export const drawingsQuery = queryRuntime
 	.atom((get) =>

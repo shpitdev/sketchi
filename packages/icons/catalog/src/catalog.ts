@@ -1,43 +1,11 @@
-import { Predicate } from "effect";
+import { Schema } from "effect";
 import generatedCatalogJson from "./generated/icon-catalog.json" with { type: "json" };
-import { decodeIconManifest, type IconManifest, type SketchiIcon } from "./manifest";
+import { IconCatalog, type SketchiIcon } from "./manifest";
 import { canonicalIconSlug } from "./folded-slugs";
 import { isNodeLogoEligible, isStandaloneWordmark } from "./node-logos";
 
-interface IconCatalog {
-	readonly manifest: IconManifest;
-	readonly sources: Readonly<Record<string, string>>;
-}
-
-function decodeSources(value: unknown): Record<string, string> {
-	if (!Predicate.isObject(value)) {
-		throw new Error("Generated icon source map is invalid.");
-	}
-	const sources: Record<string, string> = {};
-	for (const [slug, path] of Object.entries(value)) {
-		if (typeof path !== "string" || !path.startsWith("/")) {
-			throw new Error(`Generated source path for ${slug} is invalid.`);
-		}
-		sources[slug] = path;
-	}
-	return sources;
-}
-
-function decodeCatalog(value: unknown): IconCatalog {
-	if (!Predicate.isObject(value)) {
-		throw new Error("Generated icon catalog is invalid.");
-	}
-	const manifest = decodeIconManifest(value.manifest);
-	const sources = decodeSources(value.sources);
-	for (const icon of manifest.icons) {
-		if (!sources[icon.slug]) {
-			throw new Error(`Generated icon ${icon.slug} has no source path.`);
-		}
-	}
-	return { manifest, sources };
-}
-
-const catalog = decodeCatalog(generatedCatalogJson);
+// @effect-diagnostics-next-line schemaSync:off -- Every consumer reads the generated catalog as a module constant, so it is decoded once at load.
+const catalog = Schema.decodeUnknownSync(IconCatalog)(generatedCatalogJson);
 const iconBySlug = new Map(catalog.manifest.icons.map((icon) => [icon.slug, icon]));
 
 /** Public URL prefix of catalog SVG sources, relative to the package `svg/` directory. */
