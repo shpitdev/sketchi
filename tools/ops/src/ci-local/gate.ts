@@ -10,7 +10,7 @@ import { optionalEnv } from "../outputs";
 import { capture, opsError, output, runToLog, type RunOptions } from "../process";
 import { acquireSlot } from "./slots";
 
-export const DEFAULT_BASE = "origin/main";
+const DEFAULT_BASE = "origin/main";
 const STATUS_CONTEXT = "local-ci";
 // oxlint-disable-next-line no-control-regex -- strips colour codes from logged output
 const ANSI = /\x1b\[[0-9;]*m/g;
@@ -36,13 +36,13 @@ require the full gate against origin/main.
 
 At most CI_LOCAL_SLOTS (default 2) gates run at once on this machine.`;
 
-export interface GateOptions {
+interface GateOptions {
 	readonly signoff: boolean;
 	readonly all: boolean;
 	readonly base: Option.Option<string>;
 }
 
-export function formatDuration(ms: number) {
+function formatDuration(ms: number) {
 	const seconds = Math.round(ms / 1000);
 	return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m${seconds % 60}s`;
 }

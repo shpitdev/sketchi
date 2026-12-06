@@ -7,7 +7,7 @@
 		"typecheck": {
 			"executor": "nx:run-commands",
 			"cache": true,
-			"inputs": ["default", "{workspaceRoot}/tools/build-config/workers.ts"],
+			"inputs": ["default", "^production", "{workspaceRoot}/tools/build-config/workers.ts"],
 			"outputs": [],
 			"options": {
 				"command": "effect-tsgo tsc@7.0.2 -p infra/tsconfig.json --noEmit"

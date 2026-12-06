@@ -1,8 +1,6 @@
-import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-	plugins: [react()],
 	resolve: {
 		alias: {
 			"@sketchi/cloudflare": new URL(
@@ -12,8 +10,8 @@ export default defineConfig({
 		},
 	},
 	test: {
-		environment: "jsdom",
+		environment: "node",
 		globals: true,
-		include: ["apps/icons/tests/**/*.test.{ts,tsx}"],
+		include: ["apps/icons/tests/**/*.test.ts"],
 	},
 });

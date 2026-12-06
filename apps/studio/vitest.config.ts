@@ -8,7 +8,6 @@ export default defineConfig({
 		environment: "jsdom",
 		globals: true,
 		include: ["apps/studio/src/**/*.test.ts", "apps/studio/src/**/*.test.tsx"],
-		passWithNoTests: true,
 	},
 	resolve: {
 		alias: [

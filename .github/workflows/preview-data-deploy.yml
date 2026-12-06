@@ -14,6 +14,9 @@ on:
       - "!infra/README.md"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 env:
   NX_DAEMON: "false"
   NX_TUI: "false"

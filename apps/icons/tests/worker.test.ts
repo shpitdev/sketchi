@@ -1,5 +1,3 @@
-// @vitest-environment node
-
 import * as Assets from "@alchemy.run/cloudflare-runtime/core/bindings/assets/Assets";
 import * as D1 from "@alchemy.run/cloudflare-runtime/core/bindings/d1";
 import * as DurableObjectNamespace from "@alchemy.run/cloudflare-runtime/core/bindings/DurableObjectNamespace";

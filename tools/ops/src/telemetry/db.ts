@@ -13,10 +13,8 @@ import { telemetryNames } from "../../../../infra/src/telemetry-names";
 import { optionalEnv, requiredEnv } from "../outputs";
 import { opsError } from "../process";
 
-export const INIT_SQL = decodeURIComponent(new URL("./duckdb-init.sql", import.meta.url).pathname);
-export const VIEWS_SQL = decodeURIComponent(
-	new URL("./duckdb-views.sql", import.meta.url).pathname,
-);
+const INIT_SQL = decodeURIComponent(new URL("./duckdb-init.sql", import.meta.url).pathname);
+const VIEWS_SQL = decodeURIComponent(new URL("./duckdb-views.sql", import.meta.url).pathname);
 
 /**
  * Attaches the selected span catalog. DuckDB takes an ATTACH path only as a literal, so it runs
@@ -28,7 +26,7 @@ function attach(accountId: string, bucket: string, alias: string) {
 }
 
 /** The DuckDB invocation after the catalog credentials are available. */
-export function duckdbCommand(args: readonly string[], accountId: string) {
+function duckdbCommand(args: readonly string[], accountId: string) {
 	const environment = args.includes("--preview") ? "preview" : "production";
 	const duckdbArgs = [
 		"-init",

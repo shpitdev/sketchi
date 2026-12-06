@@ -226,70 +226,6 @@ const noReactEffects = defineRule({
 	},
 });
 
-interface RestrictedImportTypeOptions {
-	readonly modules: ReadonlyArray<{
-		readonly message: string;
-		readonly name: string;
-	}>;
-}
-
-/**
- * `no-restricted-imports` does not inspect `import("…")` types, so a type
- * query such as `typeof import("effect")` would bypass the import policy.
- * Each restricted module covers its subpaths, and a scope such as `@effect`
- * covers every package in it.
- */
-const noRestrictedImportTypes = defineRule({
-	meta: {
-		type: "problem",
-		docs: {
-			description: "Apply the repository's import restrictions to TypeScript import types.",
-		},
-		messages: {
-			restricted: "'{{specifier}}' import type is restricted. {{message}}",
-		},
-		schema: [
-			{
-				type: "object",
-				properties: {
-					modules: {
-						type: "array",
-						items: {
-							type: "object",
-							properties: {
-								message: { type: "string" },
-								name: { type: "string" },
-							},
-							required: ["message", "name"],
-							additionalProperties: false,
-						},
-					},
-				},
-				required: ["modules"],
-				additionalProperties: false,
-			},
-		],
-	},
-	create(context: Context) {
-		const options = context.options[0] as RestrictedImportTypeOptions | undefined;
-		const modules = options?.modules ?? [];
-		return {
-			TSImportType(node) {
-				const specifier = node.source.value;
-				const restricted = modules.find(
-					({ name }) => specifier === name || specifier.startsWith(`${name}/`),
-				);
-				if (!restricted) return;
-				context.report({
-					node: node.source,
-					messageId: "restricted",
-					data: { message: restricted.message, specifier },
-				});
-			},
-		};
-	},
-});
-
 const relativeCodeModule = /^\.{1,2}\/.*\.(?:js|jsx|ts|tsx|mts|cts)$/u;
 
 /**
@@ -488,13 +424,42 @@ const preferPredicateIsObject = defineRule({
 	},
 });
 
+/**
+ * A lint or Effect diagnostic suppression must say why the rule does not apply
+ * here: `oxlint-disable-next-line rule -- reason`.
+ */
+const suppressionDirective =
+	/^\s*(?:(?:oxlint|eslint)-disable(?:-next-line|-line)?|@effect-diagnostics(?:-next-line)?)(?=\s|$)/u;
+
+const suppressionReason = defineRule({
+	meta: {
+		type: "suggestion",
+		docs: { description: "Require a ` -- reason` on every suppression comment." },
+		messages: {
+			missingReason: "Add ` -- <reason>` saying why this suppression is needed.",
+		},
+		schema: [],
+	},
+	create(context: Context) {
+		return {
+			Program(node) {
+				for (const comment of node.comments) {
+					if (!suppressionDirective.test(comment.value)) continue;
+					if (/\s--\s+\S/u.test(comment.value)) continue;
+					context.report({ node: comment, messageId: "missingReason" });
+				}
+			},
+		};
+	},
+});
+
 export default definePlugin({
 	meta: { name: "sketchi" },
 	rules: {
 		"extensionless-import-expressions": extensionlessImportExpressions,
 		"no-app-barrels": noAppBarrels,
 		"no-react-effects": noReactEffects,
-		"no-restricted-import-types": noRestrictedImportTypes,
 		"prefer-predicate-is-object": preferPredicateIsObject,
+		"suppression-reason": suppressionReason,
 	},
 });

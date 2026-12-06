@@ -1,7 +1,7 @@
 import { Effect, Schema } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 
-import { GateFailed, HELP, runGate } from "./ci-local/gate";
+import { HELP, runGate } from "./ci-local/gate";
 import { DEFAULT_ENDPOINT, runSanity } from "./sanity";
 import { printResources } from "./telemetry/catalog";
 import { openDuckdb } from "./telemetry/db";
@@ -74,5 +74,3 @@ export const ops = Command.make("ops").pipe(
 	Command.withDescription("Sketchi operator commands."),
 	Command.withSubcommands([ciLocal, sanity, db, telemetry]),
 );
-
-export { GateFailed };
