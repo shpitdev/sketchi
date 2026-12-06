@@ -2,11 +2,10 @@ import { type FamilyBuildOperation } from "@sketchi/diagrams/family";
 import "@tanstack/react-start/server-only";
 
 import { type ArtifactFormat, type ArtifactFormatRef } from "@sketchi/drawing/artifacts";
-import { SpanContent } from "@sketchi/observability";
+import { createId, SpanContent } from "@sketchi/observability";
 import { Context, Effect, Layer, Predicate } from "effect";
 
 import { StudioRequestMetadata } from "../../server/context.server";
-import { createId } from "../../server/correlation.server";
 
 const MAX_ISSUE_DEPTH = 8;
 

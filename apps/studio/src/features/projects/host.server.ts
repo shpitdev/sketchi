@@ -3,8 +3,9 @@ import "@tanstack/react-start/server-only";
 
 import { ArtifactStorage, BuildRuntimeEnvironment } from "@sketchi/diagrams/build";
 import { getArtifact } from "@sketchi/diagrams/canvas/artifact";
+import { createId } from "@sketchi/observability";
 
-import { makeStudioObjectStoreLayer } from "./bucket.server";
+import { makeStudioObjectStoreLayer, type StudioObjectBucket } from "./bucket.server";
 import { makeIsoDateString, makeStudioRecordId } from "./contracts";
 import { studioHttp } from "./http.server";
 import { makeStudioRecordFactoryLayer, StudioProjectsLive } from "./service.server";
@@ -15,16 +16,18 @@ import { HttpServerError, HttpServerRequest, HttpServerResponse } from "effect/h
 import { DateTime, Effect, Layer, Schema, Result } from "effect";
 
 import { StudioBindings } from "../../server/context.server";
-import { createId } from "../../server/correlation.server";
 import type { StudioEnv } from "../../server/studio-env.server";
 import { ARTIFACTS_UNBOUND } from "../build/capabilities.server";
 
-/** Serves one `/api/studio/` projects request over the request's bucket and build capabilities. */
-export const serveStudioProjects = Effect.fn("studio.projects.http")(function* (request: Request) {
+/**
+ * Serves one `/api/studio/` projects request over the request's bucket and build capabilities.
+ * It opens no span, so the router records the matched route (`http.route`) on the request's span.
+ */
+export const serveStudioProjects = Effect.fnUntraced(function* (request: Request) {
 	const env = yield* StudioBindings;
-	// Required, but a Worker deployed without it must fail here rather than in the store.
+	// Required, but a Worker deployed without it fails in the store, after the router has
+	// recorded the route.
 	const bucket: StudioEnv["SKETCHI_ARTIFACTS"] | undefined = env.SKETCHI_ARTIFACTS;
-	if (!bucket) return yield* persistenceFailed(new Error(ARTIFACTS_UNBOUND));
 	const build = yield* Effect.context<ArtifactStorage | BuildRuntimeEnvironment>();
 	const sourceArtifacts = StudioSourceArtifactStore.of({
 		load: Effect.fn("playground.studio.sourceArtifact.load")(function* (artifactId: string) {
@@ -67,7 +70,7 @@ export const serveStudioProjects = Effect.fn("studio.projects.http")(function* (
 			now: DateTime.now.pipe(Effect.map((now) => makeIsoDateString(DateTime.formatIso(now)))),
 		}),
 		makeStudioSessionServiceLayer({ createSessionId: () => createId("anon") }),
-		makeStudioObjectStoreLayer(bucket),
+		makeStudioObjectStoreLayer(bucket ?? unboundBucket),
 		Layer.succeed(StudioSourceArtifactStore, sourceArtifacts),
 	);
 	return yield* Effect.scoped(
@@ -93,6 +96,14 @@ export const serveStudioProjects = Effect.fn("studio.projects.http")(function* (
 		Effect.catch(persistenceFailed),
 	);
 });
+
+const unbound = () => Promise.reject(new Error(ARTIFACTS_UNBOUND));
+const unboundBucket: StudioObjectBucket = {
+	get: unbound,
+	head: unbound,
+	list: unbound,
+	put: unbound,
+};
 
 /** Logs the failure, then answers 500 without its details. */
 function persistenceFailed(error: unknown) {

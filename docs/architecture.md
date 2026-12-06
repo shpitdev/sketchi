@@ -145,8 +145,8 @@ Content is recorded in full, under these attribute names:
   summary as `sketchi.usage.event`, every issue the call reported as
   `sketchi.usage.issues`, and the full request and response as `sketchi.input`
   and `sketchi.output`. The `usage_events` and `usage_issues` views read them.
-- `playground.request` records the URL, the request and response headers, the
-  status and the response body. Cookie and authorization headers are left out
+- `playground.request` records the URL, the matched route pattern as `http.route`,
+  the request and response headers, the status and the response body. Cookie and authorization headers are left out
   because they are credentials. The span that reads a body records it as
   `http.request.body`: `playground.http.readJsonBody`, within its byte limit. Icon
   draw records only the body's size, because it carries the uploaded file.

@@ -366,8 +366,11 @@ const diagramsApp = HttpRouter.toWebHandler(
 	{ disableLogger: true, routerConfig: { maxParamLength: 2048 } },
 );
 
-/** Serves one diagrams or icon-draw API request in the request's own context. */
-export const serveDiagramsApi = Effect.fn("playground.http.diagrams")(function* (request: Request) {
+/**
+ * Serves one diagrams or icon-draw API request in the request's own context. It opens no span,
+ * so the router records the matched route (`http.route`) on the request's span.
+ */
+export const serveDiagramsApi = Effect.fnUntraced(function* (request: Request) {
 	const ids = yield* StudioCodeModeUsage;
 	const usage = { ...(yield* ids.createContext), startedAt: yield* Clock.currentTimeMillis };
 	const context = yield* Effect.context<

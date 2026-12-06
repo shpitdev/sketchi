@@ -1,4 +1,4 @@
-import { String as Str } from "effect";
+import { Effect, String as Str } from "effect";
 
 import handler from "@tanstack/react-start/server-entry";
 
@@ -19,7 +19,14 @@ async function serveApi(pathname: string, boundary: StudioRequestBoundary): Prom
 	const { runStudioEffect } = await import("./server/runtime.server");
 	if (pathname === "/api/studio/chat" && request.method === "POST") {
 		const { handleStudioAgentRequest } = await import("./features/chat/agent.server");
-		return runStudioEffect(handleStudioAgentRequest(request), boundary);
+		// No router serves chat, so its route is recorded here.
+		return runStudioEffect(
+			Effect.andThen(
+				Effect.annotateCurrentSpan("http.route", "/api/studio/chat"),
+				handleStudioAgentRequest(request),
+			),
+			boundary,
+		);
 	}
 	if (Str.startsWith("/api/studio/")(pathname)) {
 		const { serveStudioProjects } = await import("./features/projects/host.server");

@@ -20,7 +20,7 @@ import {
 	withTelemetryCorrelation,
 	withTelemetryExport,
 } from "@sketchi/observability";
-import { correlationIdHeader, createId } from "./correlation.server";
+import { studioRequestMetadata } from "./correlation.server";
 import type { StudioEnv } from "./studio-env.server";
 import { StudioAiModelLive } from "../features/chat/model.server";
 import { StudioBuildRequestLive } from "../features/build/capabilities.server";
@@ -45,56 +45,47 @@ class StudioStreamFibers extends Context.Service<
 const StudioTelemetryLive = makeWorkersTelemetryLayer({
 	resource: { serviceName: "sketchi-studio" },
 });
-export const StudioHostLive = Layer.mergeAll(
+const StudioHostLive = Layer.mergeAll(
 	StudioAiModelLive,
 	StudioCodeModeUsageLive,
 	StudioGenerationLive,
 	StudioTelemetryLive,
 );
-export type StudioHostServices = Layer.Success<typeof StudioHostLive>;
-export type StudioRequestEffect<A, E = never> = Effect.Effect<
+type StudioRequestEffect<A, E> = Effect.Effect<
 	A,
 	E,
-	StudioHostServices | ArtifactStorage | BuildRuntimeEnvironment | StudioRequestServices
+	| Layer.Success<typeof StudioHostLive>
+	| ArtifactStorage
+	| BuildRuntimeEnvironment
+	| StudioRequestServices
 >;
-export interface StudioRuntime {
-	readonly dispose: () => Promise<void>;
-	readonly run: <A, E>(
-		effect: StudioRequestEffect<A, E>,
-		boundary: StudioRequestBoundary,
-	) => Promise<A>;
-}
-function runWithStudioRuntime<A, E>(
-	runtime: ManagedRuntime.ManagedRuntime<StudioHostServices, never>,
+const runtime = ManagedRuntime.make(StudioHostLive);
+/**
+ * Runs one request in its own span, `playground.request`. A router inside it records the matched
+ * route on that span as `http.route`; a request no route serves keeps `/unmatched`.
+ */
+export function runStudioEffect<A, E>(
 	effect: StudioRequestEffect<A, E>,
 	boundary: StudioRequestBoundary,
 ): Promise<A>;
 // A recorded stream replaces the handler's Response with one of the same kind.
-function runWithStudioRuntime<A, E>(
-	runtime: ManagedRuntime.ManagedRuntime<StudioHostServices, never>,
+export function runStudioEffect<A, E>(
 	effect: StudioRequestEffect<A, E>,
 	boundary: StudioRequestBoundary,
 ): Promise<A | Response> {
 	const rayId = boundary.request.headers.get("cf-ray") ?? undefined;
 	const program = Effect.gen(function* () {
 		const streamFibers = yield* StudioStreamFibers;
-		const url = new URL(boundary.request.url);
-		const traceId =
-			correlationIdHeader(boundary.request, "x-sketchi-trace-id") ?? createId("trace");
 		// One run and attempt per request, so every span of it carries them.
-		const runId = correlationIdHeader(boundary.request, "x-sketchi-run-id") ?? createId("run");
-		const attemptId =
-			correlationIdHeader(boundary.request, "x-sketchi-attempt-id") ?? createId("attempt");
-		const requestRoute = normalizedRequestRoute(url.pathname);
-		const requestAnnotations = {
-			"request.method": boundary.request.method,
-			"request.route": requestRoute,
-		};
+		const metadata = studioRequestMetadata(boundary.request);
+		const { attemptId, runId, traceId } = metadata;
+		const requestAnnotations = { "request.method": boundary.request.method };
 		const correlation = { attemptId, ...(rayId ? { rayId } : {}), runId, traceId };
 		yield* Effect.annotateCurrentSpan({
 			...requestAnnotations,
 			...(rayId ? { "cf.ray_id": rayId } : {}),
 			"http.request.headers": recordedHeaders(boundary.request.headers),
+			"http.route": "/unmatched",
 			"sketchi.attempt_id": attemptId,
 			"sketchi.run_id": runId,
 			"sketchi.trace_id": traceId,
@@ -116,15 +107,7 @@ function runWithStudioRuntime<A, E>(
 		const baseRequestContext = pipe(
 			Context.empty(),
 			Context.add(StudioBindings, boundary.env),
-			Context.add(StudioRequestMetadata, {
-				attemptId,
-				method: boundary.request.method,
-				origin: url.origin,
-				path: `${url.pathname}${url.search}`,
-				request: boundary.request,
-				runId,
-				traceId,
-			}),
+			Context.add(StudioRequestMetadata, metadata),
 		);
 		const buildContext = yield* Effect.scoped(
 			Layer.build(StudioBuildRequestLive).pipe(Effect.provide(baseRequestContext)),
@@ -279,43 +262,3 @@ function recordBody(message: Response, attribute: string): Effect.Effect<void> {
 		}),
 	);
 }
-function normalizedRequestRoute(pathname: string): string {
-	const routePatterns: ReadonlyArray<readonly [RegExp, string]> = [
-		[/^\/api\/v1\/artifacts\/[^/]+\/patch$/, "/api/v1/artifacts/:artifactId/patch"],
-		[/^\/api\/v1\/artifacts\/[^/]+$/, "/api/v1/artifacts/:artifactId"],
-		[/^\/api\/studio\/projects\/[^/]+$/, "/api/studio/projects/:projectId"],
-		[/^\/api\/studio\/diagrams\/[^/]+$/, "/api/studio/diagrams/:diagramId"],
-		[/^\/artifacts\/[^/]+\/edit$/, "/artifacts/:artifactId/edit"],
-		[/^\/artifacts\/[^/]+$/, "/artifacts/:artifactId"],
-		[/^\/diagrams\/[^/]+\/edit$/, "/diagrams/:diagramId/edit"],
-		[/^\/diagrams\/[^/]+$/, "/diagrams/:diagramId"],
-		[/^\/examples\/[^/]+$/, "/examples/:exampleId"],
-		[/^\/projects\/[^/]+$/, "/projects/:projectId"],
-	];
-	for (const [pattern, route] of routePatterns) {
-		if (pattern.test(pathname)) return route;
-	}
-	const staticRoutes = new Set([
-		"/",
-		"/api/studio/chat",
-		"/api/studio/projects",
-		"/api/studio/projects/from-artifact",
-		"/api/v1/flowcharts/build",
-		"/api/v1/canvases/create",
-		"/api/v1/generate",
-		"/api/v1/mindmaps/build",
-		"/api/v1/sequences/build",
-		"/codemode-export-harness",
-		"/projects",
-	]);
-	return staticRoutes.has(pathname) ? pathname : "/unmatched";
-}
-export function makeStudioRuntime(): StudioRuntime {
-	const runtime = ManagedRuntime.make(StudioHostLive);
-	return {
-		dispose: () => runtime.dispose(),
-		run: (effect, boundary) => runWithStudioRuntime(runtime, effect, boundary),
-	};
-}
-const studioRuntime = makeStudioRuntime();
-export const runStudioEffect = studioRuntime.run;
