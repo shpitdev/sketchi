@@ -76,9 +76,7 @@ type CanvasNodeInput = Extract<CanvasInput["elements"][number], { readonly type:
  * The renderer roles a family's drawing gives canvas nodes. A hand-edited node keeps its role only
  * while the family's check still finds the structure that role draws.
  */
-export type CanvasRoles = Readonly<
-	Record<string, (scene: CanvasInput, node: CanvasNodeInput) => boolean>
->;
+type CanvasRoles = Readonly<Record<string, (scene: CanvasInput, node: CanvasNodeInput) => boolean>>;
 const NO_CANVAS_ROLES: CanvasRoles = {};
 
 function canonical<S extends Schema.Top & { readonly Type: { readonly type: string } }, E, RE>(
@@ -121,7 +119,7 @@ function canonical<S extends Schema.Top & { readonly Type: { readonly type: stri
  * What a family checks of a generated diagram against what its request states outright, and
  * whether a repair keeps what the original drew of the request.
  */
-export interface FamilyCoverage {
+interface FamilyCoverage {
 	readonly check: (request: string, diagram: { readonly type: string }) => readonly CoverageIssue[];
 	readonly keeps: (
 		request: string,

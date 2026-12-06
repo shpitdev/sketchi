@@ -1,7 +1,7 @@
 import { Context, Effect, Predicate, Record as EffectRecord, Schema, String } from "effect";
 import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http";
 
-export type CloudflareAiGatewayMetadata = Record<string, number | string | boolean | null | bigint>;
+type CloudflareAiGatewayMetadata = Record<string, number | string | boolean | null | bigint>;
 
 export interface CloudflareAiGateway {
 	run(

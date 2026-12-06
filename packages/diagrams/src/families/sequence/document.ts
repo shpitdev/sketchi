@@ -19,8 +19,8 @@ import {
 export const sequenceDiagramType = "sequence" as const;
 
 /** A call ("message") or a response to an earlier call ("return"). */
-export const SEQUENCE_MESSAGE_TYPES = ["message", "return"] as const;
-export const SEQUENCE_MESSAGE_STYLES = ["solid", "dashed"] as const;
+const SEQUENCE_MESSAGE_TYPES = ["message", "return"] as const;
+const SEQUENCE_MESSAGE_STYLES = ["solid", "dashed"] as const;
 
 /** Lifelines are addressed as `<participant id>:lifeline` in rendered scenes. */
 export const SEQUENCE_LIFELINE_SUFFIX = ":lifeline";
@@ -38,12 +38,11 @@ export function sequenceActivationId(participantId: string, callMessageId: strin
 export const SEQUENCE_MAX_PARTICIPANTS = 12;
 // Forty request-and-reply exchanges; 80 messages draw in one readable column.
 export const SEQUENCE_MAX_MESSAGES = 80;
-export const SEQUENCE_MAX_ISSUES = 20;
+const SEQUENCE_MAX_ISSUES = 20;
 
-export const SequenceMessageTypeSchema = Schema.Literals(SEQUENCE_MESSAGE_TYPES);
-export const SequenceMessageStyleSchema = Schema.Literals(SEQUENCE_MESSAGE_STYLES);
+const SequenceMessageTypeSchema = Schema.Literals(SEQUENCE_MESSAGE_TYPES);
+const SequenceMessageStyleSchema = Schema.Literals(SEQUENCE_MESSAGE_STYLES);
 export type SequenceMessageType = typeof SequenceMessageTypeSchema.Type;
-export type SequenceMessageStyle = typeof SequenceMessageStyleSchema.Type;
 
 const ParticipantDocument = Schema.Struct({
 	id: Schema.NonEmptyString,
@@ -78,12 +77,12 @@ const MessageDocument = Schema.Struct({
 	style: Schema.optionalKey(SequenceMessageStyleSchema),
 }).annotate({ identifier: "SequenceMessage" });
 
-export const SequenceMessage = MessageDocument.mapFields((fields) => ({
+const SequenceMessage = MessageDocument.mapFields((fields) => ({
 	...fields,
 	id: Schema.NonEmptyString,
 }));
 
-export interface SequenceMessage extends Schema.Schema.Type<typeof SequenceMessage> {}
+interface SequenceMessage extends Schema.Schema.Type<typeof SequenceMessage> {}
 
 /**
  * The canonical sequence diagram: ordered participants (left to right) and
@@ -152,7 +151,6 @@ export const SequenceValidationIssueCodeSchema = Schema.Literals([
 	"missing_message_source",
 	"missing_message_target",
 ]);
-export type SequenceValidationIssueCode = typeof SequenceValidationIssueCodeSchema.Type;
 
 export const SequenceValidationIssue = Schema.Struct({
 	code: SequenceValidationIssueCodeSchema,
@@ -166,7 +164,7 @@ export interface SequenceValidationIssue extends Schema.Schema.Type<
 	typeof SequenceValidationIssue
 > {}
 
-export function getSequenceValidationIssues(
+function getSequenceValidationIssues(
 	diagram: Pick<SequenceDiagram, "participants" | "messages">,
 ): SequenceValidationIssue[] {
 	const issues: SequenceValidationIssue[] = [];

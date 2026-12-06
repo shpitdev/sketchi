@@ -14,7 +14,7 @@ interface Box {
 	readonly bottom: number;
 }
 
-export interface JourneyReadStage {
+interface JourneyReadStage {
 	readonly index: number;
 	readonly name: string;
 	readonly box: Box;
@@ -22,7 +22,7 @@ export interface JourneyReadStage {
 	readonly continued: readonly Box[];
 }
 
-export interface JourneyReadStep {
+interface JourneyReadStep {
 	readonly stage: number;
 	readonly index: number;
 	readonly label: string;
@@ -41,7 +41,7 @@ export interface JourneyReadStep {
 		| undefined;
 }
 
-export interface JourneyReadNote {
+interface JourneyReadNote {
 	readonly kind: "pain-point" | "opportunity";
 	readonly stage: number;
 	readonly index: number;
@@ -224,7 +224,7 @@ export function readJourneyScene(scene: CanvasSpec): JourneyReadout {
 }
 
 /** Points along Excalidraw's rounded line through `points` (a cardinal spline, as Rough.js draws it). */
-export function journeyCurveSamples(points: readonly ScenePoint[], steps = 12): ScenePoint[] {
+function journeyCurveSamples(points: readonly ScenePoint[], steps = 12): ScenePoint[] {
 	const samples: ScenePoint[] = [];
 	for (let index = 0; index + 1 < points.length; index += 1) {
 		const p0 = points[Math.max(0, index - 1)]!;

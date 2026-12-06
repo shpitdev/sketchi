@@ -3,14 +3,14 @@ import { type CanvasSpec } from "@sketchi/drawing";
 import { TIMELINE_MARKER_ROLE } from "./render";
 import { TIMELINE_DURATION_UNITS } from "./captions";
 
-export interface TimelineMarkerReadout {
+interface TimelineMarkerReadout {
 	/** Where the event starts: a point marker's center or a bar's left edge. */
 	readonly start: number;
 	/** A phase bar's right edge. */
 	readonly end?: number;
 }
 
-export interface TimelineBreakReadout {
+interface TimelineBreakReadout {
 	/** The middle of the break on the unwrapped axis. */
 	readonly at: number;
 	/** The duration written between its ticks, if any. */

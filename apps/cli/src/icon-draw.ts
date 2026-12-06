@@ -19,9 +19,9 @@ import { LocalFileSystem } from "./filesystem";
 import { oneShotJsonClient } from "./one-shot-json-client";
 import { boundedResponse, MAX_API_RESPONSE_BYTES } from "./response-body";
 
-export const DEFAULT_ICON_DRAW_ENDPOINT = `https://playground.sketchi.app${ICON_DRAW_PATH}`;
+const DEFAULT_ICON_DRAW_ENDPOINT = `https://playground.sketchi.app${ICON_DRAW_PATH}`;
 export const SKETCHI_ICON_DRAW_ENDPOINT_ENV = "SKETCHI_ICON_DRAW_ENDPOINT";
-export const DEFAULT_COMMUNITY_ENDPOINT = "https://icons.sketchi.app/api/community";
+const DEFAULT_COMMUNITY_ENDPOINT = "https://icons.sketchi.app/api/community";
 export const SKETCHI_COMMUNITY_ENDPOINT_ENV = "SKETCHI_COMMUNITY_ENDPOINT";
 
 /** One draw attempt: the service answers within 85 s; this covers that and the upload. */
@@ -65,7 +65,7 @@ function iconError(
 }
 
 /** A file's name as a logo name: `google-cloud_run.svg` is `google cloud run`. */
-export function nameFromFile(path: string): string {
+function nameFromFile(path: string): string {
 	return basename(path, extname(path))
 		.replace(/[-_.]+/gu, " ")
 		.replace(/\s+/gu, " ")
@@ -74,7 +74,7 @@ export function nameFromFile(path: string): string {
 }
 
 /** A name as a file stem: `Google Cloud Run` is `google-cloud-run`. */
-export function fileStem(name: string): string {
+function fileStem(name: string): string {
 	return (
 		name
 			.normalize("NFKD")
@@ -90,7 +90,7 @@ export interface IconSourceFile {
 }
 
 /** The logos a path names: one file, or every SVG, PNG, JPEG and WebP directly in a folder. */
-export const iconSources = Effect.fn("sketchi.cli.icon.sources")(function* (
+const iconSources = Effect.fn("sketchi.cli.icon.sources")(function* (
 	path: string,
 	name: string | undefined,
 ) {
@@ -249,7 +249,7 @@ export const requestIconDraw = Effect.fn("sketchi.cli.icon.draw")(function* (inp
 	]);
 });
 
-export interface DrawnIcon {
+interface DrawnIcon {
 	readonly name: string;
 	readonly source: string;
 	readonly files: readonly string[];
@@ -262,7 +262,7 @@ export interface DrawnIcon {
 	readonly publishError?: string;
 }
 
-export interface IconDrawFailureEntry {
+interface IconDrawFailureEntry {
 	/** The logo file, or the pack, that did not finish. */
 	readonly source: string;
 	readonly code: CliIconError["code"] | "filesystem_error";
@@ -281,10 +281,7 @@ export interface IconDrawRun {
  * name, and a logo whose stem is taken (acme.svg beside acme.png, or logos/logos.svg beside the
  * logos pack) gets the next free `-2`, `-3`.
  */
-export function reserveStems(
-	names: readonly string[],
-	packStem: string | undefined,
-): readonly string[] {
+function reserveStems(names: readonly string[], packStem: string | undefined): readonly string[] {
 	const taken = new Set(packStem === undefined ? [] : [packStem]);
 	return names.map((name) => {
 		const base = fileStem(name);

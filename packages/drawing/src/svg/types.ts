@@ -189,7 +189,7 @@ export type SvgParseResult =
 			readonly ok: false;
 	  };
 
-export type FillStrategy = "keyhole" | "triangulation";
+type FillStrategy = "keyhole" | "triangulation";
 export type NativeFillStyle = "hachure" | "solid";
 export type NativeRoughness = 0 | 1 | 2;
 export type NativeColorProfile =

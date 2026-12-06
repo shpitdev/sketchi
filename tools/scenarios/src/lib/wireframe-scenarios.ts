@@ -21,19 +21,19 @@ import type { DiagramScenarioDifficulty } from "./diagram-scenarios";
 import { key, withoutSpaces } from "./text-keys";
 
 /** A screen the prompt states: the names it may go by (any, when it names none) and its device. */
-export interface WireframeScenarioScreen {
+interface WireframeScenarioScreen {
 	readonly names: readonly string[];
 	readonly device: WireframeDevice;
 }
 
 /** A container a stated component sits in: one of these kinds, or one titled one of these. */
-export interface WireframeScenarioContainer {
+interface WireframeScenarioContainer {
 	readonly types?: readonly WireframeComponentType[];
 	readonly titles?: readonly string[];
 }
 
 /** A component the prompt states, and every fact it states about it. */
-export interface WireframeScenarioComponent {
+interface WireframeScenarioComponent {
 	readonly key: string;
 	/** The screen it sits on, by key; the only screen when omitted. */
 	readonly screen?: string;
@@ -61,7 +61,7 @@ export interface WireframeScenarioComponent {
 }
 
 /** A predicate on where stated components sit relative to one another. */
-export interface WireframeScenarioSide {
+interface WireframeScenarioSide {
 	readonly id: string;
 	readonly message: string;
 	readonly holds: (found: WireframeScenarioFound) => boolean;
@@ -98,7 +98,7 @@ function amountOf(text: string): number | undefined {
 }
 
 /** A component of the model's diagram with where it sits. */
-export interface WireframeLocated {
+interface WireframeLocated {
 	readonly component: WireframeComponent;
 	readonly screen: number;
 	/** Containers around it, innermost first. */
@@ -134,7 +134,7 @@ function locate(diagram: WireframeDiagram): WireframeLocated[] {
 	return located;
 }
 
-export interface WireframeScenarioFound {
+interface WireframeScenarioFound {
 	/** The component each stated key matched in the model's diagram. */
 	readonly matches: ReadonlyMap<string, WireframeLocated>;
 	readonly located: readonly WireframeLocated[];

@@ -15,7 +15,7 @@ import { StudioHeader } from "@/components/studio-header";
 import { drawingFromScene, drawingSignature } from "./diagram-drawing";
 import { drawingDraft } from "./drawing-drafts";
 
-export type DrawingSaveStatus = "error" | "saved" | "saving" | "unsaved";
+type DrawingSaveStatus = "error" | "saved" | "saving" | "unsaved";
 
 interface LatestScene {
 	readonly scene: ExcalidrawScene;
@@ -33,7 +33,7 @@ const SAVE_LABELS: Record<DrawingSaveStatus, string> = {
  * Every content edit goes to the browser's draft store as it happens; Save sends the
  * current drawing to the diagram and drops the draft it covered.
  */
-export function useDrawingSession({
+function useDrawingSession({
 	diagramId,
 	draft,
 }: {

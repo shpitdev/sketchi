@@ -29,7 +29,7 @@ export const IconSourceData = Schema.Struct({
 });
 export interface IconSourceData extends Schema.Schema.Type<typeof IconSourceData> {}
 
-export const COLLISION_CANONICAL_COLLECTIONS: Readonly<Record<string, string>> = {
+const COLLISION_CANONICAL_COLLECTIONS: Readonly<Record<string, string>> = {
 	aihubmix: "ai-ecosystem",
 	amp: "ai-apps-agents",
 	anthos: "gcp",
@@ -708,7 +708,7 @@ function titleWord(word: string): string {
 	return `${word.charAt(0).toUpperCase()}${word.slice(1)}`;
 }
 
-export function displayNameForSourceIcon(icon: SourceIcon): string {
+function displayNameForSourceIcon(icon: SourceIcon): string {
 	if (icon.name) return icon.name;
 	const baseSlug = icon.baseSlug ?? icon.slug.replace(/-text$/u, "");
 	const baseName =

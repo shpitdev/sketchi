@@ -125,7 +125,7 @@ function conceptSearchIcon(concept: ConceptIcon): SketchiIcon {
 }
 
 /** Whether a catalog icon is a generic concept, drawn only by hand and never named by a label. */
-export function isConceptIcon(icon: Pick<BuildCatalogIcon, "collection">): boolean {
+function isConceptIcon(icon: Pick<BuildCatalogIcon, "collection">): boolean {
 	return icon.collection === CONCEPT_COLLECTION;
 }
 
@@ -177,7 +177,7 @@ const DRAWN_ICON_NAME = "Drawn icon";
  * `recipe` checks, keyed by the slug the recipe draws under. A diagram's own
  * `drawn/…` assets count too, so a scene keeps its drawn icons through edits.
  */
-export function drawnIconsIn(value: unknown): Map<string, BuildDrawnIcon> {
+function drawnIconsIn(value: unknown): Map<string, BuildDrawnIcon> {
 	const found = new Map<string, BuildDrawnIcon>();
 	const visit = (entry: unknown, depth: number) => {
 		if (found.size >= MAX_REQUEST_ICONS || depth > 12 || entry === null) return;
@@ -261,7 +261,7 @@ const EMPTY_CATALOG: BuildIconCatalog = {
 };
 
 /** The catalog with a request's drawn icons added under their drawn slugs. */
-export function withDrawnIcons(
+function withDrawnIcons(
 	catalog: BuildIconCatalog | undefined,
 	drawn: ReadonlyMap<string, BuildDrawnIcon>,
 ): BuildIconCatalog | undefined {
@@ -284,7 +284,7 @@ export function withDrawnIcons(
  * string, an `icon.slug`, a canvas element. Catalog slugs and other strings
  * are left alone, and a request naming none costs no lookup.
  */
-export function communityIconSlugsIn(value: unknown): string[] {
+function communityIconSlugsIn(value: unknown): string[] {
 	const found = new Set<string>();
 	const visit = (entry: unknown, depth: number) => {
 		if (found.size >= MAX_REQUEST_ICONS || depth > 12) return;
@@ -311,7 +311,7 @@ export function communityIconSlugsIn(value: unknown): string[] {
  * They resolve by exact slug and draw by recipe; search, label matching and
  * vendor checks see only the catalog, and a catalog slug always wins.
  */
-export function withCommunityIcons(
+function withCommunityIcons(
 	catalog: BuildIconCatalog,
 	icons: readonly BuildCommunityIcon[],
 ): BuildIconCatalog {

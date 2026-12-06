@@ -22,7 +22,7 @@ const excalifontDirectory = join(
 
 let fonts: ResvgRenderOptions | undefined;
 /** resvg options that draw text in Excalifont, as Excalidraw does. */
-export function excalifontOptions(): ResvgRenderOptions {
+function excalifontOptions(): ResvgRenderOptions {
 	fonts ??= {
 		font: {
 			defaultFontFamily: "Excalifont",

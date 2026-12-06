@@ -11,7 +11,7 @@ import {
 import type { SequenceDiagram, SequenceParticipant } from "./document";
 
 /** What a sequence diagram can miss of the messages its request lists one per line. */
-export type SequenceCoverageCode = "sequence_message_missing" | "sequence_order_changed";
+type SequenceCoverageCode = "sequence_message_missing" | "sequence_order_changed";
 
 const MESSAGE_LINE =
 	/^\s*(?:\d+[.)]\s*)?([^\n:>-][^\n:]*?)\s*(-->>|->>|-->|->|=>|→)\s*([^\n:]+?)\s*:\s*(.+?)\s*$/gmu;

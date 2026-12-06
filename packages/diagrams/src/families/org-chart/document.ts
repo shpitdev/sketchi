@@ -17,15 +17,15 @@ import { DiagramStyle, SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
 export const orgChartDiagramType = "org-chart" as const;
 
 /** Larger organizations stop reading as one chart; draw each division on its own. */
-export const ORG_CHART_MAX_PEOPLE = 100;
-export const ORG_CHART_MAX_DOTTED_LINES = 24;
+const ORG_CHART_MAX_PEOPLE = 100;
+const ORG_CHART_MAX_DOTTED_LINES = 24;
 /** Reporting chains deeper than this stop reading top-down. */
-export const ORG_CHART_MAX_DEPTH = 12;
-export const ORG_CHART_MAX_NAME_LENGTH = 60;
-export const ORG_CHART_MAX_TITLE_LENGTH = 80;
-export const ORG_CHART_MAX_DEPARTMENT_LENGTH = 40;
-export const ORG_CHART_MAX_LABEL_LENGTH = 40;
-export const ORG_CHART_MAX_ISSUES = 20;
+const ORG_CHART_MAX_DEPTH = 12;
+const ORG_CHART_MAX_NAME_LENGTH = 60;
+const ORG_CHART_MAX_TITLE_LENGTH = 80;
+const ORG_CHART_MAX_DEPARTMENT_LENGTH = 40;
+const ORG_CHART_MAX_LABEL_LENGTH = 40;
+const ORG_CHART_MAX_ISSUES = 20;
 
 /**
  * One person or position, drawn as a card: the name, the title under it and
@@ -54,14 +54,14 @@ export interface OrgPerson extends Schema.Schema.Type<typeof OrgPerson> {}
  * A secondary, dotted-line or matrix report: `report` also answers to
  * `manager`, outside the solid reporting line.
  */
-export const OrgDottedLine = Schema.Struct({
+const OrgDottedLine = Schema.Struct({
 	id: Schema.optionalKey(Schema.NonEmptyString),
 	report: Schema.NonEmptyString,
 	manager: Schema.NonEmptyString,
 	label: Schema.optionalKey(Schema.NonEmptyString),
 }).annotate({ identifier: "OrgDottedLine" });
 
-export interface OrgDottedLine extends Schema.Schema.Type<typeof OrgDottedLine> {}
+interface OrgDottedLine extends Schema.Schema.Type<typeof OrgDottedLine> {}
 
 /**
  * An authored org chart: people and the managers they report to, with
@@ -157,7 +157,7 @@ export const OrgChartValidationIssueCodeSchema = Schema.Literals([
 	"duplicate_dotted_line_id",
 	"invalid_dotted_line",
 ]);
-export type OrgChartValidationIssueCode = typeof OrgChartValidationIssueCodeSchema.Type;
+type OrgChartValidationIssueCode = typeof OrgChartValidationIssueCodeSchema.Type;
 
 export const OrgChartValidationIssue = Schema.Struct({
 	code: OrgChartValidationIssueCodeSchema,
@@ -227,7 +227,7 @@ function reportingGraph(people: readonly OrgPerson[]) {
 	});
 }
 
-export function getOrgChartValidationIssues(diagram: OrgChartDiagram): OrgChartValidationIssue[] {
+function getOrgChartValidationIssues(diagram: OrgChartDiagram): OrgChartValidationIssue[] {
 	const issues: OrgChartValidationIssue[] = [];
 	const push = (code: OrgChartValidationIssueCode, path: string, message: string, hint: string) =>
 		issues.push({ code, path, message, hint });

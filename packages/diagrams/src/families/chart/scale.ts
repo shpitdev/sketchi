@@ -201,7 +201,7 @@ export function formatValue(
 }
 
 /** Most fraction digits a pie percentage shows. */
-export const PIE_MAX_DECIMALS = 2;
+const PIE_MAX_DECIMALS = 2;
 
 /**
  * Each slice's share, rounded on its own so a label always equals value ÷ total

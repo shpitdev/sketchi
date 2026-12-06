@@ -11,7 +11,7 @@
  *   `d` units off the first line.
  * - `pen` overrides the pen's top speed, `vmax`.
  */
-export const CUSP = "cusp";
+const CUSP = "cusp";
 
 export const strokes = [
 	// S: lands with a tick, ends in a flick, then a quick second pass over its top

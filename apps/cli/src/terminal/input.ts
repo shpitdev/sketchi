@@ -50,9 +50,7 @@ function decodeUtf8(
 	});
 }
 
-export function makeInputReaderLayer(
-	stdinIsTTY: () => boolean = () => process.stdin.isTTY === true,
-) {
+function makeInputReaderLayer(stdinIsTTY: () => boolean = () => process.stdin.isTTY === true) {
 	return Layer.effect(
 		InputReader,
 		Effect.gen(function* () {
@@ -139,7 +137,7 @@ export const readDocumentInput = Effect.fn("sketchi.cli.input.readDocument")(fun
 });
 
 /** What edit takes: a whole document that replaces the record, or edits to a flowchart's. */
-export type EditInput =
+type EditInput =
 	| { readonly _tag: "Document"; readonly document: CanonicalDiagramDocument }
 	| { readonly _tag: "Edits"; readonly edits: readonly FlowchartEdit[] };
 

@@ -11,7 +11,7 @@ import type { IconColor } from "./manifest";
 // browser entry never pulls in the renderer.
 
 /** Marks are measured at this longest side: enough for thin strokes to count, fast for the whole catalog. */
-export const ICON_COLOR_RENDER_SIZE = 128;
+const ICON_COLOR_RENDER_SIZE = 128;
 
 let initialized = false;
 

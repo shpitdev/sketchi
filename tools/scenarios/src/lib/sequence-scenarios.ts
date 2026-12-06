@@ -22,7 +22,7 @@ export interface SequenceScenarioMessage {
 	readonly type?: SequenceMessageType;
 }
 
-export interface SequenceScenarioAssertions {
+interface SequenceScenarioAssertions {
 	/** Calls the diagram must answer with a matching return (activation spans). */
 	readonly minAnsweredCalls: number;
 	readonly minMessageCount: number;

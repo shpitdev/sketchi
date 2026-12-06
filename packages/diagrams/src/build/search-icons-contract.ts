@@ -42,7 +42,7 @@ export const SearchIconsRequest = Schema.Struct({
 
 export interface SearchIconsRequest extends Schema.Schema.Type<typeof SearchIconsRequest> {}
 
-export const SearchIconsMatch = Schema.Struct({
+const SearchIconsMatch = Schema.Struct({
 	slug: Schema.String,
 	name: Schema.String,
 	collection: Schema.String,
@@ -50,9 +50,9 @@ export const SearchIconsMatch = Schema.Struct({
 	match: literals(["exact", "vendor", "weak"]),
 }).annotate({ identifier: undefined });
 
-export interface SearchIconsMatch extends Schema.Schema.Type<typeof SearchIconsMatch> {}
+interface SearchIconsMatch extends Schema.Schema.Type<typeof SearchIconsMatch> {}
 
-export const SearchIconsAccepted = Schema.Struct({
+const SearchIconsAccepted = Schema.Struct({
 	ok: booleanLiteral(true),
 	status: stringLiteral("accepted"),
 	query: Schema.String,
@@ -60,7 +60,7 @@ export const SearchIconsAccepted = Schema.Struct({
 	issues: Schema.Array(BuildIssue).pipe(Schema.mutable),
 }).annotate({ identifier: undefined });
 
-export interface SearchIconsAccepted extends Schema.Schema.Type<typeof SearchIconsAccepted> {}
+interface SearchIconsAccepted extends Schema.Schema.Type<typeof SearchIconsAccepted> {}
 
 export const SearchIconsRejected = Schema.Struct({
 	ok: booleanLiteral(false),

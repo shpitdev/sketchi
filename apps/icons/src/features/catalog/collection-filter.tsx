@@ -19,7 +19,7 @@ import {
 	toggledCollection,
 } from "./catalog-state";
 
-export function collectionSummary(collections: ReadonlySet<string>): string {
+function collectionSummary(collections: ReadonlySet<string>): string {
 	const [only] = collections;
 	if (!only) return "All collections";
 	if (collections.size === 1) return formatCollectionLabel(only);

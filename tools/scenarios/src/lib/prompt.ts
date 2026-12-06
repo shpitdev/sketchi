@@ -6,7 +6,7 @@ import {
 
 import type { DiagramScenario } from "./diagram-scenarios";
 
-export type ScenarioPromptParts = DiagramGenerationMessages;
+type ScenarioPromptParts = DiagramGenerationMessages;
 
 export function toDiagramGenerationPrompt(scenario: DiagramScenario): DiagramGenerationPrompt {
 	const logos = "logos" in scenario ? scenario.logos : [];
@@ -18,7 +18,7 @@ export function toDiagramGenerationPrompt(scenario: DiagramScenario): DiagramGen
 	};
 }
 
-export function buildScenarioPromptParts(scenario: DiagramScenario): ScenarioPromptParts {
+function buildScenarioPromptParts(scenario: DiagramScenario): ScenarioPromptParts {
 	return buildDiagramGenerationMessages(toDiagramGenerationPrompt(scenario));
 }
 

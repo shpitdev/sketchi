@@ -8,7 +8,7 @@ import type { DiagramFamilyNarrowing, FamilyNarrowing } from "./family-narrowing
  * Words that name a family outright. Bare "chart" and "diagram" name none: an
  * org chart, a Gantt chart and a flowchart are all charts.
  */
-export const FAMILY_NAMES: Readonly<Record<DiagramTypeValue, RegExp>> = {
+const FAMILY_NAMES: Readonly<Record<DiagramTypeValue, RegExp>> = {
 	flowchart:
 		/\bflow[- ]?charts?\b|\bswim[- ]?lanes?\b|\b(?:process|work[- ]?flow|decision)[- ](?:flow|diagram|map|tree)s?\b|\b(?:architecture|infrastructure|network|deployment|system)[- ]diagrams?\b/iu,
 	mindmap: /\bmind[- ]?map/iu,
@@ -48,7 +48,7 @@ export interface DiagramFamilyRoute {
 }
 
 /** The families an untyped request names outright, in registry order. */
-export function namedDiagramFamilies(request: string): DiagramTypeValue[] {
+function namedDiagramFamilies(request: string): DiagramTypeValue[] {
 	return DIAGRAM_TYPES.filter((type) => FAMILY_NAMES[type].test(request));
 }
 
@@ -57,7 +57,7 @@ export function namedDiagramFamilies(request: string): DiagramTypeValue[] {
  * when it names none and describes a process, a pipeline or an architecture. Undefined when its
  * words name several families, or give no cue.
  */
-export function routeDiagramFamily(request: string): DiagramFamilyRoute | undefined {
+function routeDiagramFamily(request: string): DiagramFamilyRoute | undefined {
 	const named = namedDiagramFamilies(request);
 	if (named.length === 1 && named[0]) return { cue: "named", family: named[0] };
 	if (named.length === 0 && FLOWCHART_SHAPED.test(request)) {
@@ -88,7 +88,7 @@ function routed(
  * diagram: that family's typed prompt. Otherwise the request as it is, with every family's
  * rules. Repairs keep the same family.
  */
-export function withFamilyRoute(request: DiagramGenerationRequest): {
+function withFamilyRoute(request: DiagramGenerationRequest): {
 	readonly request: DiagramGenerationRequest;
 	readonly route?: DiagramFamilyRoute;
 } {

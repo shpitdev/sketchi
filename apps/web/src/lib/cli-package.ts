@@ -11,7 +11,7 @@
 import { SITE_URL } from "./site-meta";
 
 /** Public package name. Never the workspace name `@sketchi/cli`. */
-export const CLI_PACKAGE_NAME = "sketchi";
+const CLI_PACKAGE_NAME = "sketchi";
 
 export const REPO_URL = "https://github.com/shpitdev/sketchi";
 
@@ -22,7 +22,7 @@ export const CLI_INSTALL_SCRIPT_SOURCE_URL =
 	"https://raw.githubusercontent.com/shpitdev/sketchi/main/install.sh";
 
 /** Short URL for the installer; `/install.sh` redirects to the source above. */
-export const CLI_INSTALL_SCRIPT_URL = `${SITE_URL}/install.sh`;
+const CLI_INSTALL_SCRIPT_URL = `${SITE_URL}/install.sh`;
 
 /**
  * The installer resolves the published package, then writes completions for a

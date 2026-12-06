@@ -18,7 +18,7 @@ import {
 
 type Point = { readonly x: number; readonly y: number };
 
-export interface SankeyReadNode {
+interface SankeyReadNode {
 	readonly id: string;
 	readonly box: SankeyBox;
 	/** The node's label text, as drawn. */
@@ -76,7 +76,7 @@ export interface SankeyLayoutIssue {
 }
 
 /** A text element's box: its center, stored width and line count. */
-export function sankeyTextBox(element: TextSceneElement): SankeyBox {
+function sankeyTextBox(element: TextSceneElement): SankeyBox {
 	const width = element.maxWidth ?? estimateTextWidth(element.text, element.fontSize);
 	const height =
 		element.text.split("\n").length * element.fontSize * (element.lineHeight ?? SANKEY_LINE_HEIGHT);
@@ -195,7 +195,7 @@ function topAt(band: SankeyReadBand, x: number): number {
 }
 
 /** Two bands that cross in one gap between adjacent columns. */
-export interface SankeyCrossingPair {
+interface SankeyCrossingPair {
 	readonly gap: number;
 	readonly a: SankeyReadBand;
 	readonly b: SankeyReadBand;
@@ -207,7 +207,7 @@ export interface SankeyCrossingPair {
  * Bands leaving one bar or entering one bar never count, since they stack.
  * A long band counts in each gap it crosses.
  */
-export function sankeyCrossingPairs(scene: CanvasSpec): SankeyCrossingPair[] {
+function sankeyCrossingPairs(scene: CanvasSpec): SankeyCrossingPair[] {
 	const { nodes, bands } = readSankeyScene(scene);
 	const lefts = [...new Set(nodes.map((node) => Math.round(node.box.left * 100) / 100))].toSorted(
 		(a, b) => a - b,

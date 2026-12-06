@@ -18,12 +18,12 @@ import type { DiagramScenarioDifficulty } from "./diagram-scenarios";
 import { key, list, matchesAny, singleSpaced } from "./text-keys";
 
 /** A set the prompt names: the labels it may go by. */
-export interface VennScenarioSet {
+interface VennScenarioSet {
 	readonly labels: readonly string[];
 }
 
 /** An item the prompt places: the forms it may take and the sets, by key, it lies in. */
-export interface VennScenarioItem {
+interface VennScenarioItem {
 	readonly names: readonly string[];
 	readonly sets: readonly string[];
 }

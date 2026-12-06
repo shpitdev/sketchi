@@ -82,7 +82,7 @@ const BOX_GAP = 64;
 const CORRIDOR_WIDTH = 4;
 const CORRIDOR_GAP = 30;
 /** Distance between tracks in a channel, and between ports on one side. */
-export const CLASS_TRACK_STEP = 28;
+const CLASS_TRACK_STEP = 28;
 const PORT_STEP = 32;
 /**
  * Room a port keeps beside it for its labels: past a label's width beside a

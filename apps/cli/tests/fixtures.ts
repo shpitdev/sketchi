@@ -75,7 +75,7 @@ export const sequenceInput = {
 } as const;
 
 /** Compact canonical fixtures derived from the 2026-09-04 production probes. */
-export function canonicalDocument(input: unknown = flowchartInput): CanonicalDiagramDocument {
+function canonicalDocument(input: unknown = flowchartInput): CanonicalDiagramDocument {
 	return Effect.runSync(decodeCanonicalDiagramDocument(input));
 }
 

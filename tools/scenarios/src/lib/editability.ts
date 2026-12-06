@@ -46,7 +46,7 @@ export interface EditabilityMetrics {
  * capped scene drags shapes spread evenly through it, each with the offset it
  * takes uncapped, so its drags are a subset of the full schedule's.
  */
-export const EDIT_DRAG_CAP = 16;
+const EDIT_DRAG_CAP = 16;
 
 const sameRoute = (a: readonly Point[], b: readonly Point[]) =>
 	a.length === b.length &&

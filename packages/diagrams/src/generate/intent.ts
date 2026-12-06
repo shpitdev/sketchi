@@ -19,7 +19,7 @@ export interface GeneratedDiagramResponse extends Schema.Schema.Type<
 	typeof GeneratedDiagramResponse
 > {}
 
-export const GeneratedDiagramTitleSchema = Schema.String.pipe(
+const GeneratedDiagramTitleSchema = Schema.String.pipe(
 	Schema.check(Schema.isMinLength(1)),
 	Schema.check(Schema.isMaxLength(60)),
 );

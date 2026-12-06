@@ -40,7 +40,7 @@ function buildTool<Output, R>(
 		return { toolkit, handlers };
 	});
 }
-export function makeStudioFamilyTool(
+function makeStudioFamilyTool(
 	family: DiagramFamily,
 	options: {
 		readonly turn: StudioBuildTurn;
@@ -97,7 +97,7 @@ type PlainFamily = Exclude<
 	}
 >;
 type PlainFamilyResult = PlainFamily["contracts"]["output"]["Type"];
-export function makeStudioFamilyExecutor<E, R>(
+function makeStudioFamilyExecutor<E, R>(
 	family: PlainFamily,
 	build: (input: unknown) => Effect.Effect<PlainFamilyResult, E, R>,
 	options: {

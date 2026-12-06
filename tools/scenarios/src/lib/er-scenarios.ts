@@ -17,7 +17,7 @@ import type { DiagramScenarioDifficulty } from "./diagram-scenarios";
 import { key } from "./text-keys";
 
 /** A field the prompt states, with every marker it states. */
-export interface ErScenarioField {
+interface ErScenarioField {
 	readonly name: string;
 	/** Accepted spellings of its type; omitted when the prompt states none. */
 	readonly types?: readonly string[];
@@ -28,7 +28,7 @@ export interface ErScenarioField {
 }
 
 /** An entity the prompt names: the names it may go by and its fields in order. */
-export interface ErScenarioEntity {
+interface ErScenarioEntity {
 	readonly names: readonly string[];
 	readonly fields: readonly ErScenarioField[];
 }
@@ -38,7 +38,7 @@ export interface ErScenarioEntity {
  * named field at each end when it names one, with the cardinalities that read
  * as what the prompt states at each end, the stated one first.
  */
-export interface ErScenarioRelationship {
+interface ErScenarioRelationship {
 	readonly from: { readonly entity: string; readonly field?: string };
 	readonly to: { readonly entity: string; readonly field?: string };
 	readonly fromCardinalities: readonly ErCardinality[];

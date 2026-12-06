@@ -11,15 +11,15 @@ export const classDiagramType = "class" as const;
  * What a class box stands for. An abstract class, an interface and an enum
  * show their keyword over the name, since a drawn name cannot be italic.
  */
-export const CLASS_KINDS = ["class", "abstract", "interface", "enum"] as const;
-export const ClassKindSchema = Schema.Literals(CLASS_KINDS);
+const CLASS_KINDS = ["class", "abstract", "interface", "enum"] as const;
+const ClassKindSchema = Schema.Literals(CLASS_KINDS);
 export type ClassKind = (typeof CLASS_KINDS)[number];
 
 /** Who may use a member, drawn `+`, `-`, `#` or `~` before its name. */
-export const CLASS_VISIBILITIES = ["public", "private", "protected", "package"] as const;
-export const ClassVisibilitySchema = Schema.Literals(CLASS_VISIBILITIES);
+const CLASS_VISIBILITIES = ["public", "private", "protected", "package"] as const;
+const ClassVisibilitySchema = Schema.Literals(CLASS_VISIBILITIES);
 export type ClassVisibility = (typeof CLASS_VISIBILITIES)[number];
-export const CLASS_VISIBILITY_SYMBOLS: Readonly<Record<ClassVisibility, string>> = {
+const CLASS_VISIBILITY_SYMBOLS: Readonly<Record<ClassVisibility, string>> = {
 	public: "+",
 	private: "-",
 	protected: "#",
@@ -38,7 +38,7 @@ export const CLASS_VISIBILITY_SYMBOLS: Readonly<Record<ClassVisibility, string>>
  * An association, composition or aggregation marked navigable adds an open
  * arrow at `to`.
  */
-export const CLASS_RELATIONSHIP_KINDS = [
+const CLASS_RELATIONSHIP_KINDS = [
 	"inheritance",
 	"realization",
 	"composition",
@@ -46,7 +46,7 @@ export const CLASS_RELATIONSHIP_KINDS = [
 	"association",
 	"dependency",
 ] as const;
-export const ClassRelationshipKindSchema = Schema.Literals(CLASS_RELATIONSHIP_KINDS);
+const ClassRelationshipKindSchema = Schema.Literals(CLASS_RELATIONSHIP_KINDS);
 export type ClassRelationshipKind = (typeof CLASS_RELATIONSHIP_KINDS)[number];
 
 /** Inheritance and realization: the kinds that build a hierarchy, drawn top-down. */
@@ -60,15 +60,15 @@ export function hasClassEnds(kind: ClassRelationshipKind): boolean {
 }
 
 /** Larger models stop reading as one diagram; split them by package instead. */
-export const CLASS_MAX_CLASSES = 30;
-export const CLASS_MAX_MEMBERS_PER_CLASS = 30;
-export const CLASS_MAX_MEMBERS = 300;
-export const CLASS_MAX_RELATIONSHIPS = 60;
+const CLASS_MAX_CLASSES = 30;
+const CLASS_MAX_MEMBERS_PER_CLASS = 30;
+const CLASS_MAX_MEMBERS = 300;
+const CLASS_MAX_RELATIONSHIPS = 60;
 /** Names stay on one line, so their box grows to fit them. */
-export const CLASS_MAX_NAME_LENGTH = 64;
+const CLASS_MAX_NAME_LENGTH = 64;
 /** A whole member as drawn, such as `+ area(scale: double): double`. */
-export const CLASS_MAX_MEMBER_LENGTH = 96;
-export const CLASS_MAX_ISSUES = 20;
+const CLASS_MAX_MEMBER_LENGTH = 96;
+const CLASS_MAX_ISSUES = 20;
 
 /** An attribute: `+ name: Type`, a class-wide one marked `{static}`. */
 export const ClassAttribute = Schema.Struct({
@@ -81,12 +81,12 @@ export const ClassAttribute = Schema.Struct({
 export interface ClassAttribute extends Schema.Schema.Type<typeof ClassAttribute> {}
 
 /** One parameter of a method: `name: Type`. */
-export const ClassParameter = Schema.Struct({
+const ClassParameter = Schema.Struct({
 	name: Schema.NonEmptyString,
 	type: Schema.optionalKey(Schema.NonEmptyString),
 }).annotate({ identifier: "ClassParameter" });
 
-export interface ClassParameter extends Schema.Schema.Type<typeof ClassParameter> {}
+interface ClassParameter extends Schema.Schema.Type<typeof ClassParameter> {}
 
 /** A method: `+ name(params): Return`, marked `{abstract}` or `{static}`. */
 export const ClassMethod = Schema.Struct({
@@ -294,7 +294,6 @@ export const ClassValidationIssueCodeSchema = Schema.Literals([
 	"invalid_multiplicity",
 	"misplaced_end_label",
 ]);
-export type ClassValidationIssueCode = typeof ClassValidationIssueCodeSchema.Type;
 
 export const ClassValidationIssue = Schema.Struct({
 	code: ClassValidationIssueCodeSchema,
@@ -354,7 +353,7 @@ export function classMethodText(method: ClassMethod): string {
 }
 
 /** The key two class or member names compare by: trimmed, ignoring case. */
-export function classNameKey(name: string): string {
+function classNameKey(name: string): string {
 	return name.trim().toLowerCase();
 }
 
@@ -362,7 +361,7 @@ export function classNameKey(name: string): string {
 const MULTIPLICITY = /^(\d+|\*)(?:\.\.(\d+|\*))?$/u;
 
 /** Whether a multiplicity reads as UML writes one, its lower bound no higher than its upper. */
-export function isClassMultiplicity(value: string): boolean {
+function isClassMultiplicity(value: string): boolean {
 	const match = MULTIPLICITY.exec(value.trim());
 	if (!match) return false;
 	const [, lower, upper] = match;
@@ -371,7 +370,7 @@ export function isClassMultiplicity(value: string): boolean {
 	return upper === "*" || Number(lower) <= Number(upper);
 }
 
-export function getClassValidationIssues(diagram: ClassDiagram): ClassValidationIssue[] {
+function getClassValidationIssues(diagram: ClassDiagram): ClassValidationIssue[] {
 	const issues: ClassValidationIssue[] = [];
 	const memberCount = diagram.classes.reduce(
 		(sum, node) => sum + node.attributes.length + node.methods.length,
@@ -787,7 +786,7 @@ function splitParameters(text: string): string[] {
 }
 
 /** Read a parameter written on one line: `"ctx: Canvas"`, or a bare name. */
-export function parseClassParameterShorthand(text: string): { name: string; type?: string } {
+function parseClassParameterShorthand(text: string): { name: string; type?: string } {
 	return nameAndType(text);
 }
 
@@ -868,7 +867,7 @@ const KIND_ALIASES: Readonly<Record<string, ClassRelationshipKind>> = {
 };
 
 /** A relationship kind as written, read as one of the six, or kept as given when it is none. */
-export function resolveClassRelationshipKind(value: unknown): unknown {
+function resolveClassRelationshipKind(value: unknown): unknown {
 	if (typeof value !== "string") return value;
 	const key = value
 		.trim()

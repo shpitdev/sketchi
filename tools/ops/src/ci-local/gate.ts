@@ -15,7 +15,10 @@ const STATUS_CONTEXT = "local-ci";
 // oxlint-disable-next-line no-control-regex -- strips colour codes from logged output
 const ANSI = /\x1b\[[0-9;]*m/g;
 
-/** A failed check, already reported with its log tail. */
+/**
+ * A failed check, already reported with its log tail.
+ * @public The inferred error types of exported Effects name this branded class.
+ */
 export class GateFailed extends Schema.TaggedError<GateFailed, { readonly brand: unique symbol }>()(
 	"GateFailed",
 	{},

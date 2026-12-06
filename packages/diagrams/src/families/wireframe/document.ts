@@ -13,14 +13,14 @@ import { cleanToolString, slug, uniqueId } from "../../clean-text";
 
 import { DiagramStyle, SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
 
-export const wireframeDiagramType = "wireframe" as const;
+const wireframeDiagramType = "wireframe" as const;
 
 /** Each device sets its screen's width and least height. */
 export const WIREFRAME_DEVICES = ["desktop", "tablet", "mobile"] as const;
 export type WireframeDevice = (typeof WIREFRAME_DEVICES)[number];
 
 /** Components that hold other components. */
-export const WIREFRAME_CONTAINER_TYPES = [
+const WIREFRAME_CONTAINER_TYPES = [
 	"header",
 	"footer",
 	"sidebar",
@@ -34,7 +34,7 @@ export const WIREFRAME_CONTAINER_TYPES = [
 ] as const;
 
 /** Components drawn from their own fields; none holds children. */
-export const WIREFRAME_WIDGET_TYPES = [
+const WIREFRAME_WIDGET_TYPES = [
 	"heading",
 	"text",
 	"link",
@@ -59,36 +59,34 @@ export const WIREFRAME_WIDGET_TYPES = [
 	"divider",
 ] as const;
 
-export const WIREFRAME_COMPONENT_TYPES = [
+const WIREFRAME_COMPONENT_TYPES = [
 	...WIREFRAME_CONTAINER_TYPES,
 	...WIREFRAME_WIDGET_TYPES,
 ] as const;
-export type WireframeContainerType = (typeof WIREFRAME_CONTAINER_TYPES)[number];
-export type WireframeWidgetType = (typeof WIREFRAME_WIDGET_TYPES)[number];
 export type WireframeComponentType = (typeof WIREFRAME_COMPONENT_TYPES)[number];
 
-export const WIREFRAME_ALIGNMENTS = ["start", "center", "end", "between"] as const;
+const WIREFRAME_ALIGNMENTS = ["start", "center", "end", "between"] as const;
 export type WireframeAlignment = (typeof WIREFRAME_ALIGNMENTS)[number];
-export const WIREFRAME_CHART_KINDS = ["bar", "line", "pie"] as const;
-export const WIREFRAME_IMAGE_ASPECTS = ["wide", "square", "tall"] as const;
+const WIREFRAME_CHART_KINDS = ["bar", "line", "pie"] as const;
+const WIREFRAME_IMAGE_ASPECTS = ["wide", "square", "tall"] as const;
 
 /** More screens stop reading as one sheet; draw each flow on its own. */
-export const WIREFRAME_MAX_SCREENS = 6;
-export const WIREFRAME_MAX_COMPONENTS = 160;
+const WIREFRAME_MAX_SCREENS = 6;
+const WIREFRAME_MAX_COMPONENTS = 160;
 /** Containers nested deeper than this leave no room for their content. */
-export const WIREFRAME_MAX_DEPTH = 8;
+const WIREFRAME_MAX_DEPTH = 8;
 /** Items of one list, tab bar, menu or trail. */
-export const WIREFRAME_MAX_ITEMS = 12;
-export const WIREFRAME_MAX_TABLE_COLUMNS = 8;
+const WIREFRAME_MAX_ITEMS = 12;
+const WIREFRAME_MAX_TABLE_COLUMNS = 8;
 /** Placeholder rows of a table and lines of a paragraph or text area. */
-export const WIREFRAME_MAX_ROWS = 8;
-export const WIREFRAME_MAX_GRID_COLUMNS = 6;
-export const WIREFRAME_MAX_LABEL_LENGTH = 60;
-export const WIREFRAME_MAX_HEADING_LENGTH = 80;
-export const WIREFRAME_MAX_TEXT_LENGTH = 280;
+const WIREFRAME_MAX_ROWS = 8;
+const WIREFRAME_MAX_GRID_COLUMNS = 6;
+const WIREFRAME_MAX_LABEL_LENGTH = 60;
+const WIREFRAME_MAX_HEADING_LENGTH = 80;
+const WIREFRAME_MAX_TEXT_LENGTH = 280;
 /** What one scene may draw; each component's share is bounded by wireframeElementEstimate. */
 export const WIREFRAME_MAX_ELEMENTS = 560;
-export const WIREFRAME_MAX_ISSUES = 20;
+const WIREFRAME_MAX_ISSUES = 20;
 
 /**
  * One component of a screen. A container (header, footer, sidebar, main,
@@ -145,7 +143,7 @@ const WireframeComponentReference: Schema.Codec<WireframeComponent> = Schema.sus
 	(): Schema.Codec<WireframeComponent> => WireframeComponentSchema,
 );
 
-export const WireframeComponentSchema: Schema.Codec<WireframeComponent> = Schema.Struct({
+const WireframeComponentSchema: Schema.Codec<WireframeComponent> = Schema.Struct({
 	type: Schema.Literals(WIREFRAME_COMPONENT_TYPES),
 	text: Schema.optionalKey(Schema.NonEmptyString),
 	label: Schema.optionalKey(Schema.NonEmptyString),
@@ -225,7 +223,7 @@ export const WireframeValidationIssueCodeSchema = Schema.Literals([
 	"wireframe_text_too_long",
 	"invalid_wireframe_option",
 ]);
-export type WireframeValidationIssueCode = typeof WireframeValidationIssueCodeSchema.Type;
+type WireframeValidationIssueCode = typeof WireframeValidationIssueCodeSchema.Type;
 
 export const WireframeValidationIssue = Schema.Struct({
 	code: WireframeValidationIssueCodeSchema,
@@ -383,9 +381,7 @@ function ownElementEstimate(component: WireframeComponent): number {
 	}
 }
 
-export function getWireframeValidationIssues(
-	diagram: WireframeDiagram,
-): WireframeValidationIssue[] {
+function getWireframeValidationIssues(diagram: WireframeDiagram): WireframeValidationIssue[] {
 	const sizeIssue = inputSizeIssue(diagram);
 	if (sizeIssue) return [sizeIssue];
 	const issues: WireframeValidationIssue[] = [];
@@ -1116,7 +1112,7 @@ const DEVICE_ALIASES: Readonly<Record<string, string>> = {
  * `label` or `title` it names them. A screen without an id takes one from its
  * name.
  */
-export function resolveWireframeShorthand(input: unknown): unknown {
+function resolveWireframeShorthand(input: unknown): unknown {
 	if (!Predicate.isObject(input)) return input;
 	const chart: Record<string, unknown> = { ...input };
 	let screens = take(chart, ["screens", "pages", "views", "frames"], true);

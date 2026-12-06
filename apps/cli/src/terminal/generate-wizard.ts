@@ -116,7 +116,7 @@ const askDestinationChoice = Effect.tryPromise({
 	catch: promptFailure,
 }).pipe(Effect.flatMap(unwrapPrompt));
 
-export function validateCustomDestination(value: string | undefined): string | undefined {
+function validateCustomDestination(value: string | undefined): string | undefined {
 	if (value === undefined || value.trim().length === 0) {
 		return "Enter a file path.";
 	}
@@ -189,14 +189,14 @@ export const GenerateWizardLive = Layer.succeed(GenerateWizard, {
 	activity,
 });
 
-export interface GenerateWizardEnvironment {
+interface GenerateWizardEnvironment {
 	readonly stdinIsTTY: boolean;
 	readonly stdoutIsTTY: boolean;
 	readonly output: OutputFormat;
 	readonly continuousIntegration: boolean;
 }
 
-export function shouldLaunchGenerateWizard({
+function shouldLaunchGenerateWizard({
 	stdinIsTTY,
 	stdoutIsTTY,
 	output,

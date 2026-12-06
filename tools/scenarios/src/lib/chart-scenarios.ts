@@ -12,7 +12,7 @@ import { readChartMarks } from "@sketchi/diagrams/families/chart/readout";
 import type { DiagramScenarioDifficulty } from "./diagram-scenarios";
 import { type ScenarioCheck } from "./evaluate";
 
-export interface ChartScenarioSeries {
+interface ChartScenarioSeries {
 	/** Accepted series names; empty for a lone series the prompt does not name. */
 	readonly names: readonly string[];
 	readonly values: readonly number[];

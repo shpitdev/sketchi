@@ -30,7 +30,7 @@ export interface GraphGroup {
 	readonly icon?: DiagramIconRef | undefined;
 }
 
-export interface GraphLane {
+interface GraphLane {
 	readonly id: string;
 	readonly label: string;
 }

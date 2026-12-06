@@ -33,7 +33,7 @@ import { studioAi } from "../../server/ai-env.server";
 import { logosNamedIn } from "../build/icon-catalog.server";
 import { StudioBindings } from "../../server/context.server";
 
-export interface GenerateDiagramServiceInput {
+interface GenerateDiagramServiceInput {
 	/** The current diagram a revision starts from, as canonical diagram JSON. */
 	readonly base?: Readonly<Record<string, unknown>>;
 	readonly model?: SupportedGenerationModel;

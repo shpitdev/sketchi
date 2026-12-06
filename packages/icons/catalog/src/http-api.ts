@@ -48,7 +48,7 @@ const sourceFailure = Schema.Struct({
 	unhandled: Schema.Literal(true),
 	message: Schema.Literal("HTTPError"),
 }).pipe(HttpApiSchema.status(500));
-export const IconCatalogHttpGroup = HttpApiGroup.make("catalog").add(
+const IconCatalogHttpGroup = HttpApiGroup.make("catalog").add(
 	HttpApiEndpoint.get("search", "/api/icons", {
 		query: {
 			q: Schema.optionalKey(QueryValue),

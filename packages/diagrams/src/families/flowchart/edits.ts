@@ -57,7 +57,7 @@ const GroupChangeSchema = Schema.Struct({
 });
 
 /** Adds a node into an existing edge: a → b becomes a → node → b. */
-export const FlowchartInsertEditSchema = Schema.Struct({
+const FlowchartInsertEditSchema = Schema.Struct({
 	op: Schema.Literal("insert"),
 	/** The new node, as { id: label } or { id: { label, … } }. */
 	node: Schema.Record(Schema.String, FlowchartDocumentNodeSchema),
@@ -65,7 +65,7 @@ export const FlowchartInsertEditSchema = Schema.Struct({
 });
 
 /** Merges a partial document: new ids add, existing ids merge, null removes. */
-export const FlowchartSetEditSchema = Schema.Struct({
+const FlowchartSetEditSchema = Schema.Struct({
 	op: Schema.Literal("set"),
 	title: Schema.optionalKey(Schema.NonEmptyString),
 	direction: Schema.optionalKey(Schema.Literals(FLOWCHART_DIRECTIONS)),
@@ -83,18 +83,18 @@ export const FlowchartSetEditSchema = Schema.Struct({
 });
 
 /** Adds edges, or relabels an edge that exists. */
-export const FlowchartConnectEditSchema = Schema.Struct({
+const FlowchartConnectEditSchema = Schema.Struct({
 	op: Schema.Literal("connect"),
 	edges: Schema.Array(FlowchartDocumentEdgeSchema),
 });
 
 /** Removes edges. */
-export const FlowchartDisconnectEditSchema = Schema.Struct({
+const FlowchartDisconnectEditSchema = Schema.Struct({
 	op: Schema.Literal("disconnect"),
 	edges: Schema.Array(Schema.Tuple([FlowchartEdgeEndSchema, FlowchartEdgeEndSchema])),
 });
 
-export const FlowchartEditSchema = Schema.Union([
+const FlowchartEditSchema = Schema.Union([
 	FlowchartInsertEditSchema,
 	FlowchartSetEditSchema,
 	FlowchartConnectEditSchema,
@@ -107,7 +107,7 @@ export const FlowchartEditsSchema = Schema.Array(FlowchartEditSchema).check(
 );
 
 /** A reason an edit list cannot apply, at the path of the op that names it. */
-export interface FlowchartEditIssue {
+interface FlowchartEditIssue {
 	readonly code: "unknown_edit_target" | "invalid_edit";
 	readonly path: string;
 	readonly message: string;

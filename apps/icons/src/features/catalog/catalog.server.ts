@@ -31,7 +31,7 @@ function apiUrls(origin: string, slug: string) {
 	};
 }
 
-export function iconSearchResult(icon: SketchiIcon, origin: string): IconSearchResult {
+function iconSearchResult(icon: SketchiIcon, origin: string): IconSearchResult {
 	return {
 		aliases: icon.aliases,
 		collection: icon.collection,

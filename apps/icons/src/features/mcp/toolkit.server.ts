@@ -8,12 +8,12 @@ import {
 	IconSourceError,
 } from "../catalog/catalog.server";
 
-export class IconNotFound extends Schema.TaggedError<
-	IconNotFound,
-	{ readonly brand: unique symbol }
->()("IconNotFound", {
-	message: Schema.String,
-}) {}
+class IconNotFound extends Schema.TaggedError<IconNotFound, { readonly brand: unique symbol }>()(
+	"IconNotFound",
+	{
+		message: Schema.String,
+	},
+) {}
 
 const SearchIcons = Tool.make("search_icons", {
 	description:

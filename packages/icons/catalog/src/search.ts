@@ -19,7 +19,7 @@ export interface RankedIcon<Icon extends SearchableIcon = SketchiIcon> {
 	readonly rank: number;
 }
 
-export function normalizeIconQuery(value: string): string {
+function normalizeIconQuery(value: string): string {
 	return value.trim().toLocaleLowerCase().replace(/\s+/gu, " ");
 }
 
@@ -55,7 +55,7 @@ function iconSearchTermRank(icon: SearchableIcon, searchTerm: string): number | 
 	return null;
 }
 
-export function iconSearchRank(icon: SearchableIcon, normalizedQuery: string): number | null {
+function iconSearchRank(icon: SearchableIcon, normalizedQuery: string): number | null {
 	if (normalizedQuery.length === 0) {
 		return 5;
 	}

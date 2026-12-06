@@ -8,7 +8,7 @@ export interface WebSurfaceEnv {
 	SKETCHI_PLAYGROUND_URL?: string;
 }
 
-export const PRODUCT_SURFACE_HOSTS = {
+const PRODUCT_SURFACE_HOSTS = {
 	docs: "sketchi.app/docs",
 	icons: "icons.sketchi.app",
 	playground: "playground.sketchi.app",
@@ -18,7 +18,7 @@ export const PRODUCT_SURFACE_HOSTS = {
 // The defaults are the public product hosts; a PR preview is the one place a
 // Worker hostname is the correct link target, and it only ever arrives through
 // the SKETCHI_*_URL vars infra/src/apps.ts sets on a PR preview.
-export const DEFAULT_WEB_SURFACE_URLS: WebSurfaceUrls = {
+const DEFAULT_WEB_SURFACE_URLS: WebSurfaceUrls = {
 	icons: `https://${PRODUCT_SURFACE_HOSTS.icons}`,
 	playground: `https://${PRODUCT_SURFACE_HOSTS.playground}`,
 };

@@ -39,7 +39,7 @@
 			"inputs": ["workspaceFiles"],
 			"outputs": [],
 			"options": {
-				"command": "effect-tsgo oxlint"
+				"command": "effect-tsgo oxlint && knip"
 			},
 			"dependsOn": [
 				{

@@ -31,17 +31,15 @@ export const AnonymousStudioOwner = Schema.Struct({
 
 export interface AnonymousStudioOwner extends Schema.Schema.Type<typeof AnonymousStudioOwner> {}
 
-export const AuthenticatedStudioOwner = Schema.Struct({
+const AuthenticatedStudioOwner = Schema.Struct({
 	displayName: Schema.optional(NonEmptyString),
 	kind: Schema.Literal("authenticated"),
 	subjectId: NonEmptyString,
 }).annotate({ identifier: "AuthenticatedStudioOwner" });
 
-export interface AuthenticatedStudioOwner extends Schema.Schema.Type<
-	typeof AuthenticatedStudioOwner
-> {}
+interface AuthenticatedStudioOwner extends Schema.Schema.Type<typeof AuthenticatedStudioOwner> {}
 
-export const StudioOwnerSchema = Schema.Union([AnonymousStudioOwner, AuthenticatedStudioOwner]);
+const StudioOwnerSchema = Schema.Union([AnonymousStudioOwner, AuthenticatedStudioOwner]);
 export type StudioOwner = typeof StudioOwnerSchema.Type;
 
 export const StudioProjectSource = Schema.Struct({
@@ -116,7 +114,7 @@ export interface AuthenticatedStudioAuthStatus extends Schema.Schema.Type<
 	typeof AuthenticatedStudioAuthStatus
 > {}
 
-export const StudioAuthStatusSchema = Schema.Union([
+const StudioAuthStatusSchema = Schema.Union([
 	AnonymousStudioAuthStatus,
 	AuthenticatedStudioAuthStatus,
 ]);
@@ -139,7 +137,7 @@ export interface AuthenticatedStudioPublicSession extends Schema.Schema.Type<
 	typeof AuthenticatedStudioPublicSession
 > {}
 
-export const StudioPublicSessionSchema = Schema.Union([
+const StudioPublicSessionSchema = Schema.Union([
 	AnonymousStudioPublicSession,
 	AuthenticatedStudioPublicSession,
 ]);
@@ -243,13 +241,13 @@ export interface SaveStudioDrawingResponse extends Schema.Schema.Type<
 	typeof SaveStudioDrawingResponse
 > {}
 
-export const StudioProjectUrls = Schema.Struct({
+const StudioProjectUrls = Schema.Struct({
 	diagram: NonEmptyString,
 	edit: NonEmptyString,
 	project: NonEmptyString,
 }).annotate({ identifier: "StudioProjectUrls" });
 
-export interface StudioProjectUrls extends Schema.Schema.Type<typeof StudioProjectUrls> {}
+interface StudioProjectUrls extends Schema.Schema.Type<typeof StudioProjectUrls> {}
 
 export const CreateStudioProjectFromArtifactResponse = Schema.Struct({
 	auth: StudioAuthStatusSchema,

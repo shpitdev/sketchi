@@ -24,7 +24,7 @@ import {
 
 import { breakRulesUnderText, type RuleBox } from "../../graph/scene-rules";
 
-export const JOURNEY_MARK_ROLE = "journey-mark";
+const JOURNEY_MARK_ROLE = "journey-mark";
 
 /** A journey mark keeps its role only while it still reads as one: an unlabeled face part on its journey id. */
 export function isStructurallyValidJourneyMark(element: {

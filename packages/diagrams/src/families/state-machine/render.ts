@@ -33,10 +33,7 @@ const READABLE_ASPECT = 2.2;
  * `event [guard] / action`. A labeled final state draws as its named state
  * followed by a bullseye, which reads the same.
  */
-export function stateMachineGraph(
-	diagram: StateMachineDiagram,
-	direction: "TB" | "LR",
-): GraphInput {
+function stateMachineGraph(diagram: StateMachineDiagram, direction: "TB" | "LR"): GraphInput {
 	const composites = compositeStateIds(diagram);
 	const node = (id: string, label: string, kind: string, group?: string): GraphNode => ({
 		id,

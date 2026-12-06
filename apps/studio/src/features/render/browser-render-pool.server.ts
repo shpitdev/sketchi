@@ -26,21 +26,21 @@ export type CloudflareBrowserRunBinding = BrowserWorker;
  * A warm harness page closes after this long without an export. The pool checks
  * once per period, so retirement takes between one and two periods.
  */
-export const HARNESS_PAGE_IDLE_TTL = Duration.seconds(60);
+const HARNESS_PAGE_IDLE_TTL = Duration.seconds(60);
 /**
  * Browser Run closes a session after this long without CDP traffic. It outlasts
  * pool retirement, and bounds a browser left behind when the Durable Object
  * restarts.
  */
-export const BROWSER_KEEP_ALIVE_MS = 150_000;
+const BROWSER_KEEP_ALIVE_MS = 150_000;
 /** Browser Run admits three new browsers per second per account. */
-export const BROWSER_LAUNCHES_PER_SECOND = 3;
+const BROWSER_LAUNCHES_PER_SECOND = 3;
 /**
  * Each page is its own Browser Run browser; the account allows 200 at once.
  * About 40 builds in flight keep up to 11-14 exports running together, and a
  * page opens only while every open page is busy.
  */
-export const MAX_HARNESS_PAGES = 16;
+const MAX_HARNESS_PAGES = 16;
 export const HARNESS_OPEN_TIMEOUT_MS = 45_000;
 export const PNG_EXPORT_TIMEOUT_MS = 30_000;
 const EXPORT_SCALE = 2;
@@ -264,7 +264,7 @@ export interface PngRenderTiming {
 	readonly exportMs: number;
 }
 
-export interface RenderedPng {
+interface RenderedPng {
 	readonly png: ArrayBuffer;
 	/** True when this export waited for a page to open rather than finding one ready. */
 	readonly coldStart: boolean;
@@ -334,7 +334,7 @@ export interface IconJobRequest {
 }
 
 /** An icon job runs several exports and logo decodes; it gets more time than one export. */
-export const ICON_JOB_TIMEOUT_MS = 45_000;
+const ICON_JOB_TIMEOUT_MS = 45_000;
 
 const runHarnessIconJob = Effect.fnUntraced(function* (
 	harness: HarnessPage,

@@ -34,14 +34,14 @@ export interface OrgTreeNode {
 }
 
 /** A solid reporting line from a manager's card to a report's, corner by corner. */
-export interface OrgLink {
+interface OrgLink {
 	readonly manager: string;
 	readonly report: string;
 	readonly points: readonly OrgPoint[];
 }
 
 /** A department region: a frame around a department root's whole subtree. */
-export interface OrgRegion {
+interface OrgRegion {
 	readonly root: string;
 	readonly label: string;
 	readonly frame: OrgRect;
@@ -83,7 +83,7 @@ interface Policy {
 }
 
 /** Vertical room between a manager (or their assistants) and the cards their bus feeds; the bus runs halfway. */
-export const ORG_LEVEL_GAP = 56;
+const ORG_LEVEL_GAP = 56;
 /** Horizontal clearance between neighboring subtrees, connectors included. */
 const SIBLING_GAP = 24;
 /** Boxes this close above or below each other still count as sharing a row. */
@@ -92,7 +92,7 @@ const ROW_SLACK = 8;
 const STACK_GAP = 14;
 const STACK_TOP = 18;
 /** A stacked card's connector leaves the spine this far before reaching its side. */
-export const ORG_STUB = 18;
+const ORG_STUB = 18;
 /** A one-column stack's spine stands this far in from its manager's left edge. */
 const INDENT = 20;
 /** An assistant hangs this far below their manager, this far off the stem. */
@@ -118,7 +118,7 @@ const MAX_STACK = 20;
 /** Hosted PNGs frame the drawing this tightly, so aspect is measured there. */
 const EXPORT_PADDING = 20;
 /** The search wraps and stacks until the export reads no wider than this, nor taller than its inverse. */
-export const ORG_MAX_ASPECT = 2.4;
+const ORG_MAX_ASPECT = 2.4;
 const MIN_ASPECT = 0.45;
 /** The export must stay inside the CLI's PNG ceiling (6.29M square units) with room to spare. */
 const AREA_BUDGET = 5_600_000;
@@ -256,7 +256,7 @@ const leadsLeaves = (node: OrgTreeNode) =>
  * along their stem, each report's team indented under them, instead of a row:
  * the lowest two levels read as an outline.
  */
-export const canOutline = (node: OrgTreeNode) =>
+const canOutline = (node: OrgTreeNode) =>
 	node.reports.length >= 2 &&
 	node.reports.some(leadsLeaves) &&
 	node.reports.every((report) => isLeaf(report) || leadsLeaves(report)) &&

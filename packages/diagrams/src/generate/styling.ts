@@ -7,7 +7,7 @@ import { FLOWCHART_NODE_COLORS, type FlowchartNodeColor } from "../families/flow
 import { Result, Schema, Predicate } from "effect";
 
 /** Node shapes a style may set, as the patch step draws them. */
-export const DIAGRAM_STYLE_SHAPES = ["rectangle", "diamond", "ellipse", "circle"] as const;
+const DIAGRAM_STYLE_SHAPES = ["rectangle", "diamond", "ellipse", "circle"] as const;
 
 const HexColor = Schema.String.check(Schema.isPattern(/^#[0-9a-fA-F]{6}$/u));
 

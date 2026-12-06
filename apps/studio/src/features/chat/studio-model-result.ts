@@ -6,7 +6,7 @@ const StudioModelRef = Schema.Struct({
 	id: Schema.optionalKey(Schema.String),
 	path: Schema.optionalKey(Schema.String),
 });
-export interface StudioModelRef extends Schema.Schema.Type<typeof StudioModelRef> {}
+interface StudioModelRef extends Schema.Schema.Type<typeof StudioModelRef> {}
 
 /**
  * What the model reads of a build: whether it was accepted, the saved artifact, and what to fix,

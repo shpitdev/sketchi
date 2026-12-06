@@ -21,7 +21,7 @@ import type { DiagramScenarioDifficulty } from "./diagram-scenarios";
 import { type ScenarioCheck } from "./evaluate";
 
 /** One task the prompt states, with everything about it the prompt fixes. */
-export interface GanttScenarioTask {
+interface GanttScenarioTask {
 	/** The key the scenario uses for it; model ids may differ. */
 	readonly key: string;
 	/** Accepted labels; the first is the prompt's own. */

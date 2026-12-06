@@ -30,7 +30,7 @@ function bezier(p0: ScenePoint, p1: ScenePoint, p2: ScenePoint, p3: ScenePoint, 
  * for a curved one the Catmull-Rom spline rough.js draws through its points
  * (`curve` at tightness 0, ends repeated), sampled densely.
  */
-export function drawnConnector(arrow: ArrowSceneElement): ScenePoint[] {
+function drawnConnector(arrow: ArrowSceneElement): ScenePoint[] {
 	const points = arrow.points;
 	if (!arrow.curved || points.length < 3) return [...points];
 	const padded = [points[0], ...points, points.at(-1)!];

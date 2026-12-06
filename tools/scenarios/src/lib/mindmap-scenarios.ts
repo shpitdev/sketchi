@@ -16,7 +16,7 @@ import type { DiagramScenarioDifficulty } from "./diagram-scenarios";
  * A topic the prompt states, with any-of label alternatives made of its words,
  * and the key of the topic it sits under (none for the central topic).
  */
-export interface MindmapScenarioTopic {
+interface MindmapScenarioTopic {
 	readonly labels: readonly string[];
 	readonly parent?: string;
 }

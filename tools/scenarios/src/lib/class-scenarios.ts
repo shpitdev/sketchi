@@ -24,7 +24,7 @@ import type { DiagramScenarioDifficulty } from "./diagram-scenarios";
 import { key } from "./text-keys";
 
 /** An attribute the prompt states: its name, accepted types and the markers it states. */
-export interface ClassScenarioAttribute {
+interface ClassScenarioAttribute {
 	readonly name: string;
 	readonly types?: readonly string[];
 	readonly visibility?: ClassVisibility;
@@ -32,7 +32,7 @@ export interface ClassScenarioAttribute {
 }
 
 /** A method the prompt states: its name, each parameter's accepted types in order, and its return. */
-export interface ClassScenarioMethod {
+interface ClassScenarioMethod {
 	readonly name: string;
 	readonly params: readonly (readonly string[])[];
 	readonly returns?: readonly string[];
@@ -42,7 +42,7 @@ export interface ClassScenarioMethod {
 }
 
 /** A class the prompt names: the names it may go by, its kind and its members. */
-export interface ClassScenarioClass {
+interface ClassScenarioClass {
 	readonly names: readonly string[];
 	readonly kind: ClassKind;
 	readonly attributes: readonly ClassScenarioAttribute[];
@@ -50,7 +50,7 @@ export interface ClassScenarioClass {
 }
 
 /** A relationship the prompt states between classes by key, with what it states at each end. */
-export interface ClassScenarioRelationship {
+interface ClassScenarioRelationship {
 	readonly kind: ClassRelationshipKind;
 	/**
 	 * Every kind the prompt allows, `kind` first. Pasted source cannot tell an

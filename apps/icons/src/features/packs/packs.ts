@@ -264,7 +264,7 @@ export const PackSummary = Schema.Struct({
 });
 export interface PackSummary extends Schema.Schema.Type<typeof PackSummary> {}
 
-export const PACK_PREVIEW_SIZE = 6;
+const PACK_PREVIEW_SIZE = 6;
 /** Every pack's summary, built with the pack files. */
 export const PACK_INDEX_PATH = "/packs/index.json";
 

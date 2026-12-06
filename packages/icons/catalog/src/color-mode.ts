@@ -2,7 +2,7 @@ import type { IconColor, IconSurfaceTreatment } from "./manifest";
 import type { MarkPixels } from "./mark-features";
 
 /** The surfaces a mark is judged against: the darkest and lightest backgrounds it meets. */
-export const ICON_SURFACES = Object.freeze({ dark: "#1e1e1e", light: "#ffffff" });
+const ICON_SURFACES = Object.freeze({ dark: "#1e1e1e", light: "#ffffff" });
 
 /** Pixels this opaque or more are the mark's body; fainter ones are edges and shadows. */
 const BODY_ALPHA = 128;

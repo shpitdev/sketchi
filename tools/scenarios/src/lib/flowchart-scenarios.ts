@@ -12,7 +12,7 @@ import { SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
 import type { DiagramScenarioDifficulty, DiagramScenarioLogo } from "./diagram-scenarios";
 import { flowchartLabelWords } from "./flowchart-labels";
 
-export interface FlowchartScenarioAssertions {
+interface FlowchartScenarioAssertions {
 	minEdgeCount: number;
 	minNodeCount: number;
 	/** Logos the expected diagram draws; generated diagrams must include them. */
@@ -42,7 +42,7 @@ export interface FlowchartScenarioAssertions {
 	curved?: boolean;
 }
 
-export interface FlowchartScenarioRequiredLane {
+interface FlowchartScenarioRequiredLane {
 	id: string;
 	label: string;
 	/** Prompt-grounded alternatives for the lane's label. */
@@ -51,7 +51,7 @@ export interface FlowchartScenarioRequiredLane {
 	members: readonly string[];
 }
 
-export interface FlowchartScenarioRequiredGroup {
+interface FlowchartScenarioRequiredGroup {
 	id: string;
 	label: string;
 	/** Prompt-grounded alternatives for the group's label. */
@@ -95,7 +95,7 @@ export interface FlowchartScenarioRequiredNode {
 	shapes?: readonly FlowchartNodeShape[];
 }
 
-export interface FlowchartScenarioRequiredEdge {
+interface FlowchartScenarioRequiredEdge {
 	label?: string;
 	labels?: readonly string[];
 	sourceId: string;

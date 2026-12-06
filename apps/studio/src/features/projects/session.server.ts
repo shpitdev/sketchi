@@ -98,7 +98,7 @@ function sessionCookie(sessionId: string, request: Request): string {
 	)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_COOKIE_MAX_AGE_SECONDS}${secure}`;
 }
 
-export function studioOwnersMatch(left: StudioOwner, right: StudioOwner): boolean {
+function studioOwnersMatch(left: StudioOwner, right: StudioOwner): boolean {
 	if (left.kind !== right.kind) {
 		return false;
 	}

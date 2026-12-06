@@ -23,7 +23,7 @@ import type { DiagramScenarioDifficulty } from "./diagram-scenarios";
 import { key, list, singleSpaced } from "./text-keys";
 
 /** A node the prompt names, by every form its label may take. */
-export interface SankeyScenarioNode {
+interface SankeyScenarioNode {
 	readonly labels: readonly string[];
 	/**
 	 * A drop-off the prompt does not pin down: one shared node ("Rejected") or
@@ -33,7 +33,7 @@ export interface SankeyScenarioNode {
 }
 
 /** A flow the prompt states, between nodes by key, with its value in the stated unit. */
-export interface SankeyScenarioFlow {
+interface SankeyScenarioFlow {
 	readonly source: string;
 	readonly target: string;
 	readonly value: number;

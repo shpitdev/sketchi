@@ -5,7 +5,7 @@ import { type BuildIssue, type BuildIssueCode } from "./result";
 export const contractDiscriminatorAnnotation = "codeModeDiscriminator";
 export const contractMissingKeyCodeAnnotation = "codeModeMissingKeyCode";
 
-export const ContractSchemaIssue = Schema.Struct({
+const ContractSchemaIssue = Schema.Struct({
 	code: Schema.Literal("custom"),
 	issueTag: Schema.Literals([
 		"Filter",
@@ -23,7 +23,7 @@ export const ContractSchemaIssue = Schema.Struct({
 	path: Schema.Array(Schema.PropertyKey),
 }).annotate({ identifier: undefined });
 
-export interface ContractSchemaIssue extends Schema.Schema.Type<typeof ContractSchemaIssue> {}
+interface ContractSchemaIssue extends Schema.Schema.Type<typeof ContractSchemaIssue> {}
 
 export class ContractSchemaError extends Schema.TaggedError<
 	ContractSchemaError,

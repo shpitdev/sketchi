@@ -27,9 +27,8 @@ import {
  */
 
 /** Node, group and lane ids: a letter, then letters, digits, `_` or `-`, so no key reads as an integer. */
-export const FLOWCHART_ID_PATTERN = /^[A-Za-z][\w-]*$/u;
+const FLOWCHART_ID_PATTERN = /^[A-Za-z][\w-]*$/u;
 export const FLOWCHART_DIRECTIONS = ["TB", "LR"] as const;
-export type FlowchartDirection = (typeof FLOWCHART_DIRECTIONS)[number];
 
 const Label = Schema.NonEmptyString.annotate({ message: "Expected a non-empty label" });
 const Id = Schema.NonEmptyString;
@@ -58,7 +57,7 @@ export const FlowchartNodeIconSchema = Schema.NullOr(
 );
 
 /** A node's details beyond its label. */
-export const FlowchartDocumentNodeDetailsSchema = Schema.Struct({
+const FlowchartDocumentNodeDetailsSchema = Schema.Struct({
 	label: Label,
 	/** A smaller subtitle drawn under the label. */
 	note: Schema.optionalKey(Schema.NonEmptyString),
@@ -88,7 +87,7 @@ export const FlowchartDocumentNodeSchema = Schema.Union([
 export type FlowchartDocumentNode = typeof FlowchartDocumentNodeSchema.Type;
 
 /** A labeled region that holds nodes and other groups; kind says what an architecture zone stands for. */
-export const FlowchartDocumentGroupSchema = Schema.Struct({
+const FlowchartDocumentGroupSchema = Schema.Struct({
 	label: Label,
 	kind: Schema.optionalKey(Schema.Literals(FLOWCHART_ZONE_KINDS)),
 	/** The node and group ids inside it, at any depth. */
@@ -102,7 +101,7 @@ export interface FlowchartDocumentGroup extends Schema.Schema.Type<
  * A swimlane's label: a full-length band for one actor, drawn in declared order. Each node
  * names its own lane, so a step sits with whoever does it.
  */
-export const FlowchartDocumentLaneSchema = Label;
+const FlowchartDocumentLaneSchema = Label;
 export type FlowchartDocumentLane = typeof FlowchartDocumentLaneSchema.Type;
 
 /**
@@ -110,7 +109,6 @@ export type FlowchartDocumentLane = typeof FlowchartDocumentLaneSchema.Type;
  * "exact" the original marks, false or absent none.
  */
 export const FlowchartLogosSchema = Schema.Union([Schema.Boolean, Schema.Literal("exact")]);
-export type FlowchartLogos = typeof FlowchartLogosSchema.Type;
 
 export const FlowchartDocumentSchema = Schema.Struct({
 	id: Schema.optionalKey(Schema.NonEmptyString),
@@ -127,7 +125,7 @@ export const FlowchartDocumentSchema = Schema.Struct({
 export interface FlowchartDocument extends Schema.Schema.Type<typeof FlowchartDocumentSchema> {}
 
 /** The label of a node value. */
-export function flowchartNodeLabel(node: FlowchartDocumentNode): string {
+function flowchartNodeLabel(node: FlowchartDocumentNode): string {
 	return typeof node === "string" ? node : node.label;
 }
 
@@ -142,7 +140,7 @@ export function flowchartEdgeEndIds(end: FlowchartEdgeEnd): readonly string[] {
 }
 
 /** One drawn edge: an end expanded to a single id on each side. */
-export interface FlowchartDocumentPair {
+interface FlowchartDocumentPair {
 	readonly source: string;
 	readonly target: string;
 	readonly label?: string;
@@ -159,9 +157,7 @@ export function flowchartDocumentPairCount(edges: readonly FlowchartDocumentEdge
 }
 
 /** Each authored edge expanded into one pair per id on each side, blank labels dropped. */
-export function flowchartDocumentPairs(
-	edges: readonly FlowchartDocumentEdge[],
-): FlowchartDocumentPair[] {
+function flowchartDocumentPairs(edges: readonly FlowchartDocumentEdge[]): FlowchartDocumentPair[] {
 	return edges.flatMap(([from, to, label], index) => {
 		const trimmed = label?.trim();
 		return flowchartEdgeEndIds(from).flatMap((source) =>
@@ -176,19 +172,19 @@ export function flowchartDocumentPairs(
 }
 
 /** The internal edge id of a pair: its two ends. */
-export function flowchartEdgeId(source: string, target: string): string {
+function flowchartEdgeId(source: string, target: string): string {
 	return `${source}->${target}`;
 }
 
 /** The diagram id a document builds as: its own, or one made from its title. */
-export function flowchartDocumentId(document: Pick<FlowchartDocument, "id" | "title">): string {
+function flowchartDocumentId(document: Pick<FlowchartDocument, "id" | "title">): string {
 	return document.id ?? (slug(document.title) || "flowchart");
 }
 
 const quoted = (ids: Iterable<string>) => [...ids].map((id) => `"${id}"`).join(", ");
 
 /** Up to three declared ids that look like an unknown one, else every id when there are few. */
-export function nearestFlowchartIds(id: string, known: Iterable<string>): string[] {
+function nearestFlowchartIds(id: string, known: Iterable<string>): string[] {
 	const ids = [...known];
 	const lower = id.toLowerCase();
 	const distance = (left: string, right: string) => {
@@ -248,7 +244,7 @@ interface Degrees {
  * When every node is entered, as when a loop returns to the first step, the first
  * node written is the entry.
  */
-export function deriveFlowchartKinds(
+function deriveFlowchartKinds(
 	nodes: readonly { readonly id: string; readonly label: string; readonly diamond?: boolean }[],
 	pairs: readonly Pick<FlowchartDocumentPair, "source" | "target" | "label">[],
 ): Map<string, FlowchartNodeKind> {
@@ -730,7 +726,7 @@ function graphIssues(
  * The spelling of a reference that case, separators and trailing punctuation do not change.
  * Letters and digits of any script count, so a non-Latin label keeps its key.
  */
-export function flowchartReferenceKey(reference: string): string {
+function flowchartReferenceKey(reference: string): string {
 	return reference
 		.trim()
 		.replace(/[^\p{L}\p{N}_-]+$/gu, "")
@@ -859,7 +855,7 @@ const RELATES = /\b(?:to|into|in|from|on|onto|via|through|with|for|by)\b/iu;
  * such as "replica"; a step on one ("Validate database", "Write to Postgres") or a service of a
  * product ("DynamoDB Streams") is not.
  */
-export function impliedFlowchartNodeShape(label: string): FlowchartNodeShape | undefined {
+function impliedFlowchartNodeShape(label: string): FlowchartNodeShape | undefined {
 	const trimmed = label.trim();
 	if (!trimmed || trimmed.endsWith("?") || ACTS_ON_DATA.test(trimmed) || RELATES.test(trimmed))
 		return undefined;

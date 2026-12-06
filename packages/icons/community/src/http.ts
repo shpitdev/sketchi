@@ -30,7 +30,7 @@ import {
 import { publishCommunityIcon } from "./publish";
 import { communityIconStoreLayer, CommunityIconStore } from "./store";
 
-export const COMMUNITY_PUBLISHES_PER_CLIENT_MINUTE = 10;
+const COMMUNITY_PUBLISHES_PER_CLIENT_MINUTE = 10;
 export interface CommunityEnv {
 	readonly COMMUNITY_ICONS?: D1Client.D1ClientConfig["db"];
 	readonly COMMUNITY_CLIENT_LIMIT?: ClientLimitNamespace;
@@ -48,7 +48,7 @@ export class CommunityHttpRequest extends Context.Service<
 	}
 >()("sketchi/CommunityHttpRequest") {}
 
-export function communityIconResult(icon: CommunityIcon, origin: string): CommunityIconResult {
+function communityIconResult(icon: CommunityIcon, origin: string): CommunityIconResult {
 	const slug = encodeURIComponent(icon.slug);
 	return {
 		slug: communityDiagramSlug(icon.slug),

@@ -15,7 +15,7 @@ import {
 	type VennCircle,
 	type VennLayout,
 } from "./layout";
-export const VENN_SET_ROLE = "venn-set";
+const VENN_SET_ROLE = "venn-set";
 /** A set's circle keeps its role only while it still reads as one: an unlabeled ellipse on its set id. */
 export function isStructurallyValidVennSet(element: {
 	readonly id: string;
@@ -33,11 +33,11 @@ export function isStructurallyValidVennSet(element: {
 const PADDING = 40;
 const INK = SKETCHI_DIAGRAM_PALETTE.ink;
 /** Fills are translucent so each overlap reads as the blend of its sets. */
-export const VENN_FILL_OPACITY = 22;
+const VENN_FILL_OPACITY = 22;
 /** Text on any region's blended fill keeps at least this contrast. */
 const MIN_TEXT_CONTRAST = 7;
 /** The id of a region's group and texts: its set indexes joined by "+". */
-export function vennRegionId(key: readonly number[]): string {
+function vennRegionId(key: readonly number[]): string {
 	return `venn:region:${Arr.join(Arr.map(key, String), "+")}`;
 }
 type Rgb = readonly [number, number, number];
@@ -61,13 +61,13 @@ function luminance(color: Rgb): number {
 	}) as unknown as Rgb;
 	return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
-export function contrastRatio(a: string, b: string): number {
+function contrastRatio(a: string, b: string): number {
 	const la = luminance(rgb(a));
 	const lb = luminance(rgb(b));
 	return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 }
 /** The color a region shows: each of its sets' fills composited over the surface in order. */
-export function vennRegionFill(
+function vennRegionFill(
 	surface: string,
 	fills: readonly string[],
 	key: readonly number[],
@@ -93,7 +93,7 @@ function allKeys(count: number): number[][] {
  * Fill tints for the sets: their own colors, lightened toward white only as far
  * as needed for ink to read on every region's blend.
  */
-export function vennFills(surface: string, colors: readonly string[]): string[] {
+function vennFills(surface: string, colors: readonly string[]): string[] {
 	const keys = allKeys(colors.length);
 	for (let step = 0; step <= 10; step += 1) {
 		const fills = Arr.map(colors, (color) => hex(mix(rgb(color), [255, 255, 255], step / 10)));
@@ -108,7 +108,7 @@ export function vennFills(surface: string, colors: readonly string[]): string[] 
 	return Arr.map(colors, () => "#ffffff");
 }
 /** A set's label color: its own hue, darkened until it reads on the surface. */
-export function vennLabelColor(surface: string, color: string): string {
+function vennLabelColor(surface: string, color: string): string {
 	for (let step = 0; step <= 20; step += 1) {
 		const shade = hex(mix(rgb(color), [0, 0, 0], step / 20));
 		if (contrastRatio(shade, surface) >= 4.5) return shade;

@@ -89,7 +89,7 @@ function editDistance(left: string, right: string): number {
 }
 
 /** Up to three ids that look like what was typed: containing it, or a few edits away. */
-export function closestIds(input: string, ids: ReadonlyArray<string>): string[] {
+function closestIds(input: string, ids: ReadonlyArray<string>): string[] {
 	const needle = input.toLowerCase();
 	const budget = Math.max(2, Math.floor(needle.length / 3));
 	return ids

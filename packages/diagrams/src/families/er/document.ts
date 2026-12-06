@@ -4,7 +4,7 @@ import { cleanToolString, slug } from "../../clean-text";
 
 import { DiagramStyle, SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
 
-export const erDiagramType = "er" as const;
+const erDiagramType = "er" as const;
 
 /**
  * How many rows of an entity relate to one row of the other entity, drawn at
@@ -12,24 +12,18 @@ export const erDiagramType = "er" as const;
  * and a foot for one or many, and a ring before the bar or foot when the
  * relationship is optional.
  */
-export const ER_CARDINALITIES = [
-	"one",
-	"zero-or-one",
-	"many",
-	"one-or-many",
-	"zero-or-many",
-] as const;
-export const ErCardinalitySchema = Schema.Literals(ER_CARDINALITIES);
+const ER_CARDINALITIES = ["one", "zero-or-one", "many", "one-or-many", "zero-or-many"] as const;
+const ErCardinalitySchema = Schema.Literals(ER_CARDINALITIES);
 export type ErCardinality = (typeof ER_CARDINALITIES)[number];
 
 /** Larger schemas stop reading as one diagram; split them by area instead. */
-export const ER_MAX_ENTITIES = 30;
-export const ER_MAX_FIELDS_PER_ENTITY = 40;
-export const ER_MAX_FIELDS = 240;
-export const ER_MAX_RELATIONSHIPS = 60;
+const ER_MAX_ENTITIES = 30;
+const ER_MAX_FIELDS_PER_ENTITY = 40;
+const ER_MAX_FIELDS = 240;
+const ER_MAX_RELATIONSHIPS = 60;
 /** Names and types stay on one line, so their table grows to fit them. */
-export const ER_MAX_NAME_LENGTH = 64;
-export const ER_MAX_ISSUES = 20;
+const ER_MAX_NAME_LENGTH = 64;
+const ER_MAX_ISSUES = 20;
 
 /** One column of an entity: its name, optional type, and key and null markers. */
 export const ErField = Schema.Struct({
@@ -185,7 +179,6 @@ export const ErValidationIssueCodeSchema = Schema.Literals([
 	"missing_relationship_field",
 	"self_referencing_field",
 ]);
-export type ErValidationIssueCode = typeof ErValidationIssueCodeSchema.Type;
 
 export const ErValidationIssue = Schema.Struct({
 	code: ErValidationIssueCodeSchema,
@@ -228,7 +221,7 @@ export function erNameKey(name: string): string {
 	return name.trim().toLowerCase();
 }
 
-export function getErValidationIssues(diagram: ErDiagram): ErValidationIssue[] {
+function getErValidationIssues(diagram: ErDiagram): ErValidationIssue[] {
 	const issues: ErValidationIssue[] = [];
 	const fieldCount = diagram.entities.reduce((sum, entity) => sum + entity.fields.length, 0);
 	if (diagram.entities.length > ER_MAX_ENTITIES) {
@@ -639,7 +632,7 @@ const CARDINALITY_ALIASES: Readonly<Record<string, ErCardinality>> = {
 };
 
 /** A cardinality as written, read as one of the five, or kept as given when it is none of them. */
-export function resolveErCardinality(value: unknown): unknown {
+function resolveErCardinality(value: unknown): unknown {
 	if (typeof value !== "string") return value;
 	const key = value
 		.trim()

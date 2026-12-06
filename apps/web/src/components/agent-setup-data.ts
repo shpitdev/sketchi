@@ -2,11 +2,11 @@ import { PORTABLE_SKILL_URL } from "../lib/portable-skill";
 
 const mcpEndpoint = "https://playground.sketchi.app/mcp";
 /** The first ask on every agent page: what a person would actually type. */
-export const FIRST_DIAGRAM_PROMPT = "Use Sketchi to draw our release approval flow as a flowchart.";
+const FIRST_DIAGRAM_PROMPT = "Use Sketchi to draw our release approval flow as a flowchart.";
 
 export type AgentSetupId = "codex" | "opencode" | "claude-code" | "antigravity";
 
-export interface AgentSetupStep {
+interface AgentSetupStep {
 	label: string;
 	/**
 	 * What the copy button writes. `shell` steps must run as pasted: long

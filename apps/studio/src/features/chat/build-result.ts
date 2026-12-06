@@ -12,7 +12,7 @@ type MessagePart = ChatMessage["parts"][number];
 /** A canonical build result from any Studio build tool. */
 export type StudioBuildResult = FamilyBuildResult;
 
-export type DiagramToolPartType = DiagramFamily["toolPart"];
+type DiagramToolPartType = DiagramFamily["toolPart"];
 
 export interface DiagramToolPart {
 	type: DiagramToolPartType;
@@ -95,7 +95,7 @@ export function buildResultOf(part: DiagramToolPart): StudioBuildResult | undefi
 	return result;
 }
 
-export function artifactFromResponse(result: StudioBuildResult): ReadyStudioArtifact | null {
+function artifactFromResponse(result: StudioBuildResult): ReadyStudioArtifact | null {
 	if (!result.ok) {
 		return null;
 	}
@@ -107,7 +107,7 @@ export function artifactFromResponse(result: StudioBuildResult): ReadyStudioArti
 	return { artifactId, urls: artifactFileUrls(artifactId) };
 }
 
-export function sceneFromResult(result: StudioBuildResult | undefined): CanvasSpec | null {
+function sceneFromResult(result: StudioBuildResult | undefined): CanvasSpec | null {
 	if (!result?.ok) {
 		return null;
 	}

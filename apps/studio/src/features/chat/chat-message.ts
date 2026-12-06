@@ -24,7 +24,7 @@ export interface ChatMessage {
 		| ChatToolPart
 	>;
 }
-export function parseToolJson(text: string, partial = false): unknown {
+function parseToolJson(text: string, partial = false): unknown {
 	try {
 		// AG-UI streams argument fragments. Partial parsing is only for the live preview;
 		// completed calls and results must be valid JSON before replay.

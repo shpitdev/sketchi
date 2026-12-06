@@ -213,7 +213,7 @@ export const FAMILY_OPTIONS = {
 export type FamilyOptionName = keyof typeof FAMILY_OPTIONS;
 export const FAMILY_OPTION_NAMES = Object.keys(FAMILY_OPTIONS).filter(isFamilyOptionName);
 
-export function isFamilyOptionName(name: string): name is FamilyOptionName {
+function isFamilyOptionName(name: string): name is FamilyOptionName {
 	return Object.hasOwn(FAMILY_OPTIONS, name);
 }
 

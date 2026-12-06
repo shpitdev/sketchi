@@ -2,7 +2,7 @@
 export const SITE_URL = "https://sketchi.app";
 
 /** Site name used for og:site_name. */
-export const SITE_NAME = "Sketchi";
+const SITE_NAME = "Sketchi";
 
 /** What the home page and pages without their own copy say Sketchi does. */
 export const SITE_DESCRIPTION =
@@ -30,7 +30,7 @@ type MetaTag =
 type LinkTag = { rel: string; href: string };
 
 /** Turn a route path into an absolute, canonical URL. */
-export function absoluteUrl(path: string): string {
+function absoluteUrl(path: string): string {
 	const normalized = path.startsWith("/") ? path : `/${path}`;
 	return `${SITE_URL}${normalized}`;
 }

@@ -221,9 +221,5 @@ export const flowchartBuild = defineBuild({
 	],
 	renderHint: "Simplify the graph or retry with a smaller flowchart.",
 });
-
-export type BuildFlowchartRequest = typeof flowchartBuild.request.Type;
 export type BuildFlowchartResult = typeof flowchartBuild.result.Type;
-export type BuildFlowchartAccepted = typeof flowchartBuild.accepted.Type;
-export type BuildFlowchartRejected = typeof flowchartBuild.rejected.Type;
 export type BuildFlowchartToolInput = typeof flowchartBuild.toolInput.Type;

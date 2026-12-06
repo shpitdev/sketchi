@@ -1,4 +1,4 @@
-export const DEFAULT_GENERATOR_COMMAND_ENV = "SKETCHI_GENERATOR_COMMAND";
+const DEFAULT_GENERATOR_COMMAND_ENV = "SKETCHI_GENERATOR_COMMAND";
 
 export interface CliOptions {
 	all: boolean;

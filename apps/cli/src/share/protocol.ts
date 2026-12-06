@@ -14,16 +14,16 @@ export const EXCALIDRAW_POST_ENDPOINT = "https://json.excalidraw.com/api/v2/post
 export const EXCALIDRAW_GET_ENDPOINT = "https://json.excalidraw.com/api/v2/";
 export const MAX_SHARE_LINK_LENGTH = 4 * 1024;
 export const MAX_SHARE_BODY_BYTES = 2 * 1024 * 1024;
-export const MAX_DECOMPRESSED_BYTES = 16 * 1024 * 1024;
+const MAX_DECOMPRESSED_BYTES = 16 * 1024 * 1024;
 /** Every canvas Sketchi accepts fits a share link. */
-export const MAX_SHARE_ELEMENTS = CANVAS_LIMITS.maxExportedElements;
-export const MAX_SHARE_STRUCTURE_DEPTH = 64;
+const MAX_SHARE_ELEMENTS = CANVAS_LIMITS.maxExportedElements;
+const MAX_SHARE_STRUCTURE_DEPTH = 64;
 export const MAX_POST_RESPONSE_BYTES = 64 * 1024;
 export const SHARE_BACKEND_TIMEOUT_MS = 15_000;
 export const OPENER_WAIT_MS = 3_000;
-export const EXCALIFONT_FONT_FAMILY = 5;
+const EXCALIFONT_FONT_FAMILY = 5;
 
-export const SUPPORTED_ELEMENT_TYPES = [
+const SUPPORTED_ELEMENT_TYPES = [
 	"rectangle",
 	"ellipse",
 	"diamond",

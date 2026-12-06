@@ -15,7 +15,7 @@ import type { DiagramScenarioDifficulty } from "./diagram-scenarios";
 import { key, list, matchesAny, withoutSpaces } from "./text-keys";
 
 /** A person the prompt names: the names and titles they may go by, and whom they report to. */
-export interface OrgChartScenarioPerson {
+interface OrgChartScenarioPerson {
 	readonly names: readonly string[];
 	/** Accepted titles; empty when the prompt states none. */
 	readonly titles: readonly string[];
@@ -27,7 +27,7 @@ export interface OrgChartScenarioPerson {
 }
 
 /** A dotted-line report the prompt states, between people by key. */
-export interface OrgChartScenarioDottedLine {
+interface OrgChartScenarioDottedLine {
 	readonly report: string;
 	readonly manager: string;
 	/** The scope or reason the prompt gives for it, which its label carries. */

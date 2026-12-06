@@ -33,9 +33,9 @@ export const CARD_COLORS = {
 } as const;
 
 /** The site's typeface, Hanken Grotesk, in the weights cards use. */
-export const CARD_FONT = "Hanken Grotesk";
+const CARD_FONT = "Hanken Grotesk";
 
-export function escapeXml(text: string): string {
+function escapeXml(text: string): string {
 	return text.replace(/[<>&"']/gu, (character) => `&#${character.codePointAt(0)};`);
 }
 

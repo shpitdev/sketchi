@@ -74,10 +74,7 @@ function corners(points: readonly ScenePoint[]): ScenePoint[] {
  * widest radius it has room for: half of a run between two corners, all of an
  * end's run but its straight part.
  */
-export function curvedPoints(
-	route: readonly ScenePoint[],
-	scale = 1,
-): [ScenePoint, ...ScenePoint[]] {
+function curvedPoints(route: readonly ScenePoint[], scale = 1): [ScenePoint, ...ScenePoint[]] {
 	const points = corners(route);
 	if (points.length < 3) return points as [ScenePoint, ...ScenePoint[]];
 	const curved: ScenePoint[] = [points[0]!];

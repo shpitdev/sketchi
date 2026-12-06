@@ -13,7 +13,7 @@ import { recordMetric } from "@sketchi/observability";
 import { Effect, Metric, Ref, Semaphore } from "effect";
 
 /** Studio renders the inline scene and offers the Excalidraw download. */
-export const STUDIO_ARTIFACT_OPTIONS: NonNullable<BuildOptions> = {
+const STUDIO_ARTIFACT_OPTIONS: NonNullable<BuildOptions> = {
 	artifactFormats: ["scene", "excalidraw"],
 	inlineArtifacts: ["scene"],
 };
@@ -96,7 +96,7 @@ export const attemptLimitIssue: BuildIssue = {
 	hint: "Explain that the draft needs another pass and invite the user to simplify or clarify the request.",
 };
 
-export const turnAlreadyAcceptedIssue: BuildIssue = {
+const turnAlreadyAcceptedIssue: BuildIssue = {
 	code: "quality_below_threshold",
 	severity: "error",
 	stage: "quality",

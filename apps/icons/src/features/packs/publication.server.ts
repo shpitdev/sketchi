@@ -54,8 +54,8 @@ export const EXCALIDRAW_LIBRARY_BACKEND =
 const GITHUB_API = "https://api.github.com";
 const PULL_REQUEST_URL =
 	/^https:\/\/github\.com\/excalidraw\/excalidraw-libraries\/pull\/(?<number>[1-9]\d{0,9})$/u;
-export const PUBLISHES_PER_CLIENT_HOUR = 3;
-export const PULL_REQUEST_RECHECK_MS: Readonly<Record<PullRequestState | "unread", number>> = {
+const PUBLISHES_PER_CLIENT_HOUR = 3;
+const PULL_REQUEST_RECHECK_MS: Readonly<Record<PullRequestState | "unread", number>> = {
 	unread: 600_000,
 	open: 600_000,
 	closed: 21_600_000,
@@ -75,7 +75,7 @@ export interface ExcalidrawPublishEnv {
 	/** Controlled/local deployments can serve the same trusted collection paths locally. */
 	readonly EXCALIDRAW_LIBRARY_RAW_ORIGIN?: string;
 }
-export const publishingEnabled = (env: ExcalidrawPublishEnv) =>
+const publishingEnabled = (env: ExcalidrawPublishEnv) =>
 	env.EXCALIDRAW_LIBRARY_SUBMIT === "on" && env.COMMUNITY_ICONS !== undefined;
 const State = Schema.Literals(["open", "closed", "merged"]);
 const SubmissionRow = Schema.Struct({
@@ -133,7 +133,7 @@ function mergedLibraryUrl(installUrl: string): string | undefined {
 	library.pathname = Array.join(path, "/");
 	return library.href;
 }
-export function mergedInstallUrl(installUrl: string): string | undefined {
+function mergedInstallUrl(installUrl: string): string | undefined {
 	const url = URL.parse(installUrl);
 	const library = mergedLibraryUrl(installUrl);
 	if (!url || !library) return undefined;
@@ -181,7 +181,7 @@ export function packExcalidrawStates(
 		}),
 	);
 }
-export function installLinkFromPullRequest(body: string): string | undefined {
+function installLinkFromPullRequest(body: string): string | undefined {
 	const link = /\[Installation link\]\((?<href>[^)\s]+)\)/u.exec(body)?.groups?.["href"];
 	return link && isExcalidrawInstallUrl(link) ? link : undefined;
 }

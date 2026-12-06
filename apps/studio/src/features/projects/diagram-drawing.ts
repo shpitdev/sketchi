@@ -4,7 +4,7 @@ import { HttpApiClient } from "effect/http-api";
 import { StudioHttpApi } from "./http-api";
 import { Atom } from "effect/reactivity";
 import { StudioRecordIdSchema } from "./contracts";
-import type { StudioDiagramSummary, StudioDrawing, StudioProjectSummary } from "./contracts";
+import type { StudioDrawing } from "./contracts";
 import { StudioApi, projectsRuntime } from "./client";
 import { loadArtifactReview } from "../artifacts/artifact-view-client";
 import { readDrawingDraft } from "./drawing-drafts";
@@ -14,16 +14,8 @@ const decodeDrawing = HttpApiClient.decodeResponse(StudioHttpApi, {
 	endpoint: "drawing",
 });
 
-export interface DiagramDrawing {
-	diagram: StudioDiagramSummary;
-	project: StudioProjectSummary;
-	scene: ExcalidrawScene;
-}
-
 /** The diagram's saved drawing, or its generated scene before the first Save. */
-export const loadDiagramDrawing = Effect.fn("Studio.diagram.drawing")(function* (
-	diagramId: string,
-) {
+const loadDiagramDrawing = Effect.fn("Studio.diagram.drawing")(function* (diagramId: string) {
 	const id = yield* Schema.decodeUnknownEffect(StudioRecordIdSchema)(diagramId);
 	const api = yield* StudioApi;
 	const details = yield* api.projects.diagram({ params: { diagramId: id } });
@@ -60,7 +52,7 @@ export const editableDiagramDrawing = Atom.family((diagramId: string) =>
 		.pipe(Atom.setIdleTTL(0), Atom.withServerValueInitial),
 );
 
-export function sceneFromDrawing(drawing: StudioDrawing): ExcalidrawScene {
+function sceneFromDrawing(drawing: StudioDrawing): ExcalidrawScene {
 	return {
 		appState: { ...drawing.appState },
 		// Stored drawings are validated Excalidraw elements; this is the one cast back.

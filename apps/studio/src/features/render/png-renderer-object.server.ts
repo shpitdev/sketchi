@@ -21,7 +21,7 @@ import {
 	type PngRenderTiming,
 } from "./browser-render-pool.server";
 
-export interface CodeModePngRendererEnv {
+interface CodeModePngRendererEnv {
 	readonly BROWSER?: CloudflareBrowserRunBinding;
 	readonly TELEMETRY_SPANS?: TelemetryPipeline;
 }

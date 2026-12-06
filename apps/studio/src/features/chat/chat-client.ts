@@ -9,19 +9,19 @@ import { deriveBuildState } from "./build-result";
 import { chatMessageViews, type ChatStatus } from "./chat-message";
 import { messageText, studioChatRequestMessages } from "./studio-chat-request";
 
-export interface StudioChatState {
+interface StudioChatState {
 	readonly messages: ReadonlyArray<AgUiSchema.Message>;
 	readonly completed: ReadonlySet<string>;
 	readonly status: ChatStatus;
 	readonly error: string | undefined;
 }
-export const emptyChat: StudioChatState = {
+const emptyChat: StudioChatState = {
 	messages: [],
 	completed: new Set(),
 	status: "ready",
 	error: undefined,
 };
-export function applyChatEvent(
+function applyChatEvent(
 	state: StudioChatState,
 	event: AgUiSchema.Event,
 	runId: string,
@@ -123,7 +123,7 @@ export function applyChatEvent(
 			return state;
 	}
 }
-export class StudioChatError extends Schema.TaggedError<
+class StudioChatError extends Schema.TaggedError<
 	StudioChatError,
 	{ readonly brand: unique symbol }
 >()("StudioChatError", { message: Schema.String }) {}

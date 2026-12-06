@@ -4,22 +4,22 @@ import { cleanToolString, slug, uniqueId } from "../../clean-text";
 
 import { DiagramStyle, SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
 
-export const stateMachineDiagramType = "state-machine" as const;
+const stateMachineDiagramType = "state-machine" as const;
 
 /**
  * A named state, a final state (ending in a bullseye) or a choice
  * pseudostate (a diamond whose outgoing transitions carry guards).
  */
-export const STATE_MACHINE_STATE_KINDS = ["state", "final", "choice"] as const;
-export const STATE_MACHINE_DIRECTIONS = ["TB", "LR"] as const;
+const STATE_MACHINE_STATE_KINDS = ["state", "final", "choice"] as const;
+const STATE_MACHINE_DIRECTIONS = ["TB", "LR"] as const;
 
 /** Larger machines stop reading as one diagram; split them instead. */
-export const STATE_MACHINE_MAX_STATES = 30;
-export const STATE_MACHINE_MAX_TRANSITIONS = 60;
-export const STATE_MACHINE_MAX_COMPOSITES = 6;
-export const STATE_MACHINE_MAX_ISSUES = 20;
+const STATE_MACHINE_MAX_STATES = 30;
+const STATE_MACHINE_MAX_TRANSITIONS = 60;
+const STATE_MACHINE_MAX_COMPOSITES = 6;
+const STATE_MACHINE_MAX_ISSUES = 20;
 
-export const StateMachineStateKindSchema = Schema.Literals(STATE_MACHINE_STATE_KINDS);
+const StateMachineStateKindSchema = Schema.Literals(STATE_MACHINE_STATE_KINDS);
 export type StateMachineStateKind = typeof StateMachineStateKindSchema.Type;
 
 /**
@@ -56,11 +56,11 @@ export const StateMachineTransition = Schema.Struct({
 
 export interface StateMachineTransition extends Schema.Schema.Type<typeof StateMachineTransition> {}
 
-export const StateMachineLayout = Schema.Struct({
+const StateMachineLayout = Schema.Struct({
 	direction: Schema.Literals(STATE_MACHINE_DIRECTIONS),
 }).annotate({ identifier: "StateMachineLayout" });
 
-export interface StateMachineLayout extends Schema.Schema.Type<typeof StateMachineLayout> {}
+interface StateMachineLayout extends Schema.Schema.Type<typeof StateMachineLayout> {}
 
 /**
  * The canonical state machine: states (some composite), the state the machine
@@ -154,7 +154,6 @@ export const StateMachineValidationIssueCodeSchema = Schema.Literals([
 	"unguarded_choice_branch",
 	"unreachable_state",
 ]);
-export type StateMachineValidationIssueCode = typeof StateMachineValidationIssueCodeSchema.Type;
 
 export const StateMachineValidationIssue = Schema.Struct({
 	code: StateMachineValidationIssueCodeSchema,
@@ -219,9 +218,7 @@ export function stateInitial(
 }
 
 /** Materialize the core entry default without changing authored input or explicit entries. */
-export function resolveStateMachineInitials<T extends Pick<StateMachineDiagram, "states">>(
-	diagram: T,
-): T {
+function resolveStateMachineInitials<T extends Pick<StateMachineDiagram, "states">>(diagram: T): T {
 	return {
 		...diagram,
 		states: diagram.states.map((state) => {
@@ -312,7 +309,7 @@ function reachableStates(diagram: StateMachineDiagram): Set<string> {
 	return reached;
 }
 
-export function getStateMachineValidationIssues(
+function getStateMachineValidationIssues(
 	diagram: StateMachineDiagram,
 ): StateMachineValidationIssue[] {
 	diagram = resolveStateMachineInitials(diagram);

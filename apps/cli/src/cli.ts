@@ -48,7 +48,7 @@ import {
 	OutputWriterLive,
 } from "./terminal/output";
 
-export const sketchiCommand = rootCommand.pipe(
+const sketchiCommand = rootCommand.pipe(
 	Command.withSubcommands([
 		generateCommand,
 		reviseCommand,
@@ -103,7 +103,7 @@ const excalidrawShareLayer = Layer.provide(
 );
 
 /** The application with its storage root, clipboard, and output chosen by the caller, for tests. */
-export function makeCliApplicationLayer({
+function makeCliApplicationLayer({
 	clipboard,
 	output,
 	storageRoot,

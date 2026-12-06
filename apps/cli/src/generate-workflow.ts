@@ -41,7 +41,7 @@ export interface GenerateWorkflowResult {
 	readonly artifact: GeneratedArtifact;
 }
 
-export function generatedDestination(id: string, format: DiagramFormat): string {
+function generatedDestination(id: string, format: DiagramFormat): string {
 	switch (format) {
 		case "png":
 			return `${id}.png`;
@@ -103,7 +103,7 @@ export const exportCreatedDiagram = Effect.fn("sketchi.cli.exportCreatedDiagram"
 type PostGenerationExportFailure = CliExportError | CliFilesystemError | CliStorageError;
 
 /** Attach the already-committed record and a safe retry to every export-stage failure. */
-export function preserveCreatedRecordOnExportFailure(
+function preserveCreatedRecordOnExportFailure(
 	error: PostGenerationExportFailure,
 	diagramId: string,
 	format: DiagramFormat,

@@ -9,7 +9,7 @@ import {
 
 type TextElement = Extract<SceneElement, { type: "text" }>;
 
-export interface GanttMarkReadout {
+interface GanttMarkReadout {
 	readonly id: string;
 	readonly milestone: boolean;
 	readonly left: number;
@@ -22,7 +22,7 @@ export interface GanttMarkReadout {
 	readonly end: number;
 }
 
-export interface GanttDependencyReadout {
+interface GanttDependencyReadout {
 	readonly from: string;
 	readonly to: string;
 	readonly points: readonly ScenePoint[];

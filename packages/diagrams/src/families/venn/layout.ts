@@ -1,15 +1,15 @@
 import { String as Str, Array as Arr, Option } from "effect";
 import { estimateTextWidth, wrapTextToWidth } from "@sketchi/drawing";
 import { vennRegionKey, type VennDiagram } from "./document";
-export const VENN_ITEM_FONT = 15;
-export const VENN_REGION_LABEL_FONT = 17;
-export const VENN_COUNT_FONT = 26;
+const VENN_ITEM_FONT = 15;
+const VENN_REGION_LABEL_FONT = 17;
+const VENN_COUNT_FONT = 26;
 export const VENN_SET_LABEL_FONT = 20;
 export const VENN_LINE_HEIGHT = 1.35;
 /** Text keeps at least this far inside its region, clear of every outline. */
-export const VENN_TEXT_MARGIN = 10;
+const VENN_TEXT_MARGIN = 10;
 /** A set's label sits this far outside its circle. */
-export const VENN_SET_LABEL_GAP = 10;
+const VENN_SET_LABEL_GAP = 10;
 /** Items in one region stand this far apart; lines of one item sit flush. */
 const ITEM_GAP = 7;
 const REGION_LABEL_GAP = 4;
@@ -24,7 +24,7 @@ const SEPARATION_PENALTY = 0.4;
 const WRAP_WIDTHS = [Infinity, 220, 170, 130, 100, 75] as const;
 /** How much larger a region may grow to keep its lines whole rather than wrap them. */
 const WRAP_ALLOWANCE = 0.2;
-export interface VennPoint {
+interface VennPoint {
 	readonly x: number;
 	readonly y: number;
 }
@@ -38,7 +38,7 @@ export interface VennBox {
 	readonly bottom: number;
 }
 /** One line of a region's text, its top relative to the block's top. */
-export interface VennTextLine {
+interface VennTextLine {
 	readonly text: string;
 	readonly fontSize: number;
 	readonly width: number;
@@ -46,7 +46,7 @@ export interface VennTextLine {
 	readonly top: number;
 }
 /** One drawn text of a region: its label, one item (possibly wrapped), or its count. */
-export interface VennTextPiece {
+interface VennTextPiece {
 	readonly role: "label" | "item" | "count";
 	readonly index: number;
 	readonly text: string;
@@ -56,13 +56,13 @@ export interface VennTextPiece {
 	readonly top: number;
 	readonly lines: readonly VennTextLine[];
 }
-export interface VennBlock {
+interface VennBlock {
 	readonly pieces: readonly VennTextPiece[];
 	readonly lines: readonly VennTextLine[];
 	readonly width: number;
 	readonly height: number;
 }
-export interface VennRegionPlan {
+interface VennRegionPlan {
 	/** Set indexes, ascending. */
 	readonly key: readonly number[];
 	readonly block: VennBlock;
@@ -71,7 +71,7 @@ export interface VennRegionPlan {
 	/** The closest any line comes to an outline it must stay clear of. */
 	readonly clearance: number;
 }
-export interface VennSetLabelPlan {
+interface VennSetLabelPlan {
 	readonly text: string;
 	readonly width: number;
 	readonly height: number;
@@ -222,7 +222,7 @@ function blockOptions(content: RegionContent): VennBlock[] {
 	return options;
 }
 /** Unit-radius centres of the symmetric arrangement, centroid at the origin. */
-export function vennUnitCentres(count: number, separation: number): VennPoint[] {
+function vennUnitCentres(count: number, separation: number): VennPoint[] {
 	const d = separation;
 	if (count === 2)
 		return [
@@ -256,7 +256,7 @@ export function outsideClearance(box: VennBox, circle: VennCircle): number {
 	return Math.hypot(dx, dy) - circle.r;
 }
 /** The clearance of a box from a region's outlines: inside its own sets, outside the rest. */
-export function regionClearance(
+function regionClearance(
 	box: VennBox,
 	circles: readonly VennCircle[],
 	key: readonly number[],
@@ -272,7 +272,7 @@ export function regionClearance(
 	}
 	return clearance;
 }
-export function lineBox(line: VennTextLine, centre: VennPoint, blockHeight: number): VennBox {
+function lineBox(line: VennTextLine, centre: VennPoint, blockHeight: number): VennBox {
 	const top = centre.y - blockHeight / 2 + line.top;
 	return {
 		left: centre.x - line.width / 2,

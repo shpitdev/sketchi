@@ -10,7 +10,7 @@ import {
 import type { ErDiagram, ErEntity, ErRelationship } from "./document";
 
 /** What an ER diagram can miss of the tables its request creates as SQL. */
-export type ErCoverageCode =
+type ErCoverageCode =
 	| "er_table_missing"
 	| "er_column_missing"
 	| "er_marker_mismatch"

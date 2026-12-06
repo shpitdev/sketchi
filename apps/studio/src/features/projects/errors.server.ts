@@ -65,23 +65,13 @@ export class StudioSourceArtifactError extends Schema.TaggedError<
 	status: Schema.Number,
 }) {}
 
-export class StudioInvalidInputError extends Schema.TaggedError<
-	StudioInvalidInputError,
-	{ readonly brand: unique symbol }
->()("StudioInvalidInputError", {
-	cause: Schema.optionalKey(Schema.Defect()),
-	message: Schema.String,
-}) {}
-
-export type StudioPersistenceError =
+type StudioPersistenceError =
 	| StudioDecodeError
 	| StudioNotFoundError
 	| StudioOwnershipError
 	| StudioStorageError;
 
 export type StudioProjectsError = StudioPersistenceError | StudioSourceArtifactError;
-
-export type StudioHttpError = StudioInvalidInputError | StudioProjectsError | StudioSessionError;
 
 export function failureMessage(cause: unknown, fallback: string): string {
 	return cause instanceof Error ? cause.message : fallback;

@@ -2,7 +2,7 @@ import { Context, Effect } from "effect";
 
 import { StudioSourceArtifactError } from "./errors.server";
 
-export interface StudioSourceArtifact {
+interface StudioSourceArtifact {
 	diagramId: string;
 	title: string;
 }

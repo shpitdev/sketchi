@@ -29,7 +29,7 @@ import {
 
 import { breakRulesUnderText } from "../../graph/scene-rules";
 
-export const CHART_MARK_ROLE = "chart-mark";
+const CHART_MARK_ROLE = "chart-mark";
 
 /** A chart mark keeps its role only while it still reads as one: an unlabeled shape on its chart id. */
 export function isStructurallyValidChartMark(element: {
@@ -162,13 +162,13 @@ function contrast(a: number, b: number): number {
 }
 
 /** Ink or white, whichever contrasts more with the fill. */
-export function textOn(fill: string): string {
+function textOn(fill: string): string {
 	const background = luminance(fill);
 	return contrast(background, luminance(INK)) >= contrast(background, 1) ? INK : "#ffffff";
 }
 
 /** Pies need one color per slice; seven slices skip violet, which sits too close to blue at the seam. */
-export function chartColors(count: number, ring: boolean): string[] {
+function chartColors(count: number, ring: boolean): string[] {
 	const colors: string[] = [...CHART_SERIES_COLORS.slice(0, count)];
 	if (ring && count === 7) colors[6] = CHART_SERIES_COLORS[7];
 	return colors;

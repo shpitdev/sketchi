@@ -52,7 +52,7 @@ import { DiagramGenerationPrompt } from "./messages";
 import { repeatedJsonKeys } from "./repeated-keys";
 import { DiagramStyle, flowchartStylesAsNodeColors, generatedStyles } from "./styling";
 
-export const diagramGenerationProviderIds: readonly [
+const diagramGenerationProviderIds: readonly [
 	"fixture",
 	"cloudflare-anthropic",
 	"cloudflare-google-ai-studio",
@@ -95,7 +95,7 @@ export interface DiagramGenerationCandidate extends Schema.Schema.Type<
 	typeof DiagramGenerationCandidate
 > {}
 
-export const DiagramGenerationCandidateSummary = Schema.Struct({
+const DiagramGenerationCandidateSummary = Schema.Struct({
 	attempts: Schema.optional(Schema.Number),
 	diagnostics: Schema.Array(Schema.String).pipe(Schema.mutable),
 	warnings: Schema.optionalKey(Schema.Array(StateMachineDefaultWarningSchema).pipe(Schema.mutable)),
@@ -109,17 +109,17 @@ export const DiagramGenerationCandidateSummary = Schema.Struct({
 	usage: Schema.optional(DiagramGenerationUsage),
 }).annotate({ identifier: "DiagramGenerationCandidateSummary" });
 
-export interface DiagramGenerationCandidateSummary extends Schema.Schema.Type<
+interface DiagramGenerationCandidateSummary extends Schema.Schema.Type<
 	typeof DiagramGenerationCandidateSummary
 > {}
 
-export const DiagramGenerationScenarioOutput = Schema.Struct({
+const DiagramGenerationScenarioOutput = Schema.Struct({
 	candidates: Schema.Array(DiagramGenerationCandidateSummary).pipe(Schema.mutable),
 	model: Schema.String,
 	scenarioId: Schema.String,
 }).annotate({ identifier: "DiagramGenerationScenarioOutput" });
 
-export interface DiagramGenerationScenarioOutput extends Schema.Schema.Type<
+interface DiagramGenerationScenarioOutput extends Schema.Schema.Type<
 	typeof DiagramGenerationScenarioOutput
 > {}
 

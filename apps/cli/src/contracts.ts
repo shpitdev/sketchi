@@ -99,7 +99,7 @@ export interface DiagramSummary {
 }
 
 /** Failed entries deliberately carry no inferred record metadata. */
-export interface DiagramListFailure extends Partial<DiagramSummary> {
+interface DiagramListFailure extends Partial<DiagramSummary> {
 	readonly id: string;
 	readonly status: "unavailable";
 	readonly code: string;

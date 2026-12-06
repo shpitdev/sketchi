@@ -13,7 +13,7 @@ import { createRouteRelease, routeEntersShape, routeReleased } from "@sketchi/dr
 
 export type Point = [number, number];
 
-export interface EditorBinding {
+interface EditorBinding {
 	readonly elementId: string;
 	readonly fixedPoint?: Point | null;
 	readonly focus: number;
@@ -107,7 +107,7 @@ export interface ExcalidrawEditor {
 }
 
 /** How far Excalidraw keeps an elbow arrow end it has to re-place off its outline. */
-export const FIXED_BINDING_DISTANCE = 5;
+const FIXED_BINDING_DISTANCE = 5;
 /**
  * How far inside a rounded corner Excalidraw may leave an end: its curve
  * intersection finds one root, sometimes where the line leaves the corner, and
@@ -141,7 +141,7 @@ export const isBoundArrow = (element: EditorElement) =>
 	Boolean(element.startBinding || element.endBinding);
 
 /** A route Excalidraw keeps as drawn: a sharp polyline, or an elbow arrow with pinned runs. */
-export const keptAsDrawn = (arrow: EditorElement) =>
+const keptAsDrawn = (arrow: EditorElement) =>
 	arrow.elbowed
 		? (arrow.fixedSegments?.length ?? 0) > 0
 		: (arrow.points?.length ?? 0) > 2 && arrow.roundness === null;
@@ -252,7 +252,7 @@ const overlap = (a: EditorElement, b: EditorElement, pad: number) =>
 	b.y - pad < a.y + a.height;
 
 /** What a click on a shape selects: its outermost group, else the shape. */
-export function selection(scene: EditorScene, shape: EditorElement): EditorElement[] {
+function selection(scene: EditorScene, shape: EditorElement): EditorElement[] {
 	const group = shape.groupIds.at(-1);
 	return group
 		? scene.getNonDeletedElements().filter((element) => element.groupIds.includes(group))

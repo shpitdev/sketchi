@@ -15,7 +15,7 @@ export type LucideIconNode = readonly (readonly [string, Readonly<Record<string,
 type Point = readonly [number, number];
 
 /** The recipe parts this transcription emits (the IconRecipe format in diagram-core). */
-export type TranscribedPart =
+type TranscribedPart =
 	| {
 			readonly kind: "ellipse";
 			readonly cx: number;

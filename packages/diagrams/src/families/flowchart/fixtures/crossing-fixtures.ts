@@ -2,15 +2,12 @@
 import { Result } from "effect";
 import { parseFlowchartDiagram } from "../diagram";
 import contentModeration from "./crossings/content-moderation";
-import expenseOutOfPolicy from "./crossings/expense-out-of-policy";
 import groupedExpenseApproval from "./crossings/grouped-expense-approval";
 import incidentEscalation from "./crossings/incident-escalation";
 import incidentEscalationBridge from "./crossings/incident-escalation-bridge";
 import incidentEscalationEarlyBridge from "./crossings/incident-escalation-early-bridge";
 import incidentEscalationMonitoringMerge from "./crossings/incident-escalation-monitoring-merge";
-import incidentEscalationQueue from "./crossings/incident-escalation-queue";
 import incidentEscalationSharedResolve from "./crossings/incident-escalation-shared-resolve";
-import incidentEscalationStraightEscalation from "./crossings/incident-escalation-straight-escalation";
 import incidentResponseProviderLoop from "./crossings/incident-response-provider-loop";
 import patientIntakeMergeCrossing from "./crossings/patient-intake-merge-crossing";
 import patientIntakeMergeDetour from "./crossings/patient-intake-merge-detour";
@@ -58,16 +55,4 @@ export const crossingFixtures = {
 	"incident-response-provider-loop": flowchart(incidentResponseProviderLoop),
 	"grouped-expense-approval": flowchart(groupedExpenseApproval),
 	"content-moderation": flowchart(contentModeration),
-};
-
-/**
- * Live samples whose branches read badly in other ways: an incident flow whose
- * crossings a joint choice of its decisions' vertices removes, one whose
- * escalation should drop straight into the bridge below, and an expense flow
- * whose short branch set its label against its own arrowhead.
- */
-export const sideFixtures = {
-	"incident-escalation-queue": flowchart(incidentEscalationQueue),
-	"incident-escalation-straight-escalation": flowchart(incidentEscalationStraightEscalation),
-	"expense-out-of-policy": flowchart(expenseOutOfPolicy),
 };

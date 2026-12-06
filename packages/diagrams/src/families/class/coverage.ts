@@ -12,7 +12,7 @@ import {
 import type { ClassDiagram, ClassNode, ClassRelationship } from "./document";
 
 /** What a class diagram can miss of the classes, fields and relationships its request declares. */
-export type ClassCoverageCode =
+type ClassCoverageCode =
 	| "class_missing"
 	| "class_field_missing"
 	| "class_link_missing"
