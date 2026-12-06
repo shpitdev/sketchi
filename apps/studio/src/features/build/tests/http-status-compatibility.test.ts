@@ -251,6 +251,14 @@ const patchCases = [
 		}),
 	],
 	[
+		"invalid_canvas",
+		failure("invalid_canvas", "invalid_canvas_geometry", {
+			hint: "Use shorter text that fits the node, or rebuild the diagram with the new label.",
+			message: 'Label does not fit inside node "node:topic-0-1" without changing its geometry.',
+			stage: "canvas",
+		}),
+	],
+	[
 		"render_failed",
 		failure("render_failed", "patch_output_invalid", {
 			hint: "Reroute edges or rebuild the flowchart artifact.",

@@ -39,8 +39,11 @@ export function canvasFailureStatus(
 		? "limit_exceeded"
 		: "render_failed";
 }
+/** Each issue's hint comes from the operation that produced the canvas; createCanvas by default. */
 export function canvasValidationIssues(
 	validationIssues: readonly CanvasValidationIssue[],
+	hint: (validationIssue: CanvasValidationIssue) => string = () =>
+		"Repair the referenced CanvasSpec field and call createCanvas again.",
 ): BuildIssue[] {
 	return Arr.map(Arr.take(validationIssues, 20), (validationIssue) => ({
 		severity: "error" as const,
@@ -54,6 +57,6 @@ export function canvasValidationIssues(
 				}
 			: { kind: "diagram", path: validationIssue.path },
 		message: validationIssue.message,
-		hint: "Repair the referenced CanvasSpec field and call createCanvas again.",
+		hint: hint(validationIssue),
 	}));
 }

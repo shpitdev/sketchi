@@ -493,6 +493,23 @@
         ]
       }
     },
+    "invalid_canvas": {
+      "status": 422,
+      "cacheControl": "no-store",
+      "body": {
+        "ok": false,
+        "status": "invalid_canvas",
+        "issues": [
+          {
+            "code": "invalid_canvas_geometry",
+            "severity": "error",
+            "stage": "canvas",
+            "message": "Label does not fit inside node \"node:topic-0-1\" without changing its geometry.",
+            "hint": "Use shorter text that fits the node, or rebuild the diagram with the new label."
+          }
+        ]
+      }
+    },
     "render_failed": {
       "status": 500,
       "cacheControl": "no-store",

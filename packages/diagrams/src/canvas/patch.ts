@@ -1,5 +1,5 @@
 import { type BuildIssue } from "../build/result";
-import { canvasFailureStatus, canvasValidationIssues } from "../build/scene";
+import { canvasValidationIssues } from "../build/scene";
 
 import {
 	CANVAS_LIMITS,
@@ -69,6 +69,18 @@ function patchInputIssues(error: Schema.SchemaError): BuildIssue[] {
 	return inputIssues(formatContractSchemaError(error), hintForContractIssue, (path) =>
 		isPatchOperationNamePath(path) ? "unsupported_patch_operation" : undefined,
 	);
+}
+
+/** A patched scene that no longer validates is the caller's patch to repair, not a rebuild. */
+function patchRepairHint(validationIssue: CanvasValidationIssue): string {
+	switch (validationIssue.code) {
+		case "label_overflow":
+			return "Use shorter text that fits the node, or rebuild the diagram with the new label.";
+		case "limit_exceeded":
+			return "Patch a smaller scene: remove elements or split the diagram.";
+		default:
+			return "Change the patch so the referenced element stays valid.";
+	}
 }
 
 const RawInlinePatchInput = Schema.Struct({
@@ -261,7 +273,7 @@ const applyDiagramPatchWorkflow = Effect.fn("codeMode.applyDiagramPatch.workflow
 			status: "invalid_input",
 			context: {
 				...sourceContext,
-				issues: canvasValidationIssues(sourceLimits),
+				issues: canvasValidationIssues(sourceLimits, patchRepairHint),
 			},
 		});
 	}
@@ -329,11 +341,13 @@ const applyDiagramPatchWorkflow = Effect.fn("codeMode.applyDiagramPatch.workflow
 	const structuralIssues = getCanvasValidationIssues(patchedScene);
 	if (structuralIssues.length > 0) {
 		return yield* ApplyDiagramPatchFailure.new({
-			status: canvasFailureStatus(structuralIssues),
+			status: structuralIssues.some((entry) => entry.code === "limit_exceeded")
+				? "limit_exceeded"
+				: "invalid_canvas",
 			context: {
 				...sourceContext,
 				partial: scenePartial(patchedScene),
-				issues: [...embedded.issues, ...canvasValidationIssues(structuralIssues)],
+				issues: [...embedded.issues, ...canvasValidationIssues(structuralIssues, patchRepairHint)],
 			},
 		});
 	}

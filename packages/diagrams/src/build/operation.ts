@@ -236,10 +236,7 @@ export function defineBuild<
 					];
 					break;
 				case "Scene":
-					issues = Array.map(canvasValidationIssues(reason.issues), (issue) => ({
-						...issue,
-						hint: policy.renderHint,
-					}));
+					issues = canvasValidationIssues(reason.issues, () => policy.renderHint);
 					break;
 				case "Delivery":
 					issues = reason.issues;
