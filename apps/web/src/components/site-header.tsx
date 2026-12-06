@@ -8,7 +8,6 @@ import { useState } from "react";
 
 import { CLI_NPM_URL, REPO_URL } from "../lib/cli-package";
 import { DEFAULT_WEB_SURFACE_URLS, type WebSurfaceUrls } from "../lib/surface-urls";
-import { IconsGlyph } from "./icons-glyph";
 
 export interface SiteHeaderProps {
 	npmUrl?: string;
@@ -43,7 +42,7 @@ export function SiteHeader({
 				<div className="site-header__actions">
 					<TooltipProvider>
 						<HeaderIconLink href={surfaceUrls.icons} label="Icons">
-							<IconsGlyph />
+							<Icon name="shapes" aria-hidden="true" />
 						</HeaderIconLink>
 						<HeaderRouteLink label="Docs" to="/docs">
 							<Icon name="book-open" aria-hidden="true" />
@@ -85,7 +84,7 @@ export function SiteHeader({
 						</Button>
 						<Button asChild className="w-full" size="xl" variant="outline">
 							<a href={surfaceUrls.icons}>
-								<IconsGlyph />
+								<Icon name="shapes" aria-hidden="true" />
 								Icons
 							</a>
 						</Button>

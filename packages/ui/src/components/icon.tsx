@@ -30,6 +30,7 @@ import rotateCcw from "../../icons/rotate-ccw.svg?raw"
 import save from "../../icons/save.svg?raw"
 import scene from "../../icons/scene.svg?raw"
 import search from "../../icons/search.svg?raw"
+import shapes from "../../icons/shapes.svg?raw"
 import square from "../../icons/square.svg?raw"
 import sun from "../../icons/sun.svg?raw"
 import upload from "../../icons/upload.svg?raw"
@@ -71,6 +72,7 @@ const sources = {
   save: save,
   scene: scene,
   search: search,
+  shapes: shapes,
   square: square,
   sun: sun,
   upload: upload,
