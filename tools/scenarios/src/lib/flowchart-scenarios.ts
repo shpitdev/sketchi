@@ -9,6 +9,7 @@ import {
 } from "@sketchi/diagrams/families/flowchart/document";
 import { SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
 
+import type { DiagramScenarioDifficulty, DiagramScenarioLogo } from "./diagram-scenarios";
 import { flowchartLabelWords } from "./flowchart-labels";
 
 export interface FlowchartScenarioAssertions {
@@ -101,20 +102,6 @@ export interface FlowchartScenarioRequiredEdge {
 	sourceLabel: string;
 	targetId: string;
 	targetLabel: string;
-}
-
-export type DiagramScenarioDifficulty = "smoke" | "standard" | "challenge";
-
-/**
- * A catalog logo the scenario prompt names, exactly as `/api/v1/generate`
- * offers it (see logosNamedInText), aliases included.
- */
-export interface DiagramScenarioLogo {
-	readonly aliases?: readonly string[];
-	readonly alwaysNamed?: true;
-	readonly collection?: string;
-	readonly name: string;
-	readonly slug: string;
 }
 
 export interface FlowchartScenario {

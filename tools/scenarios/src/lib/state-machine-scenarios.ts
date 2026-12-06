@@ -11,7 +11,7 @@ import {
 } from "@sketchi/diagrams/families/state-machine/document";
 
 import type { ScenarioCheck } from "./evaluate";
-import type { DiagramScenarioDifficulty } from "./scenarios";
+import type { DiagramScenarioDifficulty } from "./diagram-scenarios";
 
 /**
  * A state the prompt names. A generated state matches when its kind matches

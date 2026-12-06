@@ -41,7 +41,7 @@ import {
 	quadrantScenarios,
 } from "../lib/quadrant-scenarios";
 import { sankeyDrawnCheck, sankeyLayoutCheck, sankeyScenarios } from "../lib/sankey-scenarios";
-import { getFlowchartScenario } from "../lib/scenarios";
+import { getFlowchartScenario } from "../lib/flowchart-scenarios";
 import { getSequenceScenario } from "../lib/sequence-scenarios";
 import { stateMachineScenarios } from "../lib/state-machine-scenarios";
 import {

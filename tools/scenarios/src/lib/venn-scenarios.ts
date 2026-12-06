@@ -14,7 +14,8 @@ import {
 } from "@sketchi/diagrams/families/venn/readout";
 
 import { type ScenarioCheck } from "./evaluate";
-import { type DiagramScenarioDifficulty } from "./scenarios";
+import type { DiagramScenarioDifficulty } from "./diagram-scenarios";
+import { key, list, matchesAny, singleSpaced } from "./text-keys";
 
 /** A set the prompt names: the labels it may go by. */
 export interface VennScenarioSet {
@@ -45,10 +46,6 @@ export interface VennScenario {
 	readonly title: string;
 }
 
-/** Labels compare without case, spaces, punctuation or a leading bullet: "Two-step verification" matches "two step verification". */
-const key = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
-const matchesAny = (found: string | undefined, accepted: readonly string[]) =>
-	found !== undefined && accepted.some((value) => key(value) === key(found));
 const sameSets = (a: readonly string[], b: readonly (string | undefined)[]) =>
 	a.length === b.length && a.every((entry) => b.includes(entry));
 
@@ -134,7 +131,6 @@ export function vennScenarioChecks(scenario: VennScenario, diagram: VennDiagram)
 	];
 }
 
-const flat = (text: string | undefined) => (text ?? "").replace(/\s+/gu, " ").trim();
 /** A set label sits no farther than this from its own outline. */
 const LABEL_REACH = 40;
 
@@ -154,7 +150,7 @@ export function vennDrawnCheck(diagram: VennDiagram, scene: CanvasSpec): Scenari
 			problems.push(`${set.id} outline`);
 			return;
 		}
-		if (flat(drawn.label) !== flat(set.label)) problems.push(`${set.id} label`);
+		if (singleSpaced(drawn.label) !== singleSpaced(set.label)) problems.push(`${set.id} label`);
 		const label = scene.elements.find((element) => element.id === `venn:set:${index}:label`);
 		if (label?.type !== "text") return;
 		const reach = circles.map((circle) =>
@@ -169,11 +165,11 @@ export function vennDrawnCheck(diagram: VennDiagram, scene: CanvasSpec): Scenari
 		const drawn = readout.regions.find((entry) => entry.key.join("+") === key.join("+"));
 		const items = region.items ?? [];
 		if (
-			items.some((item, at) => flat(drawn?.items[at]) !== flat(item)) ||
+			items.some((item, at) => singleSpaced(drawn?.items[at]) !== singleSpaced(item)) ||
 			(drawn?.items.length ?? 0) !== items.length
 		)
 			problems.push(`${key.join("+")} items`);
-		if (region.label !== undefined && flat(drawn?.label) !== flat(region.label))
+		if (region.label !== undefined && singleSpaced(drawn?.label) !== singleSpaced(region.label))
 			problems.push(`${key.join("+")} label`);
 		if ((region.count ?? 0) > 0 && drawn?.count !== region.count!.toLocaleString("en-US"))
 			problems.push(`${key.join("+")} count`);
@@ -187,7 +183,7 @@ export function vennDrawnCheck(diagram: VennDiagram, scene: CanvasSpec): Scenari
 				key.includes(index) ? insideClearance(box, circle) > 0 : outsideClearance(box, circle) > 0,
 			),
 		);
-		if (!inside) problems.push(`"${flat(element.text)}" outside its region`);
+		if (!inside) problems.push(`"${singleSpaced(element.text)}" outside its region`);
 	}
 	return {
 		id: "venn-drawn",
@@ -233,9 +229,6 @@ interface VennScenarioDefinition {
 	readonly items: readonly ItemDefinition[];
 	readonly emptyRegions?: readonly (readonly string[])[];
 }
-
-const list = (value: string | readonly string[]): readonly string[] =>
-	typeof value === "string" ? [value] : value;
 
 function defineVennScenario(definition: VennScenarioDefinition): VennScenario {
 	const { sets, items, emptyRegions = [], ...scenario } = definition;

@@ -17,7 +17,8 @@ import {
 import { wireframeLayoutIssues } from "@sketchi/diagrams/families/wireframe/readout";
 
 import { type ScenarioCheck } from "./evaluate";
-import { type DiagramScenarioDifficulty } from "./scenarios";
+import type { DiagramScenarioDifficulty } from "./diagram-scenarios";
+import { key, withoutSpaces } from "./text-keys";
 
 /** A screen the prompt states: the names it may go by (any, when it names none) and its device. */
 export interface WireframeScenarioScreen {
@@ -86,9 +87,6 @@ export interface WireframeScenario {
 	readonly tags: readonly string[];
 	readonly title: string;
 }
-
-/** Texts compare without case, spaces or punctuation: "Forgot password?" matches "forgot-password". */
-const key = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 
 /** The number an amount states, in any spelling: "$48,200", "48.2k" and "$48.2K" are 48200. */
 function amountOf(text: string): number | undefined {
@@ -544,7 +542,6 @@ const CONTAINER_TYPES: ReadonlySet<string> = new Set([
 export function wireframeDrawnCheck(diagram: WireframeDiagram, scene: CanvasSpec): ScenarioCheck {
 	const problems: string[] = [];
 	const { layout } = renderWireframeDiagram(diagram);
-	const flat = (text: string) => text.replace(/\s+/gu, "");
 	for (const [index, screen] of diagram.screens.entries()) {
 		const frame = scene.elements.find((element) => element.id === `frame:${screen.id}`);
 		if (frame?.type !== "frame" || frame.name !== wireframeFrameName(screen.name))
@@ -566,7 +563,7 @@ export function wireframeDrawnCheck(diagram: WireframeDiagram, scene: CanvasSpec
 				if (!layoutOnly && own(path).some((element) => !element.groupIds?.includes(group)))
 					problems.push(`${path} ungrouped`);
 				const shown = elements
-					.flatMap((element) => (element.type === "text" ? [flat(element.text)] : []))
+					.flatMap((element) => (element.type === "text" ? [withoutSpaces(element.text)] : []))
 					.join("|");
 				const stated = CONTAINER_TYPES.has(component.type)
 					? component.title
@@ -583,7 +580,7 @@ export function wireframeDrawnCheck(diagram: WireframeDiagram, scene: CanvasSpec
 								),
 						);
 				for (const word of stated)
-					if (!shown.includes(flat(word))) problems.push(`${path} "${word}"`);
+					if (!shown.includes(withoutSpaces(word))) problems.push(`${path} "${word}"`);
 				const box = byPath.get(path);
 				if (box && !holds(placed.frame, box.box)) problems.push(`${path} outside its screen`);
 				const parent = box?.parent === undefined ? undefined : byPath.get(box.parent);

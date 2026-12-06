@@ -19,7 +19,8 @@ import {
 } from "@sketchi/diagrams/families/sankey/readout";
 
 import { type ScenarioCheck } from "./evaluate";
-import { type DiagramScenarioDifficulty } from "./scenarios";
+import type { DiagramScenarioDifficulty } from "./diagram-scenarios";
+import { key, list, singleSpaced } from "./text-keys";
 
 /** A node the prompt names, by every form its label may take. */
 export interface SankeyScenarioNode {
@@ -59,8 +60,6 @@ export interface SankeyScenario {
 	readonly title: string;
 }
 
-/** Labels compare without case, spaces or punctuation: "Data Science" matches "data-science". */
-const key = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 /** Units compare without case or spaces, keeping symbols: "$K" is "$k", "k$" stays "k$". */
 const unitKey = (text: string) => text.toLowerCase().replace(/[\s-]+/gu, "");
 
@@ -149,8 +148,6 @@ export function sankeyScenarioChecks(
 	];
 }
 
-const flat = (text: string | undefined) => (text ?? "").replace(/\s+/gu, " ").trim();
-
 /**
  * The drawn scene says what the diagram says: a bar for every node labeled
  * with its name and total, a band for every flow from its source's bar into
@@ -169,7 +166,10 @@ export function sankeyDrawnCheck(diagram: SankeyDiagram, scene: CanvasSpec): Sce
 			problems.push(`${node.id} bar`);
 			continue;
 		}
-		if (flat(bar.text) !== flat(sankeyNodeText(diagram, node.label, totals.get(node.id)!.total)))
+		if (
+			singleSpaced(bar.text) !==
+			singleSpaced(sankeyNodeText(diagram, node.label, totals.get(node.id)!.total))
+		)
 			problems.push(`${node.id} label and total`);
 		const height = bar.box.bottom - bar.box.top;
 		const side = (end: "source" | "target") =>
@@ -204,7 +204,8 @@ export function sankeyDrawnCheck(diagram: SankeyDiagram, scene: CanvasSpec): Sce
 			Math.abs(band.targetEnd.x - target.box.left) > 0.6
 		)
 			problems.push(`${name} ends`);
-		if (flat(band.text) !== flat(sankeyFlowText(diagram, link))) problems.push(`${name} value`);
+		if (singleSpaced(band.text) !== singleSpaced(sankeyFlowText(diagram, link)))
+			problems.push(`${name} value`);
 		if (Math.abs(band.width - Math.max(link.value * widest, SANKEY_MIN_BAND)) > 0.6)
 			problems.push(`${name} width`);
 	}
@@ -263,9 +264,6 @@ interface SankeyScenarioDefinition {
 	readonly flows: readonly (readonly [source: string, target: string, value: number])[];
 	readonly unit?: { readonly label: string; readonly forms: Readonly<Record<string, number>> };
 }
-
-const list = (value: string | readonly string[]): readonly string[] =>
-	typeof value === "string" ? [value] : value;
 
 function defineSankeyScenario(definition: SankeyScenarioDefinition): SankeyScenario {
 	const { nodes, flows, unit, ...scenario } = definition;

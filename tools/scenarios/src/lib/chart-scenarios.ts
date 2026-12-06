@@ -9,7 +9,7 @@ import {
 import { formatValue, unitParts } from "@sketchi/diagrams/families/chart/scale";
 import { readChartMarks } from "@sketchi/diagrams/families/chart/readout";
 
-import { type DiagramScenarioDifficulty } from "./scenarios";
+import type { DiagramScenarioDifficulty } from "./diagram-scenarios";
 import { type ScenarioCheck } from "./evaluate";
 
 export interface ChartScenarioSeries {
