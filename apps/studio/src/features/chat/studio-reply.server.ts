@@ -64,6 +64,8 @@ export function studioReplyStream<E, R>(options: {
 		const relay = () =>
 			Stream.suspend(() => {
 				let held: Response.AnyPart[] = [];
+				// Held text blocks whose start already went out to hold their place.
+				const placed = new Set<string>();
 				let text = "";
 				let calledTool = false;
 				return options.run().pipe(
@@ -79,6 +81,18 @@ export function studioReplyStream<E, R>(options: {
 								return [];
 							}
 							if (part.type === "tool-call") calledTool = true;
+							// The step's text stays held until its reply is decided, but a tool card
+							// must follow the text written before it. Open that text's message
+							// now, empty, so the card attaches below it; its content comes at the
+							// step's end, or the message closes empty and the reply follows.
+							if (part.type === "tool-params-start" || part.type === "tool-call") {
+								const starts = held.filter(
+									(block): block is Response.TextStartPart =>
+										block.type === "text-start" && !placed.has(block.id),
+								);
+								for (const start of starts) placed.add(start.id);
+								return [...starts, part];
+							}
 							if (part.type !== "finish") return [part];
 							ranOut = part.reason === "length" && !calledTool && text.trim() === "";
 							const turn = yield* options.outcome;
@@ -90,9 +104,15 @@ export function studioReplyStream<E, R>(options: {
 								: incomplete
 									? STUDIO_RAN_OUT_REPLY
 									: undefined;
-							const released = reply ? textParts(reply) : held;
+							const released = reply
+								? [
+										...[...placed].map((id) => Response.makePart("text-end", { id })),
+										...textParts(reply),
+									]
+								: held.filter((block) => !(block.type === "text-start" && placed.has(block.id)));
 							told ||= reply !== undefined;
 							held = [];
+							placed.clear();
 							text = "";
 							calledTool = false;
 							return [...released, part];
