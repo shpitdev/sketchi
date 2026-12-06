@@ -61,8 +61,8 @@ Input and failures:
   a typed server rejection exits 4; network/endpoint failure exits 10; a request timeout after
   ${API_REQUEST_TIMEOUT} exits 11 (canvas_timeout); malformed response exits 12.
   The local record is committed before export, so a destination failure reports a concrete
-  sketchi export recovery command. The existing sketchi create command remains the strictly
-  offline path for accepted flowchart, mindmap, and sequence documents.`;
+  sketchi export recovery command. sketchi create is the strictly offline path for canonical
+  documents and does not take a CanvasSpec. Change a stored canvas with sketchi patch.`;
 
 export const canvasCommand = Command.make(
 	"canvas",

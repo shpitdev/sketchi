@@ -295,7 +295,7 @@ export const reviseDiagram = Effect.fn("sketchi.cli.revise")(function* (input: R
 	if (stored.type === "canvas") {
 		return yield* CliValidationError.make({
 			message: `Diagram "${input.diagramId}" is a hand-placed canvas, which generate does not make.`,
-			hint: "Change a canvas with sketchi edit or sketchi patch.",
+			hint: "Change a canvas with sketchi patch.",
 			details: ["document.type"],
 		});
 	}
