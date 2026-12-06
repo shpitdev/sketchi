@@ -43,7 +43,7 @@ function cleanHttpUrl(value: unknown, fallback: string): string {
 	}
 }
 
-export function resolveWebSurfaceUrls(env: WebSurfaceEnv = {}): WebSurfaceUrls {
+export function resolveWebSurfaceUrls(env: WebSurfaceEnv): WebSurfaceUrls {
 	return {
 		icons: cleanHttpUrl(env.SKETCHI_ICONS_URL, DEFAULT_WEB_SURFACE_URLS.icons),
 		playground: cleanHttpUrl(env.SKETCHI_PLAYGROUND_URL, DEFAULT_WEB_SURFACE_URLS.playground),

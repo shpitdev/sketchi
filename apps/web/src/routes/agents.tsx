@@ -1,9 +1,10 @@
-import { Outlet, createFileRoute, useRouterState } from "@tanstack/react-router";
+import { Outlet, createFileRoute, getRouteApi, useRouterState } from "@tanstack/react-router";
 
 import { AgentSetupView } from "../components/agent-setup-view";
 import { SiteShell } from "../components/site-shell";
 import { pageMeta } from "../lib/site-meta";
-import { getWebSurfaceUrls } from "../lib/surface-urls-rpc";
+
+const rootRoute = getRouteApi("__root__");
 
 export const Route = createFileRoute("/agents")({
 	// Layout route for /agents and its children. Only the deepest matched route
@@ -21,12 +22,11 @@ export const Route = createFileRoute("/agents")({
 			canonical: isLeafMatch,
 		});
 	},
-	loader: () => getWebSurfaceUrls(),
 	component: AgentsRoute,
 });
 
 function AgentsRoute() {
-	const surfaceUrls = Route.useLoaderData();
+	const surfaceUrls = rootRoute.useLoaderData();
 	const pathname = useRouterState({
 		select: (state) => state.location.pathname,
 	});

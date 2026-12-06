@@ -7,12 +7,12 @@ import { createLink, Link } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { CLI_NPM_URL, REPO_URL } from "../lib/cli-package";
-import { DEFAULT_WEB_SURFACE_URLS, type WebSurfaceUrls } from "../lib/surface-urls";
+import type { WebSurfaceUrls } from "../lib/surface-urls";
 
 export interface SiteHeaderProps {
 	npmUrl?: string;
 	repoUrl?: string;
-	surfaceUrls?: WebSurfaceUrls;
+	surfaceUrls: WebSurfaceUrls;
 }
 
 /** A header icon link to one of this site's pages; the router marks the current one. */
@@ -21,7 +21,7 @@ const HeaderRouteLink = createLink(HeaderIconLink);
 export function SiteHeader({
 	npmUrl = CLI_NPM_URL,
 	repoUrl = REPO_URL,
-	surfaceUrls = DEFAULT_WEB_SURFACE_URLS,
+	surfaceUrls,
 }: SiteHeaderProps) {
 	const [open, setOpen] = useState(false);
 

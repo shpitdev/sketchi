@@ -1,9 +1,10 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, getRouteApi } from "@tanstack/react-router";
 
 import { DocsView } from "../components/docs-view";
 import { SiteShell } from "../components/site-shell";
 import { pageMeta } from "../lib/site-meta";
-import { getWebSurfaceUrls } from "../lib/surface-urls-rpc";
+
+const rootRoute = getRouteApi("__root__");
 
 export const Route = createFileRoute("/docs")({
 	head: () =>
@@ -13,12 +14,11 @@ export const Route = createFileRoute("/docs")({
 				"Make diagrams with Sketchi in the browser playground, from a coding agent, or with the sketchi command-line tool.",
 			path: "/docs",
 		}),
-	loader: () => getWebSurfaceUrls(),
 	component: DocsRoute,
 });
 
 function DocsRoute() {
-	const surfaceUrls = Route.useLoaderData();
+	const surfaceUrls = rootRoute.useLoaderData();
 	return (
 		<SiteShell activePath="/docs" surfaceUrls={surfaceUrls}>
 			<DocsView surfaceUrls={surfaceUrls} />

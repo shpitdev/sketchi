@@ -3,7 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { resolveWebSurfaceUrls } from "./surface-urls";
 
 export const getWebSurfaceUrls = createServerFn({ method: "GET" }).handler(async () => {
-	const { getWebBindings } = await import("./cloudflare-bindings.server");
+	const { env } = await import("cloudflare:workers");
 
-	return resolveWebSurfaceUrls(getWebBindings());
+	return resolveWebSurfaceUrls(env);
 });

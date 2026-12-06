@@ -2,6 +2,7 @@ import { Button } from "@sketchi/ui/components/button";
 import { createRootRoute, HeadContent, Link, Outlet, Scripts } from "@tanstack/react-router";
 
 import { SITE_DESCRIPTION, siteSocialMeta } from "../lib/site-meta";
+import { getWebSurfaceUrls } from "../lib/surface-urls-rpc";
 import appStyles from "../styles/app.css?url";
 
 // Site-wide fallback copy. Each page overrides title/description (and adds its
@@ -37,6 +38,9 @@ export const Route = createRootRoute({
 			{ rel: "stylesheet", href: appStyles },
 		],
 	}),
+	// Surface URLs are fixed per deploy, so client navigations never refetch them.
+	loader: () => getWebSurfaceUrls(),
+	staleTime: Infinity,
 	component: RootComponent,
 	notFoundComponent: NotFoundComponent,
 });

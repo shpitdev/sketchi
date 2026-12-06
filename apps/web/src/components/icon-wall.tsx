@@ -1,11 +1,10 @@
 import { Button } from "@sketchi/ui/components/button";
 
 import { BrandIcon } from "./brand-icon";
-import { DEFAULT_WEB_SURFACE_URLS } from "../lib/surface-urls";
 
 export interface IconWallProps {
 	/** Link to the full icon library surface. */
-	iconsHref?: string;
+	iconsHref: string;
 }
 
 const rowOne = [
@@ -82,7 +81,7 @@ function Rail({ slugs, reverse }: { slugs: readonly string[]; reverse?: boolean 
  * The logos diagrams draw, as two moving rows, and the hand-drawn packs on
  * Sketchi Icons that work in any Excalidraw drawing.
  */
-export function IconWall({ iconsHref = DEFAULT_WEB_SURFACE_URLS.icons }: IconWallProps) {
+export function IconWall({ iconsHref }: IconWallProps) {
 	const iconsBase = iconsHref.replace(/\/+$/u, "");
 
 	return (

@@ -8,7 +8,7 @@ import {
 	CLI_NPM_URL,
 	REPO_URL,
 } from "../lib/cli-package";
-import { DEFAULT_WEB_SURFACE_URLS, type WebSurfaceUrls } from "../lib/surface-urls";
+import type { WebSurfaceUrls } from "../lib/surface-urls";
 
 export interface DocsNavEntry {
 	href: string;
@@ -18,7 +18,7 @@ export interface DocsNavEntry {
 export interface DocsViewProps {
 	nav?: readonly DocsNavEntry[];
 	repoUrl?: string;
-	surfaceUrls?: WebSurfaceUrls;
+	surfaceUrls: WebSurfaceUrls;
 }
 
 const defaultNav: readonly DocsNavEntry[] = [
@@ -28,11 +28,7 @@ const defaultNav: readonly DocsNavEntry[] = [
 	{ href: "#faq", label: "FAQ" },
 ];
 
-export function DocsView({
-	nav = defaultNav,
-	repoUrl = REPO_URL,
-	surfaceUrls = DEFAULT_WEB_SURFACE_URLS,
-}: DocsViewProps) {
+export function DocsView({ nav = defaultNav, repoUrl = REPO_URL, surfaceUrls }: DocsViewProps) {
 	const liveExampleUrl = `${surfaceUrls.playground}/examples/how-it-works`;
 
 	return (

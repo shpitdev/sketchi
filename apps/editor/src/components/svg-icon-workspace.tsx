@@ -1,4 +1,4 @@
-import { type ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+import { type ExcalidrawScene } from "@sketchi/drawing/excalidraw";
 import { DrawingEditor } from "@sketchi/editor-surface";
 import { downloadBlob } from "@sketchi/ui/lib/browser-actions";
 import {
@@ -11,7 +11,7 @@ import {
 import { useAtomValue } from "@effect/atom-react";
 import { Cause, Option } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useRef } from "react";
 
 import { type SvgHandoff } from "../lib/svg-handoff";
 import { svgSourceAtom } from "../lib/svg-source-atom";
@@ -53,10 +53,10 @@ function convertSource(source: string, handoff: SvgHandoff): ImportState {
 	};
 }
 
-function saveLibrary(elements: readonly ExcalidrawElement[], sourceHash: string, name: string) {
+function saveLibrary(elements: ExcalidrawScene["elements"], sourceHash: string, name: string) {
 	const contents = serializeExcalidrawLibrary([
 		{
-			elements,
+			elements: elements.filter((element) => element.isDeleted !== true),
 			id: `svg:${sourceHash}`,
 			name,
 		},
@@ -71,8 +71,9 @@ export function SvgIconWorkspace({ handoff, initialSource }: SvgIconWorkspacePro
 	const sourceQuery = useAtomValue(
 		svgSourceAtom(initialSource === undefined ? handoff.sourceUrl : undefined),
 	);
-	const [editedScene, setEditedScene] = useState<{
-		readonly elements: readonly ExcalidrawElement[];
+	// Download reads the newest edit; keeping it out of state spares a re-render per change.
+	const editedScene = useRef<{
+		readonly elements: ExcalidrawScene["elements"];
 		readonly revision: string;
 	} | null>(null);
 
@@ -96,25 +97,6 @@ export function SvgIconWorkspace({ handoff, initialSource }: SvgIconWorkspacePro
 	const revision = ready
 		? `${conversion.sourceHash}:${JSON.stringify(conversion.options)}`
 		: "unavailable";
-	const currentElements =
-		ready && editedScene?.revision === revision
-			? editedScene.elements
-			: ready
-				? conversion.elements
-				: [];
-	const handleSceneChange = useCallback(
-		(elements: readonly ExcalidrawElement[]) => {
-			const activeElements = elements.some((element) => element.isDeleted)
-				? elements.filter((element) => !element.isDeleted)
-				: elements;
-			setEditedScene((current) =>
-				current?.revision === revision && current.elements === activeElements
-					? current
-					: { elements: activeElements, revision },
-			);
-		},
-		[revision],
-	);
 	const workspaceStatus = resolved.kind === "loading" ? "loading" : ready ? "ready" : "error";
 
 	return (
@@ -135,7 +117,12 @@ export function SvgIconWorkspace({ handoff, initialSource }: SvgIconWorkspacePro
 							disabled={!ready}
 							onClick={() => {
 								if (ready) {
-									saveLibrary(currentElements, conversion.sourceHash, name);
+									const edited = editedScene.current;
+									saveLibrary(
+										edited?.revision === revision ? edited.elements : conversion.elements,
+										conversion.sourceHash,
+										name,
+									);
 								}
 							}}
 							type="button"
@@ -204,7 +191,9 @@ export function SvgIconWorkspace({ handoff, initialSource }: SvgIconWorkspacePro
 						</div>
 					) : ready ? (
 						<DrawingEditor
-							onChange={handleSceneChange}
+							onSceneChange={({ elements }) => {
+								editedScene.current = { elements, revision };
+							}}
 							revision={revision}
 							scene={{
 								appState: { viewBackgroundColor: "#ffffff" },

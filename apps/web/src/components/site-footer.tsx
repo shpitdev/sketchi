@@ -2,7 +2,7 @@ import { SketchiWordmark } from "@sketchi/ui/components/sketchi-wordmark";
 import { Link } from "@tanstack/react-router";
 
 import { CLI_NPM_URL, REPO_URL } from "../lib/cli-package";
-import { DEFAULT_WEB_SURFACE_URLS, type WebSurfaceUrls } from "../lib/surface-urls";
+import type { WebSurfaceUrls } from "../lib/surface-urls";
 
 export interface SiteFooterProps {
 	// Every surface that renders this footer must actually serve the file it
@@ -10,7 +10,7 @@ export interface SiteFooterProps {
 	llmsTxtUrl?: string;
 	npmUrl?: string;
 	repoUrl?: string;
-	surfaceUrls?: WebSurfaceUrls;
+	surfaceUrls: WebSurfaceUrls;
 }
 
 const DEFAULT_LLMS_TXT_URL = "/llms.txt";
@@ -19,7 +19,7 @@ export function SiteFooter({
 	llmsTxtUrl = DEFAULT_LLMS_TXT_URL,
 	npmUrl = CLI_NPM_URL,
 	repoUrl = REPO_URL,
-	surfaceUrls = DEFAULT_WEB_SURFACE_URLS,
+	surfaceUrls,
 }: SiteFooterProps) {
 	return (
 		<footer className="site-footer">
