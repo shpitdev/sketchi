@@ -16,14 +16,6 @@
 	}
 }
 
-/* sketchbook aliases used by hand-written chrome */
-:root {
-	--muted-ink: var(--ink-3);
-	--mauve: var(--accent);
-	--mauve-soft: var(--accent-wash);
-	--code-bg: var(--ink);
-}
-
 /* ===================== Sketchbook chrome ===================== */
 
 * {
@@ -263,7 +255,7 @@ body {
 }
 
 .studio__thinking {
-	color: var(--mauve);
+	color: var(--accent);
 	font-style: italic;
 	animation: studio-pulse 1.4s ease-in-out infinite;
 }
@@ -389,7 +381,7 @@ body {
 	width: 7px;
 	height: 7px;
 	border-radius: 50%;
-	background: var(--mauve);
+	background: var(--accent);
 	animation: studio-pulse 1.2s ease-in-out infinite;
 }
 
@@ -423,8 +415,8 @@ body {
 .studio__ghost {
 	font-size: 12.5px;
 	padding: 5px 11px;
-	border: 1.4px dashed color-mix(in srgb, var(--mauve) 45%, transparent);
-	color: var(--mauve);
+	border: 1.4px dashed color-mix(in srgb, var(--accent) 45%, transparent);
+	color: var(--accent);
 	border-radius: 10px;
 	background: color-mix(in srgb, var(--accent) 8%, transparent);
 	animation: studio-ghost-in 0.35s ease;
@@ -463,7 +455,7 @@ body {
 
 .studio__live-caret {
 	animation: studio-caret 1s steps(1) infinite;
-	background: var(--mauve);
+	background: var(--accent);
 	display: inline-block;
 	height: 1.15em;
 	margin-left: 1px;
@@ -505,10 +497,10 @@ body {
 	gap: 6px;
 	min-height: 34px;
 	padding: 7px 12px;
-	border: 1px solid color-mix(in srgb, var(--mauve) 35%, var(--line));
+	border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
 	border-radius: 8px;
 	background: var(--card);
-	color: var(--mauve);
+	color: var(--accent);
 	font-size: 13px;
 	font-weight: 700;
 	text-decoration: none;
@@ -527,8 +519,8 @@ button.studio__artifact-link {
 
 .studio__artifact-link:focus-visible,
 .studio__artifact-link:hover {
-	border-color: var(--mauve);
-	background: var(--mauve-soft);
+	border-color: var(--accent);
+	background: var(--accent-wash);
 }
 
 /* ----- always-visible hand-drawn action buttons ----- */
@@ -547,7 +539,7 @@ button.studio__artifact-link {
 	block-size: 36px;
 	inline-size: 36px;
 	padding: 0;
-	border: 1px solid color-mix(in srgb, var(--mauve) 32%, var(--line));
+	border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--line));
 	border-radius: 9px;
 	background: var(--card);
 	color: var(--accent-ink);
@@ -560,8 +552,8 @@ button.studio__artifact-link {
 
 .studio__icon-action:hover,
 .studio__icon-action:focus-visible {
-	border-color: var(--mauve);
-	background: var(--mauve-soft);
+	border-color: var(--accent);
+	background: var(--accent-wash);
 	transform: translateY(-1px);
 }
 
@@ -572,15 +564,15 @@ button.studio__artifact-link {
 }
 
 .studio__icon-action--primary {
-	border-color: var(--mauve);
-	background: var(--mauve);
+	border-color: var(--accent);
+	background: var(--accent);
 	color: var(--paper);
 }
 
 .studio__icon-action--primary:hover,
 .studio__icon-action--primary:focus-visible {
-	border-color: color-mix(in srgb, var(--mauve) 82%, black);
-	background: color-mix(in srgb, var(--mauve) 82%, black);
+	border-color: color-mix(in srgb, var(--accent) 82%, black);
+	background: color-mix(in srgb, var(--accent) 82%, black);
 }
 
 .studio__icon-action--labelled {
@@ -599,7 +591,7 @@ button.studio__artifact-link {
 /* Quiet honesty note shown next to save affordances. */
 .studio__note {
 	margin: 0;
-	color: var(--muted-ink);
+	color: var(--ink-3);
 	font-size: 12px;
 	line-height: 1.4;
 }
@@ -877,7 +869,7 @@ button.studio__artifact-link {
 .studio-workspace__message,
 .studio-workspace__empty {
 	margin: 32px 0 0;
-	color: var(--muted-ink);
+	color: var(--ink-3);
 }
 
 .studio-workspace__message--error {
@@ -925,7 +917,7 @@ button.studio__artifact-link {
 
 .studio-project-row__content p {
 	margin: 4px 0 0;
-	color: var(--muted-ink);
+	color: var(--ink-3);
 	font-size: 13px;
 }
 
@@ -976,7 +968,7 @@ button.studio__artifact-link {
 .artifact-view__message {
 	margin: 48px auto 0;
 	max-width: 420px;
-	color: var(--muted-ink);
+	color: var(--ink-3);
 	text-align: center;
 }
 

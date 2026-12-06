@@ -780,8 +780,8 @@ kbd {
 
 .icon-card__preview[data-preview="dark"],
 .icon-detail__preview[data-preview="dark"] {
-	background: #25211c;
-	border-color: #3f3931;
+	background: var(--ink-surface);
+	border-color: var(--ink-line);
 }
 
 /* Recipe tiles use Excalidraw's canvas; source SVG previews retain their own surface. */
@@ -826,7 +826,7 @@ kbd {
 }
 
 .icon-mark[data-treatment="plate"][data-surface="light"] {
-	background: #25211c;
+	background: var(--ink-surface);
 }
 
 .icon-card__copy-cue {
@@ -968,11 +968,11 @@ kbd {
 
 .icon-card__preview[data-preview="dark"] ~ .icon-card__details,
 .icon-card:has(.icon-card__preview[data-preview="dark"]) .icon-card__details {
-	color: #b8b0a1;
+	color: var(--on-ink-muted);
 }
 
 .icon-card:has(.icon-card__preview[data-preview="dark"]) .icon-card__details:hover {
-	background: #3f3931;
+	background: var(--ink-line);
 	color: #fff;
 }
 
@@ -1246,7 +1246,7 @@ kbd {
 .selection-bar {
 	align-items: center;
 	background: var(--ink);
-	border: 1px solid #403a31;
+	border: 1px solid var(--ink-line);
 	border-radius: var(--r-md);
 	bottom: 18px;
 	box-shadow: var(--shadow-lg);
@@ -1277,7 +1277,7 @@ kbd {
 }
 
 .selection-bar__count span {
-	color: #d8d1c2;
+	color: var(--on-ink);
 	font-size: 13px;
 }
 
@@ -1289,7 +1289,7 @@ kbd {
 .selection-bar button {
 	align-items: center;
 	background: transparent;
-	border: 1px solid #6c6559;
+	border: 1px solid var(--on-ink-muted);
 	border-radius: var(--r-sm);
 	color: var(--paper-2);
 	cursor: pointer;
@@ -1634,7 +1634,7 @@ kbd {
 
 .pack-card__strip[data-preview="dark"] {
 	background: #121212;
-	border-color: #3f3931;
+	border-color: var(--ink-line);
 }
 
 .pack-card__icon {
