@@ -1,7 +1,5 @@
-import type {
-	FlowchartDiagram,
-	FlowchartDocument,
-} from "@sketchi/diagrams/families/flowchart/document";
+import type { FlowchartDocument } from "@sketchi/diagrams/families/flowchart/document";
+import type { FlowchartDiagram } from "@sketchi/diagrams/families/flowchart/diagram";
 
 /**
  * A scenario's expected flowchart written as the document a model returns: nodes keyed by id,

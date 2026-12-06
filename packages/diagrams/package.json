@@ -67,6 +67,10 @@
 			"types": "./dist/families/flowchart/fixtures/crossing-fixtures.d.ts",
 			"default": "./dist/families/flowchart/fixtures/crossing-fixtures.js"
 		},
+		"./families/flowchart/diagram": {
+			"types": "./dist/families/flowchart/diagram.d.ts",
+			"default": "./dist/families/flowchart/diagram.js"
+		},
 		"./families/flowchart/document": {
 			"types": "./dist/families/flowchart/document.d.ts",
 			"default": "./dist/families/flowchart/document.js"

@@ -14,7 +14,7 @@ import {
 	words,
 } from "../../request-coverage";
 import type { FLOWCHART_COVERAGE_CODES } from "./coverage-codes";
-import type { FlowchartDiagram, FlowchartEdge, FlowchartGroup, FlowchartNode } from "./document";
+import type { FlowchartDiagram, FlowchartEdge, FlowchartGroup, FlowchartNode } from "./diagram";
 
 /**
  * What a flowchart can miss of its request: the connections drawn with arrows or explicit

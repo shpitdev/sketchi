@@ -14,9 +14,8 @@ import {
 	flowchartNodeDetails,
 	resolveFlowchartReferences,
 	type FlowchartDocument,
-	FlowchartNodeShapeSchema,
-	FlowchartZoneKindSchema,
 } from "../families/flowchart/document";
+import { FlowchartNodeShapeSchema, FlowchartZoneKindSchema } from "../families/flowchart/diagram";
 import {
 	applyFlowchartEdits,
 	decodeFlowchartEdits,

@@ -1,4 +1,4 @@
-import { type FlowchartDiagram } from "./document";
+import { type FlowchartDiagram } from "./diagram";
 
 import { type QualityCheck, type QualityReport } from "../../build/result";
 

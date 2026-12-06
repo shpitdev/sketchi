@@ -2,7 +2,7 @@
 import { type CanvasShapeKind, type CanvasSpec } from "@sketchi/drawing";
 import { type GraphInput } from "../../graph/input";
 import { renderGraphDiagram } from "../../graph/scene";
-import { FLOWCHART_NODE_COLORS, type FlowchartDiagram, type FlowchartNodeShape } from "./document";
+import { FLOWCHART_NODE_COLORS, type FlowchartDiagram, type FlowchartNodeShape } from "./diagram";
 
 const SHAPES: Readonly<Record<FlowchartNodeShape, CanvasShapeKind>> = {
 	database: "cylinder",

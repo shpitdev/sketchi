@@ -6,7 +6,7 @@ import { parseErDiagram } from "@sketchi/diagrams/families/er/document";
 import {
 	type FlowchartDiagram,
 	parseFlowchartDiagram,
-} from "@sketchi/diagrams/families/flowchart/document";
+} from "@sketchi/diagrams/families/flowchart/diagram";
 import { parseGanttDiagram } from "@sketchi/diagrams/families/gantt/document";
 import { parseJourneyDiagram } from "@sketchi/diagrams/families/journey/document";
 import { type MindmapInputError, parseMindmap } from "@sketchi/diagrams/families/mindmap/document";

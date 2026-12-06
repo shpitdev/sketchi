@@ -4,7 +4,8 @@ import {
 	FLOWCHART_NODE_SHAPES,
 	FLOWCHART_ZONE_KINDS,
 	FlowchartNodeColorSchema,
-} from "../../families/flowchart/document";
+	FLOWCHART_MAX_EDGES,
+} from "./diagram";
 import {
 	FLOWCHART_DIRECTIONS,
 	FlowchartDocumentEdgeSchema,
@@ -25,7 +26,6 @@ import {
 	type FlowchartDocumentLane,
 	type FlowchartDocumentNode,
 	type FlowchartDocumentNodeDetails,
-	FLOWCHART_MAX_EDGES,
 } from "./document";
 
 /**

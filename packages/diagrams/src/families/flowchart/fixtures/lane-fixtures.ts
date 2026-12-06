@@ -1,7 +1,7 @@
 // @effect-diagnostics schemaSync:off -- Decode an authored fixture synchronously so invalid test input fails at setup.
 // Maintained fixture literals/factories are trusted: invalid fixture data is a startup defect, not user input.
 import { Result, Schema } from "effect";
-import { FlowchartDiagram, parseFlowchartDiagram } from "../document";
+import { FlowchartDiagram, parseFlowchartDiagram } from "../diagram";
 import hiring from "./lanes/hiring";
 import incidentResponse from "./lanes/incident-response";
 import incidentResponseShortLabels from "./lanes/incident-response-short-labels";

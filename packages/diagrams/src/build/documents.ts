@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { type FlowchartDiagram } from "../families/flowchart/document";
+import { type FlowchartDiagram } from "../families/flowchart/diagram";
 import {
 	DIAGRAM_TYPES,
 	familyForType,
