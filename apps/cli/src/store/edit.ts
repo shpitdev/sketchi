@@ -42,7 +42,7 @@ export function makeEdit({ transition, writeBuilt }: ReturnType<typeof makeTrans
 							title: diagram.title,
 							revision: current.manifest.revision + 1,
 							authority: "canonical",
-							formats: formatsFor("canonical", diagram.png !== undefined),
+							formats: formatsFor("canonical"),
 						});
 						return manifest;
 					}),

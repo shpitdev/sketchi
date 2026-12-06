@@ -7,7 +7,6 @@ import {
 	DiagramRecordManifest,
 	EXCALIDRAW_FILE,
 	MANIFEST_FILE,
-	PNG_FILE,
 	REVISIONS_DIRECTORY,
 	SCENE_FILE,
 	type BuiltDiagram,
@@ -17,7 +16,6 @@ import {
 } from "../contracts";
 import { type DiagramDocument, encodeJson } from "../document";
 import type { CliFilesystemError, CliStorageError } from "../errors";
-import { isValidPng } from "../render/png-validate";
 import {
 	BACKUP_PREFIX,
 	STAGE_PREFIX,
@@ -134,21 +132,10 @@ export function makeTransactions(
 		stage: string,
 		diagram: BuiltDiagram,
 	) {
-		if (diagram.png && !isValidPng(diagram.png)) {
-			return yield* storageError(
-				"corrupt_record",
-				`Diagram "${diagram.id}" has an invalid stored PNG artifact.`,
-				"Recover a valid prior revision or rebuild the record.",
-				diagram.id,
-			);
-		}
 		yield* fs.makeDirectory(join(stage, REVISIONS_DIRECTORY), true);
 		yield* fs.writeText(join(stage, DOCUMENT_FILE), encodeJson(diagram.document), true);
 		yield* fs.writeText(join(stage, SCENE_FILE), encodeJson(diagram.scene), true);
 		yield* fs.writeText(join(stage, EXCALIDRAW_FILE), encodeJson(diagram.excalidraw), true);
-		const pngPath = join(stage, PNG_FILE);
-		yield* fs.remove(pngPath);
-		if (diagram.png) yield* fs.writeBytes(pngPath, diagram.png);
 	});
 
 	const transition = Effect.fn("sketchi.cli.storage.transition")(function* <Prepared>(

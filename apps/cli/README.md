@@ -244,7 +244,7 @@ sketchi list
 `setDefaultStyle`, `setShape`, `translate`, `replaceText`, and
 `rerouteEdges`) without exposing raw Excalidraw mutation. It is fully offline,
 preserves the prior full revision, retains `document.json` unchanged as
-provenance, makes `scene.json` authoritative, and removes any stale stored PNG.
+provenance, and makes `scene.json` authoritative.
 Patched records report `authority: "patched"` and
 `documentAuthoritative: false`; restore a canonical revision before using
 `edit` again.
@@ -264,8 +264,7 @@ sketchi export release-flow --format png --dest release-flow.png
 PNG rendering is deterministic and fully local. Sketchi uses Excalidraw's
 headless SVG exporter, bundled Excalifont files, and a bundled WASM rasterizer;
 it does not start a browser or use the network. The rendered image is
-export-only and is not added to the diagram record, while a pre-existing
-`diagram.png` remains the fast path.
+export-only and is not added to the diagram record.
 
 Every command also supports `--output json` for a stable machine-readable
 result envelope. Export status always uses stderr. `export --dest -` writes
@@ -301,7 +300,7 @@ printf '%s\n' 'https://excalidraw.com/#json=ID,KEY' | sketchi pull release-flow 
 
 The linked drawing has no trusted Sketchi identity and may be unrelated to
 `release-flow`. A successful pull preserves the complete prior record under
-`revisions/`, removes any stale stored PNG, and makes `diagram.excalidraw` the
+`revisions/` and makes `diagram.excalidraw` the
 sole authoritative artifact. `show` and `list` then report `authority:
 "detached"` and `documentAuthoritative: false`; retained `document.json` and
 `scene.json` are provenance only. Detached `edit` refuses, scene export is

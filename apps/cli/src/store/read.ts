@@ -4,8 +4,7 @@ import { Effect } from "effect";
 
 import type { DiagramFormat } from "../contracts";
 import { CliExportError } from "../errors";
-import { isValidPng } from "../render/png-validate";
-import { artifactFile, recordPath, storageError } from "./entries";
+import { artifactFile, recordPath } from "./entries";
 import type { makeLocks } from "./locks";
 import type { makeRecordReader } from "./record";
 import type { ExportSource, StoreContext } from "./service";
@@ -27,26 +26,18 @@ export function makeRead(
 			diagramId,
 			Effect.gen(function* () {
 				const stored = yield* loadUnlocked(diagramId);
-				if (stored.manifest.formats.includes(format)) {
+				if (format !== "png") {
+					if (!stored.manifest.formats.includes(format)) {
+						return yield* CliExportError.make({
+							code: "format_unavailable",
+							message: `Diagram "${diagramId}" has no stored ${format} artifact.`,
+							hint: "Edit the diagram to rebuild its local artifacts.",
+						});
+					}
 					const bytes = yield* fs.readBytes(
 						join(recordPath(root.path, diagramId), artifactFile(format)),
 					);
-					if (format === "png" && !isValidPng(bytes)) {
-						return yield* storageError(
-							"corrupt_record",
-							`Diagram "${diagramId}" has an invalid stored PNG artifact.`,
-							"Recover a valid prior revision or rebuild the record.",
-							diagramId,
-						);
-					}
 					return { _tag: "StoredArtifact", bytes } satisfies ExportSource;
-				}
-				if (format !== "png") {
-					return yield* CliExportError.make({
-						code: "format_unavailable",
-						message: `Diagram "${diagramId}" has no stored ${format} artifact.`,
-						hint: "Edit the diagram to rebuild its local artifacts.",
-					});
 				}
 				if (stored.authority === "detached") {
 					return {

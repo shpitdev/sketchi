@@ -12,10 +12,11 @@ export const MANIFEST_FILE = "manifest.json";
 export const DOCUMENT_FILE = "document.json";
 export const SCENE_FILE = "scene.json";
 export const EXCALIDRAW_FILE = "diagram.excalidraw";
-export const PNG_FILE = "diagram.png";
 export const REVISIONS_DIRECTORY = "revisions";
 
 export type DiagramFormat = "scene" | "excalidraw" | "png";
+/** Artifacts a record stores; PNG is always rendered on export. */
+export type StoredFormat = Exclude<DiagramFormat, "png">;
 export type OutputFormat = "text" | "json";
 export type DiagramAuthority = "canonical" | "patched" | "detached";
 
@@ -28,7 +29,7 @@ export const DiagramRecordManifest = Schema.Struct({
 	authority: Schema.Literals(["canonical", "patched", "detached"]).pipe(
 		Schema.withDecodingDefaultKey(Effect.succeed("canonical")),
 	),
-	formats: Schema.Array(Schema.Literals(["scene", "excalidraw", "png"])),
+	formats: Schema.Array(Schema.Literals(["scene", "excalidraw"])),
 	/**
 	 * Additive provenance, still schema version 1: records written before these keys
 	 * existed decode without them, and older CLIs ignore them when reading new records.
@@ -58,7 +59,6 @@ export interface BuiltDiagram {
 	readonly document: DiagramDocument;
 	readonly scene: CanvasSpec;
 	readonly excalidraw: ExcalidrawFile;
-	readonly png?: Uint8Array;
 	/** The request text a generated diagram came from. */
 	readonly prompt?: string;
 }

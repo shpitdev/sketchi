@@ -10,7 +10,6 @@ import {
 	DiagramRecordManifest,
 	EXCALIDRAW_FILE,
 	MANIFEST_FILE,
-	PNG_FILE,
 	RECORD_SCHEMA_VERSION,
 	REVISIONS_DIRECTORY,
 	SCENE_FILE,
@@ -19,12 +18,12 @@ import {
 	revisionDirectoryName,
 } from "../contracts";
 import { decodeCanonicalDiagramDocument, decodeOr, encodeJson, parseJsonText } from "../document";
-import { isValidPng } from "../render/png-validate";
 import { validateShareScene } from "../share/protocol";
 import { formatsFor, recordPath, storageError, unsafeEntry } from "./entries";
 import type { makeLocks } from "./locks";
 import type { makeRecordReader } from "./record";
 import type { RestoreResult, RevisionSource, StoreContext } from "./service";
+import { STRAY_PNG_FILE, hasPngStructure } from "./stray-png";
 import type { makeTransactions } from "./transaction";
 
 export function makeRevisions(
@@ -88,17 +87,6 @@ export function makeRevisions(
 		},
 	);
 
-	const validateArchivedPng = Effect.fn("sketchi.cli.storage.validateArchivedPng")(function* (
-		path: string,
-		diagramId: string,
-		revision: number,
-	) {
-		const bytes = yield* fs.readBytes(path);
-		if (!isValidPng(bytes)) {
-			return yield* corruptRevision(diagramId, revision);
-		}
-	});
-
 	const readRevisionUnlocked = Effect.fn("sketchi.cli.storage.readRevisionUnlocked")(function* (
 		diagramId: string,
 		revision: number,
@@ -152,19 +140,24 @@ export function makeRevisions(
 					),
 				);
 			}
-			const pngKind = yield* fs.kind(join(snapshot, PNG_FILE));
+			const pngPath = join(snapshot, STRAY_PNG_FILE);
+			const pngKind = yield* fs.kind(pngPath);
 			if (pngKind !== "file" && pngKind !== "missing") {
-				return yield* unsafeEntry(join(snapshot, PNG_FILE), diagramId);
+				return yield* unsafeEntry(pngPath, diagramId);
 			}
-			if (pngKind === "file") {
-				yield* validateArchivedPng(join(snapshot, PNG_FILE), diagramId, revision).pipe(
-					Effect.mapError((error) =>
-						error._tag === "CliFilesystemError" ? corruptRevision(diagramId, revision) : error,
-					),
-				);
-			}
-			const formats = formatsFor(manifest.authority, pngKind === "file");
 			if (
+				pngKind === "file" &&
+				!hasPngStructure(
+					yield* fs
+						.readBytes(pngPath)
+						.pipe(Effect.mapError(() => corruptRevision(diagramId, revision))),
+				)
+			) {
+				return yield* corruptRevision(diagramId, revision);
+			}
+			const formats = formatsFor(manifest.authority);
+			if (
+				pngKind === "file" ||
 				manifest.formats.length !== formats.length ||
 				manifest.formats.some((format, index) => format !== formats[index])
 			) {
@@ -278,7 +271,7 @@ export function makeRevisions(
 						title: legacyDiagram.title,
 						revision: current.manifest.revision + 1,
 						authority: "canonical",
-						formats: formatsFor("canonical", legacyDiagram.png !== undefined),
+						formats: formatsFor("canonical"),
 					});
 					yield* writeBuilt(stage, legacyDiagram);
 					return { manifest, document: legacyDiagram.document };

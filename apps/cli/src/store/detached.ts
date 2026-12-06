@@ -2,12 +2,7 @@ import { join } from "node:path";
 
 import { Effect } from "effect";
 
-import {
-	DiagramRecordManifest,
-	EXCALIDRAW_FILE,
-	PNG_FILE,
-	RECORD_SCHEMA_VERSION,
-} from "../contracts";
+import { DiagramRecordManifest, EXCALIDRAW_FILE, RECORD_SCHEMA_VERSION } from "../contracts";
 import { formatsFor, storageError } from "./entries";
 import type { StoreContext } from "./service";
 import type { makeTransactions } from "./transaction";
@@ -37,14 +32,13 @@ export function makeReplaceWithDetached(
 							title: current.manifest.title,
 							revision: current.manifest.revision + 1,
 							authority: "detached",
-							formats: formatsFor("detached", false),
+							formats: formatsFor("detached"),
 						});
 						return manifest;
 					}),
 				(stage, current, manifest) =>
 					Effect.gen(function* () {
 						yield* fs.writeBytes(join(stage, EXCALIDRAW_FILE), excalidraw, true);
-						yield* fs.remove(join(stage, PNG_FILE));
 						return { manifest, document: current.document };
 					}),
 			),

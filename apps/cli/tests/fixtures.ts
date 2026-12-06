@@ -84,7 +84,6 @@ export function builtDiagram(
 		readonly id?: string;
 		readonly title?: string;
 		readonly document?: CanonicalDiagramDocument;
-		readonly png?: Uint8Array;
 	} = {},
 ): BuiltDiagram {
 	const baseDocument = options.document ?? canonicalDocument();
@@ -124,6 +123,5 @@ export function builtDiagram(
 			appState: {},
 			files: {},
 		},
-		...(options.png ? { png: options.png } : {}),
 	};
 }
