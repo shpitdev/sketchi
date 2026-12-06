@@ -1,16 +1,139 @@
-import { ByteSize, Effect, Option, Result, Schema } from "effect";
+import {
+	makeWorkersTelemetryLayer,
+	SpanContent,
+	withTelemetryCorrelation,
+	withTelemetryExport,
+	type TelemetryCorrelationInput,
+	type TelemetryExportTarget,
+	type TelemetryPipeline,
+} from "@sketchi/observability";
+import {
+	ByteSize,
+	Context,
+	Effect,
+	Exit,
+	Layer,
+	Option,
+	Result,
+	Scheduler,
+	Schema,
+	Scope,
+} from "effect";
+import { McpProtocol, McpServer } from "effect/ai";
 import {
 	HttpIncomingMessage,
+	HttpMiddleware,
+	HttpRouter,
+	HttpServer,
 	HttpServerRequest,
 	HttpServerRespondable,
 	HttpServerResponse,
 } from "effect/http";
 
+/** What one inner MCP request carries: the app's request services and the IDs its spans get. */
+export interface McpRequestContext<R> {
+	readonly services: Context.Context<R>;
+	readonly correlation: TelemetryCorrelationInput;
+}
+
+/** One app's MCP server. `R` are the services its tools need per request; `context` supplies them. */
+export interface McpHost<R> {
+	readonly name: string;
+	readonly version: string;
+	/** Telemetry resource name. */
+	readonly serviceName: string;
+	/** Name of each MCP request's root span. */
+	readonly spanName: string;
+	/** Record each response's status and body on the root span. */
+	readonly recordResponse: boolean;
+	readonly registrations: Layer.Layer<
+		never,
+		never,
+		McpServer.McpServer | McpServer.McpRequest.From<"Requires", R>
+	>;
+	readonly pipeline: TelemetryPipeline | undefined;
+	readonly context: (request: Request) => McpRequestContext<R>;
+}
+
 /** One native Effect MCP web handler, owned by a single HTTP request. */
-export interface McpWebHandler {
+interface McpWebHandler {
 	/** `replay` marks the boundary's own initialize, which must not export telemetry. */
 	readonly fetch: (request: Request, options: { readonly replay: boolean }) => Promise<Response>;
 	readonly dispose: () => Promise<void>;
+}
+
+/** Request-owned export target and correlation, never captured in registrations. */
+class McpRequestTelemetry extends Context.Service<
+	McpRequestTelemetry,
+	{ readonly target: TelemetryExportTarget; readonly correlation: TelemetryCorrelationInput }
+>()("cloudflare/McpRequestTelemetry") {}
+
+/** One request's native server; services, correlation and export come from that request. */
+function requestMcpHandler<R>(host: McpHost<R>, origin: string | null): McpWebHandler {
+	// Closed when the handler is disposed, after the response body, so late spans are sent too.
+	const scope = Scope.makeUnsafe();
+	const app = McpServer.layerHttp({
+		name: host.name,
+		version: host.version,
+		path: "/mcp",
+		protocols: [McpProtocol.v2025_11_25, McpProtocol.v2025_06_18, McpProtocol.v2025_03_26],
+		allowedOrigins: origin === null ? [] : [origin],
+		// McpHost ties what `context` supplies to what the tools require; the native layer
+		// types cannot follow a generic `R`, so the handler's context is unchecked here.
+		// @effect-diagnostics-next-line unsafeEffectTypeAssertion:off -- McpHost<R> checks the request services at the call site.
+		registrations: host.registrations as Layer.Layer<never, never, McpServer.McpServer>,
+	}).pipe(
+		Layer.provide(HttpServer.layerServices),
+		Layer.provideMerge(makeWorkersTelemetryLayer({ resource: { serviceName: host.serviceName } })),
+		Layer.provideMerge(Layer.succeed(HttpMiddleware.TracerDisabledWhen, () => true)),
+		Layer.provideMerge(Layer.succeed(Scheduler.Scheduler, new Scheduler.MixedScheduler("sync"))),
+	);
+	const runtime = HttpRouter.toWebHandler(app, {
+		disableLogger: true,
+		middleware: (effect) =>
+			Effect.gen(function* () {
+				const { target, correlation } = yield* McpRequestTelemetry;
+				const request = yield* HttpServerRequest.HttpServerRequest;
+				return yield* effect.pipe(
+					Effect.tap((response) =>
+						host.recordResponse
+							? Effect.annotateCurrentSpan({
+									"http.response.status_code": response.status,
+									...(response.body._tag === "Uint8Array"
+										? {
+												[SpanContent.httpResponseBody]: new TextDecoder().decode(
+													response.body.body,
+												),
+											}
+										: {}),
+								})
+							: Effect.void,
+					),
+					withTelemetryExport(target),
+					Effect.withSpan(host.spanName, {
+						attributes: { "http.request.method": request.method },
+					}),
+					(program) => withTelemetryCorrelation(program, correlation),
+				);
+			}),
+	});
+	return {
+		dispose: () =>
+			Effect.runPromise(
+				Effect.promise(runtime.dispose).pipe(Effect.ensuring(Scope.close(scope, Exit.void))),
+			),
+		fetch(request, { replay }) {
+			const { services, correlation } = host.context(request);
+			const rayId = request.headers.get("cf-ray");
+			return runtime.handler(
+				request,
+				Context.add(services, McpRequestTelemetry, {
+					target: { pipeline: replay ? undefined : host.pipeline, scope },
+					correlation: { ...(rayId ? { rayId } : {}), ...correlation },
+				}),
+			);
+		},
+	};
 }
 
 const SESSION_HEADER = "mcp-session-id";
@@ -58,14 +181,14 @@ const releaseAfterBody = (response: Response, release: () => void) => {
  * Effect MCP: every POST gets a fresh native handler, so nothing a client
  * relies on lives between requests and no idle gap or eviction can lose it.
  *
- * Effect 4.1.4 serves the 2025 revisions only through sessions, so a request
+ * Effect serves the 2025 revisions only through sessions, so a request
  * other than `initialize` is preceded by an `initialize` on its own handler,
  * negotiating the version the client sent. The client's own `initialize`
  * passes through and its session header is dropped, so none is ever issued.
  */
-export const serveStatelessMcp = Effect.fn("cloudflare.mcp.stateless")(function* (
+export const serveStatelessMcp = Effect.fn("cloudflare.mcp.stateless")(function* <R>(
 	request: Request,
-	open: () => McpWebHandler,
+	host: McpHost<R>,
 	waitUntil: (promise: Promise<unknown>) => void,
 ) {
 	if (request.method === "OPTIONS")
@@ -94,7 +217,7 @@ export const serveStatelessMcp = Effect.fn("cloudflare.mcp.stateless")(function*
 		request.method === "POST" && bytes !== undefined
 			? Option.getOrUndefined(decodeMethod(new TextDecoder().decode(bytes)))?.method
 			: undefined;
-	const handler = open();
+	const handler = requestMcpHandler(host, request.headers.get("origin"));
 	let released = false;
 	const release = () => {
 		if (released) return;

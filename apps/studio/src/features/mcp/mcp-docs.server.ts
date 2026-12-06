@@ -1,11 +1,4 @@
-import {
-	Array as Arr,
-	Option as Opt,
-	String as Str,
-	Order as Ord,
-	Predicate,
-	Schema,
-} from "effect";
+import { Array as Arr, Option as Opt, String as Str, Order as Ord, Schema } from "effect";
 import { FAMILY_BUILD_OPERATIONS } from "@sketchi/diagrams/family";
 import "@tanstack/react-start/server-only";
 import { catalog, type CatalogEntry } from "./mcp-docs/catalog";
@@ -114,22 +107,15 @@ export function getCodeModeDocs(input: CodeModeDocsRequest): DocsResult {
 	};
 }
 /** Models read docs as text: types and examples escaped inside a JSON string cost tokens and clarity. */
-export function formatCodeModeDocs(docs: unknown): string | undefined {
-	if (!Predicate.isObject(docs) || typeof docs.content !== "string" || !Arr.isArray(docs.examples))
-		return undefined;
+export function formatCodeModeDocs(docs: typeof CodeModeDocsResultContract.Type): string {
 	return Arr.join(
 		[
 			docs.content,
-			...Arr.flatMap(docs.examples, (example) => {
-				if (
-					!Predicate.isObject(example) ||
-					typeof example.title !== "string" ||
-					typeof example.language !== "string" ||
-					typeof example.code !== "string"
-				)
-					return [];
-				return [`Example: ${example.title}\n\`\`\`${example.language}\n${example.code}\n\`\`\``];
-			}),
+			...Arr.map(
+				docs.examples,
+				(example) =>
+					`Example: ${example.title}\n\`\`\`${example.language}\n${example.code}\n\`\`\``,
+			),
 		],
 		"\n\n",
 	);
