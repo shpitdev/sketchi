@@ -341,7 +341,7 @@ export function defineBuild<
 				reason: { _tag: "Quality", quality: finalQuality },
 				context: finalContext,
 			});
-		const artifact = yield* capabilities
+		const exported = yield* capabilities
 			.exportScene(scene, {
 				...request,
 				...delivery,
@@ -360,7 +360,7 @@ export function defineBuild<
 			status: "accepted",
 			...context,
 			quality: finalQuality,
-			artifact,
+			artifact: exported.artifact,
 			issues: [
 				...(resolved?.issues ?? []),
 				...embedded.issues,
@@ -370,6 +370,7 @@ export function defineBuild<
 					scene,
 					request.spec,
 				) ?? []),
+				...exported.issues,
 			],
 		} satisfies typeof Accepted.Type;
 	});

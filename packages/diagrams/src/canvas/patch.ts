@@ -342,7 +342,7 @@ const applyDiagramPatchWorkflow = Effect.fn("codeMode.applyDiagramPatch.workflow
 		...sourceContext,
 		partial: scenePartial(patchedScene),
 	};
-	const artifact = yield* exportAndStoreScene({
+	const exported = yield* exportAndStoreScene({
 		scene: patchedScene,
 		formats: requestedFormats(request.options),
 		inlineFormats: requestedInlineFormats(request.options),
@@ -369,8 +369,8 @@ const applyDiagramPatchWorkflow = Effect.fn("codeMode.applyDiagramPatch.workflow
 		patchId,
 		...responseRequestId(request.requestId),
 		...(source.sourceArtifactId ? { sourceArtifactId: source.sourceArtifactId } : {}),
-		artifact,
-		issues: embedded.issues,
+		artifact: exported.artifact,
+		issues: [...embedded.issues, ...exported.issues],
 	} satisfies Extract<ApplyDiagramPatchResult, { ok: true }>;
 });
 

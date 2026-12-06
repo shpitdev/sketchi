@@ -153,7 +153,7 @@ const createCanvasWorkflow = Effect.fn("codeMode.createCanvas.workflow")(functio
 		normalizedSpec,
 		partial: scenePartial(scene),
 	};
-	const artifact = yield* exportAndStoreScene({
+	const exported = yield* exportAndStoreScene({
 		scene,
 		formats: requestedFormats(request.options),
 		inlineFormats: requestedInlineFormats(request.options),
@@ -177,8 +177,8 @@ const createCanvasWorkflow = Effect.fn("codeMode.createCanvas.workflow")(functio
 		buildId,
 		...responseRequestId(request.requestId),
 		normalizedSpec,
-		artifact,
-		issues: embedded.issues,
+		artifact: exported.artifact,
+		issues: [...embedded.issues, ...exported.issues],
 	} satisfies Extract<CreateCanvasResult, { ok: true }>;
 });
 
