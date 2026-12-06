@@ -44,10 +44,16 @@ export const patchCommand = Command.make(
 					stored.authority === "canonical" && stored.document.type !== "canvas"
 						? renamedDocument(stored.document, current.scene, input.operations)
 						: undefined;
-				if (renamed) {
-					const built = yield* builder.build(renamed);
-					return yield* store.edit(id, built, stored.manifest.revision);
-				}
+				// A rename the family or its layout refuses patches the scene, as before.
+				const built = renamed
+					? yield* builder.build(renamed).pipe(
+							Effect.catchTags({
+								CliBuildError: () => Effect.succeed(undefined),
+								CliValidationError: () => Effect.succeed(undefined),
+							}),
+						)
+					: undefined;
+				if (built) return yield* store.edit(id, built, stored.manifest.revision);
 				const artifacts = yield* patcher.patch(
 					current.scene,
 					input,

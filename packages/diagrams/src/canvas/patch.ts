@@ -93,22 +93,17 @@ function patchRepairHint(validationIssue: CanvasValidationIssue): string {
 	}
 }
 
-/** A renamed document the family refuses is the caller's text; a renderer crash is ours. */
-function renameRejectionStatus(
+/**
+ * A rebuild that failed on our side: storage, a renderer crash or a PNG renderer. Anything else is
+ * a rename the family or its layout refuses, which then patches the scene as before.
+ */
+function rebuildFault(
 	rejected: Extract<FamilyBuildResult, { ok: false }>,
-): ApplyDiagramPatchRejected["status"] {
-	switch (rejected.status) {
-		case "limit_exceeded":
-		case "export_failed":
-		case "storage_failed":
-			return rejected.status;
-		case "render_failed":
-			return rejected.issues.some((entry) => entry.stage === "canvas")
-				? "invalid_canvas"
-				: "export_failed";
-		default:
-			return "invalid_input";
-	}
+): "storage_failed" | "export_failed" | undefined {
+	if (rejected.status === "storage_failed") return "storage_failed";
+	return rejected.issues.some((entry) => entry.code === "render_failed")
+		? "export_failed"
+		: undefined;
 }
 
 const RawInlinePatchInput = Schema.Struct({
@@ -127,8 +122,9 @@ function cloneScene(scene: CanvasInput): CanvasInput {
 }
 
 /**
- * The family document an artifact was built from: "flowchart" for a flowchart, which is never
- * patched, or undefined when it cannot be read back.
+ * The family document an artifact was built from: "flowchart" for a flowchart or a document
+ * whose type cannot be read, neither of which is patched; undefined for another family's
+ * document that does not decode, which then patches the scene.
  */
 const storedDocument = Effect.fn("codeMode.patch.readDocument")(function* (artifactId: string) {
 	const store = yield* ArtifactStorage;
@@ -142,8 +138,8 @@ const storedDocument = Effect.fn("codeMode.patch.readDocument")(function* (artif
 	);
 	const data = Predicate.isObject(stored?.data) ? stored.data : undefined;
 	const type = data?.["type"];
-	if (type === "flowchart") return "flowchart" as const;
-	if (!data || !isCanonicalDocumentType(type)) return undefined;
+	// Without a readable type the artifact may be a flowchart, which is never patched.
+	if (!data || type === "flowchart" || !isCanonicalDocumentType(type)) return "flowchart" as const;
 	const decoded: Effect.Effect<
 		CanonicalDiagramDocument,
 		Schema.SchemaError | CanonicalValidationError
@@ -341,9 +337,18 @@ const applyDiagramPatchWorkflow = Effect.fn("codeMode.applyDiagramPatch.workflow
 					: undefined,
 			),
 		);
-		if (!built.ok) {
+		if (built.ok)
+			return {
+				ok: true,
+				status: "accepted",
+				...sourceContext,
+				artifact: built.artifact,
+				issues: built.issues,
+			} satisfies Extract<ApplyDiagramPatchResult, { ok: true }>;
+		const fault = rebuildFault(built);
+		if (fault) {
 			return yield* ApplyDiagramPatchFailure.new({
-				status: renameRejectionStatus(built),
+				status: fault,
 				context: {
 					...sourceContext,
 					...(built.partial ? { partial: built.partial } : {}),
@@ -351,13 +356,6 @@ const applyDiagramPatchWorkflow = Effect.fn("codeMode.applyDiagramPatch.workflow
 				},
 			});
 		}
-		return {
-			ok: true,
-			status: "accepted",
-			...sourceContext,
-			artifact: built.artifact,
-			issues: built.issues,
-		} satisfies Extract<ApplyDiagramPatchResult, { ok: true }>;
 	}
 	let sourceLimits: CanvasValidationIssue[];
 	// Count limits must hold even when malformed geometry cannot normalize.
