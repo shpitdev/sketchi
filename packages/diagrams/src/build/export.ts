@@ -82,6 +82,17 @@ const storedArtifactsForFormats = Effect.fn("codeMode.artifacts.exportFormats")(
 	defaultPng?: BuildRuntimeOptions["defaultPng"];
 }) {
 	const artifacts: StoredArtifactFormat[] = [];
+	const issues: BuildIssue[] = [];
+	const pngUnavailable = (hint: string, message: string) =>
+		issues.push(
+			issue({
+				code: "png_unavailable",
+				severity: "warning",
+				stage: "export",
+				message: `PNG unavailable: ${message}`,
+				hint,
+			}),
+		);
 
 	for (const format of input.formats) {
 		let data: unknown;
@@ -90,7 +101,7 @@ const storedArtifactsForFormats = Effect.fn("codeMode.artifacts.exportFormats")(
 			// renderer retries/queueing. Keep time for the remaining formats and storage.
 			const remaining = input.defaultPng.deadlineMillis - (yield* Clock.currentTimeMillis);
 			if (remaining <= 0) {
-				input.defaultPng.onUnavailable("Default PNG delivery budget exhausted.");
+				pngUnavailable(input.defaultPng.hint, "Default PNG delivery budget exhausted.");
 				continue;
 			}
 			const rendered = yield* dataForArtifactFormat(input, format).pipe(
@@ -98,7 +109,8 @@ const storedArtifactsForFormats = Effect.fn("codeMode.artifacts.exportFormats")(
 				Effect.result,
 			);
 			if (Result.isFailure(rendered)) {
-				input.defaultPng.onUnavailable(
+				pngUnavailable(
+					input.defaultPng.hint,
 					rendered.failure._tag === "TimeoutError"
 						? "Default PNG rendering exceeded its delivery budget."
 						: rendered.failure.message,
@@ -117,7 +129,7 @@ const storedArtifactsForFormats = Effect.fn("codeMode.artifacts.exportFormats")(
 		});
 	}
 
-	return artifacts;
+	return { artifacts, issues };
 });
 
 function dataForArtifactFormat(
@@ -283,7 +295,7 @@ export const exportAndStoreScene = Effect.fn("codeMode.artifacts.exportAndStore"
 				issues,
 			});
 		}
-		const formats = yield* storedArtifactsForFormats({
+		const exported = yield* storedArtifactsForFormats({
 			formats: input.formats,
 			scene: input.scene,
 			excalidraw,
@@ -301,9 +313,9 @@ export const exportAndStoreScene = Effect.fn("codeMode.artifacts.exportAndStore"
 		const artifactId = yield* Effect.sync(() => environment.createId("artifact"));
 		const stored =
 			input.document === undefined
-				? formats
+				? exported.artifacts
 				: [
-						...formats,
+						...exported.artifacts,
 						{
 							format: "document" as const,
 							mimeType: ARTIFACT_MIME_TYPES.document,
@@ -335,7 +347,10 @@ export const exportAndStoreScene = Effect.fn("codeMode.artifacts.exportAndStore"
 					}),
 			),
 		);
-		return withArtifactUrls(artifact, environment.artifactUrl);
+		return {
+			artifact: withArtifactUrls(artifact, environment.artifactUrl),
+			issues: exported.issues,
+		};
 	},
 );
 

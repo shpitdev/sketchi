@@ -175,7 +175,7 @@ export interface ArtifactBuildCapabilities<R> {
 		scene: CanvasSpec,
 		delivery: BuildDelivery,
 	) => Effect.Effect<
-		ArtifactBundle,
+		{ readonly artifact: ArtifactBundle; readonly issues: BuildIssue[] },
 		{
 			readonly status: "limit_exceeded" | "export_failed" | "storage_failed";
 			readonly partial?: PartialArtifactBundle;

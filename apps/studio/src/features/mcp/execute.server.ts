@@ -522,42 +522,18 @@ const makeSketchiFunctions = Effect.fnUntraced(function* (
 			Predicate.isObject(request) &&
 			(request.options === undefined ||
 				(Predicate.isObject(request.options) && request.options.artifactFormats === undefined));
-		// The existing diagrams capability accepts a synchronous report callback.
-		// This single per-build value cannot escape its invocation or mutate a receipt.
-		let unavailable: string | undefined;
 		const result = yield* workflow.pipe(
 			Effect.updateService(BuildRuntimeEnvironment, (capabilities) => ({
 				...capabilities,
 				fillNamedLogos: true,
 				...(defaulted
 					? {
-							defaultPng: {
-								deadlineMillis: deadline,
-								onUnavailable: (message: string) => {
-									unavailable = message;
-								},
-							},
+							defaultPng: { deadlineMillis: deadline, hint: DEFAULT_PNG_UNAVAILABLE_HINT },
 						}
 					: {}),
 			})),
 		);
-		if (result.ok)
-			return unavailable === undefined
-				? result
-				: {
-						...result,
-						issues: [
-							...result.issues,
-							{
-								code: "png_unavailable" as const,
-								severity: "warning" as const,
-								stage: "export" as const,
-								message: `PNG unavailable: ${unavailable}`,
-								hint: DEFAULT_PNG_UNAVAILABLE_HINT,
-							},
-						],
-					};
-		if (result.status !== "export_failed") return result;
+		if (result.ok || result.status !== "export_failed") return result;
 		return {
 			...result,
 			issues: [
