@@ -38,7 +38,6 @@ export function httpGateway(
 		gateway(gatewayId: string): CloudflareAiGateway {
 			const base = `https://gateway.ai.cloudflare.com/v1/${access.accountId}/${gatewayId}`;
 			return {
-				getUrl: async (provider) => (provider ? `${base}/${provider}` : base),
 				run: async (data, options) => {
 					const headers = new Headers(data.headers);
 					headers.set("cf-aig-authorization", `Bearer ${access.token}`);

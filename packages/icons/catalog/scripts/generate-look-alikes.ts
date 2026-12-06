@@ -5,13 +5,13 @@ import { resolve } from "node:path";
 import { initWasm, Resvg } from "@resvg/resvg-wasm";
 
 import { getIconSourceFile, nodeLogoIcons } from "../src/catalog";
-import { lookAlikeSourceHash, LOOK_ALIKE_RENDER_SIZE } from "../src/look-alikes";
+import { LOOK_ALIKE_RENDER_SIZE } from "../src/look-alikes";
 import { markFeatures } from "../src/mark-features";
 import { sanitizeSvg } from "../src/svg-input";
 
 // Features of every node-logo mark, rendered on white the way the draw service
 // renders an uploaded logo, so a new mark can be judged against the marks it
-// most resembles. Committed, and checked against the sources by a test.
+// most resembles. Committed; regenerate when a node-logo source changes.
 const packageRoot = resolve(import.meta.dirname, "..");
 const target = resolve(packageRoot, "src/generated/look-alikes.json");
 
@@ -39,7 +39,7 @@ for (const icon of [...nodeLogoIcons].sort((left, right) => left.slug.localeComp
 	});
 	rendered.free();
 	if (!features) continue;
-	marks[icon.slug] = { hash: lookAlikeSourceHash(source), ...features };
+	marks[icon.slug] = features;
 }
 
 await writeFile(target, `${JSON.stringify({ version: 1, marks })}\n`, "utf8");

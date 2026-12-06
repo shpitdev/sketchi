@@ -20,7 +20,6 @@ export interface CloudflareAiGateway {
 			signal?: AbortSignal;
 		},
 	): Promise<Response>;
-	getUrl(provider?: string): Promise<string>;
 }
 
 export interface CloudflareAiGatewayProvider {

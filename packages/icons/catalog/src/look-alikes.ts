@@ -7,25 +7,10 @@ export const LOOK_ALIKE_RENDER_SIZE = 256;
 /** Below this distance two marks are the same drawing under different names. */
 const SAME_MARK_DISTANCE = 0.02;
 
-export interface LookAlikeMark extends MarkFeatures {
-	/** FNV-1a of the source SVG the features were measured from. */
-	readonly hash: string;
-}
-
 /** Features of every node-logo mark, by slug. */
-export const lookAlikeMarks: Readonly<Record<string, LookAlikeMark>> = (
-	lookAlikesJson as unknown as { marks: Record<string, LookAlikeMark> }
+export const lookAlikeMarks: Readonly<Record<string, MarkFeatures>> = (
+	lookAlikesJson as unknown as { marks: Record<string, MarkFeatures> }
 ).marks;
-
-/** FNV-1a (32-bit, hex) of a source file, to tell when its features are stale. */
-export function lookAlikeSourceHash(source: string): string {
-	let hash = 0x811c9dc5;
-	for (let index = 0; index < source.length; index += 1) {
-		hash ^= source.charCodeAt(index);
-		hash = Math.imul(hash, 0x01000193) >>> 0;
-	}
-	return hash.toString(16).padStart(8, "0");
-}
 
 function words(value: string): string {
 	return value

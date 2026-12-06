@@ -60,7 +60,6 @@ function fakeEnv(calls: Calls, authorReplies: unknown[]): StudioEnv {
 					}),
 				);
 			},
-			getUrl: () => Promise.resolve("https://gateway.invalid"),
 		}),
 	};
 	const renderer: CodeModePngRendererNamespace = {
