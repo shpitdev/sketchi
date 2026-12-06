@@ -16,8 +16,6 @@ export function opsError(message: string) {
 export interface RunOptions {
 	readonly cwd?: string;
 	readonly env?: Record<string, string | undefined>;
-	/** Replace the inherited environment with `env` instead of extending it. */
-	readonly replaceEnv?: boolean;
 }
 
 /**
@@ -31,7 +29,7 @@ function command(file: string, args: readonly string[], options: RunOptions) {
 		...KILL,
 		...(options.cwd ? { cwd: options.cwd } : {}),
 		...(options.env ? { env: options.env } : {}),
-		extendEnv: !options.replaceEnv,
+		extendEnv: true,
 	});
 }
 

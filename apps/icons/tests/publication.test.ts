@@ -1,5 +1,3 @@
-// @vitest-environment node
-
 import { openD1 } from "./support/d1";
 
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";

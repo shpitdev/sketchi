@@ -117,12 +117,12 @@ Three scopes are configured once, each with its reason beside it in
   `process.getBuiltinModule`) there. Worker code keeps every Node built-in
   import an error.
 
-Elsewhere, use `@effect-diagnostics-next-line rule:off -- <concrete reason>` for
-a necessary host call or deliberate synchronous boundary, and
-`oxlint-disable-next-line no-restricted-imports -- <reason>` for a real Node I/O
-module in a Node program. When one reason repeats in a file, state it once with a
-file-level `@effect-diagnostics rule:off -- <reason>`. The reason must name the
-contract or operation, not the package or syntax. Do not disable a rule across
+Elsewhere, use `@effect-diagnostics-next-line rule:off` for a necessary host call
+or deliberate synchronous boundary, and `oxlint-disable-next-line
+no-restricted-imports` for a real Node I/O module in a Node program. When one
+reason repeats in a file, state it once with a file-level
+`@effect-diagnostics rule:off`. The reason must name the contract or operation,
+not the package or syntax. Do not disable a rule across
 an app or substitute an exception for a needed correctness fix. Existing Nx dependency boundaries, Promise misuse checks,
 Zod restrictions and React synchronization restrictions remain enforced.
 

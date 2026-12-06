@@ -13,6 +13,7 @@ on:
       - "packages/**"
       - "infra/**"
       - "tools/build-config/**"
+      - "!apps/cli/**"
       - "!apps/*/README.md"
       - "!packages/*/README.md"
       - "!packages/icons/*/README.md"
@@ -29,6 +30,9 @@ on:
       - "tsconfig.base.json"
       - "mise.toml"
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 env:
   NX_DAEMON: "false"

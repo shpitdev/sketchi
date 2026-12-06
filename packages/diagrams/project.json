@@ -125,13 +125,7 @@
 			"options": {
 				"command": "vitest run --config packages/diagrams/vitest.family.config.ts packages/diagrams/src/families/class/"
 			},
-			"inputs": [
-				"diagramTestShared",
-				"testEnvironment",
-				"^production",
-				"{projectRoot}/src/families/class/**/*",
-				"{projectRoot}/src/graph/**/*"
-			],
+			"inputs": ["registryFuzz", "^production", "{projectRoot}/src/families/class/tests/**/*"],
 			"dependsOn": ["^build"],
 			"cache": true,
 			"outputs": []
@@ -141,13 +135,7 @@
 			"options": {
 				"command": "vitest run --config packages/diagrams/vitest.family.config.ts packages/diagrams/src/families/er/"
 			},
-			"inputs": [
-				"diagramTestShared",
-				"testEnvironment",
-				"^production",
-				"{projectRoot}/src/families/er/**/*",
-				"{projectRoot}/src/graph/**/*"
-			],
+			"inputs": ["registryFuzz", "^production", "{projectRoot}/src/families/er/tests/**/*"],
 			"dependsOn": ["^build"],
 			"cache": true,
 			"outputs": []
@@ -272,13 +260,7 @@
 			"options": {
 				"command": "vitest run --config packages/diagrams/vitest.family.config.ts packages/diagrams/src/families/timeline/"
 			},
-			"inputs": [
-				"diagramTestShared",
-				"testEnvironment",
-				"^production",
-				"{projectRoot}/src/families/timeline/**/*",
-				"{projectRoot}/src/graph/**/*"
-			],
+			"inputs": ["registryFuzz", "^production", "{projectRoot}/src/families/timeline/tests/**/*"],
 			"dependsOn": ["^build"],
 			"cache": true,
 			"outputs": []
@@ -331,8 +313,7 @@
 				"testEnvironment",
 				"{projectRoot}/src/graph/**/*",
 				"{projectRoot}/src/families/flowchart/**/*",
-				"{workspaceRoot}/packages/editor-surface/public/fonts/**/*",
-				"{workspaceRoot}/.npmrc"
+				"{workspaceRoot}/packages/editor-surface/public/fonts/**/*"
 			],
 			"cache": true,
 			"outputs": [],

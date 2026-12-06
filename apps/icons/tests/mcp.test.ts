@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it } from "@effect/vitest";
 import { Context, Effect, Layer } from "effect";
 import { McpClient, McpProtocol } from "effect/ai";

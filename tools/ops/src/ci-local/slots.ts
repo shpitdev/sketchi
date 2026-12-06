@@ -9,12 +9,12 @@ import { opsError } from "../process";
 
 const SQLITE_BUSY = 5;
 
-export const SlotHolder = Schema.Struct({
+const SlotHolder = Schema.Struct({
 	pid: Schema.Number,
 	cwd: Schema.String,
 	startedAt: Schema.Number,
 });
-export type SlotHolder = typeof SlotHolder.Type;
+type SlotHolder = typeof SlotHolder.Type;
 
 const decodeHolder = Schema.decodeUnknownOption(Schema.fromJsonString(SlotHolder));
 
@@ -30,7 +30,7 @@ function tryLock(file: string) {
 	}
 }
 
-export interface SlotOptions {
+interface SlotOptions {
 	readonly dir: string;
 	readonly slots: number;
 	readonly pollInterval?: `${number} ${"millis" | "seconds"}`;

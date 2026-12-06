@@ -10,7 +10,7 @@
 			"cache": true,
 			"inputs": [
 				"default",
-				"{workspaceRoot}/tools/build-config/{client-server-boundary,excalidraw-fonts,worker-vite,workers}.ts",
+				"{workspaceRoot}/tools/build-config/{client-server-boundary,workers}.ts",
 				"{workspaceRoot}/infra/src/telemetry-names.ts"
 			],
 			"outputs": [],
@@ -24,12 +24,9 @@
 			"inputs": [
 				"default",
 				"testEnvironment",
-				"{workspaceRoot}/tools/build-config/{client-server-boundary,excalidraw-fonts,worker-vite,workers}.ts",
-				"{workspaceRoot}/.github/{actions,workflows}/**/*",
-				"{workspaceRoot}/{apps,packages,tools}/**/package.json",
-				{
-					"env": "PATH"
-				}
+				"{workspaceRoot}/tools/build-config/{client-server-boundary,workers}.ts",
+				"{workspaceRoot}/.github/workflows/**/*",
+				"{workspaceRoot}/apps/cli/package.json"
 			],
 			"outputs": [],
 			"options": {
@@ -65,7 +62,6 @@
 			"cache": true,
 			"inputs": [
 				"sharedGlobals",
-				"{workspaceRoot}/tools/*.{ts,mts}",
 				"{workspaceRoot}/tools/tsconfig.json",
 				"{workspaceRoot}/tools/{build-config,oxlint}/**/*",
 				"{workspaceRoot}/tools/storybook/**/*.tsx",
@@ -73,16 +69,12 @@
 					"input": "production",
 					"projects": [
 						"cloudflare",
-						"community-icons",
 						"diagram-scenarios",
 						"diagrams",
 						"drawing",
 						"editor-surface",
 						"icon-catalog",
-						"icon-draw",
-						"observability",
-						"studio",
-						"ui"
+						"observability"
 					]
 				}
 			],

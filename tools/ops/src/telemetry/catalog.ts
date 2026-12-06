@@ -10,10 +10,10 @@ import { opsError } from "../process";
 const accountId = requiredEnv("CLOUDFLARE_ACCOUNT_ID");
 const NAMESPACE = "observability";
 const TABLE = "spans";
-export const ENVIRONMENTS = ["production", "preview"] as const;
-export type TelemetryEnvironment = (typeof ENVIRONMENTS)[number];
+const ENVIRONMENTS = ["production", "preview"] as const;
+type TelemetryEnvironment = (typeof ENVIRONMENTS)[number];
 
-export function telemetryTarget(environment: TelemetryEnvironment, accountId: string) {
+function telemetryTarget(environment: TelemetryEnvironment, accountId: string) {
 	const { bucket, stream, sink, pipeline } = telemetryNames(environment);
 	return {
 		bucket,
@@ -29,7 +29,7 @@ export function telemetryTarget(environment: TelemetryEnvironment, accountId: st
 	};
 }
 
-export function telemetryEnvironments(environment: string) {
+function telemetryEnvironments(environment: string) {
 	if (environment === "all") return Effect.succeed([...ENVIRONMENTS]);
 	return ENVIRONMENTS.includes(environment as TelemetryEnvironment)
 		? Effect.succeed([environment as TelemetryEnvironment])

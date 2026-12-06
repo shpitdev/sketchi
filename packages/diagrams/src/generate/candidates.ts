@@ -1028,7 +1028,7 @@ function groundDiagramIcons(
 			? { diagnostics: [], diagram }
 			: {
 					diagnostics: placement.diagnostics,
-					// @effect-diagnostics-next-line schemaSync:off -- The round trip's decode half.
+					// @effect-diagnostics-next-line schemaSync:off -- Decode the logo-placed participants back into the typed Sequence document synchronously.
 					diagram: Schema.decodeUnknownSync(SequenceDiagram)({
 						...encoded,
 						participants: placement.nodes,

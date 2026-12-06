@@ -107,34 +107,12 @@
 		"sketchi/extensionless-import-expressions": "error",
 		"import/no-duplicates": "error",
 		"react-hooks/rules-of-hooks": "error",
-		// `import("…")` types bypass no-restricted-imports; mirror its policy.
-		"sketchi/no-restricted-import-types": [
-			"error",
-			{
-				"modules": [
-					{
-						"name": "zod",
-						"message": "Sketchi models data with Effect Schema; decode with Schema instead of Zod."
-					}
-				]
-			}
-		],
 		"sketchi/no-react-effects": "error",
 		"sketchi/prefer-predicate-is-object": "error",
+		"sketchi/suppression-reason": "error",
+		"unicorn/filename-case": ["error", { "case": "kebabCase" }],
 		"typescript/no-explicit-any": "error",
-		"typescript/no-floating-promises": [
-			"error",
-			{
-				// node:test registers these promises with its own runner.
-				"allowForKnownSafeCalls": [
-					{
-						"from": "package",
-						"name": ["describe", "it", "suite", "test"],
-						"package": "node:test"
-					}
-				]
-			}
-		],
+		"typescript/no-floating-promises": "error",
 		"typescript/no-misused-promises": "error",
 		"typescript/no-unnecessary-type-assertion": "error",
 		"typescript/no-unnecessary-type-conversion": "error",
@@ -264,6 +242,13 @@
 				"effecttsgo/global-fetch": "off",
 				"effecttsgo/new-promise": "off",
 				"effecttsgo/node-builtin-import": "off"
+			}
+		},
+		{
+			// TanStack Router derives URLs from these file names ($param, __root, [.] escapes).
+			"files": ["apps/*/src/routes/**"],
+			"rules": {
+				"unicorn/filename-case": "off"
 			}
 		},
 		{
