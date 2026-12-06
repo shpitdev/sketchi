@@ -1,9 +1,9 @@
 # UI style contracts
 
 `apps/web`, `apps/studio` and `apps/icons` are Tailwind apps that share one
-set of shadcn primitives in `packages/ui` (`@sketchi/ui`). Each app's `components.json` points
-its `ui` and `utils` aliases at that package, so `shadcn add` writes new
-primitives there and both apps import the same file:
+set of shadcn primitives in `packages/ui` (`@sketchi/ui`). Web's and Studio's
+`components.json` point their `ui` and `utils` aliases at that package, so
+`shadcn add` writes new primitives there and every app imports the same file:
 
 ```tsx
 import { Button } from "@sketchi/ui/components/button";

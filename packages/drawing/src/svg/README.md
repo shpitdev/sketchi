@@ -60,8 +60,8 @@ gradient flattening and provisional point-budget excess remain typed warnings.
 True triangulation remains the renderer comparison oracle.
 
 `.excalidrawlib` serialization emits stable Excalidraw v2 JSON directly without
-loading Excalidraw's browser bundle. Real Excalidraw loading, restore, export,
-and Chromium are test oracles only.
+loading Excalidraw's browser bundle. Real Excalidraw loading and restore are a
+test oracle only.
 
 Architecture decisions:
 
@@ -69,8 +69,7 @@ Architecture decisions:
 - `docs/adr/0002-svg-canonical-ir-and-capability-diagnostics.md`
 - `docs/adr/0003-svg-native-conversion-and-library-serialization.md`
 
-Run the fast package proof, including representative fixtures and Chromium
-cross-runtime determinism, with:
+Run the package checks with:
 
 ```sh
 pnpm nx run drawing:typecheck

@@ -69,13 +69,14 @@ prompt ─▶ model candidate ─▶ typed diagram ─▶ deterministic layout �
 | Package                       | Owns                                                                    |
 | ----------------------------- | ----------------------------------------------------------------------- |
 | `packages/diagrams`          | family contracts, layout, readout, shared graph, build and generation    |
-| `packages/cloudflare`        | concrete shared AI Gateway binding adapter                             |
+| `packages/cloudflare`        | the AI Gateway binding adapter and the stateless MCP host Studio and Icons share |
 | `packages/drawing` | Excalidraw conversion, real-scene validation and SVG import             |
 | `tools/scenarios`             | maintained scenarios and the scenario CLI                               |
 | `packages/editor-surface`     | reusable React drawing surface (Nx `editor-surface`)                    |
 | `packages/icons/*`            | the icon catalog and search, community icons, and hand-drawn logos      |
 | `packages/observability`      | best-effort request span export for Studio and Icons                    |
-| `packages/ui`                 | shadcn primitives and tokens for the Tailwind apps                      |
+| `packages/ui`                 | shadcn primitives, tokens and Sketchi's line icons for the Tailwind apps |
+| `packages/social-card`        | the link-preview card images Web and Icons build                        |
 
 | App (`apps/`) | Nx project   | Serves                                                          |
 | ------------- | ------------ | --------------------------------------------------------------- |
@@ -118,9 +119,8 @@ table alongside `INFISICAL_PROJECT_ID`. To make Web link to local Icons and Stud
 `pnpm ci:local` is the gate: lint and format, typecheck with the native
 TypeScript 7 compiler, build and test for every project the change
 affects, plus the tooling and deploy checks. Remote CI on a pull
-request is one Nx-affected typecheck. [AGENTS.md](AGENTS.md#proof) explains
-unit gates against a verified staging base, the full gate required for signoff,
-and additional checks when their inputs change.
+request is one Nx-affected typecheck. [AGENTS.md](AGENTS.md#proof) lists the
+full gate required for signoff and the checks some changes add.
 
 For optional visual review, `pnpm storybook` starts the
 [diagram family gallery](tools/storybook/native-conversion/README.md) and

@@ -20,7 +20,7 @@ Each [family](../packages/diagrams/src/families/) owns its document, layout and 
 | generation output parsing | `generate/candidates.ts` parses a generated diagram with the family's shorthand and canonical checks. Add an `overrides` entry only for generation-specific repair. Diagnostics should carry repair hints. | compile, generated-response pipeline |
 | CLI | `sketchi create`, `generate --type` and the offline builder read the registry. Add a changeset for `@sketchi/cli`. | offline-build pipeline, CLI behavior tests |
 | generate API request | `POST /api/v1/generate` decodes `GenerateRequest` (`packages/diagrams/src/generate/contract.ts`), whose `type` is any of `DIAGRAM_TYPES`, in `apps/studio/src/features/generate/api.server.ts`. | request schema |
-| maintained scenarios | `tools/scenarios`: scenarios with checks scored on the model's own diagram, registered in `diagramScenarios` or the reliability scenarios. | grader calibration and Frontierclimb |
+| maintained scenarios | `tools/scenarios`: scenarios with checks scored on the model's own diagram, registered in `diagramScenarios`. | grader calibration and Frontierclimb |
 | Gallery story | `tools/storybook/families/<name>.stories.tsx`. | Local visual review with `pnpm storybook` |
 
 The [offline CLI test](../apps/cli/tests/cli.test.ts) creates diagrams from JSON

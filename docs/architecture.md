@@ -47,10 +47,11 @@ development. Operator commands (`pnpm ops`, `pnpm ci:local`,
 | Studio persistence  | `apps/studio/src/features/projects`      | typed ownership and scoped R2 persistence services                               |
 | Telemetry           | `packages/observability`                 | span rows with full content, batched per request to a Pipelines stream           |
 | UI                  | `packages/editor-surface` and app components | React rendering and local view state                                             |
-| UI primitives       | `packages/ui`                            | shared shadcn primitives and tokens for the Tailwind apps                        |
+| UI primitives       | `packages/ui`                            | shared shadcn primitives, tokens and line icons for the Tailwind apps            |
+| Worker adapters     | `packages/cloudflare`                    | the AI Gateway binding and the stateless MCP host Studio and Icons share         |
 
-Studio chat, HTTP `buildFlowchart`, and MCP `execute` call the same
-`diagrams/build` operation. An accepted build writes artifacts once; adapters do
+Studio chat, the HTTP build endpoints and MCP `execute` run the same
+`diagrams/build` operation, `buildFamily(family)`. An accepted build writes artifacts once; adapters do
 not maintain a second schema, evaluator, runtime, or persistence path.
 
 ## Effect composition
@@ -63,9 +64,7 @@ wrapped once and receive an `AbortSignal` when supported.
 
 Effect is permitted throughout domain, renderer, React and tooling packages.
 Application state and workflows adopt Effect atoms and services; React renders and
-TanStack provides the navigation/SSR/build shell. The accepted migration plan assigns
-existing implementations to focused proof units; this policy does not claim those
-conversions have already shipped.
+TanStack provides the navigation/SSR/build shell.
 
 Runtime entry belongs at Worker, Node, browser or test lifecycle boundaries. Node
 entrypoints use `NodeRuntime.runMain`. Foreign callbacks stay in a narrow adapter with
@@ -217,7 +216,7 @@ Schema, Promise misuse and React synchronization restrictions remain. Effect dia
 described in the Diagnostics section of [Effect conventions](effect-conventions.md).
 The local gate and the checks each change needs are in
 [AGENTS.md](../AGENTS.md#proof). The [local gallery](../tools/storybook/native-conversion/README.md)
-renders the diagram families with Studio's workspace and shared Excalidraw canvas;
+renders the diagram families with the shared Excalidraw canvas;
 it is not a deployed surface or a CI gate.
 
 ## Deployment map
