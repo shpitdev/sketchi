@@ -8,7 +8,6 @@ import { renderMindmap } from "@sketchi/diagrams/families/mindmap/layout";
 
 import { DrawingEditor } from "@sketchi/editor-surface";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo } from "react";
 
 import { StudioHeader } from "@/components/studio-header";
 
@@ -18,8 +17,7 @@ export const Route = createFileRoute("/examples/$exampleId")({
 
 interface CuratedExample {
 	blurb: string;
-	scene?: CanvasSpec;
-	spec?: FlowchartDocument;
+	render: () => CanvasSpec;
 	title: string;
 }
 
@@ -33,72 +31,71 @@ const EXAMPLES: Record<string, CuratedExample> = {
 	"public-mindmap": {
 		title: "Public mindmap generation",
 		blurb: "Generated from a semantic nested topic hierarchy — pan and zoom to inspect it.",
-		// This curated fixture is maintained in source; a render failure is a fixture defect.
-		scene: renderMindmap(mindmapFixture),
+		render: () => renderMindmap(mindmapFixture),
 	},
 	"how-it-works": {
 		title: "How Sketchi works",
 		blurb: "Read-only — pan and zoom, but nothing you change is saved.",
-		spec: {
-			title: "How Sketchi works",
-			nodes: {
-				describe: "You describe a diagram",
-				where: "Where are you working?",
-				playground: "Playground draws it",
-				"playground-state": "Shareable link, no account",
-				agent: "Your agent calls Sketchi",
-				"agent-state": "Your machine keeps the file",
-				result: "A real, editable diagram",
-			},
-			edges: [
-				["describe", "where"],
-				["where", "playground", "in the app"],
-				["playground", "playground-state"],
-				["where", "agent", "in your agent"],
-				["agent", "agent-state"],
-				["playground-state", "result"],
-				["agent-state", "result"],
-			],
-		},
+		render: () => renderFlowchartDiagram(flowchartDiagramFromSpec(HOW_IT_WORKS)),
 	},
 };
 
-function useCuratedScene(example: CuratedExample | undefined): CanvasSpec | null {
-	return useMemo(() => {
-		if (!example) {
-			return null;
-		}
-		try {
-			return (
-				example.scene ??
-				(example.spec ? renderFlowchartDiagram(flowchartDiagramFromSpec(example.spec)) : null)
-			);
-		} catch {
-			return null;
-		}
-	}, [example]);
+const HOW_IT_WORKS: FlowchartDocument = {
+	title: "How Sketchi works",
+	nodes: {
+		describe: "You describe a diagram",
+		where: "Where are you working?",
+		playground: "Playground draws it",
+		"playground-state": "Shareable link, no account",
+		agent: "Your agent calls Sketchi",
+		"agent-state": "Your machine keeps the file",
+		result: "A real, editable diagram",
+	},
+	edges: [
+		["describe", "where"],
+		["where", "playground", "in the app"],
+		["playground", "playground-state"],
+		["where", "agent", "in your agent"],
+		["agent", "agent-state"],
+		["playground-state", "result"],
+		["agent-state", "result"],
+	],
+};
+
+type ExampleDrawing = ReturnType<typeof convertSceneToExcalidraw>;
+
+/** Curated fixtures never change, so each is drawn on its first view and reused. */
+const drawings = new Map<string, ExampleDrawing>();
+
+function exampleDrawing(exampleId: string, example: CuratedExample): ExampleDrawing {
+	let drawing = drawings.get(exampleId);
+	if (!drawing) {
+		drawing = convertSceneToExcalidraw(example.render());
+		drawings.set(exampleId, drawing);
+	}
+	return drawing;
 }
 
 function ExampleRoute() {
 	const { exampleId } = Route.useParams();
 	const example = EXAMPLES[exampleId];
-	const scene = useCuratedScene(example);
+	const drawing = example ? exampleDrawing(exampleId, example) : null;
 
 	return (
 		<main className="artifact-view">
 			<StudioHeader className="studio-header--ruled">
-				{example && scene ? <span className="studio__note">{example.blurb}</span> : null}
+				{example && drawing ? <span className="studio__note">{example.blurb}</span> : null}
 				<Link className="studio-header__link" to="/">
 					Playground
 				</Link>
 			</StudioHeader>
 
 			<section className="artifact-view__stage">
-				{example && scene ? (
+				{example && drawing ? (
 					<DrawingEditor
 						title={example.title}
-						revision={JSON.stringify(scene)}
-						scene={convertSceneToExcalidraw(scene)}
+						revision={exampleId}
+						scene={drawing}
 						viewModeEnabled={true}
 						zenModeEnabled={true}
 					/>

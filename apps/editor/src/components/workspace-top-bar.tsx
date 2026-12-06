@@ -11,7 +11,7 @@ export interface WorkspaceTopBarProps {
 
 const statusMeta: Record<WorkspaceStatus, { dot: string; label: string }> = {
 	error: { dot: "sk-pill__dot--danger", label: "Error" },
-	loading: { dot: "sk-pill__dot--accent", label: "Generating" },
+	loading: { dot: "sk-pill__dot--accent", label: "Loading" },
 	ready: { dot: "sk-pill__dot--ok", label: "Ready" },
 };
 

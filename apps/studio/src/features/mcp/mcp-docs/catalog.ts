@@ -60,12 +60,10 @@ const OPERATION_INDEX = operationIndex(
 const COPY_RULE =
 	"copy every item and detail the prompt states into its spec field, keeping its words and order; invent none.";
 /**
- * Claude Code cuts upfront-loaded MCP tool descriptions and server instructions at this many
- * characters (2048 before v2.1.296), but not parameter descriptions. The execute description is a
+ * Claude Code cuts upfront-loaded MCP tool descriptions and server instructions at 4,096
+ * characters (2,048 before v2.1.296), but not parameter descriptions. The execute description is a
  * head that fits the older window; the code parameter carries every builder's spec and rules.
  */
-export const EXECUTE_DESCRIPTION_WINDOW = 4096;
-export const EXECUTE_DESCRIPTION_LEGACY_WINDOW = 2048;
 const EXECUTE_HELPERS = [
 	"searchIcons({ q }) resolves to { icons: [{ slug, match }] }; drawIcon draws a logo it lacks",
 	"editFlowchart({ artifactId, edits }) changes a flowchart; never rebuild or patch one",
@@ -126,7 +124,7 @@ const FLOWCHART_EDIT_DOCS = [
 const LOGO_RULE =
 	"When the prompt names technologies, a sequence diagram awaits sketchi.searchIcons({ q }) for each in the same script and sets participant.icon to { slug }.";
 
-/** Fits EXECUTE_DESCRIPTION_LEGACY_WINDOW, so every Claude Code version reads all of it. */
+/** Fits 2,048 characters, so every Claude Code version reads all of it. */
 export const EXECUTE_TOOL_DESCRIPTION = [
 	"Run JavaScript against the typed sketchi client. code is one async arrow function in plain JavaScript (no TypeScript, imports or named wrappers): async () => sketchi.buildFlowchart({ spec })",
 	`Builders: ${BUILDERS.map(([operation]) => operation).join(", ")}. The code parameter gives each one's spec and rules, so only createCanvas needs docs({ topic: "createCanvas" }) first.`,

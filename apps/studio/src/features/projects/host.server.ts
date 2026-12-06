@@ -5,7 +5,7 @@ import { ArtifactStorage, BuildRuntimeEnvironment } from "@sketchi/diagrams/buil
 import { getArtifact } from "@sketchi/diagrams/canvas/artifact";
 import { createId } from "@sketchi/observability";
 
-import { makeStudioObjectStoreLayer, type StudioObjectBucket } from "./bucket.server";
+import { makeStudioObjectStoreLayer } from "./bucket.server";
 import { makeIsoDateString, makeStudioRecordId } from "./contracts";
 import { studioHttp } from "./http.server";
 import { makeStudioRecordFactoryLayer, StudioProjectsLive } from "./service.server";
@@ -16,8 +16,6 @@ import { HttpServerError, HttpServerRequest, HttpServerResponse } from "effect/h
 import { DateTime, Effect, Layer, Schema, Result } from "effect";
 
 import { StudioBindings } from "../../server/context.server";
-import type { StudioEnv } from "../../server/studio-env.server";
-import { ARTIFACTS_UNBOUND } from "../build/capabilities.server";
 
 /**
  * Serves one `/api/studio/` projects request over the request's bucket and build capabilities.
@@ -25,9 +23,6 @@ import { ARTIFACTS_UNBOUND } from "../build/capabilities.server";
  */
 export const serveStudioProjects = Effect.fnUntraced(function* (request: Request) {
 	const env = yield* StudioBindings;
-	// Required, but a Worker deployed without it fails in the store, after the router has
-	// recorded the route.
-	const bucket: StudioEnv["SKETCHI_ARTIFACTS"] | undefined = env.SKETCHI_ARTIFACTS;
 	const build = yield* Effect.context<ArtifactStorage | BuildRuntimeEnvironment>();
 	const sourceArtifacts = StudioSourceArtifactStore.of({
 		load: Effect.fn("playground.studio.sourceArtifact.load")(function* (artifactId: string) {
@@ -70,7 +65,7 @@ export const serveStudioProjects = Effect.fnUntraced(function* (request: Request
 			now: DateTime.now.pipe(Effect.map((now) => makeIsoDateString(DateTime.formatIso(now)))),
 		}),
 		makeStudioSessionServiceLayer({ createSessionId: () => createId("anon") }),
-		makeStudioObjectStoreLayer(bucket ?? unboundBucket),
+		makeStudioObjectStoreLayer(env.SKETCHI_ARTIFACTS),
 		Layer.succeed(StudioSourceArtifactStore, sourceArtifacts),
 	);
 	return yield* Effect.scoped(
@@ -96,14 +91,6 @@ export const serveStudioProjects = Effect.fnUntraced(function* (request: Request
 		Effect.catch(persistenceFailed),
 	);
 });
-
-const unbound = () => Promise.reject(new Error(ARTIFACTS_UNBOUND));
-const unboundBucket: StudioObjectBucket = {
-	get: unbound,
-	head: unbound,
-	list: unbound,
-	put: unbound,
-};
 
 /** Logs the failure, then answers 500 without its details. */
 function persistenceFailed(error: unknown) {

@@ -21,10 +21,10 @@ import { Suggestion } from "@/components/ai-elements/suggestion";
 import { type ArtifactFileUrls } from "@/features/artifacts/artifact-view-client";
 import { DEPLOY_PIPELINE_SCENE } from "./deploy-pipeline-sample";
 
-/** Each chip shows a short label and sends the full prompt. */
 /** The sample never changes, so it is converted once. */
 const DEPLOY_PIPELINE_DRAWING = convertSceneToExcalidraw(DEPLOY_PIPELINE_SCENE);
 
+/** Each chip shows a short label and sends the full prompt. */
 const STARTERS = [
 	{
 		label: "AWS architecture",

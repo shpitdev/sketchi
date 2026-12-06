@@ -56,8 +56,6 @@ export const CodeModeSearchResultSchema = CodeModeSearchResultContract;
 export type SearchResult = typeof CodeModeSearchResultContract.Type & Record<string, unknown>;
 export const SKETCHI_CODE_MODE_VERSION = "2026-09-04";
 export {
-	EXECUTE_DESCRIPTION_LEGACY_WINDOW,
-	EXECUTE_DESCRIPTION_WINDOW,
 	EXECUTE_CODE_DESCRIPTION as SKETCHI_EXECUTE_CODE_DESCRIPTION,
 	EXECUTE_TOOL_DESCRIPTION as SKETCHI_EXECUTE_DESCRIPTION,
 } from "./mcp-docs/catalog";
