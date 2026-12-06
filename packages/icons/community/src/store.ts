@@ -10,13 +10,6 @@ import {
 } from "./contracts";
 import { communityIconColors, communityIconSlugCandidates } from "./recipe";
 
-const SCHEMA = [
-	`CREATE TABLE IF NOT EXISTS community_icons (
-  slug TEXT PRIMARY KEY, name TEXT NOT NULL, recipe TEXT NOT NULL, colors TEXT NOT NULL,
-  hash TEXT NOT NULL UNIQUE, verdict TEXT, created_at TEXT NOT NULL, hidden INTEGER NOT NULL DEFAULT 0
- )`,
-	"CREATE INDEX IF NOT EXISTS community_icons_recent ON community_icons (hidden, created_at DESC, slug DESC)",
-];
 const COLUMNS = "slug, name, recipe, colors, hash, verdict, created_at, hidden";
 const Row = Schema.Struct({
 	slug: Schema.String,
@@ -124,7 +117,7 @@ function pageSize(limit: number | undefined): number {
 		? COMMUNITY_ICON_LIMITS.defaultPageSize
 		: Math.min(limit, COMMUNITY_ICON_LIMITS.maxPageSize);
 }
-const storageError = (operation: "read" | "write" | "schema") => (cause: unknown) =>
+const storageError = (operation: "read" | "write") => (cause: unknown) =>
 	CommunityIconStorageError.make({
 		cause,
 		message: `Community icon ${operation} failed.`,
@@ -135,9 +128,6 @@ const storeLayer = Layer.effect(
 	CommunityIconStore,
 	Effect.gen(function* () {
 		const sql = yield* D1Client.D1Client;
-		yield* sql
-			.batch(Array.map(SCHEMA, (statement) => sql.unsafe(statement)))
-			.pipe(Effect.mapError(storageError("schema")));
 		const bySlug = (slug: string) =>
 			sql`SELECT ${sql.literal(COLUMNS)} FROM community_icons WHERE slug = ${slug}`.pipe(
 				Effect.flatMap(decodeRows),

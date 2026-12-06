@@ -90,5 +90,5 @@ export class CommunityIconStorageError extends Schema.TaggedError<
 >()("CommunityIconStorageError", {
 	cause: Schema.Defect(),
 	message: Schema.String,
-	operation: Schema.Literals(["read", "write", "schema"]),
+	operation: Schema.Literals(["read", "write"]),
 }) {}
