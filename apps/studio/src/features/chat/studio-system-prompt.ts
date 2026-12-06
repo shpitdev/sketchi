@@ -4,7 +4,10 @@ import { Prompt } from "effect/ai";
  * Studio's system prompt, plus the logos the user named. The model may only use
  * those slugs; anything else is dropped before the build. The shared prompt ends
  * in a cache breakpoint, so every chat reads the tools and rules from Anthropic's
- * prompt cache; the per-request logo list follows it.
+ * prompt cache; the per-request logo list follows it. The breakpoint keeps the
+ * prefix for an hour rather than five minutes: chats often resume after a pause
+ * longer than five minutes, and rewriting the whole prefix then costs more than the
+ * dearer 1-hour write.
  */
 export function studioSystemPrompt(
 	logos: readonly { readonly name: string; readonly slug: string }[],
@@ -13,7 +16,7 @@ export function studioSystemPrompt(
 		{
 			role: "system",
 			content: DIAGRAM_AGENT_SYSTEM_PROMPT,
-			options: { anthropic: { cacheControl: { type: "ephemeral" } } },
+			options: { anthropic: { cacheControl: { type: "ephemeral", ttl: "1h" } } },
 		},
 		...(logos.length === 0
 			? []

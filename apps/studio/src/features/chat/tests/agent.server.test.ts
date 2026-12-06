@@ -125,7 +125,7 @@ it("keeps the gateway settings, all family contracts and compact build results o
 	// Haiku 5.5 answers 400 to any temperature.
 	expect(calls[0]?.query).not.toHaveProperty("temperature");
 	// The shared rules end in a cache breakpoint, so every chat reads them from the cache.
-	expect(first.system[0]?.cache_control).toEqual({ type: "ephemeral" });
+	expect(first.system[0]?.cache_control).toEqual({ type: "ephemeral", ttl: "1h" });
 	const expected = [...families]
 		.sort((a, b) => a.docs.studioOrder - b.docs.studioOrder)
 		.map((family) => ({
