@@ -34,7 +34,7 @@ import {
 	type ClassPlacementOptions,
 	placeClasses,
 } from "./layout";
-import { arrowCrossings } from "../../graph/readability";
+import { arrowCrossings, arrowDetour } from "../../graph/readability";
 import { renderGraphDiagram } from "../../graph/scene";
 
 /** The name compartment: one 16 px line for the name, another over it for a keyword. */
@@ -332,7 +332,7 @@ function routedCounts(scene: CanvasSpec): RoutedCounts {
 			})),
 			routingQualityScale({ width: scene.width, height: scene.height }),
 		).length,
-		detours: arrows.reduce((sum, arrow) => sum + detour(arrow), 0),
+		detours: arrows.reduce((sum, arrow) => sum + arrowDetour(arrow, CLASS_END_RUN), 0),
 		hugging: huggingRuns(arrows),
 	};
 }
@@ -380,17 +380,6 @@ function huggingRuns(arrows: readonly ArrowSceneElement[]): number {
 			)
 				pairs += 1;
 	return pairs;
-}
-
-/** How much longer than the way between its ends a line runs, past a little slack. */
-function detour(arrow: ArrowSceneElement): number {
-	const [start, end] = [arrow.points[0], arrow.points.at(-1)!];
-	let length = 0;
-	for (const [index, point] of arrow.points.slice(1).entries())
-		length +=
-			Math.abs(point.x - arrow.points[index]!.x) + Math.abs(point.y - arrow.points[index]!.y);
-	const direct = Math.abs(end.x - start.x) + Math.abs(end.y - start.y);
-	return Math.max(0, length / (direct + 2 * CLASS_END_RUN + 200) - 1);
 }
 
 /** A routed scene's class boxes, without the room it held for labels. */

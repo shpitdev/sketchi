@@ -10,7 +10,7 @@ import {
 	CANVAS_SPEC_VERSION,
 	estimateTextWidth,
 	SKETCHI_DIAGRAM_PALETTE,
-	wrapTextToWidth,
+	balancedWrapToWidth,
 	type CanvasLineElement as LineSceneElement,
 	type CanvasShapeElement as NodeSceneElement,
 	type CanvasElement as SceneElement,
@@ -88,7 +88,7 @@ const MAX_ASPECT = 3.5;
 /** Hosted PNGs frame the drawing this tightly, so the cap is measured there. */
 const EXPORT_PADDING = 20;
 
-const MUTED_INK = "#4c4639";
+const MUTED_INK = SKETCHI_DIAGRAM_PALETTE.muted;
 const STEM_COLOR = "#b9ad95";
 const TODAY_COLOR = "#c0392b";
 /** Track colors: the diagram accent, then the theme's blueprint, ok and warn hues. */
@@ -172,23 +172,8 @@ interface LaneRowLayout {
 	readonly tracks: number;
 }
 
-/** Wrap to the narrowest width that keeps the line count, so lines balance. */
-function balancedWrap(text: string, fontSize: number): string {
-	const lines = (value: string) => value.split("\n").length;
-	const wrapped = wrapTextToWidth(text, TEXT_WIDTH, fontSize);
-	if (lines(wrapped) === 1) return wrapped;
-	let low = fontSize;
-	let high = TEXT_WIDTH;
-	while (high - low > 1) {
-		const middle = Math.floor((low + high) / 2);
-		if (lines(wrapTextToWidth(text, middle, fontSize)) <= lines(wrapped)) high = middle;
-		else low = middle;
-	}
-	return wrapTextToWidth(text, high, fontSize);
-}
-
 function textPart(id: string, text: string, fontSize: number, color: string): TextPart {
-	const wrapped = balancedWrap(text, fontSize);
+	const wrapped = balancedWrapToWidth(text, TEXT_WIDTH, fontSize);
 	return {
 		id,
 		text: wrapped,

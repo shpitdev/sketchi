@@ -12,6 +12,7 @@ import {
 	SKETCHI_DIAGRAM_PALETTE,
 	textLineUnits,
 	wrapTextToWidth,
+	tint,
 	CHART_SERIES_COLORS,
 	type CanvasLineElement as LineSceneElement,
 	type CanvasShapeElement as NodeSceneElement,
@@ -53,13 +54,13 @@ const SCALE_FONT = 12;
 const SCORE_FONT = 12;
 
 const INK = SKETCHI_DIAGRAM_PALETTE.ink;
-const MUTED_INK = "#4c4639";
+const MUTED_INK = SKETCHI_DIAGRAM_PALETTE.muted;
 const DETAIL_COLOR = "#5f574c";
 const RULE_COLOR = "#d6cdbd";
 const BASELINE_COLOR = "#a89d89";
 /** The faint rules at scores 1, 2, 4 and 5; the dashed baseline marks 3. */
 const LEVEL_COLOR = "#e9e2d5";
-const CURVE_COLOR = "#4c4639";
+const CURVE_COLOR = SKETCHI_DIAGRAM_PALETTE.muted;
 const PAIN_COLOR = "#e34948";
 const OPPORTUNITY_COLOR = "#1baf7a";
 const PAIN_INK = "#b3261e";
@@ -221,22 +222,6 @@ function measure(text: string, maxWidth: number, fontSize: number): Measured {
 	};
 	measured.set(key, result);
 	return result;
-}
-
-/** A color `share` of the way from the background to `color`. */
-function tint(color: string, background: string, share: number): string {
-	const channel = (hex: string, offset: number) =>
-		Number.parseInt(hex.slice(offset, offset + 2), 16);
-	return `#${[1, 3, 5]
-		.map((offset) =>
-			Math.round(
-				channel(background, offset) +
-					(channel(color, offset) - channel(background, offset)) * share,
-			)
-				.toString(16)
-				.padStart(2, "0"),
-		)
-		.join("")}`;
 }
 
 const round = (value: number) => Math.round(value * 100) / 100;

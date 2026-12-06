@@ -249,3 +249,18 @@ export function wrapTextToUnits(text: string, maxUnits: number): string {
 export function wrapTextToWidth(text: string, maxWidth: number, fontSize: number): string {
 	return wrapTextToUnits(text, Math.floor((maxWidth * 100) / fontSize + 1e-6));
 }
+
+/** Wrap to the narrowest width that keeps the line count, so lines balance. */
+export function balancedWrapToWidth(text: string, maxWidth: number, fontSize: number): string {
+	const lines = (value: string) => value.split("\n").length;
+	const wrapped = wrapTextToWidth(text, maxWidth, fontSize);
+	if (lines(wrapped) === 1) return wrapped;
+	let low = fontSize;
+	let high = maxWidth;
+	while (high - low > 1) {
+		const middle = Math.floor((low + high) / 2);
+		if (lines(wrapTextToWidth(text, middle, fontSize)) <= lines(wrapped)) high = middle;
+		else low = middle;
+	}
+	return wrapTextToWidth(text, high, fontSize);
+}

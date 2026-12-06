@@ -214,6 +214,20 @@ export function arrowCrossings(arrows: readonly ArrowSceneElement[], runs = true
 }
 
 /**
+ * How much longer than the way between its ends a line runs, past a little
+ * slack: the way plus each end's straight run of `endRun` and 200 px.
+ */
+export function arrowDetour(arrow: ArrowSceneElement, endRun: number): number {
+	const [start, end] = [arrow.points[0], arrow.points.at(-1)!];
+	let length = 0;
+	for (const [index, point] of arrow.points.slice(1).entries())
+		length +=
+			Math.abs(point.x - arrow.points[index]!.x) + Math.abs(point.y - arrow.points[index]!.y);
+	const direct = Math.abs(end.x - start.x) + Math.abs(end.y - start.y);
+	return Math.max(0, length / (direct + 2 * endRun + 200) - 1);
+}
+
+/**
  * Reader-scale findings as the routing tests count them: jogs, near-coincident
  * corridors, touching arrowheads and lines through another arrowhead, at the
  * export size of everything drawn.

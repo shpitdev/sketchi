@@ -12,6 +12,7 @@ import {
 	CHART_SERIES_COLORS,
 	type CanvasSpec,
 } from "@sketchi/drawing";
+import { LINE_HEIGHT, measure, type Measured } from "../measure-text";
 
 import {
 	extendScale,
@@ -50,7 +51,6 @@ export function isStructurallyValidChartMark(element: {
  */
 
 const PADDING = 40;
-const LINE_HEIGHT = 1.35;
 const TITLE_FONT = 20;
 const LEGEND_FONT = 14;
 const AXIS_TITLE_FONT = 14;
@@ -60,7 +60,7 @@ const VALUE_FONT = 12;
 const SLICE_FONT = 14;
 
 const INK = SKETCHI_DIAGRAM_PALETTE.ink;
-const MUTED_INK = "#4c4639";
+const MUTED_INK = SKETCHI_DIAGRAM_PALETTE.muted;
 const GRID_COLOR = "#e6dfd2";
 const BASELINE_COLOR = "#8c826f";
 
@@ -96,20 +96,6 @@ interface Box {
 	readonly top: number;
 	readonly right: number;
 	readonly bottom: number;
-}
-
-interface Measured {
-	readonly text: string;
-	readonly width: number;
-	readonly height: number;
-}
-
-function measure(text: string, fontSize: number): Measured {
-	return {
-		text,
-		width: Math.ceil(estimateTextWidth(text, fontSize)),
-		height: Math.ceil(text.split("\n").length * fontSize * LINE_HEIGHT),
-	};
 }
 
 /** Wrap at word boundaries; words stay whole even when wider than the line. */

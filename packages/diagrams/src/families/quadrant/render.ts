@@ -12,6 +12,7 @@ import {
 	type CanvasTextElement as TextSceneElement,
 	type CanvasSpec,
 } from "@sketchi/drawing";
+import { measure, type Measured } from "../measure-text";
 import {
 	quadrantGroupKey,
 	quadrantGroups,
@@ -42,7 +43,6 @@ export const QUADRANT_PLOT_SIZES = [560, 640, 720, 800, 880, 960] as const;
 export const QUADRANT_DOT_SIZE = 12;
 
 const PADDING = 40;
-const LINE_HEIGHT = 1.35;
 const TITLE_FONT = 20;
 const LEGEND_FONT = 14;
 const NAME_FONT = 16;
@@ -53,7 +53,7 @@ const AXIS_TITLE_FONT = 14;
 const END_FONT = 13;
 
 const INK = SKETCHI_DIAGRAM_PALETTE.ink;
-const MUTED_INK = "#4c4639";
+const MUTED_INK = SKETCHI_DIAGRAM_PALETTE.muted;
 const MIDLINE_COLOR = "#a99f8c";
 const LEADER_COLOR = "#8c826f";
 /** Dots without a group, beside grouped ones. */
@@ -105,20 +105,6 @@ export interface QuadrantBox {
 	readonly top: number;
 	readonly right: number;
 	readonly bottom: number;
-}
-
-interface Measured {
-	readonly text: string;
-	readonly width: number;
-	readonly height: number;
-}
-
-function measure(text: string, fontSize: number): Measured {
-	return {
-		text,
-		width: Math.ceil(estimateTextWidth(text, fontSize)),
-		height: Math.ceil(text.split("\n").length * fontSize * LINE_HEIGHT),
-	};
 }
 
 /** Wrap at spaces, never inside a word: the line widens to the widest word. */
