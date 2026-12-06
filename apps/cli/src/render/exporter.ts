@@ -25,7 +25,7 @@ function renderFailed(diagramId: string, error?: HeadlessPngRenderError) {
 		diagramId,
 		storagePath: `~/.sketchi/diagrams/${diagramId}`,
 		recoveryCommand,
-		message: error?.message ?? "Unable to read the stored PNG source artifacts.",
+		message: error?.message ?? "Unable to read the stored artifacts the PNG renders from.",
 		hint: `The canonical record is preserved. Retry with: ${recoveryCommand}`,
 		details: error ? [`stage:${error.stage}`, ...error.details] : ["stage:artifact"],
 	});

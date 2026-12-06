@@ -18,9 +18,9 @@ const AGENT_DOCS = `Sketchi CLI contracts for agents and automation.
 Command map:
   Start with generate for prompt-to-PNG or canvas for an authored CanvasSpec. Use revise to change
   a stored diagram with a request. Use list to find a record, show, copy, and export for every
-  local record. Edit changes a flowchart with {"edits":[...]} by id or label, or replaces any
-  canonical document; patch restyles mindmap and sequence records. Use create for accepted
-  canonical JSON.
+  local record. Edit replaces any canonical document, and a flowchart also takes
+  {"edits":[...]} by id or label. Patch changes the drawing of every record but a flowchart,
+  canvases included. Use create for accepted canonical JSON.
   Share and pull are explicit network
   boundaries for Excalidraw links. icon draw turns a logo file into a hand-drawn Excalidraw icon.
   Run sketchi COMMAND --help for every flag and example.
@@ -75,7 +75,8 @@ Explicit network commands (one credential-free HTTPS request each):
   ${SKETCHI_GENERATE_ENDPOINT_ENV} or --endpoint URL.
   revise sends a stored diagram's canonical document with the request to the same endpoint and
   keeps the revised document, with the same id and family unless --type names another, as the
-  record's next revision; a flowchart comes back with the edits that made it. Patched, pulled and canvas records refuse it, as they refuse edit.
+  record's next revision; a flowchart comes back with the edits that made it. Patched and pulled
+  records refuse it, as they refuse edit; so do canvas records, which change with patch.
   canvas submits the CanvasSpec object itself to ${DEFAULT_CANVAS_ENDPOINT}, validates the typed
   response, stores the normalized scene and Excalidraw artifact, and exports locally. Override its
   endpoint with ${SKETCHI_CANVAS_ENDPOINT_ENV} or --endpoint URL.
@@ -134,15 +135,15 @@ Offline boundary and storage:
   account, browser, credential, or network. share sends only locally encrypted ciphertext from
   the selected record to Excalidraw storage; pull sends only the link id in its download request.
   Records live at ~/.sketchi/diagrams/<id>/ with manifest.json, document.json, scene.json,
-  diagram.excalidraw, optional diagram.png, and revisions/. New revisions are full snapshots
+  diagram.excalidraw, and revisions/. New revisions are full snapshots
   under revisions/<revision>/; legacy document-only revisions/<revision>.json remain readable.
   A pulled record is detached: diagram.excalidraw is authoritative while document.json and
   scene.json remain non-authoritative provenance. A patched record makes scene.json authoritative
   while retaining document.json as provenance. show/list expose these states; edit refuses both.
   Formats are scene, excalidraw, and png. generate and canvas persist the local record before exporting
-  the requested artifact; a later destination failure leaves that record recoverable. If no PNG is
-  stored, export deterministically renders one on demand from the local scene and Excalidraw artifacts,
-  without a browser, network, or record write.
+  the requested artifact; a later destination failure leaves that record recoverable. Records never
+  store a PNG: export renders one on demand, deterministically, from the local scene and Excalidraw
+  artifacts, without a browser, network, or record write.
 
 Exit codes and errors:
   0 success; 1 internal failure; 2 usage or interactive stdin; 3 invalid input/document;
@@ -158,8 +159,9 @@ Revision recovery and next steps:
   Use restore --revision N to recover through the CLI without consuming the selected snapshot.
   Start with generate for a prompt, canvas for CanvasSpec, or create for accepted canonical JSON;
   icon draw turns a logo file into an Excalidraw library item.
-  Every returned id supports show, copy, and export. Edit and patch are only for flowchart,
-  mindmap, and sequence records; create a new canvas to replace a Universal CanvasSpec.`;
+  Every returned id supports show, copy, and export. Edit takes any canonical document, and a
+  flowchart also takes {"edits":[...]}. Patch takes every record but a flowchart; a canvas changes
+  with patch, or with a new CanvasSpec under a new diagramId.`;
 
 export const docsCommand = Command.make("docs", {}, () =>
 	Effect.gen(function* () {
