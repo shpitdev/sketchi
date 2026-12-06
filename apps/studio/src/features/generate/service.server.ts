@@ -26,7 +26,7 @@ import {
 } from "@sketchi/diagrams/generate/models";
 import { asksForStyling } from "@sketchi/diagrams/generate/styling";
 import { workersAiFamilyNarrowingLayer } from "@sketchi/diagrams/generate/family-narrowing";
-import { type WorkersAiRunner } from "@sketchi/diagrams/generate/jev-workers-ai";
+import { type WorkersAiRunner } from "@sketchi/cloudflare/jev-workers-ai";
 import { Context, Effect, Layer } from "effect";
 
 import { studioAi } from "../../server/ai-env.server";

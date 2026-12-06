@@ -649,6 +649,9 @@ importers:
 
   packages/cloudflare:
     dependencies:
+      '@effect/ai-typesafe':
+        specifier: 'catalog:'
+        version: 4.2.0(effect@4.2.0)
       '@sketchi/observability':
         specifier: workspace:*
         version: link:../observability
@@ -659,9 +662,6 @@ importers:
   packages/diagrams:
     dependencies:
       '@effect/ai-openai-compat':
-        specifier: 'catalog:'
-        version: 4.2.0(effect@4.2.0)
-      '@effect/ai-typesafe':
         specifier: 'catalog:'
         version: 4.2.0(effect@4.2.0)
       '@sketchi/cloudflare':
@@ -763,6 +763,9 @@ importers:
       '@effect/sql-d1':
         specifier: 'catalog:'
         version: 4.2.0(effect@4.2.0)
+      '@sketchi/cloudflare':
+        specifier: workspace:*
+        version: link:../../cloudflare
       '@sketchi/drawing':
         specifier: workspace:*
         version: link:../../drawing

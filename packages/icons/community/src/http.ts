@@ -1,5 +1,6 @@
 // @effect-diagnostics strictEffectProvide:off -- The HTTP and publish entry points own their request-bound D1 and moderation bindings, which cannot enter the shared module layer.
 import { D1Client } from "@effect/sql-d1";
+import type { WorkersAiRunner } from "@sketchi/cloudflare/jev-workers-ai";
 import { Array, ByteSize, Context, Effect, Layer, Schema, String } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
@@ -25,7 +26,6 @@ import {
 	CommunityIconModeration,
 	unavailableCommunityModerationLayer,
 	workersAiCommunityModerationLayer,
-	type CommunityModerationAi,
 } from "./moderation";
 import { publishCommunityIcon } from "./publish";
 import { communityIconStoreLayer, CommunityIconStore } from "./store";
@@ -34,7 +34,7 @@ export const COMMUNITY_PUBLISHES_PER_CLIENT_MINUTE = 10;
 export interface CommunityEnv {
 	readonly COMMUNITY_ICONS?: D1Client.D1ClientConfig["db"];
 	readonly COMMUNITY_CLIENT_LIMIT?: ClientLimitNamespace;
-	readonly AI?: CommunityModerationAi;
+	readonly AI?: WorkersAiRunner;
 	readonly COMMUNITY_ADMIN_TOKEN?: string;
 }
 

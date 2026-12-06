@@ -4,6 +4,7 @@
  * truth table below. Only a request no kind fits, or a Jev error or timeout, is left to the
  * generation model; each is recorded on its span.
  */
+import { workersAiJevLayer, type WorkersAiRunner } from "@sketchi/cloudflare/jev-workers-ai";
 import { recordMetric, SpanContent } from "@sketchi/observability";
 import { Context, Effect, Layer, Metric, Schema } from "effect";
 import { type AiError, Decision, DecisionModel } from "effect/ai";
@@ -21,7 +22,6 @@ import {
 	whichKindQuestion,
 	whichOfShortlistQuestion,
 } from "./family-questions";
-import { workersAiJevLayer, type WorkersAiRunner } from "./jev-workers-ai";
 
 const { no, sure, yes } = FAMILY_THRESHOLDS;
 

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "@effect/vitest";
+import type { WorkersAiRunner } from "@sketchi/cloudflare/jev-workers-ai";
 import { Effect, Schema } from "effect";
 
 import { DIAGRAM_TYPES } from "../../family";
 import type { DiagramGenerationRequest } from "../candidates";
 import { DiagramFamilyNarrowing, workersAiFamilyNarrowingLayer } from "../family-narrowing";
-import type { WorkersAiRunner } from "../jev-workers-ai";
 import { buildDiagramGenerationMessages } from "../messages";
 import { withNarrowedFamilyRoute } from "../routing";
 

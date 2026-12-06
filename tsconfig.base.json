@@ -110,7 +110,7 @@
             }
           },
           {
-            "include": ["packages/diagrams/src/generate/jev-workers-ai.ts"],
+            "include": ["packages/cloudflare/src/jev-workers-ai.ts"],
             "options": {
               "diagnosticSeverity": {
                 "asyncFunction": "error",

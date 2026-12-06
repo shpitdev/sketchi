@@ -61,7 +61,7 @@ function moderationAi(unfit: number | Error | object = 0.1) {
 			calls.push(input);
 			if (unfit instanceof Error) throw unfit;
 			return typeof unfit === "number"
-				? { answers: { unfit: { type: "noul", noul: unfit } } }
+				? { model: "jev", answers: { unfit: { type: "noul", noul: unfit } } }
 				: unfit;
 		},
 	};
