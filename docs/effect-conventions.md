@@ -91,12 +91,6 @@ HTTP middleware supplies request bindings and telemetry. Studio's
 `features/build/capabilities.server.ts` supplies concrete artifact, icon and render
 capabilities to the public diagram operations; it defines no operation facade.
 
-Effect 4.1.4's Toolkit registration emits JSON text and structured content; its
-`MiddlewareSuccess` is opaque. The shared registration-time content decorator maps
-only the already-encoded native result to readable docs, artifact delivery and raw
-SVG. Native registration retains input decoding, typed errors, interruption and
-request context. It performs no schema redecoding or redispatch.
-
 ## Diagnostics
 
 `pnpm ci:local` fails on correctness and Effect boundary errors. The native

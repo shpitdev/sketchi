@@ -649,6 +649,9 @@ importers:
 
   packages/cloudflare:
     dependencies:
+      '@sketchi/observability':
+        specifier: workspace:*
+        version: link:../observability
       effect:
         specifier: 'catalog:'
         version: 4.2.0

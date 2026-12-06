@@ -15,7 +15,6 @@ import {
 	type TelemetrySpanSink,
 } from "@sketchi/observability";
 import { Array, Context, Effect, Exit, Layer, Scheduler, Scope, String } from "effect";
-import { SecureRandom } from "effect/crypto";
 import { Headers, HttpMiddleware, HttpRouter, HttpServer, HttpServerResponse } from "effect/http";
 import { HttpApi, HttpApiBuilder, OpenApi } from "effect/http-api";
 
@@ -27,6 +26,7 @@ import {
 	PackPublicationHttpHandlers,
 	PublicationRequest,
 } from "./features/packs/publication.server";
+import { createId } from "./shared/correlation";
 import { ICONS_CORS_HEADERS } from "./shared/cors";
 
 export interface IconsHttpEnv extends CommunityEnv, ExcalidrawPublishEnv {
@@ -157,8 +157,8 @@ export function makeIconsHttpHandler(options: { readonly sink?: TelemetrySpanSin
 			execution: { readonly waitUntil: (promise: Promise<unknown>) => void },
 		) {
 			const scope = Scope.makeUnsafe();
-			const requestId = `req_${String.replaceAll("-", "")(SecureRandom.uuidV4Unsafe())}`;
-			const runId = `run_${String.replaceAll("-", "")(SecureRandom.uuidV4Unsafe())}`;
+			const requestId = createId("req");
+			const runId = createId("run");
 			const rayId = request.headers.get("cf-ray");
 			const url = new URL(request.url);
 			const origin = url.origin;

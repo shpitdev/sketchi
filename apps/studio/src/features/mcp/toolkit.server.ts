@@ -1,8 +1,8 @@
 import "@tanstack/react-start/server-only";
 
 import { ArtifactStorage, BuildRuntimeEnvironment } from "@sketchi/diagrams/build";
-import { Effect } from "effect";
-import { Tool, Toolkit } from "effect/ai";
+import { Effect, Schema } from "effect";
+import { Prompt, Tool, Toolkit } from "effect/ai";
 import { StudioBindings, StudioRequestMetadata } from "../../server/context.server";
 import { StudioCodeModeUsage } from "../build/usage-events.server";
 import {
@@ -10,6 +10,7 @@ import {
 	CodeModeDocsResultSchema,
 	CodeModeSearchRequestSchema,
 	CodeModeSearchResultSchema,
+	formatCodeModeDocs,
 	getCodeModeDocs,
 	searchCodeModeDocs,
 	SKETCHI_EXECUTE_DESCRIPTION,
@@ -26,6 +27,8 @@ const Docs = Tool.make("docs", {
 		"Read the request type, rules and a runnable example for a sketchi operation, or the overview, issues, patchOperations and examples topics.",
 	parameters: CodeModeDocsRequestSchema,
 	success: CodeModeDocsResultSchema,
+	// Models read docs as text; types and examples escaped inside JSON cost tokens and clarity.
+	toModelOutput: (docs) => [Prompt.makePart("text", { text: formatCodeModeDocs(docs) })],
 })
 	.annotate(Tool.Title, "Sketchi Code Mode docs")
 	.annotate(Tool.Readonly, true)
@@ -43,6 +46,19 @@ const Execute = Tool.make("execute", {
 	description: SKETCHI_EXECUTE_DESCRIPTION,
 	parameters: ExecuteRequestSchema,
 	success: ExecuteResultSchema,
+	// What to do next leads; the JSON result follows.
+	toModelOutput: (result) => {
+		const lead =
+			result.coverageNotice ??
+			result.finalResponseText ??
+			result.artifactDelivery?.finalResponseText;
+		// @effect-diagnostics-next-line schemaSync:off -- Tool.toModelOutput is synchronous and the result is JSON-safe.
+		const json = Schema.encodeSync(Schema.fromJsonString(ExecuteResultSchema))(result);
+		return [
+			...(lead === undefined ? [] : [Prompt.makePart("text", { text: lead })]),
+			Prompt.makePart("text", { text: json }),
+		];
+	},
 	dependencies: [
 		StudioBindings,
 		StudioRequestMetadata,

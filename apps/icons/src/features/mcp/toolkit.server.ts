@@ -1,6 +1,6 @@
 import { IconDetail, IconSearchPage } from "@sketchi/icon-catalog/http-api";
 import { Effect, Schema } from "effect";
-import { Tool, Toolkit } from "effect/ai";
+import { Prompt, Tool, Toolkit } from "effect/ai";
 import {
 	getIconDetail,
 	searchIconResults,
@@ -50,6 +50,10 @@ const GetIcon = Tool.make("get_icon", {
 		}),
 	}),
 	success: IconDetail,
+	toModelOutput: (icon) => [
+		Prompt.makePart("text", { text: icon.svg }),
+		Prompt.makePart("text", { text: `Permanent SVG URL: ${icon.svgUrl}` }),
+	],
 	failure: Schema.Union([IconNotFound, IconSourceError]),
 	dependencies: [IconSource],
 })
