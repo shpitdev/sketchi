@@ -700,14 +700,13 @@ export function fillGroupLogos(
 	/** Nodes as resolveNodeIcons left them. */
 	nodes: readonly { readonly group?: string; readonly icon?: { readonly slug: string } }[],
 	catalog: BuildIconCatalog | undefined,
-	policy: { readonly fillNamedLogos?: boolean } = {},
 ): {
 	readonly issues: (typeof PublishedBuildIssue.Type)[];
 	readonly logos: ReadonlyMap<string, string>;
 } {
 	const logos = new Map<string, string>();
 	const issues: (typeof PublishedBuildIssue.Type)[] = [];
-	if (!groups?.length || !policy.fillNamedLogos || !catalog || !nodes.some((node) => node.icon)) {
+	if (!groups?.length || !catalog || !nodes.some((node) => node.icon)) {
 		return { issues, logos };
 	}
 	const parentOf = new Map(

@@ -135,16 +135,6 @@ function malformedCandidateFailure(
 	if (candidate.diagram) {
 		return undefined;
 	}
-	if (candidate.mindmapError?.code === "mindmap_too_large") {
-		return failure("limit_exceeded", [
-			issue(
-				candidate.mindmapError.code,
-				"build",
-				candidate.mindmapError.message,
-				candidate.mindmapError.hint,
-			),
-		]);
-	}
 	const canParse = (() => {
 		try {
 			extractJsonObject(candidate.text);

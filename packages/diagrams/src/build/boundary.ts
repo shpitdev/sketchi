@@ -29,18 +29,14 @@ const codeModeDuration = Metric.histogram("sketchi_codemode_duration_ms", {
 	]),
 });
 
-export function unknownRecord(value: unknown): Record<string, unknown> | undefined {
-	return Predicate.isObject(value) ? Object.fromEntries(Object.entries(value)) : undefined;
-}
-
 export interface ObservableCodeModeResult {
 	readonly ok: boolean;
 	readonly status?: string;
 }
 
 function codeModeCorrelation(input: unknown): TelemetryCorrelationInput {
-	const record = unknownRecord(input);
-	const source = unknownRecord(record?.["source"]);
+	const record = Predicate.isObject(input) ? input : undefined;
+	const source = Predicate.isObject(record?.["source"]) ? record["source"] : undefined;
 	const artifactId =
 		typeof record?.["artifactId"] === "string"
 			? record["artifactId"]

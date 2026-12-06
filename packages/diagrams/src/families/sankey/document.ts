@@ -9,7 +9,7 @@ import {
 	String as Str,
 	Predicate,
 } from "effect";
-import { cleanToolString, slug } from "../../clean-text";
+import { cleanToolString, slug, uniqueId } from "../../clean-text";
 
 import { DiagramStyle, SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
 
@@ -433,13 +433,8 @@ export function resolveSankeyShorthand(input: unknown): unknown {
 			if (!aliases.has(key)) aliases.set(key, id);
 	};
 	const usedIds = new Set<string>();
-	const freshId = (label: string) => {
-		const base = slug(label, { unicode: true, maxLength: Infinity }) || "node";
-		let id = base;
-		for (let suffix = 2; usedIds.has(id); suffix += 1) id = `${base}-${suffix}`;
-		usedIds.add(id);
-		return id;
-	};
+	const freshId = (label: string) =>
+		uniqueId(slug(label, { unicode: true, maxLength: Infinity }) || "node", usedIds);
 	const resolvedNodes = Arr.isArray(listedNodes)
 		? Arr.map(listedNodes, (node) => {
 				if (typeof node === "string") {

@@ -1,4 +1,4 @@
-import { slug } from "../clean-text";
+import { slug, withMissingIds } from "../clean-text";
 import { isDiagramIconSlug, SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
 import { Array as Arr, Predicate, Result, Schema, SchemaIssue } from "effect";
 import {
@@ -24,7 +24,7 @@ import {
 	type FlowchartEdit,
 } from "../families/flowchart/edits";
 import { FLOWCHART_RULES } from "../families/flowchart/rules";
-import { MindmapInputError, parseMindmap } from "../families/mindmap/document";
+import { parseMindmap } from "../families/mindmap/document";
 import { SequenceDiagram, validateSequenceDiagram } from "../families/sequence/document";
 import {
 	getStateMachineDefaultWarnings,
@@ -83,8 +83,6 @@ export const DiagramGenerationCandidate = Schema.Struct({
 	edits: Schema.optional(FlowchartEditsSchema),
 	durationMs: Schema.optional(Schema.Number),
 	error: Schema.optional(Schema.String),
-	/** A family policy failure, retained for the host's truthful error response. */
-	mindmapError: Schema.optionalKey(MindmapInputError),
 	model: Schema.String,
 	provider: DiagramGenerationProviderIdSchema,
 	raw: Schema.optional(Schema.Unknown),
@@ -406,34 +404,26 @@ function normalizeGeneratedSequenceInput(input: unknown, diagnostics: string[]):
 function normalizeGeneratedStateMachineInput(input: unknown): unknown {
 	const styled = splitContinuingFinalStates(withSketchiDiagramStyle(input));
 	if (!Predicate.isObject(styled) || !Array.isArray(styled["transitions"])) return styled;
-	const used = new Set(
-		styled["transitions"].flatMap((transition) =>
-			Predicate.isObject(transition) && typeof transition["id"] === "string"
-				? [transition["id"]]
-				: [],
-		),
+	const cleaned = styled["transitions"].map((transition) =>
+		Predicate.isObject(transition)
+			? Object.fromEntries(
+					Object.entries(transition).filter(
+						([key, value]) =>
+							!(
+								["event", "guard", "action"].includes(key) &&
+								typeof value === "string" &&
+								!value.trim()
+							),
+					),
+				)
+			: transition,
 	);
 	return {
 		...styled,
-		transitions: styled["transitions"].map((transition) => {
-			if (!Predicate.isObject(transition)) return transition;
-			const cleaned = Object.fromEntries(
-				Object.entries(transition).filter(
-					([key, value]) =>
-						!(
-							["event", "guard", "action"].includes(key) &&
-							typeof value === "string" &&
-							!value.trim()
-						),
-				),
-			);
-			if (typeof cleaned["id"] === "string" && cleaned["id"].length > 0) return cleaned;
-			const base = `${String(cleaned["source"])}-${String(cleaned["target"])}`;
-			let id = base;
-			for (let suffix = 2; used.has(id); suffix += 1) id = `${base}-${suffix}`;
-			used.add(id);
-			return { ...cleaned, id };
-		}),
+		transitions: withMissingIds(
+			cleaned,
+			(transition) => `${String(transition["source"])}-${String(transition["target"])}`,
+		),
 	};
 }
 
@@ -444,28 +434,11 @@ function normalizeGeneratedStateMachineInput(input: unknown): unknown {
 function normalizeGeneratedErInput(input: unknown): unknown {
 	const resolved = resolveErShorthand(withSketchiDiagramStyle(input));
 	if (!Predicate.isObject(resolved) || !Array.isArray(resolved["relationships"])) return resolved;
-	const used = new Set(
-		resolved["relationships"].flatMap((relationship) =>
-			Predicate.isObject(relationship) && typeof relationship["id"] === "string"
-				? [relationship["id"]]
-				: [],
-		),
-	);
 	return {
 		...resolved,
-		relationships: resolved["relationships"].map((relationship) => {
-			if (!Predicate.isObject(relationship)) return relationship;
-			if (typeof relationship["id"] === "string" && relationship["id"].length > 0)
-				return relationship;
-			const base = `${String(relationship["from"])}-${String(relationship["to"])}`.replace(
-				/[^\w-]+/gu,
-				"-",
-			);
-			let id = base;
-			for (let suffix = 2; used.has(id); suffix += 1) id = `${base}-${suffix}`;
-			used.add(id);
-			return { ...relationship, id };
-		}),
+		relationships: withMissingIds(resolved["relationships"], (relationship) =>
+			`${String(relationship["from"])}-${String(relationship["to"])}`.replace(/[^\w-]+/gu, "-"),
+		),
 	};
 }
 
@@ -476,29 +449,14 @@ function normalizeGeneratedErInput(input: unknown): unknown {
 function normalizeGeneratedClassInput(input: unknown): unknown {
 	const resolved = resolveClassShorthand(withSketchiDiagramStyle(input));
 	if (!Predicate.isObject(resolved) || !Array.isArray(resolved["relationships"])) return resolved;
-	const used = new Set(
-		resolved["relationships"].flatMap((relationship) =>
-			Predicate.isObject(relationship) && typeof relationship["id"] === "string"
-				? [relationship["id"]]
-				: [],
-		),
-	);
 	return {
 		...resolved,
-		relationships: resolved["relationships"].map((relationship) => {
-			if (!Predicate.isObject(relationship)) return relationship;
-			if (typeof relationship["id"] === "string" && relationship["id"].length > 0)
-				return relationship;
-			const base =
-				`${String(relationship["from"])}-${String(relationship["kind"])}-${String(relationship["to"])}`.replace(
-					/[^\w-]+/gu,
-					"-",
-				);
-			let id = base;
-			for (let suffix = 2; used.has(id); suffix += 1) id = `${base}-${suffix}`;
-			used.add(id);
-			return { ...relationship, id };
-		}),
+		relationships: withMissingIds(resolved["relationships"], (relationship) =>
+			`${String(relationship["from"])}-${String(relationship["kind"])}-${String(relationship["to"])}`.replace(
+				/[^\w-]+/gu,
+				"-",
+			),
+		),
 	};
 }
 
@@ -528,7 +486,6 @@ export function responseErrorDiagnostic(raw: unknown): string | undefined {
 }
 
 interface CandidateParseFailure {
-	readonly mindmapError?: MindmapInputError;
 	readonly diagnostics: readonly string[];
 	readonly error: string;
 	readonly success: false;
@@ -560,6 +517,16 @@ function schemaIssueDiagnostic(issue: {
 	return `schema_error at ${path}: ${issue.message}`;
 }
 
+/** One `schema_error at <path>: <message>` diagnostic per schema issue. */
+function schemaFailure(error: Schema.SchemaError): CandidateParseFailure {
+	const diagnostics = schemaIssueFormatter(error.issue).issues.map(schemaIssueDiagnostic);
+	return {
+		diagnostics,
+		error: diagnostics[0] ?? "Generated diagram schema validation failed.",
+		success: false,
+	};
+}
+
 function diagramValidationFailure(
 	error: CanonicalValidationError | Schema.SchemaError,
 ): CandidateParseFailure {
@@ -586,13 +553,11 @@ function diagramValidationFailure(
 		error: error.message,
 		success: false,
 	});
-	// Mindmap and flowchart failures read as one message; other families list each issue.
-	if (
-		error._tag === "SchemaError" ||
-		error._tag === "MindmapInputError" ||
-		error._tag === "FlowchartValidationError"
-	)
+	// Flowchart failures read as one message; other families list each issue.
+	if (error._tag === "SchemaError" || error._tag === "FlowchartValidationError")
 		return generic(error);
+	if (error._tag === "MindmapInputError")
+		return family("mindmap", { message: error.message, issues: [error] });
 	const owner = families.find((candidate) => Schema.is(candidate.validationError)(error));
 	return owner ? family(owner.type, error) : generic(error);
 }
@@ -762,20 +727,12 @@ function parseCandidateDiagram(
 	const warnings: StateMachineDefaultWarning[] = [];
 	const overrides: Partial<Record<typeof type, () => CandidateParseResult>> = {
 		flowchart: () => parseGeneratedFlowchart(titledDiagram, repeatedJsonKeys(text), repairs),
-		mindmap: (): CandidateParseResult => {
-			const parsed = parseMindmap(withSketchiDiagramStyle(titledDiagram));
-			return Result.isSuccess(parsed)
-				? { success: true as const, diagram: parsed.success }
-				: {
-						success: false as const,
-						error: parsed.failure.message,
-						diagnostics: [parsed.failure.message],
-						// @effect-diagnostics-next-line instanceOfSchema:off -- Dispatch on the concrete error from this local boundary; this is not decoding unknown input.
-						...(parsed.failure instanceof MindmapInputError
-							? { mindmapError: parsed.failure }
-							: {}),
-					};
-		},
+		mindmap: () =>
+			Result.match(parseMindmap(withSketchiDiagramStyle(titledDiagram)), {
+				onFailure: (error) =>
+					error._tag === "SchemaError" ? schemaFailure(error) : diagramValidationFailure(error),
+				onSuccess: (diagram) => ({ diagram, success: true }),
+			}),
 		"state-machine": () => {
 			const result = decodeAndValidate(
 				StateMachineDiagram,
@@ -853,19 +810,9 @@ function decodeAndValidate<S extends Schema.ConstraintDecoder<unknown>>(
 	validate: (
 		decoded: S["Type"],
 	) => Result.Result<CanonicalDiagram, CanonicalValidationError | Schema.SchemaError>,
-	schemaFailureMessage = "Generated diagram schema validation failed.",
 ): CandidateParseResult {
 	const decoded = Schema.decodeUnknownResult(schema, { errors: "all" })(input);
-	if (Result.isFailure(decoded)) {
-		const diagnostics = schemaIssueFormatter(decoded.failure.issue).issues.map(
-			schemaIssueDiagnostic,
-		);
-		return {
-			diagnostics,
-			error: diagnostics[0] ?? schemaFailureMessage,
-			success: false,
-		};
-	}
+	if (Result.isFailure(decoded)) return schemaFailure(decoded.failure);
 	return Result.match(validate(decoded.success), {
 		onFailure: diagramValidationFailure,
 		onSuccess: (diagram) => ({ diagram, success: true }),
@@ -934,7 +881,6 @@ export function candidateFromText(
 		...input,
 		diagnostics,
 		error: parsed.error,
-		...(parsed.mindmapError ? { mindmapError: parsed.mindmapError } : {}),
 	};
 }
 
@@ -1021,18 +967,12 @@ function groundDiagramIcons(
 			: { diagnostics: [], diagram, flowchart: candidate.flowchart };
 	}
 	if (diagram.type === "sequence") {
-		// @effect-diagnostics-next-line schemaSync:off -- This synchronous candidate transform round-trips an already typed Sequence document.
-		const encoded = Schema.encodeSync(SequenceDiagram)(diagram);
-		const placement = placeNodeLogos(encoded.participants, logos, "participant");
+		const placement = placeNodeLogos(diagram.participants, logos, "participant");
 		return placement.diagnostics.length === 0
 			? { diagnostics: [], diagram }
 			: {
 					diagnostics: placement.diagnostics,
-					// @effect-diagnostics-next-line schemaSync:off -- Decode the logo-placed participants back into the typed Sequence document synchronously.
-					diagram: Schema.decodeUnknownSync(SequenceDiagram)({
-						...encoded,
-						participants: placement.nodes,
-					}),
+					diagram: { ...diagram, participants: placement.nodes },
 				};
 	}
 	return { diagnostics: [], diagram };
