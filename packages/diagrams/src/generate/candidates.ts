@@ -427,17 +427,35 @@ function normalizeGeneratedStateMachineInput(input: unknown): unknown {
 }
 
 /**
- * Read one-line fields and cardinality aliases, and number relationships the
- * model left without ids, by their two ends.
+ * Read one-line fields and cardinality aliases, drop `nullable` from primary
+ * keys (a key is never empty; models write `"id ? PK"` for an unknown type),
+ * and number relationships the model left without ids, by their two ends.
  */
 function normalizeGeneratedErInput(input: unknown): unknown {
 	const resolved = resolveErShorthand(withSketchiDiagramStyle(input));
-	if (!Predicate.isObject(resolved) || !Array.isArray(resolved["relationships"])) return resolved;
+	if (!Predicate.isObject(resolved)) return resolved;
+	const { entities, relationships } = resolved;
 	return {
 		...resolved,
-		relationships: withMissingIds(resolved["relationships"], (relationship) =>
-			`${String(relationship["from"])}-${String(relationship["to"])}`.replace(/[^\w-]+/gu, "-"),
-		),
+		...(Array.isArray(entities) && {
+			entities: entities.map((entity) =>
+				Predicate.isObject(entity) && Array.isArray(entity["fields"])
+					? {
+							...entity,
+							fields: entity["fields"].map((field) => {
+								if (!Predicate.isObject(field) || field["pk"] !== true) return field;
+								const { nullable: _, ...key } = field;
+								return key;
+							}),
+						}
+					: entity,
+			),
+		}),
+		...(Array.isArray(relationships) && {
+			relationships: withMissingIds(relationships, (relationship) =>
+				`${String(relationship["from"])}-${String(relationship["to"])}`.replace(/[^\w-]+/gu, "-"),
+			),
+		}),
 	};
 }
 
