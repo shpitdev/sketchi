@@ -258,15 +258,6 @@ const patchCases = [
 			stage: "canvas",
 		}),
 	],
-	[
-		"render_failed",
-		failure("render_failed", "patch_output_invalid", {
-			hint: "Reroute edges or rebuild the flowchart artifact.",
-			message: "Patched scene has an invalid arrow point list.",
-			path: "operations",
-			stage: "render",
-		}),
-	],
 	["export_failed", failure("export_failed", "export_invalid_scene")],
 	["storage_failed", failure("storage_failed", "storage_write_failed")],
 ] as const;

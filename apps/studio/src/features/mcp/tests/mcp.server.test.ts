@@ -108,6 +108,26 @@ const onDemandTypes = [
 	["issues", ["Issue", "IssueRef"]],
 ] as const;
 
+/** Patches a small canvas holding the ids the patch-operations example names, gate and ship. */
+const patchOperationsScript = (operations: unknown) => `async () => {
+  const built = await sketchi.createCanvas({ spec: {
+    kind: "canvas", version: 1, diagramId: "release-gate", title: "Release gate",
+    width: 640, height: 320, accentColor: "#1f2937", backgroundColor: "#ffffff", layers: [], layouts: [],
+    elements: [
+      { type: "node", id: "gate", nodeId: "gate", shape: "rectangle", x: 60, y: 100, width: 200, height: 120, label: "Approved?" },
+      { type: "node", id: "ship", nodeId: "ship", shape: "rectangle", x: 380, y: 120, width: 220, height: 80, label: "Ship" },
+      { type: "arrow", id: "go", edgeId: "go", sourceNodeId: "gate", targetNodeId: "ship", points: [{ x: 260, y: 160 }, { x: 380, y: 160 }] }
+    ],
+    zOrder: ["gate", "ship", "go"]
+  } });
+  if (!built.ok) return built;
+  return sketchi.applyDiagramPatch({
+    source: { artifactId: built.artifact.artifactId },
+    operations: ${JSON.stringify(operations)},
+    options: { artifactFormats: ["scene", "excalidraw", "png"], inlineArtifacts: [] },
+  });
+}`;
+
 // Hang guard for the full schema walk, not a speed budget.
 describe("Code Mode MCP docs", { timeout: 60_000 }, () => {
 	it("keeps the served declarations fresh and compilable", () => {
@@ -173,30 +193,50 @@ describe("Code Mode MCP docs", { timeout: 60_000 }, () => {
 	);
 
 	// Agents copy these examples verbatim; one that fails teaches a call that cannot work.
-	it.effect("runs every docs example through execute", () =>
+	it.effect("runs every docs example through execute and gets what it promises", () =>
 		Effect.gen(function* () {
 			const client = yield* McpClient.McpClient;
 			const execute = (yield* client.listTools()).find((tool) => tool.name === "execute")!;
 			const examples = Arr.dedupeWith(
-				catalog.flatMap((entry) => entry.examples ?? []).filter((e) => e.language === "js"),
+				catalog.flatMap((entry) => entry.examples ?? []),
 				(left, right) => left.code === right.code,
 			);
+			const runs = Arr.flatMap(examples, ({ title, language, code }) => {
+				if (language === "js") return [{ title, code }];
+				// A JSON example is an operations list; it must parse and patch the scene it names.
+				if (language === "json") return [{ title, code: patchOperationsScript(JSON.parse(code)) }];
+				// A TypeScript example is a request fragment that names a built artifact; it does not run alone.
+				return [];
+			});
 			const failed: Array<{
 				readonly title: string;
-				readonly error: string | undefined;
-				readonly result: unknown;
+				readonly why: string;
+				readonly response: unknown;
 			}> = [];
-			for (const example of examples) {
+			for (const { title, code } of runs) {
 				const response = yield* client.callTool({
 					tool: execute,
 					schema: ExecuteResultSchema,
-					arguments: { code: example.code },
+					arguments: { code },
 				});
-				// Each example delivers an artifact, except the one that shows a rejected build's repair.
-				const repair = (response.result as { readonly repairNeeded?: boolean } | undefined)
-					?.repairNeeded;
-				if (!response.ok || (response.artifactDelivery === undefined && repair !== true))
-					failed.push({ title: example.title, error: response.error, result: response.result });
+				const result = response.result as
+					| {
+							readonly repairNeeded?: boolean;
+							readonly issues?: ReadonlyArray<{ readonly code: string }>;
+					  }
+					| undefined;
+				// The repair example shows a rejected build's diagnostic; every other example delivers a PNG.
+				const why = !response.ok
+					? "threw"
+					: code.includes("repairNeeded")
+						? result?.repairNeeded === true &&
+							result.issues?.some((issue) => issue.code === "missing_edge_target")
+							? undefined
+							: "no missing_edge_target repair diagnostic"
+						: response.artifactDelivery?.pngUrl === undefined
+							? "no PNG delivered"
+							: undefined;
+				if (why) failed.push({ title, why, response });
 			}
 			expect(failed).toEqual([]);
 		}).pipe(Effect.provide(workerClient)),

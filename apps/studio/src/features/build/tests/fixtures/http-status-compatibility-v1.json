@@ -510,27 +510,6 @@
         ]
       }
     },
-    "render_failed": {
-      "status": 500,
-      "cacheControl": "no-store",
-      "body": {
-        "ok": false,
-        "status": "render_failed",
-        "issues": [
-          {
-            "code": "patch_output_invalid",
-            "severity": "error",
-            "stage": "render",
-            "ref": {
-              "kind": "request",
-              "path": "operations"
-            },
-            "message": "Patched scene has an invalid arrow point list.",
-            "hint": "Reroute edges or rebuild the flowchart artifact."
-          }
-        ]
-      }
-    },
     "export_failed": {
       "status": 500,
       "cacheControl": "no-store",

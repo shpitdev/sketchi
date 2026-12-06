@@ -317,16 +317,16 @@ const applyDiagramPatchWorkflow = Effect.fn("codeMode.applyDiagramPatch.workflow
 	const renderedScene = normalizeCanvasInput(scene);
 	if (!renderedScene) {
 		return yield* ApplyDiagramPatchFailure.new({
-			status: "render_failed",
+			status: "invalid_canvas",
 			context: {
 				...sourceContext,
 				issues: [
 					issue({
-						code: "patch_output_invalid",
-						stage: "render",
+						code: "invalid_canvas_geometry",
+						stage: "canvas",
 						ref: { kind: "diagram", id: scene.diagramId },
-						message: "Patched scene has an invalid arrow point list.",
-						hint: "Reroute edges or rebuild the flowchart artifact.",
+						message: "Patched scene has an invalid point list.",
+						hint: "Give lines and connectors at least two points and polygons at least three.",
 					}),
 				],
 			},
@@ -368,7 +368,8 @@ const applyDiagramPatchWorkflow = Effect.fn("codeMode.applyDiagramPatch.workflow
 	}).pipe(
 		Effect.mapError((error) =>
 			ApplyDiagramPatchFailure.new({
-				status: error.status,
+				// The patched scene does not export: the caller's patch to repair, not a server fault.
+				status: error._tag === "ArtifactSceneInvalid" ? "invalid_canvas" : error.status,
 				context: {
 					...(error.status === "export_failed" ? exportContext : sourceContext),
 					issues: error.issues,
