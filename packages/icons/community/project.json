@@ -16,7 +16,13 @@
 			"executor": "nx:run-commands",
 			"options": {
 				"command": "vitest run --config packages/icons/community/vitest.config.ts"
-			}
+			},
+			"inputs": [
+				"default",
+				"^production",
+				"testEnvironment",
+				"{workspaceRoot}/infra/migrations/community-icons/*.sql"
+			]
 		},
 		"typecheck": {
 			"executor": "nx:run-commands",

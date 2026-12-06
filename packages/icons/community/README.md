@@ -9,8 +9,8 @@ Hand-drawn icons anyone publishes, stored apart from the curated catalog.
   same recipe hash, moderates the name and recipe text, and stores the rest.
 - `CommunityIconStore` reads and writes one D1 table: slug, name, recipe,
   colors, recipe hash (unique, so a drawing publishes once), judge verdict,
-  creation time, and a hidden flag the owner sets. Its request-owned native
-  D1 layer initializes the unchanged table and index in one fixed batch.
+  creation time, and a hidden flag the owner sets. The table and its index
+  come from the D1 migration in `infra/migrations/community-icons/`.
 - `CommunityIconModeration` asks Jev, on Workers AI (`typesafe/jev`),
   whether a name or the recipe's words are unfit for a public gallery.
   Without an AI binding, new recipes cannot publish; visible stored hashes

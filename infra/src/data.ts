@@ -19,6 +19,7 @@ export interface AppData {
 export const DevData = Effect.fn("infra.devData")(function* (stage: string) {
 	const communityIcons = yield* Cloudflare.D1.Database("CommunityIcons", {
 		name: stageName(stage, "sketchi-community-icons"),
+		migrations: "./migrations/community-icons",
 	});
 	const artifacts = yield* Cloudflare.R2.Bucket("StudioArtifacts", {
 		name: `sketchi-studio-codemode-artifacts-${stage}`,
