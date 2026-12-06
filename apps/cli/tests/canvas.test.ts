@@ -1,5 +1,5 @@
 import { CreateCanvasRequest } from "@sketchi/diagrams/canvas/create-contract";
-import { afterEach, assert, describe, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import { Deferred, Effect, Fiber, Layer, Schema } from "effect";
 import { TestClock } from "effect/testing";
 
@@ -7,7 +7,7 @@ import { createCanvasDiagram, DEFAULT_CANVAS_ENDPOINT } from "../src/canvas";
 import { type BuiltDiagram, DiagramRecordManifest, type StoredDiagram } from "../src/contracts";
 import { exitCodeForFailure } from "../src/errors";
 import { DiagramStore } from "../src/store/service";
-import { swappableFetch } from "./fixtures";
+import { fetchClient } from "./fixtures";
 
 const canvasSpec = Schema.decodeUnknownSync(CreateCanvasRequest.fields.spec)({
 	kind: "canvas",
@@ -62,10 +62,6 @@ function stored(diagram: BuiltDiagram): StoredDiagram {
 	};
 }
 
-function capturingStoreLayer(created: BuiltDiagram[]) {
-	return Layer.merge(swappableFetch, capturingStore(created));
-}
-
 function capturingStore(created: BuiltDiagram[]) {
 	return Layer.succeed(DiagramStore, {
 		create: Effect.fn("sketchi.cli.canvas.testCreate")(function* (diagram) {
@@ -107,7 +103,12 @@ function acceptedResponse(): Response {
 	});
 }
 
-const originalFetch = globalThis.fetch;
+/** Create the fixture canvas through the CLI's HTTP client over a stand-in `fetch`. */
+function createCanvas(fetch: typeof globalThis.fetch) {
+	return createCanvasDiagram({ endpoint: DEFAULT_CANVAS_ENDPOINT, spec: canvasSpec }).pipe(
+		Effect.provide(fetchClient(fetch)),
+	);
+}
 
 describe("Universal Canvas public API client", () => {
 	for (const stall of ["headers", "body"] as const) {
@@ -117,7 +118,7 @@ describe("Universal Canvas public API client", () => {
 				const started = yield* Deferred.make<void>();
 				let signal: AbortSignal | null | undefined;
 				let bodyCancelled = false;
-				globalThis.fetch = (_input, init) => {
+				const fetch: typeof globalThis.fetch = (_input, init) => {
 					signal = init?.signal;
 					if (stall === "headers")
 						return new Promise<Response>(() => {
@@ -136,12 +137,7 @@ describe("Universal Canvas public API client", () => {
 						),
 					);
 				};
-				const fiber = yield* Effect.flip(
-					createCanvasDiagram({
-						endpoint: DEFAULT_CANVAS_ENDPOINT,
-						spec: canvasSpec,
-					}),
-				).pipe(Effect.forkChild);
+				const fiber = yield* Effect.flip(createCanvas(fetch)).pipe(Effect.forkChild);
 				yield* Deferred.await(started);
 				yield* TestClock.adjust("90 seconds");
 				assert.isDefined(fiber.pollUnsafe());
@@ -153,14 +149,14 @@ describe("Universal Canvas public API client", () => {
 				}
 				assert.isTrue(stall === "headers" ? signal?.aborted : bodyCancelled);
 				assert.strictEqual(created.length, 0);
-			}).pipe(Effect.provide(capturingStoreLayer(created)));
+			}).pipe(Effect.provide(capturingStore(created)));
 		});
 	}
 
 	it.effect("rejects oversized canvas bodies before buffering or persisting", () => {
 		const created: BuiltDiagram[] = [];
 		let cancelled = false;
-		globalThis.fetch = () =>
+		const fetch: typeof globalThis.fetch = () =>
 			Promise.resolve(
 				new Response(
 					new ReadableStream<Uint8Array>({
@@ -174,26 +170,17 @@ describe("Universal Canvas public API client", () => {
 				),
 			);
 		return Effect.gen(function* () {
-			const error = yield* Effect.flip(
-				createCanvasDiagram({
-					endpoint: DEFAULT_CANVAS_ENDPOINT,
-					spec: canvasSpec,
-				}),
-			);
+			const error = yield* Effect.flip(createCanvas(fetch));
 			assert.strictEqual(error._tag, "CliCanvasError");
 			if (error._tag === "CliCanvasError") assert.strictEqual(error.code, "malformed_response");
 			assert.isTrue(cancelled);
 			assert.strictEqual(created.length, 0);
-		}).pipe(Effect.provide(capturingStoreLayer(created)));
+		}).pipe(Effect.provide(capturingStore(created)));
 	});
-	afterEach(() => {
-		globalThis.fetch = originalFetch;
-	});
-
 	it.effect("submits CanvasSpec and preserves the validated built diagram", () => {
 		const created: BuiltDiagram[] = [];
 		let decodedRequest: typeof CreateCanvasRequest.Type | undefined;
-		globalThis.fetch = (input, init) => {
+		const fetch: typeof globalThis.fetch = (input, init) => {
 			const request = new Request(input, init);
 			return request.json().then((body) => {
 				decodedRequest = Schema.decodeUnknownSync(CreateCanvasRequest, {
@@ -205,10 +192,7 @@ describe("Universal Canvas public API client", () => {
 		};
 
 		return Effect.gen(function* () {
-			const result = yield* createCanvasDiagram({
-				endpoint: DEFAULT_CANVAS_ENDPOINT,
-				spec: canvasSpec,
-			});
+			const result = yield* createCanvas(fetch);
 
 			assert.strictEqual(result.artifactId, "canvas-artifact-1");
 			assert.strictEqual(result.diagram.manifest.type, "canvas");
@@ -216,12 +200,12 @@ describe("Universal Canvas public API client", () => {
 			assert.strictEqual(created.length, 1);
 			assert.deepStrictEqual(decodedRequest?.options?.artifactFormats, ["scene", "excalidraw"]);
 			assert.deepStrictEqual(decodedRequest?.options?.inlineArtifacts, ["excalidraw"]);
-		}).pipe(Effect.provide(capturingStoreLayer(created)));
+		}).pipe(Effect.provide(capturingStore(created)));
 	});
 
 	it.effect("maps a typed server rejection without committing", () => {
 		const created: BuiltDiagram[] = [];
-		globalThis.fetch = () =>
+		const fetch: typeof globalThis.fetch = () =>
 			Promise.resolve(
 				Response.json(
 					{
@@ -243,12 +227,7 @@ describe("Universal Canvas public API client", () => {
 			);
 
 		return Effect.gen(function* () {
-			const error = yield* Effect.flip(
-				createCanvasDiagram({
-					endpoint: DEFAULT_CANVAS_ENDPOINT,
-					spec: canvasSpec,
-				}),
-			);
+			const error = yield* Effect.flip(createCanvas(fetch));
 
 			assert.strictEqual(error._tag, "CliCanvasError");
 			if (error._tag === "CliCanvasError") {
@@ -256,6 +235,6 @@ describe("Universal Canvas public API client", () => {
 				assert.include(error.details, "http_status:422");
 			}
 			assert.strictEqual(created.length, 0);
-		}).pipe(Effect.provide(capturingStoreLayer(created)));
+		}).pipe(Effect.provide(capturingStore(created)));
 	});
 });

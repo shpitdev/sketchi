@@ -1,6 +1,8 @@
 // @effect-diagnostics instanceOfSchema:off -- Dispatch on the concrete error from this local boundary; this is not decoding unknown input.
 import { ArtifactStorageMemory, makeBuildRuntimeEnvironmentLayer } from "@sketchi/diagrams/build";
 import { Cause, Effect, type FileSystem, Layer, Option } from "effect";
+import { SecureRandom } from "effect/crypto";
+import { FetchHttpClient } from "effect/http";
 import type { Stdio } from "effect/Stdio";
 
 import { DiagramBuilderLive } from "./builder";
@@ -97,7 +99,7 @@ const diagramBuilderLayer = Layer.provide(DiagramBuilderLive, buildServices);
 const diagramPatcherLayer = Layer.provide(DiagramPatcherLive, buildServices);
 const excalidrawShareLayer = Layer.provide(
 	ExcalidrawShareLive,
-	Layer.mergeAll(ShareTransportLive, ShareCryptoLive),
+	Layer.mergeAll(Layer.provide(ShareTransportLive, FetchHttpClient.layer), ShareCryptoLive),
 );
 
 /** The application with its storage root, clipboard, and output chosen by the caller, for tests. */
@@ -112,7 +114,7 @@ export function makeCliApplicationLayer({
 }) {
 	const diagramStoreLayer = Layer.provide(
 		DiagramStoreLive,
-		Layer.mergeAll(LocalFileSystemLive, storageRoot),
+		Layer.mergeAll(LocalFileSystemLive, storageRoot, SecureRandom.layerWebCrypto),
 	);
 	const diagramExporterLayer = Layer.provide(
 		DiagramExporterLive,
@@ -120,6 +122,8 @@ export function makeCliApplicationLayer({
 	);
 	return Layer.mergeAll(
 		LocalFileSystemLive,
+		FetchHttpClient.layer,
+		SecureRandom.layerWebCrypto,
 		storageRoot,
 		diagramBuilderLayer,
 		diagramPatcherLayer,

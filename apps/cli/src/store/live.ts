@@ -1,4 +1,5 @@
 import { Effect, Layer } from "effect";
+import { SecureRandom } from "effect/crypto";
 
 import { LocalFileSystem } from "../filesystem";
 import { makeCreate } from "./create";
@@ -17,7 +18,11 @@ import { makeTransactions } from "./transaction";
 export const DiagramStoreLive = Layer.effect(
 	DiagramStore,
 	Effect.gen(function* () {
-		const store = { fs: yield* LocalFileSystem, root: yield* StorageRoot };
+		const store = {
+			fs: yield* LocalFileSystem,
+			root: yield* StorageRoot,
+			random: yield* SecureRandom.SecureRandom,
+		};
 		const recovery = makeRecovery(store);
 		const locks = makeLocks(store, recovery);
 		const records = makeRecordReader(store);

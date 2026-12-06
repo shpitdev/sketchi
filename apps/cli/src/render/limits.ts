@@ -15,6 +15,8 @@ export const MAX_RENDER_CANVAS_AREA = MAX_RENDER_OUTPUT_PIXELS;
 export const PNG_EXPORT_SCALE = 2;
 export const PNG_EXPORT_MIN_SCALE = 1;
 export const PNG_EXPORT_PADDING = 20;
+/** The title banner drawn above a diagram that does not title itself. */
+export const TITLE_HEIGHT = 64;
 /** Embedded image data (node logos, pasted images) decoded into the raster. */
 export const MAX_RENDER_FILE_BYTES = 8 * 1024 * 1024;
 

@@ -32,11 +32,9 @@ export const preflightPullTarget = Effect.fn("sketchi.cli.preflightPullTarget")(
 });
 
 export const pullIntoStore = Effect.fn("sketchi.cli.pullIntoStore")(function* (
-	diagramId: string,
+	target: PullTarget,
 	suppliedLink: string,
-	preflight?: PullTarget,
 ) {
-	const target = preflight ?? (yield* preflightPullTarget(diagramId));
 	const id = target.id;
 	const store = yield* DiagramStore;
 	const sharing = yield* ExcalidrawShare;

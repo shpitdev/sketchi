@@ -33,7 +33,7 @@ import type { StoreContext } from "./service";
 
 /** Staged, atomic record replacement that archives the current state as a revision. */
 export function makeTransactions(
-	{ fs, root }: StoreContext,
+	{ fs, root, random }: StoreContext,
 	{ withLock }: ReturnType<typeof makeLocks>,
 	{ loadUnlocked }: ReturnType<typeof makeRecordReader>,
 ) {
@@ -85,8 +85,7 @@ export function makeTransactions(
 		const source = recordPath(root.path, diagramId);
 		const backup = join(
 			root.path,
-			// @effect-diagnostics-next-line cryptoRandomUUIDInEffect:off -- The recovery protocol needs a unique on-disk backup name across processes.
-			`${BACKUP_PREFIX}${encodedId(diagramId)}.${String(process.pid)}.${crypto.randomUUID()}`,
+			`${BACKUP_PREFIX}${encodedId(diagramId)}.${String(process.pid)}.${yield* random.uuidV4()}`,
 		);
 		yield* fs.rename(source, backup);
 		const committed = yield* fs.rename(stage, source).pipe(

@@ -11,13 +11,10 @@ export const localFileSystemLive = Effect.runSync(
 	Effect.map(FileSystem.FileSystem, makeLocalFileSystem).pipe(Effect.provide(NodeFileSystem.layer)),
 );
 
-/**
- * Network commands send through FetchHttpClient, whose default transport is the global fetch
- * captured once. Tests swap `globalThis.fetch` per case, so they read it on every request.
- */
-export const swappableFetch = Layer.succeed(FetchHttpClient.Fetch, (input, init) =>
-	globalThis.fetch(input, init),
-);
+/** The CLI's Fetch HTTP client, sending through a test's stand-in `fetch`. */
+export function fetchClient(fetch: typeof globalThis.fetch) {
+	return FetchHttpClient.layer.pipe(Layer.provide(Layer.succeed(FetchHttpClient.Fetch, fetch)));
+}
 
 export const flowchartInput = {
 	type: "flowchart",

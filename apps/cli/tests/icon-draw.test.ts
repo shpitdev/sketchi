@@ -5,12 +5,12 @@ import { join, resolve } from "node:path";
 
 import { afterEach, describe, expect, it } from "@effect/vitest";
 import { Effect, Fiber, Layer } from "effect";
-import { FetchHttpClient } from "effect/http";
 import { TestClock } from "effect/testing";
 
 import { publishIcon } from "../src/community-client";
 import { LocalFileSystem } from "../src/filesystem";
 import { requestIconDraw } from "../src/icon-draw";
+import { fetchClient } from "./fixtures";
 
 const binary = resolve(process.cwd(), "apps/cli/dist/sketchi.js");
 const testParent = resolve(process.cwd(), ".memory/cli-icon-tests");
@@ -233,11 +233,13 @@ describe("sketchi icon draw", () => {
 				endpoint: "https://studio.example/api/v1/icons/draw",
 				source: { path: "acme.svg", name: "Acme" },
 			}).pipe(
-				Effect.provideService(FetchHttpClient.Fetch, fetch),
 				Effect.provide(
-					Layer.mock(LocalFileSystem, {
-						readBytes: () => Effect.succeed(new TextEncoder().encode(SVG)),
-					}),
+					Layer.merge(
+						fetchClient(fetch),
+						Layer.mock(LocalFileSystem, {
+							readBytes: () => Effect.succeed(new TextEncoder().encode(SVG)),
+						}),
+					),
 				),
 				Effect.flip,
 				Effect.forkChild,
@@ -263,7 +265,7 @@ describe("sketchi icon draw", () => {
 					name: "acme",
 					recipe: drawn("acme").recipe,
 					judge: { recognizable: true },
-				}).pipe(Effect.provideService(FetchHttpClient.Fetch, stalled)),
+				}).pipe(Effect.provide(fetchClient(stalled))),
 			).pipe(Effect.forkChild);
 			yield* Effect.promise(() => new Promise<void>((settled) => setImmediate(settled)));
 			yield* TestClock.adjust("30 seconds");

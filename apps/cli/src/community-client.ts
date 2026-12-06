@@ -1,6 +1,6 @@
 import { CommunityHttpApi, type CommunityPublished } from "@sketchi/community-icons/http-api";
 import { Duration, Effect, Schedule, String } from "effect";
-import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 
 import { CliIconError } from "./errors";
@@ -94,5 +94,4 @@ export const publishIcon = Effect.fn("sketchi.cli.icon.publish")(function* (
 					]);
 		}),
 	);
-	// @effect-diagnostics-next-line strictEffectProvide:off -- CLI publish is the outgoing network entry point and owns its Fetch transport.
-}, Effect.provide(FetchHttpClient.layer));
+});

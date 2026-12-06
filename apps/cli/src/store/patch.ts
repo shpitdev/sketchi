@@ -1,7 +1,7 @@
 import { CanvasSpec } from "@sketchi/drawing";
 import { join } from "node:path";
 
-import { Effect, Result, Schema } from "effect";
+import { Effect } from "effect";
 
 import {
 	DiagramRecordManifest,
@@ -12,7 +12,7 @@ import {
 	type PatchedDiagramArtifacts,
 	type PatchSource,
 } from "../contracts";
-import { encodeJson, parseJsonText } from "../document";
+import { decodeOr, encodeJson, parseJsonText } from "../document";
 import { formatsFor, recordPath, storageError } from "./entries";
 import type { makeLocks } from "./locks";
 import type { makeRecordReader } from "./record";
@@ -48,15 +48,16 @@ export function makePatch(
 					"Restore a valid prior revision before patching this diagram.",
 					diagramId,
 				);
-			const decoded = Schema.decodeUnknownResult(CanvasSpec, { errors: "all", reportInput: true })(
-				yield* parseJsonText(text, invalidScene),
-			);
-			if (Result.isFailure(decoded) || decoded.success.diagramId !== diagramId) {
+			const scene = yield* decodeOr(
+				CanvasSpec,
+				invalidScene,
+			)(yield* parseJsonText(text, invalidScene));
+			if (scene.diagramId !== diagramId) {
 				return yield* invalidScene();
 			}
 			return {
 				revision: current.manifest.revision,
-				scene: decoded.success,
+				scene,
 			} satisfies PatchSource;
 		},
 	);

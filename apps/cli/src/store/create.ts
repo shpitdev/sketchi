@@ -1,6 +1,6 @@
 import { join } from "node:path";
 
-import { Clock, Effect } from "effect";
+import { DateTime, Effect } from "effect";
 
 import {
 	DiagramRecordManifest,
@@ -33,8 +33,7 @@ export function makeCreate(
 						diagram.id,
 					);
 				}
-				// @effect-diagnostics-next-line globalDateInEffect:off -- Preserve ISO formatting of the timestamp already read from Effect Clock.
-				const createdAt = new Date(yield* Clock.currentTimeMillis).toISOString();
+				const createdAt = DateTime.formatIso(yield* DateTime.now);
 				const manifest = DiagramRecordManifest.make({
 					schemaVersion: RECORD_SCHEMA_VERSION,
 					id: diagram.id,

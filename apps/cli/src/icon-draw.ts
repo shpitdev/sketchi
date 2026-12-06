@@ -1,4 +1,3 @@
-// @effect-diagnostics processEnv:off -- Endpoint overrides are read from the invoking CLI environment when selecting a remote host.
 import { basename, extname, join, resolve } from "node:path";
 
 import {
@@ -9,12 +8,10 @@ import {
 	type IconDrawSuccess,
 } from "@sketchi/icon-draw/http-api";
 import { Clock, Duration, Effect, Result, Schedule } from "effect";
-import { FetchHttpClient, HttpClient } from "effect/http";
+import { HttpClient } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 
 import { publishIcon, type PublishedIcon } from "./community-client";
-export { publishIcon } from "./community-client";
-export type { PublishedIcon } from "./community-client";
 
 import { type CliFailure, type CliFilesystemError, CliIconError } from "./errors";
 import { LocalFileSystem } from "./filesystem";
@@ -48,14 +45,6 @@ const SOURCE_KINDS: Readonly<Record<string, "svg" | "image">> = {
 	".jpeg": "image",
 	".webp": "image",
 };
-
-export function resolveIconDrawEndpoint(): string {
-	return process.env[SKETCHI_ICON_DRAW_ENDPOINT_ENV]?.trim() || DEFAULT_ICON_DRAW_ENDPOINT;
-}
-
-export function resolveCommunityEndpoint(): string {
-	return process.env[SKETCHI_COMMUNITY_ENDPOINT_ENV]?.trim() || DEFAULT_COMMUNITY_ENDPOINT;
-}
 
 function iconError(
 	code: CliIconError["code"],
@@ -249,8 +238,7 @@ export const requestIconDraw = Effect.fn("sketchi.cli.icon.draw")(function* (inp
 		`http_status:${httpStatus}`,
 		issue.code,
 	]);
-	// @effect-diagnostics-next-line strictEffectProvide:off -- This CLI adapter owns the Fetch transport.
-}, Effect.provide(FetchHttpClient.layer));
+});
 
 export interface DrawnIcon {
 	readonly name: string;

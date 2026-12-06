@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 
 import { ArtifactStorageMemory, makeBuildRuntimeEnvironmentLayer } from "@sketchi/diagrams/build";
-import { afterEach, assert, describe, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import { Deferred, Effect, Fiber, Layer, Result } from "effect";
 import { TestClock } from "effect/testing";
 
@@ -16,7 +16,7 @@ import { exitCodeForFailure } from "../src/errors";
 import { DEFAULT_GENERATE_ENDPOINT, generateDiagram } from "../src/generation";
 import { DiagramPatcher } from "../src/patch";
 import { DiagramStore } from "../src/store/service";
-import { flowchartInput, sequenceInput, swappableFetch } from "./fixtures";
+import { fetchClient, flowchartInput, sequenceInput } from "./fixtures";
 
 const builderLayer = DiagramBuilderLive.pipe(
 	Layer.provide(
@@ -72,10 +72,6 @@ function stored(diagram: BuiltDiagram): StoredDiagram {
 	};
 }
 
-function capturingStoreLayer(created: BuiltDiagram[]) {
-	return Layer.merge(swappableFetch, capturingStore(created));
-}
-
 function capturingStore(created: BuiltDiagram[]) {
 	return Layer.succeed(DiagramStore, {
 		create: Effect.fn("sketchi.cli.storage.testCreate")(function* (diagram) {
@@ -98,11 +94,8 @@ function capturingStore(created: BuiltDiagram[]) {
 /** Responses without styles never patch. */
 const unusedPatcher = Layer.succeed(DiagramPatcher, { patch: () => Effect.die("unused patch") });
 
-const originalFetch = globalThis.fetch;
-
-function stubFetch(handler: (request: Request) => Response | Promise<Response>): void {
-	globalThis.fetch = (input, init) =>
-		Promise.resolve().then(() => handler(new Request(input, init)));
+function stubFetch(handler: (request: Request) => Response | Promise<Response>): typeof fetch {
+	return (input, init) => Promise.resolve().then(() => handler(new Request(input, init)));
 }
 
 function jsonResponse(body: unknown, status: number): Response {
@@ -114,13 +107,16 @@ function jsonResponse(body: unknown, status: number): Response {
 
 function runGenerate(
 	created: BuiltDiagram[],
+	fetch: typeof globalThis.fetch,
 	type?: Parameters<typeof generateDiagram>[0]["type"],
 ) {
 	return generateDiagram({
 		endpoint: DEFAULT_GENERATE_ENDPOINT,
 		prompt: "Create a diagram",
 		...(type ? { type } : {}),
-	}).pipe(Effect.provide(Layer.merge(capturingStoreLayer(created), unusedPatcher)));
+	}).pipe(
+		Effect.provide(Layer.mergeAll(fetchClient(fetch), capturingStore(created), unusedPatcher)),
+	);
 }
 
 const binary = resolve(process.cwd(), "apps/cli/dist/sketchi.js");
@@ -192,7 +188,7 @@ describe("prompt-assisted generation over the public generate API", () => {
 				const started = yield* Deferred.make<void>();
 				let signal: AbortSignal | null | undefined;
 				let bodyCancelled = false;
-				globalThis.fetch = (_input, init) => {
+				const fetch: typeof globalThis.fetch = (_input, init) => {
 					signal = init?.signal;
 					if (stall === "headers")
 						return new Promise<Response>(() => {
@@ -212,7 +208,7 @@ describe("prompt-assisted generation over the public generate API", () => {
 					);
 				};
 				const created: BuiltDiagram[] = [];
-				const fiber = yield* Effect.flip(runGenerate(created)).pipe(Effect.forkChild);
+				const fiber = yield* Effect.flip(runGenerate(created, fetch)).pipe(Effect.forkChild);
 				yield* Deferred.await(started);
 				// A large diagram's model calls may take two minutes; the CLI waits past them.
 				yield* TestClock.adjust("149 seconds");
@@ -234,7 +230,7 @@ describe("prompt-assisted generation over the public generate API", () => {
 	it.effect("rejects oversized generation bodies before buffering or persisting", () =>
 		Effect.gen(function* () {
 			let cancelled = false;
-			globalThis.fetch = () =>
+			const fetch: typeof globalThis.fetch = () =>
 				Promise.resolve(
 					new Response(
 						new ReadableStream<Uint8Array>({
@@ -248,17 +244,13 @@ describe("prompt-assisted generation over the public generate API", () => {
 					),
 				);
 			const created: BuiltDiagram[] = [];
-			const error = yield* Effect.flip(runGenerate(created));
+			const error = yield* Effect.flip(runGenerate(created, fetch));
 			assert.strictEqual(error._tag, "CliGenerationError");
 			if (error._tag === "CliGenerationError") assert.strictEqual(error.code, "malformed_output");
 			assert.isTrue(cancelled);
 			assert.strictEqual(created.length, 0);
 		}),
 	);
-
-	afterEach(() => {
-		globalThis.fetch = originalFetch;
-	});
 
 	it.effect("accepts published warnings and rejects an unknown accepted code before storage", () =>
 		Effect.gen(function* () {
@@ -276,9 +268,14 @@ describe("prompt-assisted generation over the public generate API", () => {
 						},
 					],
 				};
-				stubFetch(() => jsonResponse(body, 200));
 				const created: BuiltDiagram[] = [];
-				const result = yield* Effect.result(runGenerate(created, "sequence"));
+				const result = yield* Effect.result(
+					runGenerate(
+						created,
+						stubFetch(() => jsonResponse(body, 200)),
+						"sequence",
+					),
+				);
 				if (code === "unknown_icon") {
 					assert.isTrue(Result.isSuccess(result));
 					assert.strictEqual(created.length, 1);

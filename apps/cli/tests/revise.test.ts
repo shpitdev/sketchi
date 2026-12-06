@@ -2,8 +2,9 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
 import { ArtifactStorageMemory, makeBuildRuntimeEnvironmentLayer } from "@sketchi/diagrams/build";
-import { afterEach, assert, describe, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
+import { SecureRandom } from "effect/crypto";
 
 import { DiagramBuilder, DiagramBuilderLive } from "../src/builder";
 import { decodeCanonicalDiagramDocument } from "../src/document";
@@ -13,7 +14,7 @@ import { LocalFileSystem } from "../src/filesystem";
 import { DiagramPatcher } from "../src/patch";
 import { DiagramStore, makeStorageRootLayer } from "../src/store/service";
 import { DiagramStoreLive } from "../src/store/live";
-import { builtDiagram, flowchartInput, localFileSystemLive, swappableFetch } from "./fixtures";
+import { builtDiagram, fetchClient, flowchartInput, localFileSystemLive } from "./fixtures";
 
 const buildServicesLayer = Layer.mergeAll(
 	ArtifactStorageMemory,
@@ -73,10 +74,10 @@ async function successBody(
 /** Responses without styles never patch. */
 const unusedPatcher = Layer.succeed(DiagramPatcher, { patch: () => Effect.die("unused patch") });
 
-const originalFetch = globalThis.fetch;
-
-function stubFetch(handler: (body: Record<string, unknown>) => string | Promise<string>): void {
-	globalThis.fetch = async (input, init) => {
+function stubFetch(
+	handler: (body: Record<string, unknown>) => string | Promise<string>,
+): typeof globalThis.fetch {
+	return async (input, init) => {
 		const request = new Request(input, init);
 		const body = (await request.json()) as Record<string, unknown>;
 		return new Response(await handler(body), { status: 200 });
@@ -84,19 +85,19 @@ function stubFetch(handler: (body: Record<string, unknown>) => string | Promise<
 }
 
 /** Answer the request only after `edit` commits through its own runtime, as a competing writer would. */
-function stubFetchAfter<A, E>(edit: Effect.Effect<A, E>, response: string): void {
-	stubFetch(async () => {
+function stubFetchAfter<A, E>(edit: Effect.Effect<A, E>, response: string) {
+	return stubFetch(async () => {
 		await Effect.runPromise(edit);
 		return response;
 	});
 }
 
-function reviseRequest(diagramId = "release-flow") {
+function reviseRequest(fetch: typeof globalThis.fetch, diagramId = "release-flow") {
 	return reviseDiagram({
 		endpoint: DEFAULT_GENERATE_ENDPOINT,
 		diagramId,
 		prompt: "Add an approval decision after review",
-	});
+	}).pipe(Effect.provide(fetchClient(fetch)));
 }
 
 const testParent = resolve(process.cwd(), ".memory/cli-tests");
@@ -120,10 +121,11 @@ function withRealStore<A, E>(
 								Layer.mergeAll(
 									Layer.succeed(LocalFileSystem, localFileSystemLive),
 									makeStorageRootLayer(root),
+									SecureRandom.layerWebCrypto,
 								),
 							),
 						),
-						Layer.merge(patcher, swappableFetch),
+						patcher,
 					),
 				),
 			),
@@ -132,22 +134,18 @@ function withRealStore<A, E>(
 }
 
 describe("revising a stored diagram with a request", () => {
-	afterEach(() => {
-		globalThis.fetch = originalFetch;
-	});
-
 	it.effect("refuses to undo a change committed while the revision was generated", () =>
 		withRealStore(
 			Effect.gen(function* () {
 				const store = yield* DiagramStore;
 				yield* store.create(builtDiagram());
 				const response = yield* Effect.promise(() => successBody(revisedInput));
-				stubFetchAfter(
+				const fetch = stubFetchAfter(
 					store.edit("release-flow", builtDiagram({ title: "Edited meanwhile" })),
 					response,
 				);
 
-				const error = yield* Effect.flip(reviseRequest());
+				const error = yield* Effect.flip(reviseRequest(fetch));
 				assert.strictEqual(error._tag, "CliStorageError");
 				if (error._tag === "CliStorageError") assert.strictEqual(error.code, "edit_conflict");
 				assert.strictEqual(exitCodeForFailure(error), 6);

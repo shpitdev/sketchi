@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { ExcalidrawFile } from "@sketchi/drawing/excalidraw";
 
-import { Effect, Result, Schema } from "effect";
+import { Effect } from "effect";
 
 import {
 	DOCUMENT_FILE,
@@ -18,7 +18,7 @@ import {
 	revisionFileName,
 	revisionDirectoryName,
 } from "../contracts";
-import { decodeCanonicalDiagramDocument, encodeJson, parseJsonText } from "../document";
+import { decodeCanonicalDiagramDocument, decodeOr, encodeJson, parseJsonText } from "../document";
 import { isValidPng } from "../render/png-validate";
 import { validateShareScene } from "../share/protocol";
 import { formatsFor, recordPath, storageError, unsafeEntry } from "./entries";
@@ -76,21 +76,10 @@ export function makeRevisions(
 			revision: number,
 		) {
 			const value = yield* readArchivedJson(path, diagramId, revision);
-			const valid =
-				kind === "scene"
-					? Result.isSuccess(
-							Schema.decodeUnknownResult(CanvasSpec, {
-								errors: "all",
-								reportInput: true,
-							})(value),
-						)
-					: Result.isSuccess(
-							Schema.decodeUnknownResult(ExcalidrawFile, {
-								errors: "all",
-								reportInput: true,
-							})(value),
-						);
-			if (!valid) return yield* corruptRevision(diagramId, revision);
+			const corrupt = () => corruptRevision(diagramId, revision);
+			yield* kind === "scene"
+				? decodeOr(CanvasSpec, corrupt)(value)
+				: decodeOr(ExcalidrawFile, corrupt)(value);
 			if (kind === "excalidraw" && authority === "detached") {
 				yield* validateShareScene(value).pipe(
 					Effect.mapError(() => corruptRevision(diagramId, revision)),

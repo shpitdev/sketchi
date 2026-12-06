@@ -1,19 +1,9 @@
-import { Schema, Result } from "effect";
-import { formatContractSchemaError } from "@sketchi/diagrams/build/contract";
-
-import { ExcalidrawFile } from "@sketchi/drawing/excalidraw";
 import { Resvg, initWasm, type ResvgRenderOptions } from "@resvg/resvg-wasm";
 import { installHeadlessDom } from "@sketchi/drawing/headless-dom";
 
 import { type PngRenderInput } from "./png-renderer";
-import { HeadlessPngRenderError } from "./diagnostics";
 import { withSelectorSafeImageIds } from "./image-ids";
-import {
-	adaptivePngExportScale,
-	PNG_EXPORT_PADDING,
-	renderFilesDiagnostic,
-	renderLimitDiagnostic,
-} from "./limits";
+import { PNG_EXPORT_PADDING, TITLE_HEIGHT } from "./limits";
 
 declare const __SKETCHI_EXCALIFONT_BASE64__: ReadonlyArray<string>;
 declare const __SKETCHI_RESVG_WASM_BASE64__: string;
@@ -24,48 +14,15 @@ const FRAME_NAME_FONT_SIZE = 14;
 const FRAME_NAME_LINE_HEIGHT = 1.25;
 const FRAME_NAME_OFFSET = 3;
 const FRAME_NAME_COLOR = "#999999";
-const TITLE_HEIGHT = 64;
 const TITLE_HORIZONTAL_PADDING = 20;
 const TITLE_VERTICAL_PADDING = 16;
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
-
-const EXCALIFONT_UNICODE_RANGES = [
-	"U+20-7e,U+a0-a3,U+a5-a6,U+a8-ab,U+ad-b1,U+b4,U+b6-b8,U+ba-ff,U+131,U+152-153,U+2bc,U+2c6,U+2da,U+2dc,U+304,U+308,U+2013-2014,U+2018-201a,U+201c-201e,U+2020,U+2022,U+2024-2026,U+2030,U+2039-203a,U+20ac,U+2122,U+2212",
-	"U+100-130,U+132-137,U+139-149,U+14c-151,U+154-17e,U+192,U+1fc-1ff,U+218-21b,U+237,U+1e80-1e85,U+1ef2-1ef3,U+2113",
-	"U+400-45f,U+490-491,U+2116",
-	"U+37e,U+384-38a,U+38c,U+38e-393,U+395-3a1,U+3a3-3a8,U+3aa-3cf,U+3d7",
-	"U+2c7,U+2d8-2d9,U+2db,U+2dd,U+302,U+306-307,U+30a-30c,U+326-328,U+212e,U+2211,U+fb01-fb02",
-	"U+462-463,U+472-475,U+4d8-4d9,U+4e2-4e3,U+4e6-4e9,U+4ee-4ef",
-	"U+300-301,U+303",
-].flatMap((descriptor) =>
-	descriptor.split(",").map((range) => {
-		const [start = "", explicitEnd] = range.slice(2).split("-");
-		const end = explicitEnd ?? start;
-		return [Number.parseInt(start, 16), Number.parseInt(end, 16)] as const;
-	}),
-);
 
 function decodeEmbeddedResource(value: string): Uint8Array<ArrayBuffer> {
 	const source = Buffer.from(value, "base64");
 	const decoded = new Uint8Array(source.byteLength);
 	decoded.set(source);
 	return decoded;
-}
-
-function unsupportedGlyph(text: string): string | undefined {
-	for (const glyph of text) {
-		const codePoint = glyph.codePointAt(0);
-		if (
-			codePoint !== undefined &&
-			codePoint !== 0x09 &&
-			codePoint !== 0x0a &&
-			codePoint !== 0x0d &&
-			!EXCALIFONT_UNICODE_RANGES.some(([start, end]) => codePoint >= start && codePoint <= end)
-		) {
-			return `U+${codePoint.toString(16).toUpperCase().padStart(4, "0")}`;
-		}
-	}
-	return undefined;
 }
 
 const fontBuffers = __SKETCHI_EXCALIFONT_BASE64__.map(decodeEmbeddedResource);
@@ -233,83 +190,12 @@ function loadExcalidraw() {
 	return excalidrawModule;
 }
 
-/** Charts, Gantt charts and Sankey diagrams draw their own title in the scene; a second banner would repeat it. */
-function bannerTitle(scene: PngRenderInput["scene"]): string | undefined {
-	if (
-		!scene ||
-		scene.elements.some(
-			(element) =>
-				element.id === "chart:title" ||
-				element.id === "gantt:title" ||
-				element.id === "text:journey:title" ||
-				element.id === "sankey:title" ||
-				element.id === "quadrant:title",
-		)
-	)
-		return undefined;
-	return scene.title;
-}
-
-export async function renderPngBytes(input: PngRenderInput): Promise<Uint8Array> {
-	const title = bannerTitle(input.scene);
-	const decodedExcalidraw = Schema.decodeUnknownResult(ExcalidrawFile, {
-		errors: "all",
-		reportInput: true,
-	})(input.excalidraw);
-	if (!Result.isSuccess(decodedExcalidraw)) {
-		throw HeadlessPngRenderError.make({
-			cause: new Error("Stored Excalidraw data failed schema validation."),
-			code: "invalid_render_artifact",
-			stage: "artifact",
-			message: "Stored Excalidraw data failed schema validation.",
-			details: formatContractSchemaError(decodedExcalidraw.failure)
-				.issues.slice(0, 8)
-				.map((issue) => issue.message),
-		});
-	}
-	const sizeFailure =
-		renderLimitDiagnostic(
-			decodedExcalidraw.success.elements,
-			title !== undefined ? TITLE_HEIGHT : 0,
-		) ?? renderFilesDiagnostic(decodedExcalidraw.success.files, decodedExcalidraw.success.elements);
-	if (sizeFailure) {
-		throw HeadlessPngRenderError.make({
-			cause: new Error(sizeFailure.message),
-			code: "render_limit_exceeded",
-			stage: "geometry",
-			message: "The diagram exceeds a safe PNG rendering limit.",
-			details: [
-				`limit:${sizeFailure.code}`,
-				sizeFailure.message,
-				...(sizeFailure.observed === undefined
-					? []
-					: [`observed:${String(Math.ceil(sizeFailure.observed))}`]),
-				...(sizeFailure.limit === undefined ? [] : [`limit_value:${String(sizeFailure.limit)}`]),
-			],
-		});
-	}
-	const textValues = [
-		...(title !== undefined ? [title] : []),
-		...decodedExcalidraw.success.elements.flatMap((element) =>
-			"text" in element && typeof element["text"] === "string" ? [element["text"]] : [],
-		),
-		...decodedExcalidraw.success.elements.flatMap((element) =>
-			element["type"] === "frame" && typeof element["name"] === "string" ? [element["name"]] : [],
-		),
-	];
-	for (const text of textValues) {
-		const unsupported = unsupportedGlyph(text);
-		if (unsupported) {
-			throw HeadlessPngRenderError.make({
-				cause: new Error(`The bundled Excalifont does not support glyph ${unsupported}.`),
-				code: "unsupported_render_glyph",
-				stage: "font",
-				message: "The bundled Excalifont cannot render every diagram glyph.",
-				details: [`glyph:${unsupported}`],
-			});
-		}
-	}
-
+/** Lay the drawing out as Excalidraw exports it, with the title banner when it has one. */
+export async function renderSvg(
+	input: PngRenderInput,
+	title: string | undefined,
+): Promise<{ readonly svg: SVGSVGElement; readonly width: number; readonly height: number }> {
+	const excalidraw = input.excalidraw;
 	const [{ exportToSvg, loadFromBlob, MIME_TYPES }] = await Promise.all([
 		loadExcalidraw(),
 		initializeResvg(),
@@ -318,8 +204,8 @@ export async function renderPngBytes(input: PngRenderInput): Promise<Uint8Array>
 		new Blob(
 			[
 				JSON.stringify({
-					...decodedExcalidraw.success,
-					elements: withFrameNames(decodedExcalidraw.success.elements),
+					...excalidraw,
+					elements: withFrameNames(excalidraw.elements),
 				}),
 			],
 			{ type: MIME_TYPES.excalidraw },
@@ -336,9 +222,7 @@ export async function renderPngBytes(input: PngRenderInput): Promise<Uint8Array>
 			exportEmbedScene: false,
 			exportScale: 1,
 			viewBackgroundColor:
-				input.scene?.backgroundColor ??
-				decodedExcalidraw.success.appState["viewBackgroundColor"] ??
-				"#ffffff",
+				input.scene?.backgroundColor ?? excalidraw.appState["viewBackgroundColor"] ?? "#ffffff",
 		},
 		files: restored.files,
 		exportPadding: PNG_EXPORT_PADDING,
@@ -350,29 +234,21 @@ export async function renderPngBytes(input: PngRenderInput): Promise<Uint8Array>
 	if (input.scene && title !== undefined) {
 		addTitle(svg, title, input.scene.backgroundColor);
 	}
-	const baseSvgWidth = Number.parseFloat(svg.getAttribute("width") ?? "");
-	const baseSvgHeight = Number.parseFloat(svg.getAttribute("height") ?? "");
-	const exportScale = adaptivePngExportScale(baseSvgWidth, baseSvgHeight);
-	if (typeof exportScale !== "number") {
-		throw HeadlessPngRenderError.make({
-			cause: new Error(exportScale.message),
-			code: "render_limit_exceeded",
-			stage: "geometry",
-			message: "The diagram exceeds a safe PNG rendering limit.",
-			details: [
-				`limit:${exportScale.code}`,
-				exportScale.message,
-				...(exportScale.observed === undefined
-					? []
-					: [`observed:${String(Math.ceil(exportScale.observed))}`]),
-				...(exportScale.limit === undefined ? [] : [`limit_value:${String(exportScale.limit)}`]),
-			],
-		});
-	}
-	const svgWidth = baseSvgWidth * exportScale;
-	const svgHeight = baseSvgHeight * exportScale;
-	svg.setAttribute("width", String(svgWidth));
-	svg.setAttribute("height", String(svgHeight));
+	return {
+		svg,
+		width: Number.parseFloat(svg.getAttribute("width") ?? ""),
+		height: Number.parseFloat(svg.getAttribute("height") ?? ""),
+	};
+}
+
+/** Rasterize a laid-out drawing at the given scale. */
+export function rasterize(
+	drawing: { readonly svg: SVGSVGElement; readonly width: number; readonly height: number },
+	scale: number,
+): Uint8Array {
+	const { svg } = drawing;
+	svg.setAttribute("width", String(drawing.width * scale));
+	svg.setAttribute("height", String(drawing.height * scale));
 	const rasterizer = new Resvg(svg.outerHTML, fontOptions);
 	try {
 		const rendered = rasterizer.render();
@@ -386,7 +262,7 @@ export async function renderPngBytes(input: PngRenderInput): Promise<Uint8Array>
 	}
 }
 
-export async function normalizeExcalidrawArtifact(input: unknown): Promise<unknown> {
+export async function normalizeExcalidrawArtifact(input: unknown) {
 	if (typeof input !== "object" || input === null) {
 		throw new Error("Share payload is not an Excalidraw artifact.");
 	}

@@ -3,12 +3,13 @@ import { join, resolve } from "node:path";
 
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
+import { SecureRandom } from "effect/crypto";
 
 import { exitCodeForFailure } from "../src/errors";
 import { localFileSystemLive, builtDiagram } from "./fixtures";
 import { LocalFileSystem } from "../src/filesystem";
 import { CliPngRenderer, HeadlessPngRenderError } from "../src/render/png-renderer";
-import { pullIntoStore } from "../src/share/pull";
+import { preflightPullTarget, pullIntoStore } from "../src/share/pull";
 import { ExcalidrawShare } from "../src/share/excalidraw";
 import { DiagramStore, makeStorageRootLayer } from "../src/store/service";
 import { DiagramStoreLive } from "../src/store/live";
@@ -49,7 +50,7 @@ describe("pull transaction", () => {
 					const before = yield* Effect.promise(() => snapshotTree(record));
 					const failure = yield* Effect.flip(
 						pullIntoStore(
-							"release-flow",
+							yield* preflightPullTarget("release-flow"),
 							"https://excalidraw.com/#json=test,AAAAAAAAAAAAAAAAAAAAAA",
 						),
 					);
@@ -68,6 +69,7 @@ describe("pull transaction", () => {
 									Layer.mergeAll(
 										Layer.succeed(LocalFileSystem, localFileSystemLive),
 										makeStorageRootLayer(root),
+										SecureRandom.layerWebCrypto,
 									),
 								),
 							),

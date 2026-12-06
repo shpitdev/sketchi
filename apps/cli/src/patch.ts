@@ -3,9 +3,9 @@ import { formatContractSchemaError } from "@sketchi/diagrams/build/contract";
 import { ArtifactStorage, BuildRuntimeEnvironment } from "@sketchi/diagrams/build";
 import { applyDiagramPatch } from "@sketchi/diagrams/canvas/patch";
 import { ApplyDiagramPatchRequest } from "@sketchi/diagrams/canvas/patch-contract";
-import { Context, Effect, Layer, Schema, Result, Predicate } from "effect";
+import { Context, Effect, Layer, Schema, Predicate } from "effect";
 
-import { parseJsonText } from "./document";
+import { decodeOr, parseJsonText } from "./document";
 import { codeModeFailure, decodeInlineArtifacts, withCodeMode } from "./code-mode-artifacts";
 import type { PatchedDiagramArtifacts } from "./contracts";
 import { CliBuildError, CliInputError, CliStorageError, CliValidationError } from "./errors";
@@ -48,20 +48,16 @@ export const decodePatchInput = Effect.fn("sketchi.cli.patch.decodeInput")(funct
 			"requestId: The CLI owns the patch request id.",
 		]);
 	}
-	const parsed = Schema.decodeUnknownResult(PatchInput, {
-		errors: "all",
-		reportInput: true,
-	})(input);
-	if (!Result.isSuccess(parsed)) {
-		return yield* validationError(
+	const parsed = yield* decodeOr(PatchInput, (error) =>
+		validationError(
 			"The diagram patch request is invalid.",
-			formatContractSchemaError(parsed.failure).issues.map((issue) => issue.message),
-		);
-	}
+			formatContractSchemaError(error).issues.map((issue) => issue.message),
+		),
+	)(input);
 	return {
-		operations: parsed.success.operations,
-		...(parsed.success.options ? { options: parsed.success.options } : {}),
-		...(parsed.success.intent ? { intent: parsed.success.intent } : {}),
+		operations: parsed.operations,
+		...(parsed.options ? { options: parsed.options } : {}),
+		...(parsed.intent ? { intent: parsed.intent } : {}),
 	} satisfies CliPatchInput;
 });
 

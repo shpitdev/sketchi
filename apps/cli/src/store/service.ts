@@ -14,6 +14,7 @@ import type {
 import type { CanonicalDiagramDocument } from "../document";
 import type { CliExportError, CliFilesystemError, CliStorageError } from "../errors";
 import type { LocalFileSystem } from "../filesystem";
+import type { SecureRandom } from "effect/crypto";
 
 export class StorageRoot extends Context.Service<StorageRoot, { readonly path: string }>()(
 	"@sketchi/cli/StorageRoot",
@@ -98,8 +99,9 @@ export function makeStorageRootLayer(path: string) {
 	return Layer.succeed(StorageRoot, { path });
 }
 
-/** What every store operation reads: the local filesystem and the storage root. */
+/** What every store operation reads: the local filesystem, the storage root and unique names. */
 export interface StoreContext {
 	readonly fs: (typeof LocalFileSystem)["Service"];
 	readonly root: (typeof StorageRoot)["Service"];
+	readonly random: SecureRandom.SecureRandom["Service"];
 }

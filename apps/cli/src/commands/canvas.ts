@@ -5,13 +5,13 @@ import {
 	type CreateCanvasDiagramResult,
 	DEFAULT_CANVAS_ENDPOINT,
 	readCanvasSpecInput,
-	resolveCanvasEndpoint,
 	SKETCHI_CANVAS_ENDPOINT_ENV,
 } from "../canvas";
 import { exportCreatedDiagram, type GenerateWorkflowResult } from "../generate-workflow";
 import { API_REQUEST_TIMEOUT } from "../response-body";
 import {
 	Command,
+	endpointFlag,
 	exclusiveInputSourceFlags,
 	Flag,
 	resolveInputSource,
@@ -68,10 +68,10 @@ export const canvasCommand = Command.make(
 	"canvas",
 	{
 		...exclusiveInputSourceFlags("CanvasSpec document"),
-		endpoint: Flag.String("endpoint").pipe(
-			Flag.withDefault(resolveCanvasEndpoint()),
-			Flag.withDescription("Unauthenticated create-canvas API URL; defaults to production."),
-			Flag.withMetavar("URL"),
+		endpoint: endpointFlag(
+			SKETCHI_CANVAS_ENDPOINT_ENV,
+			DEFAULT_CANVAS_ENDPOINT,
+			"Unauthenticated create-canvas API URL; defaults to production.",
 		),
 		format: Flag.Literals("format", ["png", "excalidraw", "scene"]).pipe(
 			Flag.withDefault("png"),
