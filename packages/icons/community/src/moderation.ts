@@ -1,12 +1,17 @@
+import { workersAiJevLayer, type WorkersAiRunner } from "@sketchi/cloudflare/jev-workers-ai";
 import { Context, Effect, Layer, Schema } from "effect";
+import { Decision, DecisionModel } from "effect/ai";
 
 import { CommunityIconModerationUnavailableError } from "./contracts";
 
-/** Jev on Workers AI: billed and logged through the account, no key needed. */
-export const COMMUNITY_MODERATION_MODEL = "typesafe/jev";
+/** Jev on Workers AI, run as `typesafe/jev`: billed and logged through the account, no key needed. */
+export const COMMUNITY_MODERATION_MODEL = "jev";
 
-/** Jev's noul at or above which a name is kept out of the gallery. */
+/** Jev's probability of `unfit` at or above which a name is kept out of the gallery. */
 export const COMMUNITY_MODERATION_THRESHOLD = 0.5;
+
+/** How long a publish waits for Jev before moderation counts as unavailable. */
+export const COMMUNITY_MODERATION_TIMEOUT_MS = 4_000;
 
 export interface CommunityIconModerationInput {
 	readonly name: string;
@@ -26,79 +31,59 @@ export class CommunityIconModeration extends Context.Service<
 	CommunityIconModerationShape
 >()("@sketchi/community-icons/CommunityIconModeration") {}
 
-/** The slice of a Workers AI binding moderation uses. */
-export interface CommunityModerationAi {
-	run(model: string, input: unknown): Promise<unknown>;
-}
-
 /** The one question Jev answers about every publish. */
-export const UNFIT_QUESTION = {
-	type: "noul",
-	instructions:
-		"Would `name` or any of `words`, the label and text of a small icon in a public icon gallery, be unfit to show there?",
-	criteria: {
-		true: "It is a slur, hateful, sexual, violent, harassing, names or insults a private person, or advertises something, such as a link or contact details.",
-		false:
-			"It is an ordinary name for a thing, a product, a brand, a concept or a short label, even a blunt or informal one.",
+const unfitDecision = Decision.make({
+	input: Schema.Struct({ name: Schema.String, words: Schema.Array(Schema.String) }),
+	decisions: {
+		unfit: Decision.probability({
+			instructions:
+				"Would `name` or any of `words`, the label and text of a small icon in a public icon gallery, be unfit to show there?",
+			criteria: {
+				true: "It is a slur, hateful, sexual, violent, harassing, names or insults a private person, or advertises something, such as a link or contact details.",
+				false:
+					"It is an ordinary name for a thing, a product, a brand, a concept or a short label, even a blunt or informal one.",
+			},
+		}),
 	},
-} as const;
-
-const JevResponse = Schema.Struct({
-	answers: Schema.Struct({
-		unfit: Schema.Struct({ type: Schema.Literal("noul"), noul: Schema.Finite }),
-	}),
 });
-const decodeJevResponse = Schema.decodeUnknownEffect(JevResponse);
-
-/** The binding wraps Jev's answer as `{ state, result }`; the documented shape is bare. */
-function jevResult(response: unknown): unknown {
-	return typeof response === "object" && response !== null && "result" in response
-		? response.result
-		: response;
-}
 
 const unavailable = (cause: unknown) =>
 	CommunityIconModerationUnavailableError.make({ cause, message: "Moderation is unavailable." });
 
-/** Moderation by one Jev question on Workers AI, cut off after `timeoutMs`. */
-export function workersAiCommunityModeration(
-	ai: CommunityModerationAi,
-	options: { readonly timeoutMs?: number } = {},
-): CommunityIconModerationShape {
-	const timeoutMs = options.timeoutMs ?? 4_000;
-	return {
+/** Moderation by one Jev question, cut off after the timeout; any model failure is unavailable. */
+const makeJevCommunityModeration = Effect.gen(function* () {
+	const model = yield* DecisionModel.DecisionModel;
+	return CommunityIconModeration.of({
 		review: Effect.fn("communityIcons.moderation.review")(function* (
 			input: CommunityIconModerationInput,
 		) {
-			const response = yield* Effect.tryPromise({
-				try: () =>
-					ai.run(COMMUNITY_MODERATION_MODEL, {
-						state: { name: input.name, words: [...input.words] },
-						questions: { unfit: UNFIT_QUESTION },
-					}),
-				catch: unavailable,
-			}).pipe(
+			const { answers } = yield* DecisionModel.decide(unfitDecision, { input }).pipe(
+				Effect.provideService(DecisionModel.DecisionModel, model),
+				Effect.mapError(unavailable),
 				Effect.timeoutOrElse({
-					duration: timeoutMs,
+					duration: COMMUNITY_MODERATION_TIMEOUT_MS,
 					orElse: () =>
-						Effect.fail(unavailable(new Error(`Jev did not answer within ${timeoutMs} ms.`))),
+						Effect.fail(
+							unavailable(
+								new Error(`Jev did not answer within ${COMMUNITY_MODERATION_TIMEOUT_MS} ms.`),
+							),
+						),
 				}),
 			);
-			const decoded = yield* decodeJevResponse(jevResult(response)).pipe(
-				Effect.mapError(unavailable),
-			);
-			const unfit = decoded.answers.unfit.noul;
+			const unfit = answers.unfit.probability;
 			yield* Effect.annotateCurrentSpan("sketchi.community_icons.unfit", unfit);
 			return { allowed: unfit < COMMUNITY_MODERATION_THRESHOLD };
 		}),
-	};
-}
+	});
+});
 
+/** Moderation by Jev through the Worker's own Workers AI binding. */
 export const workersAiCommunityModerationLayer = (
-	ai: CommunityModerationAi,
-	options: { readonly timeoutMs?: number } = {},
+	ai: WorkersAiRunner,
 ): Layer.Layer<CommunityIconModeration> =>
-	Layer.succeed(CommunityIconModeration, workersAiCommunityModeration(ai, options));
+	Layer.effect(CommunityIconModeration, makeJevCommunityModeration).pipe(
+		Layer.provide(workersAiJevLayer({ ai, model: COMMUNITY_MODERATION_MODEL })),
+	);
 
 /** Without a moderator, nothing publishes: every review reports moderation unavailable. */
 export const unavailableCommunityModerationLayer: Layer.Layer<CommunityIconModeration> =

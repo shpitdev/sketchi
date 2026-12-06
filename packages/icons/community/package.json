@@ -21,6 +21,7 @@
 	"dependencies": {
 		"effect": "catalog:",
 		"@sketchi/drawing": "workspace:*",
-		"@effect/sql-d1": "catalog:"
+		"@effect/sql-d1": "catalog:",
+		"@sketchi/cloudflare": "workspace:*"
 	}
 }

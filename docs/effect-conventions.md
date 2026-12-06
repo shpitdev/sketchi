@@ -38,9 +38,9 @@ Jev family decisions use `@effect/ai-typesafe` for question, answer and usage co
 Its credential-free `TypeSafeClient` receives an Effect `HttpClient` that transports
 System One through Workers AI `AI.run`, prefixes the model with `typesafe/`, and
 unwraps the binding response. `AI.run` has no abort signal: interruption stops waiting
-but cannot establish that inference or billing stopped. This adapter is promoted to
-native diagnostic errors; family questions, thresholds and timeout policy stay in
-the narrowing service.
+but cannot establish that inference or billing stopped. This adapter
+(`@sketchi/cloudflare/jev-workers-ai`) is promoted to native diagnostic errors; questions,
+thresholds and timeout policy stay with its callers, family narrowing and community moderation.
 
 The icon author uses `@effect/ai-anthropic` with `Prompt` history and provider
 metadata for signed/redacted thinking replay. Its native gateway transport forwards

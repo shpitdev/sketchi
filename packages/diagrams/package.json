@@ -255,10 +255,6 @@
 			"types": "./dist/generate/intent.d.ts",
 			"default": "./dist/generate/intent.js"
 		},
-		"./generate/jev-workers-ai": {
-			"types": "./dist/generate/jev-workers-ai.d.ts",
-			"default": "./dist/generate/jev-workers-ai.js"
-		},
 		"./generate/logo-placement": {
 			"types": "./dist/generate/logo-placement.d.ts",
 			"default": "./dist/generate/logo-placement.js"
@@ -334,7 +330,6 @@
 		"@sketchi/cloudflare": "workspace:*",
 		"@sketchi/icon-catalog": "workspace:*",
 		"@sketchi/observability": "workspace:*",
-		"@effect/ai-openai-compat": "catalog:",
-		"@effect/ai-typesafe": "catalog:"
+		"@effect/ai-openai-compat": "catalog:"
 	}
 }
