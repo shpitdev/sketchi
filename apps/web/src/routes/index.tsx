@@ -1,8 +1,9 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, getRouteApi } from "@tanstack/react-router";
 
 import { MarketingHome } from "../components/marketing-home";
 import { pageMeta, SITE_DESCRIPTION } from "../lib/site-meta";
-import { getWebSurfaceUrls } from "../lib/surface-urls-rpc";
+
+const rootRoute = getRouteApi("__root__");
 
 export const Route = createFileRoute("/")({
 	head: () =>
@@ -11,12 +12,11 @@ export const Route = createFileRoute("/")({
 			description: SITE_DESCRIPTION,
 			path: "/",
 		}),
-	loader: () => getWebSurfaceUrls(),
 	component: HomeRoute,
 });
 
 function HomeRoute() {
-	const surfaceUrls = Route.useLoaderData();
+	const surfaceUrls = rootRoute.useLoaderData();
 
 	return <MarketingHome surfaceUrls={surfaceUrls} />;
 }

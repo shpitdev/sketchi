@@ -76,7 +76,6 @@ function useHydrated(): boolean {
 }
 
 export interface DrawingEditorProps {
-	onChange?: ExcalidrawProps["onChange"];
 	onSceneChange?: (scene: ExcalidrawScene) => void;
 	revision?: number | string;
 	scene: ExcalidrawScene;
@@ -113,7 +112,6 @@ function sceneFromExcalidrawChange(
 }
 
 export function DrawingEditor({
-	onChange,
 	onSceneChange,
 	revision = "scene",
 	scene,
@@ -142,7 +140,6 @@ export function DrawingEditor({
 		}
 		apiRef.current = api;
 	}, []);
-	const sceneKey = revision;
 	// Excalidraw reports changes only once a mounted editor has loaded its scene.
 	// The first change from the current editor fits that scene to the viewport;
 	// a discarded or replaced instance never matches the current API's state.
@@ -177,10 +174,9 @@ export function DrawingEditor({
 				api && releaseRoutes.current
 					? releaseRoutes.current(api, labeled, appState.selectedElementIds)
 					: labeled;
-			onChange?.(synchronized, appState, files);
 			onSceneChange?.(sceneFromExcalidrawChange(synchronized, appState, files));
 		},
-		[onChange, onSceneChange, viewModeEnabled],
+		[onSceneChange, viewModeEnabled],
 	);
 	const initialData = useMemo<ExcalidrawInitialDataState>(() => {
 		const elements = scene.elements as unknown as NonNullable<
@@ -218,7 +214,7 @@ export function DrawingEditor({
 			{hydrated ? (
 				<Suspense fallback={loadingCanvas}>
 					<LazyExcalidraw
-						key={sceneKey}
+						key={revision}
 						onChange={handleChange}
 						autoFocus={false}
 						excalidrawAPI={handleApiChange}

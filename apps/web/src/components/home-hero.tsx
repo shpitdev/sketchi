@@ -2,12 +2,11 @@ import { Button } from "@sketchi/ui/components/button";
 import { Link } from "@tanstack/react-router";
 import type { CSSProperties } from "react";
 
-import { DEFAULT_WEB_SURFACE_URLS } from "../lib/surface-urls";
 import { getAgentSetupEntry } from "./agent-setup-data";
 import { HomeDiagram } from "./home-diagram/home-diagram";
 
 export interface HomeHeroProps {
-	primaryHref?: string;
+	primaryHref: string;
 }
 
 /** Agents shown on the hero action, each backed by a setup page. */
@@ -17,7 +16,7 @@ const heroAgentList = new Intl.ListFormat("en", { type: "disjunction" }).format(
 );
 
 /** What Sketchi does, the two ways to start, and a diagram it made that you can edit. */
-export function HomeHero({ primaryHref = DEFAULT_WEB_SURFACE_URLS.playground }: HomeHeroProps) {
+export function HomeHero({ primaryHref }: HomeHeroProps) {
 	return (
 		<section>
 			<div className="sk-shell home-hero__inner">

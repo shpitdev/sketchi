@@ -1,7 +1,6 @@
-import type {
-	ExcalidrawElement,
-	ExcalidrawLinearElement,
-} from "@excalidraw/excalidraw/element/types";
+import type { ExcalidrawLinearElement } from "@excalidraw/excalidraw/element/types";
+
+import type { ExcalidrawElement } from "../excalidraw/scene";
 
 export interface Point {
 	readonly x: number;
