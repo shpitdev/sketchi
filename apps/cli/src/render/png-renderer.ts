@@ -24,9 +24,10 @@ export class CliPngRenderer extends Context.Service<
 		readonly renderPng: (
 			input: PngRenderInput,
 		) => Effect.Effect<Uint8Array, HeadlessPngRenderError>;
+		/** The share artifact as Excalidraw restores it, kept as built so it is stored byte for byte. */
 		readonly normalizeExcalidraw: (
 			input: unknown,
-		) => Effect.Effect<ExcalidrawFile, HeadlessPngRenderError>;
+		) => Effect.Effect<unknown, HeadlessPngRenderError>;
 	}
 >()("@sketchi/cli/CliPngRenderer") {}
 
@@ -106,15 +107,18 @@ function rasterizationFailed(cause: unknown): HeadlessPngRenderError {
 	});
 }
 
-/** Size and glyph checks that need neither Excalidraw nor the rasterizer. */
-const checkRenderable = Effect.fn("sketchi.cli.render.check")(function* (
+/**
+ * Size and glyph checks that need neither Excalidraw nor the rasterizer. They run on stored
+ * data, so anything they throw (an oversized point list, say) is a rasterization failure.
+ */
+function renderableFailure(
 	excalidraw: ExcalidrawFile,
 	title: string | undefined,
-) {
+): HeadlessPngRenderError | undefined {
 	const sizeFailure =
 		renderLimitDiagnostic(excalidraw.elements, title !== undefined ? TITLE_HEIGHT : 0) ??
 		renderFilesDiagnostic(excalidraw.files, excalidraw.elements);
-	if (sizeFailure) return yield* limitExceeded(sizeFailure);
+	if (sizeFailure) return limitExceeded(sizeFailure);
 	const textValues = [
 		...(title !== undefined ? [title] : []),
 		...excalidraw.elements.flatMap((element) =>
@@ -127,7 +131,7 @@ const checkRenderable = Effect.fn("sketchi.cli.render.check")(function* (
 	for (const text of textValues) {
 		const unsupported = unsupportedGlyph(text);
 		if (unsupported) {
-			return yield* HeadlessPngRenderError.make({
+			return HeadlessPngRenderError.make({
 				cause: new Error(`The bundled Excalifont does not support glyph ${unsupported}.`),
 				code: "unsupported_render_glyph",
 				stage: "font",
@@ -136,11 +140,18 @@ const checkRenderable = Effect.fn("sketchi.cli.render.check")(function* (
 			});
 		}
 	}
-});
+	return undefined;
+}
 
 const renderPng = Effect.fn("sketchi.cli.render.png")(function* (input: PngRenderInput) {
-	const title = bannerTitle(input.scene);
-	yield* checkRenderable(input.excalidraw, title);
+	const { title, failure } = yield* Effect.try({
+		try: () => {
+			const title = bannerTitle(input.scene);
+			return { title, failure: renderableFailure(input.excalidraw, title) };
+		},
+		catch: rasterizationFailed,
+	});
+	if (failure) return yield* failure;
 	const runtime = yield* Effect.tryPromise({
 		try: () => import("./png-renderer-runtime"),
 		catch: rasterizationFailed,
@@ -167,7 +178,8 @@ function restoreFailed(cause: unknown): HeadlessPngRenderError {
 	});
 }
 
-const decodeRestored = decodeOr(ExcalidrawFile, (error) =>
+/** Decode a restored share artifact as a render input. */
+export const decodeRenderInput = decodeOr(ExcalidrawFile, (error) =>
 	HeadlessPngRenderError.make({
 		cause: new Error("Stored Excalidraw data failed schema validation."),
 		code: "invalid_render_artifact",
@@ -184,11 +196,10 @@ const normalizeExcalidraw = Effect.fn("sketchi.cli.render.normalize")(function* 
 		try: () => import("./png-renderer-runtime"),
 		catch: restoreFailed,
 	});
-	const restored = yield* Effect.tryPromise({
+	return yield* Effect.tryPromise({
 		try: () => runtime.normalizeExcalidrawArtifact(input),
 		catch: restoreFailed,
 	});
-	return yield* decodeRestored(restored);
 });
 
 export const CliPngRendererLive = Layer.succeed(CliPngRenderer, {

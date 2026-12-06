@@ -1,3 +1,4 @@
+// @effect-diagnostics processEnv:off -- Endpoint overrides are read from the invoking CLI environment when selecting a remote host.
 import { basename, extname, join, resolve } from "node:path";
 
 import {
@@ -45,6 +46,14 @@ const SOURCE_KINDS: Readonly<Record<string, "svg" | "image">> = {
 	".jpeg": "image",
 	".webp": "image",
 };
+
+export function resolveIconDrawEndpoint(): string {
+	return process.env[SKETCHI_ICON_DRAW_ENDPOINT_ENV]?.trim() || DEFAULT_ICON_DRAW_ENDPOINT;
+}
+
+export function resolveCommunityEndpoint(): string {
+	return process.env[SKETCHI_COMMUNITY_ENDPOINT_ENV]?.trim() || DEFAULT_COMMUNITY_ENDPOINT;
+}
 
 function iconError(
 	code: CliIconError["code"],

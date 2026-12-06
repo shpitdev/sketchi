@@ -262,7 +262,7 @@ export function rasterize(
 	}
 }
 
-export async function normalizeExcalidrawArtifact(input: unknown) {
+export async function normalizeExcalidrawArtifact(input: unknown): Promise<unknown> {
 	if (typeof input !== "object" || input === null) {
 		throw new Error("Share payload is not an Excalidraw artifact.");
 	}

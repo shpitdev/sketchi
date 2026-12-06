@@ -25,6 +25,11 @@ export interface CreateCanvasDiagramResult {
 	readonly diagram: StoredDiagram;
 }
 
+export function resolveCanvasEndpoint(): string {
+	// @effect-diagnostics-next-line processEnv:off -- The CLI reads the endpoint override from the invoking process before building its HTTP client.
+	return process.env[SKETCHI_CANVAS_ENDPOINT_ENV]?.trim() || DEFAULT_CANVAS_ENDPOINT;
+}
+
 const formatSchemaIssue = SchemaIssue.makeFormatterStandardSchemaV1();
 
 function schemaDetails(error: Schema.SchemaError): ReadonlyArray<string> {
