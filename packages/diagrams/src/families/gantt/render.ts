@@ -702,38 +702,77 @@ export function layoutGanttDiagram(diagram: GanttDiagram): {
  * route as before those choices, which the forward layout must not do worse than. Laid out
  * `clear`, fallback routes down the corridor keep a bar's clearance from every mark too.
  */
-function layoutAt(
+function layoutAt(diagram: GanttDiagram, rowHeight: number, choices: Choices): LayoutTry {
+	const chart = planChart(diagram, rowHeight, choices);
+	const builder = new SceneBuilder();
+	drawPhases(builder, chart);
+	const markBoxes = drawTasks(builder, chart);
+	const routing = startRouting(chart, markBoxes);
+	placeAll(routing);
+	reorderArrivals(routing);
+	repairConflicts(routing);
+	for (const arrow of dependencyArrows(routing)) builder.push(arrow, "front");
+	// The bottom axis, drawn only when the budget allows, takes as many elements as the top one.
+	const bottomAxisCount = axisCount(builder, chart, "top");
+	const headerTop = drawTodayAndTitle(builder, chart);
+	drawRules(builder, chart, markBoxes, headerTop, bottomAxisCount);
+	return finishLayout(builder, routing);
+}
+
+/** A chart's rows, table column and date axis at one row height: what its marks and routes are placed against. */
+interface Chart {
+	readonly diagram: GanttDiagram;
+	readonly forward: boolean;
+	readonly clear: boolean;
+	readonly schedules: ReadonlyMap<string, GanttSchedule>;
+	readonly captions: GanttCaptions;
+	readonly rows: readonly Row[];
+	readonly rowsTop: number;
+	readonly rowsBottom: number;
+	readonly taskRows: number;
+	/** How far task names indent under phase headers. */
+	readonly indent: number;
+	readonly columnLeft: number;
+	readonly axis: GanttAxis;
+	/** Where the axis starts in the plot. */
+	readonly axisLeft: number;
+	readonly plotWidth: number;
+	readonly todayX: number | undefined;
+}
+
+/** Where a day starts on a chart's plot. */
+function xOf(chart: Chart, day: number): number {
+	return chart.axisLeft + (day - chart.axis.start) * chart.axis.pxPerDay;
+}
+
+function taskLayout(
+	task: GanttTask,
+	color: string,
+	schedule: GanttSchedule,
+	caption: string,
+	rowHeight: number,
+): TaskLayout {
+	const label = wrapped(task.label, NAME_MAX_WIDTH, LABEL_FONT);
+	return {
+		task,
+		schedule,
+		color,
+		label,
+		caption: measure(caption, CAPTION_FONT),
+		height: Math.max(rowHeight, label.height + 2 * ROW_PAD),
+	};
+}
+
+/** Rows top to bottom, under their phase headers, and where the last one ends. */
+function chartRows(
 	diagram: GanttDiagram,
 	rowHeight: number,
-	{ forward, clear }: Choices,
-): LayoutTry {
-	const inset = clear ? PLOT_INSET : CORRIDOR_WIDTH;
-	const schedules = new Map(diagram.tasks.map((task) => [task.id, ganttTaskSchedule(task)!]));
-	const groups = ganttRows(diagram);
-	const today = diagram.today === undefined ? undefined : parseGanttDay(diagram.today);
-	const all = [...schedules.values()];
-	const first = Math.min(...all.map((schedule) => schedule.start), today ?? Infinity);
-	const last = Math.max(
-		...all.map((schedule) => (schedule.milestone ? schedule.start + 1 : schedule.end)),
-		today === undefined ? -Infinity : today + 1,
-	);
-	const captions = ganttCaptions(diagram);
-	const taskLayout = (task: GanttTask, color: string): TaskLayout => {
-		const label = wrapped(task.label, NAME_MAX_WIDTH, LABEL_FONT);
-		return {
-			task,
-			schedule: schedules.get(task.id)!,
-			color,
-			label,
-			caption: measure(captions.tasks.get(task.id)!, CAPTION_FONT),
-			height: Math.max(rowHeight, label.height + 2 * ROW_PAD),
-		};
-	};
-
-	// Rows top to bottom, under their phase headers.
+	schedules: ReadonlyMap<string, GanttSchedule>,
+	captions: GanttCaptions,
+): { readonly rows: Row[]; readonly bottom: number } {
 	const rows: Row[] = [];
 	let y = 0;
-	groups.forEach((group, groupIndex) => {
+	ganttRows(diagram).forEach((group, groupIndex) => {
 		const color = CHART_SERIES_COLORS[groupIndex % CHART_SERIES_COLORS.length]!;
 		if (group.phase !== undefined) {
 			const name = wrapped(group.phase, PHASE_MAX_WIDTH, PHASE_FONT);
@@ -743,13 +782,33 @@ function layoutAt(
 			y += height;
 		}
 		for (const task of group.tasks) {
-			const layout = taskLayout(task, color);
+			const layout = taskLayout(
+				task,
+				color,
+				schedules.get(task.id)!,
+				captions.tasks.get(task.id)!,
+				rowHeight,
+			);
 			rows.push({ kind: "task", top: y, height: layout.height, task: layout });
 			y += layout.height;
 		}
 	});
+	return { rows, bottom: y };
+}
+
+function planChart(diagram: GanttDiagram, rowHeight: number, { forward, clear }: Choices): Chart {
+	const inset = clear ? PLOT_INSET : CORRIDOR_WIDTH;
+	const schedules = new Map(diagram.tasks.map((task) => [task.id, ganttTaskSchedule(task)!]));
+	const today = diagram.today === undefined ? undefined : parseGanttDay(diagram.today);
+	const all = [...schedules.values()];
+	const first = Math.min(...all.map((schedule) => schedule.start), today ?? Infinity);
+	const last = Math.max(
+		...all.map((schedule) => (schedule.milestone ? schedule.start + 1 : schedule.end)),
+		today === undefined ? -Infinity : today + 1,
+	);
+	const captions = ganttCaptions(diagram);
+	const { rows, bottom: rowsBottom } = chartRows(diagram, rowHeight, schedules, captions);
 	const rowsTop = 0;
-	const rowsBottom = y;
 	const taskRows = rows.filter((row) => row.kind === "task").length;
 	/*
 	 * A table left of the plot names every row, so the plot holds only bars, diamonds and the
@@ -800,20 +859,29 @@ function layoutAt(
 				: 0,
 		),
 	);
-	const xOf = (day: number) => inset + overhang + (day - axis.start) * axis.pxPerDay;
-	const plotWidth = xOf(axis.end);
+	const axisLeft = inset + overhang;
+	return {
+		diagram,
+		forward,
+		clear,
+		schedules,
+		captions,
+		rows,
+		rowsTop,
+		rowsBottom,
+		taskRows,
+		indent,
+		columnLeft,
+		axis,
+		axisLeft,
+		plotWidth: axisLeft + (axis.end - axis.start) * axis.pxPerDay,
+		todayX: today === undefined ? undefined : axisLeft + (today + 0.5 - axis.start) * axis.pxPerDay,
+	};
+}
 
-	const builder = new SceneBuilder();
-	const obstacles: RouteObstacle[] = [
-		// Dependencies stay in the plot.
-		{
-			box: { left: columnLeft - 2 * COLUMN_GAP, right: -2, top: rowsTop, bottom: rowsBottom },
-			clearance: 0,
-		},
-	];
-	const markBoxes = new Map<string, Box>();
-
-	for (const row of rows) {
+/** Each phase's name and span in the table. */
+function drawPhases(builder: SceneBuilder, chart: Chart): void {
+	for (const row of chart.rows) {
 		if (row.kind !== "phase") continue;
 		const { index, name, caption } = row.phase!;
 		const middle = row.top + row.height / 2;
@@ -821,7 +889,7 @@ function layoutAt(
 		builder.text(
 			`gantt:phase:${index}`,
 			name,
-			columnLeft,
+			chart.columnLeft,
 			middle - name.height / 2,
 			PHASE_FONT,
 			INK,
@@ -839,9 +907,12 @@ function layoutAt(
 			group,
 		);
 	}
+}
 
-	// Bars and milestones in the plot; names and dates in the table.
-	for (const row of rows) {
+/** Bars and milestones in the plot; names and dates in the table. Returns each task's mark. */
+function drawTasks(builder: SceneBuilder, chart: Chart): Map<string, Box> {
+	const markBoxes = new Map<string, Box>();
+	for (const row of chart.rows) {
 		if (row.kind !== "task") continue;
 		const layout = row.task!;
 		const { task, schedule, color, label, caption } = layout;
@@ -849,11 +920,11 @@ function layoutAt(
 		// A milestone marks the middle of its day, like Today. A bar draws at least MIN_BAR_WIDTH
 		// wide, so a one-day task on a multi-year axis stays visible.
 		const left = schedule.milestone
-			? xOf(schedule.start + 0.5) - MILESTONE_SIZE / 2
-			: xOf(schedule.start);
+			? xOf(chart, schedule.start + 0.5) - MILESTONE_SIZE / 2
+			: xOf(chart, schedule.start);
 		const right = schedule.milestone
-			? xOf(schedule.start + 0.5) + MILESTONE_SIZE / 2
-			: Math.max(xOf(schedule.end), xOf(schedule.start) + MIN_BAR_WIDTH);
+			? xOf(chart, schedule.start + 0.5) + MILESTONE_SIZE / 2
+			: Math.max(xOf(chart, schedule.end), xOf(chart, schedule.start) + MIN_BAR_WIDTH);
 		const nodeId = `gantt:task:${task.id}`;
 		// A bar and its completed part move together, and a row's name and dates together, so a bar
 		// dragged to new dates in Excalidraw leaves the table as it is.
@@ -902,7 +973,7 @@ function layoutAt(
 		builder.text(
 			`gantt:label:${task.id}`,
 			label,
-			columnLeft + indent,
+			chart.columnLeft + chart.indent,
 			middle - label.height / 2,
 			LABEL_FONT,
 			INK,
@@ -920,18 +991,85 @@ function layoutAt(
 			cells,
 		);
 	}
+	return markBoxes;
+}
 
-	// Dependencies: elbow arrows from each predecessor's end into its successor's start.
-	const bars = [...markBoxes].filter(([id]) => !schedules.get(id)!.milestone);
+/** A dependency, in the order routes are placed. */
+interface Dependency {
+	readonly from: string;
+	readonly to: string;
+	readonly taskIndex: number;
+	readonly order: number;
+}
+
+/**
+ * Each arrowhead, and a longer stretch behind a side entry's, that other routes keep out of, by
+ * the predecessor whose route it ends: that predecessor's other routes keep out of the
+ * arrowhead alone while they share its trunk.
+ */
+interface HeadKeepOut {
+	readonly from: string;
+	readonly trunk: RouteSegment;
+	readonly keepOut: RouteObstacle;
+	readonly arrowhead: RouteObstacle;
+}
+
+/** A layout's dependencies: the routes placed so far, what later routes avoid, and the work spent. */
+interface Routing {
+	readonly chart: Chart;
+	readonly markBoxes: ReadonlyMap<string, Box>;
+	readonly bars: readonly (readonly [string, Box])[];
+	readonly rowOf: ReadonlyMap<string, number>;
+	readonly gutters: readonly number[];
+	readonly lanes: readonly number[];
+	readonly denseLanes: readonly number[];
+	readonly dependencies: readonly Dependency[];
+	/** Dependencies stay in the plot. */
+	readonly obstacles: readonly RouteObstacle[];
+	/** Today's line counts as a route, so no dependency runs along it; crossing it is fine. */
+	readonly todayRoute: readonly RouteSegment[];
+	/** Every placed route, by its index in `dependencies`; what later routes avoid derives from them. */
+	readonly placed: (RoutePoint[] | undefined)[];
+	readonly routed: RouteSegment[];
+	readonly entries: Map<string, RoutePoint[]>;
+	/** Routes out of one predecessor, or into one successor, may run beside each other. */
+	readonly leaving: Map<string, RouteSegment[]>;
+	readonly arriving: Map<string, RouteSegment[]>;
+	readonly heads: HeadKeepOut[];
+	readonly keepOuts: HeadKeepOut[];
+	readonly lastRuns: Set<RouteSegment>;
+	readonly firstRuns: Set<RouteSegment>;
+	/** Each task's left entry stays free for its own dependencies until they are all routed. */
+	readonly pending: Map<string, number>;
+	/** Milestones whose arrivals take the entries above and below their left vertex first. */
+	readonly split: Set<string>;
+	/** Which way each task's own dependencies leave it: down to successors below, up to those above. */
+	readonly exitSides: ReadonlyMap<string, ReadonlySet<RouteDirection>>;
+	/** Routes the search found no way for, drawn down the corridor instead. */
+	readonly fallbacks: WeakSet<RoutePoint[]>;
+	// Routing work is bounded per route and per chart; past either, routes take the corridor.
+	readonly chartBudget: number;
+	readonly budget: { remaining: number };
+	readonly kinkChartBudget: number;
+	readonly kinkBudget: { remaining: number };
+	readonly joinChartBudget: number;
+	readonly joinBudget: { remaining: number };
+	/** Repairs draw on their own budget, so a chart that spent its own can still clear a conflict. */
+	readonly repairBudget: { remaining: number };
+	placements: number;
+	corridors: number;
+	reroutes: number;
+	/** How often each route has been replaced by a repair. */
+	readonly versions: number[];
+}
+
+function startRouting(chart: Chart, markBoxes: ReadonlyMap<string, Box>): Routing {
+	const { rows, schedules, todayX, rowsTop, rowsBottom } = chart;
 	const rowOf = new Map(
 		rows.flatMap((row, index) => (row.task ? [[row.task.task.id, index] as const] : [])),
 	);
-	const gutters = rows.slice(1).map((row) => row.top);
-	const lanes = gutters.flatMap((gutter) => LANE_OFFSETS.map((offset) => gutter + offset));
-	const denseLanes = rows
-		.slice(1)
-		.flatMap((row) => [...LANE_OFFSETS, ...DENSE_LANE_OFFSETS].map((offset) => row.top + offset));
-	const dependencies = diagram.tasks
+	// Dependencies: elbow arrows from each predecessor's end into its successor's start.
+	const dependencies = chart.diagram.tasks
 		.flatMap((task, taskIndex) =>
 			(task.dependsOn ?? []).map((from, order) => ({ from, to: task.id, taskIndex, order })),
 		)
@@ -944,662 +1082,835 @@ function layoutAt(
 				a.taskIndex - b.taskIndex ||
 				a.order - b.order,
 		);
-	// Today's line counts as a route, so no dependency runs along it; crossing it is fine.
-	const todayX = today === undefined ? undefined : xOf(today + 0.5);
 	const todayRoute: RouteSegment[] =
 		todayX === undefined
 			? []
 			: [{ from: { x: todayX, y: rowsTop }, to: { x: todayX, y: rowsBottom } }];
-	// Every placed route, by its index in `dependencies`; what later routes avoid derives from them.
-	const placed: (RoutePoint[] | undefined)[] = dependencies.map(() => undefined);
-	const routed: RouteSegment[] = [...todayRoute];
-	const entries = new Map<string, RoutePoint[]>();
-	// Routes out of one predecessor, or into one successor, may run beside each other.
-	const leaving = new Map<string, RouteSegment[]>();
-	const arriving = new Map<string, RouteSegment[]>();
-	/**
-	 * Each arrowhead, and a longer stretch behind a side entry's, that other routes keep out of, by
-	 * the predecessor whose route it ends: that predecessor's other routes keep out of the
-	 * arrowhead alone while they share its trunk.
-	 */
-	interface HeadKeepOut {
-		readonly from: string;
-		readonly trunk: RouteSegment;
-		readonly keepOut: RouteObstacle;
-		readonly arrowhead: RouteObstacle;
-	}
-	const heads: HeadKeepOut[] = [];
-	const keepOuts: HeadKeepOut[] = [];
-	const lastRuns = new Set<RouteSegment>();
-	const firstRuns = new Set<RouteSegment>();
-	// Each task's left entry stays free for its own dependencies until they are all routed.
-	const pending = new Map<string, number>();
-	// Milestones whose arrivals take the entries above and below their left vertex first.
-	const split = new Set<string>();
-	// Routing work is bounded per route and per chart; past either, routes take the corridor.
 	const chartBudget = Math.min(
 		ROUTE_CHART_BUDGET,
 		Math.max(ROUTE_BUDGET, dependencies.length * ROUTE_CHART_BUDGET_PER_ROUTE),
 	);
-	const budget = { remaining: chartBudget };
 	const kinkChartBudget = Math.min(
 		ROUTE_KINK_BUDGET,
 		dependencies.length * ROUTE_KINK_BUDGET_PER_ROUTE,
 	);
-	const kinkBudget = { remaining: kinkChartBudget };
 	const joinChartBudget = Math.min(JOIN_BUDGET, dependencies.length * JOIN_BUDGET_PER_ROUTE);
-	const joinBudget = { remaining: joinChartBudget };
-	let placements = 0;
-	let corridors = 0;
-	// Routes the search found no way for, drawn down the corridor instead.
-	const fallbacks = new WeakSet<RoutePoint[]>();
-	// Which way each task's own dependencies leave it: down to successors below, up to those above.
 	const exitSides = new Map<string, Set<RouteDirection>>();
 	for (const { from, to } of dependencies)
 		exitSides.set(
 			from,
 			(exitSides.get(from) ?? new Set()).add(rowOf.get(to)! > rowOf.get(from)! ? 1 : 3),
 		);
-	const add = (dependency: (typeof dependencies)[number], points: RoutePoint[]) => {
-		const segments = routeSegments(points);
-		routed.push(...segments);
-		lastRuns.add(segments.at(-1)!);
-		firstRuns.add(segments[0]!);
-		leaving.set(dependency.from, [...(leaving.get(dependency.from) ?? []), ...segments]);
-		arriving.set(dependency.to, [...(arriving.get(dependency.to) ?? []), ...segments]);
-		const arrowhead = { box: conflictHead(points, true), clearance: 0 };
-		heads.push({
-			from: dependency.from,
-			trunk: segments[0]!,
-			keepOut: { box: conflictHead(points), clearance: 0 },
-			arrowhead,
-		});
-		keepOuts.push({
-			from: dependency.from,
-			trunk: segments[0]!,
-			keepOut: {
-				box: routeHead(
-					points,
-					Math.abs(points.at(-1)!.y - points.at(-2)!.y) < 0.01
-						? HEAD_KEEP_OUT
-						: ROUTE_VERTICAL_APPROACH,
-					HEAD_CLEARANCE,
-				),
+	const gutters = rows.slice(1).map((row) => row.top);
+	const routing: Routing = {
+		chart,
+		markBoxes,
+		bars: [...markBoxes].filter(([id]) => !schedules.get(id)!.milestone),
+		rowOf,
+		gutters,
+		lanes: gutters.flatMap((gutter) => LANE_OFFSETS.map((offset) => gutter + offset)),
+		denseLanes: rows
+			.slice(1)
+			.flatMap((row) => [...LANE_OFFSETS, ...DENSE_LANE_OFFSETS].map((offset) => row.top + offset)),
+		dependencies,
+		obstacles: [
+			{
+				box: {
+					left: chart.columnLeft - 2 * COLUMN_GAP,
+					right: -2,
+					top: rowsTop,
+					bottom: rowsBottom,
+				},
 				clearance: 0,
 			},
-			arrowhead,
-		});
-		pending.set(dependency.to, pending.get(dependency.to)! - 1);
-		entries.set(dependency.to, [...(entries.get(dependency.to) ?? []), points.at(-1)!]);
+		],
+		todayRoute,
+		placed: dependencies.map(() => undefined),
+		routed: [...todayRoute],
+		entries: new Map(),
+		leaving: new Map(),
+		arriving: new Map(),
+		heads: [],
+		keepOuts: [],
+		lastRuns: new Set(),
+		firstRuns: new Set(),
+		pending: new Map(),
+		split: new Set(),
+		exitSides,
+		fallbacks: new WeakSet(),
+		chartBudget,
+		budget: { remaining: chartBudget },
+		kinkChartBudget,
+		kinkBudget: { remaining: kinkChartBudget },
+		joinChartBudget,
+		joinBudget: { remaining: joinChartBudget },
+		repairBudget: { remaining: REPAIR_BUDGET },
+		placements: 0,
+		corridors: 0,
+		reroutes: 0,
+		versions: dependencies.map(() => 0),
 	};
-	/** Derive what routes avoid from the placed routes alone. */
-	const rebuild = () => {
-		routed.splice(0, routed.length, ...todayRoute);
-		for (const store of [entries, leaving, arriving, pending]) store.clear();
-		heads.length = 0;
-		keepOuts.length = 0;
-		lastRuns.clear();
-		firstRuns.clear();
-		for (const dependency of dependencies)
-			pending.set(dependency.to, (pending.get(dependency.to) ?? 0) + 1);
-		dependencies.forEach((dependency, index) => {
-			const points = placed[index];
-			if (points) add(dependency, points);
-		});
-	};
-	rebuild();
-	// A task keeps as many of its side entries free as it still awaits dependencies: no other
-	// route, its own departing ones included, runs through where those arrowheads will land.
-	const reservedEntries = (id: string): Box[] => {
-		const count = pending.get(id) ?? 0;
-		if (count <= 0) return [];
-		const box = markBoxes.get(id)!;
-		const middle = (box.top + box.bottom) / 2;
-		const quarter = (box.right - box.left) / 4;
-		const milestone = schedules.get(id)!.milestone;
-		const sides = milestone
-			? [
-					{ x: box.left, y: middle },
-					{ x: box.left + quarter, y: middle - quarter },
-					{ x: box.left + quarter, y: middle + quarter },
-				]
-			: [0, -SIDE_ENTRY_OFFSET, SIDE_ENTRY_OFFSET].map((offset) => ({
-					x: box.left,
-					y: middle + offset,
-				}));
-		const taken = entries.get(id) ?? [];
-		// With more than one arrival, the entries above and below the middle come first.
-		const [middleSide, ...besides] = sides;
-		return (count + taken.length > 1 ? [...besides, middleSide!] : sides)
-			.filter((side) => taken.every((point) => Math.hypot(point.x - side.x, point.y - side.y) >= 3))
-			.slice(0, count)
-			.map((side) => ({
-				left: side.x - ROUTE_APPROACH - HEAD_CLEARANCE,
-				// Into a diamond too, so its own departures cannot leave through an awaited entry.
-				right: side.x + (milestone ? HEAD_CLEARANCE : 0),
-				top: side.y - HEAD_CLEARANCE,
-				bottom: side.y + HEAD_CLEARANCE,
-			}));
-	};
-	/** The best route for one dependency around everything placed so far. */
-	const place = (dependency: (typeof dependencies)[number], pool = budget): RoutePoint[] => {
-		placements += 1;
-		const granted = Math.min(ROUTE_BUDGET, pool.remaining);
-		const own = { remaining: granted };
-		const source = markBoxes.get(dependency.from)!;
-		const target = markBoxes.get(dependency.to)!;
-		const sourceMilestone = schedules.get(dependency.from)!.milestone;
-		const targetMilestone = schedules.get(dependency.to)!.milestone;
-		const below = rowOf.get(dependency.to)! > rowOf.get(dependency.from)!;
-		const center = (box: Box) => (box.left + box.right) / 2;
-		/** Whether a task's row lies strictly between the predecessor's and the successor's. */
-		const between = (id: string) =>
-			(rowOf.get(id)! - rowOf.get(dependency.from)!) *
-				(rowOf.get(dependency.to)! - rowOf.get(id)!) >
-			0;
-		// Each dependency enters its successor at its own point, clear of the others and of Today.
-		const taken = entries.get(dependency.to) ?? [];
-		const ports = targetPorts(
-			target,
-			targetMilestone,
-			below,
-			// Straight below or above the predecessor's diamond, or, near the successor's start, below
-			// or above where a route out of its bar's right end turns, so a successor starting at the
-			// bar's end takes one elbow. A diamond is also entered on its edge beside a bar in the rows
-			// between that a route drops past, however near that bar ends to its vertex.
-			targetMilestone
-				? [
-						...(sourceMilestone ? [center(source)] : []),
-						...[...markBoxes].flatMap(([id, box]) =>
-							forward && between(id) ? besideBar(box, forward) : [],
-						),
-					]
-				: sourceMilestone
-					? [center(source)]
-					: source.right - source.left >= RIGHT_EXIT_WIDTH &&
-						  source.right + ROUTE_LEAD <= target.left + ENTRY_INSETS.at(-1)!
-						? [source.right + ROUTE_LEAD]
-						: [],
-			(pending.get(dependency.to)! > 1 || taken.length > 0) &&
-				(!targetMilestone || split.has(dependency.to)),
-		);
-		const clearOfToday = (port: RoutePort) =>
-			todayX === undefined ||
-			(port.direction % 2 === 0
-				? todayX < port.x - ROUTE_APPROACH - TODAY_CLEARANCE || todayX > port.x + TODAY_CLEARANCE
-				: Math.abs(port.x - todayX) >= TODAY_CLEARANCE);
-		const apart = (port: RoutePort, distance: number) =>
-			taken.every((point) => Math.hypot(point.x - port.x, point.y - port.y) >= distance);
-		// A new arrowhead keeps clear of every earlier route.
-		const headClear = (port: RoutePort) => {
-			const approach = routeApproach(port.direction);
-			const head = routeHead(
-				[
-					{
-						x: port.x - (port.direction === 0 ? approach : 0),
-						y: port.y - (port.direction === 1 ? approach : port.direction === 3 ? -approach : 0),
-					},
-					port,
-				],
-				approach,
+	rebuildRoutes(routing);
+	return routing;
+}
+
+function addRoute(routing: Routing, dependency: Dependency, points: RoutePoint[]): void {
+	const { leaving, arriving, pending, entries } = routing;
+	const segments = routeSegments(points);
+	routing.routed.push(...segments);
+	routing.lastRuns.add(segments.at(-1)!);
+	routing.firstRuns.add(segments[0]!);
+	leaving.set(dependency.from, [...(leaving.get(dependency.from) ?? []), ...segments]);
+	arriving.set(dependency.to, [...(arriving.get(dependency.to) ?? []), ...segments]);
+	const arrowhead = { box: conflictHead(points, true), clearance: 0 };
+	routing.heads.push({
+		from: dependency.from,
+		trunk: segments[0]!,
+		keepOut: { box: conflictHead(points), clearance: 0 },
+		arrowhead,
+	});
+	routing.keepOuts.push({
+		from: dependency.from,
+		trunk: segments[0]!,
+		keepOut: {
+			box: routeHead(
+				points,
+				Math.abs(points.at(-1)!.y - points.at(-2)!.y) < 0.01
+					? HEAD_KEEP_OUT
+					: ROUTE_VERTICAL_APPROACH,
 				HEAD_CLEARANCE,
-			);
-			return !routed.some((segment) => segmentEnters(segment, head));
-		};
-		// Arrivals through the top or bottom leave room for the successor's first exit there.
-		const exits = [...(exitSides.get(dependency.to) ?? [])].flatMap(
-			(direction) =>
-				sourcePorts(target, targetMilestone, direction === 1).find(
-					(port) => port.direction === direction,
-				) ?? [],
-		);
-		const clearOfExits = (port: RoutePort) => {
-			// A side entry's arrowhead keeps clear of where the successor's exits leave it, which on a
-			// short bar sit close to its start.
-			if (port.direction % 2 === 0) {
-				const head = conflictHead([{ x: port.x - ROUTE_APPROACH, y: port.y }, port]);
-				return exits.every(
-					(exit) =>
-						!segmentEnters(
-							{
-								from: exit,
-								to: { x: exit.x, y: exit.y + (exit.direction === 1 ? 1 : -1) * ROUTE_LEAD },
-							},
-							head,
-						),
-				);
-			}
-			// An exit down through the bottom meets an arrival up into it, and likewise at the top.
-			return exits.every(
-				(exit) =>
-					exit.direction !== (port.direction + 2) % 4 || Math.abs(exit.x - port.x) >= EXIT_SPACING,
-			);
-		};
-		// When every usual entry is taken, a successor is entered anywhere along its outline that
-		// keeps clear; then arrowheads may crowd one another, before any lands on a route.
-		const outline = outlinePorts(target, targetMilestone, below);
-		const tiers: [readonly RoutePort[], (port: RoutePort) => boolean][] = [
-			[
-				ports,
-				(port) =>
-					clearOfToday(port) && apart(port, ENTRY_SPACING) && headClear(port) && clearOfExits(port),
-			],
-			[
-				ports,
-				(port) =>
-					clearOfToday(port) &&
-					apart(port, SIDE_ENTRY_OFFSET - 1) &&
-					headClear(port) &&
-					clearOfExits(port),
-			],
-			[
-				outline,
-				(port) => clearOfToday(port) && apart(port, 3) && headClear(port) && clearOfExits(port),
-			],
-			[ports, (port) => clearOfToday(port) && apart(port, 1) && headClear(port)],
-			[ports, (port) => apart(port, 1) && headClear(port)],
-			[outline, (port) => apart(port, 1) && headClear(port)],
-		];
-		const open =
-			tiers
-				.map(([candidates, usable]) => candidates.filter(usable))
-				.find((usable) => usable.length > 0) ?? ports;
-		// The last runs of earlier routes into the same successor, which this one may join to share
-		// their entry where its own would cost a detour: those heading its way, at or past where it
-		// can leave its predecessor.
-		const leaves = sourceMilestone
-			? center(source) - (source.right - source.left) / 4
-			: Math.max(source.left + 2, source.right - EXIT_INSETS.at(-1)!);
-		const joins = (arriving.get(dependency.to) ?? []).filter((segment) => {
-			const direction = routeDirection(segment);
-			return (
-				lastRuns.has(segment) &&
-				segment.from.x >= leaves - 0.5 &&
-				(direction % 2 === 0 || (direction === 1) === below)
-			);
-		});
-		// The first runs of earlier routes out of the same predecessor, and where they leave it.
-		const trunks = (leaving.get(dependency.from) ?? []).filter((segment) => firstRuns.has(segment));
-		const trunkPorts = new Map(
-			trunks.map((segment): [string, RoutePort] => {
-				const direction = routeDirection(segment);
-				const away = direction % 2 === 1 && (direction === 1) !== below;
-				return [
-					`${segment.from.x},${segment.from.y},${direction}`,
-					{ ...segment.from, direction, cost: away ? AWAY_COST : 0 },
-				];
-			}),
-		);
-		// Bars, labels and the plot's edge never move; arrowheads and reserved entries grow as routes land.
-		const fixed: RouteObstacle[] = [
-			...[...markBoxes].flatMap(([id, box]): RouteObstacle[] =>
-				id !== dependency.from && id !== dependency.to
-					? [{ box, clearance: BAR_CLEARANCE, sideClearance: BAR_SIDE_CLEARANCE }]
-					: schedules.get(id)!.milestone
-						? // A diamond: its inner square, a thin cross out to its vertices, and its bounds'
-							// sides, which runs may cross but not follow.
-							[
-								{ box: inscribed(box), clearance: OWN_CLEARANCE, own: true },
-								...diamondCross(box).map((arm) => ({ box: arm, clearance: 0.5, own: true })),
-								...boundsSides(box).map((side) => ({
-									box: side,
-									clearance: OWN_CLEARANCE,
-									own: true,
-									parallel: true,
-								})),
-							]
-						: [{ box, clearance: OWN_CLEARANCE, own: true }],
 			),
-			...obstacles,
-		];
-		const routeRequest = {
-			sources: [
-				// Where earlier routes leave the predecessor, so this one may share their trunk.
-				...trunkPorts.values(),
-				// Out of a bar's right end with a shorter lead, to turn straight into a successor's top or
-				// bottom entry just past it: a tiny successor starting at the bar's end takes one elbow.
-				...(sourceMilestone || source.right - source.left < RIGHT_EXIT_WIDTH
-					? []
-					: (targetMilestone
-							? [center(target)]
-							: ENTRY_INSETS.some((inset) => target.left + inset <= target.right - 3)
-								? ENTRY_INSETS.filter((inset) => target.left + inset <= target.right - 3).map(
-										(inset) => target.left + inset,
-									)
-								: [center(target)]
-						)
-							.filter((x) => x - source.right >= SHORT_LEAD && x - source.right < ROUTE_LEAD)
-							.map((x): RoutePort => ({
-								x: source.right,
-								y: (source.top + source.bottom) / 2,
-								direction: 0,
-								cost: 2,
-								lead: x - source.right,
-							}))),
-				...sourcePorts(
-					source,
-					sourceMilestone,
-					below,
-					targetMilestone ? center(target) : undefined,
-					// Exits from which a route drops straight into the successor's top or bottom entries,
-					// turns once into its side entries, or passes straight down beside another bar.
-					[
-						...(targetMilestone
-							? [
-									target.left - ELBOW_RUN,
-									target.left + (target.right - target.left) / 4 - ELBOW_RUN,
-								]
-							: [
-									target.left - ELBOW_RUN,
-									...ENTRY_INSETS.filter((inset) => target.left + inset <= target.right - 3).map(
-										(inset) => target.left + inset,
-									),
-								]),
-						...[...markBoxes].flatMap(([id, box]) =>
-							id === dependency.from || id === dependency.to ? [] : besideBar(box, forward),
-						),
-					],
+			clearance: 0,
+		},
+		arrowhead,
+	});
+	pending.set(dependency.to, pending.get(dependency.to)! - 1);
+	entries.set(dependency.to, [...(entries.get(dependency.to) ?? []), points.at(-1)!]);
+}
+
+/** Derive what routes avoid from the placed routes alone. */
+function rebuildRoutes(routing: Routing): void {
+	const { dependencies, pending } = routing;
+	routing.routed.splice(0, routing.routed.length, ...routing.todayRoute);
+	for (const store of [routing.entries, routing.leaving, routing.arriving, pending]) store.clear();
+	routing.heads.length = 0;
+	routing.keepOuts.length = 0;
+	routing.lastRuns.clear();
+	routing.firstRuns.clear();
+	for (const dependency of dependencies)
+		pending.set(dependency.to, (pending.get(dependency.to) ?? 0) + 1);
+	dependencies.forEach((dependency, index) => {
+		const points = routing.placed[index];
+		if (points) addRoute(routing, dependency, points);
+	});
+}
+
+/**
+ * A task keeps as many of its side entries free as it still awaits dependencies: no other
+ * route, its own departing ones included, runs through where those arrowheads will land.
+ */
+function reservedEntries(routing: Routing, id: string): Box[] {
+	const count = routing.pending.get(id) ?? 0;
+	if (count <= 0) return [];
+	const box = routing.markBoxes.get(id)!;
+	const middle = (box.top + box.bottom) / 2;
+	const quarter = (box.right - box.left) / 4;
+	const milestone = routing.chart.schedules.get(id)!.milestone;
+	const sides = milestone
+		? [
+				{ x: box.left, y: middle },
+				{ x: box.left + quarter, y: middle - quarter },
+				{ x: box.left + quarter, y: middle + quarter },
+			]
+		: [0, -SIDE_ENTRY_OFFSET, SIDE_ENTRY_OFFSET].map((offset) => ({
+				x: box.left,
+				y: middle + offset,
+			}));
+	const taken = routing.entries.get(id) ?? [];
+	// With more than one arrival, the entries above and below the middle come first.
+	const [middleSide, ...besides] = sides;
+	return (count + taken.length > 1 ? [...besides, middleSide!] : sides)
+		.filter((side) => taken.every((point) => Math.hypot(point.x - side.x, point.y - side.y) >= 3))
+		.slice(0, count)
+		.map((side) => ({
+			left: side.x - ROUTE_APPROACH - HEAD_CLEARANCE,
+			// Into a diamond too, so its own departures cannot leave through an awaited entry.
+			right: side.x + (milestone ? HEAD_CLEARANCE : 0),
+			top: side.y - HEAD_CLEARANCE,
+			bottom: side.y + HEAD_CLEARANCE,
+		}));
+}
+
+/** One dependency being placed, and what its search reads about its two ends. */
+interface Placement {
+	readonly routing: Routing;
+	readonly dependency: Dependency;
+	readonly source: Box;
+	readonly target: Box;
+	readonly sourceMilestone: boolean;
+	readonly targetMilestone: boolean;
+	/** Whether the successor's row lies below the predecessor's. */
+	readonly below: boolean;
+	/** Where earlier arrivals enter the successor. */
+	readonly taken: readonly RoutePoint[];
+	/** How far left the route can leave its predecessor. */
+	readonly leaves: number;
+}
+
+function center(box: Box): number {
+	return (box.left + box.right) / 2;
+}
+
+/** Whether a task's row lies strictly between the predecessor's and the successor's. */
+function between({ routing: { rowOf }, dependency }: Placement, id: string): boolean {
+	return (
+		(rowOf.get(id)! - rowOf.get(dependency.from)!) * (rowOf.get(dependency.to)! - rowOf.get(id)!) >
+		0
+	);
+}
+
+function clearOfToday(todayX: number | undefined, port: RoutePort): boolean {
+	return (
+		todayX === undefined ||
+		(port.direction % 2 === 0
+			? todayX < port.x - ROUTE_APPROACH - TODAY_CLEARANCE || todayX > port.x + TODAY_CLEARANCE
+			: Math.abs(port.x - todayX) >= TODAY_CLEARANCE)
+	);
+}
+
+function apart(taken: readonly RoutePoint[], port: RoutePort, distance: number): boolean {
+	return taken.every((point) => Math.hypot(point.x - port.x, point.y - port.y) >= distance);
+}
+
+/** Whether a new arrowhead keeps clear of every earlier route. */
+function headClear(routed: readonly RouteSegment[], port: RoutePort): boolean {
+	const approach = routeApproach(port.direction);
+	const head = routeHead(
+		[
+			{
+				x: port.x - (port.direction === 0 ? approach : 0),
+				y: port.y - (port.direction === 1 ? approach : port.direction === 3 ? -approach : 0),
+			},
+			port,
+		],
+		approach,
+		HEAD_CLEARANCE,
+	);
+	return !routed.some((segment) => segmentEnters(segment, head));
+}
+
+/** Whether an arrival leaves room for the successor's first exits through its top or bottom. */
+function clearOfExits(exits: readonly RoutePort[], port: RoutePort): boolean {
+	// A side entry's arrowhead keeps clear of where the successor's exits leave it, which on a
+	// short bar sit close to its start.
+	if (port.direction % 2 === 0) {
+		const head = conflictHead([{ x: port.x - ROUTE_APPROACH, y: port.y }, port]);
+		return exits.every(
+			(exit) =>
+				!segmentEnters(
+					{
+						from: exit,
+						to: { x: exit.x, y: exit.y + (exit.direction === 1 ? 1 : -1) * ROUTE_LEAD },
+					},
+					head,
+				),
+		);
+	}
+	// An exit down through the bottom meets an arrival up into it, and likewise at the top.
+	return exits.every(
+		(exit) =>
+			exit.direction !== (port.direction + 2) % 4 || Math.abs(exit.x - port.x) >= EXIT_SPACING,
+	);
+}
+
+/** Where the successor may be entered, each dependency at its own point clear of the others and of Today. */
+function entryPorts(placement: Placement): RoutePort[] {
+	const { routing, dependency, source, target, sourceMilestone, targetMilestone, below } =
+		placement;
+	return targetPorts(
+		target,
+		targetMilestone,
+		below,
+		// Straight below or above the predecessor's diamond, or, near the successor's start, below
+		// or above where a route out of its bar's right end turns, so a successor starting at the
+		// bar's end takes one elbow. A diamond is also entered on its edge beside a bar in the rows
+		// between that a route drops past, however near that bar ends to its vertex.
+		targetMilestone
+			? [
+					...(sourceMilestone ? [center(source)] : []),
+					...[...routing.markBoxes].flatMap(([id, box]) =>
+						routing.chart.forward && between(placement, id)
+							? besideBar(box, routing.chart.forward)
+							: [],
+					),
+				]
+			: sourceMilestone
+				? [center(source)]
+				: source.right - source.left >= RIGHT_EXIT_WIDTH &&
+					  source.right + ROUTE_LEAD <= target.left + ENTRY_INSETS.at(-1)!
+					? [source.right + ROUTE_LEAD]
+					: [],
+		(routing.pending.get(dependency.to)! > 1 || placement.taken.length > 0) &&
+			(!targetMilestone || routing.split.has(dependency.to)),
+	);
+}
+
+/**
+ * The entries a route may take, from the first tier that has any. When every usual entry is
+ * taken, a successor is entered anywhere along its outline that keeps clear; then arrowheads may
+ * crowd one another, before any lands on a route.
+ */
+function openEntries(placement: Placement, ports: readonly RoutePort[]): readonly RoutePort[] {
+	const { routing, dependency, target, targetMilestone, below, taken } = placement;
+	const { todayX } = routing.chart;
+	const { routed } = routing;
+	// Arrivals through the top or bottom leave room for the successor's first exit there.
+	const exits = [...(routing.exitSides.get(dependency.to) ?? [])].flatMap(
+		(direction) =>
+			sourcePorts(target, targetMilestone, direction === 1).find(
+				(port) => port.direction === direction,
+			) ?? [],
+	);
+	const outline = outlinePorts(target, targetMilestone, below);
+	const tiers: [readonly RoutePort[], (port: RoutePort) => boolean][] = [
+		[
+			ports,
+			(port) =>
+				clearOfToday(todayX, port) &&
+				apart(taken, port, ENTRY_SPACING) &&
+				headClear(routed, port) &&
+				clearOfExits(exits, port),
+		],
+		[
+			ports,
+			(port) =>
+				clearOfToday(todayX, port) &&
+				apart(taken, port, SIDE_ENTRY_OFFSET - 1) &&
+				headClear(routed, port) &&
+				clearOfExits(exits, port),
+		],
+		[
+			outline,
+			(port) =>
+				clearOfToday(todayX, port) &&
+				apart(taken, port, 3) &&
+				headClear(routed, port) &&
+				clearOfExits(exits, port),
+		],
+		[
+			ports,
+			(port) => clearOfToday(todayX, port) && apart(taken, port, 1) && headClear(routed, port),
+		],
+		[ports, (port) => apart(taken, port, 1) && headClear(routed, port)],
+		[outline, (port) => apart(taken, port, 1) && headClear(routed, port)],
+	];
+	return (
+		tiers
+			.map(([candidates, usable]) => candidates.filter(usable))
+			.find((usable) => usable.length > 0) ?? ports
+	);
+}
+
+/** Bars, labels and the plot's edge: what a route avoids that never moves as routes land. */
+function fixedObstacles({ routing, dependency }: Placement): RouteObstacle[] {
+	return [
+		...[...routing.markBoxes].flatMap(([id, box]): RouteObstacle[] =>
+			id !== dependency.from && id !== dependency.to
+				? [{ box, clearance: BAR_CLEARANCE, sideClearance: BAR_SIDE_CLEARANCE }]
+				: routing.chart.schedules.get(id)!.milestone
+					? // A diamond: its inner square, a thin cross out to its vertices, and its bounds'
+						// sides, which runs may cross but not follow.
+						[
+							{ box: inscribed(box), clearance: OWN_CLEARANCE, own: true },
+							...diamondCross(box).map((arm) => ({ box: arm, clearance: 0.5, own: true })),
+							...boundsSides(box).map((side) => ({
+								box: side,
+								clearance: OWN_CLEARANCE,
+								own: true,
+								parallel: true,
+							})),
+						]
+					: [{ box, clearance: OWN_CLEARANCE, own: true }],
+		),
+		...routing.obstacles,
+	];
+}
+
+/** Where a route may leave its predecessor. */
+function routeSources(
+	placement: Placement,
+	trunkPorts: ReadonlyMap<string, RoutePort>,
+): RoutePort[] {
+	const { routing, dependency, source, target, sourceMilestone, targetMilestone, below } =
+		placement;
+	return [
+		// Where earlier routes leave the predecessor, so this one may share their trunk.
+		...trunkPorts.values(),
+		// Out of a bar's right end with a shorter lead, to turn straight into a successor's top or
+		// bottom entry just past it: a tiny successor starting at the bar's end takes one elbow.
+		...(sourceMilestone || source.right - source.left < RIGHT_EXIT_WIDTH
+			? []
+			: (targetMilestone
+					? [center(target)]
+					: ENTRY_INSETS.some((inset) => target.left + inset <= target.right - 3)
+						? ENTRY_INSETS.filter((inset) => target.left + inset <= target.right - 3).map(
+								(inset) => target.left + inset,
+							)
+						: [center(target)]
+				)
+					.filter((x) => x - source.right >= SHORT_LEAD && x - source.right < ROUTE_LEAD)
+					.map((x): RoutePort => ({
+						x: source.right,
+						y: (source.top + source.bottom) / 2,
+						direction: 0,
+						cost: 2,
+						lead: x - source.right,
+					}))),
+		...sourcePorts(
+			source,
+			sourceMilestone,
+			below,
+			targetMilestone ? center(target) : undefined,
+			// Exits from which a route drops straight into the successor's top or bottom entries,
+			// turns once into its side entries, or passes straight down beside another bar.
+			[
+				...(targetMilestone
+					? [target.left - ELBOW_RUN, target.left + (target.right - target.left) / 4 - ELBOW_RUN]
+					: [
+							target.left - ELBOW_RUN,
+							...ENTRY_INSETS.filter((inset) => target.left + inset <= target.right - 3).map(
+								(inset) => target.left + inset,
+							),
+						]),
+				...[...routing.markBoxes].flatMap(([id, box]) =>
+					id === dependency.from || id === dependency.to
+						? []
+						: besideBar(box, routing.chart.forward),
 				),
 			],
-			targets: open,
+		),
+	];
+}
+
+/** Search a route; boxed in, it may pass closer behind other arrowheads and through reserved entries. */
+function searchRoute(
+	{ routing, dependency }: Placement,
+	fixed: readonly RouteObstacle[],
+	request: RouteRequest,
+): RoutePoint[] | undefined {
+	return (
+		routeOrthogonal(request) ??
+		routeOrthogonal({
+			...request,
 			obstacles: [
 				...fixed,
-				...keepOuts.map((head) => (head.from === dependency.from ? head.arrowhead : head.keepOut)),
-				...[...pending.keys()].flatMap((id) =>
-					id === dependency.to ? [] : reservedEntries(id).map((box) => ({ box, clearance: 0 })),
+				...routing.heads.map((head) =>
+					head.from === dependency.from ? head.arrowhead : head.keepOut,
 				),
 			],
-			// Going back starts a short jog behind the predecessor's start, or before an earlier
-			// successor's.
-			behind:
-				Math.min(
-					source.left,
-					target.left - ROUTE_APPROACH - BAR_SIDE_CLEARANCE - ROUTE_SEPARATION,
-				) - FORWARD_SLACK,
-			lanes,
-			denseLanes,
-			routed,
-			kin: new Set([
-				...(leaving.get(dependency.from) ?? []),
-				...(arriving.get(dependency.to) ?? []),
-			]),
-			lastRuns,
-			trunks: new Set(trunks),
 			pastTrunk: new Map(
-				keepOuts.flatMap((head) =>
+				routing.heads.flatMap((head) =>
 					head.from === dependency.from ? [[head.keepOut, head.trunk] as const] : [],
 				),
 			),
-			edges: bars.flatMap(([id, box]) =>
-				id === dependency.from || id === dependency.to ? [] : [box],
-			),
-			...(forward
-				? {
-						sides: bars.flatMap(([id, box]) =>
-							id === dependency.from || id === dependency.to ? [] : [box],
-						),
-						besides: bars.flatMap(([id, box]) => (between(id) ? [box] : [])),
-					}
-				: {}),
-			top: rowsTop + 1,
-			bottom: rowsBottom - 1,
-			budget: own,
-			kinkBudget,
-		};
-		// Boxed in, a route may pass closer behind other arrowheads and through reserved entries.
-		const search = (request: RouteRequest) =>
-			routeOrthogonal(request) ??
-			routeOrthogonal({
-				...request,
-				obstacles: [
-					...fixed,
-					...heads.map((head) => (head.from === dependency.from ? head.arrowhead : head.keepOut)),
-				],
-				pastTrunk: new Map(
-					heads.flatMap((head) =>
-						head.from === dependency.from ? [[head.keepOut, head.trunk] as const] : [],
-					),
-				),
-			});
-		const alone = search(routeRequest);
-		/*
-		 * A route that doubles back into its own entry may instead join the last run of an earlier
-		 * arrival and share its entry, when that costs less and runs forward. A join is worth a search
-		 * only where a route can reach it without doubling back: down or up a column it can leave its
-		 * predecessor by, or one beside a mark, clear of every mark between, then on into the join.
-		 */
-		const clearDown = (x: number, to: number) =>
-			[...markBoxes].every(
-				([id, box]) =>
-					id === dependency.from ||
-					id === dependency.to ||
-					x <= box.left - BAR_SIDE_CLEARANCE ||
-					x >= box.right + BAR_SIDE_CLEARANCE ||
-					(below
-						? box.top - BAR_CLEARANCE >= to || box.bottom <= source.bottom
-						: box.bottom + BAR_CLEARANCE <= to || box.top >= source.top),
-			);
-		const columns = [
-			...sourcePorts(source, sourceMilestone, below).map((port) => port.x),
-			source.right + ROUTE_LEAD,
-			...[...markBoxes].flatMap(([, box]) => besideBar(box, forward)),
-		];
-		const reachable = ({ x, y, direction }: RoutePort) =>
-			direction % 2 === 1
-				? x >= leaves - 0.5 && clearDown(x, y)
-				: columns.some(
-						(column) =>
-							column >= leaves - 0.5 &&
-							column <= source.right + ROUTE_LEAD + 0.5 &&
-							(direction === 0 ? column <= x - ROUTE_APPROACH : column >= x + ROUTE_APPROACH) &&
-							clearDown(column, y),
-					);
-		// Its share of the run lies along no other route: none but those ending where the run does.
-		const alongNone = (port: RoutePort, run: RouteSegment) =>
-			!routed.some(
-				(segment) =>
-					segment !== run &&
-					!(
-						lastRuns.has(segment) &&
-						Math.hypot(segment.to.x - run.to.x, segment.to.y - run.to.y) < 0.01
-					) &&
-					runsBeside(port, run.to, segment, ROUTE_SEPARATION),
-			);
-		const joinTargets =
-			forward && alone && doublesBack(alone)
-				? joins.flatMap((run) =>
-						joinPorts(run, gutters).filter((port) => reachable(port) && alongNone(port, run)),
-					)
-				: [];
-		let shared: RoutePoint[] | undefined;
-		if (joinTargets.length > 0 && joinBudget.remaining > 0) {
-			const allowed = Math.min(JOIN_SEARCH, joinBudget.remaining);
-			const steps = { remaining: allowed };
-			shared = search({
-				...routeRequest,
-				targets: [...open, ...joinTargets],
-				joins: new Set(joins),
-				budget: steps,
-				limit: allowed,
-				// Plain searches only: weighing kinks draws on the chart's own budget.
-				kinkBudget: { remaining: 0 },
-			});
-			joinBudget.remaining -= allowed - steps.remaining;
-		}
-		const merged = shared && joined(shared, joins);
-		const chosen = merged && !doublesBack(merged) ? merged : alone;
-		// A hook back into a later top or bottom entry runs on along its gutter to an entry nearer the
-		// successor's start where it can, so its last turn keeps clear of its arrowhead: the last
-		// arrival only, as an earlier one would take the entry a later one drops straight into.
-		const onToStart = (points: RoutePoint[]): RoutePoint[] => {
-			if (points.length < 4 || pending.get(dependency.to)! > 1 || !doublesBack(points))
-				return points;
-			const [corner, turn, end] = points.slice(-3) as [RoutePoint, RoutePoint, RoutePoint];
-			if (
-				Math.abs(turn.x - end.x) >= 0.01 ||
-				Math.abs(corner.y - turn.y) >= 0.01 ||
-				turn.x >= corner.x - 0.01
-			)
-				return points;
-			const direction = end.y > turn.y ? 1 : 3;
-			const earlier = open
-				.filter(
-					(port) =>
-						port.direction === direction && Math.abs(port.y - end.y) < 0.01 && port.x < end.x - 1,
-				)
-				.toSorted((a, b) => a.x - b.x);
-			for (const port of earlier) {
-				if (joinBudget.remaining <= 0) break;
-				const allowed = Math.min(JOIN_SEARCH, joinBudget.remaining);
-				const steps = { remaining: allowed };
-				const extended = routeOrthogonal({
-					...routeRequest,
-					sources: [{ ...corner, direction: 2, cost: 0 }],
-					targets: [port],
-					budget: steps,
-					limit: allowed,
-					kinkBudget: { remaining: 0 },
-				});
-				joinBudget.remaining -= allowed - steps.remaining;
-				if (extended?.length === 3 && Math.abs(extended[1]!.y - corner.y) < 0.01)
-					return [...points.slice(0, -2), extended[1]!, port];
-			}
-			return points;
-		};
-		const searched = chosen && (forward ? onToStart(chosen) : chosen);
-		pool.remaining -= granted - own.remaining;
-		if (searched) return searched;
-		corridors += 1;
-		const fallback = corridorRoute({
-			marks: clear
-				? [...markBoxes].flatMap(([id, box]) =>
-						id === dependency.from || id === dependency.to ? [] : [box],
-					)
-				: [],
-			source,
-			sourceMilestone,
-			sourceRow: rows[rowOf.get(dependency.from)!]!,
-			target,
-			targetMilestone,
-			rowsTop,
-			rowsBottom,
-			routed,
-			heads: heads.map((head) => head.keepOut),
-			taken,
-			siblings: new Set(trunks),
-		});
-		fallbacks.add(fallback);
-		return fallback;
-	};
-	dependencies.forEach((dependency, index) => {
-		const points = place(dependency);
-		placed[index] = points;
-		add(dependency, points);
-	});
+		})
+	);
+}
 
-	/*
-	 * Repair: a route placed early may lie where a later arrowhead had to land, or a
-	 * crowded fallback may pass one. Reroute each route that comes near another's
-	 * arrowhead or lies along another route, now that every other route is known, and
-	 * keep the new route only when it has fewer such conflicts.
-	 */
-	const kinOf = (index: number, at: number) => ({
+/** Whether a run down or up column `x` to `to` passes clear of every mark between. */
+function clearDown(
+	{ routing, dependency, source, below }: Placement,
+	x: number,
+	to: number,
+): boolean {
+	return [...routing.markBoxes].every(
+		([id, box]) =>
+			id === dependency.from ||
+			id === dependency.to ||
+			x <= box.left - BAR_SIDE_CLEARANCE ||
+			x >= box.right + BAR_SIDE_CLEARANCE ||
+			(below
+				? box.top - BAR_CLEARANCE >= to || box.bottom <= source.bottom
+				: box.bottom + BAR_CLEARANCE <= to || box.top >= source.top),
+	);
+}
+
+/**
+ * Whether a route can reach a join without doubling back: down or up a column it can leave its
+ * predecessor by, or one beside a mark, clear of every mark between, then on into the join.
+ */
+function reachable(
+	placement: Placement,
+	columns: readonly number[],
+	{ x, y, direction }: RoutePort,
+): boolean {
+	const { leaves, source } = placement;
+	return direction % 2 === 1
+		? x >= leaves - 0.5 && clearDown(placement, x, y)
+		: columns.some(
+				(column) =>
+					column >= leaves - 0.5 &&
+					column <= source.right + ROUTE_LEAD + 0.5 &&
+					(direction === 0 ? column <= x - ROUTE_APPROACH : column >= x + ROUTE_APPROACH) &&
+					clearDown(placement, column, y),
+			);
+}
+
+/** Whether a join's share of the run lies along no other route: none but those ending where the run does. */
+function alongNone(routing: Routing, port: RoutePort, run: RouteSegment): boolean {
+	return !routing.routed.some(
+		(segment) =>
+			segment !== run &&
+			!(
+				routing.lastRuns.has(segment) &&
+				Math.hypot(segment.to.x - run.to.x, segment.to.y - run.to.y) < 0.01
+			) &&
+			runsBeside(port, run.to, segment, ROUTE_SEPARATION),
+	);
+}
+
+/**
+ * A route that doubles back into its own entry may instead join the last run of an earlier
+ * arrival and share its entry, when that costs less and runs forward. A join is worth a search
+ * only where a route can reach it without doubling back.
+ */
+function joinedRoute(
+	placement: Placement,
+	fixed: readonly RouteObstacle[],
+	request: RouteRequest,
+	open: readonly RoutePort[],
+	joins: readonly RouteSegment[],
+	alone: RoutePoint[] | undefined,
+): RoutePoint[] | undefined {
+	const { routing, source, sourceMilestone, below } = placement;
+	const { joinBudget } = routing;
+	const columns = [
+		...sourcePorts(source, sourceMilestone, below).map((port) => port.x),
+		source.right + ROUTE_LEAD,
+		...[...routing.markBoxes].flatMap(([, box]) => besideBar(box, routing.chart.forward)),
+	];
+	const joinTargets =
+		routing.chart.forward && alone && doublesBack(alone)
+			? joins.flatMap((run) =>
+					joinPorts(run, routing.gutters).filter(
+						(port) => reachable(placement, columns, port) && alongNone(routing, port, run),
+					),
+				)
+			: [];
+	if (joinTargets.length === 0 || joinBudget.remaining <= 0) return undefined;
+	const allowed = Math.min(JOIN_SEARCH, joinBudget.remaining);
+	const steps = { remaining: allowed };
+	const shared = searchRoute(placement, fixed, {
+		...request,
+		targets: [...open, ...joinTargets],
+		joins: new Set(joins),
+		budget: steps,
+		limit: allowed,
+		// Plain searches only: weighing kinks draws on the chart's own budget.
+		kinkBudget: { remaining: 0 },
+	});
+	joinBudget.remaining -= allowed - steps.remaining;
+	return shared;
+}
+
+/**
+ * A hook back into a later top or bottom entry runs on along its gutter to an entry nearer the
+ * successor's start where it can, so its last turn keeps clear of its arrowhead: the last
+ * arrival only, as an earlier one would take the entry a later one drops straight into.
+ */
+function onToStart(
+	{ routing, dependency }: Placement,
+	request: RouteRequest,
+	open: readonly RoutePort[],
+	points: RoutePoint[],
+): RoutePoint[] {
+	const { joinBudget } = routing;
+	if (points.length < 4 || routing.pending.get(dependency.to)! > 1 || !doublesBack(points))
+		return points;
+	const [corner, turn, end] = points.slice(-3) as [RoutePoint, RoutePoint, RoutePoint];
+	if (
+		Math.abs(turn.x - end.x) >= 0.01 ||
+		Math.abs(corner.y - turn.y) >= 0.01 ||
+		turn.x >= corner.x - 0.01
+	)
+		return points;
+	const direction = end.y > turn.y ? 1 : 3;
+	const earlier = open
+		.filter(
+			(port) =>
+				port.direction === direction && Math.abs(port.y - end.y) < 0.01 && port.x < end.x - 1,
+		)
+		.toSorted((a, b) => a.x - b.x);
+	for (const port of earlier) {
+		if (joinBudget.remaining <= 0) break;
+		const allowed = Math.min(JOIN_SEARCH, joinBudget.remaining);
+		const steps = { remaining: allowed };
+		const extended = routeOrthogonal({
+			...request,
+			sources: [{ ...corner, direction: 2, cost: 0 }],
+			targets: [port],
+			budget: steps,
+			limit: allowed,
+			kinkBudget: { remaining: 0 },
+		});
+		joinBudget.remaining -= allowed - steps.remaining;
+		if (extended?.length === 3 && Math.abs(extended[1]!.y - corner.y) < 0.01)
+			return [...points.slice(0, -2), extended[1]!, port];
+	}
+	return points;
+}
+
+/** The best route for one dependency around everything placed so far. */
+function placeRoute(routing: Routing, dependency: Dependency, pool = routing.budget): RoutePoint[] {
+	const { chart, markBoxes, rowOf, keepOuts, leaving, arriving } = routing;
+	routing.placements += 1;
+	const granted = Math.min(ROUTE_BUDGET, pool.remaining);
+	const own = { remaining: granted };
+	const source = markBoxes.get(dependency.from)!;
+	const sourceMilestone = chart.schedules.get(dependency.from)!.milestone;
+	const placement: Placement = {
+		routing,
+		dependency,
+		source,
+		target: markBoxes.get(dependency.to)!,
+		sourceMilestone,
+		targetMilestone: chart.schedules.get(dependency.to)!.milestone,
+		below: rowOf.get(dependency.to)! > rowOf.get(dependency.from)!,
+		taken: routing.entries.get(dependency.to) ?? [],
+		// Where it can leave its predecessor, from which earlier arrivals' last runs are worth joining.
+		leaves: sourceMilestone
+			? center(source) - (source.right - source.left) / 4
+			: Math.max(source.left + 2, source.right - EXIT_INSETS.at(-1)!),
+	};
+	const { target, below } = placement;
+	const ports = entryPorts(placement);
+	const open = openEntries(placement, ports);
+	// The last runs of earlier routes into the same successor, which this one may join to share
+	// their entry where its own would cost a detour: those heading its way, at or past where it
+	// can leave its predecessor.
+	const joins = (arriving.get(dependency.to) ?? []).filter((segment) => {
+		const direction = routeDirection(segment);
+		return (
+			routing.lastRuns.has(segment) &&
+			segment.from.x >= placement.leaves - 0.5 &&
+			(direction % 2 === 0 || (direction === 1) === below)
+		);
+	});
+	// The first runs of earlier routes out of the same predecessor, and where they leave it.
+	const trunks = (leaving.get(dependency.from) ?? []).filter((segment) =>
+		routing.firstRuns.has(segment),
+	);
+	const trunkPorts = new Map(
+		trunks.map((segment): [string, RoutePort] => {
+			const direction = routeDirection(segment);
+			const away = direction % 2 === 1 && (direction === 1) !== below;
+			return [
+				`${segment.from.x},${segment.from.y},${direction}`,
+				{ ...segment.from, direction, cost: away ? AWAY_COST : 0 },
+			];
+		}),
+	);
+	// Arrowheads and reserved entries grow as routes land.
+	const fixed = fixedObstacles(placement);
+	const others = (id: string) => id !== dependency.from && id !== dependency.to;
+	const routeRequest: RouteRequest = {
+		sources: routeSources(placement, trunkPorts),
+		targets: open,
+		obstacles: [
+			...fixed,
+			...keepOuts.map((head) => (head.from === dependency.from ? head.arrowhead : head.keepOut)),
+			...[...routing.pending.keys()].flatMap((id) =>
+				id === dependency.to
+					? []
+					: reservedEntries(routing, id).map((box) => ({ box, clearance: 0 })),
+			),
+		],
+		// Going back starts a short jog behind the predecessor's start, or before an earlier
+		// successor's.
+		behind:
+			Math.min(source.left, target.left - ROUTE_APPROACH - BAR_SIDE_CLEARANCE - ROUTE_SEPARATION) -
+			FORWARD_SLACK,
+		lanes: routing.lanes,
+		denseLanes: routing.denseLanes,
+		routed: routing.routed,
+		kin: new Set([...(leaving.get(dependency.from) ?? []), ...(arriving.get(dependency.to) ?? [])]),
+		lastRuns: routing.lastRuns,
+		trunks: new Set(trunks),
+		pastTrunk: new Map(
+			keepOuts.flatMap((head) =>
+				head.from === dependency.from ? [[head.keepOut, head.trunk] as const] : [],
+			),
+		),
+		edges: routing.bars.flatMap(([id, box]) => (others(id) ? [box] : [])),
+		...(chart.forward
+			? {
+					sides: routing.bars.flatMap(([id, box]) => (others(id) ? [box] : [])),
+					besides: routing.bars.flatMap(([id, box]) => (between(placement, id) ? [box] : [])),
+				}
+			: {}),
+		top: chart.rowsTop + 1,
+		bottom: chart.rowsBottom - 1,
+		budget: own,
+		kinkBudget: routing.kinkBudget,
+	};
+	const alone = searchRoute(placement, fixed, routeRequest);
+	const shared = joinedRoute(placement, fixed, routeRequest, open, joins, alone);
+	const merged = shared && joined(shared, joins);
+	const chosen = merged && !doublesBack(merged) ? merged : alone;
+	const searched =
+		chosen && (chart.forward ? onToStart(placement, routeRequest, open, chosen) : chosen);
+	pool.remaining -= granted - own.remaining;
+	if (searched) return searched;
+	routing.corridors += 1;
+	const fallback = corridorRoute({
+		marks: chart.clear ? [...markBoxes].flatMap(([id, box]) => (others(id) ? [box] : [])) : [],
+		source,
+		sourceMilestone,
+		sourceRow: chart.rows[rowOf.get(dependency.from)!]!,
+		target,
+		targetMilestone: placement.targetMilestone,
+		rowsTop: chart.rowsTop,
+		rowsBottom: chart.rowsBottom,
+		routed: routing.routed,
+		heads: routing.heads.map((head) => head.keepOut),
+		taken: placement.taken,
+		siblings: new Set(trunks),
+	});
+	routing.fallbacks.add(fallback);
+	return fallback;
+}
+
+/** Place every dependency in order, each around the ones before it. */
+function placeAll(routing: Routing): void {
+	routing.dependencies.forEach((dependency, index) => {
+		const points = placeRoute(routing, dependency);
+		routing.placed[index] = points;
+		addRoute(routing, dependency, points);
+	});
+}
+
+function kinOf(routing: Routing, index: number, at: number) {
+	const { dependencies } = routing;
+	return {
 		leaving: dependencies[index]!.from === dependencies[at]!.from,
 		arriving: dependencies[index]!.to === dependencies[at]!.to,
-	});
-	const conflicts = (index: number) => {
-		const own = placed[index]!;
-		let count = 0;
-		placed.forEach((other, at) => {
-			if (at === index || !other) return;
-			const kin = kinOf(index, at);
-			count += routeConflicts(own, other, kin) + routeConflicts(other, own, kin);
-		});
-		return count;
 	};
-	/*
-	 * Arrivals into one successor take its entries in routing order, so the first can take the
-	 * entry that suits a later one. Try them in reverse and keep whichever order draws shorter,
-	 * straighter routes with fewer conflicts.
-	 */
+}
+
+/** How often a route passes another's arrowhead or lies along another route, either way round. */
+function conflictsOf(routing: Routing, index: number): number {
+	const own = routing.placed[index]!;
+	let count = 0;
+	routing.placed.forEach((other, at) => {
+		if (at === index || !other) return;
+		const kin = kinOf(routing, index, at);
+		count += routeConflicts(own, other, kin) + routeConflicts(other, own, kin);
+	});
+	return count;
+}
+
+function routeLength(points: readonly RoutePoint[]): number {
+	return routeSegments(points).reduce(
+		(total, { from, to }) => total + Math.abs(to.x - from.x) + Math.abs(to.y - from.y),
+		0,
+	);
+}
+
+/** How often a route crosses the others. */
+function crossingsOf(routing: Routing, index: number): number {
+	const runs = routeSegments(routing.placed[index]!);
+	let count = 0;
+	routing.placed.forEach((other, at) => {
+		if (at === index || !other) return;
+		for (const theirs of routeSegments(other))
+			for (const run of runs) if (runsCross(run, theirs)) count += 1;
+	});
+	return count;
+}
+
+/** How routes read: their conflicts first, then their length, bends, kinks and crossings. */
+interface Standing {
+	readonly conflicts: number;
+	readonly drawn: number;
+}
+
+function standing(routing: Routing, indices: readonly number[]): Standing {
+	return {
+		conflicts: indices.reduce((sum, index) => sum + conflictsOf(routing, index), 0),
+		drawn: indices.reduce((sum, index) => {
+			const points = routing.placed[index]!;
+			return (
+				sum +
+				routeLength(points) +
+				REORDER_BEND_COST * (points.length - 2) +
+				routeKinkCost(points) +
+				REORDER_CROSSING_COST * crossingsOf(routing, index)
+			);
+		}, 0),
+	};
+}
+
+function better(a: Standing, b: Standing): boolean {
+	return a.conflicts < b.conflicts || (a.conflicts === b.conflicts && a.drawn < b.drawn - 1e-6);
+}
+
+/** Whether arrivals detour, cross or conflict: only those are worth trying in another order. */
+function strained(routing: Routing, indices: readonly number[]): boolean {
+	return (
+		indices.some((index) => conflictsOf(routing, index) > 0 || crossingsOf(routing, index) > 0) ||
+		indices.reduce((sum, index) => {
+			const points = routing.placed[index]!;
+			const [start, end] = [points[0]!, points.at(-1)!];
+			return sum + routeLength(points) - Math.abs(end.x - start.x) - Math.abs(end.y - start.y);
+		}, 0) > REORDER_DETOUR
+	);
+}
+
+/*
+ * Arrivals into one successor take its entries in routing order, so the first can take the
+ * entry that suits a later one. Try them in reverse and keep whichever order draws shorter,
+ * straighter routes with fewer conflicts.
+ */
+function reorderArrivals(routing: Routing): void {
+	const { dependencies, placed, split } = routing;
 	const arrivals = new Map<string, number[]>();
 	dependencies.forEach((dependency, index) =>
 		arrivals.set(dependency.to, [...(arrivals.get(dependency.to) ?? []), index]),
 	);
-	const lengthOf = (points: readonly RoutePoint[]) =>
-		routeSegments(points).reduce(
-			(total, { from, to }) => total + Math.abs(to.x - from.x) + Math.abs(to.y - from.y),
-			0,
-		);
-	/** How often a route crosses the others. */
-	const crossingsOf = (index: number) => {
-		const runs = routeSegments(placed[index]!);
-		let count = 0;
-		placed.forEach((other, at) => {
-			if (at === index || !other) return;
-			for (const theirs of routeSegments(other))
-				for (const run of runs) if (runsCross(run, theirs)) count += 1;
-		});
-		return count;
-	};
-	/** How routes read: their conflicts first, then their length, bends, kinks and crossings. */
-	const standing = (indices: readonly number[]) => ({
-		conflicts: indices.reduce((sum, index) => sum + conflicts(index), 0),
-		drawn: indices.reduce((sum, index) => {
-			const points = placed[index]!;
-			return (
-				sum +
-				lengthOf(points) +
-				REORDER_BEND_COST * (points.length - 2) +
-				routeKinkCost(points) +
-				REORDER_CROSSING_COST * crossingsOf(index)
-			);
-		}, 0),
-	});
-	const better = (a: ReturnType<typeof standing>, b: ReturnType<typeof standing>) =>
-		a.conflicts < b.conflicts || (a.conflicts === b.conflicts && a.drawn < b.drawn - 1e-6);
-	// Only arrivals that detour, cross or conflict are worth trying in another order.
-	const strained = (indices: readonly number[]) =>
-		indices.some((index) => conflicts(index) > 0 || crossingsOf(index) > 0) ||
-		indices.reduce((sum, index) => {
-			const points = placed[index]!;
-			const [start, end] = [points[0]!, points.at(-1)!];
-			return sum + lengthOf(points) - Math.abs(end.x - start.x) - Math.abs(end.y - start.y);
-		}, 0) > REORDER_DETOUR;
 	for (const [target, indices] of arrivals) {
-		if (indices.length < 2 || !strained(indices)) continue;
+		if (indices.length < 2 || !strained(routing, indices)) continue;
 		// The other order; into a milestone, also the entries above and below its left vertex first.
 		const plans = [
 			{ order: indices.toReversed(), split: false },
-			...(schedules.get(target)!.milestone ? [{ order: indices, split: true }] : []),
+			...(routing.chart.schedules.get(target)!.milestone ? [{ order: indices, split: true }] : []),
 		];
 		let kept = {
 			routes: indices.map((index) => placed[index]),
-			standing: standing(indices),
+			standing: standing(routing, indices),
 			split: false,
 		};
 		for (const plan of plans) {
 			// Without search budget left, another plan could only take the corridor.
-			if (budget.remaining <= 0) break;
+			if (routing.budget.remaining <= 0) break;
 			// The entries beside a milestone's vertex are worth trying only while arrivals still
 			// cross or kink.
 			if (plan.split) {
 				indices.forEach((index, at) => (placed[index] = kept.routes[at]));
 				const troubled = indices.some(
-					(index) => crossingsOf(index) > 0 || routeKinkCost(placed[index]!) > 0,
+					(index) => crossingsOf(routing, index) > 0 || routeKinkCost(placed[index]!) > 0,
 				);
 				if (!troubled) break;
 			}
 			for (const index of indices) placed[index] = undefined;
-			rebuild();
+			rebuildRoutes(routing);
 			if (plan.split) split.add(target);
 			for (const index of plan.order) {
-				const points = place(dependencies[index]!);
+				const points = placeRoute(routing, dependencies[index]!);
 				placed[index] = points;
-				add(dependencies[index]!, points);
+				addRoute(routing, dependencies[index]!, points);
 			}
 			split.delete(target);
-			const tried = standing(indices);
+			const tried = standing(routing, indices);
 			if (better(tried, kept.standing))
 				kept = {
 					routes: indices.map((index) => placed[index]),
@@ -1609,85 +1920,98 @@ function layoutAt(
 		}
 		indices.forEach((index, at) => (placed[index] = kept.routes[at]));
 		if (kept.split) split.add(target);
-		rebuild();
+		rebuildRoutes(routing);
 	}
-	// Repairs draw on their own budget, so a chart that spent its own can still clear a conflict.
-	const repairBudget = { remaining: REPAIR_BUDGET };
-	let reroutes = 0;
-	/** A new route for one dependency around all the others, leaving the drawing as it was. */
-	const tryAgain = (index: number) => {
-		if (reroutes >= REPAIR_PASSES * dependencies.length) return undefined;
-		reroutes += 1;
+}
+
+/** A new route for one dependency around all the others, leaving the drawing as it was. */
+function tryAgain(routing: Routing, index: number): RoutePoint[] | undefined {
+	if (routing.reroutes >= REPAIR_PASSES * routing.dependencies.length) return undefined;
+	routing.reroutes += 1;
+	const kept = routing.placed[index];
+	routing.placed[index] = undefined;
+	rebuildRoutes(routing);
+	const points = placeRoute(routing, routing.dependencies[index]!, routing.repairBudget);
+	routing.placed[index] = kept;
+	rebuildRoutes(routing);
+	return points;
+}
+
+/**
+ * Clear a conflict between a route and the one whose arrowhead it passes: reroute either,
+ * and keep whichever change leaves the pair with the fewest conflicts, then the shortest.
+ */
+function resolve(routing: Routing, passer: number, owner: number): boolean {
+	const { placed, versions } = routing;
+	const pair = [passer, owner];
+	let best = standing(routing, pair);
+	let choice: { index: number; points: RoutePoint[] } | undefined;
+	for (const index of pair) {
+		const points = tryAgain(routing, index);
+		if (!points) continue;
 		const kept = placed[index];
-		placed[index] = undefined;
-		rebuild();
-		const points = place(dependencies[index]!, repairBudget);
-		placed[index] = kept;
-		rebuild();
-		return points;
-	};
-	/**
-	 * Clear a conflict between a route and the one whose arrowhead it passes: reroute either,
-	 * and keep whichever change leaves the pair with the fewest conflicts, then the shortest.
-	 */
-	const resolve = (passer: number, owner: number) => {
-		const pair = [passer, owner];
-		let best = standing(pair);
-		let choice: { index: number; points: RoutePoint[] } | undefined;
-		for (const index of pair) {
-			const points = tryAgain(index);
-			if (!points) continue;
-			const kept = placed[index];
-			placed[index] = points;
-			rebuild();
-			const after = standing(pair);
-			if (after.conflicts < best.conflicts && better(after, best)) {
-				best = after;
-				choice = { index, points };
-			}
-			placed[index] = kept;
-			rebuild();
+		placed[index] = points;
+		rebuildRoutes(routing);
+		const after = standing(routing, pair);
+		if (after.conflicts < best.conflicts && better(after, best)) {
+			best = after;
+			choice = { index, points };
 		}
-		if (!choice) return false;
-		placed[choice.index] = choice.points;
-		versions[choice.index] = versions[choice.index]! + 1;
-		rebuild();
-		return true;
-	};
+		placed[index] = kept;
+		rebuildRoutes(routing);
+	}
+	if (!choice) return false;
+	placed[choice.index] = choice.points;
+	versions[choice.index] = versions[choice.index]! + 1;
+	rebuildRoutes(routing);
+	return true;
+}
+
+/*
+ * Repair: a route placed early may lie where a later arrowhead had to land, or a
+ * crowded fallback may pass one. Reroute each route that comes near another's
+ * arrowhead or lies along another route, now that every other route is known, and
+ * keep the new route only when it has fewer such conflicts.
+ */
+function repairConflicts(routing: Routing): void {
+	const { placed, versions } = routing;
 	// Each conflicting pair is resolved once; again only once either route has changed.
-	const versions = dependencies.map(() => 0);
 	const tried = new Set<string>();
 	for (let pass = 0; pass < REPAIR_PASSES; pass += 1) {
 		let improved = false;
 		placed.forEach((_, index) => {
 			placed.forEach((other, at) => {
 				const own = placed[index];
-				if (at === index || !own || !other || routeConflicts(own, other, kinOf(index, at)) === 0)
+				if (
+					at === index ||
+					!own ||
+					!other ||
+					routeConflicts(own, other, kinOf(routing, index, at)) === 0
+				)
 					return;
 				const pair = `${index}.${versions[index]}:${at}.${versions[at]}`;
 				if (tried.has(pair)) return;
 				tried.add(pair);
-				if (resolve(index, at)) improved = true;
+				if (resolve(routing, index, at)) improved = true;
 			});
 		});
 		if (!improved) break;
 	}
-	const routes = dependencies.map((dependency, index) => ({
-		id: `gantt:dependency:${escapeId(dependency.from)}:${escapeId(dependency.to)}`,
-		...dependency,
-		points: placed[index]!,
-	}));
-	const arrows: ArrowSceneElement[] = routes.map((route) => {
-		const [first, ...rest] = withArrowheadRun(route.points).map((point) => ({
+}
+
+function dependencyArrows({ dependencies, placed }: Routing): ArrowSceneElement[] {
+	return dependencies.map((dependency, index) => {
+		const id = `gantt:dependency:${escapeId(dependency.from)}:${escapeId(dependency.to)}`;
+		const [first, ...rest] = withArrowheadRun(placed[index]!).map((point) => ({
 			x: round(point.x),
 			y: round(point.y),
 		}));
 		return {
 			type: "arrow",
-			id: route.id,
-			edgeId: route.id,
-			sourceNodeId: `gantt:task:${route.from}`,
-			targetNodeId: `gantt:task:${route.to}`,
+			id,
+			edgeId: id,
+			sourceNodeId: `gantt:task:${dependency.from}`,
+			targetNodeId: `gantt:task:${dependency.to}`,
 			points: [first!, ...rest],
 			strokeColor: ARROW_COLOR,
 			strokeWidth: 1,
@@ -1695,77 +2019,81 @@ function layoutAt(
 			endArrowhead: "triangle",
 		};
 	});
-	for (const arrow of arrows) builder.push(arrow, "front");
+}
 
-	// The date axis above the rows, and again below a tall chart when the budget allows.
-	const axisCount = (side: "top" | "bottom") => {
-		const before = builder.elements.length;
-		drawAxis(side);
-		return builder.elements.length - before;
-	};
-	const drawAxis = (side: "top" | "bottom") => {
-		const suffix = side === "top" ? "" : "-bottom";
-		const tickTop = side === "top" ? rowsTop - HEADER_ROW_HEIGHT : rowsBottom;
-		const bandTop = side === "top" ? tickTop - HEADER_ROW_HEIGHT : tickTop + HEADER_ROW_HEIGHT;
-		axis.cells.forEach((cell, index) => {
-			const text = measure(cell.label, GANTT_TICK_FONT_SIZE);
+/** The date axis above the rows, or below a tall chart when the budget allows. */
+function drawAxis(builder: SceneBuilder, chart: Chart, side: "top" | "bottom"): void {
+	const { axis, rowsTop, rowsBottom } = chart;
+	const suffix = side === "top" ? "" : "-bottom";
+	const tickTop = side === "top" ? rowsTop - HEADER_ROW_HEIGHT : rowsBottom;
+	const bandTop = side === "top" ? tickTop - HEADER_ROW_HEIGHT : tickTop + HEADER_ROW_HEIGHT;
+	axis.cells.forEach((cell, index) => {
+		const text = measure(cell.label, GANTT_TICK_FONT_SIZE);
+		builder.text(
+			`gantt:tick${suffix}:${index}`,
+			text,
+			(xOf(chart, cell.start) + xOf(chart, cell.end)) / 2 - text.width / 2,
+			tickTop + (HEADER_ROW_HEIGHT - text.height) / 2,
+			GANTT_TICK_FONT_SIZE,
+			MUTED_INK,
+			"center",
+		);
+	});
+	axis.bands.forEach((band, index) => {
+		const room = xOf(chart, band.end) - xOf(chart, band.start) - 8;
+		const label = ganttBandLabels(band)
+			.map((text) => measure(text, GANTT_BAND_FONT_SIZE))
+			.find((text) => text.width <= room);
+		if (label)
 			builder.text(
-				`gantt:tick${suffix}:${index}`,
-				text,
-				(xOf(cell.start) + xOf(cell.end)) / 2 - text.width / 2,
-				tickTop + (HEADER_ROW_HEIGHT - text.height) / 2,
-				GANTT_TICK_FONT_SIZE,
-				MUTED_INK,
+				`gantt:band${suffix}:${index}`,
+				label,
+				(xOf(chart, band.start) + xOf(chart, band.end)) / 2 - label.width / 2,
+				bandTop + (HEADER_ROW_HEIGHT - label.height) / 2,
+				GANTT_BAND_FONT_SIZE,
+				INK,
 				"center",
 			);
-		});
-		axis.bands.forEach((band, index) => {
-			const room = xOf(band.end) - xOf(band.start) - 8;
-			const label = ganttBandLabels(band)
-				.map((text) => measure(text, GANTT_BAND_FONT_SIZE))
-				.find((text) => text.width <= room);
-			if (label)
-				builder.text(
-					`gantt:band${suffix}:${index}`,
-					label,
-					(xOf(band.start) + xOf(band.end)) / 2 - label.width / 2,
-					bandTop + (HEADER_ROW_HEIGHT - label.height) / 2,
-					GANTT_BAND_FONT_SIZE,
-					INK,
-					"center",
-				);
-			if (index > 0)
-				builder.line(
-					`gantt:band-edge${suffix}:${index}`,
-					[
-						{ x: xOf(band.start), y: bandTop + 3 },
-						{ x: xOf(band.start), y: bandTop + HEADER_ROW_HEIGHT - 3 },
-					],
-					{ strokeColor: BAND_GRID_COLOR },
-				);
-		});
-		builder.line(
-			`gantt:axis${suffix}`,
-			[
-				{ x: xOf(axis.start), y: side === "top" ? rowsTop : rowsBottom },
-				{ x: plotWidth, y: side === "top" ? rowsTop : rowsBottom },
-			],
-			{ strokeColor: AXIS_COLOR },
-		);
-	};
-	const bottomAxisCount = axisCount("top");
+		if (index > 0)
+			builder.line(
+				`gantt:band-edge${suffix}:${index}`,
+				[
+					{ x: xOf(chart, band.start), y: bandTop + 3 },
+					{ x: xOf(chart, band.start), y: bandTop + HEADER_ROW_HEIGHT - 3 },
+				],
+				{ strokeColor: BAND_GRID_COLOR },
+			);
+	});
+	builder.line(
+		`gantt:axis${suffix}`,
+		[
+			{ x: xOf(chart, axis.start), y: side === "top" ? rowsTop : rowsBottom },
+			{ x: chart.plotWidth, y: side === "top" ? rowsTop : rowsBottom },
+		],
+		{ strokeColor: AXIS_COLOR },
+	);
+}
 
-	// Today: a dashed line through every row, named above the axis.
-	let headerTop = rowsTop - 2 * HEADER_ROW_HEIGHT;
+/** Draw an axis, and count the elements it took. */
+function axisCount(builder: SceneBuilder, chart: Chart, side: "top" | "bottom"): number {
+	const before = builder.elements.length;
+	drawAxis(builder, chart, side);
+	return builder.elements.length - before;
+}
+
+/** Today named above the axis, and the title above that. Returns where the header starts. */
+function drawTodayAndTitle(builder: SceneBuilder, chart: Chart): number {
+	const { axis, todayX, plotWidth, columnLeft } = chart;
+	let headerTop = chart.rowsTop - 2 * HEADER_ROW_HEIGHT;
 	if (todayX !== undefined) {
-		const caption = measure(captions.today ?? "Today", TODAY_FONT);
+		const caption = measure(chart.captions.today ?? "Today", TODAY_FONT);
 		headerTop -= TODAY_ROW_HEIGHT;
 		builder.text(
 			"gantt:today-label",
 			caption,
 			Math.min(
-				Math.max(todayX - caption.width / 2, xOf(axis.start)),
-				Math.max(xOf(axis.start), plotWidth - caption.width),
+				Math.max(todayX - caption.width / 2, xOf(chart, axis.start)),
+				Math.max(xOf(chart, axis.start), plotWidth - caption.width),
 			),
 			headerTop + (TODAY_ROW_HEIGHT - caption.height) / 2,
 			TODAY_FONT,
@@ -1773,7 +2101,7 @@ function layoutAt(
 			"center",
 		);
 	}
-	const title = wrapped(diagram.title, Math.max(plotWidth - columnLeft, 360), TITLE_FONT);
+	const title = wrapped(chart.diagram.title, Math.max(plotWidth - columnLeft, 360), TITLE_FONT);
 	builder.text(
 		"gantt:title",
 		title,
@@ -1783,16 +2111,102 @@ function layoutAt(
 		INK,
 		"left",
 	);
+	return headerTop;
+}
 
-	/*
-	 * Rules break around every label they pass behind, and a chart past
-	 * RULED_ELEMENT_BUDGET elements reads as crowded. Take the richest plan within it: every
-	 * tick's gridline and the bottom axis on a tall chart; then fewer.
-	 */
+/** Which rules a chart draws: gridlines at these days, rules between rows, and the bottom axis. */
+interface RulePlan {
+	readonly grid: readonly number[];
+	readonly bottom: boolean;
+	readonly rowRules: boolean;
+}
+
+function verticalRule(
+	id: string,
+	x: number,
+	top: number,
+	bottom: number,
+	style: Partial<LineSceneElement>,
+): LineSceneElement {
+	return {
+		type: "line",
+		id,
+		points: [
+			{ x: round(x), y: round(top) },
+			{ x: round(x), y: round(bottom) },
+		],
+		roughness: 0,
+		strokeWidth: 1,
+		...style,
+	};
+}
+
+function rulesFor(
+	chart: Chart,
+	plan: RulePlan,
+	bandEdges: ReadonlySet<number>,
+	headerTop: number,
+): LineSceneElement[] {
+	const { rows, rowsTop, rowsBottom, columnLeft, plotWidth, todayX } = chart;
+	const gridTop = rowsTop - HEADER_ROW_HEIGHT;
+	const gridBottom = plan.bottom ? rowsBottom + HEADER_ROW_HEIGHT : rowsBottom;
+	return [
+		// Rules between rows, from the table across the plot, so each name reads against its bar.
+		...(plan.rowRules
+			? [...rows.slice(1).map((row) => row.top), rowsBottom].map((y, index): LineSceneElement => ({
+					type: "line",
+					id: `gantt:row-rule:${index}`,
+					points: [
+						{ x: round(columnLeft), y: round(y) },
+						{ x: round(plotWidth), y: round(y) },
+					],
+					roughness: 0,
+					strokeWidth: 1,
+					strokeColor: ROW_RULE_COLOR,
+				}))
+			: []),
+		...plan.grid.map((day) =>
+			verticalRule(`gantt:grid:${formatGanttDay(day)}`, xOf(chart, day), gridTop, gridBottom, {
+				strokeColor: bandEdges.has(day) ? BAND_GRID_COLOR : GRID_COLOR,
+			}),
+		),
+		...(todayX === undefined
+			? []
+			: [
+					verticalRule("gantt:today", todayX, headerTop + TODAY_ROW_HEIGHT, gridBottom, {
+						strokeColor: TODAY_COLOR,
+						strokeStyle: "dashed",
+					}),
+				]),
+	];
+}
+
+function isTodayRule(id: string): boolean {
+	return id === "gantt:today";
+}
+
+/** What Today breaks around: every text, and every bar and diamond too when `aroundMarks`. */
+function todayMasks(builder: SceneBuilder, markMasks: readonly Box[], aroundMarks: boolean): Box[] {
+	return aroundMarks ? [...builder.textBoxes, ...markMasks] : builder.textBoxes;
+}
+
+/*
+ * Rules break around every label they pass behind, and a chart past
+ * RULED_ELEMENT_BUDGET elements reads as crowded. Take the richest plan within it: every
+ * tick's gridline and the bottom axis on a tall chart; then fewer.
+ */
+function drawRules(
+	builder: SceneBuilder,
+	chart: Chart,
+	markBoxes: ReadonlyMap<string, Box>,
+	headerTop: number,
+	bottomAxisCount: number,
+): void {
+	const { axis } = chart;
 	const bandEdges = new Set([axis.start, axis.end, ...axis.bands.map((band) => band.start)]);
 	const tickDays = [...axis.cells.map((cell) => cell.start), axis.end];
-	const wantsBottom = taskRows >= BOTTOM_AXIS_ROWS;
-	const plans = [true, false].flatMap((rowRules) =>
+	const wantsBottom = chart.taskRows >= BOTTOM_AXIS_ROWS;
+	const plans: RulePlan[] = [true, false].flatMap((rowRules) =>
 		[
 			{ grid: tickDays, bottom: wantsBottom },
 			{ grid: tickDays, bottom: false },
@@ -1801,58 +2215,6 @@ function layoutAt(
 			{ grid: [axis.start, axis.end], bottom: false },
 		].map((plan) => ({ ...plan, rowRules })),
 	);
-	const rulesFor = (plan: (typeof plans)[number]): LineSceneElement[] => {
-		const gridTop = rowsTop - HEADER_ROW_HEIGHT;
-		const gridBottom = plan.bottom ? rowsBottom + HEADER_ROW_HEIGHT : rowsBottom;
-		const rule = (
-			id: string,
-			x: number,
-			top: number,
-			bottom: number,
-			style: Partial<LineSceneElement>,
-		): LineSceneElement => ({
-			type: "line",
-			id,
-			points: [
-				{ x: round(x), y: round(top) },
-				{ x: round(x), y: round(bottom) },
-			],
-			roughness: 0,
-			strokeWidth: 1,
-			...style,
-		});
-		return [
-			// Rules between rows, from the table across the plot, so each name reads against its bar.
-			...(plan.rowRules
-				? [...rows.slice(1).map((row) => row.top), rowsBottom].map(
-						(y, index): LineSceneElement => ({
-							type: "line",
-							id: `gantt:row-rule:${index}`,
-							points: [
-								{ x: round(columnLeft), y: round(y) },
-								{ x: round(plotWidth), y: round(y) },
-							],
-							roughness: 0,
-							strokeWidth: 1,
-							strokeColor: ROW_RULE_COLOR,
-						}),
-					)
-				: []),
-			...plan.grid.map((day) =>
-				rule(`gantt:grid:${formatGanttDay(day)}`, xOf(day), gridTop, gridBottom, {
-					strokeColor: bandEdges.has(day) ? BAND_GRID_COLOR : GRID_COLOR,
-				}),
-			),
-			...(todayX === undefined
-				? []
-				: [
-						rule("gantt:today", todayX, headerTop + TODAY_ROW_HEIGHT, gridBottom, {
-							strokeColor: TODAY_COLOR,
-							strokeStyle: "dashed",
-						}),
-					]),
-		];
-	};
 	// Today breaks around every bar and diamond too, unless that alone would overflow the scene.
 	const markMasks = [...markBoxes.values()].map((box) => ({
 		left: box.left - TODAY_CLEARANCE,
@@ -1860,16 +2222,13 @@ function layoutAt(
 		top: box.top - 1,
 		bottom: box.bottom + 1,
 	}));
-	const todayMasks = (aroundMarks: boolean) =>
-		aroundMarks ? [...builder.textBoxes, ...markMasks] : builder.textBoxes;
-	const isToday = (id: string) => id === "gantt:today";
 	const [plan, todayAroundMarks] = [true, false]
 		.flatMap((aroundMarks) => plans.map((candidate) => [candidate, aroundMarks] as const))
 		.find(([candidate, aroundMarks]) => {
-			const rules = rulesFor(candidate);
+			const rules = rulesFor(chart, candidate, bandEdges, headerTop);
 			const pieces = new Map([
-				...breakRulesUnderText(rules, builder.textBoxes, (id) => !isToday(id)),
-				...breakRulesUnderText(rules, todayMasks(aroundMarks), isToday),
+				...breakRulesUnderText(rules, builder.textBoxes, (id) => !isTodayRule(id)),
+				...breakRulesUnderText(rules, todayMasks(builder, markMasks, aroundMarks), isTodayRule),
 			]);
 			const count = rules.reduce((sum, rule) => sum + (pieces.get(rule.id)?.length ?? 1), 0);
 			return (
@@ -1877,9 +2236,9 @@ function layoutAt(
 				RULED_ELEMENT_BUDGET
 			);
 		}) ?? [plans.at(-1)!, false];
-	if (plan.bottom) drawAxis("bottom");
-	for (const rule of rulesFor(plan))
-		builder.push(rule, rule.id === "gantt:today" ? "middle" : "back");
+	if (plan.bottom) drawAxis(builder, chart, "bottom");
+	for (const rule of rulesFor(chart, plan, bandEdges, headerTop))
+		builder.push(rule, isTodayRule(rule.id) ? "middle" : "back");
 
 	builder.breakRulesUnderText(
 		(id) =>
@@ -1889,8 +2248,13 @@ function layoutAt(
 			id.startsWith("gantt:band-edge"),
 	);
 	// Today passes behind every bar and diamond as well as every text, so it never meets a label.
-	builder.breakRulesUnderText(isToday, todayMasks(todayAroundMarks));
+	builder.breakRulesUnderText(isTodayRule, todayMasks(builder, markMasks, todayAroundMarks));
+}
 
+/** The scene moved to its padding, with how its routes read and the routing work they took. */
+function finishLayout(builder: SceneBuilder, routing: Routing): LayoutTry {
+	const { diagram } = routing.chart;
+	const { placed, dependencies } = routing;
 	const box = builder.bounds();
 	const dx = PADDING - box.left;
 	const dy = PADDING - box.top;
@@ -1911,11 +2275,14 @@ function layoutAt(
 			sum +
 			placed.reduce(
 				(pairs, other, at) =>
-					at === index ? pairs : pairs + routeConflicts(points!, other!, kinOf(index, at), true),
+					at === index
+						? pairs
+						: pairs + routeConflicts(points!, other!, kinOf(routing, index, at), true),
 				0,
 			),
 		0,
 	);
+	const routes = placed.map((points, index) => ({ ...dependencies[index]!, points: points! }));
 	return {
 		scene: {
 			kind: "canvas",
@@ -1931,30 +2298,22 @@ function layoutAt(
 			layouts: [],
 			zOrder: builder.zOrder(),
 		},
-		crossings: placed.reduce((sum, _, index) => sum + crossingsOf(index), 0) / 2,
-		findings: findingsOf(
-			placed.map((points, index) => ({ ...dependencies[index]!, points: points! })),
-			bars,
-			conflicted,
-			fallbacks,
-		),
-		clear: keepsClear(
-			placed.map((points, index) => ({ ...dependencies[index]!, points: points! })),
-			markBoxes,
-		),
+		crossings: placed.reduce((sum, _, index) => sum + crossingsOf(routing, index), 0) / 2,
+		findings: findingsOf(routes, routing.bars, conflicted, routing.fallbacks),
+		clear: keepsClear(routes, routing.markBoxes),
 		work: {
 			layouts: 1,
-			placements,
+			placements: routing.placements,
 			expansions:
-				chartBudget -
-				budget.remaining +
+				routing.chartBudget -
+				routing.budget.remaining +
 				REPAIR_BUDGET -
-				repairBudget.remaining +
-				kinkChartBudget -
-				kinkBudget.remaining +
-				joinChartBudget -
-				joinBudget.remaining,
-			corridors,
+				routing.repairBudget.remaining +
+				routing.kinkChartBudget -
+				routing.kinkBudget.remaining +
+				routing.joinChartBudget -
+				routing.joinBudget.remaining,
+			corridors: routing.corridors,
 			conflicts: conflicted,
 		},
 	};
