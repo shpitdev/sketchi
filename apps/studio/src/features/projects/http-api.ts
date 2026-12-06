@@ -25,7 +25,7 @@ const FailureBody = Schema.Struct({
 	code: Schema.String,
 	message: Schema.String,
 });
-export const StudioResponseHeaders = Schema.Struct({
+const StudioResponseHeaders = Schema.Struct({
 	"cache-control": Schema.Literal("no-store"),
 	"set-cookie": Schema.optionalKey(Schema.String),
 });
@@ -41,10 +41,10 @@ const failure = <const Status extends number>(status: Status) =>
 		),
 		StudioResponseHeaders,
 	).pipe(HttpApiSchema.status(status));
-export const StudioBadRequest = failure(400);
-export const StudioMissing = failure(404);
-export const StudioInvalidScene = failure(422);
-export const StudioUnavailable = failure(500);
+const StudioBadRequest = failure(400);
+const StudioMissing = failure(404);
+const StudioInvalidScene = failure(422);
+const StudioUnavailable = failure(500);
 export type StudioFailure =
 	| typeof StudioBadRequest.Type
 	| typeof StudioMissing.Type

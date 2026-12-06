@@ -18,7 +18,7 @@ import cloudflareSvg from "@sketchi/icon-catalog/svg/cloud-vendors/cloudflare.sv
 import dockerSvg from "@sketchi/icon-catalog/svg/devtools-ci/docker.svg?raw";
 import githubSvg from "@sketchi/icon-catalog/svg/devtools-ci/github.svg?raw";
 
-export const DEPLOY_PIPELINE_SPEC = {
+const DEPLOY_PIPELINE_SPEC = {
 	title: "Deploy pipeline",
 	direction: "LR",
 	nodes: {

@@ -21,10 +21,10 @@ const SANKEY_COLORS = [
 ] as const;
 
 /** Bars of nodes nothing flows out of: their flows already carry their sources' colors. */
-export const SANKEY_SINK_COLOR = "#8c826f";
-export const SANKEY_NODE_WIDTH = 14;
-export const SANKEY_LABEL_FONT = 14;
-export const SANKEY_VALUE_FONT = 12;
+const SANKEY_SINK_COLOR = "#8c826f";
+const SANKEY_NODE_WIDTH = 14;
+const SANKEY_LABEL_FONT = 14;
+const SANKEY_VALUE_FONT = 12;
 export const SANKEY_LINE_HEIGHT = 1.35;
 /** Least vertical gap between two bars (or a bar and a band passing through) in one column. */
 const NODE_GAP = 22;
@@ -37,7 +37,7 @@ const KNOCKOUT_PAD = 3;
  * A value along a band's curve, or on a leader, keeps at least this far from every
  * other band, so it never reads as sitting on one.
  */
-export const SANKEY_MID_CLEARANCE = 5;
+const SANKEY_MID_CLEARANCE = 5;
 const MID_CLEARANCE = SANKEY_MID_CLEARANCE;
 /** Two labels in one column stay this far apart. */
 const LABEL_CLEAR = 4;
@@ -96,7 +96,7 @@ export interface SankeyText {
 	readonly box: SankeyBox;
 }
 
-export interface SankeyLayoutNode {
+interface SankeyLayoutNode {
 	readonly id: string;
 	readonly label: string;
 	readonly color: string;
@@ -116,7 +116,7 @@ export interface SankeyLayoutNode {
 	readonly knockout?: SankeyBox;
 }
 
-export interface SankeyLayoutBand {
+interface SankeyLayoutBand {
 	/** The link's index in the diagram. */
 	readonly index: number;
 	readonly source: string;
@@ -229,7 +229,7 @@ export function segmentMeetsBox(from: Point, to: Point, box: SankeyBox): boolean
 }
 
 /** Whether a segment enters a polygon: crosses its outline or starts or ends inside it. */
-export function segmentMeetsPolygon(
+function segmentMeetsPolygon(
 	from: Point,
 	to: Point,
 	polygon: readonly Point[],

@@ -30,7 +30,7 @@ function escapeXml(text: string): string {
 }
 
 /** The preview canvas and the top-left of each item's box on it. */
-export function packPreviewLayout(count: number) {
+function packPreviewLayout(count: number) {
 	const { box, columns, padding } = PACK_PREVIEW_GRID;
 	const cell = box + padding * 2;
 	return {

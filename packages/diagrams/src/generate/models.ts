@@ -1,7 +1,7 @@
 import { stripGoogleModelPrefix } from "@sketchi/cloudflare/ai-gateway";
 
 /** Every model a generate request may name. Adding a model here is the whole change. */
-export const SUPPORTED_GENERATION_MODELS = ["gemini-3.1-flash-lite"] as const;
+const SUPPORTED_GENERATION_MODELS = ["gemini-3.1-flash-lite"] as const;
 
 type SupportedModelId = (typeof SUPPORTED_GENERATION_MODELS)[number];
 

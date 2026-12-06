@@ -38,7 +38,7 @@ export interface ErLayoutLink {
 	readonly labelWidth: number;
 }
 
-export type ErSide = "left" | "right";
+type ErSide = "left" | "right";
 
 /**
  * Choices behind one candidate placement. The renderer routes a few and keeps
@@ -60,7 +60,7 @@ export interface ErPlacementOptions {
 }
 
 /** Where a placement put each table: its column, and every item's order within each column. */
-export interface ErArrangement {
+interface ErArrangement {
 	readonly column: readonly number[];
 	readonly stacks: readonly (readonly number[])[];
 }
@@ -76,7 +76,7 @@ export interface ErPlacement {
 }
 
 /** Room between stacked tables, wide enough for a line to pass between them. */
-export const ER_STACK_GAP = 56;
+const ER_STACK_GAP = 56;
 /** The narrowest gap between columns: two end runs and a lane each side. */
 const MIN_COLUMN_GAP = 132;
 /** Room each further line through a gap takes beside the others. */

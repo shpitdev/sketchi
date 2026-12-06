@@ -20,7 +20,7 @@ import {
 import type { DiagramScenarioDifficulty } from "./diagram-scenarios";
 import { type ScenarioCheck } from "./evaluate";
 
-export interface TimelineScenarioEvent {
+interface TimelineScenarioEvent {
 	readonly labels: readonly string[];
 	readonly date?: string;
 	readonly order?: number;

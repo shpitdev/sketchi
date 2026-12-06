@@ -61,7 +61,7 @@ const QueryValue = Schema.Union([Schema.String, Schema.Array(Schema.String)]).pi
 		encode: SchemaGetter.transform((value) => value),
 	}),
 );
-export const CommunityHttpGroup = HttpApiGroup.make("community").add(
+const CommunityHttpGroup = HttpApiGroup.make("community").add(
 	HttpApiEndpoint.get("list", "/api/community", {
 		query: {
 			q: Schema.optionalKey(QueryValue),

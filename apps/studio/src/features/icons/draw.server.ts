@@ -50,7 +50,7 @@ import { readJsonBody } from "../../server/request-body.server";
 const DEFAULT_JUDGE_MODEL = "gemini-3.8-flash";
 
 /** Draw requests one client address may send a minute, counted by its `ICON_DRAW_CLIENT_LIMIT` object. */
-export const ICON_DRAWS_PER_CLIENT_MINUTE = 6;
+const ICON_DRAWS_PER_CLIENT_MINUTE = 6;
 
 function failure(status: IconDrawFailure["status"], issue: IconDrawIssue): IconDrawFailure {
 	return { ok: false, status, issues: [issue] };
@@ -195,13 +195,13 @@ function iconDrawLayer(env: StudioEnv, origin: string, surface: IconDrawSurface)
 export type IconDrawSurface = "api" | "mcp";
 
 /** Draws a day across every client: the bound on model spend. Unset or invalid allows none. */
-export function dailyIconDraws(env: StudioEnv): number {
+function dailyIconDraws(env: StudioEnv): number {
 	const cap = Number(env.SKETCHI_ICON_DAILY_DRAWS);
 	return Number.isInteger(cap) && cap >= 0 ? cap : 0;
 }
 
 /** Whole seconds from `now` to the next UTC midnight, when the day's budget starts again. */
-export function secondsUntilUtcMidnight(now: number): number {
+function secondsUntilUtcMidnight(now: number): number {
 	// @effect-diagnostics-next-line globalDate:off -- This pure UTC calculation derives Retry-After from the supplied timestamp.
 	const next = new Date(now);
 	next.setUTCHours(24, 0, 0, 0);
@@ -285,7 +285,7 @@ const admitDraw = Effect.fn("playground.icons.admitDraw")(function* (env: Studio
 	return undefined;
 });
 
-export interface DrawOutcome {
+interface DrawOutcome {
 	readonly body: IconDrawSuccess | IconDrawFailure;
 	readonly retryAfterSeconds?: number;
 }
@@ -295,7 +295,7 @@ export interface DrawOutcome {
  * body names (or one chosen from the source), the client's rate limit, the input checks, the
  * day's budget, then the draw.
  */
-export const drawIconFromBody = Effect.fn("playground.icons.draw")(function* (
+const drawIconFromBody = Effect.fn("playground.icons.draw")(function* (
 	body: unknown,
 	surface: IconDrawSurface,
 ) {

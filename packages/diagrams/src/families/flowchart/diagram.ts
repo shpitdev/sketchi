@@ -54,12 +54,12 @@ export interface FlowchartGroup extends Schema.Schema.Type<typeof FlowchartGroup
  * a system, drawn in declared order. Nodes join one by setting `lane` to its
  * id; a diagram with lanes puts every node in one, and declares no groups.
  */
-export const FlowchartLane = Schema.Struct({
+const FlowchartLane = Schema.Struct({
 	id: NonEmptyString,
 	label: NonEmptyString,
 }).annotate({ identifier: "FlowchartLane" });
 
-export interface FlowchartLane extends Schema.Schema.Type<typeof FlowchartLane> {}
+interface FlowchartLane extends Schema.Schema.Type<typeof FlowchartLane> {}
 
 /**
  * Shapes an infrastructure node draws as in place of its kind's: a database
@@ -89,12 +89,12 @@ export const FLOWCHART_NODE_COLOR_NAMES = Object.keys(
 export const FlowchartNodeColorSchema = Schema.Literals(FLOWCHART_NODE_COLOR_NAMES);
 export type FlowchartNodeColor = typeof FlowchartNodeColorSchema.Type;
 
-export const FlowchartLayout = Schema.Struct({
+const FlowchartLayout = Schema.Struct({
 	direction: withDefault(LayoutDirectionSchema, "LR"),
 	edgeRouting: withDefault(EdgeRoutingSchema, "orthogonal"),
 }).annotate({ identifier: "FlowchartLayout" });
 
-export interface FlowchartLayout extends Schema.Schema.Type<typeof FlowchartLayout> {}
+interface FlowchartLayout extends Schema.Schema.Type<typeof FlowchartLayout> {}
 
 export const flowchartDiagramType = "flowchart" as const;
 
@@ -143,13 +143,13 @@ export const FlowchartValidationIssueCodeSchema = Schema.Literals([
 	"flowchart_too_small",
 ]);
 
-export const FlowchartValidationIssueRef = Schema.Struct({
+const FlowchartValidationIssueRef = Schema.Struct({
 	kind: Schema.Literals(["diagram", "node", "edge", "group", "lane"]),
 	id: Schema.optional(Schema.NonEmptyString),
 	path: Schema.optional(Schema.NonEmptyString),
 }).annotate({ identifier: "FlowchartValidationIssueRef" });
 
-export interface FlowchartValidationIssueRef extends Schema.Schema.Type<
+interface FlowchartValidationIssueRef extends Schema.Schema.Type<
 	typeof FlowchartValidationIssueRef
 > {}
 
@@ -164,7 +164,7 @@ export interface FlowchartValidationIssue extends Schema.Schema.Type<
 	typeof FlowchartValidationIssue
 > {}
 
-export const FlowchartNodeKindSchema = Schema.Literals(["start", "process", "decision", "end"]);
+const FlowchartNodeKindSchema = Schema.Literals(["start", "process", "decision", "end"]);
 
 export const FlowchartNode = Schema.Struct({
 	id: NonEmptyString,
@@ -213,7 +213,6 @@ export const FlowchartDiagram = Schema.Struct({
 export interface FlowchartDiagram extends Schema.Schema.Type<typeof FlowchartDiagram> {}
 
 export type FlowchartNodeKind = typeof FlowchartNodeKindSchema.Type;
-export type FlowchartValidationIssueCode = typeof FlowchartValidationIssueCodeSchema.Type;
 
 function edgeBuckets(edges: readonly FlowchartEdge[]) {
 	const incoming = new Map<string, FlowchartEdge[]>();
@@ -421,9 +420,7 @@ function laneIssues(diagram: FlowchartDiagram): FlowchartValidationIssue[] {
 	return issues;
 }
 
-export function getFlowchartValidationIssues(
-	diagram: FlowchartDiagram,
-): FlowchartValidationIssue[] {
+function getFlowchartValidationIssues(diagram: FlowchartDiagram): FlowchartValidationIssue[] {
 	const issues: FlowchartValidationIssue[] = [];
 	const nodeIds = new Set(diagram.nodes.map((node) => node.id));
 	const { incoming, outgoing } = edgeBuckets(diagram.edges);

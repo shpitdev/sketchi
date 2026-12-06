@@ -83,8 +83,8 @@ function selfLabelSize(label: string): { readonly width: number; readonly height
 	};
 }
 
-export const SEQUENCE_LIFELINE_ROLE = "sequence-lifeline";
-export const SEQUENCE_ACTIVATION_ROLE = "sequence-activation";
+const SEQUENCE_LIFELINE_ROLE = "sequence-lifeline";
+const SEQUENCE_ACTIVATION_ROLE = "sequence-activation";
 
 interface SequenceLifelineStructureNode {
 	readonly type: "node";

@@ -41,7 +41,7 @@ const rowTwo = [
 ];
 
 /** The vendor packs on Sketchi Icons, by their page ids there. */
-export const ICON_PACK_LINKS = [
+const ICON_PACK_LINKS = [
 	{ id: "palantir", name: "Palantir" },
 	{ id: "aws", name: "AWS" },
 	{ id: "google-cloud", name: "Google Cloud" },

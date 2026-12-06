@@ -10,7 +10,7 @@ const EPSILON = 1e-7;
 const CLIPPER_MAX_COORDINATE = Math.floor(Math.sqrt(Number.MAX_SAFE_INTEGER / 2));
 const CLIPPER_TARGET_SCALE = 1_000_000;
 
-export function pointsEqual(left: Point, right: Point): boolean {
+function pointsEqual(left: Point, right: Point): boolean {
 	return Math.abs(left.x - right.x) <= EPSILON && Math.abs(left.y - right.y) <= EPSILON;
 }
 
@@ -43,7 +43,7 @@ export function signedArea(points: readonly Point[]): number {
 	return area / 2;
 }
 
-export function pointInPolygon(point: Point, polygon: readonly Point[]): boolean {
+function pointInPolygon(point: Point, polygon: readonly Point[]): boolean {
 	const open = withoutClosingPoint(polygon);
 	let inside = false;
 	for (
@@ -979,14 +979,4 @@ export function triangulateRegion(region: FilledRegion): readonly (readonly Poin
 		}
 	}
 	return triangles;
-}
-
-export function centroid(points: readonly Point[]): Point {
-	const open = withoutClosingPoint(points);
-	const total = open.reduce((sum, point) => ({ x: sum.x + point.x, y: sum.y + point.y }), {
-		x: 0,
-		y: 0,
-	});
-	const divisor = Math.max(1, open.length);
-	return { x: total.x / divisor, y: total.y / divisor };
 }

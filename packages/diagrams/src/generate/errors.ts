@@ -16,7 +16,7 @@ export class DiagramGenerationConfigurationError extends Schema.TaggedError<
 	provider: DiagramGenerationProviderIdSchema,
 }) {}
 
-export class DiagramGenerationInputError extends Schema.TaggedError<
+class DiagramGenerationInputError extends Schema.TaggedError<
 	DiagramGenerationInputError,
 	{ readonly brand: unique symbol }
 >()("DiagramGenerationInputError", {

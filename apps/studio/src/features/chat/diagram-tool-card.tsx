@@ -23,7 +23,7 @@ const CLOSING_LINE = /^\s*[\]}],?$/;
  * streaming, the brackets that close its partial objects are left off, so the
  * tail ends on the value being written.
  */
-export function liveInputTail(
+function liveInputTail(
 	input: unknown,
 	streaming: boolean,
 ): { readonly clipped: boolean; readonly text: string } {

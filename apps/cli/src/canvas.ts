@@ -50,7 +50,7 @@ const decodeCanvasSpec = Schema.decodeUnknownEffect(CreateCanvasRequest.fields.s
 	errors: "all",
 });
 
-export const parseCanvasSpec = Effect.fn("sketchi.cli.canvas.parseSpec")(function* (text: string) {
+const parseCanvasSpec = Effect.fn("sketchi.cli.canvas.parseSpec")(function* (text: string) {
 	const input = yield* parseJsonText(text, () =>
 		CliInputError.make({
 			code: "invalid_json",

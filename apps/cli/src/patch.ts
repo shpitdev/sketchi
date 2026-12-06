@@ -30,9 +30,7 @@ function validationError(message: string, details: ReadonlyArray<string>): CliVa
 	});
 }
 
-export const decodePatchInput = Effect.fn("sketchi.cli.patch.decodeInput")(function* (
-	input: unknown,
-) {
+const decodePatchInput = Effect.fn("sketchi.cli.patch.decodeInput")(function* (input: unknown) {
 	if (!Predicate.isObject(input)) {
 		return yield* validationError("The diagram patch request is invalid.", [
 			"patch: Expected an object.",

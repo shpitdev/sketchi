@@ -31,7 +31,7 @@ export interface RunOptions {
 	readonly ceilingUsd?: (author: BatchAuthor, mark: CatalogMark) => number;
 }
 
-export interface RunOutcome {
+interface RunOutcome {
 	readonly settled: number;
 	readonly pending: number;
 	readonly spentUsd: number;

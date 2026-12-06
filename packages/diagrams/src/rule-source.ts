@@ -5,8 +5,3 @@
  * surface's word, so one sentence serves all three.
  */
 export type RuleSource = "the prompt" | "the scenario" | "the source" | "the user";
-
-/** "the prompt" → "The prompt", for a rule that opens a sentence with it. */
-export function capitalized(text: string): string {
-	return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
-}

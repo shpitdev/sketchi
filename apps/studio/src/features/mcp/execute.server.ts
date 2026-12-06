@@ -197,8 +197,7 @@ const ExecuteResultContract = Schema.Struct({
 export const ExecuteResultSchema = ExecuteResultContract;
 type ArtifactDelivery = typeof ExecuteArtifactDeliveryContract.Type;
 type ArtifactDeliveryFormat = ArtifactDelivery["formats"][number];
-export type SketchiCodeModeExecuteOutput = typeof ExecuteResultContract.Type &
-	Record<string, unknown>;
+type SketchiCodeModeExecuteOutput = typeof ExecuteResultContract.Type & Record<string, unknown>;
 /** Wait in the sandbox too: an unawaited RPC may not have reached the host yet. */
 function trackSandboxBuilds(code: string, operationNames: string): string {
 	return `async () => {

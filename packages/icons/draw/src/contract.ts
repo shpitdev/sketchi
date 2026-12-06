@@ -15,7 +15,6 @@ export const IconDrawRequestSchema = Schema.Struct({
 	/** The author model; omitted uses the service default. */
 	model: Schema.optionalKey(Schema.String),
 });
-export interface IconDrawRequest extends Schema.Schema.Type<typeof IconDrawRequestSchema> {}
 
 const ModelUsage = Schema.Struct({
 	/** Uncached input; cache reads and writes are counted separately. */
@@ -42,7 +41,7 @@ const IconDrawUsage = Schema.Struct({
 	ms: Schema.Number,
 	byCall: Schema.Array(ModelCall),
 });
-export interface IconDrawUsage extends Schema.Schema.Type<typeof IconDrawUsage> {}
+interface IconDrawUsage extends Schema.Schema.Type<typeof IconDrawUsage> {}
 
 export const IconJudgeVerdict = Schema.Struct({
 	recognizable: Schema.Boolean,

@@ -21,7 +21,7 @@ import {
 	type SankeyText,
 } from "./layout";
 
-export const SANKEY_MARK_ROLE = "sankey-mark";
+const SANKEY_MARK_ROLE = "sankey-mark";
 
 /** A Sankey mark keeps its role only while it still reads as one: an unlabeled shape on its Sankey id. */
 export function isStructurallyValidSankeyMark(element: {
@@ -47,8 +47,8 @@ const BAND_OPACITY = 45;
 const KNOCKOUT_OPACITY = 75;
 
 /** Scene ids of a node's bar and label and of a flow's band and value. */
-export const sankeyNodeId = (id: string) => `sankey:node:${id}`;
-export const sankeyLinkId = (source: string, target: string) => `sankey:link:${source}:${target}`;
+const sankeyNodeId = (id: string) => `sankey:node:${id}`;
+const sankeyLinkId = (source: string, target: string) => `sankey:link:${source}:${target}`;
 
 function round(value: number): number {
 	return Math.round(value * 100) / 100;
@@ -72,7 +72,7 @@ function textElement(id: string, text: SankeyText, groupIds: string[]): TextScen
 }
 
 /** Draw a laid-out Sankey diagram: bands behind, bars over them, then every label. */
-export function sankeySceneFromLayout(diagram: SankeyDiagram, layout: SankeyLayout): CanvasSpec {
+function sankeySceneFromLayout(diagram: SankeyDiagram, layout: SankeyLayout): CanvasSpec {
 	const labelOf = new Map(diagram.nodes.map((node) => [node.id, node.label]));
 	const flowParts = unitParts(diagram.unit);
 	const back: SceneElement[] = [];

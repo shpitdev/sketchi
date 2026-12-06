@@ -35,7 +35,6 @@ import {
 } from "../gantt/routing";
 import {
 	layoutOrgChart,
-	type OrgLayout,
 	type OrgPoint,
 	type OrgRect,
 	type OrgTreeNode,
@@ -989,10 +988,4 @@ export function renderOrgChartDiagram(diagram: OrgChartDiagram): CanvasSpec {
 		layouts: [],
 		zOrder: moved.map((element) => element.id),
 	};
-}
-
-/** The placement an org chart renders with, before padding: its cards, lines, regions and search. */
-export function layoutOrgChartDiagram(diagram: OrgChartDiagram): OrgLayout {
-	const regions = regionRoots(diagram);
-	return layoutOrgChart(buildTrees(diagram, measureCards(diagram, regions), regions));
 }

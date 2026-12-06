@@ -3,13 +3,9 @@
 // `./contract`; agent limits from `./policy`.
 export {
 	ArtifactStorage,
-	ArtifactStorageError,
 	ArtifactStorageMemory,
 	makeMemoryArtifactStorage,
 	makeObjectBucketArtifactStorage,
-	type ArtifactStorageShape,
-	type ArtifactObjectBucket,
-	type ArtifactObjectBucketObject,
 	type StoredArtifactFormat,
 } from "./artifacts";
 export { observeCodeModeBoundary } from "./boundary";

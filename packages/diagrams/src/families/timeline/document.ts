@@ -12,11 +12,11 @@ import {
 import { cleanToolString, slug } from "../../clean-text";
 import { DiagramStyle, SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
 
-export const timelineDiagramType = "timeline" as const;
+const timelineDiagramType = "timeline" as const;
 export const TIMELINE_MAX_EVENTS = 60;
 export const TIMELINE_MAX_LANES = 6;
-export const TIMELINE_EVENT_KINDS = ["event", "milestone"] as const;
-export const TimelineEventKindSchema = Schema.Literals(TIMELINE_EVENT_KINDS);
+const TIMELINE_EVENT_KINDS = ["event", "milestone"] as const;
+const TimelineEventKindSchema = Schema.Literals(TIMELINE_EVENT_KINDS);
 export type TimelineEventKind = (typeof TIMELINE_EVENT_KINDS)[number];
 
 /** A dated or ordered point, or a dated span when `end` is present. Never a dependency. */
@@ -74,7 +74,7 @@ export function normalizeTimeline(document: TimelineDocument): TimelineDiagram {
 	};
 }
 
-export type TimelineDateGranularity = "year" | "month" | "day" | "instant";
+type TimelineDateGranularity = "year" | "month" | "day" | "instant";
 
 /** A parsed timeline date: the period it names, in UTC epoch milliseconds. */
 export interface TimelineDate {
@@ -169,7 +169,7 @@ export function parseTimelineDate(value: string): TimelineDate | undefined {
 	};
 }
 
-export function isTimelineDate(value: string): boolean {
+function isTimelineDate(value: string): boolean {
 	return parseTimelineDate(value) !== undefined;
 }
 
@@ -181,7 +181,6 @@ export const TimelineValidationIssueCodeSchema = Schema.Literals([
 	"invalid_timeline_lane",
 	"timeline_too_large",
 ]);
-export type TimelineValidationIssueCode = typeof TimelineValidationIssueCodeSchema.Type;
 export const TimelineValidationIssue = Schema.Struct({
 	code: TimelineValidationIssueCodeSchema,
 	path: Schema.String,
@@ -204,7 +203,7 @@ export function timelineLanes(diagram: TimelineDiagram): string[] {
 	return lanes;
 }
 
-export function getTimelineValidationIssues(diagram: TimelineDiagram): TimelineValidationIssue[] {
+function getTimelineValidationIssues(diagram: TimelineDiagram): TimelineValidationIssue[] {
 	const issues: TimelineValidationIssue[] = [];
 	if (diagram.events.length === 0 || diagram.events.length > TIMELINE_MAX_EVENTS)
 		issues.push({

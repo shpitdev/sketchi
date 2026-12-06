@@ -461,11 +461,7 @@ function intersectShape(shape: BindableShape, line: Segment, offset: number): Po
 }
 
 /** Excalidraw's determineFocusPoint: the point inside the shape a focus aims at. */
-export function excalidrawFocusPoint(
-	shape: BindableShape,
-	focus: number,
-	adjacentPoint: Point,
-): Point {
+function excalidrawFocusPoint(shape: BindableShape, focus: number, adjacentPoint: Point): Point {
 	const center = shapeCenter(shape);
 	if (focus === 0) return center;
 	const { x, y, width, height } = shape;

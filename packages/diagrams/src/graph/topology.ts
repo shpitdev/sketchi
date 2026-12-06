@@ -11,7 +11,7 @@ export interface FlowGraph {
 	readonly graph: Graph.DirectedGraph<string, LayoutEdge>;
 	readonly indices: ReadonlyMap<string, Graph.NodeIndex>;
 }
-export function flowGraph(nodes: readonly GraphNode[], edges: readonly LayoutEdge[]): FlowGraph {
+function flowGraph(nodes: readonly GraphNode[], edges: readonly LayoutEdge[]): FlowGraph {
 	const indices = new Map<string, Graph.NodeIndex>();
 	const graph = Graph.directed<string, LayoutEdge>((mutable) => {
 		const index = (id: string) => {

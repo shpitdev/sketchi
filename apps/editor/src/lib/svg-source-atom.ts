@@ -15,7 +15,7 @@ const oversized = () =>
 	new SvgSourceError({ message: "Icon SVG exceeds the 1 MB workspace import limit." });
 
 /** The application Registry owns the transport and each URL's request lifetime. */
-export const svgHttpLayer = Atom.make<Layer.Layer<HttpClient.HttpClient>>(FetchHttpClient.layer);
+const svgHttpLayer = Atom.make<Layer.Layer<HttpClient.HttpClient>>(FetchHttpClient.layer);
 const runtime = Atom.runtime((get) => get(svgHttpLayer));
 
 const loadSource = Effect.fn("SvgWorkspace.loadSource")(

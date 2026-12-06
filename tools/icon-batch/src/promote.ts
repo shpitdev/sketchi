@@ -3,7 +3,7 @@ import { Effect, FileSystem, Path, Schema } from "effect";
 
 import { type MarkRecord } from "./store";
 
-export interface Promotion {
+interface Promotion {
 	readonly written: readonly string[];
 	/** Recognized marks left out, with why. */
 	readonly skipped: ReadonlyArray<{ readonly slug: string; readonly reason: string }>;

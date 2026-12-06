@@ -12,13 +12,13 @@ import {
 	type VennBox,
 	type VennCircle,
 } from "./layout";
-export interface VennSetReadout {
+interface VennSetReadout {
 	readonly index: number;
 	readonly label: string;
 	readonly circle: VennCircle;
 	readonly fillOpacity?: number;
 }
-export interface VennRegionReadout {
+interface VennRegionReadout {
 	/** Set indexes, ascending. */
 	readonly key: readonly number[];
 	readonly label?: string;

@@ -56,7 +56,7 @@ interface DeviceMetrics {
 	readonly headings: readonly [number, number, number];
 }
 
-export const WIREFRAME_DEVICE_METRICS: Readonly<Record<WireframeDevice, DeviceMetrics>> = {
+const WIREFRAME_DEVICE_METRICS: Readonly<Record<WireframeDevice, DeviceMetrics>> = {
 	desktop: {
 		width: 1280,
 		minHeight: 800,
@@ -143,7 +143,7 @@ const FILL = "#f1f3f5";
 const FILL_DARK = "#e9ecef";
 const WHITE = "#ffffff";
 /** The one accent: primary actions, links, and what is selected or on. */
-export const WIREFRAME_ACCENT = "#1971c2";
+const WIREFRAME_ACCENT = "#1971c2";
 const ACCENT_TINT = "#e7f5ff";
 const SCRIM = "#343a40";
 
@@ -196,7 +196,7 @@ interface Scope {
 }
 
 /** How a container arranges its children, for the spacing invariant. */
-export interface WireframeFlow {
+interface WireframeFlow {
 	readonly axis: "column" | "row" | "grid";
 	readonly gap: number;
 	/** The free space of a row spread between its children, so gaps vary. */
@@ -2197,7 +2197,7 @@ export interface WireframeLayoutComponent {
 	readonly group: string;
 }
 
-export interface WireframeLayoutScreen {
+interface WireframeLayoutScreen {
 	readonly id: string;
 	readonly device: WireframeDevice;
 	readonly frame: Box;
@@ -2207,7 +2207,7 @@ export interface WireframeLayoutScreen {
 }
 
 /** A control that opens another screen, and whether its arrow found a route. */
-export interface WireframeLayoutNavigation {
+interface WireframeLayoutNavigation {
 	readonly screen: string;
 	readonly path: string;
 	readonly target: string;
@@ -2608,9 +2608,9 @@ export function renderWireframeDiagram(diagram: WireframeDiagram): {
 }
 
 /** The node id a screen's frame binds the arrows of the controls that open it with. */
-export const wireframeScreenNodeId = (screen: string) => `screen:${screen}`;
+const wireframeScreenNodeId = (screen: string) => `screen:${screen}`;
 /** The id of the arrow from the control at `path` on `screen`. */
-export const wireframeNavigationId = (screen: string, path: string) => `nav:${screen}:${path}`;
+const wireframeNavigationId = (screen: string, path: string) => `nav:${screen}:${path}`;
 
 /** The box a text element is stored with, centered on its point. */
 function textBox(text: TextSceneElement): NavigationBox {

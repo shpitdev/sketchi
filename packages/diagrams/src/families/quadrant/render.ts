@@ -22,7 +22,7 @@ import {
 	type QuadrantKey,
 } from "./document";
 
-export const QUADRANT_MARK_ROLE = "quadrant-mark";
+const QUADRANT_MARK_ROLE = "quadrant-mark";
 
 /** A quadrant mark keeps its role only while it still reads as one: an unlabeled shape on its chart id. */
 export function isStructurallyValidQuadrantMark(element: {
@@ -38,9 +38,9 @@ export function isStructurallyValidQuadrantMark(element: {
 }
 
 /** The plot's side, in pixels; a crowded chart grows through these until its labels read. */
-export const QUADRANT_PLOT_SIZES = [560, 640, 720, 800, 880, 960] as const;
+const QUADRANT_PLOT_SIZES = [560, 640, 720, 800, 880, 960] as const;
 /** A dot's diameter, its surface ring included. */
-export const QUADRANT_DOT_SIZE = 12;
+const QUADRANT_DOT_SIZE = 12;
 
 const PADDING = 40;
 const TITLE_FONT = 20;
@@ -412,7 +412,7 @@ export function quadrantBoxDistance(box: QuadrantBox, point: ScenePoint): number
 export const QUADRANT_NEAREST_MARGIN = 2;
 
 /** How near a dot level with a label, or in line with it, reads as the label's own. */
-export const QUADRANT_PAIRING_REACH = 48;
+const QUADRANT_PAIRING_REACH = 48;
 
 /**
  * The other dot a label beside its own would read as. A reader pairs a label with a dot
@@ -1068,7 +1068,7 @@ function minimumPlotSize(diagram: QuadrantDiagram): number | undefined {
  * The smallest plot whose labels all sit clear, and beside their dots for all but a few;
  * a chart with no such plot is rejected with a repair hint.
  */
-export function planQuadrantLayout(
+function planQuadrantLayout(
 	diagram: QuadrantDiagram,
 ): Result.Result<QuadrantPlan, QuadrantValidationError> {
 	return Result.gen(function* () {

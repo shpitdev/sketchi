@@ -86,7 +86,7 @@ function hex(value: number): string {
 	return value.toString(16).padStart(2, "0");
 }
 
-export function rgbHex(red: number, green: number, blue: number): string {
+function rgbHex(red: number, green: number, blue: number): string {
 	return `#${hex(red)}${hex(green)}${hex(blue)}`;
 }
 
@@ -106,7 +106,7 @@ export function colorDistance(left: string, right: string): number {
  * pixel color of its cluster, so flat brand fills come back exactly and
  * anti-aliased edges fall below the share floor.
  */
-export function markPalette(pixels: MarkPixels, box: MarkBox): MarkColor[] {
+function markPalette(pixels: MarkPixels, box: MarkBox): MarkColor[] {
 	const { data, width } = pixels;
 	const step = Math.max(1, Math.floor(Math.sqrt((box.width * box.height) / MAX_SAMPLES)));
 	const exact = new Map<number, number>();
@@ -139,7 +139,7 @@ export function markPalette(pixels: MarkPixels, box: MarkBox): MarkColor[] {
 }
 
 /** Ink coverage over the mark's square, cell by cell. */
-export function markGrid(pixels: MarkPixels, box: MarkBox): string {
+function markGrid(pixels: MarkPixels, box: MarkBox): string {
 	const { data, width, height } = pixels;
 	const square = squareAround(box);
 	const cell = square.width / MARK_GRID_CELLS;

@@ -30,7 +30,7 @@ const { no, sure, yes } = FAMILY_THRESHOLDS;
  * "sure": the re-check's Choice is sure of it. "separated": the separating question picked it
  * over the runner-up. "leading": the separating question settled nothing, so the Choice's pick.
  */
-export type FamilyDecision =
+type FamilyDecision =
 	| {
 			readonly _tag: "Decided";
 			readonly family: DiagramTypeValue;
@@ -72,7 +72,7 @@ export class DiagramFamilyNarrowing extends Context.Service<
 const familyOf = (option: FamilyOptionName) => FAMILY_OPTIONS[option].family;
 
 /** A Choice's probability per family: a flowchart's two options add up. */
-export function familyProbabilities(
+function familyProbabilities(
 	probabilities: Readonly<Record<string, number>>,
 ): Map<DiagramTypeValue, number> {
 	const byFamily = new Map<DiagramTypeValue, number>();
@@ -106,14 +106,14 @@ function leadingOption(
 }
 
 /** How likely `a`, rather than `b`, is the right kind, by the question separating the two. */
-export type Separation = (a: FamilyOptionName, b: FamilyOptionName) => number | undefined;
+type Separation = (a: FamilyOptionName, b: FamilyOptionName) => number | undefined;
 
 /**
  * One family from a re-check. A Choice at or above `sure` decides its family. Otherwise the
  * question separating the two most likely families decides: a yes for either one picks it, and
  * an answer between leaves the Choice's pick.
  */
-export function decideFamily(
+function decideFamily(
 	choice: Readonly<Record<string, number>>,
 	separation: Separation,
 ): FamilyDecision {
@@ -182,14 +182,11 @@ const askJev = Effect.fn("diagramGeneration.familyNarrowing.round")(function* (
 	return response.answers;
 });
 
-export { askJev as askFamilyQuestions, distributionOf, probabilityOf };
-export type { Answers as FamilyAnswers, Question as FamilyQuestion };
-
 // ---------------------------------------------------------------------------------------
 // The narrowing
 
 /** The service over a DecisionModel, each Jev request cut off after `timeoutMs`. */
-export const makeDiagramFamilyNarrowing = (options: { readonly timeoutMs: number }) =>
+const makeDiagramFamilyNarrowing = (options: { readonly timeoutMs: number }) =>
 	Effect.gen(function* () {
 		const model = yield* DecisionModel.DecisionModel;
 		const narrow = Effect.fn("diagramGeneration.familyNarrowing")(function* (
@@ -222,7 +219,7 @@ export const makeDiagramFamilyNarrowing = (options: { readonly timeoutMs: number
 		return DiagramFamilyNarrowing.of({ narrow });
 	});
 
-export class FamilyNarrowingTimeoutError extends Schema.TaggedError<
+class FamilyNarrowingTimeoutError extends Schema.TaggedError<
 	FamilyNarrowingTimeoutError,
 	{ readonly brand: unique symbol }
 >()("FamilyNarrowingTimeoutError", { message: Schema.String, timeoutMs: Schema.Number }) {}

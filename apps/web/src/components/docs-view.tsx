@@ -10,7 +10,7 @@ import {
 } from "../lib/cli-package";
 import type { WebSurfaceUrls } from "../lib/surface-urls";
 
-export interface DocsNavEntry {
+interface DocsNavEntry {
 	href: string;
 	label: string;
 }

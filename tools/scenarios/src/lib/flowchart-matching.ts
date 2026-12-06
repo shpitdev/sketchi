@@ -54,7 +54,7 @@ export function flowchartGroupsAround(
  * A part may instead name a group around the node that owns the entry
  * (`Next.js page receives question` inside a `Vercel` group).
  */
-export function flowchartNamesEntryParts(
+function flowchartNamesEntryParts(
 	diagram: Pick<FlowchartDiagram, "groups">,
 	nodes: readonly FlowchartNode[],
 	parts: NonNullable<RequiredStep["entryParts"]>,

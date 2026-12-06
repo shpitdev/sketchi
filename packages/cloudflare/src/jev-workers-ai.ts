@@ -74,7 +74,7 @@ const bindingClient = (ai: WorkersAiRunner) =>
 	);
 
 /** A TypeSafe DecisionModel with only its HTTP transport replaced by AI.run. */
-export const makeWorkersAiJev = Effect.fn("WorkersAiJev.make")(function* (options: {
+const makeWorkersAiJev = Effect.fn("WorkersAiJev.make")(function* (options: {
 	readonly ai: WorkersAiRunner;
 	/** A Jev version, such as `jev-1.14.0`. */
 	readonly model: string;

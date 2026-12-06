@@ -18,7 +18,7 @@ import type { DiagramScenarioDifficulty } from "./diagram-scenarios";
  * and its label contains any alternative, case-insensitively; a final state
  * or a choice may go unlabeled, so one without `labels` matches by kind.
  */
-export interface StateMachineScenarioState {
+interface StateMachineScenarioState {
 	readonly labels?: readonly string[];
 	readonly kind?: StateMachineStateKind;
 	/** The composite the prompt puts this state in, by its key. */
@@ -33,7 +33,7 @@ export interface StateMachineScenarioState {
  * `guard`, the effect in `action`. A transition into or out of a composite
  * must start or end at the composite itself, not one of its substates.
  */
-export interface StateMachineScenarioTransition {
+interface StateMachineScenarioTransition {
 	readonly source: string;
 	readonly target: string;
 	readonly event?: readonly string[];

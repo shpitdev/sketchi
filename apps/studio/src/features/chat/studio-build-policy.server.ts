@@ -80,10 +80,10 @@ function groundSpecIcons(
 }
 
 /** Studio has no editFlowchart: a build that misses what the request states is fixed by one more build. */
-export const STUDIO_COVERAGE_HINT =
+const STUDIO_COVERAGE_HINT =
 	"Call build_flowchart once more with the complete spec, fixing this, before you answer.";
 /** Once that build is spent, the diagram stands as it is. */
-export const STUDIO_COVERAGE_FINAL_HINT =
+const STUDIO_COVERAGE_FINAL_HINT =
 	"No build is left this turn: answer with this diagram, and tell the user what it still misses.";
 
 const missesRequest = (result: BuildFlowchartResult) =>

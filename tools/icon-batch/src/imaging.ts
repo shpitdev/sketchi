@@ -35,7 +35,7 @@ const ROOT_TAG = /<svg\b[^>]*>/u;
 const SIZING_ATTRIBUTES = /\s(?:viewBox|width|height|preserveAspectRatio)\s*=\s*(["'])[^"']*\1/gu;
 
 /** The same drawing framed on `box` (in its own units) and drawn `size` px square. */
-export function reframeSvg(svg: string, box: SvgViewBox, size: number): string {
+function reframeSvg(svg: string, box: SvgViewBox, size: number): string {
 	return svg.replace(ROOT_TAG, (tag) => {
 		const stripped = tag.replace(SIZING_ATTRIBUTES, "");
 		const attributes = ` viewBox="${box.minX} ${box.minY} ${box.width} ${box.height}" width="${size}" height="${size}" preserveAspectRatio="xMidYMid meet"`;

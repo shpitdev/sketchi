@@ -61,127 +61,114 @@ export const DiagramSelector = Schema.Struct({
 
 export interface DiagramSelector extends Schema.Schema.Type<typeof DiagramSelector> {}
 
-export const DiagramStylePatch = Schema.Struct({
+const DiagramStylePatch = Schema.Struct({
 	strokeColor: optionalContract(HexColor),
 	fillColor: optionalContract(HexColor),
 	textColor: optionalContract(HexColor),
 	backgroundColor: optionalContract(HexColor),
 }).annotate({ identifier: undefined });
 
-export interface DiagramStylePatch extends Schema.Schema.Type<typeof DiagramStylePatch> {}
+interface DiagramStylePatch extends Schema.Schema.Type<typeof DiagramStylePatch> {}
 
-export const DIAGRAM_SHAPES = ["rectangle", "diamond", "ellipse", "circle", "polygon"] as const;
-export const DiagramShapeSchema = Object.assign(literals(DIAGRAM_SHAPES), {
+const DIAGRAM_SHAPES = ["rectangle", "diamond", "ellipse", "circle", "polygon"] as const;
+const DiagramShapeSchema = Object.assign(literals(DIAGRAM_SHAPES), {
 	options: DIAGRAM_SHAPES,
 });
-export type DiagramShape = typeof DiagramShapeSchema.Type;
 
-export const SetDefaultStyleOperation = Schema.Struct({
+const SetDefaultStyleOperation = Schema.Struct({
 	op: stringLiteral("setDefaultStyle"),
 	style: requiredObject(DiagramStylePatch),
 }).annotate({ identifier: undefined });
 
-export interface SetDefaultStyleOperation extends Schema.Schema.Type<
-	typeof SetDefaultStyleOperation
-> {}
-export const SetStyleOperation = Schema.Struct({
+interface SetDefaultStyleOperation extends Schema.Schema.Type<typeof SetDefaultStyleOperation> {}
+const SetStyleOperation = Schema.Struct({
 	op: stringLiteral("setStyle"),
 	selector: requiredObject(DiagramSelector),
 	style: requiredObject(DiagramStylePatch),
 }).annotate({ identifier: undefined });
 
-export interface SetStyleOperation extends Schema.Schema.Type<typeof SetStyleOperation> {}
-export const SetShapeOperation = Schema.Struct({
+interface SetStyleOperation extends Schema.Schema.Type<typeof SetStyleOperation> {}
+const SetShapeOperation = Schema.Struct({
 	op: stringLiteral("setShape"),
 	selector: requiredObject(DiagramSelector),
 	shape: DiagramShapeSchema,
 }).annotate({ identifier: undefined });
 
-export interface SetShapeOperation extends Schema.Schema.Type<typeof SetShapeOperation> {}
-export const TranslateOperation = Schema.Struct({
+interface SetShapeOperation extends Schema.Schema.Type<typeof SetShapeOperation> {}
+const TranslateOperation = Schema.Struct({
 	op: stringLiteral("translate"),
 	selector: requiredObject(DiagramSelector),
 	dx: FiniteNumber,
 	dy: FiniteNumber,
 }).annotate({ identifier: undefined });
 
-export interface TranslateOperation extends Schema.Schema.Type<typeof TranslateOperation> {}
-export const ReplaceTextOperation = Schema.Struct({
+interface TranslateOperation extends Schema.Schema.Type<typeof TranslateOperation> {}
+const ReplaceTextOperation = Schema.Struct({
 	op: stringLiteral("replaceText"),
 	selector: requiredObject(DiagramSelector),
 	text: RequiredNonEmptyString,
 }).annotate({ identifier: undefined });
 
-export interface ReplaceTextOperation extends Schema.Schema.Type<typeof ReplaceTextOperation> {}
-export const RerouteEdgesOperation = Schema.Struct({
+interface ReplaceTextOperation extends Schema.Schema.Type<typeof ReplaceTextOperation> {}
+const RerouteEdgesOperation = Schema.Struct({
 	op: stringLiteral("rerouteEdges"),
 	selector: optionalContract(DiagramSelector),
 }).annotate({ identifier: undefined });
 
-export interface RerouteEdgesOperation extends Schema.Schema.Type<typeof RerouteEdgesOperation> {}
+interface RerouteEdgesOperation extends Schema.Schema.Type<typeof RerouteEdgesOperation> {}
 
 const PatchElementIds = requiredArray(nonEmptyArray(NonEmptyString));
 
-export const InsertElementsOperation = Schema.Struct({
+const InsertElementsOperation = Schema.Struct({
 	op: stringLiteral("insert"),
 	elements: requiredArray(nonEmptyArray(CanvasElementInput)),
 	beforeId: optionalContract(NonEmptyString),
 	afterId: optionalContract(NonEmptyString),
 }).annotate({ identifier: undefined });
 
-export interface InsertElementsOperation extends Schema.Schema.Type<
-	typeof InsertElementsOperation
-> {}
+interface InsertElementsOperation extends Schema.Schema.Type<typeof InsertElementsOperation> {}
 
-export const RemoveElementsOperation = Schema.Struct({
+const RemoveElementsOperation = Schema.Struct({
 	op: stringLiteral("remove"),
 	selector: requiredObject(DiagramSelector),
 }).annotate({ identifier: undefined });
 
-export interface RemoveElementsOperation extends Schema.Schema.Type<
-	typeof RemoveElementsOperation
-> {}
+interface RemoveElementsOperation extends Schema.Schema.Type<typeof RemoveElementsOperation> {}
 
-export const ReplaceElementOperation = Schema.Struct({
+const ReplaceElementOperation = Schema.Struct({
 	op: stringLiteral("replace"),
 	id: RequiredNonEmptyString,
 	element: requiredObject(CanvasElementInput),
 }).annotate({ identifier: undefined });
 
-export interface ReplaceElementOperation extends Schema.Schema.Type<
-	typeof ReplaceElementOperation
-> {}
+interface ReplaceElementOperation extends Schema.Schema.Type<typeof ReplaceElementOperation> {}
 
-export const ReorderElementsOperation = Schema.Struct({
+const ReorderElementsOperation = Schema.Struct({
 	op: stringLiteral("reorder"),
 	ids: PatchElementIds,
 	beforeId: optionalContract(NonEmptyString),
 	afterId: optionalContract(NonEmptyString),
 }).annotate({ identifier: undefined });
 
-export interface ReorderElementsOperation extends Schema.Schema.Type<
-	typeof ReorderElementsOperation
-> {}
+interface ReorderElementsOperation extends Schema.Schema.Type<typeof ReorderElementsOperation> {}
 
-export const GroupElementsOperation = Schema.Struct({
+const GroupElementsOperation = Schema.Struct({
 	op: stringLiteral("group"),
 	ids: PatchElementIds,
 	groupId: RequiredNonEmptyString,
 }).annotate({ identifier: undefined });
 
-export interface GroupElementsOperation extends Schema.Schema.Type<typeof GroupElementsOperation> {}
+interface GroupElementsOperation extends Schema.Schema.Type<typeof GroupElementsOperation> {}
 
-export const UngroupElementsOperation = Schema.Struct({
+const UngroupElementsOperation = Schema.Struct({
 	op: stringLiteral("ungroup"),
 	ids: PatchElementIds,
 	groupId: optionalContract(NonEmptyString),
 }).annotate({ identifier: undefined });
 
-export interface UngroupElementsOperation extends Schema.Schema.Type<
-	typeof UngroupElementsOperation
-> {}
+interface UngroupElementsOperation extends Schema.Schema.Type<typeof UngroupElementsOperation> {}
 
-export const DiagramPatchOperationSchema = Schema.Union(
+const DiagramPatchOperationSchema = Schema.Union(
 	[
 		SetDefaultStyleOperation,
 		SetStyleOperation,
@@ -206,33 +193,30 @@ export const DiagramPatchOperationSchema = Schema.Union(
 });
 export type DiagramPatchOperation = typeof DiagramPatchOperationSchema.Type;
 
-export const ArtifactPatchSource = Schema.Struct({
+const ArtifactPatchSource = Schema.Struct({
 	artifactId: RequiredNonEmptyString,
 	format: optionalContract(stringLiteral("scene")),
 }).annotate({ identifier: undefined });
 
-export interface ArtifactPatchSource extends Schema.Schema.Type<typeof ArtifactPatchSource> {}
+interface ArtifactPatchSource extends Schema.Schema.Type<typeof ArtifactPatchSource> {}
 
-export const InlineScenePatchSource = Schema.Struct({
+const InlineScenePatchSource = Schema.Struct({
 	scene: requiredObject(CanvasInput),
 }).annotate({ identifier: undefined });
 
-export interface InlineScenePatchSource extends Schema.Schema.Type<typeof InlineScenePatchSource> {}
-export const DiagramPatchSourceSchema = Schema.Union([
+interface InlineScenePatchSource extends Schema.Schema.Type<typeof InlineScenePatchSource> {}
+const DiagramPatchSourceSchema = Schema.Union([
 	ArtifactPatchSource,
 	InlineScenePatchSource,
 ]).annotate({ message: "Invalid input" });
-export type DiagramPatchSource = typeof DiagramPatchSourceSchema.Type;
 
-export const ApplyDiagramPatchOptions = Schema.Struct({
+const ApplyDiagramPatchOptions = Schema.Struct({
 	artifactFormats: ArtifactFormatsOption,
 	inlineArtifacts: InlineArtifactsOption,
 	preserveConnectivity: optionalContract(Schema.Boolean),
 }).annotate({ identifier: undefined });
 
-export interface ApplyDiagramPatchOptions extends Schema.Schema.Type<
-	typeof ApplyDiagramPatchOptions
-> {}
+interface ApplyDiagramPatchOptions extends Schema.Schema.Type<typeof ApplyDiagramPatchOptions> {}
 
 export const ApplyDiagramPatchRequest = Schema.Struct({
 	requestId: optionalContract(NonEmptyString),

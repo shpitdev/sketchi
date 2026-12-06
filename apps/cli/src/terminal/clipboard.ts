@@ -76,8 +76,8 @@ const present = (value: string | undefined) => value !== undefined && value.trim
  * clipboards Sketchi does not detect (WSL's clip.exe wrappers, remote sessions) and keeps
  * every test that spawns the CLI away from the real clipboard on any OS.
  */
-export const SKETCHI_CLIPBOARD_COMMAND_ENV = "SKETCHI_CLIPBOARD_COMMAND";
-export const CLIPBOARD_OFF = "off";
+const SKETCHI_CLIPBOARD_COMMAND_ENV = "SKETCHI_CLIPBOARD_COMMAND";
+const CLIPBOARD_OFF = "off";
 
 export function clipboardTool(
 	platform: NodeJS.Platform,
@@ -258,7 +258,7 @@ export interface ClipboardLayerOptions {
 }
 
 /** The live clipboard; its file tools stage the PNG through the platform FileSystem. */
-export function makeClipboardLayer(options: ClipboardLayerOptions = {}) {
+function makeClipboardLayer(options: ClipboardLayerOptions = {}) {
 	const platform = options.platform ?? process.platform;
 	const env = options.env ?? process.env;
 	const timeout = options.timeout ?? "10 seconds";

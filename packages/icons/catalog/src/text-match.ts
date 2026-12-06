@@ -2,7 +2,7 @@ import { searchIcons, type SearchableIcon } from "./search";
 import { isDistinctiveWord, isEnglishWord, isGenericTechWord, termTokens, wordsOf } from "./terms";
 
 /** Most catalog terms a prompt can offer one diagram. */
-export const MAX_TEXT_ICON_MATCHES = 24;
+const MAX_TEXT_ICON_MATCHES = 24;
 
 /** One word of free text, with the context that decides how much it says. */
 interface TextToken {
@@ -317,7 +317,7 @@ export function matchIconMentions<Icon extends SearchableIcon>(
 }
 
 /** Catalog icons named in free text, in order of first mention. */
-export function matchIconsInText<Icon extends SearchableIcon>(
+function matchIconsInText<Icon extends SearchableIcon>(
 	text: string,
 	icons: readonly Icon[],
 	limit = MAX_TEXT_ICON_MATCHES,
@@ -453,7 +453,7 @@ export function labelLogos<Icon extends SearchableIcon>(
  * draws one logo, the first: "Next.js page on Vercel" and "Vercel-hosted Next.js page" both
  * draw Next.js.
  */
-export function primaryFirst<Mention extends IconMention>(mentions: readonly Mention[]): Mention[] {
+function primaryFirst<Mention extends IconMention>(mentions: readonly Mention[]): Mention[] {
 	// An everyday word that is also a generic product ("Edge function", "Storage service") never
 	// outranks an unmistakable name, even the platform's.
 	const generic = (mention: Mention) => !mention.distinctive && isGenericMark(mention.icon);

@@ -29,7 +29,7 @@ export function listAlternatives(values: readonly string[]): string {
 const NATIVE_KINDS = DIAGRAM_TYPES.map((type) => `"${type}"`);
 
 /** A catalog logo the prompt names; the only slugs a node icon may use. */
-export const DiagramGenerationLogo = Schema.Struct({
+const DiagramGenerationLogo = Schema.Struct({
 	aliases: Schema.optionalKey(Schema.Array(Schema.String)),
 	/** The product's everyday-word name means it in every label (see NamedLogo.alwaysNamed). */
 	alwaysNamed: Schema.optionalKey(Schema.Literal(true)),
@@ -39,7 +39,7 @@ export const DiagramGenerationLogo = Schema.Struct({
 	slug: Schema.String,
 }).annotate({ identifier: "DiagramGenerationLogo" });
 
-export interface DiagramGenerationLogo extends Schema.Schema.Type<typeof DiagramGenerationLogo> {}
+interface DiagramGenerationLogo extends Schema.Schema.Type<typeof DiagramGenerationLogo> {}
 
 export const DiagramGenerationPrompt = Schema.Struct({
 	id: Schema.String,
@@ -438,7 +438,7 @@ const FAMILY_EXAMPLES: Partial<Readonly<Record<DiagramTypeValue, { readonly diag
 };
 
 /** The family a prompt is built for: the caller's type, or the one an untyped request names. */
-export function promptFamily(prompt: DiagramGenerationPrompt): DiagramTypeValue | undefined {
+function promptFamily(prompt: DiagramGenerationPrompt): DiagramTypeValue | undefined {
 	return prompt.requestedType ?? prompt.routedType;
 }
 

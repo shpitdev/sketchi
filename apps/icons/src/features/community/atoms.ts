@@ -11,7 +11,7 @@ import {
 	refreshOnReconnect,
 } from "../browser/query";
 
-export class CommunityApi extends AtomHttpApi.Service<CommunityApi>()("IconsCommunityApi", {
+class CommunityApi extends AtomHttpApi.Service<CommunityApi>()("IconsCommunityApi", {
 	api: CommunityHttpApi,
 	httpClient: (get) => get(queryHttpLayer),
 	transformClient: browserOrigin,

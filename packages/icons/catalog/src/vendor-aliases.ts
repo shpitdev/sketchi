@@ -99,9 +99,3 @@ export function vendorAliases(icon: {
 			: [];
 	return [...swapped, ...bare];
 }
-
-/** Every slug the lists above name, so a test can hold them to the catalog. */
-export const VENDOR_ALIAS_SLUGS: readonly string[] = [
-	...Object.keys(AWS_BARE_NAMES),
-	...Object.keys(AWS_RESOURCE_NAMES),
-];

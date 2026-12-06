@@ -3,7 +3,7 @@ import { estimateTextWidth } from "@sketchi/drawing";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-export type GanttTickUnit = "day" | "week" | "month" | "quarter" | "year";
+type GanttTickUnit = "day" | "week" | "month" | "quarter" | "year";
 
 /** One tick cell `[start, end)` in days, labeled at its center. */
 export interface GanttAxisCell {

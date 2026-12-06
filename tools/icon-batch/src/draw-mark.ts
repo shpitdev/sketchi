@@ -20,7 +20,7 @@ import { NodeIconImaging } from "./imaging";
 import { type BatchAuthor, type StoredAttempt } from "./store";
 
 /** Studio's judge (`DEFAULT_JUDGE_MODEL` in apps/studio/src/features/icons/draw.server.ts). */
-export const JUDGE_MODEL = "gemini-3.8-flash";
+const JUDGE_MODEL = "gemini-3.8-flash";
 
 /** USD per million tokens, to estimate a draw's cost before the gateway's logs price it. */
 const PRICES: Readonly<
@@ -38,7 +38,7 @@ function authorPrice(model: string) {
 	);
 }
 
-export function estimateCallCost(call: ModelCall): number {
+function estimateCallCost(call: ModelCall): number {
 	const price = call.role === "judge" ? JUDGE_PRICE : authorPrice(call.model);
 	return (
 		(call.usage.inputTokens * price.input +
@@ -111,7 +111,7 @@ export interface MarkAttempt extends StoredAttempt {
  * limit ("Amazon OpenSearch Service Cluster Administrator Node"): the vendor
  * prefix goes first, then whole words from the end.
  */
-export function drawName(name: string): string {
+function drawName(name: string): string {
 	if (name.length <= ICON_NAME_MAX_LENGTH) return name;
 	const words = name.replace(/^(?:Amazon|AWS) /u, "").split(" ");
 	while (words.join(" ").length > ICON_NAME_MAX_LENGTH && words.length > 1) words.pop();

@@ -182,7 +182,7 @@ function wrongTypeFailure(candidate: DiagramGenerationCandidate): GenerateFailur
 		),
 	]);
 }
-export function buildFailure(
+function buildFailure(
 	result: Extract<
 		BuildResult,
 		{

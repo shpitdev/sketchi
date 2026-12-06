@@ -11,21 +11,21 @@ import {
 } from "effect";
 import { cleanToolString, slug } from "../../clean-text";
 import { DiagramStyle, SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
-export const vennDiagramType = "venn" as const;
+const vennDiagramType = "venn" as const;
 /** Two or three overlapping sets; more stop reading as one symmetric diagram. */
-export const VENN_MIN_SETS = 2;
-export const VENN_MAX_SETS = 3;
+const VENN_MIN_SETS = 2;
+const VENN_MAX_SETS = 3;
 /** A region lists at most this many items, and the diagram this many in all. */
 export const VENN_MAX_REGION_ITEMS = 12;
 export const VENN_MAX_ITEMS = 40;
-export const VENN_MAX_ITEM_LENGTH = 60;
-export const VENN_MAX_LABEL_LENGTH = 40;
-export const VENN_MAX_ISSUES = 20;
+const VENN_MAX_ITEM_LENGTH = 60;
+const VENN_MAX_LABEL_LENGTH = 40;
+const VENN_MAX_ISSUES = 20;
 /**
  * Named set colors, validated for color-vision deficiencies on the card
  * surface. Sets without a color take blue, orange and green in order.
  */
-export const VENN_COLORS = Object.freeze({
+const VENN_COLORS = Object.freeze({
 	blue: "#2a78d6",
 	orange: "#eb6834",
 	green: "#1baf7a",
@@ -35,7 +35,7 @@ export const VENN_COLORS = Object.freeze({
 	red: "#e34948",
 	gray: "#7a7468",
 });
-export type VennColorName = keyof typeof VENN_COLORS;
+type VennColorName = keyof typeof VENN_COLORS;
 export const VENN_COLOR_NAMES = Rec.keys(VENN_COLORS);
 const VENN_DEFAULT_COLORS: readonly VennColorName[] = ["blue", "orange", "green"];
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/u;
@@ -118,7 +118,7 @@ export const VennValidationIssueCodeSchema = Schema.Literals([
 	"venn_text_too_long",
 	"venn_too_large",
 ]);
-export type VennValidationIssueCode = typeof VennValidationIssueCodeSchema.Type;
+type VennValidationIssueCode = typeof VennValidationIssueCodeSchema.Type;
 export const VennValidationIssue = Schema.Struct({
 	code: VennValidationIssueCodeSchema,
 	/** Dotted path into the diagram, for example `regions.[2].sets`. */
@@ -155,7 +155,7 @@ export function vennRegionKey(
 		Order.Number,
 	);
 }
-export function getVennValidationIssues(diagram: VennDiagram): VennValidationIssue[] {
+function getVennValidationIssues(diagram: VennDiagram): VennValidationIssue[] {
 	const issues: VennValidationIssue[] = [];
 	const push = (code: VennValidationIssueCode, path: string, message: string, hint: string) =>
 		issues.push(VennValidationIssue.make({ code, path, message, hint }));

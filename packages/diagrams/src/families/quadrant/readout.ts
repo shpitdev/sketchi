@@ -206,7 +206,7 @@ function wordsWhole(label: string, drawn: string): boolean {
 }
 
 /** The widest a chart may read before it stops fitting a page or a screen. */
-export const QUADRANT_MAX_ASPECT = 2.45;
+const QUADRANT_MAX_ASPECT = 2.45;
 
 /**
  * Everything that would make a rendered quadrant chart misread: a dot off its

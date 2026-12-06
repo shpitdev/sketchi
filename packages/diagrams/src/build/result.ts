@@ -1,5 +1,5 @@
 import { Schema, type Effect } from "effect";
-export const BUILD_ISSUE_CODES = [
+const BUILD_ISSUE_CODES = [
 	"missing_field",
 	"invalid_type",
 	"invalid_enum",
@@ -48,7 +48,7 @@ export const BuildIssueCodeSchema = Schema.Literals(BUILD_ISSUE_CODES);
 
 export type BuildIssueCode = string;
 
-export const BuildIssueKindSchema = Schema.Literals([
+const BuildIssueKindSchema = Schema.Literals([
 	"request",
 	"diagram",
 	"node",
@@ -60,7 +60,7 @@ export const BuildIssueKindSchema = Schema.Literals([
 	"artifact",
 ]);
 
-export const BuildIssueStageSchema = Schema.Literals([
+const BuildIssueStageSchema = Schema.Literals([
 	"input",
 	"canvas",
 	"flowchart",
@@ -121,7 +121,7 @@ export interface QualityReport {
 	readonly checks: QualityCheck[];
 }
 
-export const QualityCheckSchema = Schema.Struct({
+const QualityCheckSchema = Schema.Struct({
 	code: Schema.String,
 	passed: Schema.Boolean,
 	severity: Schema.Literals(["error", "warning"]),

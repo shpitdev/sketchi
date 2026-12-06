@@ -35,7 +35,7 @@ export interface WireframeLayoutIssue {
 const TOLERANCE = 0.5;
 
 /** The box Excalidraw stores for a text element, as the adapter sizes it. */
-export function wireframeTextBounds(
+function wireframeTextBounds(
 	text: TextSceneElement,
 	container?: { x: number; y: number; width: number; height: number },
 ): Bounds {
@@ -250,7 +250,7 @@ export interface WireframeBoxIssue {
 }
 
 /** The least height of a target a finger hits on a phone. */
-export const WIREFRAME_TOUCH_TARGET = 44;
+const WIREFRAME_TOUCH_TARGET = 44;
 
 /**
  * Defects in the boxes a wireframe lays out: a child outside its parent or a

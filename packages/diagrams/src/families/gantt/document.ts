@@ -4,13 +4,13 @@ import { cleanToolString, slug } from "../../clean-text";
 import { DiagramStyle, SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
 import { parseTimelineDate } from "../timeline/document";
 
-export const ganttDiagramType = "gantt" as const;
+const ganttDiagramType = "gantt" as const;
 /** More tasks or phases stop reading as one plan; split the plan instead. */
 export const GANTT_MAX_TASKS = 60;
 export const GANTT_MAX_PHASES = 12;
-export const GANTT_MAX_DEPENDENCIES = 120;
+const GANTT_MAX_DEPENDENCIES = 120;
 /** A chart spans at most a century, from its first day through its last and Today. */
-export const GANTT_MAX_SPAN_DAYS = 36_525;
+const GANTT_MAX_SPAN_DAYS = 36_525;
 
 const DAY = 86_400_000;
 
@@ -98,7 +98,7 @@ export function formatGanttDay(day: number): string {
 	return DateTime.formatIsoDateUtc(DateTime.makeUnsafe(day * DAY));
 }
 
-export function isGanttMilestone(task: GanttTask): boolean {
+function isGanttMilestone(task: GanttTask): boolean {
 	return task.milestone === true || task.duration === 0;
 }
 
@@ -156,7 +156,6 @@ export const GanttValidationIssueCodeSchema = Schema.Literals([
 	"self_dependency",
 	"gantt_dependency_cycle",
 ]);
-export type GanttValidationIssueCode = typeof GanttValidationIssueCodeSchema.Type;
 
 export const GanttValidationIssue = Schema.Struct({
 	code: GanttValidationIssueCodeSchema,
@@ -192,7 +191,7 @@ function dependencyCycle(tasks: readonly GanttTask[]): string[] | undefined {
 	);
 }
 
-export function getGanttValidationIssues(diagram: GanttDiagram): GanttValidationIssue[] {
+function getGanttValidationIssues(diagram: GanttDiagram): GanttValidationIssue[] {
 	const issues: GanttValidationIssue[] = [];
 	const { tasks } = diagram;
 	if (tasks.length === 0 || tasks.length > GANTT_MAX_TASKS)

@@ -28,7 +28,7 @@ export interface BatchSummary {
 	};
 }
 
-export interface Stats {
+interface Stats {
 	readonly mean: number;
 	readonly p50: number;
 	readonly p90: number;

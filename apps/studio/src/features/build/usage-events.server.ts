@@ -23,7 +23,7 @@ export type CodeModeUsageOperation =
 	| "execute"
 	| "generateDiagram";
 
-export type CodeModeUsageSurface = "api" | "mcp";
+type CodeModeUsageSurface = "api" | "mcp";
 
 export interface CodeModeUsageContext {
 	attemptId: string;
@@ -31,7 +31,7 @@ export interface CodeModeUsageContext {
 	runId: string;
 }
 
-export interface CodeModeUsageCaptureInput {
+interface CodeModeUsageCaptureInput {
 	context: CodeModeUsageContext;
 	durationMs: number;
 	operation: CodeModeUsageOperation;
@@ -65,7 +65,7 @@ interface CodeModeUsageIssueSummary {
 }
 
 /** The fields the `usage_events` view reads from a capture span. */
-export interface CodeModeUsageEvent {
+interface CodeModeUsageEvent {
 	artifact_count: number;
 	artifact_delivery: boolean;
 	artifact_formats?: string;
@@ -155,7 +155,7 @@ export const StudioCodeModeUsageLive = Layer.succeed(StudioCodeModeUsage, {
 	createContext: createCodeModeUsageContext(),
 });
 
-export function usageEventFrom(
+function usageEventFrom(
 	input: CodeModeUsageCaptureInput,
 	request: Request,
 	issues: readonly CodeModeUsageIssueSummary[],

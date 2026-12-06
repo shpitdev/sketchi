@@ -61,7 +61,7 @@ function serializeNode(node: Node, root: boolean): string {
 	return children ? `${opening}>${children}</${node.tagName}>` : `${opening} />`;
 }
 
-export function componentNameForIcon(icon: Pick<SketchiIcon, "name">): string {
+function componentNameForIcon(icon: Pick<SketchiIcon, "name">): string {
 	const words = Opt.getOrElse(Str.match(/[A-Za-z0-9]+/gu)(icon.name), () => undefined) ?? [
 		"Sketchi",
 	];

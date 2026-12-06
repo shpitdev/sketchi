@@ -1027,13 +1027,13 @@ export function resideArrivals(
 }
 
 /** Grid-search expansions spent looking for a lane clear of a near-parallel neighbor. */
-export const CORRIDOR_SEARCH_STEPS = 5_000;
+const CORRIDOR_SEARCH_STEPS = 5_000;
 
 /** Grid-search cost of crossing another arrow: a detour this much longer reads better. */
-export const CROSSING_COST = 320;
+const CROSSING_COST = 320;
 
 /**
  * Grid-search cost of a turn on another line, or a step past another line's
  * turn or end: the two read as one line that forks there, worse than crossing.
  */
-export const TOUCH_COST = 1000;
+const TOUCH_COST = 1000;

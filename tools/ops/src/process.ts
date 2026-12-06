@@ -1,7 +1,10 @@
 import { Effect, FileSystem, Schema, Stream } from "effect";
 import { ChildProcess } from "effect/process";
 
-/** An operator command's failure. The message is what the operator reads. */
+/**
+ * An operator command's failure. The message is what the operator reads.
+ * @public The inferred error types of exported Effects name this branded class.
+ */
 export class OpsError extends Schema.TaggedError<OpsError, { readonly brand: unique symbol }>()(
 	"OpsError",
 	{

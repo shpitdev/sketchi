@@ -1193,5 +1193,3 @@ function finishLayout(builder: SceneBuilder, routing: Routing): LayoutTry {
 		},
 	};
 }
-
-export type { GanttAxis };

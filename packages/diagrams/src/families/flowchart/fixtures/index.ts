@@ -167,5 +167,3 @@ export const requestFlowGroupLogoFlowchart = parseFlowchartDiagram({
 		edgeRouting: "orthogonal",
 	},
 }).pipe(Result.getOrThrow);
-
-export const flowchartEvaluationFixtures = [flowchartFixture, pharmaBatchDispositionFlowchart];

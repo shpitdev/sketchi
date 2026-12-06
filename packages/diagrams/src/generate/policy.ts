@@ -80,7 +80,7 @@ const LAYOUT_BOUND =
 	/\bnest \d+ (?:levels )?deep\b|\brun \d+ levels deep\b|\bruns through \d+ stages\b/;
 
 /** A limit on how much the diagram holds, which repair can only meet by dropping content. */
-export function isDiagramSizeLimitDiagnostic(diagnostic: string): boolean {
+function isDiagramSizeLimitDiagnostic(diagnostic: string): boolean {
 	return DIAGRAM_SIZE_LIMIT.test(diagnostic) && !LAYOUT_BOUND.test(diagnostic);
 }
 
@@ -553,7 +553,7 @@ function buildRepairRequest(
  * One repair of a valid diagram that misses what its request states: the
  * specific misses, the request, and the diagram as the model wrote it.
  */
-export function buildCoverageRepairRequest(
+function buildCoverageRepairRequest(
 	request: DiagramGenerationRequest,
 	candidate: DiagramGenerationCandidate,
 	issues: readonly CoverageIssue[],

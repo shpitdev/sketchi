@@ -6,7 +6,10 @@ import { DEFAULT_ENDPOINT, runSanity } from "./sanity";
 import { printResources } from "./telemetry/catalog";
 import { openDuckdb } from "./telemetry/db";
 
-/** Sets the exit code a command reports without failing it. */
+/**
+ * Sets the exit code a command reports without failing it.
+ * @public The inferred error types of exported Effects name this branded class.
+ */
 export class ExitCode extends Schema.TaggedError<ExitCode, { readonly brand: unique symbol }>()(
 	"ExitCode",
 	{

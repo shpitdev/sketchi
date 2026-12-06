@@ -347,7 +347,7 @@ interface TerminalPalette {
 	readonly readable: boolean;
 }
 
-export function terminalPaletteForBackground(
+function terminalPaletteForBackground(
 	index: number,
 	colors: Exclude<HelpBrandOptions["colors"], "none">,
 ): TerminalPalette {
@@ -405,7 +405,7 @@ export function terminalRootHelp(): string {
 	});
 }
 
-export function terminalSupportsUnicode(environment: NodeJS.ProcessEnv = process.env): boolean {
+function terminalSupportsUnicode(environment: NodeJS.ProcessEnv = process.env): boolean {
 	if (environment["TERM"] === "dumb" || environment["TERM"] === "linux") {
 		return false;
 	}

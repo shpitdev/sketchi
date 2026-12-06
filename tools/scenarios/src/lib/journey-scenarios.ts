@@ -13,7 +13,7 @@ import type { DiagramScenarioDifficulty } from "./diagram-scenarios";
 import { key, list, withoutSpaces } from "./text-keys";
 
 /** A step the prompt states: its label, score, and the actor or touchpoint it names. */
-export interface JourneyScenarioStep {
+interface JourneyScenarioStep {
 	readonly key: string;
 	/** Every form the label may take; the first is as stated. */
 	readonly labels: readonly string[];
@@ -23,7 +23,7 @@ export interface JourneyScenarioStep {
 }
 
 /** A stage the prompt states, with its steps, pain points and opportunities in order. */
-export interface JourneyScenarioStage {
+interface JourneyScenarioStage {
 	readonly key: string;
 	readonly names: readonly string[];
 	readonly steps: readonly JourneyScenarioStep[];

@@ -11,28 +11,28 @@ import {
 import { cleanToolString, slug } from "../../clean-text";
 import { DiagramStyle, SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
 
-export const chartDiagramType = "chart" as const;
-export const CHART_KINDS = ["bar", "line", "pie"] as const;
-export const CHART_ORIENTATIONS = ["vertical", "horizontal"] as const;
-export const ChartKindSchema = Schema.Literals(CHART_KINDS);
-export const ChartOrientationSchema = Schema.Literals(CHART_ORIENTATIONS);
+const chartDiagramType = "chart" as const;
+const CHART_KINDS = ["bar", "line", "pie"] as const;
+const CHART_ORIENTATIONS = ["vertical", "horizontal"] as const;
+const ChartKindSchema = Schema.Literals(CHART_KINDS);
+const ChartOrientationSchema = Schema.Literals(CHART_ORIENTATIONS);
 export type ChartKind = (typeof CHART_KINDS)[number];
 export type ChartOrientation = (typeof CHART_ORIENTATIONS)[number];
 
 /** More categories, series or slices stop reading as one chart; split or fold them instead. */
 export const CHART_MAX_CATEGORIES = 40;
 export const CHART_MAX_SERIES = 6;
-export const CHART_MAX_VALUES = 120;
+const CHART_MAX_VALUES = 120;
 export const CHART_MAX_PIE_SLICES = 8;
 
 /** One named run of values, in category order. */
-export const ChartSeries = Schema.Struct({
+const ChartSeries = Schema.Struct({
 	/** Required when a chart has more than one series; the legend shows it. */
 	name: Schema.optionalKey(Schema.NonEmptyString),
 	values: Schema.Array(Schema.Finite).pipe(Schema.mutable),
 }).annotate({ identifier: "ChartSeries" });
 
-export interface ChartSeries extends Schema.Schema.Type<typeof ChartSeries> {}
+interface ChartSeries extends Schema.Schema.Type<typeof ChartSeries> {}
 
 /**
  * A bar, line or pie chart from categories and named series. The renderer
@@ -109,7 +109,6 @@ export const ChartValidationIssueCodeSchema = Schema.Literals([
 	"invalid_chart_value",
 	"invalid_chart_option",
 ]);
-export type ChartValidationIssueCode = typeof ChartValidationIssueCodeSchema.Type;
 export const ChartValidationIssue = Schema.Struct({
 	code: ChartValidationIssueCodeSchema,
 	path: Schema.String,
@@ -120,7 +119,7 @@ export interface ChartValidationIssue extends Schema.Schema.Type<typeof ChartVal
 
 const sameName = (name: string) => Str.toLowerCase(Str.trim(name));
 
-export function getChartValidationIssues(diagram: ChartDiagram): ChartValidationIssue[] {
+function getChartValidationIssues(diagram: ChartDiagram): ChartValidationIssue[] {
 	const issues: ChartValidationIssue[] = [];
 	const { categories, kind, series } = diagram;
 	const pie = kind === "pie";

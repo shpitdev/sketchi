@@ -4,7 +4,7 @@ import { Cause, Effect, Option, Schema, SchemaGetter, Stream } from "effect";
 import { KeyValueStore } from "effect/persistence";
 import { AsyncResult, Atom } from "effect/reactivity";
 
-export const DRAWN_NAMES_KEY = "sketchi-icons:drawn-names";
+const DRAWN_NAMES_KEY = "sketchi-icons:drawn-names";
 const RawChoice = Schema.Literals(["on", "off"]).pipe(
 	Schema.decodeTo(Schema.Boolean, {
 		decode: SchemaGetter.transform((raw) => raw === "on"),

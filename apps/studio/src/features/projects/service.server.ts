@@ -115,7 +115,7 @@ const StudioProjectIndexEntry = Schema.Struct({
 
 interface StudioProjectIndexEntry extends Schema.Schema.Type<typeof StudioProjectIndexEntry> {}
 
-export interface StudioProjectCreateSuccess {
+interface StudioProjectCreateSuccess {
 	diagram: StudioDiagramSummary;
 	ok: true;
 	project: StudioProjectSummary;
@@ -169,26 +169,25 @@ export interface StudioRecordFactoryShape {
 	readonly now: Effect.Effect<IsoDateString>;
 }
 
-export class StudioRecordFactory extends Context.Service<
-	StudioRecordFactory,
-	StudioRecordFactoryShape
->()("@sketchi/studio/projects/StudioRecordFactory") {}
+class StudioRecordFactory extends Context.Service<StudioRecordFactory, StudioRecordFactoryShape>()(
+	"@sketchi/studio/projects/StudioRecordFactory",
+) {}
 
 function keySegment(value: string): string {
 	return encodeURIComponent(value);
 }
 
-export function studioOwnerKey(owner: StudioOwner): string {
+function studioOwnerKey(owner: StudioOwner): string {
 	return owner.kind === "authenticated"
 		? `authenticated/${keySegment(owner.subjectId)}`
 		: `anonymous/${keySegment(owner.sessionId)}`;
 }
 
-export function studioOwnerProjectsPrefix(owner: StudioOwner): string {
+function studioOwnerProjectsPrefix(owner: StudioOwner): string {
 	return `${STUDIO_PREFIX}/owners/${studioOwnerKey(owner)}/projects/`;
 }
 
-export function studioOwnerProjectEntryKey(owner: StudioOwner, projectId: string): string {
+function studioOwnerProjectEntryKey(owner: StudioOwner, projectId: string): string {
 	return `${studioOwnerProjectsPrefix(owner)}${keySegment(projectId)}.json`;
 }
 
@@ -196,7 +195,7 @@ export function studioProjectRecordKey(projectId: string): string {
 	return `${STUDIO_PREFIX}/projects/${keySegment(projectId)}.json`;
 }
 
-export function studioDiagramRecordKey(diagramId: string): string {
+function studioDiagramRecordKey(diagramId: string): string {
 	return `${STUDIO_PREFIX}/diagrams/${keySegment(diagramId)}.json`;
 }
 

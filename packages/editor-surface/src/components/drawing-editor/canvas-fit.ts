@@ -7,7 +7,7 @@ export interface CanvasRect {
 }
 
 /** Space a fit leaves free at each canvas edge, as Excalidraw's `canvasOffsets`. */
-export interface CanvasOffsets {
+interface CanvasOffsets {
 	readonly bottom: number;
 	readonly left: number;
 	readonly right: number;

@@ -21,7 +21,7 @@ export interface StudioObjectBucketObject extends StudioObjectMetadata {
 
 export type StudioObjectBucketBody = string | ArrayBuffer | Uint8Array;
 
-export interface StudioObjectBucketListEntry {
+interface StudioObjectBucketListEntry {
 	key: string;
 }
 

@@ -23,14 +23,14 @@ export interface RecipePalette {
 	readonly paper: string;
 }
 
-export interface RecipePreviewPath {
+interface RecipePreviewPath {
 	readonly d: string;
 	readonly fill: string;
 	readonly stroke: string;
 	readonly strokeWidth: number;
 }
 
-export interface RecipePreviewText {
+interface RecipePreviewText {
 	readonly kind: "text";
 	readonly x: number;
 	readonly y: number;
@@ -40,7 +40,7 @@ export interface RecipePreviewText {
 }
 
 /** One recipe part's hand-drawn paths. */
-export interface RecipePreviewShape {
+interface RecipePreviewShape {
 	readonly kind: "shape";
 	readonly paths: readonly RecipePreviewPath[];
 }

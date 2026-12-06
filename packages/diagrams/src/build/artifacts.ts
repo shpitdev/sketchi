@@ -18,7 +18,7 @@ export interface StoredArtifactFormat {
 	sizeBytes: number;
 }
 
-export interface StoredArtifactManifest {
+interface StoredArtifactManifest {
 	artifactId: string;
 	diagramId: string;
 	formats: ArtifactFormatRef[];
@@ -26,7 +26,7 @@ export interface StoredArtifactManifest {
 	createdAt: string;
 }
 
-export interface ArtifactWriteInput {
+interface ArtifactWriteInput {
 	artifactId: string;
 	diagramId: string;
 	formats: StoredArtifactFormat[];
@@ -68,7 +68,7 @@ export interface ArtifactObjectBucketObject {
 	text(): Promise<string>;
 }
 
-export type ArtifactObjectBucketBody = string | ArrayBuffer | Uint8Array;
+type ArtifactObjectBucketBody = string | ArrayBuffer | Uint8Array;
 
 export interface ArtifactObjectBucket {
 	get(key: string): Promise<ArtifactObjectBucketObject | null>;

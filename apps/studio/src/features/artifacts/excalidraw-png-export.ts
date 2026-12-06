@@ -20,7 +20,7 @@ const MAX_CANVAS_PIXELS = 64_000_000;
  * exportToBlob ignores appState.exportScale unless maxWidthOrHeight is set, so
  * the scale is applied here, reduced only as far as the canvas ceilings need.
  */
-export function exportDimensions(
+function exportDimensions(
 	width: number,
 	height: number,
 	requestedScale: number,

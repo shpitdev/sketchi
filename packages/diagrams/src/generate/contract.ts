@@ -13,7 +13,7 @@ export const MAX_GENERATE_REQUEST_BYTES = 64 * 1024;
 export const MAX_GENERATE_PROMPT_LENGTH = 20000;
 
 /** The stored document a revision starts from; its spec is validated before generation. */
-export const GenerateBase = Schema.Struct({
+const GenerateBase = Schema.Struct({
 	type: Schema.Literals(DIAGRAM_TYPES),
 	spec: Schema.Unknown,
 });

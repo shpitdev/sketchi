@@ -131,7 +131,7 @@ export function routeApproach(direction: RouteDirection): number {
 /** Parallel runs of different routes stay at least this far apart. */
 export const ROUTE_SEPARATION = 5;
 /** When the lanes are full, parallel runs keep at least this far apart; they never coincide. */
-export const ROUTE_DENSE_SEPARATION = 2.5;
+const ROUTE_DENSE_SEPARATION = 2.5;
 const BEND_COST = 24;
 /** Each pixel a route runs back behind its source's start costs this much more. */
 const BEHIND_COST = 4;

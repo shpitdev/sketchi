@@ -14,7 +14,7 @@ import { makeStudioBuildTurn, studioTurnOutcome } from "./studio-build-tool.serv
 import { studioReplyStream } from "./studio-reply.server";
 import { studioSystemPrompt } from "./studio-system-prompt";
 
-export const MAX_CHAT_REQUEST_BYTES = 128 * 1024;
+const MAX_CHAT_REQUEST_BYTES = 128 * 1024;
 const EventJson = Schema.fromJsonString(AgUiSchema.Event);
 const encodeEvent = Schema.encodeEffect(EventJson);
 const decodeEvent = Schema.decodeUnknownEffect(EventJson);

@@ -185,7 +185,7 @@ function openerCommand(
  * releases the opener's process group so a browser it started keeps running; a failed exit,
  * timeout or interruption terminates the whole group, TERM then KILL.
  */
-export function makeLinkOpenerLayer(
+function makeLinkOpenerLayer(
 	platform: NodeJS.Platform = process.platform,
 	waitMs: number = OPENER_WAIT_MS,
 ) {

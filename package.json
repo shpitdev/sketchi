@@ -44,6 +44,7 @@
 		"eslint-plugin-better-tailwindcss": "4.11.0",
 		"jiti": "2.7.0",
 		"jsdom": "31.0.1",
+		"knip": "6.51.1",
 		"miniflare": "5.20261117.0-beta",
 		"nx": "24.0.6",
 		"oxfmt": "0.79.0",

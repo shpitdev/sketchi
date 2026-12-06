@@ -237,7 +237,7 @@ const mcpExecute = Effect.fn("ops.sanity.mcpExecute")(function* (context: Contex
  * Each check names the kind it expects and the labels the result must keep. The untyped prompt
  * names no kind and avoids every word the router reads as one.
  */
-export const CHECKS = [
+const CHECKS = [
 	{
 		name: "typed-generate",
 		run: (context: Context) =>

@@ -44,8 +44,8 @@ export const Mindmap = Schema.Struct({
 	type: Schema.Literal("mindmap"),
 });
 export interface Mindmap extends Schema.Schema.Type<typeof Mindmap> {}
-export const MAX_MINDMAP_DEPTH = 8;
-export const MAX_MINDMAP_TOPICS = 200;
+const MAX_MINDMAP_DEPTH = 8;
+const MAX_MINDMAP_TOPICS = 200;
 export class MindmapInputError extends Schema.TaggedError<
 	MindmapInputError,
 	{ readonly brand: unique symbol }
@@ -151,17 +151,6 @@ export function mindmapTopics(
 			mindmapTopics(child, Array.append(path, index), id),
 		),
 	];
-}
-
-/** Policy validation for typed in-process documents; unknown callers use parseMindmap. */
-export function validateMindmap(
-	document: MindmapDocument,
-): Result.Result<Mindmap, MindmapInputError> {
-	return Result.gen(function* () {
-		yield* checkMindmapSize(document.root);
-		yield* checkMindmapRoot(document.root);
-		return normalizeMindmap(document);
-	});
 }
 
 /** The root needs a branch; child topics may be leaves. */

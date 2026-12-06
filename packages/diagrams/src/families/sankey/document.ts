@@ -13,31 +13,31 @@ import { cleanToolString, slug, take, uniqueId } from "../../clean-text";
 
 import { DiagramStyle, SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
 
-export const sankeyDiagramType = "sankey" as const;
+const sankeyDiagramType = "sankey" as const;
 
 /** Larger flows stop reading as one diagram; split them by stage or fold small flows together. */
-export const SANKEY_MAX_NODES = 40;
+const SANKEY_MAX_NODES = 40;
 export const SANKEY_MAX_LINKS = 100;
 /** Stages past this many columns read too wide. */
-export const SANKEY_MAX_COLUMNS = 8;
-export const SANKEY_MAX_LABEL_LENGTH = 48;
-export const SANKEY_MAX_LINK_LABEL_LENGTH = 40;
-export const SANKEY_MAX_ISSUES = 20;
+const SANKEY_MAX_COLUMNS = 8;
+const SANKEY_MAX_LABEL_LENGTH = 48;
+const SANKEY_MAX_LINK_LABEL_LENGTH = 40;
+const SANKEY_MAX_ISSUES = 20;
 
 const HexColor = Schema.String.check(Schema.isPattern(/^#[0-9a-fA-F]{6}$/u));
 
 /** One stage of a flow, drawn as a bar as tall as the larger of its in and out totals. */
-export const SankeyNode = Schema.Struct({
+const SankeyNode = Schema.Struct({
 	id: Schema.NonEmptyString,
 	label: Schema.NonEmptyString,
 	/** Colors the bar and every flow leaving it; a stable palette color when omitted. */
 	color: Schema.optionalKey(HexColor),
 }).annotate({ identifier: "SankeyNode" });
 
-export interface SankeyNode extends Schema.Schema.Type<typeof SankeyNode> {}
+interface SankeyNode extends Schema.Schema.Type<typeof SankeyNode> {}
 
 /** A flow of `value` from one node to another, drawn as a band as wide as its value. */
-export const SankeyLink = Schema.Struct({
+const SankeyLink = Schema.Struct({
 	source: Schema.NonEmptyString,
 	target: Schema.NonEmptyString,
 	value: Schema.Finite,
@@ -45,7 +45,7 @@ export const SankeyLink = Schema.Struct({
 	label: Schema.optionalKey(Schema.NonEmptyString),
 }).annotate({ identifier: "SankeyLink" });
 
-export interface SankeyLink extends Schema.Schema.Type<typeof SankeyLink> {}
+interface SankeyLink extends Schema.Schema.Type<typeof SankeyLink> {}
 
 /**
  * A Sankey diagram: nodes and the weighted flows between them, running one
@@ -86,7 +86,7 @@ export const SankeyValidationIssueCodeSchema = Schema.Literals([
 	"unlinked_sankey_node",
 	"blank_sankey_label",
 ]);
-export type SankeyValidationIssueCode = typeof SankeyValidationIssueCodeSchema.Type;
+type SankeyValidationIssueCode = typeof SankeyValidationIssueCodeSchema.Type;
 
 export const SankeyValidationIssue = Schema.Struct({
 	code: SankeyValidationIssueCodeSchema,
@@ -99,7 +99,7 @@ export const SankeyValidationIssue = Schema.Struct({
 export interface SankeyValidationIssue extends Schema.Schema.Type<typeof SankeyValidationIssue> {}
 
 /** Ids on one cycle of links, in flow order, or undefined when the flows run one way. */
-export function sankeyCycle(
+function sankeyCycle(
 	links: readonly Pick<SankeyLink, "source" | "target">[],
 ): string[] | undefined {
 	const graph = Graph.directed<string, undefined>((mutable) => {
@@ -170,7 +170,7 @@ function decimalsOf(value: number): number {
  * 0.1234567890123 keep every digit. Precisions past toFixed's reach (finer than
  * 1e-100) keep 15 significant digits.
  */
-export function sankeySum(values: readonly number[]): number {
+function sankeySum(values: readonly number[]): number {
 	const decimals = Math.max(0, ...Arr.map(values, decimalsOf));
 	const total = Arr.reduce(values, 0, (sum, value) => sum + value);
 	return decimals <= 100 ? Number(total.toFixed(decimals)) : Number(total.toPrecision(15));
@@ -202,7 +202,7 @@ export function sankeyNodeTotals(
 	);
 }
 
-export function getSankeyValidationIssues(diagram: SankeyDiagram): SankeyValidationIssue[] {
+function getSankeyValidationIssues(diagram: SankeyDiagram): SankeyValidationIssue[] {
 	const issues: SankeyValidationIssue[] = [];
 	const push = (code: SankeyValidationIssueCode, path: string, message: string, hint: string) =>
 		issues.push({ code, path, message, hint });

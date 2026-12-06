@@ -42,7 +42,7 @@ const browserRenderingDuration = Metric.histogram("sketchi_browser_rendering_dur
 	]),
 });
 
-export class BrowserRenderingTimeout extends Schema.TaggedError<
+class BrowserRenderingTimeout extends Schema.TaggedError<
 	BrowserRenderingTimeout,
 	{ readonly brand: unique symbol }
 >()("BrowserRenderingTimeout", {

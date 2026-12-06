@@ -1,0 +1,65 @@
+// Unused-export check, run by `pnpm nx run ops:check-lint` after Oxlint.
+// Entries are listed by hand: Nx commands and Vitest globs here are written from the repository
+// root, which Knip's Nx and Vitest plugins would read from each package instead.
+{
+	"$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
+	"include": ["exports", "nsExports", "types", "nsTypes"],
+	"nx": false,
+	"vitest": false,
+	"ignore": ["**/routeTree.gen.ts", "apps/studio/src/components/ai-elements/**"],
+	// Tool configs and stories export what their runner reads.
+	"ignoreIssues": {
+		"**/{vite,vitest}*.config.{ts,mts}": ["exports"],
+		"**/*.stories.tsx": ["exports"],
+		// The Durable Object class the Studio and Icons Worker entries re-export for Cloudflare.
+		"packages/icons/community/src/client-limit-object.ts": ["exports"]
+	},
+	"workspaces": {
+		".": {
+			"entry": [
+				"tools/ops/*.mjs",
+				"tools/ops/tests/**/*.ts",
+				"tools/build-config/*.ts",
+				"tools/storybook/families/*.stories.tsx",
+				"tools/storybook/native-conversion/.storybook/*.ts"
+			],
+			"project": ["tools/{ops,oxlint,build-config,storybook}/**/*.{ts,tsx,mjs,css}"]
+		},
+		"apps/cli": {
+			"entry": ["src/main.ts", "scripts/*.mjs", "tests/**/*.test.ts", "vitest.config.mts"]
+		},
+		"apps/*": {
+			"entry": [
+				"src/worker-entry.ts",
+				"src/routes/**/*.{ts,tsx}",
+				"src/**/*.stories.tsx",
+				"scripts/*.ts",
+				"src/**/*.test.{ts,tsx}",
+				"tests/**/*.test.ts",
+				"vitest.config.ts"
+			]
+		},
+		// Every workspace package is private, so its package entry exports are checked too.
+		"packages/*": {
+			"includeEntryExports": true,
+			"entry": ["src/**/*.test.{ts,tsx}", "src/**/*.stories.tsx", "vitest*.config.{ts,mts}"]
+		},
+		"packages/ui": {
+			"includeEntryExports": true,
+			"entry": ["wordmark/write.mjs"]
+		},
+		"packages/icons/*": {
+			"includeEntryExports": true,
+			"entry": ["scripts/*.ts", "tests/**/*.test.ts", "vitest.config.{ts,mts}"]
+		},
+		"tools/icon-batch": {
+			"entry": ["src/main.ts", "tests/**/*.test.ts", "vitest.config.mts"]
+		},
+		"tools/scenarios": {
+			"entry": ["src/cli.ts", "check-list.mjs", "src/**/*.test.ts", "vitest.config.mts"]
+		},
+		"infra": {
+			"entry": ["alchemy.run.ts"]
+		}
+	}
+}

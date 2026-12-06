@@ -110,7 +110,7 @@ function lineElement(input: {
 	return element as unknown as ExcalidrawLinearElement;
 }
 
-export function filledRegionsForShape(
+function filledRegionsForShape(
 	shape: CanonicalShape,
 	compoundEvenOdd = false,
 ): readonly FilledRegion[] | null {

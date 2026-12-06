@@ -31,7 +31,7 @@ import {
 } from "effect/http";
 
 /** What one inner MCP request carries: the app's request services and the IDs its spans get. */
-export interface McpRequestContext<R> {
+interface McpRequestContext<R> {
 	readonly services: Context.Context<R>;
 	readonly correlation: TelemetryCorrelationInput;
 }

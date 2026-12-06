@@ -25,15 +25,15 @@ export const JOURNEY_MAX_STAGES = 10;
 export const JOURNEY_MAX_STEPS = 40;
 export const JOURNEY_MAX_STAGE_STEPS = 8;
 /** Pain points, and opportunities, per stage. */
-export const JOURNEY_MAX_NOTES = 4;
-export const JOURNEY_MAX_ACTORS = 8;
-export const JOURNEY_MAX_LABEL_LENGTH = 90;
-export const JOURNEY_MAX_STAGE_LENGTH = 40;
-export const JOURNEY_MAX_NOTE_LENGTH = 100;
+const JOURNEY_MAX_NOTES = 4;
+const JOURNEY_MAX_ACTORS = 8;
+const JOURNEY_MAX_LABEL_LENGTH = 90;
+const JOURNEY_MAX_STAGE_LENGTH = 40;
+const JOURNEY_MAX_NOTE_LENGTH = 100;
 /** An actor's or touchpoint's name. */
-export const JOURNEY_MAX_NAME_LENGTH = 32;
-export const JOURNEY_MAX_PERSONA_LENGTH = 80;
-export const JOURNEY_MAX_ISSUES = 20;
+const JOURNEY_MAX_NAME_LENGTH = 32;
+const JOURNEY_MAX_PERSONA_LENGTH = 80;
+const JOURNEY_MAX_ISSUES = 20;
 
 const SENTIMENTS = ["Very negative", "Negative", "Neutral", "Positive", "Very positive"] as const;
 
@@ -47,7 +47,7 @@ export function journeySentiment(score: number): (typeof SENTIMENTS)[number] {
  * One thing the persona does or experiences, drawn as a card under its stage,
  * with a face on the experience curve at its score. Never coordinates.
  */
-export const JourneyStep = Schema.Struct({
+const JourneyStep = Schema.Struct({
 	label: Schema.NonEmptyString,
 	/** A whole number from 1 (very negative) to 5 (very positive); 3 is neutral. */
 	score: Schema.Finite,
@@ -57,17 +57,17 @@ export const JourneyStep = Schema.Struct({
 	touchpoint: Schema.optionalKey(Schema.NonEmptyString),
 }).annotate({ identifier: "JourneyStep" });
 
-export interface JourneyStep extends Schema.Schema.Type<typeof JourneyStep> {}
+interface JourneyStep extends Schema.Schema.Type<typeof JourneyStep> {}
 
 /** A column of the map: its steps in order, and the pain points and opportunities found there. */
-export const JourneyStage = Schema.Struct({
+const JourneyStage = Schema.Struct({
 	name: Schema.NonEmptyString,
 	steps: Schema.Array(JourneyStep).pipe(Schema.mutable),
 	painPoints: Schema.optionalKey(Schema.Array(Schema.NonEmptyString).pipe(Schema.mutable)),
 	opportunities: Schema.optionalKey(Schema.Array(Schema.NonEmptyString).pipe(Schema.mutable)),
 }).annotate({ identifier: "JourneyStage" });
 
-export interface JourneyStage extends Schema.Schema.Type<typeof JourneyStage> {}
+interface JourneyStage extends Schema.Schema.Type<typeof JourneyStage> {}
 
 /**
  * The canonical user journey map: ordered stages of ordered steps, each scored
@@ -145,7 +145,7 @@ export const JourneyValidationIssueCodeSchema = Schema.Literals([
 	"journey_text_too_long",
 	"unplaced_journey_entry",
 ]);
-export type JourneyValidationIssueCode = typeof JourneyValidationIssueCodeSchema.Type;
+type JourneyValidationIssueCode = typeof JourneyValidationIssueCodeSchema.Type;
 
 export const JourneyValidationIssue = Schema.Struct({
 	code: JourneyValidationIssueCodeSchema,
@@ -189,9 +189,9 @@ export function journeyStepActors(actor: string, declared: readonly string[] = [
 }
 
 /** The stage a pain point or opportunity written apart from every stage, and naming none, lands in. */
-export const JOURNEY_UNPLACED_STAGE = "(no stage)";
+const JOURNEY_UNPLACED_STAGE = "(no stage)";
 
-export function getJourneyValidationIssues(diagram: JourneyDiagram): JourneyValidationIssue[] {
+function getJourneyValidationIssues(diagram: JourneyDiagram): JourneyValidationIssue[] {
 	const issues: JourneyValidationIssue[] = [];
 	const push = (code: JourneyValidationIssueCode, path: string, message: string, hint: string) =>
 		issues.push({ code, path, message, hint });

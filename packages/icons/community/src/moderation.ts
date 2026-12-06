@@ -5,15 +5,15 @@ import { Decision, DecisionModel } from "effect/ai";
 import { CommunityIconModerationUnavailableError } from "./contracts";
 
 /** Jev on Workers AI, run as `typesafe/jev`: billed and logged through the account, no key needed. */
-export const COMMUNITY_MODERATION_MODEL = "jev";
+const COMMUNITY_MODERATION_MODEL = "jev";
 
 /** Jev's probability of `unfit` at or above which a name is kept out of the gallery. */
-export const COMMUNITY_MODERATION_THRESHOLD = 0.5;
+const COMMUNITY_MODERATION_THRESHOLD = 0.5;
 
 /** How long a publish waits for Jev before moderation counts as unavailable. */
-export const COMMUNITY_MODERATION_TIMEOUT_MS = 4_000;
+const COMMUNITY_MODERATION_TIMEOUT_MS = 4_000;
 
-export interface CommunityIconModerationInput {
+interface CommunityIconModerationInput {
 	readonly name: string;
 	/** The words the recipe writes. */
 	readonly words: readonly string[];

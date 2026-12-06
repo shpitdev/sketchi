@@ -28,11 +28,11 @@ const decodeJson = Schema.decodeUnknownOption(json);
 const encodeJson = Schema.encodeEffect(json);
 const decodeVerdict = Schema.decodeUnknownOption(CommunityIconVerdict);
 
-export interface StoredCommunityIcon {
+interface StoredCommunityIcon {
 	readonly icon: CommunityIcon;
 	readonly hidden: boolean;
 }
-export interface CommunityIconPage {
+interface CommunityIconPage {
 	readonly icons: readonly CommunityIcon[];
 	readonly nextCursor?: string;
 }

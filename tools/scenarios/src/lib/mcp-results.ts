@@ -30,7 +30,7 @@ function matchesRejectedReceipt(
 }
 
 /** Prefer a returned build's matching receipt; otherwise use the last attempt, not success. */
-export function buildResultFromMcp(
+function buildResultFromMcp(
 	value: Record<string, unknown>,
 	diagramType?: DiagramScenario["diagramType"],
 ): Record<string, unknown> {
@@ -100,7 +100,7 @@ function filledGroupLogos(build: Record<string, unknown>): ReadonlyMap<string, s
  * normalized icon names, and each group draws the logo `groupLogos` gives it by id.
  * A document that does not build is returned as is, for the parse to reject.
  */
-export function specToFlowchartCandidate(
+function specToFlowchartCandidate(
 	spec: unknown,
 	groupLogos: ReadonlyMap<string, string> = new Map(),
 ): Result.Result<unknown, ScenarioMcpCandidateError> {
@@ -125,7 +125,7 @@ export function specToFlowchartCandidate(
 }
 
 /** Sequence normalized specs already carry canonical participants and messages. */
-export function specToSequenceCandidate(spec: unknown): unknown {
+function specToSequenceCandidate(spec: unknown): unknown {
 	if (!Predicate.isObject(spec)) return spec;
 	return {
 		id: spec.id,

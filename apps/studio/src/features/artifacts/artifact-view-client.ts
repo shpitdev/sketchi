@@ -1,15 +1,7 @@
 import { CanvasSpec } from "@sketchi/drawing";
 import { Effect, Schema, Result } from "effect";
-import { AsyncResult, Atom } from "effect/reactivity";
+import { Atom } from "effect/reactivity";
 import { DiagramsApi, projectsRuntime, StudioRequestError } from "../projects/client";
-import { type ArtifactProvenance } from "@sketchi/drawing/artifacts";
-
-export type ArtifactViewState = AsyncResult.AsyncResult<ArtifactReview, unknown>;
-
-export interface ArtifactReview {
-	provenance?: ArtifactProvenance;
-	scene: CanvasSpec;
-}
 
 export interface ArtifactFileUrls {
 	drawing: string;

@@ -340,7 +340,7 @@ function connectedStepOwners(
 }
 
 /** What logo checks need from a scenario. */
-export interface ScenarioLogoExpectations {
+interface ScenarioLogoExpectations {
 	readonly logos: readonly DiagramScenarioLogo[];
 	/** The prompt, whose product abbreviations also ground their products' logos. */
 	readonly prompt?: string;
@@ -401,7 +401,7 @@ function labelNamesLogo(label: string, logo: DiagramScenarioLogo): boolean {
  * names it. A logo on a generic or unnamed one ("Sync order", "Run the test
  * suite", "Developer") fails the last check.
  */
-export function scenarioLogoChecks(
+function scenarioLogoChecks(
 	expected: ScenarioLogoExpectations,
 	modelDiagram: FlowchartDiagram | SequenceDiagram,
 ): ScenarioCheck[] {
@@ -954,7 +954,7 @@ function describeSequenceMessage(expected: SequenceScenarioMessage): string {
  * which messages flow between them, their chronological order, and whether
  * every return answers a call (the pairs Sketchi draws as activation bars).
  */
-export function sequenceScenarioChecks(
+function sequenceScenarioChecks(
 	scenario: SequenceScenario,
 	diagram: SequenceDiagram,
 ): ScenarioCheck[] {

@@ -19,7 +19,7 @@ import { key, list, matchesAny, singleSpaced } from "./text-keys";
 type End = "low" | "high";
 
 /** An axis the prompt states: its variable and the words for each of its ends. */
-export interface QuadrantScenarioAxis {
+interface QuadrantScenarioAxis {
 	/** Forms of the variable the axis title names ("Urgency" or "Urgent"). */
 	readonly variable: readonly string[];
 	readonly low: readonly string[];
@@ -27,7 +27,7 @@ export interface QuadrantScenarioAxis {
 }
 
 /** A quadrant the prompt names, by the end of each stated axis it covers. */
-export interface QuadrantScenarioQuadrant {
+interface QuadrantScenarioQuadrant {
 	readonly names: readonly string[];
 	readonly x: End;
 	readonly y: End;
@@ -37,7 +37,7 @@ export interface QuadrantScenarioQuadrant {
  * An item the prompt places: by its scores on each stated axis (0–1 from the
  * stated low end), or only by the quadrant it belongs in.
  */
-export interface QuadrantScenarioPoint {
+interface QuadrantScenarioPoint {
 	readonly labels: readonly string[];
 	readonly x?: number;
 	readonly y?: number;
@@ -70,9 +70,9 @@ export interface QuadrantScenario {
 }
 
 /** A stated position sits within this of where the prompt puts it, on each axis. */
-export const QUADRANT_POSITION_TOLERANCE = 0.02;
+const QUADRANT_POSITION_TOLERANCE = 0.02;
 /** An item placed only by its quadrant sits at least this far from both middle lines. */
-export const QUADRANT_MEMBERSHIP_MARGIN = 0.03;
+const QUADRANT_MEMBERSHIP_MARGIN = 0.03;
 
 /**
  * How the drawn axes carry the stated ones: which drawn axis holds each stated
