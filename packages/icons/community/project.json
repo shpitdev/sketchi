@@ -27,11 +27,7 @@
 		"typecheck": {
 			"executor": "nx:run-commands",
 			"options": {
-				"commands": [
-					"effect-tsgo tsc@7.0.2 -p packages/icons/community/tsconfig.spec.json --noEmit",
-					"effect-tsgo tsc@7.0.2 -p packages/icons/community/tsconfig.lib.json --noEmit"
-				],
-				"parallel": false
+				"command": "effect-tsgo tsc@7.0.2 -p packages/icons/community/tsconfig.spec.json --noEmit"
 			}
 		}
 	}

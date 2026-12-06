@@ -22,16 +22,15 @@ export class GateFailed extends Schema.TaggedError<GateFailed, { readonly brand:
 ) {}
 
 export const HELP = `Installs frozen dependencies, checks Nx reference sync, and runs native Nx affected checks:
-lint/format, scenario CLI smoke, workflow and build-plugin tests, typecheck/build/test,
-and root TypeScript references. Full origin/main and --all gates also run sampled routing;
-unit gates select routing from its native target inputs.
+lint/format, scenario CLI smoke, workflow and build-plugin tests, typecheck/build/test and
+sampled routing.
 Changes include committed, staged, unstaged and untracked files. Logs go to .memory/ci-local/.
 Nx reuses its native local task cache across worktrees. For caller-selected fuzz diagnostic
 outputs, run the Nx target with --skip-nx-cache.
 
 On success it posts a "${STATUS_CONTEXT}" commit status on the pushed PR head. --no-signoff runs
-the checks only and works on a dirty or unpushed worktree. --all runs every project and sampled
-routing instead of the Nx-affected graph. --base compares with another Git commit/ref: unit checks
+the checks only and works on a dirty or unpushed worktree. --all runs every project instead of
+the Nx-affected graph. --base compares with another Git commit/ref: unit checks
 against a previously fully gated staging head require --no-signoff, and readiness and signoff
 require the full gate against origin/main.
 
@@ -225,24 +224,17 @@ export const runGate = Effect.fn("ops.ciLocal.gate")(function* (options: GateOpt
 		...(yield* targetNames(path.join(cwd, "tools/ops/project.json"))).filter((name) =>
 			name.startsWith("check-"),
 		),
-		...(!full && !options.all ? ["routing-sample"] : []),
+		"routing-sample",
 	];
 	const nxScope = options.all ? ["run-many"] : ["affected", `--base=${mergeBase}`];
-	const steps: Array<readonly [label: string, log: string, args: readonly string[]]> = [
+	const steps = [
 		["TypeScript reference sync", "sync", ["nx", "sync:check"]],
 		[
 			"native Nx checks",
 			"nx",
 			["nx", ...nxScope, "-t", targets.join(","), "--parallel=4", "--outputStyle=static"],
 		],
-	];
-	if (full || options.all) {
-		steps.push([
-			"sampled routing",
-			"routing-sample",
-			["nx", "run", "diagrams:routing-sample", "--outputStyle=static"],
-		]);
-	}
+	] as const;
 
 	for (const [label, log, args] of steps) {
 		yield* Console.log(`→ ${label}`);

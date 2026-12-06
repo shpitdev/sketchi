@@ -15,11 +15,7 @@
 		"typecheck": {
 			"executor": "nx:run-commands",
 			"options": {
-				"commands": [
-					"effect-tsgo tsc@7.0.2 -p packages/social-card/tsconfig.spec.json --noEmit",
-					"effect-tsgo tsc@7.0.2 -p packages/social-card/tsconfig.lib.json --noEmit"
-				],
-				"parallel": false
+				"command": "effect-tsgo tsc@7.0.2 -p packages/social-card/tsconfig.spec.json --noEmit"
 			}
 		}
 	}

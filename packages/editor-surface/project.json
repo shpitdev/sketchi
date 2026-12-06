@@ -19,11 +19,7 @@
 		"typecheck": {
 			"executor": "nx:run-commands",
 			"options": {
-				"commands": [
-					"effect-tsgo tsc@7.0.2 -p packages/editor-surface/tsconfig.spec.json --noEmit",
-					"effect-tsgo tsc@7.0.2 -p packages/editor-surface/tsconfig.lib.json --noEmit"
-				],
-				"parallel": false
+				"command": "effect-tsgo tsc@7.0.2 -p packages/editor-surface/tsconfig.spec.json --noEmit"
 			}
 		}
 	}

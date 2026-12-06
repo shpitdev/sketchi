@@ -11,12 +11,6 @@
 			"options": {
 				"command": "effect-tsgo tsc@7.0.2 -p packages/cloudflare/tsconfig.lib.json"
 			}
-		},
-		"typecheck": {
-			"executor": "nx:run-commands",
-			"options": {
-				"command": "effect-tsgo tsc@7.0.2 -p packages/cloudflare/tsconfig.lib.json --noEmit"
-			}
 		}
 	}
 }
