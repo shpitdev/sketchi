@@ -173,18 +173,18 @@ const PATCH_OPERATION_SUMMARY = [
 ].join("\n");
 
 const PATCH_OPERATIONS_EXAMPLE = `[
-  { op: "setDefaultStyle", style: { strokeColor: "#111827", fillColor: "#ffffff", textColor: "#111827" } },
-  { op: "setStyle", selector: { nodeIds: ["gate"] }, style: { strokeColor: "#7c3aed", fillColor: "#ede9fe" } },
-  { op: "setShape", selector: { nodeIds: ["gate"] }, shape: "diamond" },
-  { op: "translate", selector: { nodeIds: ["gate"] }, dx: 24, dy: -12 },
-  { op: "replaceText", selector: { nodeIds: ["ship"] }, text: "Ship to production" },
-  { op: "rerouteEdges", selector: { scope: "edges" } },
-  { op: "insert", afterId: "gate", elements: [{ type: "text", id: "note", text: "Review", x: 10, y: 10, fontSize: 18 }] },
-  { op: "replace", id: "note", element: { type: "text", id: "note", text: "Approved", x: 10, y: 10, fontSize: 18 } },
-  { op: "reorder", ids: ["note"], beforeId: "gate" },
-  { op: "group", ids: ["gate", "note"], groupId: "approval-group" },
-  { op: "ungroup", ids: ["note"], groupId: "approval-group" },
-  { op: "remove", selector: { ids: ["note"] } }
+  { "op": "setDefaultStyle", "style": { "strokeColor": "#111827", "fillColor": "#ffffff", "textColor": "#111827" } },
+  { "op": "setStyle", "selector": { "nodeIds": ["gate"] }, "style": { "strokeColor": "#7c3aed", "fillColor": "#ede9fe" } },
+  { "op": "setShape", "selector": { "nodeIds": ["gate"] }, "shape": "diamond" },
+  { "op": "translate", "selector": { "nodeIds": ["gate"] }, "dx": 24, "dy": -12 },
+  { "op": "replaceText", "selector": { "nodeIds": ["ship"] }, "text": "Ship to production" },
+  { "op": "rerouteEdges", "selector": { "scope": "edges" } },
+  { "op": "insert", "afterId": "gate", "elements": [{ "type": "text", "id": "note", "text": "Review", "x": 10, "y": 10, "fontSize": 18 }] },
+  { "op": "replace", "id": "note", "element": { "type": "text", "id": "note", "text": "Approved", "x": 10, "y": 10, "fontSize": 18 } },
+  { "op": "reorder", "ids": ["note"], "beforeId": "gate" },
+  { "op": "group", "ids": ["gate", "note"], "groupId": "approval-group" },
+  { "op": "ungroup", "ids": ["note"], "groupId": "approval-group" },
+  { "op": "remove", "selector": { "ids": ["note"] } }
 ]`;
 
 const FULL_PATCH_REQUEST_EXAMPLE = `{

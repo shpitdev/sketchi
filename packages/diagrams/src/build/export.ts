@@ -49,6 +49,18 @@ class ArtifactExportFailure extends Schema.TaggedError<
 	issues: FailureContextSchema.fields.issues,
 }) {}
 
+/**
+ * The scene failed Excalidraw export validation before anything rendered. A build's own scene
+ * failing is still an export fault; a patch's scene is the caller's to repair.
+ */
+class ArtifactSceneInvalid extends Schema.TaggedError<
+	ArtifactSceneInvalid,
+	{ readonly brand: unique symbol }
+>()("ArtifactSceneInvalid", {
+	status: Schema.Literal("export_failed"),
+	issues: FailureContextSchema.fields.issues,
+}) {}
+
 class ArtifactStorageFailure extends Schema.TaggedError<
 	ArtifactStorageFailure,
 	{ readonly brand: unique symbol }
@@ -290,10 +302,7 @@ export const exportAndStoreScene = Effect.fn("codeMode.artifacts.exportAndStore"
 		}
 		const issues = input.validationIssues(validation.issues);
 		if (issues.length > 0) {
-			return yield* new ArtifactExportFailure({
-				status: "export_failed",
-				issues,
-			});
+			return yield* new ArtifactSceneInvalid({ status: "export_failed", issues });
 		}
 		const exported = yield* storedArtifactsForFormats({
 			formats: input.formats,
