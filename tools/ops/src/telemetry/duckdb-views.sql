@@ -137,7 +137,8 @@ SELECT
 FROM tree
 ORDER BY path;
 
--- One row per diagram generation: what was asked, what came back, what it cost.
+-- One row per diagram generation: what was asked, what came back, what it cost. outcome is
+-- 'invalid' for a run that answered without a diagram.
 CREATE OR REPLACE VIEW generations AS
 WITH RECURSIVE
 	runs AS MATERIALIZED (
@@ -198,7 +199,12 @@ SELECT
 	r.attributes->'sketchi.output'->'diagram'->>'type' AS diagram_type,
 	r.attributes->'sketchi.output'->>'text' AS output,
 	r.attributes->'sketchi.output'->'diagnostics' AS diagnostics,
-	r.outcome,
+	-- Such a run still returns, so its span ends as a success.
+	CASE
+		WHEN r.outcome <> 'success' THEN r.outcome
+		WHEN json_exists(r.attributes, '$."sketchi.output".diagram') THEN 'success'
+		ELSE 'invalid'
+	END AS outcome,
 	r.error_tag,
 	r.error_message,
 	round(r.duration_ms) AS duration_ms,
