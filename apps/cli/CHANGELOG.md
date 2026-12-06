@@ -1,5 +1,11 @@
 # @sketchi/cli
 
+## 0.42.5
+
+### Patch Changes
+
+- [#925](https://github.com/shpitdev/sketchi/pull/925) [`a5876b5`](https://github.com/shpitdev/sketchi/commit/a5876b5b76b8f5abb65a1788562b78b1e00b27bd) Thanks [@anandpant](https://github.com/anandpant)! - `sketchi docs`, `sketchi canvas --help` and the `revise` hint for canvas records now say what the commands accept: `create` and `edit` take a canonical document of any family, `patch` changes every record but a flowchart, and a canvas changes with `patch`, not `edit`. `sketchi docs` and `sketchi patch --help` no longer mention a stored `diagram.png`, and an export that cannot read its source artifacts no longer calls them stored PNG artifacts: records never store a PNG, and export renders one on demand.
+
 ## 0.42.4
 
 ### Patch Changes
