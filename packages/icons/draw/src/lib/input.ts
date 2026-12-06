@@ -188,8 +188,11 @@ export const prepareIconInput = Effect.fn("iconDraw.prepareInput")(function* (re
 		} satisfies IconDrawInput;
 	}
 	const base64 = (image ?? "").replace(DATA_URL, "").replace(/\s+/gu, "");
-	// Lenient, as `atob` was: the padding may be left off.
-	const bytes = Result.getOrUndefined(Base64.decodeLenient(base64));
+	// As `atob` read it: padding optional, standard alphabet only, because the renderer
+	// takes this string in a data URL.
+	const bytes = /[-_]/u.test(base64)
+		? undefined
+		: Result.getOrUndefined(Base64.decodeLenient(base64));
 	if (!bytes || bytes.length === 0) {
 		return yield* inputError(
 			"invalid_image",

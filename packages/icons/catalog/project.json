@@ -14,6 +14,7 @@
 		},
 		"generate-catalog": {
 			"executor": "nx:run-commands",
+			"dependsOn": ["^build"],
 			"cache": false,
 			"options": {
 				"command": "jiti packages/icons/catalog/scripts/generate-catalog.ts"
@@ -21,6 +22,7 @@
 		},
 		"generate-look-alikes": {
 			"executor": "nx:run-commands",
+			"dependsOn": ["^build"],
 			"cache": false,
 			"options": {
 				"command": "jiti packages/icons/catalog/scripts/generate-look-alikes.ts"
