@@ -38,7 +38,6 @@ import {
 	type FailureStatus,
 } from "@sketchi/diagrams/http-api";
 import { type ArtifactFormat } from "@sketchi/drawing/artifacts";
-import { createExcalidrawFile, type ExcalidrawScene } from "@sketchi/drawing/excalidraw";
 import { IconDrawHttpApi } from "@sketchi/icon-draw/http-api";
 import { withTelemetryCorrelation } from "@sketchi/observability";
 
@@ -183,31 +182,6 @@ const EditLive = HttpApiBuilder.group(DiagramsHttpApi, "edit", (handlers) =>
 	),
 );
 
-function isExcalidrawSceneData(value: unknown): value is ExcalidrawScene {
-	return (
-		Predicate.isObject(value) &&
-		Predicate.isObject(value.appState) &&
-		Arr.isArray(value.elements) &&
-		Arr.every(
-			value.elements,
-			(element) =>
-				Predicate.isObject(element) &&
-				typeof element.id === "string" &&
-				typeof element.type === "string",
-		)
-	);
-}
-
-function isExcalidrawFileData(value: unknown): boolean {
-	return (
-		Predicate.isObject(value) &&
-		value.type === "excalidraw" &&
-		value.version === 2 &&
-		typeof value.source === "string" &&
-		Predicate.isObject(value.files)
-	);
-}
-
 function extensionForFormat(format: ArtifactFormat): "excalidraw" | "json" | "png" {
 	if (format === "png") return "png";
 	return format === "excalidraw" ? "excalidraw" : "json";
@@ -220,14 +194,8 @@ function rawArtifactBody(artifact: StoredArtifactFormat): BodyInit | undefined {
 		if (artifact.data instanceof Uint8Array) return new Uint8Array(artifact.data).buffer;
 		return undefined;
 	}
-	const data =
-		artifact.format === "excalidraw" &&
-		!isExcalidrawFileData(artifact.data) &&
-		isExcalidrawSceneData(artifact.data)
-			? createExcalidrawFile(artifact.data)
-			: artifact.data;
 	// @effect-diagnostics-next-line globalJson:off -- Stored artifact data has already crossed the JSON storage codec; this synchronous body projection preserves its exact bytes.
-	return JSON.stringify(data);
+	return JSON.stringify(artifact.data);
 }
 
 function storageReadFailed(message: string) {
