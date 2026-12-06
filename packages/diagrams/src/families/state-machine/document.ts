@@ -1,6 +1,6 @@
 // Maintained fixture literals/factories are trusted: invalid fixture data is a startup defect, not user input.
 import { Effect, Schema, Array as Arr, Option, Result, Predicate } from "effect";
-import { cleanToolString, slug } from "../../clean-text";
+import { cleanToolString, slug, uniqueId } from "../../clean-text";
 
 import { DiagramStyle, SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
 
@@ -629,12 +629,7 @@ export function splitContinuingFinalStates(input: unknown): unknown {
 		const used = new Set(
 			entries.map((entry) => (Predicate.isObject(entry) ? entry["id"] : undefined)),
 		);
-		return (base: string) => {
-			let id = base;
-			for (let suffix = 2; used.has(id); suffix += 1) id = `${base}-${suffix}`;
-			used.add(id);
-			return id;
-		};
+		return (base: string) => uniqueId(base, used);
 	};
 	const stateId = unused(states);
 	const transitionId = unused(transitions);

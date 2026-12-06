@@ -10,7 +10,7 @@ import {
 	Predicate,
 } from "effect";
 
-import { cleanToolString, slug } from "../../clean-text";
+import { cleanToolString, slug, uniqueId } from "../../clean-text";
 
 import { DiagramStyle, SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
 
@@ -595,14 +595,13 @@ export function resolveOrgChartShorthand(input: unknown): unknown {
 		};
 		for (const key of ["report", "manager"]) if (resolved[key] === undefined) delete resolved[key];
 		if (typeof resolved["id"] !== "string" || resolved["id"].length === 0) {
-			const base = Str.replace(
-				/[^\w-]+/gu,
-				"-",
-			)(`${String(resolved["report"])}-dotted-${String(resolved["manager"])}`);
-			let id = base;
-			for (let suffix = 2; used.has(id); suffix += 1) id = `${base}-${suffix}`;
-			used.add(id);
-			resolved["id"] = id;
+			resolved["id"] = uniqueId(
+				Str.replace(
+					/[^\w-]+/gu,
+					"-",
+				)(`${String(resolved["report"])}-dotted-${String(resolved["manager"])}`),
+				used,
+			);
 		}
 		return resolved;
 	});

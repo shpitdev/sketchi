@@ -3,10 +3,10 @@ import { decodeFlowchartDocument } from "../families/flowchart/document";
 import { applyFlowchartEdits } from "../families/flowchart/edits";
 import { type PublishedBuildIssue } from "./result";
 
-import { Effect, Result, Schema } from "effect";
+import { Effect, Predicate, Result, Schema } from "effect";
 
 import { ArtifactStorage, type ArtifactStorageError, storageIssue } from "./artifacts";
-import { boundary, unknownRecord, type CodeModeWorkflowEffect } from "./boundary";
+import { boundary, type CodeModeWorkflowEffect } from "./boundary";
 import { runFamilyBuild } from "./builds";
 import {
 	EditFlowchartRejected,
@@ -42,7 +42,7 @@ const storedFlowchartDocument = Effect.fn("codeMode.editFlowchart.readDocument")
 			context: { issues: [storageIssue(error.message, "storage_read_failed")] },
 		});
 	const stored = yield* store.read(artifactId, "document").pipe(Effect.mapError(readFailure));
-	const document = stored ? unknownRecord(stored.data) : undefined;
+	const document = Predicate.isObject(stored?.data) ? stored.data : undefined;
 	const decoded =
 		document?.["type"] === "flowchart" ? decodeFlowchartDocument(document["spec"]) : undefined;
 	if (decoded && Result.isSuccess(decoded)) return decoded.success;

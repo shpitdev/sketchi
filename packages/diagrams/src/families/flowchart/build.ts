@@ -154,7 +154,6 @@ export const flowchartBuild = defineBuild({
 							...(node.icon ? { icon: node.icon } : {}),
 						})),
 						catalog,
-						{ fillNamedLogos: true },
 					)
 				: { issues: [], logos: new Map<string, string>() };
 		// Resolving group marks changes only their icon; reuse the validated roles and containment.

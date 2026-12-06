@@ -9,7 +9,7 @@ import {
 	Record as Rec,
 	Predicate,
 } from "effect";
-import { cleanToolString, slug } from "../../clean-text";
+import { cleanToolString, slug, uniqueId } from "../../clean-text";
 
 import { DiagramStyle, SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
 
@@ -1156,16 +1156,14 @@ export function resolveWireframeShorthand(input: unknown): unknown {
 			typeof device === "string" ? (alias(DEVICE_ALIASES, squash(device)) ?? device) : device;
 		let id = rest["id"];
 		if (typeof id !== "string" || id.length === 0) {
-			const base =
+			id = uniqueId(
 				slug(typeof name === "string" ? name : "", {
 					normalize: "after-lowercase",
 					unicode: true,
 					maxLength: Infinity,
-				}) || `screen-${index + 1}`;
-			let candidate = base;
-			for (let suffix = 2; used.has(candidate); suffix += 1) candidate = `${base}-${suffix}`;
-			used.add(candidate);
-			id = candidate;
+				}) || `screen-${index + 1}`,
+				used,
+			);
 		}
 		const resolvedAlign =
 			typeof align === "string" ? resolveComponent({ type: "column", align }) : {};
@@ -1308,13 +1306,8 @@ export function normalizeWireframe(spec: WireframeDocument): WireframeDiagram {
 			return id ? [id] : [];
 		}),
 	);
-	const screenId = (name: string, index: number) => {
-		const base = slug(name, { maxLength: 48 }) || `screen-${index + 1}`;
-		let id = base;
-		for (let suffix = 2; used.has(id); suffix += 1) id = `${base}-${suffix}`;
-		used.add(id);
-		return id;
-	};
+	const screenId = (name: string, index: number) =>
+		uniqueId(slug(name, { maxLength: 48 }) || `screen-${index + 1}`, used);
 	return {
 		id: (spec.id && cleanToolString(spec.id)) || slug(title) || "sketchi-wireframe",
 		title,
