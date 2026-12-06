@@ -1,9 +1,12 @@
 # Sketchi Code Mode API
 
-Agents reach Sketchi through one MCP server, `sketchi-code-mode`, at
+Agents build diagrams through one MCP server, `sketchi-code-mode`, at
 `https://playground.sketchi.app/mcp` (Streamable HTTP, no account or key). The
 server describes its own contract, so this page says where that contract lives
 rather than repeating it.
+
+Icons also serves a read-only MCP server at `https://icons.sketchi.app/mcp` with
+`search_icons` and `get_icon`.
 
 ## Tools
 

@@ -24,7 +24,8 @@ preview and local testing.
 
 ## Capabilities
 
-- Shapes: rectangle, ellipse, diamond, circle, and polygon.
+- Shapes: rectangle, ellipse, diamond, circle, polygon, and the infrastructure
+  shapes cylinder, pipe, document, and bucket.
 - Standalone or bound text with font, alignment, color, and width controls.
 - Lines, polylines, and bound connectors with independently selected endpoint
   arrowheads. A connector with `curved: true` draws a smooth curve through its

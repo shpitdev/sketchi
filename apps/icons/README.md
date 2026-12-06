@@ -15,34 +15,28 @@ ignored copies into `public/`:
 - `public/output/upload-ready/svg/` holds the SVG files at their stable public
   URLs. Worker routes read them through the `ASSETS` binding.
 - `public/icon-drawings.json` holds each catalog mark's hand-drawn recipe,
-  keyed by slug (910 marks, about 80 KB with gzip). The page fetches it after
-  the manifest for the grid's hand-drawn view and the drawing on each icon's
-  details; if it fails, the SVG library is unchanged.
+  keyed by slug. The page fetches it after the manifest for the grid's
+  hand-drawn view and the drawing on each icon's details; if it fails, the SVG
+  library is unchanged.
 - `public/sketchi-icons.excalidrawlib` is the same set as one Excalidraw
-  library (about 8.5 MB, 570 KB with gzip), built with the elements the
-  "Copy for Excalidraw" actions paste.
+  library, built with the elements the "Copy for Excalidraw" actions paste.
 - `public/packs/` holds the packs `src/features/packs/packs.ts` defines by collection:
   each as a library (`<id>.excalidrawlib`; the whole catalog keeps the URL
   above), a pack listed for Excalidraw's library collection also as its
   preview (`<id>.preview.jpg`), plus `index.json`, which the home page and
   each `/packs/<id>` page render on the server with each pack's version (a
-  hash of its library). The largest pack library is 1.8 MB raw (110 KB with
-  gzip).
+  hash of its library).
 - Every library is also built with names (`<id>-with-names.excalidrawlib`,
   and `public/sketchi-icons-with-names.excalidrawlib` for the whole catalog):
   each item is the drawing plus the product's name under it in Excalifont at
-  20px, grouped as one item. They are about 25% larger (the largest pack is
-  2.3 MB raw, 135 KB with gzip; the whole catalog 10.7 MB, 690 KB with gzip).
-  "Names" on a pack page, the catalog's hand-drawn view, Community and the
-  details panels switches the tiles, copies and downloads to this style; the
-  choice is kept in the browser. Only the plain library is versioned and
+  20px, grouped as one item. "Names" on a pack page, the catalog's hand-drawn
+  view, Community and the details panels switches the tiles, copies and
+  downloads to this style; the choice is kept in the browser. Only the plain library is versioned and
   published to Excalidraw's collection.
 
 The browser fetches one compact metadata manifest, then lazily loads only the
-SVGs visible in the grid. The current 1,412-icon manifest is about 385 KB raw
-and 38 KB with gzip, compared with the former 1.6 MB first-load payload. Static
-SVG paths keep grid previews on the asset layer instead of routing every image
-through the Worker.
+SVGs visible in the grid. Static SVG paths keep grid previews on the asset
+layer instead of routing every image through the Worker.
 
 ## Agent access
 
@@ -60,7 +54,7 @@ through the Worker.
 ## Community icons
 
 Hand-drawn icons published through the API live in the `COMMUNITY_ICONS` D1
-database (`@sketchi/community-icons` owns the table), separate from the
+database (schema in `infra/migrations/community-icons/`), separate from the
 curated catalog, and show under `/community`. Only the name and recipe are
 stored and served. Names and recipe text are moderated by Jev through the
 Workers AI `AI` binding (`typesafe/jev`), and each client address may publish 10
@@ -113,10 +107,10 @@ first goes there the way excalidraw.com's "Publish library" dialog sends one.
   at most 10 a page load. The collection deletes a pull request's
   branch when it merges, so a merged library's install link reads from
   `main`; a closed one's branch may be gone, so it loses "Add to Excalidraw".
-- Publishing is off unless the Worker has `EXCALIDRAW_LIBRARY_SUBMIT=on`;
-  production and previews leave it unset, which hides the button and answers
-  404. `EXCALIDRAW_LIBRARY_BACKEND` and `EXCALIDRAW_LIBRARY_GITHUB_API` point
-  a local Worker at stand-ins for Excalidraw's backend and GitHub's API (in
+- Publishing is off unless the Worker has `EXCALIDRAW_LIBRARY_SUBMIT=on`.
+  Production sets it; previews leave it unset, which hides the button and
+  answers 404. `EXCALIDRAW_LIBRARY_BACKEND` and
+  `EXCALIDRAW_LIBRARY_GITHUB_API` point a local Worker at stand-ins for Excalidraw's backend and GitHub's API (in
   `infra/.env`, which `pnpm nx dev icons` reads).
 
 ### Reconciling a held submission
@@ -155,7 +149,3 @@ pnpm nx test icons
 pnpm nx typecheck icons
 pnpm nx build icons
 ```
-
-The main Sketchi docs should add a short Icons API section covering the HTTP
-and MCP endpoints. That documentation belongs to the web-app owner and is not
-part of this slice.

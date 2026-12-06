@@ -55,7 +55,8 @@ rest; see `docs/quadrant-charts.md`. Mindmaps radiate from their central topic; 
 
 Surfaces that offer a family to people also need updating: the playground
 generate API (`apps/studio/src/features/generate/api.server.ts`), Studio
-chat build tools (`apps/studio/src/features/chat/`), and `llms.txt`. Add
+chat build tools (`apps/studio/src/features/chat/`), and both `llms.txt` files
+(`apps/web/public/llms.txt` and `apps/studio/public/llms.txt`). Add
 optional `icon` support through the shared `DiagramIconRef` when a family's
 elements represent named technologies.
 
