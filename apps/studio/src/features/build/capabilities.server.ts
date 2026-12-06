@@ -10,7 +10,7 @@ import {
 import type { ArtifactFormat } from "@sketchi/drawing/artifacts";
 import { Context, Effect, Layer } from "effect";
 import { StudioBindings, StudioRequestMetadata } from "../../server/context.server";
-import { createId } from "../../server/correlation.server";
+import { createId } from "@sketchi/observability";
 import type { StudioEnv } from "../../server/studio-env.server";
 import {
 	createCloudflareBrowserRunArtifactRenderer,

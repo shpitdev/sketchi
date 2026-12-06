@@ -1,9 +1,8 @@
 import { serveStatelessMcp } from "@sketchi/cloudflare/mcp-http";
-import type { TelemetryPipeline } from "@sketchi/observability";
+import { createId, type TelemetryPipeline } from "@sketchi/observability";
 import { Context, Effect, Layer } from "effect";
 import { McpServer } from "effect/ai";
 import { type IconAssetsBinding, IconSource } from "../catalog/catalog.server";
-import { createId } from "../../shared/correlation";
 import { corsPreflight, withCors } from "../../shared/cors";
 import { IconToolkit, IconToolHandlers } from "./toolkit.server";
 

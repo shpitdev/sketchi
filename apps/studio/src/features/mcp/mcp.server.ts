@@ -6,7 +6,7 @@ import { Context, Effect, Layer } from "effect";
 import { McpServer } from "effect/ai";
 import type { StudioEnv } from "../../server/studio-env.server";
 import { StudioBindings, StudioRequestMetadata } from "../../server/context.server";
-import { correlationIdHeader, createId } from "../../server/correlation.server";
+import { studioRequestMetadata } from "../../server/correlation.server";
 import { StudioBuildRequestLive } from "../build/capabilities.server";
 import { StudioCodeModeUsage, StudioCodeModeUsageLive } from "../build/usage-events.server";
 import { SKETCHI_CODE_MODE_VERSION } from "./mcp-docs.server";
@@ -37,21 +37,11 @@ const studioMcpHost = (env: StudioEnv) => ({
 	registrations: StudioMcpRegistrations,
 	pipeline: env.TELEMETRY_SPANS,
 	context: (request: Request) => {
-		const url = new URL(request.url);
-		const attemptId = correlationIdHeader(request, "x-sketchi-attempt-id") ?? createId("attempt");
-		const runId = correlationIdHeader(request, "x-sketchi-run-id") ?? createId("run");
-		const traceId = correlationIdHeader(request, "x-sketchi-trace-id") ?? createId("trace");
+		const metadata = studioRequestMetadata(request);
+		const { attemptId, runId, traceId } = metadata;
 		return {
 			services: Context.make(StudioBindings, env).pipe(
-				Context.add(StudioRequestMetadata, {
-					request,
-					method: request.method,
-					origin: url.origin,
-					path: `${url.pathname}${url.search}`,
-					attemptId,
-					runId,
-					traceId,
-				}),
+				Context.add(StudioRequestMetadata, metadata),
 			),
 			correlation: { attemptId, runId, traceId },
 		};

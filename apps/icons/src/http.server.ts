@@ -7,6 +7,7 @@ import { IconCatalogHttpApi } from "@sketchi/icon-catalog/http-api";
 import { CommunityHttpApi } from "@sketchi/community-icons/http-api";
 import {
 	makeWorkersTelemetryLayer,
+	createId,
 	SpanContent,
 	withTelemetryCorrelation,
 	withTelemetryExport,
@@ -26,7 +27,6 @@ import {
 	PackPublicationHttpHandlers,
 	PublicationRequest,
 } from "./features/packs/publication.server";
-import { createId } from "./shared/correlation";
 import { ICONS_CORS_HEADERS } from "./shared/cors";
 
 export interface IconsHttpEnv extends CommunityEnv, ExcalidrawPublishEnv {
