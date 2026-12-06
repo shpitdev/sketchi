@@ -271,7 +271,7 @@ body > .excalidraw.excalidraw-modal-container {
 
 .site-footer__gh {
 	align-items: center;
-	color: #d8d1c2;
+	color: var(--on-ink);
 	display: inline-flex;
 	font-size: 14px;
 	font-weight: 600;
@@ -1079,7 +1079,7 @@ body > .excalidraw.excalidraw-modal-container {
 /* ===================================================================== */
 .site-footer {
 	background: var(--ink);
-	color: #d8d1c2;
+	color: var(--on-ink);
 	margin-top: 12px;
 }
 
@@ -1115,7 +1115,7 @@ body > .excalidraw.excalidraw-modal-container {
 }
 
 .site-footer__col a {
-	color: #d8d1c2;
+	color: var(--on-ink);
 	font-size: 14px;
 	text-decoration: none;
 	transition: color 0.16s var(--ease);
@@ -1137,7 +1137,7 @@ body > .excalidraw.excalidraw-modal-container {
 
 .site-footer__base-inner {
 	align-items: center;
-	color: #8c8474;
+	color: var(--on-ink-muted);
 	display: flex;
 	flex-wrap: wrap;
 	font-size: 13px;

@@ -110,10 +110,14 @@
 	--ink: #1a1712;
 	--ink-2: #4c4639;
 	--ink-3: #8a8270;
-	/* light "ink-on-dark" text for code surfaces (the excalidraw IR viewer,
-     docs code blocks). Web's .docs-codeblock/.copy-btn hardcode this same
-     value today and should adopt this token in a follow-up. */
+	/* light text for code surfaces */
 	--code-ink: #ece6d8;
+
+	/* dark ink surfaces: footer, selection bar, dark icon previews */
+	--ink-surface: #25211c;
+	--ink-line: #3f3931;
+	--on-ink: #d8d1c2;
+	--on-ink-muted: #8c8474;
 
 	/* lines */
 	--line: #e7ddc9;
@@ -154,11 +158,6 @@
 	--r-lg: 18px;
 	--shell: 1180px;
 	--ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-	--checker:
-		linear-gradient(45deg, var(--line) 25%, transparent 25%),
-		linear-gradient(-45deg, var(--line) 25%, transparent 25%),
-		linear-gradient(45deg, transparent 75%, var(--line) 75%),
-		linear-gradient(-45deg, transparent 75%, var(--line) 75%);
 }
 
 *,
@@ -209,34 +208,6 @@ img {
 }
 
 /* ---- motion ---------------------------------------------------------- */
-@keyframes sk-rise {
-	from {
-		opacity: 0;
-		transform: translateY(14px);
-	}
-	to {
-		opacity: 1;
-		transform: none;
-	}
-}
-
-@keyframes sk-draw {
-	to {
-		stroke-dashoffset: 0;
-	}
-}
-
-@keyframes sk-spin {
-	to {
-		transform: rotate(360deg);
-	}
-}
-
-.sk-rise {
-	animation: sk-rise 0.7s var(--ease) both;
-	animation-delay: calc(var(--i, 0) * 80ms);
-}
-
 @media (prefers-reduced-motion: reduce) {
 	*,
 	*::before,
@@ -258,69 +229,6 @@ img {
 .sk-icon {
 	border-radius: 7px;
 	display: block;
-}
-
-.sk-btn {
-	align-items: center;
-	border: 1px solid transparent;
-	border-radius: var(--r-sm);
-	cursor: pointer;
-	display: inline-flex;
-	font-family: var(--font-body);
-	font-size: 15px;
-	font-weight: 700;
-	gap: 8px;
-	justify-content: center;
-	line-height: 1;
-	min-height: 46px;
-	padding: 0 20px;
-	text-decoration: none;
-	transition:
-		transform 0.18s var(--ease),
-		box-shadow 0.18s var(--ease),
-		background 0.18s var(--ease),
-		border-color 0.18s var(--ease);
-	white-space: nowrap;
-}
-
-.sk-btn:hover {
-	transform: translateY(-2px);
-}
-
-.sk-btn:active {
-	transform: translateY(0);
-}
-
-.sk-btn:focus-visible {
-	outline: 2px solid var(--blueprint);
-	outline-offset: 2px;
-}
-
-.sk-btn--primary {
-	background: var(--ink);
-	box-shadow: var(--shadow-md);
-	color: var(--paper-2);
-}
-
-.sk-btn--primary:hover {
-	box-shadow: var(--shadow-lg);
-}
-
-.sk-btn--accent {
-	background: var(--accent-strong);
-	box-shadow: 0 8px 20px rgba(111, 84, 98, 0.28);
-	color: #fff;
-}
-
-.sk-btn--ghost {
-	background: transparent;
-	border-color: var(--line-2);
-	color: var(--ink);
-}
-
-.sk-btn--ghost:hover {
-	background: var(--card);
-	border-color: var(--ink);
 }
 
 .sk-pill {
@@ -371,19 +279,8 @@ img {
 	padding-block: clamp(52px, 7vw, 88px);
 }
 
-.sk-section__head {
-	max-width: 60ch;
-}
-
 .sk-section__title {
 	font-size: clamp(28px, 3.6vw, 40px);
 	line-height: 1.08;
-	margin: 14px 0 0;
-}
-
-.sk-section__lead {
-	color: var(--ink-2);
-	font-size: 17px;
-	line-height: 1.6;
 	margin: 14px 0 0;
 }
