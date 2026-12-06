@@ -19,7 +19,6 @@ import { TestClock } from "effect/testing";
 import { runStudioEffect } from "../../../server/runtime.server";
 import { handleStudioAgentRequest } from "../agent.server";
 import { MemoryStudioObjectBucket } from "../../projects/tests/memory-bucket";
-import { toAgUiMessages, type ChatMessage } from "../chat-message";
 import { StudioAiModel, STUDIO_MODEL_IDLE_TIMEOUT } from "../model.server";
 import { attemptLimitIssue } from "../studio-build-tool.server";
 import { MAX_CHAT_TOTAL_CHARACTERS, studioChatRequestMessages } from "../studio-chat-request";
@@ -564,23 +563,22 @@ describe("Studio build results the model reads", () => {
 			method: "POST",
 			body: JSON.stringify(
 				runInput(
-					toAgUiMessages([
-						{ id: "u1", role: "user", parts: [{ type: "text", text: "Draw the release review." }] },
+					studioChatRequestMessages([
+						{ id: "u1", role: "user", content: "Draw the release review." },
 						{
 							id: "a1",
 							role: "assistant",
-							parts: [
+							content: "Here it is.",
+							toolCalls: [
 								{
-									type: "tool-build_flowchart",
-									toolCallId: "call-1",
-									state: "output-available",
-									input: { spec },
-									output: earlier,
+									id: "call-1",
+									type: "function",
+									function: { name: "build_flowchart", arguments: JSON.stringify({ spec }) },
 								},
-								{ type: "text", text: "Here it is." },
 							],
 						},
-						{ id: "u2", role: "user", parts: [{ type: "text", text: "Retitle it." }] },
+						{ id: "r1", role: "tool", toolCallId: "call-1", content: JSON.stringify(earlier) },
+						{ id: "u2", role: "user", content: "Retitle it." },
 					]),
 				),
 			),
@@ -628,35 +626,44 @@ describe("Studio build results the model reads", () => {
 				formats: [{ format: "scene", inline: { elements: "x".repeat(16_000) } }],
 			},
 		};
-		const messages: ChatMessage[] = [];
+		const messages: AgUiSchema.Message[] = [];
 		for (let edit = 0; edit < 12; edit += 1) {
-			messages.push({
-				id: `u${edit}`,
-				role: "user",
-				parts: [{ type: "text", text: edit === 0 ? "Draw the release review." : `Edit ${edit}.` }],
-			});
-			messages.push({
-				id: `a${edit}`,
-				role: "assistant",
-				parts: [
-					{
-						type: "tool-build_flowchart",
-						toolCallId: `call-${edit}`,
-						state: "output-available",
-						input: { spec: { ...spec, title: `Release review ${edit}` } },
-						output: large,
-					},
-					{ type: "text", text: "Updated." },
-				],
-			});
+			messages.push(
+				{
+					id: `u${edit}`,
+					role: "user",
+					content: edit === 0 ? "Draw the release review." : `Edit ${edit}.`,
+				},
+				{
+					id: `a${edit}`,
+					role: "assistant",
+					content: "Updated.",
+					toolCalls: [
+						{
+							id: `call-${edit}`,
+							type: "function",
+							function: {
+								name: "build_flowchart",
+								arguments: JSON.stringify({ spec: { ...spec, title: `Release review ${edit}` } }),
+							},
+						},
+					],
+				},
+				{
+					id: `r${edit}`,
+					role: "tool",
+					toolCallId: `call-${edit}`,
+					content: JSON.stringify(large),
+				},
+			);
 		}
-		messages.push({ id: "u-last", role: "user", parts: [{ type: "text", text: "Retitle it." }] });
+		messages.push({ id: "u-last", role: "user", content: "Retitle it." });
 		expect(JSON.stringify(messages).length).toBeGreaterThan(MAX_CHAT_TOTAL_CHARACTERS);
 
 		const { model, calls } = await mockModel([answer("Which title?")]);
 		const request = new Request("https://studio.test/api/studio/chat", {
 			method: "POST",
-			body: JSON.stringify(runInput(toAgUiMessages(studioChatRequestMessages(messages)))),
+			body: JSON.stringify(runInput(studioChatRequestMessages(messages))),
 		});
 		const response = await runStudioEffect(
 			handleStudioAgentRequest(request).pipe(

@@ -4,21 +4,13 @@ import { AgUi, AgUiSchema, Chat, IdGenerator, LanguageModel, Prompt } from "effe
 import { Sse } from "effect/encoding";
 import { HttpServerRequest } from "effect/http";
 import { MAX_AGENT_STEPS } from "@sketchi/diagrams/build/policy";
-import {
-	MAX_CHAT_MESSAGES,
-	MAX_CHAT_TOTAL_CHARACTERS,
-	savedLogoSlugs,
-} from "./studio-chat-request";
-import { chatMessageViews, messageText } from "./chat-message";
+import { MAX_CHAT_MESSAGES, MAX_CHAT_TOTAL_CHARACTERS, messageText } from "./studio-chat-request";
+import { MAX_BUILD_LOGOS, StudioModelResult, StudioRequestResult } from "./studio-model-result";
 import { StudioAiModel } from "./model.server";
 import { logosNamedIn, logosWithSlugs } from "../build/icon-catalog.server";
 import { readJsonBody } from "../../server/request-body.server";
 import { makeStudioFamilyTools } from "./studio-family-tools.server";
-import {
-	makeStudioBuildTurn,
-	studioTurnOutcome,
-	studioModelResult,
-} from "./studio-build-tool.server";
+import { makeStudioBuildTurn, studioTurnOutcome } from "./studio-build-tool.server";
 import { studioReplyStream } from "./studio-reply.server";
 import { studioSystemPrompt } from "./studio-system-prompt";
 
@@ -26,6 +18,8 @@ export const MAX_CHAT_REQUEST_BYTES = 128 * 1024;
 const EventJson = Schema.fromJsonString(AgUiSchema.Event);
 const encodeEvent = Schema.encodeEffect(EventJson);
 const decodeEvent = Schema.decodeUnknownEffect(EventJson);
+const decodeRequestResult = Schema.decodeUnknownEffect(StudioRequestResult);
+const encodeModelResult = Schema.encodeEffect(Schema.fromJsonString(StudioModelResult));
 const handle = Effect.fn("playground.http.chat")(function* (request: Request) {
 	const bounded = yield* readJsonBody(HttpServerRequest.fromWeb(request), MAX_CHAT_REQUEST_BYTES);
 	if (bounded._tag === "TooLarge")
@@ -41,39 +35,52 @@ const handle = Effect.fn("playground.http.chat")(function* (request: Request) {
 	)
 		return new Response("Chat messages exceed the conversation limit.", { status: 413 });
 	const model = yield* (yield* StudioAiModel).model;
-	const users = body.messages.filter((message) => message.role === "user");
-	const named = logosNamedIn(users.map(messageText).join("\n"));
-	const logos = [
-		...named,
-		...logosWithSlugs(savedLogoSlugs(chatMessageViews(body.messages, new Set()))).filter(
-			(logo) => !named.some((known) => known.slug === logo.slug),
-		),
-	];
-	const turn = yield* makeStudioBuildTurn();
-	const toolkit = yield* makeStudioFamilyTools({ turn, logos, request: messageText(users.at(-1)) });
 	const prompt = AgUi.toPrompt(body);
-	// Historical results have the same compact model representation as this turn's tool results.
+	// Earlier results arrive compacted by the client. The model reads them as it reads this
+	// turn's results, without the logos the accepted ones carry.
+	const earlier = yield* Effect.forEach(
+		prompt.content.flatMap((message) =>
+			message.role === "tool"
+				? message.content.flatMap((part) =>
+						part.type === "tool-result" && !part.isFailure ? [part] : [],
+					)
+				: [],
+		),
+		(part) =>
+			Effect.gen(function* () {
+				const { logos, ...result } = yield* decodeRequestResult(part.result);
+				const text = yield* encodeModelResult(result);
+				return { logos: result.ok ? (logos ?? []).slice(0, MAX_BUILD_LOGOS) : [], text };
+			}),
+	);
+	// Each decoded result replaces its own part, in order: call ids need not be unique.
+	let next = 0;
 	const compact = Prompt.make(
 		prompt.content.map((message) =>
 			message.role === "tool"
 				? {
 						...message,
-						content: message.content.map((part) =>
-							part.type === "tool-result" && !part.isFailure
-								? {
-										...part,
-										modelOutput: [
-											Prompt.makePart("text", {
-												text: JSON.stringify(studioModelResult(part.result)),
-											}),
-										],
-									}
-								: part,
-						),
+						content: message.content.map((part) => {
+							if (part.type !== "tool-result" || part.isFailure) return part;
+							const result = earlier[next++];
+							return result
+								? { ...part, modelOutput: [Prompt.makePart("text", { text: result.text })] }
+								: part;
+						}),
 					}
 				: message,
 		),
 	);
+	const users = body.messages.filter((message) => message.role === "user");
+	const named = logosNamedIn(users.map(messageText).join("\n"));
+	const logos = [
+		...named,
+		...logosWithSlugs(earlier.flatMap((result) => result.logos)).filter(
+			(logo) => !named.some((known) => known.slug === logo.slug),
+		),
+	];
+	const turn = yield* makeStudioBuildTurn();
+	const toolkit = yield* makeStudioFamilyTools({ turn, logos, request: messageText(users.at(-1)) });
 	const chat = yield* Chat.fromPrompt(Prompt.concat(studioSystemPrompt(logos), compact));
 	const events = studioReplyStream({
 		runId: body.runId,

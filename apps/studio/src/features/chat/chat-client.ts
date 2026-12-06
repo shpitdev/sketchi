@@ -6,8 +6,8 @@ import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import { Atom } from "effect/reactivity";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { deriveBuildState } from "./build-result";
-import { chatMessageViews, messageText, toAgUiMessages, type ChatStatus } from "./chat-message";
-import { studioChatRequestMessages } from "./studio-chat-request";
+import { chatMessageViews, type ChatStatus } from "./chat-message";
+import { messageText, studioChatRequestMessages } from "./studio-chat-request";
 
 export interface StudioChatState {
 	readonly messages: ReadonlyArray<AgUiSchema.Message>;
@@ -157,9 +157,7 @@ const send = chatRuntime
 				runId,
 				tools: [],
 				context: [],
-				messages: toAgUiMessages(
-					studioChatRequestMessages(chatMessageViews(messages, current.completed)),
-				),
+				messages: studioChatRequestMessages(messages),
 			};
 			const request = yield* HttpClientRequest.post("/api/studio/chat").pipe(
 				HttpClientRequest.schemaBodyJson(AgUiSchema.RunAgentInput)(payload),

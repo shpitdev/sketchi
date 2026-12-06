@@ -1,5 +1,6 @@
 import type { AgUiSchema } from "effect/ai";
 import { Allow, parse } from "partial-json";
+import { isFailedToolResult, messageText } from "./studio-chat-request";
 
 export type ChatStatus = "ready" | "submitted" | "streaming" | "error";
 export interface ChatToolPart {
@@ -23,14 +24,6 @@ export interface ChatMessage {
 		| ChatToolPart
 	>;
 }
-export function messageText(message: AgUiSchema.Message | undefined): string {
-	if (!message || !("content" in message)) return "";
-	if (typeof message.content === "string") return message.content;
-	return Array.isArray(message.content)
-		? message.content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("")
-		: "";
-}
-
 export function parseToolJson(text: string, partial = false): unknown {
 	try {
 		// AG-UI streams argument fragments. Partial parsing is only for the live preview;
@@ -40,17 +33,6 @@ export function parseToolJson(text: string, partial = false): unknown {
 		return undefined;
 	}
 }
-export function isFailedToolResult(message: AgUiSchema.ToolMessage): boolean {
-	const marker = message.metadata?.["effect/ai"];
-	return (
-		message.error !== undefined ||
-		(typeof marker === "object" &&
-			marker !== null &&
-			"isFailure" in marker &&
-			marker.isFailure === true)
-	);
-}
-
 // A tool result message is never replaced once it arrives, so its parsed
 // output is computed once and keeps its identity for the caches downstream.
 const toolOutputs = new WeakMap<AgUiSchema.ToolMessage, unknown>();
@@ -99,45 +81,5 @@ export function chatMessageViews(
 				});
 			}
 		return [{ id: message.id, role: message.role, parts }];
-	});
-}
-
-export function toAgUiMessages(messages: ReadonlyArray<ChatMessage>): AgUiSchema.Message[] {
-	return messages.flatMap((message): AgUiSchema.Message[] => {
-		const content = message.parts
-			.flatMap((part) => (part.type === "text" ? [part.text] : []))
-			.join("");
-		if (message.role === "user") return [{ id: message.id, role: "user", content }];
-		const calls = message.parts.filter(
-			(part): part is ChatToolPart =>
-				"toolCallId" in part &&
-				part.input !== undefined &&
-				(part.state === "output-available" || part.state === "output-error"),
-		);
-		if (!content && calls.length === 0) return [];
-		const assistant: AgUiSchema.AssistantMessage = {
-			id: message.id,
-			role: "assistant",
-			content,
-			toolCalls: calls.map((part) => ({
-				id: part.toolCallId,
-				type: "function",
-				function: { name: part.type.slice(5), arguments: JSON.stringify(part.input) },
-			})),
-		};
-		return [
-			assistant,
-			...calls.map((part): AgUiSchema.ToolMessage => ({
-				id: `result-${part.toolCallId}`,
-				role: "tool",
-				toolCallId: part.toolCallId,
-				...(part.state === "output-error"
-					? {
-							content: part.errorText ?? "The build failed.",
-							error: part.errorText ?? "The build failed.",
-						}
-					: { content: JSON.stringify(part.output) }),
-			})),
-		];
 	});
 }

@@ -9,11 +9,8 @@ import {
 	makeStudioFlowchartToolExecutor,
 	makeStudioSequenceToolExecutor,
 } from "./studio-build-policy.server";
-import {
-	makeStudioBuildToolExecutor,
-	studioModelResult,
-	type StudioBuildTurn,
-} from "./studio-build-tool.server";
+import { makeStudioBuildToolExecutor, type StudioBuildTurn } from "./studio-build-tool.server";
+import { studioModelResult } from "./studio-model-result";
 function buildTool<Output, R>(
 	family: {
 		readonly studioInput: Schema.Top;
