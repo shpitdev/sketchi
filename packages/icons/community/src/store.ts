@@ -101,7 +101,18 @@ const decodeCursorJson = Schema.decodeUnknownOption(Cursor);
 const encodeCursorJson = Schema.encodeEffect(Cursor);
 const decodeCursor = (cursor: string | undefined) =>
 	cursor
-		? Option.flatMap(Result.getSuccess(Base64Url.decodeString(cursor)), decodeCursorJson)
+		? Option.flatMap(
+				// Read as `atob` read it: either alphabet, padding optional, ASCII whitespace ignored.
+				Result.getSuccess(
+					Base64Url.decodeString(
+						String.replaceAll(
+							"/",
+							"_",
+						)(String.replaceAll("+", "-")(String.replace(/[\t\n\f\r ]/gu, "")(cursor))),
+					),
+				),
+				decodeCursorJson,
+			)
 		: Option.none<readonly [string, string]>();
 const encodeCursor = (createdAt: string, slug: string) =>
 	encodeCursorJson([createdAt, slug]).pipe(Effect.map(Base64Url.encode));
