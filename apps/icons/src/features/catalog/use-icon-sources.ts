@@ -13,10 +13,10 @@ import { permanentSvgUrl } from "./permanent-svg-url";
 import { useExportFeedback } from "../browser/feedback";
 import { copyText, downloadBlob } from "@sketchi/ui/lib/browser-actions";
 import { createIconZip, downloadSvg, svgDataUri, svgToJsxComponent } from "../export/actions";
+import { loadExcalidrawExport } from "../export/load-excalidraw-export";
 import { type IconDetailAction } from "./icon-detail";
 
 export type SelectionAction = "copy" | "zip";
-const loadExcalidrawExport = () => import("../export/excalidraw-export");
 // ClipboardItem requires a native Promise supplied during the user's click.
 const drawingClipboard = (icon: SketchiIcon, drawing: IconRecipe, named: boolean) =>
 	loadExcalidrawExport().then(({ excalidrawClipboard }) =>
@@ -28,7 +28,7 @@ const clipboard = (text: string | Promise<string>) => Effect.tryPromise(() => co
 export function useIconSources() {
 	const registry = useContext(RegistryContext);
 	const feedback = useExportFeedback();
-	const { showNotice, showCopied } = feedback;
+	const { showNotice, copyWithFeedback } = feedback;
 	const [actions] = useState(() => {
 		const sources = queryRuntime
 			.atom(
@@ -65,22 +65,15 @@ export function useIconSources() {
 			}: { readonly icon: SketchiIcon; readonly drawing?: IconRecipe; readonly named: boolean },
 			get: Atom.FnContext,
 		) {
-			yield* (
-				drawing
-					? clipboard(drawingClipboard(icon, drawing, named))
-					: getSvg(icon, get).pipe(Effect.flatMap(clipboard))
-			).pipe(
-				Effect.match({
-					onFailure: () => showNotice(`Could not copy ${icon.name}. Try again.`),
-					onSuccess: () => {
-						showCopied(icon.slug);
-						showNotice(
-							drawing
-								? `${icon.name} copied. Paste it into Excalidraw.`
-								: `${icon.name} SVG copied.`,
-						);
-					},
-				}),
+			yield* copyWithFeedback(
+				drawing ? drawingClipboard(icon, drawing, named) : getSvg(icon, get),
+				{
+					slug: icon.slug,
+					done: drawing
+						? `${icon.name} copied. Paste it into Excalidraw.`
+						: `${icon.name} SVG copied.`,
+					failed: `Could not copy ${icon.name}. Try again.`,
+				},
 			);
 			return icon.slug;
 		});

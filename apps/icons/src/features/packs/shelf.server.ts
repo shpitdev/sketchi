@@ -1,8 +1,8 @@
 import "@tanstack/react-start/server-only";
 import { env, waitUntil } from "cloudflare:workers";
 import { Cache, Context, Effect, Exit, Layer, ManagedRuntime, Schema } from "effect";
-import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
-import { decodePackIndex, PACK_INDEX_PATH, type PackSummary } from "./packs";
+import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import { PACK_INDEX_PATH, type PackSummary, PublishedPackIndex } from "./packs";
 import { loadPackExcalidrawStates } from "./publication.server";
 
 class PackIndexError extends Schema.TaggedError<
@@ -22,11 +22,11 @@ const readIndex = Effect.fn("Icons.packs.index")(
 			return yield* Effect.fail(
 				new PackIndexError({ message: `Pack index returned HTTP ${response.status}.` }),
 			);
-		const payload = yield* response.json;
-		return yield* Effect.try({
-			try: () => decodePackIndex(payload),
-			catch: (cause) => new PackIndexError({ message: "Pack index could not be decoded.", cause }),
-		});
+		return yield* HttpClientResponse.schemaBodyJson(PublishedPackIndex)(response).pipe(
+			Effect.catchTag("SchemaError", (cause) =>
+				Effect.fail(new PackIndexError({ message: "Pack index could not be decoded.", cause })),
+			),
+		);
 	},
 	Effect.scoped,
 	Effect.provideService(FetchHttpClient.Fetch, (input, init) =>
@@ -37,7 +37,7 @@ const readIndex = Effect.fn("Icons.packs.index")(
 );
 class PackIndex extends Context.Service<
 	PackIndex,
-	Cache.Cache<string, PackSummary[], Effect.Error<ReturnType<typeof readIndex>>>
+	Cache.Cache<string, readonly PackSummary[], Effect.Error<ReturnType<typeof readIndex>>>
 >()("icons/PackIndex") {}
 // Build-owned immutable asset metadata. No D1, publication state, request or origin URLs are cached.
 const runtime = ManagedRuntime.make(

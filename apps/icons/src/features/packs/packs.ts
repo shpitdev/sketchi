@@ -1,4 +1,5 @@
-import { type IconRecipe } from "@sketchi/drawing";
+import { Array as Arr, Schema, SchemaGetter } from "effect";
+import { IconRecipeSchema } from "@sketchi/drawing";
 import { type SketchiIcon } from "@sketchi/icon-catalog";
 
 import {
@@ -245,21 +246,23 @@ export const ICON_PACKS: readonly IconPackDefinition[] = [
 ];
 
 /** One drawn mark in a pack: its library item is named after the product. */
-export interface PackIcon {
-	readonly slug: string;
-	readonly name: string;
-	readonly recipe: IconRecipe;
-}
+export const PackIcon = Schema.Struct({
+	slug: Schema.String,
+	name: Schema.String,
+	recipe: IconRecipeSchema,
+});
+export interface PackIcon extends Schema.Schema.Type<typeof PackIcon> {}
 
 /** What the home page and a pack's page show before its icons load. */
-export interface PackSummary {
-	readonly id: string;
-	readonly name: string;
+export const PackSummary = Schema.Struct({
+	id: Schema.String,
+	name: Schema.String,
 	/** A hash of the built library: what a submission to Excalidraw is recorded against. */
-	readonly version: string;
-	readonly count: number;
-	readonly preview: readonly PackIcon[];
-}
+	version: Schema.String,
+	count: Schema.Number,
+	preview: Schema.Array(PackIcon),
+});
+export interface PackSummary extends Schema.Schema.Type<typeof PackSummary> {}
 
 export const PACK_PREVIEW_SIZE = 6;
 /** Every pack's summary, built with the pack files. */
@@ -324,11 +327,15 @@ export function packIconsPath(id: string): string {
 	return `/packs/${id}.icons.json`;
 }
 
-/** A pack's published marks; entries that are not drawn marks are dropped. */
-export function decodePackIcons(payload: unknown): PackIcon[] {
-	if (!Array.isArray(payload)) throw new Error("Pack icons are not a list.");
-	return payload.filter(isPackIcon);
-}
+const isPackIcon = Schema.is(PackIcon);
+
+/** A pack's published marks; an entry that is not a drawn mark is dropped, not fatal. */
+export const PublishedPackIcons = Schema.Array(Schema.Unknown).pipe(
+	Schema.decodeTo(Schema.Array(PackIcon), {
+		decode: SchemaGetter.transform(Arr.filter(isPackIcon)),
+		encode: SchemaGetter.transform((icons) => icons),
+	}),
+);
 
 /** The pack's link-preview card: its name, its count and a strip of its marks. */
 export function packCardPath(id: string): string {
@@ -385,33 +392,23 @@ export function packPreviewImagePath(id: string): string {
 	return `/packs/${id}.preview.jpg`;
 }
 
-function isPackIcon(value: unknown): value is PackIcon {
-	if (typeof value !== "object" || value === null) return false;
-	const { name, recipe, slug } = value as Record<string, unknown>;
-	return (
-		typeof slug === "string" &&
-		typeof name === "string" &&
-		typeof recipe === "object" &&
-		recipe !== null &&
-		Array.isArray((recipe as { parts?: unknown }).parts)
-	);
-}
+const isPublishedPack = Schema.is(
+	Schema.Struct({ ...PackSummary.fields, preview: Schema.Array(Schema.Unknown) }),
+);
 
-/** The published index, keeping only packs this build defines. */
-export function decodePackIndex(payload: unknown): PackSummary[] {
-	if (!Array.isArray(payload)) throw new Error("Pack index is not a list.");
-	return payload.flatMap((entry: unknown) => {
-		if (typeof entry !== "object" || entry === null) return [];
-		const { count, id, name, preview, version } = entry as Record<string, unknown>;
-		if (typeof id !== "string" || !findPack(id)) return [];
-		if (
-			typeof name !== "string" ||
-			typeof version !== "string" ||
-			typeof count !== "number" ||
-			!Array.isArray(preview)
-		) {
-			return [];
-		}
-		return [{ id, name, version, count, preview: preview.filter(isPackIcon) }];
-	});
-}
+/**
+ * The published index, keeping only packs this build defines. A malformed
+ * entry, or a preview mark that is not drawn, is dropped rather than fatal.
+ */
+export const PublishedPackIndex = Schema.Array(Schema.Unknown).pipe(
+	Schema.decodeTo(Schema.Array(PackSummary), {
+		decode: SchemaGetter.transform(
+			Arr.flatMap((entry) =>
+				isPublishedPack(entry) && findPack(entry.id)
+					? [{ ...entry, preview: Arr.filter(entry.preview, isPackIcon) }]
+					: [],
+			),
+		),
+		encode: SchemaGetter.transform((packs) => packs),
+	}),
+);
