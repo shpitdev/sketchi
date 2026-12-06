@@ -3,7 +3,7 @@ import { Result } from "effect";
 import { type ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { type Meta, type StoryObj } from "@storybook/react-vite";
 
-import { parseFlowchartDiagram } from "@sketchi/diagrams/families/flowchart/document";
+import { parseFlowchartDiagram } from "@sketchi/diagrams/families/flowchart/diagram";
 import { flowchartFixture } from "@sketchi/diagrams/families/flowchart/fixtures";
 
 import { renderGraphDiagram } from "@sketchi/diagrams/graph/scene";

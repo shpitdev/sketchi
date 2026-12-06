@@ -60,15 +60,13 @@ import {
 import {
 	TOP_LEVEL,
 	ACROSS_DIRECTION,
-	laned,
-	laneColumns,
 	rankLayout,
 	COMPACT_GAP,
-	LANE_ASPECT,
 	COMPACT_ASPECT,
-	PLAIN_ARRANGEMENT,
 	positionLayout,
 } from "./placement";
+import { PLAIN_ARRANGEMENT } from "./arrangement";
+import { laned, laneColumns, LANE_ASPECT } from "./lanes";
 import { type GraphLayout, type RankedFlow, flowEdges, groupUnitId } from "./topology";
 import { exportRouteDefects, exportAspect, routingDefects, routesNoWorse } from "./readability";
 import { branchLabels } from "./labels";

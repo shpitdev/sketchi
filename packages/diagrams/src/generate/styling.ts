@@ -1,10 +1,9 @@
 import {
-	FLOWCHART_NODE_COLORS,
-	type FlowchartNodeColor,
 	flowchartNodeDetails,
 	resolveFlowchartReference,
 	type FlowchartDocument,
 } from "../families/flowchart/document";
+import { FLOWCHART_NODE_COLORS, type FlowchartNodeColor } from "../families/flowchart/diagram";
 import { Result, Schema, Predicate } from "effect";
 
 /** Node shapes a style may set, as the patch step draws them. */

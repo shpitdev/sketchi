@@ -45,26 +45,23 @@ import {
 	portOffsetsAt,
 } from "./layout";
 import {
-	PLAIN_ARRANGEMENT,
 	CROSSING_REPAIR_MAX_EDGES,
-	laned,
 	reordersRanks,
 	FITTED_LONG_SIDE,
 	WRAP_EXTREME_ASPECT,
 	WRAP_MIN_COLUMN_TEXT,
 	WRAP_COLUMN_BALANCE,
 	WRAP_MIN_LENGTH,
-	planLaneWrap,
-	NO_WRAP,
 	planWrap,
 	ZONE_WRAP_ROUNDS,
 	planZoneWraps,
 	TOP_LEVEL,
 	positionLayout,
 	COMPACT_ASPECT,
-	laneColumns,
 	skipsRanks,
 } from "./placement";
+import { PLAIN_ARRANGEMENT, NO_WRAP } from "./arrangement";
+import { laned, planLaneWrap, laneColumns } from "./lanes";
 import { groupBlocks, laneBlocks } from "./containers";
 import { drawnSize, routeLength } from "./route-geometry";
 import { placedBranchLabels, branchLabels, clearLabels, clearOutlines } from "./labels";

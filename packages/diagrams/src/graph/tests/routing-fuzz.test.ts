@@ -1,4 +1,4 @@
-import { parseFlowchartDiagram } from "../../families/flowchart/document";
+import { parseFlowchartDiagram } from "../../families/flowchart/diagram";
 import { renderFlowchartDiagram } from "../../families/flowchart/render";
 import { Result } from "effect";
 import { describe, expect, it } from "vitest";

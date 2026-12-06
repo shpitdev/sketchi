@@ -12,7 +12,7 @@ import { classBuild } from "./families/class/build";
 import { docs as erFamilyDocs } from "./families/er/docs";
 import * as erFamily from "./families/er/document";
 import { erBuild } from "./families/er/build";
-import * as flowchartFamily from "./families/flowchart/document";
+import * as flowchartFamily from "./families/flowchart/diagram";
 import { docs as flowchartFamilyDocs } from "./families/flowchart/docs";
 import { docs as ganttFamilyDocs } from "./families/gantt/docs";
 import * as ganttFamily from "./families/gantt/document";

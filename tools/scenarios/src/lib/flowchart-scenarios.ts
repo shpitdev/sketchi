@@ -6,7 +6,7 @@ import {
 	type FlowchartDiagram,
 	type FlowchartNodeKind,
 	parseFlowchartDiagram,
-} from "@sketchi/diagrams/families/flowchart/document";
+} from "@sketchi/diagrams/families/flowchart/diagram";
 import { SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
 
 import type { DiagramScenarioDifficulty, DiagramScenarioLogo } from "./diagram-scenarios";

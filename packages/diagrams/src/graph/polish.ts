@@ -49,7 +49,8 @@ import {
 	routingWideBend,
 	sharedSegments,
 } from "@sketchi/drawing";
-import { laned, ACROSS_DIRECTION, CROSSING_REPAIR_MAX_EDGES } from "./placement";
+import { ACROSS_DIRECTION, CROSSING_REPAIR_MAX_EDGES } from "./placement";
+import { laned } from "./lanes";
 import { branches } from "./measure";
 import { type GraphLayout } from "./topology";
 import { type GraphInput } from "./input";

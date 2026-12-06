@@ -1,6 +1,6 @@
 // Every grader passes its own catalog, fails a minimal break of each matcher, and still accepts
 // the rewordings real models write. Positive fixtures unwrap Results: failure is bad test data.
-import type { FlowchartDiagram } from "@sketchi/diagrams/families/flowchart/document";
+import type { FlowchartDiagram } from "@sketchi/diagrams/families/flowchart/diagram";
 import { parseMindmap, type MindmapTopic } from "@sketchi/diagrams/families/mindmap/document";
 import { renderDiagram } from "@sketchi/diagrams/family";
 import type { CanvasSpec } from "@sketchi/drawing";

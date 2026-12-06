@@ -15,7 +15,7 @@ import { TIMELINE_RULES } from "../families/timeline/rules";
 import { VENN_RULES } from "../families/venn/rules";
 import { WIREFRAME_RULES } from "../families/wireframe/rules";
 import { DIAGRAM_TYPES, type DiagramTypeValue } from "../family";
-import { FLOWCHART_NODE_COLOR_NAMES } from "../families/flowchart/document";
+import { FLOWCHART_NODE_COLOR_NAMES } from "../families/flowchart/diagram";
 
 import { CURATED_EXAMPLES } from "./examples";
 import { DiagramGenerationTypeSchema } from "./intent";

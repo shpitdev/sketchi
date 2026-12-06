@@ -16,16 +16,18 @@ import { flowchartCoverage } from "./coverage";
 import {
 	FlowchartDocumentSchema,
 	NormalizedFlowchartSpecSchema,
-	FlowchartValidationError,
-	FlowchartValidationIssueCodeSchema,
-	FLOWCHART_MAX_ISSUES,
 	decodeFlowchartDocument,
 	normalizeFlowchartSpec,
 	flowchartDiagramFromDocument,
-	counts,
 	type FlowchartDocument,
 	type NormalizedFlowchartSpec,
 } from "./document";
+import {
+	FlowchartValidationError,
+	FlowchartValidationIssueCodeSchema,
+	FLOWCHART_MAX_ISSUES,
+	counts,
+} from "./diagram";
 import { assessFlowchartQuality } from "./quality";
 import { renderFlowchartDiagram } from "./render";
 

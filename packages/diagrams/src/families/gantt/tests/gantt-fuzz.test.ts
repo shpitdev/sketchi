@@ -18,7 +18,8 @@ import {
 } from "../document";
 
 import { readGanttScene, type GanttReadout } from "../readout";
-import { GANTT_MIN_BAR_WIDTH, JOIN_BUDGET, REPAIR_BUDGET, layoutGanttDiagram } from "../render";
+import { GANTT_MIN_BAR_WIDTH, layoutGanttDiagram } from "../render";
+import { JOIN_BUDGET, REPAIR_BUDGET } from "../dependency-routes";
 import { ROUTE_BUDGET, ROUTE_CHART_BUDGET, ROUTE_KINK_BUDGET } from "../routing";
 
 interface Box {

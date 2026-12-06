@@ -1,5 +1,5 @@
 import type { CanvasSpec } from "@sketchi/drawing";
-import { parseFlowchartDiagram } from "../../families/flowchart/document";
+import { parseFlowchartDiagram } from "../../families/flowchart/diagram";
 import { renderFlowchartDiagram } from "../../families/flowchart/render";
 import { getCanvasValidationIssues } from "@sketchi/drawing";
 import { groupRegionIssues } from "./region-checks";
