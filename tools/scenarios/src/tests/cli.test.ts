@@ -10,7 +10,7 @@ import { vi } from "vitest";
 import { runGenerator, runScenarioCli, ScenarioCliUsageError, scenarioCliExitCode } from "../cli";
 import { diagramScenarios } from "../lib/diagram-scenarios";
 import { scenarioFlowchartDocument } from "../lib/flowchart-document";
-import { getFlowchartScenario } from "../lib/scenarios";
+import { getFlowchartScenario } from "../lib/flowchart-scenarios";
 
 const Report = Schema.fromJsonString(
 	Schema.Struct({

@@ -7,7 +7,7 @@ import {
 	flowchartLabelWords,
 	flowchartObjectPhraseMatches,
 } from "./flowchart-labels";
-import type { FlowchartScenario } from "./scenarios";
+import type { FlowchartScenario } from "./flowchart-scenarios";
 
 export type FlowchartConnection = Pick<
 	FlowchartDiagram["edges"][number],

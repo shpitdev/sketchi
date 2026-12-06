@@ -75,7 +75,7 @@ import {
 	wireframeScenarioChecks,
 } from "./wireframe-scenarios";
 
-import { type DiagramScenario } from "./diagram-scenarios";
+import { type DiagramScenario, type DiagramScenarioLogo } from "./diagram-scenarios";
 import { flowchartLabelMatches } from "./flowchart-labels";
 import {
 	type BranchMatcher,
@@ -84,11 +84,7 @@ import {
 	flowchartGroupsAround,
 	matchFlowchartSteps,
 } from "./flowchart-matching";
-import {
-	type DiagramScenarioLogo,
-	type FlowchartScenario,
-	type FlowchartScenarioRequiredNode,
-} from "./scenarios";
+import { type FlowchartScenario, type FlowchartScenarioRequiredNode } from "./flowchart-scenarios";
 import { type SequenceScenario, type SequenceScenarioMessage } from "./sequence-scenarios";
 
 export interface ScenarioCheck {

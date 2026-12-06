@@ -13,7 +13,8 @@ import {
 } from "@sketchi/diagrams/families/er/document";
 
 import { type ScenarioCheck } from "./evaluate";
-import { type DiagramScenarioDifficulty } from "./scenarios";
+import type { DiagramScenarioDifficulty } from "./diagram-scenarios";
+import { key } from "./text-keys";
 
 /** A field the prompt states, with every marker it states. */
 export interface ErScenarioField {
@@ -59,9 +60,6 @@ export interface ErScenario {
 	readonly tags: readonly string[];
 	readonly title: string;
 }
-
-/** Names compare without case, spaces or punctuation: `customer_id` matches `customerId`. */
-const key = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 
 function entityMatches(entity: ErEntity, expected: ErScenarioEntity): boolean {
 	const names = new Set([key(entity.id), key(erEntityName(entity))]);

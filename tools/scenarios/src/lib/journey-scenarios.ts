@@ -9,7 +9,8 @@ import {
 import { journeyLayoutIssues, readJourneyScene } from "@sketchi/diagrams/families/journey/readout";
 
 import { type ScenarioCheck } from "./evaluate";
-import { type DiagramScenarioDifficulty } from "./scenarios";
+import type { DiagramScenarioDifficulty } from "./diagram-scenarios";
+import { key, list, withoutSpaces } from "./text-keys";
 
 /** A step the prompt states: its label, score, and the actor or touchpoint it names. */
 export interface JourneyScenarioStep {
@@ -49,8 +50,6 @@ export interface JourneyScenario {
 	readonly title: string;
 }
 
-/** Labels compare without case, spaces or punctuation: "Sign up" matches "sign-up". */
-const key = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 /** A label without a leading article, which neither form needs. */
 const bare = (text: string) => key(text.trim().replace(/^(the|an?)\s+/iu, ""));
 
@@ -226,8 +225,6 @@ export function journeyScenarioChecks(
 	return checks;
 }
 
-const flat = (text: string | undefined) => (text ?? "").replace(/\s+/gu, "");
-
 /** Layout issues that misdraw the diagram rather than crowd it. */
 const MISDRAWN = new Set([
 	"card-off-stage",
@@ -252,13 +249,16 @@ export function journeyDrawnCheck(diagram: JourneyDiagram, scene: CanvasSpec): S
 	const problems: string[] = [];
 	if (
 		read.stages.length !== diagram.stages.length ||
-		read.stages.some((stage, index) => flat(stage.name) !== flat(diagram.stages[index]?.name))
+		read.stages.some(
+			(stage, index) => withoutSpaces(stage.name) !== withoutSpaces(diagram.stages[index]?.name),
+		)
 	)
 		problems.push("stage headers");
 	diagram.stages.forEach((stage, stageAt) => {
 		stage.steps.forEach((step, index) => {
 			const drawn = read.steps.find((entry) => entry.stage === stageAt && entry.index === index);
-			if (!drawn || flat(drawn.label) !== flat(step.label)) problems.push(`card ${step.label}`);
+			if (!drawn || withoutSpaces(drawn.label) !== withoutSpaces(step.label))
+				problems.push(`card ${step.label}`);
 			if (drawn?.face?.score !== step.score) problems.push(`face ${step.label}`);
 		});
 		for (const kind of ["painPoints", "opportunities"] as const) {
@@ -269,7 +269,7 @@ export function journeyDrawnCheck(diagram: JourneyDiagram, scene: CanvasSpec): S
 			);
 			if (
 				notes.length !== (stage[kind]?.length ?? 0) ||
-				notes.some((note) => flat(note.text) !== flat(stage[kind]?.[note.index]))
+				notes.some((note) => withoutSpaces(note.text) !== withoutSpaces(stage[kind]?.[note.index]))
 			)
 				problems.push(`${kind} of ${stage.name}`);
 		}
@@ -333,9 +333,6 @@ interface JourneyScenarioDefinition {
 	readonly actors?: readonly string[];
 	readonly stages: readonly StageDefinition[];
 }
-
-const list = (value: string | readonly string[]): readonly string[] =>
-	typeof value === "string" ? [value] : value;
 
 function defineJourneyScenario(definition: JourneyScenarioDefinition): JourneyScenario {
 	const { persona, actors, stages, ...scenario } = definition;

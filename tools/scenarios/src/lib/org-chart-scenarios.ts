@@ -11,7 +11,8 @@ import {
 import { orgChartLayoutIssues } from "@sketchi/diagrams/families/org-chart/readout";
 
 import { type ScenarioCheck } from "./evaluate";
-import { type DiagramScenarioDifficulty } from "./scenarios";
+import type { DiagramScenarioDifficulty } from "./diagram-scenarios";
+import { key, list, matchesAny, withoutSpaces } from "./text-keys";
 
 /** A person the prompt names: the names and titles they may go by, and whom they report to. */
 export interface OrgChartScenarioPerson {
@@ -50,11 +51,6 @@ export interface OrgChartScenario {
 	readonly tags: readonly string[];
 	readonly title: string;
 }
-
-/** Names and titles compare without case, spaces or punctuation: "Head of Product" matches "head-of-product". */
-const key = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
-const matchesAny = (found: string | undefined, accepted: readonly string[]) =>
-	found !== undefined && accepted.some((value) => key(value) === key(found));
 
 /**
  * Org chart checks score what the prompt states, each on its own: every
@@ -184,8 +180,6 @@ export function orgChartScenarioChecks(
 	];
 }
 
-const flat = (text: string | undefined) => (text ?? "").replace(/\s+/gu, "");
-
 /** Department roots below the top, outermost only: where the renderer draws regions. */
 function expectedRegions(diagram: OrgChartDiagram): Map<string, string> {
 	const regions = new Map<string, string>();
@@ -223,8 +217,11 @@ export function orgChartDrawnCheck(diagram: OrgChartDiagram, scene: CanvasSpec):
 	for (const person of diagram.people) {
 		if (byId.get(`node:${person.id}`)?.type !== "node") problems.push(`${person.id} card`);
 		const name = text(`text:${person.id}:name`) ?? text(`label:${person.id}`);
-		if (flat(name) !== flat(person.name)) problems.push(`${person.id} name`);
-		if (person.title && !flat(text(`label:${person.id}`)).includes(flat(person.title)))
+		if (withoutSpaces(name) !== withoutSpaces(person.name)) problems.push(`${person.id} name`);
+		if (
+			person.title &&
+			!withoutSpaces(text(`label:${person.id}`)).includes(withoutSpaces(person.title))
+		)
 			problems.push(`${person.id} title`);
 		if (person.manager === undefined) continue;
 		const line = byId.get(`edge:${person.id}`);
@@ -247,7 +244,10 @@ export function orgChartDrawnCheck(diagram: OrgChartDiagram, scene: CanvasSpec):
 			line.endArrowhead !== "arrow"
 		)
 			problems.push(`${dotted.id} dotted line`);
-		if (dotted.label && flat(text(`text:dotted:${dotted.id}`)) !== flat(dotted.label))
+		if (
+			dotted.label &&
+			withoutSpaces(text(`text:dotted:${dotted.id}`)) !== withoutSpaces(dotted.label)
+		)
 			problems.push(`${dotted.id} dotted line label`);
 	}
 	for (const [root, department] of expectedRegions(diagram)) {
@@ -301,9 +301,6 @@ interface OrgChartScenarioDefinition {
 	readonly dottedLines?: readonly (readonly [report: string, manager: string, scope?: string])[];
 	readonly groupByDepartment?: boolean;
 }
-
-const list = (value: string | readonly string[] | undefined): readonly string[] =>
-	value === undefined ? [] : typeof value === "string" ? [value] : value;
 
 function defineOrgChartScenario(definition: OrgChartScenarioDefinition): OrgChartScenario {
 	const { people, dottedLines = [], groupByDepartment = false, ...scenario } = definition;

@@ -1,23 +1,22 @@
-export * from "./lib/diagram-scenarios";
-export * from "./lib/evaluate";
-export * from "./lib/mcp-results";
-export * from "./lib/prompt";
-export * from "./lib/scenarios";
-export * from "./lib/sequence-scenarios";
-export * from "./lib/state-machine-scenarios";
-export * from "./lib/mindmap-scenarios";
-export * from "./lib/er-scenarios";
-export * from "./lib/class-scenarios";
-export * from "./lib/org-chart-scenarios";
-export * from "./lib/venn-scenarios";
-export * from "./lib/journey-scenarios";
-export * from "./lib/sankey-scenarios";
-export * from "./lib/wireframe-scenarios";
-export * from "./lib/quadrant-scenarios";
-
-export * from "./lib/timeline-scenarios";
-export * from "./lib/chart-scenarios";
-export * from "./lib/gantt-scenarios";
-export * from "./lib/flowchart-document";
-export * from "./lib/edit-session";
-export * from "./lib/editability";
+// Library entry for Storybook and Studio tests. Frontierclimb runs dist/cli.js, not this module.
+export { chartScenarios } from "./lib/chart-scenarios";
+export { classScenarios } from "./lib/class-scenarios";
+export {
+	type DiagramScenario,
+	type DiagramScenarioDifficulty,
+	type DiagramScenarioLogo,
+} from "./lib/diagram-scenarios";
+export { erScenarios } from "./lib/er-scenarios";
+export { scenarioFlowchartDocument } from "./lib/flowchart-document";
+export { flowchartScenarios } from "./lib/flowchart-scenarios";
+export { ganttScenarios } from "./lib/gantt-scenarios";
+export { journeyScenarios } from "./lib/journey-scenarios";
+export { mindmapScenarios } from "./lib/mindmap-scenarios";
+export { orgChartScenarios } from "./lib/org-chart-scenarios";
+export { quadrantScenarios } from "./lib/quadrant-scenarios";
+export { sankeyScenarios } from "./lib/sankey-scenarios";
+export { sequenceScenarios } from "./lib/sequence-scenarios";
+export { stateMachineScenarios } from "./lib/state-machine-scenarios";
+export { timelineScenarios } from "./lib/timeline-scenarios";
+export { vennScenarios } from "./lib/venn-scenarios";
+export { wireframeScenarios } from "./lib/wireframe-scenarios";

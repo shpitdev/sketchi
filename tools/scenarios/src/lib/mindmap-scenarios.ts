@@ -10,7 +10,7 @@ import { mindmapLayoutIssues } from "@sketchi/diagrams/families/mindmap/readout"
 import { Result } from "effect";
 
 import { type ScenarioCheck } from "./evaluate";
-import { type DiagramScenarioDifficulty } from "./scenarios";
+import type { DiagramScenarioDifficulty } from "./diagram-scenarios";
 
 /**
  * A topic the prompt states, with any-of label alternatives made of its words,

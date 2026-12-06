@@ -20,7 +20,8 @@ import { estimateTextWidth, segmentsFromPoints, type CanvasSpec } from "@sketchi
 import { classRelationshipHeads } from "@sketchi/diagrams/families/class/render";
 
 import { type ScenarioCheck } from "./evaluate";
-import { type DiagramScenarioDifficulty } from "./scenarios";
+import type { DiagramScenarioDifficulty } from "./diagram-scenarios";
+import { key } from "./text-keys";
 
 /** An attribute the prompt states: its name, accepted types and the markers it states. */
 export interface ClassScenarioAttribute {
@@ -89,8 +90,6 @@ export interface ClassScenario {
 	readonly title: string;
 }
 
-/** Names compare without case, spaces or punctuation: `line_item` matches `LineItem`. */
-const key = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 /** Types compare without case or spaces, so `List<Item>` matches `list<item>`. */
 const typeKey = (text: string) => text.toLowerCase().replace(/\s+/gu, "");
 const typeMatches = (found: string | undefined, accepted: readonly string[]) =>

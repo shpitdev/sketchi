@@ -13,7 +13,8 @@ import {
 } from "@sketchi/diagrams/families/quadrant/readout";
 
 import { type ScenarioCheck } from "./evaluate";
-import { type DiagramScenarioDifficulty } from "./scenarios";
+import type { DiagramScenarioDifficulty } from "./diagram-scenarios";
+import { key, list, matchesAny, singleSpaced } from "./text-keys";
 
 type End = "low" | "high";
 
@@ -67,11 +68,6 @@ export interface QuadrantScenario {
 	readonly tags: readonly string[];
 	readonly title: string;
 }
-
-/** Labels compare without case, spaces or punctuation: "Two-factor authentication" matches "two factor authentication". */
-const key = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
-const matchesAny = (found: string | undefined, accepted: readonly string[]) =>
-	found !== undefined && accepted.some((value) => key(value) === key(found));
 
 /** A stated position sits within this of where the prompt puts it, on each axis. */
 export const QUADRANT_POSITION_TOLERANCE = 0.02;
@@ -273,8 +269,6 @@ export function quadrantScenarioChecks(
 	];
 }
 
-const flat = (text: string | undefined) => (text ?? "").replace(/\s+/gu, " ").trim();
-
 /** The pixel tolerance for a drawn dot's center against its point's position. */
 const DOT_TOLERANCE = 0.5;
 
@@ -299,7 +293,8 @@ export function quadrantDrawnCheck(diagram: QuadrantDiagram, scene: CanvasSpec):
 			Math.abs(dot.center.y - (plot.top + (1 - point.y) * size)) > DOT_TOLERANCE
 		)
 			problems.push(`${point.label} dot`);
-		if (flat(label?.text) !== flat(point.label)) problems.push(`${point.label} label`);
+		if (singleSpaced(label?.text) !== singleSpaced(point.label))
+			problems.push(`${point.label} label`);
 	});
 	for (const corner of QUADRANT_KEYS) {
 		const name = readout.names.find((entry) => entry.key === corner);
@@ -307,7 +302,7 @@ export function quadrantDrawnCheck(diagram: QuadrantDiagram, scene: CanvasSpec):
 		if (
 			!name ||
 			!region ||
-			flat(name.text) !== flat(diagram.quadrants[corner]) ||
+			singleSpaced(name.text) !== singleSpaced(diagram.quadrants[corner]) ||
 			name.box.left < region.left - 0.5 ||
 			name.box.right > region.right + 0.5 ||
 			name.box.top < region.top - 0.5 ||
@@ -315,10 +310,10 @@ export function quadrantDrawnCheck(diagram: QuadrantDiagram, scene: CanvasSpec):
 		)
 			problems.push(`${corner} name`);
 	}
-	const text = (id: string) => flat(readout.texts.find((entry) => entry.id === id)?.text);
+	const text = (id: string) => singleSpaced(readout.texts.find((entry) => entry.id === id)?.text);
 	for (const axis of ["x", "y"] as const)
 		for (const part of ["title", "low", "high"] as const)
-			if (text(`quadrant:axis:${axis}:${part}`) !== flat(diagram[`${axis}Axis`][part]))
+			if (text(`quadrant:axis:${axis}:${part}`) !== singleSpaced(diagram[`${axis}Axis`][part]))
 				problems.push(`${axis} axis ${part}`);
 	return {
 		id: "quadrant-drawn",
@@ -371,9 +366,6 @@ interface QuadrantScenarioDefinition {
 	readonly points: readonly PointDefinition[];
 	readonly emptyQuadrants?: readonly string[];
 }
-
-const list = (value: string | readonly string[]): readonly string[] =>
-	typeof value === "string" ? [value] : value;
 
 function defineQuadrantScenario(definition: QuadrantScenarioDefinition): QuadrantScenario {
 	const {

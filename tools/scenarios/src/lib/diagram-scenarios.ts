@@ -1,7 +1,7 @@
 import { type ChartScenario, chartScenarios } from "./chart-scenarios";
 import { type MindmapScenario, mindmapScenarios } from "./mindmap-scenarios";
 import { type TimelineScenario, timelineScenarios } from "./timeline-scenarios";
-import { type FlowchartScenario, flowchartScenarios } from "./scenarios";
+import { type FlowchartScenario, flowchartScenarios } from "./flowchart-scenarios";
 import { type SequenceScenario, sequenceScenarios } from "./sequence-scenarios";
 import { type StateMachineScenario, stateMachineScenarios } from "./state-machine-scenarios";
 import { type GanttScenario, ganttScenarios } from "./gantt-scenarios";
@@ -13,6 +13,20 @@ import { type JourneyScenario, journeyScenarios } from "./journey-scenarios";
 import { type SankeyScenario, sankeyScenarios } from "./sankey-scenarios";
 import { type WireframeScenario, wireframeScenarios } from "./wireframe-scenarios";
 import { type QuadrantScenario, quadrantScenarios } from "./quadrant-scenarios";
+
+export type DiagramScenarioDifficulty = "smoke" | "standard" | "challenge";
+
+/**
+ * A catalog logo the scenario prompt names, exactly as `/api/v1/generate`
+ * offers it (see logosNamedInText), aliases included.
+ */
+export interface DiagramScenarioLogo {
+	readonly aliases?: readonly string[];
+	readonly alwaysNamed?: true;
+	readonly collection?: string;
+	readonly name: string;
+	readonly slug: string;
+}
 
 /** A maintained scenario of any canonical family, discriminated by `diagramType`. */
 export type DiagramScenario =
