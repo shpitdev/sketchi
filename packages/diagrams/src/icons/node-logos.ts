@@ -33,7 +33,7 @@ import {
 import { Context, Effect, Schema } from "effect";
 
 import { cleanToolString } from "../clean-text";
-import { type PublishedBuildIssue } from "./result";
+import { type PublishedBuildIssue } from "../build/build-issue";
 
 /** One catalog mark that diagrams may draw inside a node. */
 export interface BuildCatalogIcon {

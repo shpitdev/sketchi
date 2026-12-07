@@ -1,6 +1,6 @@
-import { canvasFailureStatus, canvasValidationIssues } from "./scene";
-import type { ArtifactStorage } from "./artifacts";
-import type { BuildRuntimeEnvironment } from "./runtime";
+import { canvasFailureStatus, canvasValidationIssues } from "./canvas-issues";
+import type { ArtifactStorage } from "../artifacts/artifact-storage";
+import type { BuildRuntimeEnvironment } from "./host-environment";
 import { Array, Effect, Predicate, Result, Schema, SchemaIssue } from "effect";
 import {
 	CanvasValidationIssue,
@@ -8,17 +8,14 @@ import {
 	type CanvasSpec,
 } from "@sketchi/drawing";
 import { ArtifactBundleSchema, PartialArtifactBundleSchema } from "@sketchi/drawing/artifacts";
+import { BuildOptions, type ArtifactBuildCapabilities } from "./artifact-delivery";
 import {
-	BuildOptions,
 	PublishedBuildIssue,
 	BuildIssue,
 	BuildIssueCodeSchema,
-	QualityReportSchema,
-	type ArtifactBuildCapabilities,
-	type QualityReport,
 	type BuildIssueCode,
-	type DiagramCounts,
-} from "./result";
+} from "./build-issue";
+import { QualityReportSchema, type QualityReport, type DiagramCounts } from "./quality-report";
 
 /** Expected build errors retain their typed cause until a CLI, HTTP or tool host asks for a body. */
 export interface BuildRejection<A> {
@@ -274,13 +271,13 @@ export function defineBuild<
 	const build: <CR>(
 		request: typeof Request.Type,
 		capabilities: ArtifactBuildCapabilities<CR>,
-		delivery?: Pick<import("./result").BuildDelivery, "provenance">,
+		delivery?: Pick<import("./artifact-delivery").BuildDelivery, "provenance">,
 	) => Effect.Effect<typeof Accepted.Type, FailureValue, R | CR> = Effect.fn(
 		`${policy.name}.build`,
 	)(function* <CR>(
 		request: typeof Request.Type,
 		capabilities: ArtifactBuildCapabilities<CR>,
-		delivery?: Pick<import("./result").BuildDelivery, "provenance">,
+		delivery?: Pick<import("./artifact-delivery").BuildDelivery, "provenance">,
 	) {
 		const buildId = yield* Effect.sync(() => capabilities.createId("build"));
 		const identity = {
@@ -387,7 +384,7 @@ export function defineBuild<
 		run: (
 			input: unknown,
 			capabilities: ArtifactBuildCapabilities<BuildRuntimeEnvironment | ArtifactStorage>,
-			delivery?: Pick<import("./result").BuildDelivery, "provenance">,
+			delivery?: Pick<import("./artifact-delivery").BuildDelivery, "provenance">,
 		) => Effect.flatMap(decode(input), (request) => build(request, capabilities, delivery)),
 	};
 }

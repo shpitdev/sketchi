@@ -8,8 +8,8 @@ import { renameOrgPerson } from "../families/org-chart/document";
 import { sequenceBuild } from "../families/sequence/build";
 import { renameSequenceLabel } from "../families/sequence/document";
 import { type CanonicalDiagramDocument } from "../family";
-import { type CanvasInput } from "./input";
-import { type DiagramPatchOperation } from "./patch-contract";
+import { type CanvasInput } from "../canvas/canvas-input";
+import { type DiagramPatchOperation } from "./patch-schemas";
 import { labelsMatch, resolveTargets } from "./patch-operations";
 
 /** A node or edge a replaceText names by the domain id its family drew it with. */

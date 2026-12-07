@@ -7,41 +7,57 @@
 			"types": "./dist/build/index.d.ts",
 			"default": "./dist/build/index.js"
 		},
-		"./build/contract": {
-			"types": "./dist/build/contract.d.ts",
-			"default": "./dist/build/contract.js"
+		"./build/artifact-delivery": {
+			"types": "./dist/build/artifact-delivery.d.ts",
+			"default": "./dist/build/artifact-delivery.js"
 		},
-		"./build/policy": {
-			"types": "./dist/build/policy.d.ts",
-			"default": "./dist/build/policy.js"
+		"./build/build-issue": {
+			"types": "./dist/build/build-issue.d.ts",
+			"default": "./dist/build/build-issue.js"
 		},
-		"./canvas/artifact": {
-			"types": "./dist/canvas/artifact.d.ts",
-			"default": "./dist/canvas/artifact.js"
+		"./build/edit-flowchart-schemas": {
+			"types": "./dist/build/edit-flowchart-schemas.d.ts",
+			"default": "./dist/build/edit-flowchart-schemas.js"
 		},
-		"./canvas/artifact-contract": {
-			"types": "./dist/canvas/artifact-contract.d.ts",
-			"default": "./dist/canvas/artifact-contract.js"
+		"./build/json-schema-export": {
+			"types": "./dist/build/json-schema-export.d.ts",
+			"default": "./dist/build/json-schema-export.js"
 		},
-		"./canvas/create": {
-			"types": "./dist/canvas/create.d.ts",
-			"default": "./dist/canvas/create.js"
+		"./build/request-issues": {
+			"types": "./dist/build/request-issues.d.ts",
+			"default": "./dist/build/request-issues.js"
 		},
-		"./canvas/create-contract": {
-			"types": "./dist/canvas/create-contract.d.ts",
-			"default": "./dist/canvas/create-contract.js"
+		"./icons/search-icons-schemas": {
+			"types": "./dist/icons/search-icons-schemas.d.ts",
+			"default": "./dist/icons/search-icons-schemas.js"
 		},
-		"./canvas/patch": {
-			"types": "./dist/canvas/patch.d.ts",
-			"default": "./dist/canvas/patch.js"
+		"./artifacts/get-artifact": {
+			"types": "./dist/artifacts/get-artifact.d.ts",
+			"default": "./dist/artifacts/get-artifact.js"
 		},
-		"./canvas/patch-contract": {
-			"types": "./dist/canvas/patch-contract.d.ts",
-			"default": "./dist/canvas/patch-contract.js"
+		"./artifacts/get-artifact-schemas": {
+			"types": "./dist/artifacts/get-artifact-schemas.d.ts",
+			"default": "./dist/artifacts/get-artifact-schemas.js"
 		},
-		"./canvas/patch-rename": {
-			"types": "./dist/canvas/patch-rename.d.ts",
-			"default": "./dist/canvas/patch-rename.js"
+		"./canvas/create-canvas": {
+			"types": "./dist/canvas/create-canvas.d.ts",
+			"default": "./dist/canvas/create-canvas.js"
+		},
+		"./canvas/create-canvas-schemas": {
+			"types": "./dist/canvas/create-canvas-schemas.d.ts",
+			"default": "./dist/canvas/create-canvas-schemas.js"
+		},
+		"./patch/apply-patch": {
+			"types": "./dist/patch/apply-patch.d.ts",
+			"default": "./dist/patch/apply-patch.js"
+		},
+		"./patch/patch-schemas": {
+			"types": "./dist/patch/patch-schemas.d.ts",
+			"default": "./dist/patch/patch-schemas.js"
+		},
+		"./patch/renamed-document": {
+			"types": "./dist/patch/renamed-document.d.ts",
+			"default": "./dist/patch/renamed-document.js"
 		},
 		"./families/chart/document": {
 			"types": "./dist/families/chart/document.d.ts",
@@ -186,6 +202,10 @@
 		"./families/sequence/render": {
 			"types": "./dist/families/sequence/render.d.ts",
 			"default": "./dist/families/sequence/render.js"
+		},
+		"./families/sequence/rules": {
+			"types": "./dist/families/sequence/rules.d.ts",
+			"default": "./dist/families/sequence/rules.js"
 		},
 		"./families/state-machine/document": {
 			"types": "./dist/families/state-machine/document.d.ts",

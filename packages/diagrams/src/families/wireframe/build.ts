@@ -1,6 +1,6 @@
-import { PublishedBuildIssue } from "../../build/result";
+import { PublishedBuildIssue } from "../../build/build-issue";
 import { Array } from "effect";
-import { defineBuild } from "../../build/operation";
+import { defineBuild } from "../../build/define-family-build";
 import {
 	WireframeDocument,
 	WireframeDiagram,

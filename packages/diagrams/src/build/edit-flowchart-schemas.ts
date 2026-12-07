@@ -1,6 +1,6 @@
 import { flowchartBuild, FlowchartRequestText } from "../families/flowchart/build";
 import { FlowchartEditsSchema } from "../families/flowchart/edits";
-import { BuildOptions } from "./result";
+import { BuildOptions } from "./artifact-delivery";
 
 import { Schema } from "effect";
 
@@ -10,7 +10,7 @@ import {
 	optionalContract,
 	requiredObject,
 	RequiredNonEmptyString,
-} from "./schema";
+} from "./request-fields";
 
 /**
  * A change to a built flowchart: the artifact it starts from and the edits, by id. The edited

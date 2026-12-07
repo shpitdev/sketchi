@@ -1,5 +1,5 @@
-import { contractDiscriminatorAnnotation } from "../build/input";
-import { BuildIssue } from "../build/result";
+import { contractDiscriminatorAnnotation } from "../build/request-issues";
+import { BuildIssue } from "../build/build-issue";
 
 import {
 	ArtifactBundleSchema,
@@ -22,8 +22,8 @@ import {
 	requiredObject,
 	RequiredNonEmptyString,
 	stringLiteral,
-} from "../build/schema";
-import { CanvasElementInput, CanvasInput } from "./input";
+} from "../build/request-fields";
+import { CanvasElementInput, CanvasInput } from "../canvas/canvas-input";
 
 const FLOWCHART_NODE_KINDS = ["start", "process", "decision", "end"] as const;
 const FlowchartNodeKindSchema = Object.assign(literals(FLOWCHART_NODE_KINDS), {

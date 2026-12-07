@@ -24,12 +24,13 @@ import {
 	ArtifactStorage,
 	buildResponse,
 } from "@sketchi/diagrams/build";
-import { type EditFlowchartResult, BuildIssue } from "@sketchi/diagrams/build/contract";
-import { getArtifact } from "@sketchi/diagrams/canvas/artifact";
-import { createCanvas } from "@sketchi/diagrams/canvas/create";
-import { type CreateCanvasResult } from "@sketchi/diagrams/canvas/create-contract";
-import { applyDiagramPatch } from "@sketchi/diagrams/canvas/patch";
-import { type ApplyDiagramPatchResult } from "@sketchi/diagrams/canvas/patch-contract";
+import { type EditFlowchartResult } from "@sketchi/diagrams/build/edit-flowchart-schemas";
+import { BuildIssue } from "@sketchi/diagrams/build/build-issue";
+import { getArtifact } from "@sketchi/diagrams/artifacts/get-artifact";
+import { createCanvas } from "@sketchi/diagrams/canvas/create-canvas";
+import { type CreateCanvasResult } from "@sketchi/diagrams/canvas/create-canvas-schemas";
+import { applyDiagramPatch } from "@sketchi/diagrams/patch/apply-patch";
+import { type ApplyDiagramPatchResult } from "@sketchi/diagrams/patch/patch-schemas";
 import { type ArtifactBundle, type PartialArtifactBundle } from "@sketchi/drawing/artifacts";
 import { normalizeCode } from "@cloudflare/codemode";
 import { CodeModeSandbox, CodeModeExecutionError, type SandboxFunctions } from "./sandbox.server";

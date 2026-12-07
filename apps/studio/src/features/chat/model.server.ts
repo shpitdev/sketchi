@@ -4,7 +4,7 @@ import { Context, Duration, Effect, Layer, Schema, Stream } from "effect";
 import { AiError, type LanguageModel } from "effect/ai";
 import { HttpClient } from "effect/http";
 import { makeGatewayHttpClient, stripAnthropicModelPrefix } from "@sketchi/cloudflare/ai-gateway";
-import { MAX_AGENT_OUTPUT_TOKENS } from "@sketchi/diagrams/build/policy";
+import { MAX_AGENT_OUTPUT_TOKENS } from "./agent-limits";
 import { studioAi } from "../../server/ai-env.server";
 import { StudioBindings, StudioRequestMetadata } from "../../server/context.server";
 import { preserveOutputLimit } from "./response-stream.server";

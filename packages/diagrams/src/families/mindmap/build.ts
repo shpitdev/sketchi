@@ -1,8 +1,8 @@
-import { PublishedBuildIssue } from "../../build/result";
+import { PublishedBuildIssue } from "../../build/build-issue";
 import { String as Str, Array as Arr, Result } from "effect";
 import { SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
-import { defineBuild } from "../../build/operation";
-import { type QualityReport } from "../../build/result";
+import { defineBuild } from "../../build/define-family-build";
+import { type QualityReport } from "../../build/quality-report";
 import {
 	Mindmap,
 	counts,

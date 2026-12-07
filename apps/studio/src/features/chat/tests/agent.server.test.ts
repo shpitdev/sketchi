@@ -7,8 +7,8 @@ import {
 	BuildRuntimeEnvironment,
 	buildResponse,
 } from "@sketchi/diagrams/build";
-import { toCodeModeJsonSchema } from "@sketchi/diagrams/build/contract";
-import { MAX_AGENT_STEPS, MAX_DIAGRAM_BUILD_ATTEMPTS } from "@sketchi/diagrams/build/policy";
+import { toCodeModeJsonSchema } from "@sketchi/diagrams/build/json-schema-export";
+import { MAX_AGENT_STEPS, MAX_DIAGRAM_BUILD_ATTEMPTS } from "../agent-limits";
 import { families, familyForType } from "@sketchi/diagrams/family";
 import { type BuildFlowchartResult } from "@sketchi/diagrams/families/flowchart/build";
 import { makeTelemetryTestSink, makeWorkersTelemetryLayer } from "@sketchi/observability";

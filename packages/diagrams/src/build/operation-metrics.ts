@@ -7,8 +7,8 @@ import {
 } from "@sketchi/observability";
 import { Clock, Effect, Metric, Result, Predicate } from "effect";
 
-import { type ArtifactStorage } from "./artifacts";
-import { type BuildRuntimeEnvironment } from "./runtime";
+import { type ArtifactStorage } from "../artifacts/artifact-storage";
+import { type BuildRuntimeEnvironment } from "./host-environment";
 
 const codeModeRequests = Metric.counter("sketchi_codemode_requests", {
 	description: "Code Mode boundary requests by terminal outcome",

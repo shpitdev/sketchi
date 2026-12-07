@@ -1,7 +1,7 @@
 import { type BuildFlowchartResult } from "../../families/flowchart/build";
 import { FLOWCHART_MAX_NODES } from "../../families/flowchart/diagram";
-import { getArtifact } from "../../canvas/artifact";
-import { buildResponse, type BuildRejection } from "../operation";
+import { getArtifact } from "../../artifacts/get-artifact";
+import { buildResponse, type BuildRejection } from "../define-family-build";
 import { Context, Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
@@ -13,10 +13,10 @@ import {
 	type ArtifactStorageShape,
 	type ArtifactObjectBucket,
 	type ArtifactObjectBucketObject,
-} from "../artifacts";
-import { buildFlowchart } from "../builds";
+} from "../../artifacts/artifact-storage";
+import { buildFlowchart } from "../run-family-build";
 import { editFlowchart } from "../edit-flowchart";
-import { BuildRuntimeEnvironment, type BuildRuntimeOptions } from "../runtime";
+import { BuildRuntimeEnvironment, type BuildRuntimeOptions } from "../host-environment";
 
 function makeTestRuntime(
 	options: BuildRuntimeOptions & {

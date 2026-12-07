@@ -2,7 +2,7 @@ import { CanvasSpec } from "@sketchi/drawing";
 import "@tanstack/react-start/server-only";
 
 import { ArtifactStorage, BuildRuntimeEnvironment } from "@sketchi/diagrams/build";
-import { getArtifact } from "@sketchi/diagrams/canvas/artifact";
+import { getArtifact } from "@sketchi/diagrams/artifacts/get-artifact";
 import { createId } from "@sketchi/observability";
 
 import { makeStudioObjectStoreLayer } from "./bucket.server";

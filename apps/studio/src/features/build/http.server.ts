@@ -18,12 +18,12 @@ import {
 	type BuildRuntimeEnvironment,
 	buildResponse,
 } from "@sketchi/diagrams/build";
-import { getArtifact } from "@sketchi/diagrams/canvas/artifact";
-import { createCanvas } from "@sketchi/diagrams/canvas/create";
-import { applyDiagramPatch } from "@sketchi/diagrams/canvas/patch";
-import { type EditFlowchartResult } from "@sketchi/diagrams/build/contract";
-import { type CreateCanvasResult } from "@sketchi/diagrams/canvas/create-contract";
-import { type ApplyDiagramPatchResult } from "@sketchi/diagrams/canvas/patch-contract";
+import { getArtifact } from "@sketchi/diagrams/artifacts/get-artifact";
+import { createCanvas } from "@sketchi/diagrams/canvas/create-canvas";
+import { applyDiagramPatch } from "@sketchi/diagrams/patch/apply-patch";
+import { type EditFlowchartResult } from "@sketchi/diagrams/build/edit-flowchart-schemas";
+import { type CreateCanvasResult } from "@sketchi/diagrams/canvas/create-canvas-schemas";
+import { type ApplyDiagramPatchResult } from "@sketchi/diagrams/patch/patch-schemas";
 import { families, type DiagramFamily, type FamilyBuildResult } from "@sketchi/diagrams/family";
 import {
 	MAX_GENERATE_REQUEST_BYTES,

@@ -1,6 +1,6 @@
 import { Array as Arr } from "effect";
 import { type CanvasValidationIssue } from "@sketchi/drawing";
-import { type BuildIssue, type BuildIssueCode } from "./result";
+import { type BuildIssue, type BuildIssueCode } from "./build-issue";
 function canvasIssueCode(validationIssue: CanvasValidationIssue): BuildIssueCode {
 	switch (validationIssue.code) {
 		case "duplicate_element_id":

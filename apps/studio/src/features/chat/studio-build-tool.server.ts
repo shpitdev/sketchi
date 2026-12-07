@@ -1,13 +1,14 @@
 import { type FamilyBuildOperation } from "@sketchi/diagrams/family";
 import "@tanstack/react-start/server-only";
 
-import { type BuildOptions, type BuildIssue } from "@sketchi/diagrams/build/contract";
+import { type BuildOptions } from "@sketchi/diagrams/build/artifact-delivery";
+import { type BuildIssue } from "@sketchi/diagrams/build/build-issue";
 import {
 	type BuildRejection,
 	normalizeIconSlug,
 	observeCodeModeBoundary,
 } from "@sketchi/diagrams/build";
-import { MAX_DIAGRAM_BUILD_ATTEMPTS } from "@sketchi/diagrams/build/policy";
+import { MAX_DIAGRAM_BUILD_ATTEMPTS } from "./agent-limits";
 import { placeNodeLogos, type OfferedLogo } from "@sketchi/diagrams/generate/logo-placement";
 import { recordMetric } from "@sketchi/observability";
 import { Effect, Metric, Ref, Semaphore } from "effect";

@@ -1,5 +1,5 @@
-import { formatContractSchemaError } from "@sketchi/diagrams/build/contract";
-import { CreateCanvasRequest } from "@sketchi/diagrams/canvas/create-contract";
+import { formatContractSchemaError } from "@sketchi/diagrams/build/request-issues";
+import { CreateCanvasRequest } from "@sketchi/diagrams/canvas/create-canvas-schemas";
 import { ExcalidrawFile } from "@sketchi/drawing/excalidraw";
 import { Effect, Schema, SchemaIssue } from "effect";
 

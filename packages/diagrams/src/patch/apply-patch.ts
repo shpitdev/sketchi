@@ -1,5 +1,5 @@
-import { type BuildIssue } from "../build/result";
-import { canvasValidationIssues } from "../build/scene";
+import { type BuildIssue } from "../build/build-issue";
+import { canvasValidationIssues } from "../build/canvas-issues";
 
 import {
 	CANVAS_LIMITS,
@@ -9,43 +9,47 @@ import {
 } from "@sketchi/drawing";
 import { Effect, Predicate, Result, Schema } from "effect";
 
-import { ArtifactStorage, storageIssue } from "../build/artifacts";
-import { boundary, type CodeModeWorkflowEffect } from "../build/boundary";
+import { ArtifactStorage, storageIssue } from "../artifacts/artifact-storage";
+import { boundary, type CodeModeWorkflowEffect } from "../build/operation-metrics";
 import {
 	exportAndStoreScene,
 	requestedFormats,
 	requestedInlineFormats,
 	scenePartial,
-} from "../build/export";
-import { catalogForRequest, embedSceneIcons } from "../build/icons";
+} from "../artifacts/store-scene-exports";
+import { catalogForRequest, embedSceneIcons } from "../icons/node-logos";
 import {
 	failureResult,
 	FailureContextSchema,
-	issue,
 	responseRequestId,
 	workflowFailure,
-} from "../build/issues";
-import { formatContractSchemaError, inputIssues } from "../build/input";
-import { BuildRuntimeEnvironment } from "../build/runtime";
-import { runFamilyBuild } from "../build/builds";
-import { isCanonicalDocumentType } from "../build/documents";
-import { buildResponse, type BuildRejection } from "../build/operation";
+} from "../build/operation-failure";
+import { issue } from "../build/build-issue";
+import { formatContractSchemaError, inputIssues } from "../build/request-issues";
+import { BuildRuntimeEnvironment } from "../build/host-environment";
+import { runFamilyBuild } from "../build/run-family-build";
+import { isCanonicalDocumentType } from "../build/build-document";
+import { buildResponse, type BuildRejection } from "../build/define-family-build";
 import {
 	familyForType,
 	type CanonicalDiagramDocument,
 	type CanonicalValidationError,
 	type FamilyBuildResult,
 } from "../family";
-import { type CanvasInput } from "./input";
-import { canvasExportIssues, normalizeCanvasInput, serializedCanvasLimitIssue } from "./normalize";
+import { type CanvasInput } from "../canvas/canvas-input";
+import {
+	canvasExportIssues,
+	normalizeCanvasInput,
+	serializedCanvasLimitIssue,
+} from "../canvas/normalize-canvas";
 import {
 	ApplyDiagramPatchRejected,
 	ApplyDiagramPatchRequest,
 	DIAGRAM_PATCH_OPERATION_NAMES,
 	type ApplyDiagramPatchResult,
-} from "./patch-contract";
+} from "./patch-schemas";
 import { applyPatchOperation, sameConnectivity, sourceConnectivity } from "./patch-operations";
-import { renamedDocument } from "./patch-rename";
+import { renamedDocument } from "./renamed-document";
 
 const ApplyDiagramPatchFailure = workflowFailure(
 	"ApplyDiagramPatchFailure",

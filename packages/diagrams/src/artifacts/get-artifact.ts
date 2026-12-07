@@ -1,15 +1,16 @@
 import { Effect, Result, Schema } from "effect";
 
-import { ArtifactStorage, isInlineArtifactFormat, storageIssue } from "../build/artifacts";
-import { boundary, type CodeModeWorkflowEffect } from "../build/boundary";
-import { failureResult, FailureContextSchema, issue, workflowFailure } from "../build/issues";
-import { formatContractSchemaError, inputIssues } from "../build/input";
-import { BuildRuntimeEnvironment } from "../build/runtime";
+import { ArtifactStorage, isInlineArtifactFormat, storageIssue } from "./artifact-storage";
+import { boundary, type CodeModeWorkflowEffect } from "../build/operation-metrics";
+import { failureResult, FailureContextSchema, workflowFailure } from "../build/operation-failure";
+import { issue } from "../build/build-issue";
+import { formatContractSchemaError, inputIssues } from "../build/request-issues";
+import { BuildRuntimeEnvironment } from "../build/host-environment";
 import {
 	GetArtifactRejected,
 	GetArtifactRequest,
 	type GetArtifactResult,
-} from "./artifact-contract";
+} from "./get-artifact-schemas";
 
 const GetArtifactFailure = workflowFailure(
 	"GetArtifactFailure",

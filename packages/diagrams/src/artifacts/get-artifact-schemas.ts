@@ -1,4 +1,4 @@
-import { BuildIssue } from "../build/result";
+import { BuildIssue } from "../build/build-issue";
 
 import { ArtifactFormatSchema, ArtifactProvenance } from "@sketchi/drawing/artifacts";
 import { Schema } from "effect";
@@ -8,7 +8,7 @@ import {
 	literals,
 	optionalContract,
 	RequiredNonEmptyString,
-} from "../build/schema";
+} from "../build/request-fields";
 
 export const GetArtifactRequest = Schema.Struct({
 	artifactId: RequiredNonEmptyString,

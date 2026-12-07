@@ -1,37 +1,37 @@
-import { canvasValidationIssues } from "../build/scene";
+import { canvasValidationIssues } from "../build/canvas-issues";
 
 import { compileCanvasSpec, getCanvasValidationIssues } from "@sketchi/drawing";
 import { Effect, Result, Schema } from "effect";
 
-import { boundary, type CodeModeWorkflowEffect } from "../build/boundary";
+import { boundary, type CodeModeWorkflowEffect } from "../build/operation-metrics";
 import {
 	exportAndStoreScene,
 	requestedFormats,
 	requestedInlineFormats,
 	scenePartial,
 	withoutIconAssets,
-} from "../build/export";
-import { catalogForRequest, embedSceneIcons } from "../build/icons";
+} from "../artifacts/store-scene-exports";
+import { catalogForRequest, embedSceneIcons } from "../icons/node-logos";
 import {
 	failureResult,
 	FailureContextSchema,
-	issue,
 	responseRequestId,
 	workflowFailure,
-} from "../build/issues";
-import { formatContractSchemaError, inputIssues } from "../build/input";
-import { BuildRuntimeEnvironment } from "../build/runtime";
+} from "../build/operation-failure";
+import { issue } from "../build/build-issue";
+import { formatContractSchemaError, inputIssues } from "../build/request-issues";
+import { BuildRuntimeEnvironment } from "../build/host-environment";
 import {
 	CreateCanvasRejected,
 	CreateCanvasRequest,
 	type CreateCanvasResult,
-} from "./create-contract";
+} from "./create-canvas-schemas";
 import {
 	canvasExportIssues,
 	normalizeCanvasInput,
 	serializedCanvasLimitIssue,
 	undrawableCanvasIconIssues,
-} from "./normalize";
+} from "./normalize-canvas";
 
 const CreateCanvasFailure = workflowFailure(
 	"CreateCanvasFailure",

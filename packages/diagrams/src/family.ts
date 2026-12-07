@@ -64,7 +64,7 @@ import {
 import { isStructurallyValidTimelineMarker } from "./families/timeline/render";
 import { isStructurallyValidVennSet } from "./families/venn/render";
 import { isStructurallyValidStateMarker } from "./graph/compose";
-import type { CanvasInput } from "./canvas/input";
+import type { CanvasInput } from "./canvas/canvas-input";
 import { classCoverage } from "./families/class/coverage";
 import { erCoverage } from "./families/er/coverage";
 import { flowchartCoverage } from "./families/flowchart/coverage";
@@ -84,10 +84,12 @@ function canonical<S extends Schema.Top & { readonly Type: { readonly type: stri
 	type: S["Type"]["type"],
 	validate: (diagram: S["Type"]) => Result.Result<S["Type"], E>,
 	render: (diagram: S["Type"]) => Result.Result<import("@sketchi/drawing").CanvasSpec, RE>,
-	counts: (diagram: S["Type"]) => import("./build/result").DiagramCounts,
+	counts: (diagram: S["Type"]) => import("./build/quality-report").DiagramCounts,
 ): {
 	readonly schema: S;
-	readonly counts: (diagram: { readonly type: string }) => import("./build/result").DiagramCounts;
+	readonly counts: (diagram: {
+		readonly type: string;
+	}) => import("./build/quality-report").DiagramCounts;
 	readonly validate: (diagram: { readonly type: string }) => Result.Result<S["Type"], E>;
 	readonly render: (diagram: {
 		readonly type: string;
@@ -178,7 +180,7 @@ function fromBuild<
 	T extends Schema.Top,
 	R,
 >(
-	build: ReturnType<typeof import("./build/operation").defineBuild<D, N, E, S, T, R>>,
+	build: ReturnType<typeof import("./build/define-family-build").defineBuild<D, N, E, S, T, R>>,
 	toSpec?: (diagram: N) => D,
 ) {
 	return {
@@ -205,8 +207,8 @@ function family<
 	E,
 	const S extends string,
 	T extends Schema.Top & { readonly DecodingServices: never },
-	P extends Schema.Codec<import("./build/result").BuildIssue>,
-	R extends import("./build/icons").BuildIconSource,
+	P extends Schema.Codec<import("./build/build-issue").BuildIssue>,
+	R extends import("./icons/node-logos").BuildIconSource,
 	const F extends {
 		readonly operation: O;
 		readonly path: string;
@@ -215,7 +217,7 @@ function family<
 			readonly schema: Schema.Top;
 			readonly counts: (diagram: {
 				readonly type: string;
-			}) => import("./build/result").DiagramCounts;
+			}) => import("./build/quality-report").DiagramCounts;
 		};
 		readonly validationError: Schema.Top;
 		readonly docs: {
@@ -229,7 +231,7 @@ function family<
 >(
 	definition: F & {
 		readonly build: ReturnType<
-			typeof import("./build/operation").defineBuild<D, N, E, S, T, R, C, P>
+			typeof import("./build/define-family-build").defineBuild<D, N, E, S, T, R, C, P>
 		>;
 		/** The labels a Studio chat tool call names, drawn faintly while the diagram builds. */
 		readonly toolLabels: (spec: T["Type"]) => readonly string[];

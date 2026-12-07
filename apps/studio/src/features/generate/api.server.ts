@@ -37,9 +37,9 @@ import {
 	type GenerateResult,
 } from "@sketchi/diagrams/generate/contract";
 import { listAlternatives } from "@sketchi/diagrams/generate/messages";
-import { type DiagramPatchOperation } from "@sketchi/diagrams/canvas/patch-contract";
+import { type DiagramPatchOperation } from "@sketchi/diagrams/patch/patch-schemas";
 import { withTelemetryCorrelation } from "@sketchi/observability";
-import { applyDiagramPatch } from "@sketchi/diagrams/canvas/patch";
+import { applyDiagramPatch } from "@sketchi/diagrams/patch/apply-patch";
 import { type JsonBody } from "../../server/request-body.server";
 import { StudioRequestMetadata } from "../../server/context.server";
 import { studioAi } from "../../server/ai-env.server";

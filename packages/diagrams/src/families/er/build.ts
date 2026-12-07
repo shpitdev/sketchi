@@ -1,6 +1,6 @@
 import { Array } from "effect";
-import { defineBuild } from "../../build/operation";
-import { PublishedBuildIssue } from "../../build/result";
+import { defineBuild } from "../../build/define-family-build";
+import { PublishedBuildIssue } from "../../build/build-issue";
 import {
 	ErDocument,
 	ErDiagram,

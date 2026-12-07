@@ -2,7 +2,7 @@ import { type CanvasSpec } from "@sketchi/drawing";
 import { type ArtifactFormat } from "@sketchi/drawing/artifacts";
 import { Context, Effect, Layer, Schema } from "effect";
 
-import { type BuildCommunityIcons, type BuildIconCatalog } from "./icons";
+import { type BuildCommunityIcons, type BuildIconCatalog } from "../icons/node-logos";
 
 /** What a host supplies to every build operation: ids, icons, rendering and artifact URLs. */
 export interface BuildRuntimeOptions {

@@ -267,8 +267,8 @@
           },
           {
             "include": [
-              "packages/diagrams/src/build/operation.ts",
-              "packages/diagrams/src/build/scene.ts",
+              "packages/diagrams/src/build/define-family-build.ts",
+              "packages/diagrams/src/build/canvas-issues.ts",
               "packages/diagrams/src/families/flowchart/build.ts",
               "packages/diagrams/src/families/state-machine/build.ts",
               "packages/diagrams/src/families/mindmap/build.ts",

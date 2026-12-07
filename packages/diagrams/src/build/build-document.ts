@@ -8,12 +8,12 @@ import {
 	type DiagramTypeValue,
 	type FamilyBuildResult,
 } from "../family";
-import { buildFamily } from "./builds";
-import { type BuildRuntimeEnvironment } from "./runtime";
+import { buildFamily } from "./run-family-build";
+import { type BuildRuntimeEnvironment } from "./host-environment";
 
-import { type BuildOptions } from "./result";
+import { type BuildOptions } from "./artifact-delivery";
 
-import { type ArtifactStorage } from "./artifacts";
+import { type ArtifactStorage } from "../artifacts/artifact-storage";
 
 export function isCanonicalDocumentType(value: unknown): value is DiagramTypeValue {
 	return DIAGRAM_TYPES.some((type) => type === value);
@@ -25,7 +25,7 @@ export function buildCanonicalDocument(
 	options?: BuildOptions,
 ): Effect.Effect<
 	FamilyBuildResult,
-	import("./operation").BuildRejection<FamilyBuildResult>,
+	import("./define-family-build").BuildRejection<FamilyBuildResult>,
 	ArtifactStorage | BuildRuntimeEnvironment
 > {
 	return buildFamily(familyForType(document.type))({

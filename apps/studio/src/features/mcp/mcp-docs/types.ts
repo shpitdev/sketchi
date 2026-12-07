@@ -1,27 +1,31 @@
 import {
 	EditFlowchartRequest,
 	EditFlowchartResultSchema,
-	toCodeModeJsonSchema,
+} from "@sketchi/diagrams/build/edit-flowchart-schemas";
+import { toCodeModeJsonSchema } from "@sketchi/diagrams/build/json-schema-export";
+import {
 	SearchIconsRequest,
 	SearchIconsResultSchema,
-	BuildOptions,
+} from "@sketchi/diagrams/icons/search-icons-schemas";
+import { BuildOptions } from "@sketchi/diagrams/build/artifact-delivery";
+import {
 	BuildIssue,
 	BuildIssueCodeSchema,
 	BuildIssueRef,
-} from "@sketchi/diagrams/build/contract";
+} from "@sketchi/diagrams/build/build-issue";
 import {
 	GetArtifactRequest,
 	GetArtifactResultSchema,
-} from "@sketchi/diagrams/canvas/artifact-contract";
+} from "@sketchi/diagrams/artifacts/get-artifact-schemas";
 import {
 	CreateCanvasRequest,
 	CreateCanvasResultSchema,
-} from "@sketchi/diagrams/canvas/create-contract";
+} from "@sketchi/diagrams/canvas/create-canvas-schemas";
 import {
 	ApplyDiagramPatchRequest,
 	ApplyDiagramPatchResultSchema,
 	DiagramSelector,
-} from "@sketchi/diagrams/canvas/patch-contract";
+} from "@sketchi/diagrams/patch/patch-schemas";
 import { flowchartBuild } from "@sketchi/diagrams/families/flowchart/build";
 import { families } from "@sketchi/diagrams/family";
 import { DrawnIconSchema, IconRecipeSchema } from "@sketchi/drawing";
