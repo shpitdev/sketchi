@@ -1,11 +1,16 @@
+import { type CanvasSpec } from "@sketchi/drawing";
+import { Result } from "effect";
 import { cleanToolString } from "../clean-text";
+import { mindmapBuild } from "../families/mindmap/build";
 import { renameMindmapTopic } from "../families/mindmap/document";
+import { orgChartBuild } from "../families/org-chart/build";
 import { renameOrgPerson } from "../families/org-chart/document";
+import { sequenceBuild } from "../families/sequence/build";
 import { renameSequenceLabel } from "../families/sequence/document";
 import { type CanonicalDiagramDocument } from "../family";
 import { type CanvasInput } from "./input";
 import { type DiagramPatchOperation } from "./patch-contract";
-import { applyPatchOperation, labelsMatch, resolveTargets } from "./patch-operations";
+import { labelsMatch, resolveTargets } from "./patch-operations";
 
 /** A node or edge a replaceText names by the domain id its family drew it with. */
 interface LabelRef {
@@ -90,6 +95,44 @@ function renameLabel(
 	}
 }
 
+/** The normalize, check and render steps of a family build. */
+interface Drawing<D, N, C> {
+	readonly normalize: (document: D) => N | Result.Result<N, unknown>;
+	readonly check: (document: N) => Result.Result<C, unknown>;
+	readonly render: (document: C) => CanvasSpec | Result.Result<CanvasSpec, unknown>;
+}
+
+function draw<D, N, C>(build: Drawing<D, N, C>, spec: D): CanvasInput | undefined {
+	const drawn = Result.try(() => {
+		const normalized = build.normalize(spec);
+		const checked = Result.flatMap(
+			Result.isResult(normalized) ? normalized : Result.succeed(normalized),
+			build.check,
+		);
+		if (Result.isFailure(checked)) return undefined;
+		const rendered = build.render(checked.success);
+		return Result.isResult(rendered) ? Result.getOrUndefined(rendered) : rendered;
+	});
+	return Result.getOrUndefined(drawn);
+}
+
+/**
+ * The scene the family draws from a document, without icons, or undefined when the build
+ * would refuse it. Labels drawn from a renamed one, such as a lifeline or avatar, change with it.
+ */
+function drawnScene(document: CanonicalDiagramDocument): CanvasInput | undefined {
+	switch (document.type) {
+		case "mindmap":
+			return draw(mindmapBuild, document.spec);
+		case "org-chart":
+			return draw(orgChartBuild, document.spec);
+		case "sequence":
+			return draw(sequenceBuild, document.spec);
+		default:
+			return undefined;
+	}
+}
+
 /**
  * The document a patch of only replaceText operations makes, when each one renames labels its
  * family draws from the document: mindmap topics, org-chart names, sequence participants and
@@ -101,10 +144,10 @@ export function renamedDocument(
 	scene: CanvasInput,
 	operations: readonly DiagramPatchOperation[],
 ): CanonicalDiagramDocument | undefined {
-	// Each operation selects against the scene the earlier ones left, as a scene patch does.
-	const working = structuredClone(scene);
+	// Each operation selects against what the earlier ones drew, as it would in its own patch.
+	let working = scene;
 	let renamed = document;
-	for (const operation of operations) {
+	for (const [index, operation] of operations.entries()) {
 		if (operation.op !== "replaceText" || cleanToolString(operation.text) !== operation.text)
 			return undefined;
 		const refs = labelRefs(document.type, working, operation);
@@ -114,7 +157,10 @@ export function renamedDocument(
 			if (!next) return undefined;
 			renamed = next;
 		}
-		applyPatchOperation(working, operation);
+		if (index === operations.length - 1) break;
+		const drawn = drawnScene(renamed);
+		if (!drawn) return undefined;
+		working = drawn;
 	}
 	return renamed;
 }
