@@ -4,7 +4,6 @@
 	"sourceRoot": "tools/storybook/native-conversion",
 	"projectType": "application",
 	"tags": ["scope:composition", "type:composition"],
-	"implicitDependencies": ["editor"],
 	"targets": {
 		"build-storybook": {
 			"executor": "nx:run-commands",
@@ -28,11 +27,6 @@
 				},
 				"{workspaceRoot}/tools/build-config/excalidraw-fonts.ts",
 				"{workspaceRoot}/tools/storybook/families/**/*",
-				"{workspaceRoot}/apps/editor/package.json",
-				"{workspaceRoot}/apps/editor/src/components/svg-icon-workspace*.tsx",
-				"{workspaceRoot}/apps/editor/src/components/workspace-top-bar.tsx",
-				"{workspaceRoot}/apps/editor/src/lib/svg-{handoff,source-atom}.ts",
-				"{workspaceRoot}/apps/editor/src/styles/app.css",
 				"{workspaceRoot}/apps/studio/package.json",
 				"{workspaceRoot}/apps/studio/src/**/*",
 				"{workspaceRoot}/packages/editor-surface/src/components/drawing-editor/*.stories.tsx"
