@@ -26,7 +26,7 @@ function makeTestRuntime(
 	const storage = options.store ?? makeMemoryArtifactStorage();
 	const environment: Context.Service.Shape<typeof BuildRuntimeEnvironment> = {
 		createId: options.createId ?? ((prefix) => `${prefix}-test`),
-		...(options.renderer ? { renderer: options.renderer } : {}),
+		...(options.pngRenderer ? { pngRenderer: options.pngRenderer } : {}),
 	};
 	const run = <A, E extends BuildRejection<unknown>>(
 		program: Effect.Effect<A, E, ArtifactStorage | BuildRuntimeEnvironment>,
@@ -136,7 +136,7 @@ describe("artifact storage", () => {
 				prefix: "codemode",
 			}),
 			createId: (prefix) => `${prefix}-${(id += 1)}`,
-			renderer: {
+			pngRenderer: {
 				renderPng: () => Effect.succeed(new Uint8Array([137, 80, 78, 71])),
 			},
 		});
@@ -204,7 +204,7 @@ describe("limits", () => {
 		};
 		const runtime = makeTestRuntime({
 			store,
-			renderer: {
+			pngRenderer: {
 				renderPng: () =>
 					Effect.sync(() => {
 						renderCalls += 1;

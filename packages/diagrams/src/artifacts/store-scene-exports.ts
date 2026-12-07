@@ -27,9 +27,9 @@ import {
 import { FailureContextSchema } from "../build/operation-failure";
 import { issue } from "../build/build-issue";
 import {
-	ArtifactRenderFailed,
+	PngRenderFailed,
 	BuildRuntimeEnvironment,
-	type ArtifactRenderer,
+	type PngRenderer,
 	type BuildRuntimeOptions,
 } from "../build/host-environment";
 
@@ -41,7 +41,7 @@ class ArtifactRendererNotConfigured extends Schema.TaggedError<
 	{ readonly brand: unique symbol }
 >()("ArtifactRendererNotConfigured", { message: Schema.String }) {}
 
-type ArtifactExportError = ArtifactRendererNotConfigured | ArtifactRenderFailed;
+type ArtifactExportError = ArtifactRendererNotConfigured | PngRenderFailed;
 
 class ArtifactExportFailure extends Schema.TaggedError<
 	ArtifactExportFailure,
@@ -92,7 +92,7 @@ const storedArtifactsForFormats = Effect.fn("codeMode.artifacts.exportFormats")(
 	formats: readonly ArtifactFormat[];
 	scene: CanvasSpec;
 	excalidraw: ExcalidrawScene;
-	renderer?: ArtifactRenderer | undefined;
+	renderer?: PngRenderer | undefined;
 	defaultPng?: BuildRuntimeOptions["defaultPng"];
 }) {
 	const artifacts: StoredArtifactFormat[] = [];
@@ -150,7 +150,7 @@ function dataForArtifactFormat(
 	input: {
 		scene: CanvasSpec;
 		excalidraw: ExcalidrawScene;
-		renderer?: ArtifactRenderer | undefined;
+		renderer?: PngRenderer | undefined;
 	},
 	format: ArtifactFormat,
 ): Effect.Effect<unknown, ArtifactExportError> {
@@ -175,7 +175,7 @@ function dataForArtifactFormat(
 			scene: input.scene,
 			excalidraw: input.excalidraw,
 		})
-		.pipe(Effect.mapError((cause) => ArtifactRenderFailed.make({ cause, message: cause.message })));
+		.pipe(Effect.mapError((cause) => PngRenderFailed.make({ cause, message: cause.message })));
 }
 
 function sizeBytesForArtifactData(data: unknown): number {
@@ -310,7 +310,7 @@ export const exportAndStoreScene = Effect.fn("codeMode.artifacts.exportAndStore"
 			formats: input.formats,
 			scene: input.scene,
 			excalidraw,
-			renderer: environment.renderer,
+			renderer: environment.pngRenderer,
 			defaultPng: environment.defaultPng,
 		}).pipe(
 			Effect.mapError(

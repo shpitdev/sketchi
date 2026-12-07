@@ -1,6 +1,6 @@
 import "@tanstack/react-start/server-only";
 
-import type { ArtifactRenderer } from "@sketchi/diagrams/build";
+import type { PngRenderer } from "@sketchi/diagrams/build";
 import { recordMetric, TelemetryCorrelation } from "@sketchi/observability";
 import { Clock, Effect, Metric, Option, Schema } from "effect";
 
@@ -63,9 +63,9 @@ export interface CloudflareBrowserRunRendererOptions {
 	assetOrigin?: string;
 }
 
-export interface CloudflareBrowserRunArtifactRenderer extends ArtifactRenderer {
+export interface CloudflareBrowserRunArtifactRenderer extends PngRenderer {
 	readonly renderPng: (
-		input: Parameters<ArtifactRenderer["renderPng"]>[0],
+		input: Parameters<PngRenderer["renderPng"]>[0],
 	) => Effect.Effect<ArrayBuffer | Uint8Array, BrowserRenderingFailure | BrowserRenderingTimeout>;
 }
 

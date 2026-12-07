@@ -28,7 +28,7 @@ function makeTestRuntime(
 	const storage = options.store ?? makeMemoryArtifactStorage();
 	const environment: Context.Service.Shape<typeof BuildRuntimeEnvironment> = {
 		createId: options.createId ?? ((prefix) => `${prefix}-test`),
-		...(options.renderer ? { renderer: options.renderer } : {}),
+		...(options.pngRenderer ? { pngRenderer: options.pngRenderer } : {}),
 	};
 	const run = <A, E extends BuildRejection<unknown>>(
 		program: Effect.Effect<A, E, ArtifactStorage | BuildRuntimeEnvironment>,
