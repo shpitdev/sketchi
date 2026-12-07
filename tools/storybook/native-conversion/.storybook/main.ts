@@ -6,7 +6,6 @@ const config: StorybookConfig = {
 	stories: [
 		"../../families/*.stories.tsx",
 		"../../../../packages/editor-surface/src/components/drawing-editor/*.stories.tsx",
-		"../../../../apps/editor/src/components/svg-icon-workspace.stories.tsx",
 	],
 	staticDirs: ["../../../../packages/editor-surface/public"],
 	framework: {
@@ -32,10 +31,6 @@ const config: StorybookConfig = {
 			).pathname,
 			"@sketchi/drawing/excalidraw": new URL(
 				"../../../../packages/drawing/src/excalidraw/index.ts",
-				import.meta.url,
-			).pathname,
-			"@sketchi/drawing/svg": new URL(
-				"../../../../packages/drawing/src/svg/index.ts",
 				import.meta.url,
 			).pathname,
 			"@sketchi/drawing/artifacts": new URL(

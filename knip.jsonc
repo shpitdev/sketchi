@@ -12,7 +12,10 @@
 		"**/{vite,vitest}*.config.{ts,mts}": ["exports"],
 		"**/*.stories.tsx": ["exports"],
 		// The Durable Object class the Studio and Icons Worker entries re-export for Cloudflare.
-		"packages/icons/community/src/client-limit-object.ts": ["exports"]
+		"packages/icons/community/src/client-limit-object.ts": ["exports"],
+		// The SVG converter's public types. Its only product user was the Editor's icon import;
+		// the converter stays for its corpus renderer until the owner decides its fate.
+		"packages/drawing/src/svg/{index,types}.ts": ["types"]
 	},
 	"workspaces": {
 		".": {
@@ -32,7 +35,6 @@
 			"entry": [
 				"src/worker-entry.ts",
 				"src/routes/**/*.{ts,tsx}",
-				"src/**/*.stories.tsx",
 				"scripts/*.ts",
 				"src/**/*.test.{ts,tsx}",
 				"tests/**/*.test.ts",
