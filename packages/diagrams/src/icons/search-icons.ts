@@ -3,17 +3,18 @@ import { cleanToolString } from "../clean-text";
 
 import { Effect, Result, Schema } from "effect";
 
-import { boundary, type CodeModeWorkflowEffect } from "./boundary";
-import { type BuildCommunityIcon, type BuildIconCatalog } from "./icons";
-import { failureResult, FailureContextSchema, issue, workflowFailure } from "./issues";
-import { formatContractSchemaError, inputIssues } from "./input";
-import { BuildRuntimeEnvironment } from "./runtime";
+import { boundary, type CodeModeWorkflowEffect } from "../build/operation-metrics";
+import { type BuildCommunityIcon, type BuildIconCatalog } from "./node-logos";
+import { failureResult, FailureContextSchema, workflowFailure } from "../build/operation-failure";
+import { issue } from "../build/build-issue";
+import { formatContractSchemaError, inputIssues } from "../build/request-issues";
+import { BuildRuntimeEnvironment } from "../build/host-environment";
 import {
 	DEFAULT_ICON_SEARCH_LIMIT,
 	SearchIconsRejected,
 	SearchIconsRequest,
 	type SearchIconsResult,
-} from "./search-icons-contract";
+} from "./search-icons-schemas";
 
 const SearchIconsFailure = workflowFailure(
 	"SearchIconsFailure",

@@ -1,5 +1,5 @@
 import "@tanstack/react-start/server-only";
-import type { BuildIssue } from "@sketchi/diagrams/build/contract";
+import type { BuildIssue } from "@sketchi/diagrams/build/build-issue";
 import { Effect, Stream } from "effect";
 import { Response } from "effect/ai";
 import type { StudioTurnOutcome } from "./studio-build-tool.server";

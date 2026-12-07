@@ -1,26 +1,30 @@
 import { flowchartBuild } from "../families/flowchart/build";
 import { decodeFlowchartDocument } from "../families/flowchart/document";
 import { applyFlowchartEdits } from "../families/flowchart/edits";
-import { type PublishedBuildIssue } from "./result";
+import { type PublishedBuildIssue } from "./build-issue";
 
 import { Effect, Predicate, Result, Schema } from "effect";
 
-import { ArtifactStorage, type ArtifactStorageError, storageIssue } from "./artifacts";
-import { boundary, type CodeModeWorkflowEffect } from "./boundary";
-import { runFamilyBuild } from "./builds";
+import {
+	ArtifactStorage,
+	type ArtifactStorageError,
+	storageIssue,
+} from "../artifacts/artifact-storage";
+import { boundary, type CodeModeWorkflowEffect } from "./operation-metrics";
+import { runFamilyBuild } from "./run-family-build";
 import {
 	EditFlowchartRejected,
 	EditFlowchartRequest,
 	type EditFlowchartResult,
-} from "./edit-flowchart-contract";
+} from "./edit-flowchart-schemas";
 import {
 	failureResult,
 	FailureContextSchema,
-	issue,
 	responseRequestId,
 	workflowFailure,
-} from "./issues";
-import { formatContractSchemaError, inputIssues } from "./input";
+} from "./operation-failure";
+import { issue } from "./build-issue";
+import { formatContractSchemaError, inputIssues } from "./request-issues";
 
 const EditFlowchartFailure = workflowFailure(
 	"EditFlowchartFailure",

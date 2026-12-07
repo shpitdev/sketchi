@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 
-import { PublishedBuildIssue } from "../build/result";
-import { ApplyDiagramPatchRequest } from "../canvas/patch-contract";
+import { PublishedBuildIssue } from "../build/build-issue";
+import { ApplyDiagramPatchRequest } from "../patch/patch-schemas";
 import { DIAGRAM_TYPES } from "../family";
 import { PublishedCoverageIssue } from "../families/flowchart/issues";
 

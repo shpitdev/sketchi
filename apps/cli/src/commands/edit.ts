@@ -1,4 +1,4 @@
-import type { BuildIssue } from "@sketchi/diagrams/build/contract";
+import type { BuildIssue } from "@sketchi/diagrams/build/build-issue";
 import { applyFlowchartEdits } from "@sketchi/diagrams/families/flowchart/edits";
 import { Effect } from "effect";
 

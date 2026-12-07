@@ -1,5 +1,6 @@
 import { CanvasSpec } from "@sketchi/drawing";
-import { formatContractSchemaError, type BuildIssue } from "@sketchi/diagrams/build/contract";
+import { formatContractSchemaError } from "@sketchi/diagrams/build/request-issues";
+import { type BuildIssue } from "@sketchi/diagrams/build/build-issue";
 
 import { ArtifactStorage, BuildRuntimeEnvironment } from "@sketchi/diagrams/build";
 import { isFamilyInvalidStatus } from "@sketchi/diagrams/family";

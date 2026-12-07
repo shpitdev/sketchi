@@ -1,4 +1,4 @@
-import { renamedDocument } from "@sketchi/diagrams/canvas/patch-rename";
+import { renamedDocument } from "@sketchi/diagrams/patch/renamed-document";
 import { Effect } from "effect";
 
 import { DiagramBuilder } from "../builder";

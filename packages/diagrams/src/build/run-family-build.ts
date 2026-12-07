@@ -1,14 +1,14 @@
-import { type ArtifactBuildCapabilities, type BuildDelivery } from "./result";
+import { type ArtifactBuildCapabilities, type BuildDelivery } from "./artifact-delivery";
 import { familyForType, type DiagramFamily } from "../family";
 
 import { Effect } from "effect";
 
-import { type ArtifactStorage } from "./artifacts";
-import { observeCodeModeBoundary } from "./boundary";
-import { artifactBuildCapabilities } from "./export";
-import { BuildIconSource, catalogForRequest } from "./icons";
-import { type BuildRejection } from "./operation";
-import { BuildRuntimeEnvironment } from "./runtime";
+import { type ArtifactStorage } from "../artifacts/artifact-storage";
+import { observeCodeModeBoundary } from "./operation-metrics";
+import { artifactBuildCapabilities } from "../artifacts/store-scene-exports";
+import { BuildIconSource, catalogForRequest } from "../icons/node-logos";
+import { type BuildRejection } from "./define-family-build";
+import { BuildRuntimeEnvironment } from "./host-environment";
 
 /** The host supplies one catalog and artifact boundary to both builds and edits. */
 interface HostedBuild<A, E> {

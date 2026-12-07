@@ -1,4 +1,5 @@
-import { type BuildIssue, type ArtifactBuildCapabilities, type BuildDelivery } from "./result";
+import { type BuildIssue } from "../build/build-issue";
+import { type ArtifactBuildCapabilities, type BuildDelivery } from "../build/artifact-delivery";
 
 import { CANVAS_LIMITS, type CanvasSpec } from "@sketchi/drawing";
 import {
@@ -22,14 +23,15 @@ import {
 	jsonSizeBytes,
 	type StoredArtifactFormat,
 	storageIssue,
-} from "./artifacts";
-import { FailureContextSchema, issue } from "./issues";
+} from "./artifact-storage";
+import { FailureContextSchema } from "../build/operation-failure";
+import { issue } from "../build/build-issue";
 import {
 	ArtifactRenderFailed,
 	BuildRuntimeEnvironment,
 	type ArtifactRenderer,
 	type BuildRuntimeOptions,
-} from "./runtime";
+} from "../build/host-environment";
 
 const DEFAULT_BUILD_FORMATS: ArtifactFormat[] = ["excalidraw", "scene"];
 const DEFAULT_INLINE_FORMATS: InlineArtifactFormat[] = ["scene"];

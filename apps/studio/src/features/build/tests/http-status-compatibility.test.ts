@@ -38,10 +38,10 @@ vi.mock("@sketchi/diagrams/build", async (importOriginal) => ({
 				: runtimeResults.getBuildFlowchart(),
 		),
 }));
-vi.mock("@sketchi/diagrams/canvas/artifact", () => ({
+vi.mock("@sketchi/diagrams/artifacts/get-artifact", () => ({
 	getArtifact: () => Effect.succeed(runtimeResults.getGetArtifact()),
 }));
-vi.mock("@sketchi/diagrams/canvas/patch", () => ({
+vi.mock("@sketchi/diagrams/patch/apply-patch", () => ({
 	applyDiagramPatch: () => Effect.succeed(runtimeResults.getApplyDiagramPatch()),
 }));
 

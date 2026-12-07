@@ -3,7 +3,7 @@ import { Effect, Schema, Stream } from "effect";
 import { AgUi, AgUiSchema, Chat, IdGenerator, LanguageModel, Prompt } from "effect/ai";
 import { Sse } from "effect/encoding";
 import { HttpServerRequest } from "effect/http";
-import { MAX_AGENT_STEPS } from "@sketchi/diagrams/build/policy";
+import { MAX_AGENT_STEPS } from "./agent-limits";
 import { MAX_CHAT_MESSAGES, MAX_CHAT_TOTAL_CHARACTERS, messageText } from "./studio-chat-request";
 import { MAX_BUILD_LOGOS, StudioModelResult, StudioRequestResult } from "./studio-model-result";
 import { StudioAiModel } from "./model.server";

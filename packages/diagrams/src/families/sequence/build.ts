@@ -1,7 +1,7 @@
-import { PublishedBuildIssue } from "../../build/result";
+import { PublishedBuildIssue } from "../../build/build-issue";
 import { Array, Effect } from "effect";
-import { defineBuild } from "../../build/operation";
-import { BuildIconSource, resolveNodeIcons, embedSceneIcons } from "../../build/icons";
+import { defineBuild } from "../../build/define-family-build";
+import { BuildIconSource, resolveNodeIcons, embedSceneIcons } from "../../icons/node-logos";
 import {
 	SequenceDocument,
 	SequenceDiagram,

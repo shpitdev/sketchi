@@ -1,4 +1,4 @@
-import { BuildIssue } from "./result";
+import { BuildIssue } from "../build/build-issue";
 
 import { Schema } from "effect";
 
@@ -9,7 +9,7 @@ import {
 	optionalContract,
 	requiredString,
 	stringLiteral,
-} from "./schema";
+} from "../build/request-fields";
 
 const maximumIconQueryLength = 120;
 const minimumIconSearchLimit = 1;

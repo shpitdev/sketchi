@@ -1,6 +1,6 @@
 import { type FlowchartDiagram } from "./diagram";
 
-import { type QualityCheck, type QualityReport } from "../../build/result";
+import { type QualityCheck, type QualityReport } from "../../build/quality-report";
 
 const GENERIC_LABEL = /^(node|step|item|box|thing|process|task)\s*\d*$/i;
 const GENERIC_TITLE = /^(diagram|untitled|flowchart|chart|sketch)$/i;

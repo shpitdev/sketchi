@@ -1,14 +1,15 @@
-import { inputIssues, formatContractSchemaError } from "../../build/input";
+import { inputIssues, formatContractSchemaError } from "../../build/request-issues";
 /** Owns Flowchart build policy; decoding, quality gates and artifact delivery use the common operation. */
 import { Array, Effect, Record, Result, Schema } from "effect";
-import { defineBuild } from "../../build/operation";
-import { BuildIssue, qualityIssues } from "../../build/result";
+import { defineBuild } from "../../build/define-family-build";
+import { BuildIssue } from "../../build/build-issue";
+import { qualityIssues } from "../../build/quality-report";
 import {
 	BuildIconSource,
 	resolveFlowchartLogos,
 	fillGroupLogos,
 	embedSceneIcons,
-} from "../../build/icons";
+} from "../../icons/node-logos";
 import { quotedTextIssues } from "../../request-coverage";
 import { longNodeDescriptions } from "../../graph/compose";
 import { NODE_DESCRIPTION_MAX_LINES } from "../../graph/measure";

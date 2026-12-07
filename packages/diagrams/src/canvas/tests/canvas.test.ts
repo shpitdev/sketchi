@@ -1,5 +1,5 @@
 import { type BuildFlowchartResult } from "../../families/flowchart/build";
-import { buildResponse, type BuildRejection } from "../../build/operation";
+import { buildResponse, type BuildRejection } from "../../build/define-family-build";
 import { CANVAS_LIMITS, type CanvasShapeElement, CanvasSpec } from "@sketchi/drawing";
 import { Context, Effect, Schema } from "effect";
 import { describe, expect, it } from "vitest";
@@ -11,14 +11,14 @@ import {
 	type ArtifactStorageShape,
 	type ArtifactObjectBucket,
 	type ArtifactObjectBucketObject,
-} from "../../build/artifacts";
-import { buildFlowchart } from "../../build/builds";
-import { BuildRuntimeEnvironment, type BuildRuntimeOptions } from "../../build/runtime";
-import { getArtifact } from "../artifact";
-import { createCanvas } from "../create";
-import { type CreateCanvasResult } from "../create-contract";
-import { applyDiagramPatch } from "../patch";
-import { type ApplyDiagramPatchResult } from "../patch-contract";
+} from "../../artifacts/artifact-storage";
+import { buildFlowchart } from "../../build/run-family-build";
+import { BuildRuntimeEnvironment, type BuildRuntimeOptions } from "../../build/host-environment";
+import { getArtifact } from "../../artifacts/get-artifact";
+import { createCanvas } from "../create-canvas";
+import { type CreateCanvasResult } from "../create-canvas-schemas";
+import { applyDiagramPatch } from "../../patch/apply-patch";
+import { type ApplyDiagramPatchResult } from "../../patch/patch-schemas";
 
 function makeTestRuntime(
 	options: BuildRuntimeOptions & {

@@ -8,7 +8,7 @@ import {
 import "@tanstack/react-start/server-only";
 
 import { normalizeIconSlug } from "@sketchi/diagrams/build";
-import { type BuildIssue } from "@sketchi/diagrams/build/contract";
+import { type BuildIssue } from "@sketchi/diagrams/build/build-issue";
 import { placeNodeLogos, type OfferedLogo } from "@sketchi/diagrams/generate/logo-placement";
 import { type Effect } from "effect";
 

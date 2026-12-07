@@ -1,10 +1,10 @@
-import { type BuildIssue } from "../build/result";
+import { type BuildIssue } from "../build/build-issue";
 
 import { curvedConnectorBetween, wrappedLabelWidth, wrapTextToWidth } from "@sketchi/drawing";
 
-import { issue } from "../build/issues";
-import { type CanvasInput } from "./input";
-import { type DiagramPatchOperation, type DiagramSelector } from "./patch-contract";
+import { issue } from "../build/build-issue";
+import { type CanvasInput } from "../canvas/canvas-input";
+import { type DiagramPatchOperation, type DiagramSelector } from "./patch-schemas";
 
 const SCENE_PADDING = 48;
 

@@ -9,7 +9,7 @@ import {
 	type ArtifactFormatRef,
 	type InlineArtifactFormat,
 } from "@sketchi/drawing/artifacts";
-import { type BuildIssue } from "./result";
+import { type BuildIssue } from "../build/build-issue";
 
 export interface StoredArtifactFormat {
 	format: ArtifactFormat;

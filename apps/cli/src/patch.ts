@@ -1,8 +1,8 @@
 import { type CanvasSpec } from "@sketchi/drawing";
-import { formatContractSchemaError } from "@sketchi/diagrams/build/contract";
+import { formatContractSchemaError } from "@sketchi/diagrams/build/request-issues";
 import { ArtifactStorage, BuildRuntimeEnvironment } from "@sketchi/diagrams/build";
-import { applyDiagramPatch } from "@sketchi/diagrams/canvas/patch";
-import { ApplyDiagramPatchRequest } from "@sketchi/diagrams/canvas/patch-contract";
+import { applyDiagramPatch } from "@sketchi/diagrams/patch/apply-patch";
+import { ApplyDiagramPatchRequest } from "@sketchi/diagrams/patch/patch-schemas";
 import { Context, Effect, Layer, Schema, Predicate } from "effect";
 
 import { decodeOr, parseJsonText } from "./document";

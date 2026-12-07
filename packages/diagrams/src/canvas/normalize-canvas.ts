@@ -1,4 +1,4 @@
-import { type BuildIssue } from "../build/result";
+import { type BuildIssue } from "../build/build-issue";
 import { cleanToolString } from "../clean-text";
 import { families } from "../family";
 
@@ -15,11 +15,11 @@ import {
 import { type validateExcalidrawScene } from "@sketchi/drawing/excalidraw";
 import { Result } from "effect";
 
-import { jsonSizeBytes } from "../build/artifacts";
-import { exportIssues } from "../build/export";
-import { iconRefSlug, undrawableIconIssue } from "../build/icons";
-import { issue } from "../build/issues";
-import { type CanvasInput } from "./input";
+import { jsonSizeBytes } from "../artifacts/artifact-storage";
+import { exportIssues } from "../artifacts/store-scene-exports";
+import { iconRefSlug, undrawableIconIssue } from "../icons/node-logos";
+import { issue } from "../build/build-issue";
+import { type CanvasInput } from "./canvas-input";
 
 export function canvasExportIssues(
 	validationIssues: ReturnType<typeof validateExcalidrawScene>["issues"],

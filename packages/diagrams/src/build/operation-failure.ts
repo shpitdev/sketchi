@@ -1,24 +1,6 @@
-import { BuildIssue, type BuildIssueCode, type BuildIssueRef } from "./result";
+import { BuildIssue } from "./build-issue";
 
 import { type Cause, Schema } from "effect";
-
-export function issue(input: {
-	code: BuildIssueCode;
-	severity?: BuildIssue["severity"];
-	stage: BuildIssue["stage"];
-	ref?: BuildIssueRef;
-	message: string;
-	hint: string;
-}): BuildIssue {
-	return {
-		code: input.code,
-		severity: input.severity ?? "error",
-		stage: input.stage,
-		...(input.ref ? { ref: input.ref } : {}),
-		message: input.message,
-		hint: input.hint,
-	};
-}
 
 export function responseRequestId(requestId: string | undefined) {
 	return requestId ? { requestId } : {};

@@ -4,7 +4,7 @@ import { families, type DiagramFamily } from "@sketchi/diagrams/family";
 import { type OfferedLogo } from "@sketchi/diagrams/generate/logo-placement";
 import "@tanstack/react-start/server-only";
 import { buildResponse, buildFamily } from "@sketchi/diagrams/build";
-import { toCodeModeJsonSchema } from "@sketchi/diagrams/build/contract";
+import { toCodeModeJsonSchema } from "@sketchi/diagrams/build/json-schema-export";
 import {
 	makeStudioFlowchartToolExecutor,
 	makeStudioSequenceToolExecutor,

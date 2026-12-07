@@ -1,6 +1,6 @@
 /** Preserves actionable request diagnostics from native schema issues at the build boundary. */
 import { Schema, SchemaAST, SchemaIssue } from "effect";
-import { type BuildIssue, type BuildIssueCode } from "./result";
+import { type BuildIssue, type BuildIssueCode } from "./build-issue";
 
 export const contractDiscriminatorAnnotation = "codeModeDiscriminator";
 export const contractMissingKeyCodeAnnotation = "codeModeMissingKeyCode";

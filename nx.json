@@ -117,8 +117,11 @@
 			"{workspaceRoot}/packages/diagrams/tsconfig*.json",
 			"{workspaceRoot}/packages/diagrams/project.json",
 			"{workspaceRoot}/packages/diagrams/src/*.ts",
+			"{workspaceRoot}/packages/diagrams/src/artifacts/**/*",
 			"{workspaceRoot}/packages/diagrams/src/build/**/*",
 			"{workspaceRoot}/packages/diagrams/src/canvas/**/*",
+			"{workspaceRoot}/packages/diagrams/src/icons/**/*",
+			"{workspaceRoot}/packages/diagrams/src/patch/**/*",
 			"{workspaceRoot}/packages/diagrams/src/generate/**/*"
 		],
 		"workspaceFiles": ["{workspaceRoot}/**/*", "sharedGlobals"]

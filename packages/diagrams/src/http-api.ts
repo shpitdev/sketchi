@@ -7,18 +7,18 @@ import {
 	EditFlowchartAccepted,
 	EditFlowchartRejected,
 	EditFlowchartRequest,
-} from "./build/edit-flowchart-contract";
-import { GetArtifactAccepted, GetArtifactRejected } from "./canvas/artifact-contract";
+} from "./build/edit-flowchart-schemas";
+import { GetArtifactAccepted, GetArtifactRejected } from "./artifacts/get-artifact-schemas";
 import {
 	CreateCanvasAccepted,
 	CreateCanvasRejected,
 	CreateCanvasRequest,
-} from "./canvas/create-contract";
+} from "./canvas/create-canvas-schemas";
 import {
 	ApplyDiagramPatchAccepted,
 	ApplyDiagramPatchRejected,
 	ApplyDiagramPatchRequest,
-} from "./canvas/patch-contract";
+} from "./patch/patch-schemas";
 import {
 	families,
 	isFamilyInvalidStatus,

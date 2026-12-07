@@ -1,5 +1,5 @@
 import { type CanvasSpec } from "@sketchi/drawing";
-import { formatContractSchemaError } from "@sketchi/diagrams/build/contract";
+import { formatContractSchemaError } from "@sketchi/diagrams/build/request-issues";
 import { ExcalidrawFile } from "@sketchi/drawing/excalidraw";
 import { Context, Effect, Layer } from "effect";
 

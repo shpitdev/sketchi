@@ -1,4 +1,5 @@
-import { BuildOptions, BuildIssue } from "../build/result";
+import { BuildOptions } from "../build/artifact-delivery";
+import { BuildIssue } from "../build/build-issue";
 
 import { CanvasSpec } from "@sketchi/drawing";
 import { ArtifactBundleSchema, PartialArtifactBundleSchema } from "@sketchi/drawing/artifacts";
@@ -11,8 +12,8 @@ import {
 	optionalContract,
 	requiredObject,
 	stringLiteral,
-} from "../build/schema";
-import { CanvasInput } from "./input";
+} from "../build/request-fields";
+import { CanvasInput } from "./canvas-input";
 
 export const CreateCanvasRequest = Schema.Struct({
 	requestId: optionalContract(NonEmptyString),
