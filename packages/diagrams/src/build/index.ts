@@ -26,6 +26,6 @@ export { buildResponse, type BuildRejection } from "./define-family-build";
 export {
 	BuildRuntimeEnvironment,
 	makeBuildRuntimeEnvironmentLayer,
-	type ArtifactRenderer,
+	type PngRenderer,
 } from "./host-environment";
 export { searchIcons } from "../icons/search-icons";

@@ -61,7 +61,7 @@ export const StudioBuildRequestLive = Layer.effectContext(
 					: {}),
 				...(env.CODEMODE_PNG_RENDERER
 					? {
-							renderer: createCloudflareBrowserRunArtifactRenderer(
+							pngRenderer: createCloudflareBrowserRunArtifactRenderer(
 								env.CODEMODE_PNG_RENDERER,
 								rendererOptions(metadata.origin),
 							),

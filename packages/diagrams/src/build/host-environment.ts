@@ -11,7 +11,7 @@ export interface BuildRuntimeOptions {
 	icons?: BuildIconCatalog;
 	/** Published community icons, which a request names by `community/<slug>`. */
 	communityIcons?: BuildCommunityIcons;
-	renderer?: ArtifactRenderer;
+	pngRenderer?: PngRenderer;
 	/**
 	 * Internal per-call policy for optional default PNGs; explicit exports remain strict.
 	 * A PNG not rendered by the deadline is left out with a `png_unavailable` warning carrying `hint`.
@@ -35,7 +35,7 @@ export class BuildRuntimeEnvironment extends Context.Service<
 	Required<Pick<BuildRuntimeOptions, "createId">> &
 		Pick<
 			BuildRuntimeOptions,
-			"artifactUrl" | "communityIcons" | "icons" | "renderer" | "defaultPng" | "fillNamedLogos"
+			"artifactUrl" | "communityIcons" | "icons" | "pngRenderer" | "defaultPng" | "fillNamedLogos"
 		>
 >()("@sketchi/diagrams/BuildRuntimeEnvironment") {}
 
@@ -44,7 +44,7 @@ export function makeBuildRuntimeEnvironmentLayer(options: BuildRuntimeOptions = 
 		createId: options.createId ?? defaultCreateId,
 		...(options.icons ? { icons: options.icons } : {}),
 		...(options.communityIcons ? { communityIcons: options.communityIcons } : {}),
-		...(options.renderer ? { renderer: options.renderer } : {}),
+		...(options.pngRenderer ? { pngRenderer: options.pngRenderer } : {}),
 		...(options.defaultPng ? { defaultPng: options.defaultPng } : {}),
 		...(options.artifactUrl ? { artifactUrl: options.artifactUrl } : {}),
 		...(options.fillNamedLogos ? { fillNamedLogos: true } : {}),
@@ -56,19 +56,17 @@ function defaultCreateId(prefix: string): string {
 	return `${prefix}_${globalThis.crypto.randomUUID()}`;
 }
 
-export class ArtifactRenderFailed extends Schema.TaggedError<
-	ArtifactRenderFailed,
+export class PngRenderFailed extends Schema.TaggedError<
+	PngRenderFailed,
 	{ readonly brand: unique symbol }
->()("ArtifactRenderFailed", { cause: Schema.Defect(), message: Schema.String }) {}
+>()("PngRenderFailed", { cause: Schema.Defect(), message: Schema.String }) {}
 
 /** Implementations may retain their own tagged renderer failures. */
-type TaggedArtifactRenderFailure = Pick<ArtifactRenderFailed, "message"> & {
+type TaggedArtifactRenderFailure = Pick<PngRenderFailed, "message"> & {
 	readonly _tag: string;
 };
 
-export interface ArtifactRenderer<
-	E extends TaggedArtifactRenderFailure = TaggedArtifactRenderFailure,
-> {
+export interface PngRenderer<E extends TaggedArtifactRenderFailure = TaggedArtifactRenderFailure> {
 	renderPng(input: {
 		scene: CanvasSpec;
 		excalidraw: unknown;
