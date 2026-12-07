@@ -9,6 +9,15 @@
 - Measure readability **and** generation cost: tokens, tool calls, retries and wall time. An improvement must account for both.
 - Draw Excalidraw sketches that read at a glance. Prefer fewer elements and standard strokes; size limits are ceilings, not targets.
 
+## Names and comments
+
+- A file or folder name says what it holds, and one word keeps one meaning across a package. No bare `input`,
+  `result`, `runtime`, `schema`, `contract`, `policy` or `utils` names.
+- Prefer explicit code to implicit behaviour: a named function or parameter over a default, hook or convention the
+  reader has to know.
+- Write a comment only to stop a reader making a mistake the code cannot show. No file headers and no restating
+  what code does; name the function instead. Delete comments and docs that no longer earn their place.
+
 ## Tests
 
 Default to no test. Add one only when a failure would be silent, costly and caught by nothing else:
