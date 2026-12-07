@@ -61,5 +61,5 @@ optional `icon` support through the shared `DiagramIconRef` when a family's
 elements represent named technologies.
 
 Verify with `pnpm ci:local --no-signoff` (includes the affected family and shared
-test targets, tools, and typechecks). The [diagram family gallery](../tools/storybook/native-conversion/README.md)
+test targets, tools, and typechecks). The [diagram family gallery](../tools/storybook/gallery/README.md)
 is optional and runs separately from the gate.

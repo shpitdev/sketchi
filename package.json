@@ -6,7 +6,7 @@
 	"scripts": {
 		"affected": "nx affected",
 		"build": "nx run-many -t build",
-		"build-storybook": "nx run native-conversion-storybook:build-storybook",
+		"build-storybook": "nx run gallery-storybook:build-storybook",
 		"dev": "nx run infra:dev",
 		"ci:local": "node tools/ops/ci-local.mjs",
 		"ops": "jiti tools/ops/src/main.ts",
@@ -14,7 +14,7 @@
 		"db": "jiti tools/ops/src/main.ts db --",
 		"sanity": "jiti tools/ops/src/main.ts sanity",
 		"telemetry:resources": "jiti tools/ops/src/main.ts telemetry resources",
-		"storybook": "nx run native-conversion-storybook:storybook",
+		"storybook": "nx run gallery-storybook:storybook",
 		"test": "nx run-many -t test,verify-tests",
 		"toolchain:verify": "node tools/ops/verify-toolchain.mjs",
 		"typecheck": "nx run-many -t typecheck"

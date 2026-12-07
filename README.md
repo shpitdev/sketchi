@@ -123,7 +123,7 @@ request is one Nx-affected typecheck. [AGENTS.md](AGENTS.md#proof) lists the
 full gate required for signoff and the checks some changes add.
 
 For optional visual review, `pnpm storybook` starts the
-[diagram family gallery](tools/storybook/native-conversion/README.md) and
+[diagram family gallery](tools/storybook/gallery/README.md) and
 `pnpm build-storybook` builds it locally.
 
 A CLI change that should ship gets a changeset (`pnpm changeset`); merging the

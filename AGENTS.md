@@ -43,7 +43,6 @@ or schema and wording restatements. Prefer a lint rule or local check to a test 
 - For layout, drawing or graph changes, retain artifact identity, affected fuzz results and timing. The `*-fuzz` targets on `diagrams` are the full local suites (timeline's runs in `test-timeline`; flowchart groups, lanes, zones and state machines in `routing-fuzz`); list them with `pnpm nx show project diagrams`.
 - For a single workspace check, run `pnpm nx run ops:check-lint`, `pnpm nx run ops:check-format` or `pnpm nx run ops:check-tools`.
 - Declare external fixtures and environment inputs on the target. Do not clear or relocate the shared Nx cache for routine gates.
-- Run `pnpm nx run drawing:corpus-renderer` when its inputs change.
 - `nx build` stops at Vite; Cloudflare first bundles a Worker for upload on deploy. A PR that changes Worker dependencies, entries or Vite config needs the `preview` label and a passing `deploy-preview` before merge.
 - Verify rendering at the product entrypoint. For UI changes use headless `agent-browser` on the PR preview or production; never open a visible browser. See [Worker previews](docs/preview-deploys.md) for routing and rendering proof.
 

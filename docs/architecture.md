@@ -215,7 +215,7 @@ are outside an Nx project, so the module-boundary rule does not cover them.
 Schema, Promise misuse and React synchronization restrictions remain. Effect diagnostics and their exceptions are
 described in the Diagnostics section of [Effect conventions](effect-conventions.md).
 The local gate and the checks each change needs are in
-[AGENTS.md](../AGENTS.md#proof). The [local gallery](../tools/storybook/native-conversion/README.md)
+[AGENTS.md](../AGENTS.md#proof). The [local gallery](../tools/storybook/gallery/README.md)
 renders the diagram families with the shared Excalidraw canvas;
 it is not a deployed surface or a CI gate.
 
