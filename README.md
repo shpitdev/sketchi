@@ -50,7 +50,7 @@ The [CLI guide](apps/cli/README.md) covers every command, and the
 
 **Agents.** Codex, Claude Code, Antigravity and OpenCode draw through the public
 MCP server at `https://playground.sketchi.app/mcp`, with no login or local
-browser. The [agent quickstart](docs/code-mode-agent-plugins.md) installs the
+browser. The [agent setup](https://sketchi.app/agents) installs the
 plugin or skill for each, and the [Code Mode API](docs/mcp-tool-catalog.md) page
 describes the server.
 
@@ -70,7 +70,7 @@ prompt ─▶ model candidate ─▶ typed diagram ─▶ deterministic layout �
 | ----------------------------- | ----------------------------------------------------------------------- |
 | `packages/diagrams`          | family contracts, layout, readout, shared graph, build and generation    |
 | `packages/cloudflare`        | the AI Gateway binding adapter, the Jev Workers AI adapter and the stateless MCP host Studio and Icons share |
-| `packages/drawing` | Excalidraw conversion, real-scene validation and SVG import             |
+| `packages/drawing` | Excalidraw conversion and real-scene validation                        |
 | `tools/scenarios`             | maintained scenarios and the scenario CLI                               |
 | `packages/editor-surface`     | reusable React drawing surface (Nx `editor-surface`)                    |
 | `packages/icons/*`            | the icon catalog and search, community icons, and hand-drawn logos      |
@@ -86,8 +86,7 @@ prompt ─▶ model candidate ─▶ typed diagram ─▶ deterministic layout �
 | `icons`       | `icons`      | icons.sketchi.app                                               |
 | `editor`      | `editor`      | an internal Excalidraw workspace for checking real scenes       |
 
-Every app except the CLI is a Cloudflare Worker. See the
-[architecture guide](docs/architecture.md) and, for each family,
+Every app except the CLI is a Cloudflare Worker. To add a family, see
 [adding a diagram family](docs/diagram-families.md).
 
 ## Development
@@ -114,7 +113,7 @@ R2 and Durable Objects are local. Web and Editor need no Cloudflare account. Ico
 bind Workers AI (and Studio Browser Run) remotely, so they need `CLOUDFLARE_ACCOUNT_ID` and
 `CLOUDFLARE_API_TOKEN` for the Sketchi account, e.g. in a gitignored `mise.local.toml` `[env]`
 table alongside `INFISICAL_PROJECT_ID`. To make Web link to local Icons and Studio, see
-[Web's local setup](apps/web/README.md#local-sibling-links).
+[local development](infra/README.md#local-development).
 
 `pnpm ci:local` is the gate: lint and format, typecheck with the native
 TypeScript 7 compiler, build and test for every project the change

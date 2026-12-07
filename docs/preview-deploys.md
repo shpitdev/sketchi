@@ -41,23 +41,11 @@ submissions, and Studio's daily icon draws are capped at 100.
 AI, Browser Run and Worker Loader bindings are the same as production's. Durable Objects run in
 each Preview's own namespaces.
 
-## Workflow and comments
+## Workflow
 
 `app-preview` runs on a labelled PR's pushes, on adding the `preview` label, and on close.
 Unlabelled PRs deploy nothing, adding another label runs nothing, and forks are excluded. Pushes
 deploy only PRs to `main`; closing cleans up a PR to any base.
-
-The deploy job:
-
-1. checks out the PR head and fails if its `infra/` predates Alchemy previews (rebase onto
-   `main`);
-2. once it holds the deploy lock, skips unless the PR is still open at this run's commit, so a
-   deploy queued at close time doesn't recreate the previews and an older push can't overwrite a
-   newer one;
-3. deploys stage `pr-<number>` and reads each app's URL from the stack's outputs. Only this step
-   gets the Cloudflare token; install and builds run without it;
-4. updates one sticky bot comment (`<!-- sketchi-preview -->`) with the status, each app's URL,
-   the commit and the workflow run.
 
 Manual dispatch takes an open same-repository PR number, including a stacked PR whose base is
 not `main`, and adds the `preview` label first so a later close cleans up.
@@ -128,9 +116,8 @@ including Code Mode usage); each stage binds its own bucket and stream, and PR p
 
 Local development binds no span stream (Pipelines have no local emulation), so it exports no
 spans. Every preview shares the preview spans stream; the
-`url.full` attribute of `playground.request` names the preview host. The spans
-path is described in [architecture](architecture.md#persistence-and-telemetry),
-and `pnpm db --preview` queries what a preview recorded.
+`url.full` attribute of `playground.request` names the preview host, and
+`pnpm db --preview` queries what a preview recorded.
 
 To check that a preview records a call, send it with a unique `x-sketchi-run-id`
 and wait about two minutes for the sink to roll. Then

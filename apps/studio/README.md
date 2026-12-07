@@ -3,53 +3,6 @@
 Studio serves the public Playground at `playground.sketchi.app`, plus the HTTP
 and MCP APIs. It deploys as `sketchi-studio`.
 
-```mermaid
-flowchart LR
-  UI["Playground UI"] --> Chat["chat route"]
-  Harness["MCP and API clients"] --> CodeMode["Code Mode adapter"]
-  Chat --> Runtime["diagrams/build and generation"]
-  CodeMode --> Runtime
-  Runtime --> Artifacts["R2 artifacts and Browser Run PNG"]
-  Artifacts --> UI
-```
-
-| Owns                                    | Does not own                         |
-| --------------------------------------- | ------------------------------------ |
-| Playground routes and app shell         | core IR shape or validation rules    |
-| Code Mode HTTP and MCP adapters         | reusable diagram review components   |
-| artifact storage and review/edit routes | global preview deploy orchestration  |
-| server-side usage event scheduling      | raw Excalidraw editing as a contract |
-
-## Commands
-
-```sh
-pnpm nx dev studio          # http://127.0.0.1:6210
-pnpm nx test studio
-pnpm nx typecheck studio
-pnpm nx build studio
-```
-
-## Usage
-
-This app is the current product-facing Worker boundary for ephemeral agentic
-diagram creation. It should remain a thin app adapter over shared diagram
-packages while owning transport details such as MCP `execute`, hosted artifact
-URLs, R2 bindings, Cloudflare Browser Run rendering, and the smallest persisted
-Studio route layer. Anonymous Playground generation must not depend on Studio
-project persistence.
-
-## Playground artifact retention
-
-Anonymous Playground handoff URLs use the same artifact store as Code Mode.
-The Worker writes artifacts to its `SKETCHI_ARTIFACTS` object bucket, which every
-stage binds, local development included.
-
-Review routes live at `/artifacts/:artifactId`; the product canvas entry lives
-at `/artifacts/:artifactId/edit`. The standalone `apps/editor` workspace
-remains internal even though the editor capability is exposed through these
-artifact routes. Reviews of patched artifacts link back to the durable source
-artifact recorded in the stored manifest.
-
 ## Studio persistence foundation
 
 Persisted Studio routes live at `/projects`, `/projects/:projectId`,

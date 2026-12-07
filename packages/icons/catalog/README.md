@@ -12,20 +12,6 @@ for embedding marks inside diagram nodes.
 | SVG sanitizing and mark features, look-alikes | drawing new icons (icon-draw)     |
 | ranked search and node-logo eligibility       |                                  |
 
-## Entry points
-
-- `@sketchi/icon-catalog`: manifest types and decoding, `searchIcons`,
-  `iconColor`, `isNodeLogoEligible`, `normalizeNodeLogoSvg` and
-  `nodeLogoSvgForPaper`. It carries no catalog data, so browser code can
-  import it.
-- `@sketchi/icon-catalog/catalog`: the generated catalog (`iconManifest`,
-  `getIconBySlug`, `getIconSourcePath`, `getIconSourceFile`, `nodeLogoIcons`).
-- `@sketchi/icon-catalog/native-icons`: the built map of hand-drawn recipes by
-  slug.
-- `@sketchi/icon-catalog/concepts`: the generic concept icons (`CONCEPT_ICONS`).
-- `@sketchi/icon-catalog/look-alikes`: each node logo's features and
-  `rankLookAlikes`.
-
 ## Data flow
 
 `pipeline-output/review/review-data.json` is the pipeline source.
@@ -137,15 +123,5 @@ neutral mark, `plate` for a multicolor one, whose colors are never changed. A
 backdrop tile that blends in leaves the mark drawn on it, and paint enclosed
 by other paint reads as a cutout, so neither alone calls for treatment.
 Regenerate the catalog when a source changes.
-
-## Commands
-
-```sh
-pnpm nx generate-catalog icon-catalog
-pnpm nx generate-look-alikes icon-catalog
-pnpm nx test icon-catalog
-pnpm nx typecheck icon-catalog
-pnpm nx build icon-catalog
-```
 
 Artwork attribution and mark-removal policy: [NOTICE.md](./NOTICE.md).

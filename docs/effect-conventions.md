@@ -8,7 +8,12 @@ runtime. Keep Sketchi's geometry and rendering algorithms where upstream has no
 replacement.
 
 The workspace catalog pins the synchronized runtime line. Compiler and lint tools have
-independent versions; see [the toolchain](effect-toolchain.md). Experimental or unstable
+independent versions: check the [`effect-tsgo` runner's supported versions](https://github.com/Effect-TS/tsgo#supported-package-versions)
+before upgrading `@effect/tsgo`, `@typescript/native`, Oxlint, `@oxlint/plugins` or
+`oxlint-tsgolint`, then run `pnpm toolchain:verify`. Do not run `effect-tsgo patch`; the
+runners load the compiler and Oxlint binding directly. TypeScript 6 stays installed because
+Nx uses its compiler APIs (`createProgram`, reference sync), which the TypeScript 7 package
+does not expose; it is not a second typecheck. Experimental or unstable
 status alone is not a reason to reject a supported API. Use current package exports;
 there is no special adapter directory for API maturity.
 
@@ -34,31 +39,6 @@ Effect, `node_modules/effect/AGENTS.md`, and its runnable examples under
   services and upstream concurrency, cache and schedule primitives. Keep only the host
   integration upstream cannot provide; an Effect wrapper alone is not a conversion.
 
-Jev family decisions use `@effect/ai-typesafe` for question, answer and usage codecs.
-Its credential-free `TypeSafeClient` receives an Effect `HttpClient` that transports
-System One through Workers AI `AI.run`, prefixes the model with `typesafe/`, and
-unwraps the binding response. `AI.run` has no abort signal: interruption stops waiting
-but cannot establish that inference or billing stopped. This adapter
-(`@sketchi/cloudflare/jev-workers-ai`) is one of the stricter files whose advisory
-diagnostics are errors; questions, thresholds and timeout policy stay with its callers,
-family narrowing and community moderation.
-
-The icon author uses `@effect/ai-anthropic` with `Prompt` history and provider
-metadata for signed/redacted thinking replay. Its native gateway transport forwards
-the Effect HTTP abort signal and preserves cache, effort, fallback and token-budget
-settings. A domain request-field transform retains the existing JSON output schema
-with `generateText`, so the author's existing tolerant repair still owns invalid
-replies.
-
-The icon judge uses `@effect/ai-openai-compat` on Gemini's OpenAI-compatible chat
-route, as diagram generation does, with `generateText`, low reasoning effort and an
-output-token cap. Like the author, each attempt has its own gateway transport that
-forwards the Effect HTTP abort signal and reads the whole body inside that attempt;
-the reply's JSON schema goes in the model config as `response_format`.
-`generateObject` would discard a billed reply's usage when its pick is unreadable;
-the domain's tolerant decoder turns such a reply into a no-pick instead. HTTP
-failures keep the author's retry classification.
-
 ## Contracts, failures and tests
 
 - Model ordinary records with `Schema.Struct` and a same-name interface. Use current
@@ -76,24 +56,6 @@ failures keep the author's retry classification.
   A test of framework behavior, emitted scaffolding, source spelling or a syntax count
   does not replace an application invariant.
 
-## Shared tools
-
-Studio's `features/mcp/toolkit.server.ts` owns the public `docs`, `search` and
-`execute` definitions and handlers. `execute.server.ts` owns sandbox settlement,
-receipts and model delivery. Icons' `features/mcp/toolkit.server.ts` owns
-`search_icons` and `get_icon`, with the request origin and `ASSETS` binding supplied
-through `IconSource`. Both hosts use native `McpServer.toolkit` registration.
-
-MCP is stateless across requests. Each app hands `serveStatelessMcp`
-(`@sketchi/cloudflare/mcp-http`) an `McpHost`: its registrations and a `context`
-that supplies the request's services and correlation IDs. `serveStatelessMcp`
-opens a request-owned `McpServer.layerHttp` handler, initializes it internally for
-non-initialize POSTs, strips the native session header from the public response
-and exports the request's spans. The handler closes after body consumption or
-cancellation. No Durable Object owns an MCP session. Studio's
-`features/build/capabilities.server.ts` supplies concrete artifact, icon and render
-capabilities to the public diagram operations; it defines no operation facade.
-
 ## Diagnostics
 
 `pnpm ci:local` fails on correctness and Effect boundary errors. The native
@@ -106,21 +68,9 @@ synchronous JSON preferences remain advisory outside existing stricter files.
 Pure layout and geometry retain their collection and string style exemptions,
 not exemptions from correctness or I/O checks. API maturity is not a failure.
 
-Three scopes are configured once, each with its reason beside it in
-`tsconfig.base.json` and `.oxlintrc.json`:
-
-- Tests (`**/tests/**`) may use Node, env, clock, randomness, JSON, console,
-  timers, fetch, promises and per-test layers. Correctness rules stay errors.
-- Build scripts and configs (`**/scripts/**`, `*.mjs`, `*.config.*`) may import
-  Node modules, fetch and construct promises.
-- Node programs (`apps/cli/src`, `tools/*/src`) may import pure Node helpers such
-  as `node:path`, `node:os`, `node:url` and `node:zlib`. Oxlint bans `node:fs`,
-  `node:fs/promises`, `node:child_process`, `node:http`, `node:https`,
-  `node:net` and the loaders that reach them (`node:module`,
-  `process.getBuiltinModule`) there. Worker code keeps every Node built-in
-  import an error.
-
-Elsewhere, use `@effect-diagnostics-next-line rule:off` for a necessary host call
+Tests, build scripts and configs, and Node programs have exemption scopes, each configured
+once with its reason in `tsconfig.base.json` and `.oxlintrc.json`. Elsewhere, use
+`@effect-diagnostics-next-line rule:off` for a necessary host call
 or deliberate synchronous boundary, and `oxlint-disable-next-line
 no-restricted-imports` for a real Node I/O module in a Node program. When one
 reason repeats in a file, state it once with a file-level
@@ -143,8 +93,6 @@ content policy and redaction boundary. Never record credentials. Correlation use
 `withTelemetryCorrelation`; request, run, attempt, scenario, project and artifact IDs
 join retained events but are not metric attributes.
 
-`@sketchi/observability` provides the request-owned tracer and logger, and
-`recordMetric`, which exports each metric update as a row on the current span.
 Preserve the existing Pipeline row/content/cause format, correlation and request-end
 flush behavior. Verify emitted, retained and queryable evidence
 separately; configuring telemetry is not proof that a request was recorded.

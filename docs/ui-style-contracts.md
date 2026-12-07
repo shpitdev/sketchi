@@ -32,32 +32,6 @@ Use theme tokens and the Tailwind scale, not raw colours or arbitrary values.
 Pass per-element values, such as a hero node's position, through CSS custom
 properties in `style`; other inline style properties are rejected.
 
-## Enforcement
-
-`pnpm nx run ops:check-lint` runs [`@shadcn/lint`](https://github.com/shadcn-ui/lint) and
-[`eslint-plugin-better-tailwindcss`](https://github.com/schoero/eslint-plugin-better-tailwindcss)
-as Oxlint JS plugins, configured in `tools/oxlint/ui-style-policy.json`:
-
-- In `apps/web/src`, `apps/studio/src` and `apps/icons/src`: `no-restyle` (layout only),
-  `no-raw-colors`, `no-arbitrary-values` (layout only), `no-inline-styles`,
-  `require-static-classes` and `no-unknown-classes`. Plain class selectors in the
-  app's stylesheet count as known classes, so a class with no CSS behind it fails.
-- better-tailwindcss adds only `no-conflicting-classes` and
-  `no-duplicate-classes`, against each app's stylesheet.
-- In `packages/ui/src/components` the primitives style themselves, so
-  `no-restyle`, `no-arbitrary-values` and `require-static-classes` are off.
-
-## Exceptions
-
-Each exception names exact files or classes:
-
-- The vendored AI Elements in `apps/studio/src/components/ai-elements`
-  compose primitives the way upstream does so registry updates apply cleanly.
-  Only `no-raw-colors` and `no-unknown-classes` run there; the upstream marker
-  classes `not-prose`, `is-user` and `is-assistant` are allowed.
-- Radix's `Collapsible` root is unstyled, so it accepts colour as well as layout.
-- The playground's starter prompts render `Suggestion` buttons as two-line cards
-  through `studio__starter`.
-
-Static analysis cannot see the cascade, contrast or the rendered shape. Check UI
-changes on the real page at desktop and mobile widths.
+`tools/oxlint/ui-style-policy.json` enforces these rules and gives each exception its reason.
+Lint cannot see the cascade, contrast or the rendered shape: check UI changes on the real
+page at desktop and mobile widths.
