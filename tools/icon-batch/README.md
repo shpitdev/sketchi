@@ -15,12 +15,6 @@ flowchart LR
   Sheets -->|"reviewer rejects a few"| Promote["recipes/slug.json"]
 ```
 
-| Owns                                                   | Does not own                                     |
-| ------------------------------------------------------ | ------------------------------------------------ |
-| choosing marks, concurrency, the spend stop, resuming  | the author, judge, prompts and limits (icon-draw) |
-| imaging in Node: resvg for logos, Excalidraw's export  | the recipe format and drawer (diagram packages)   |
-| the ledger, review sheets and promotion into `recipes/` | the public endpoint and its limits (Studio)       |
-
 ## How it differs from the endpoint
 
 - **Gateway.** Calls go straight to Sketchi's AI Gateway with
@@ -104,10 +98,3 @@ pnpm nx draw icon-batch -- recipe-sheets --collection palantir --theme dark
 A recipe changes diagrams: a node naming that logo draws the recipe by hand
 unless the diagram asks for exact marks (`logos: "exact"`). That is why the
 sheets are reviewed before promotion.
-
-## Commands
-
-```sh
-pnpm nx test icon-batch
-pnpm nx typecheck icon-batch
-```

@@ -450,7 +450,7 @@ JSON output remain plain and contain no ANSI control sequences.
 families' fields, each with an example to pass to `sketchi create`, are in the
 repository's [docs](https://github.com/shpitdev/sketchi/tree/main/docs).
 
-Source, issue tracking, and architecture documentation live in the
+Source and issue tracking live in the
 [Sketchi repository](https://github.com/shpitdev/sketchi).
 
 See the [changelog](https://github.com/shpitdev/sketchi/blob/main/apps/cli/CHANGELOG.md)

@@ -16,13 +16,6 @@ flowchart LR
   Judge --> Result["recipe, previews, .excalidrawlib, verdict, usage"]
 ```
 
-| Owns                                                       | Does not own                                    |
-| ---------------------------------------------------------- | ----------------------------------------------- |
-| request checks and raster header sizes                     | SVG sanitizing and pixel features (icon-catalog) |
-| the author prompt, reply schema and recipe normalization   | the recipe format and drawer (diagram packages)  |
-| the round loop, the judge lineup and its one revision      | decoding and exporting images (the host)        |
-| gateway calls for the author and the judge                 | HTTP, rate limits, publishing                   |
-
 ## How a draw runs
 
 1. **Prepare.** An SVG is sanitized (no scripts, external references or metadata)
@@ -53,19 +46,3 @@ A draw stays within 85 seconds. Every step (imaging, each model call and its
 retries) stops at the deadline, author rounds and renders keep 15 seconds free
 for the judge, and a round that would not fit is not started. A draw that runs
 out of time with a drawing returns it; one without a drawing fails as a timeout.
-
-## Services
-
-- `IconImaging`: decode, measure and draw logos; export Excalidraw scenes. Studio
-  runs it on Browser Rendering's warm export-harness pages.
-- `IconDrawModels`: author and judge calls. `IconDrawModelsGateway` makes them
-  through the Cloudflare AI Gateway binding with its stored provider keys.
-- `IconCatalogSvgs`: catalog marks for the judge's lineup.
-
-## Commands
-
-```sh
-pnpm nx test icon-draw
-pnpm nx typecheck icon-draw
-pnpm nx build icon-draw
-```

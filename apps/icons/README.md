@@ -34,23 +34,6 @@ ignored copies into `public/`:
   downloads to this style; the choice is kept in the browser. Only the plain library is versioned and
   published to Excalidraw's collection.
 
-The browser fetches one compact metadata manifest, then lazily loads only the
-SVGs visible in the grid. Static SVG paths keep grid previews on the asset
-layer instead of routing every image through the Worker.
-
-## Agent access
-
-- `GET /api/icons?q=&collection=&limit=` searches ranked results.
-- `GET /api/icons/:slug` returns metadata with inline SVG.
-- `GET /api/icons/:slug.svg` returns raw SVG.
-- `/mcp` exposes `search_icons` and `get_icon`.
-- `GET /api/community?q=&limit=&cursor=`, `GET /api/community/:slug` and
-  `POST /api/community` list, read and publish community icons.
-- `PATCH /api/community/:slug` with `{ "hidden": true }` and
-  `Authorization: Bearer $COMMUNITY_ADMIN_TOKEN` hides an icon (`false`
-  restores it).
-- `/llms.txt` documents the contracts for agents.
-
 ## Community icons
 
 Hand-drawn icons published through the API live in the `COMMUNITY_ICONS` D1
@@ -60,7 +43,8 @@ stored and served. Names and recipe text are moderated by Jev through the
 Workers AI `AI` binding (`typesafe/jev`), and each client address may publish 10
 icons a minute, counted exactly by its own `ClientRateLimit` Durable Object. Studio reads the same database, so a
 flowchart or canvas node's `icon` can name `community/<slug>`; a catalog slug
-never resolves to a community icon.
+never resolves to a community icon. `PATCH /api/community/:slug` with `{ "hidden": true }` and
+`Authorization: Bearer $COMMUNITY_ADMIN_TOKEN` hides an icon (`false` restores it).
 
 API and MCP responses have permissive CORS. Source reports and the source data
 used to build the manifest are not copied into the public application.
@@ -91,22 +75,6 @@ first goes there the way excalidraw.com's "Publish library" dialog sends one.
   sent again. Once the collection answers with a pull request, the Worker
   reads it from GitHub's public API and stores its URL, its "Installation
   link" and what it read, or the error.
-- Every visitor then gets "Add to Excalidraw" with the newest install link,
-  which adds the library on excalidraw.com and leaves the canvas alone, and a
-  button to the newest submission's pull request. A new pack version can be
-  published again.
-- Each pull request's state (open, merged or closed) is kept in
-  `excalidraw_library_pull_requests`. A page load that finds one due (unread
-  or open for 10 minutes, closed for 6 hours; a merge is final) reads GitHub's
-  public API after the response, with the last ETag so an unchanged answer
-  does not count against GitHub's limit; one reader claims each read, and a
-  failed read keeps the last state. That API limits each address and a Worker
-  shares Cloudflare's, so when it refuses, the library file on the
-  collection's `main` shows the merge if it is that submission's version
-  (the file compacted hashes to it). Due reads go longest-unchecked first,
-  at most 10 a page load. The collection deletes a pull request's
-  branch when it merges, so a merged library's install link reads from
-  `main`; a closed one's branch may be gone, so it loses "Add to Excalidraw".
 - Publishing is off unless the Worker has `EXCALIDRAW_LIBRARY_SUBMIT=on`.
   Production sets it; previews leave it unset, which hides the button and
   answers 404. `EXCALIDRAW_LIBRARY_BACKEND` and
@@ -138,14 +106,4 @@ If none was opened, free the version for the next visitor:
 
 ```sql
 DELETE FROM excalidraw_library_submissions WHERE pack_id = '<pack>' AND version = '<version>';
-```
-
-## Commands
-
-```sh
-pnpm nx sync-catalog-assets icons
-pnpm nx dev icons
-pnpm nx test icons
-pnpm nx typecheck icons
-pnpm nx build icons
 ```

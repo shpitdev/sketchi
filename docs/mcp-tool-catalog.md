@@ -28,8 +28,6 @@ parameter carries each builder's spec and rules, so most first builds need no
 - `apps/studio/src/features/mcp/mcp-docs/code-mode-types.generated.txt`:
   TypeScript declarations for every operation's request and result, generated
   from the package schemas. A test fails when it falls out of date.
-- [CanvasSpec v1](canvas-spec.md): the scene format `createCanvas` takes and
-  every builder produces.
 
 ## Results
 

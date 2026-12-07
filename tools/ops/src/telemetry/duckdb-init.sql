@@ -1,5 +1,5 @@
 -- `pnpm db` runs this before attaching the span and Code Mode history catalogs
--- and loading duckdb-views.sql. See docs/architecture.md, "Persistence and telemetry".
+-- and loading duckdb-views.sql.
 INSTALL iceberg;
 LOAD iceberg;
 
