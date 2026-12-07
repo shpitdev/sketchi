@@ -28,5 +28,5 @@ pnpm nx build editor-surface
 Apps compose this package when they need a diagram preview or an Excalidraw
 canvas. Keep reusable state and components here; app-specific routing and service calls stay inside `apps/*`.
 
-See the [local diagram family gallery](../../tools/storybook/native-conversion/README.md)
+See the [local diagram family gallery](../../tools/storybook/gallery/README.md)
 for canvas examples.

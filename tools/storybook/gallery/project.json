@@ -1,7 +1,7 @@
 {
-	"name": "native-conversion-storybook",
+	"name": "gallery-storybook",
 	"$schema": "../../../node_modules/nx/schemas/project-schema.json",
-	"sourceRoot": "tools/storybook/native-conversion",
+	"sourceRoot": "tools/storybook/gallery",
 	"projectType": "application",
 	"tags": ["scope:composition", "type:composition"],
 	"targets": {
@@ -9,7 +9,7 @@
 			"executor": "nx:run-commands",
 			"cache": true,
 			"dependsOn": ["cloudflare:build", "icon-catalog:build", "observability:build"],
-			"outputs": ["{workspaceRoot}/storybook-static/native-conversion"],
+			"outputs": ["{workspaceRoot}/storybook-static/gallery"],
 			"inputs": [
 				"default",
 				{
@@ -32,8 +32,8 @@
 				"{workspaceRoot}/packages/editor-surface/src/components/drawing-editor/*.stories.tsx"
 			],
 			"options": {
-				"cwd": "tools/storybook/native-conversion",
-				"command": "storybook build --disable-telemetry --output-dir ../../../storybook-static/native-conversion"
+				"cwd": "tools/storybook/gallery",
+				"command": "storybook build --disable-telemetry --output-dir ../../../storybook-static/gallery"
 			}
 		},
 		"storybook": {
@@ -41,7 +41,7 @@
 			"continuous": true,
 			"dependsOn": ["cloudflare:build", "icon-catalog:build", "observability:build"],
 			"options": {
-				"cwd": "tools/storybook/native-conversion",
+				"cwd": "tools/storybook/gallery",
 				"command": "storybook dev --ci --disable-telemetry --host 127.0.0.1 --port 6010"
 			}
 		}

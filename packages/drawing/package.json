@@ -17,27 +17,14 @@
 			"types": "./dist/artifacts.d.ts",
 			"default": "./dist/artifacts.js"
 		},
-		"./svg": {
-			"types": "./dist/svg/index.d.ts",
-			"default": "./dist/svg/index.js"
-		},
 		"./headless-dom": {
 			"types": "./dist/headless-dom.d.ts",
 			"default": "./dist/headless-dom.js"
 		}
 	},
 	"dependencies": {
-		"clipper-lib": "6.4.2",
-		"earcut": "3.2.4",
 		"effect": "catalog:",
-		"fast-xml-parser": "5.12.1",
 		"fractional-indexing": "4.0.0",
-		"linkedom": "0.18.15",
-		"svg-pathdata": "9.0.0"
-	},
-	"devDependencies": {
-		"@excalidraw/excalidraw": "0.18.1",
-		"@types/clipper-lib": "6.4.0",
-		"sharp": "0.35.5"
+		"linkedom": "0.18.15"
 	}
 }
