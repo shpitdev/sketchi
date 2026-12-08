@@ -1,7 +1,7 @@
 // @effect-diagnostics schemaSync:off -- Decode an authored fixture synchronously so invalid test input fails at setup.
 // Maintained fixture literals/factories are trusted: invalid fixture data is a startup defect, not user input.
 import { Result } from "effect";
-import { parseFlowchartDiagram } from "../diagram";
+import { parseFlowchartDiagram } from "../document/diagram-validation";
 import awsThreeTier from "./zones/aws-three-tier";
 import awsThreeTierDescribed from "./zones/aws-three-tier-described";
 import hybridCloud from "./zones/hybrid-cloud";

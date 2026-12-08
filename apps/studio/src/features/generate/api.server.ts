@@ -6,10 +6,8 @@ import {
 	buildResponse,
 	BuildRuntimeEnvironment,
 } from "@sketchi/diagrams/build";
-import {
-	decodeFlowchartDocument,
-	flowchartDiagramFromDocument,
-} from "@sketchi/diagrams/families/flowchart/document";
+import { decodeFlowchartDocument } from "@sketchi/diagrams/families/flowchart/document/document-schemas";
+import { flowchartDiagramFromDocument } from "@sketchi/diagrams/families/flowchart/document/diagram-from-document";
 import {
 	DIAGRAM_TYPES,
 	familyForType,

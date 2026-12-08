@@ -16,7 +16,14 @@ import { classBuild } from "./families/class/build";
 import { docs as erFamilyDocs } from "./families/er/docs";
 import * as erFamily from "./families/er/document";
 import { erBuild } from "./families/er/build";
-import * as flowchartFamily from "./families/flowchart/diagram";
+import {
+	counts as flowchartCounts,
+	FlowchartDiagram,
+} from "./families/flowchart/document/diagram-schemas";
+import {
+	FlowchartValidationError,
+	validateFlowchartDiagram,
+} from "./families/flowchart/document/diagram-validation";
 import { docs as flowchartFamilyDocs } from "./families/flowchart/docs";
 import { docs as ganttFamilyDocs } from "./families/gantt/docs";
 import * as ganttFamily from "./families/gantt/document";
@@ -97,7 +104,7 @@ import type { DiagramCounts } from "./build/quality-report";
 import type { BuildIconSource } from "./icons/node-logos";
 import { classCoverage } from "./families/class/coverage";
 import { erCoverage } from "./families/er/coverage";
-import { flowchartCoverage } from "./families/flowchart/coverage";
+import { flowchartCoverage } from "./families/flowchart/coverage/flowchart-coverage";
 import { sequenceCoverage } from "./families/sequence/coverage";
 import type { CoverageIssue } from "./families/request-coverage";
 
@@ -298,13 +305,13 @@ const flowchartDescriptor = family({
 		zone: (_scene, node) => node.shape === "rectangle",
 	},
 	canonical: canonical(
-		flowchartFamily.FlowchartDiagram,
+		FlowchartDiagram,
 		flowchartFixture.type,
-		flowchartFamily.validateFlowchartDiagram,
+		validateFlowchartDiagram,
 		(diagram) => Result.succeed(renderFlowchartDiagram(diagram)),
-		flowchartFamily.counts,
+		flowchartCounts,
 	),
-	validationError: flowchartFamily.FlowchartValidationError,
+	validationError: FlowchartValidationError,
 	coverage: coverage(flowchartFixture.type, flowchartCoverage),
 	fixture: flowchartFixture,
 	build: flowchartBuild,

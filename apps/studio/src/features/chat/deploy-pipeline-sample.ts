@@ -1,6 +1,6 @@
-import { type FlowchartDocument } from "@sketchi/diagrams/families/flowchart/document";
+import { type FlowchartDocument } from "@sketchi/diagrams/families/flowchart/document/document-schemas";
 
-import { flowchartDiagramFromSpec } from "@sketchi/diagrams/families/flowchart/document";
+import { flowchartDiagramFromSpec } from "@sketchi/diagrams/families/flowchart/document/diagram-from-document";
 
 import {
 	canvasBoundTextBox,

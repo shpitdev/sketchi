@@ -1,7 +1,5 @@
-import {
-	decodeFlowchartDocument,
-	flowchartDiagramFromDocument,
-} from "@sketchi/diagrams/families/flowchart/document";
+import { decodeFlowchartDocument } from "@sketchi/diagrams/families/flowchart/document/document-schemas";
+import { flowchartDiagramFromDocument } from "@sketchi/diagrams/families/flowchart/document/diagram-from-document";
 import { families, familyForType } from "@sketchi/diagrams/family-registry";
 
 import { Option, Result, Schema, Predicate } from "effect";

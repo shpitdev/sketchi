@@ -1,7 +1,7 @@
 import { type CanvasSpec } from "@sketchi/drawing";
 import { convertSceneToExcalidraw } from "@sketchi/drawing/excalidraw";
-import { flowchartDiagramFromSpec } from "@sketchi/diagrams/families/flowchart/document";
-import { type FlowchartDocument } from "@sketchi/diagrams/families/flowchart/document";
+import { flowchartDiagramFromSpec } from "@sketchi/diagrams/families/flowchart/document/diagram-from-document";
+import { type FlowchartDocument } from "@sketchi/diagrams/families/flowchart/document/document-schemas";
 import { mindmapFixture } from "@sketchi/diagrams/families/mindmap/fixtures";
 import { renderFlowchartDiagram } from "@sketchi/diagrams/families/flowchart/render";
 import { renderMindmap } from "@sketchi/diagrams/families/mindmap/render";

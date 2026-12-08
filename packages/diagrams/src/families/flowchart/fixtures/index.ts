@@ -1,5 +1,6 @@
 import { Result } from "effect";
-import { parseFlowchartDiagram, flowchartDiagramType } from "../diagram";
+import { parseFlowchartDiagram } from "../document/diagram-validation";
+import { flowchartDiagramType } from "../document/diagram-schemas";
 
 export const flowchartFixture = parseFlowchartDiagram({
 	id: "onboarding-flow",

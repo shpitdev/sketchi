@@ -1,4 +1,4 @@
-import { FLOWCHART_NODE_COLOR_NAMES } from "./diagram";
+import { FLOWCHART_NODE_COLOR_NAMES } from "./document/diagram-schemas";
 import { FLOWCHART_RULES } from "./rules";
 const PROMPT = "the prompt";
 const DELIVERY_OPTIONS = `{ artifactFormats: ["scene", "excalidraw", "png"], inlineArtifacts: [] }`;

@@ -1,5 +1,5 @@
 import { flowchartBuild } from "../families/flowchart/build";
-import { decodeFlowchartDocument } from "../families/flowchart/document";
+import { decodeFlowchartDocument } from "../families/flowchart/document/document-schemas";
 import { applyFlowchartEdits } from "../families/flowchart/edits";
 import { type PublishedBuildIssue } from "./build-issue";
 

@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { FlowchartDocumentSchema } from "../families/flowchart/document";
+import { FlowchartDocumentSchema } from "../families/flowchart/document/document-schemas";
 import { FlowchartEditsSchema } from "../families/flowchart/edits";
 import { StateMachineDefaultWarningSchema } from "../families/state-machine/document";
 import { CanonicalDiagramSchema } from "../family-registry";
