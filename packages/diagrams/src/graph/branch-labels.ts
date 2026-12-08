@@ -57,12 +57,6 @@ import {
 } from "./route-geometry";
 import { runsClearOfOutlines, orthogonalRoute, keepsStubs } from "./route-search";
 
-/**
- * Unbound, grouped text keeps its authored position through Excalidraw export.
- * Each label starts beside its source stub, where routing reserved room for it;
- * one that the final routes, a node or another label still touch slides along
- * its own route, nearest its source first, to the first clear spot.
- */
 export function branchLabels(
 	arrows: ArrowSceneElement[],
 	routes: readonly RoutedEdge[],
@@ -150,11 +144,6 @@ export function placedBranchLabels(
 				if (fewest === 0) break;
 			}
 		else if (unambiguous && labelAmbiguous(labelBox(stub, size), segments[index]!, lines)) {
-			// A clear label that could belong to another line moves to a spot that is
-			// plainly its own and clear of everything with room to spare, or else to
-			// the clear spot that sits least near another line. One that only a frame
-			// or lane boundary crowds, no other arrow, stays within the drawing rather
-			// than widen it.
 			const shortfall = (candidate: ScenePoint) =>
 				labelShortfall(labelBox(candidate, size), segments[index]!, lines);
 			const detached = labelAmbiguous(
@@ -210,17 +199,6 @@ export function placedBranchLabels(
 	return { labels, bounds: placed.map((label) => label.box), touches, shortfalls };
 }
 
-/**
- * The drawn layout with each run that passes too close to a node's outline
- * moved just clear of it, where the route stays orthogonal and the move draws
- * no more export defects, crossings, reader-scale findings, inward endpoints
- * or labels touching anything. Runs only after every other choice, so no
- * other route moves. In the `last` pass, after every choice, a line moves
- * again from where its last move left it until no run is near, and no move
- * may run a line through a head: no head repair follows. Then, in zones, each
- * run alongside a node nearer than the corridor gap moves out to the gap where
- * that brings its line within the clearance of no node (alongsideReach).
- */
 export function clearOutlines(layout: DiagramLayout, last = false): DiagramLayout {
 	const { groups, lanes, nodeShapes, routedEdges } = layout;
 	let arrows = layout.edgeArrows;
@@ -294,8 +272,6 @@ function runsClearOfLabel(
 	const { box, own } = label;
 	const corners = straightRuns(points);
 	const variants: [ScenePoint, ...ScenePoint[]][] = [];
-	// Past the berth by the room a moved label keeps first, so the label plainly
-	// reads as its own line's, then by a pixel where that room is not free.
 	for (const berth of [LABEL_MOVE_MARGIN, 1].map((past) => own + LABEL_OTHER_LINE_CLEARANCE + past))
 		for (const run of segmentsFromPoints(corners)) {
 			if (run.isFirstSegment || run.isLastSegment || boxSegmentDistance(box, run) >= berth)

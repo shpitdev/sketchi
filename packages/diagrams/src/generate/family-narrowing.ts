@@ -62,7 +62,6 @@ function familyProbabilities(
 	return byFamily;
 }
 
-/** The families of a Choice from most to least likely; a tie keeps registry order. */
 function rankedFamilies(choice: Readonly<Record<string, number>>) {
 	const byFamily = familyProbabilities(choice);
 	return DIAGRAM_TYPES.filter((family) => byFamily.has(family))
@@ -219,11 +218,8 @@ function optionsOf(families: readonly DiagramTypeValue[]): FamilyOptionName[] {
 
 const separationKey = (a: FamilyOptionName, b: FamilyOptionName) => `separate::${a}::${b}`;
 
-/**
- * Re-check `options` with what each draws and is not for, and decide one family. The question
- * separating each two options of different families goes in the same request, though code reads
- * one only when the Choice is not sure: the questions cost less time than a second request.
- */
+// The separating questions ride in the same request though code reads one only when the Choice
+// is not sure: they cost less time than a second request.
 const recheck = Effect.fnUntraced(function* (
 	round: string,
 	request: string,
@@ -251,10 +247,7 @@ const recheck = Effect.fnUntraced(function* (
 	return { ...decideFamily(distributionOf(answers, "which"), separation), shortlist: options };
 });
 
-/**
- * Rank every option, then re-check the best few with what each draws and is not for. A
- * ranking can be sure and still wrong between two near kinds, so even a sure one is re-checked.
- */
+// A ranking can be sure and still wrong between two near kinds, so even a sure one is re-checked.
 const rankAndRecheck = Effect.fnUntraced(function* (
 	request: string,
 	timeoutMs: number,
@@ -278,10 +271,7 @@ const rankAndRecheck = Effect.fnUntraced(function* (
 	);
 });
 
-/**
- * Narrowing by Jev on Workers AI, through the Worker's own AI binding. The call does not retry:
- * a rate limit or any other error decides nothing, so generation waits for no backoff.
- */
+// No retry: a rate limit or any other error decides nothing, so generation waits for no backoff.
 export const workersAiFamilyNarrowingLayer = (options: {
 	readonly ai: WorkersAiRunner;
 	readonly timeoutMs?: number;

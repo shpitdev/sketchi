@@ -97,10 +97,6 @@ describe("zoned routing fuzz", () => {
 		}, 120_000);
 	});
 
-	// Lines once drawn through their own end node's shape, each found in one
-	// direction: bottom to top, flowchart 3's e17 into n1's diamond; right to
-	// left, flowchart 0's e28 under n7's diamond tip and flowchart 2's e5
-	// through n6's ellipse. They and every other line keep clear in all four.
 	it.each(["TB", "BT", "LR", "RL"] as const)(
 		"routes zoned flowcharts 0, 2 and 3 clear of their own ends' shapes in %s",
 		(direction) => {

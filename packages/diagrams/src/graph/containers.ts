@@ -29,7 +29,6 @@ import {
 import { type GroupStructure } from "./topology";
 import { NODE_LABEL_LINE_HEIGHT } from "./measure";
 
-/** The band above each frame that keeps Excalidraw's frame name clear. */
 export const GROUP_LABEL_BAND = 28;
 
 const GROUP_WALL = 4;
@@ -203,23 +202,10 @@ export function groupObstacles(
 
 export const GROUP_OUTLINE = "group-outline:";
 
-/**
- * Lane boundaries are outlines too, but only the outline clearance holds a
- * route off them: thin and crisp, a boundary never reads as another arrow.
- */
 export const LANE_OUTLINE = `${GROUP_OUTLINE}lane:`;
 
-/**
- * A route keeps this far from a lane boundary it runs along wherever it can;
- * closer than the outline clearance is a defect.
- */
 export const LANE_OUTLINE_CLEARANCE = 24;
 
-/**
- * Each frame's outline as an unbound, headless line for routes to keep apart
- * from. A zone's outline is crisp and thin like a lane's boundary, so routes
- * keep a lane's room from it wherever they can.
- */
 export function groupOutlineLines(groups: GroupLayout | undefined): ArrowSceneElement[] {
 	return (groups?.frames ?? []).map((frame) => {
 		const { x, y, width, height } = frame.box;
@@ -303,12 +289,7 @@ export function laneElementId(frame: LaneFrame): string {
 	return frame.elementId;
 }
 
-/**
- * The id each lane's band draws under, by lane id: `lane:` and the lane's id
- * escaped, so no lane's ids extend another's, then a later pool's number. A
- * base a diagram node's id already uses takes `@1`, `@2` and so on; escaping
- * leaves no `:` or `@` in a lane's id, so these never meet another lane's.
- */
+// Escaping leaves no `:` or `@` in a lane's id, so no lane's base extends another's.
 export function laneElementBases(
 	lanes: readonly { readonly id: string }[],
 	pools: number,

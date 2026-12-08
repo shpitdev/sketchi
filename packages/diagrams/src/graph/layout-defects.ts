@@ -19,11 +19,8 @@ import {
 } from "@sketchi/drawing";
 import { center } from "./port-geometry";
 
-/**
- * ...or about 2.5 times: a column always, since a tall export shrinks to fit
- * a screen's height, and a row once fitting it to a 2000 px screen would
- * shrink its text below about 24 px...
- */
+// A tall export shrinks to fit a screen's height, and a row this long fitted to a 2000 px screen
+// shrinks its text below about 24 px.
 export const WRAP_ASPECT = 2.45;
 
 export function exportAspect(along: number, across: number): number {
@@ -31,12 +28,7 @@ export function exportAspect(along: number, across: number): number {
 	return (long + 2 * EXPORT_PADDING) / (short + 2 * EXPORT_PADDING);
 }
 
-/**
- * Overlapping segments and segments through unbound nodes, counted as
- * validateExcalidrawScene counts them on the export (bound stems that leave or
- * reach one node at one point in one direction may coincide), and lines that
- * meet their own end nodes past their attaching runs (ownEndRunCount).
- */
+// Counted as validateExcalidrawScene counts them on the export; keep the two in step.
 export function exportRouteDefects(
 	arrows: readonly ArrowSceneElement[],
 	nodes: readonly NodeSceneElement[],
@@ -147,11 +139,6 @@ export function routingDefects(
 	return { hard: exportRouteDefects(arrows, nodes, groups, lanes).length, reader };
 }
 
-/**
- * Interior crossings of the axis-aligned segments of `a`, from point `from` on,
- * with those of `b`: of their straight runs, or of each segment as routed when
- * not `runs`, which misses a line crossing where a route runs straight on.
- */
 export function pathCrossings(
 	route: readonly ScenePoint[],
 	other: readonly ScenePoint[],
@@ -193,11 +180,8 @@ export function pathCrossings(
 	return crossings;
 }
 
-/**
- * Interior crossings between different arrows. Not `runs`, it counts as the
- * arrangements always have, missing a line crossing where a route runs
- * straight on past a point it was routed through.
- */
+// With `runs` false it counts as the arrangements always have, missing a crossing where a route
+// runs straight on past a point it was routed through.
 export function arrowCrossings(arrows: readonly ArrowSceneElement[], runs = true): number {
 	return arrows.reduce(
 		(sum, arrow, index) =>
@@ -219,11 +203,6 @@ export function arrowDetour(arrow: ArrowSceneElement, endRun: number): number {
 	return Math.max(0, length / (direct + 2 * endRun + 200) - 1);
 }
 
-/**
- * Reader-scale findings as the routing tests count them: jogs, near-coincident
- * corridors, touching arrowheads and lines through another arrowhead, at the
- * export size of everything drawn.
- */
 export function readerFindingCount(
 	arrows: readonly ArrowSceneElement[],
 	nodes: readonly NodeSceneElement[],
@@ -271,14 +250,6 @@ export function headCrossers(layout: DiagramLayout): Set<string> {
 	);
 }
 
-/**
- * Neither more crossings (or, when `fewerCrossings`, strictly fewer) nor more
- * reader-scale findings, each judged at its own export size, and no newly
- * extreme or longer aspect, unless `narrower` and only narrower. Without
- * `jogs`, a jog beside a port does not count, being minor next to the extreme
- * aspect a zoned wrap removes. With `touches`, each pair of lines that touch
- * (touchingLines) counts as a finding.
- */
 export function routesNoWorse(
 	candidate: Pick<DiagramLayout, "edgeArrows" | "groups" | "lanes" | "nodeShapes">,
 	current: Pick<DiagramLayout, "edgeArrows" | "groups" | "lanes" | "nodeShapes">,

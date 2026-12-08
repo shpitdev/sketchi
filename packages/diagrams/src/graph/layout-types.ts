@@ -27,12 +27,9 @@ export interface RoutedEdge {
 		readonly leave: number;
 		readonly enter: number;
 	};
-	/**
-	 * One line of a paired transition and its return: -1 runs on the low side of
-	 * the pair (left or above) and +1 on the high side, its label beside it there.
-	 */
+	// -1 runs on the pair's low side (left or above), +1 on its high side.
 	pair?: -1 | 1;
-	/** The side of its line a label sits on, when not the default: -1 left or above, +1 right or below. */
+	// -1 left or above, +1 right or below.
 	labelSide?: -1 | 1;
 	pinned?: { source?: number; target?: number };
 	endRun?: number;
@@ -88,7 +85,7 @@ export interface GroupFrame {
 export interface GroupLayout {
 	readonly across: ReadonlySet<string>;
 	readonly composites: ReadonlySet<string>;
-	/** Groups outermost first, so each draws over the zone around it. */
+	// Outermost first, so each draws over the zone around it.
 	readonly frames: readonly GroupFrame[];
 	readonly groupOf: ReadonlyMap<string, string>;
 	readonly parentOf: ReadonlyMap<string, string>;
@@ -112,10 +109,6 @@ export interface Wrap {
 	readonly skips?: boolean;
 }
 
-/**
- * Whole-layout choices, each kept only if it routes no worse than the layout
- * without it. With all of them off, the layout is the polished router's alone.
- */
 export interface Arrangement {
 	readonly crossingRepair: boolean;
 	readonly groupsAcross?: boolean;
@@ -124,23 +117,8 @@ export interface Arrangement {
 	readonly nestAround?: boolean;
 	readonly throughBlocks?: boolean;
 	readonly avoidCrossings?: boolean;
-	/**
-	 * Route each edge clear of other lines' arrowheads before anything but a node
-	 * or an overlap: a line through a head reads as pointing into its target.
-	 */
 	readonly clearHeads?: boolean;
-	/**
-	 * Route each edge so it bends and ends clear of other lines, and other lines'
-	 * bends and ends clear of it, before anything but a node or an overlap: two
-	 * lines that meet anywhere but a clean crossing read as one line that forks.
-	 */
 	readonly clearTouches?: boolean;
-	/**
-	 * Neighbors in a rank whose facing sides both send or take a line keep, past
-	 * both stubs, room for a lane each (FACING_LANES): two lines turning into one
-	 * narrow gap between neighbors, as branches converging on shared targets
-	 * from neighboring decisions do, otherwise turn on or beside each other.
-	 */
 	readonly spreadFacing?: boolean;
 	readonly separateRoles?: boolean;
 	readonly throughHandoffs?: boolean;
@@ -232,12 +210,6 @@ export interface PortPreference {
 	readonly lane?: number;
 }
 
-/**
- * In zones, how near a line may run alongside a node it neither leaves nor
- * enters: the reader's corridor gap, along more than a corner's length, so the
- * line never reads as touching the node where it squeezes past it inside a
- * zone. Outside zones only NODE_CLEARANCE holds.
- */
 export interface Alongside {
 	readonly gap: number;
 	readonly run: number;
@@ -279,11 +251,8 @@ export interface CrossingRun {
 }
 
 export interface CrossingLookup {
-	/**
-	 * Lines of other arrows that one axis-aligned step crosses. A line exactly at
-	 * the step's higher end counts and one at its lower end does not, so a path
-	 * of steps counts each line it passes once, whichever way it walks.
-	 */
+	// A line exactly at the step's higher end counts and one at its lower end does not, so a path of
+	// steps counts each line it passes once.
 	readonly step: (
 		orientation: AxisAlignedSegment["orientation"],
 		at: number,

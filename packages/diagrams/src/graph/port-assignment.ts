@@ -50,15 +50,6 @@ import { type GraphLayout } from "./topology";
 import { labelBox } from "./branch-label-geometry";
 import { groupChain, obstacleBox } from "./containers";
 
-/**
- * Each branch of a decision in lanes leaves by the vertex that faces its
- * target: the vertex across the flow toward a target in another lane, or the
- * forward vertex for one in the decision's own lane. Lanes hold targets where
- * their actors are, so two may lie on one side. A straight handoff keeps that
- * vertex first, then the branch furthest back along the flow; of the others,
- * one running ahead leaves forward, and one looping back leaves by the other
- * vertex across the flow, to run around rather than double back.
- */
 export function assignLaneBranchSides(
 	routes: readonly RoutedEdge[],
 	lanes: LaneLayout,
@@ -267,10 +258,7 @@ function slotStubLength(slot: PortSlot, point: ScenePoint): number {
 		: targetStubLength(slot.route, point, ROUTE_STUB_LENGTH);
 }
 
-/**
- * Pool adjacent violators with each block held inside its bounds: the closest
- * nondecreasing sequence that respects nondecreasing lower and upper bounds.
- */
+// Pool-adjacent-violators with each block held inside its bounds.
 function boundedNondecreasingFit(
 	values: readonly number[],
 	low: readonly number[],
@@ -300,11 +288,6 @@ function boundedNondecreasingFit(
 
 const FREE_PORT: PortPreference = { desired: 0, high: Infinity, low: -Infinity, priority: 0 };
 
-/**
- * Ordered offsets on one side, at least `gaps` apart and near their desired
- * offsets. Bounds are kept by priority while they stay jointly satisfiable. A
- * side that cannot hold every gap is centered and widened by the capacity pass.
- */
 function spreadPorts(
 	preferences: readonly PortPreference[],
 	gaps: readonly number[],
@@ -440,11 +423,6 @@ function orderedSlots(
 	const ordered = [...slots].sort(
 		(a, b) => far(a) - far(b) || (a.route.pair ?? 0) - (b.route.pair ?? 0),
 	);
-	// Nested, lines that leave this side and come back into the same side of
-	// another node beyond this one along it run around in lanes, the one
-	// reaching farther outermost: those heading the same way nest, the farthest
-	// reaching leaving from farthest along the way they head, so none crosses
-	// another's turn.
 	const node = slots[0]?.route[slots[0].endpoint];
 	if (byApproach === "nested" && node && slots.length > 1) {
 		const axis = slotAxis(slotSide(slots[0]!));
@@ -477,10 +455,6 @@ function orderedSlots(
 	return ordered;
 }
 
-/**
- * Orthogonal port offsets that keep edges straight into their arrowheads. Sides
- * are revisited a few times so facing ports settle on one shared coordinate.
- */
 export function alignedPortOffsets(
 	routes: readonly RoutedEdge[],
 	sharedDecisionPitch: boolean,
@@ -543,11 +517,6 @@ export function alignedPortOffsets(
 	return offsets;
 }
 
-/**
- * A state's outermost departures on a side carry their labels outside the
- * others: the lowest toward the low end (left or above), the highest toward the
- * high end, so neighboring lines need no room for a label between them.
- */
 function outerLabelSides(slots: readonly PortSlot[]): void {
 	for (const [index, slot] of slots.entries()) {
 		const { route } = slot;
@@ -603,7 +572,6 @@ export function routeForEdge(
 	};
 }
 
-/** Size the dimension along each assigned side before offsets can be clamped. */
 export function portCapacityForRoutes(
 	routes: readonly RoutedEdge[],
 	offsets: ReadonlyMap<string, number>,
@@ -628,7 +596,6 @@ export function portCapacityForRoutes(
 	return sizes;
 }
 
-/** A direct segment has no intermediate bends; test diagonals as well as axis-aligned lines. */
 export function directSegmentCrossesNode(
 	start: ScenePoint,
 	end: ScenePoint,
@@ -679,7 +646,6 @@ function directEndpointFacesOut(
 	);
 }
 
-/** Collinear overlap also matters for diagonal direct edges, not just orthogonal segments. */
 function directSegmentsOverlap(
 	start: ScenePoint,
 	end: ScenePoint,
@@ -701,7 +667,6 @@ function directSegmentsOverlap(
 	);
 }
 
-/** Keep facing ports unless a direct feedback segment needs an obstacle-safe boundary pair. */
 export function assignDirectFeedbackPorts(
 	layoutGraph: GraphLayout,
 	routes: RoutedEdge[],
@@ -719,8 +684,6 @@ export function assignDirectFeedbackPorts(
 	// Reserve forward endpoints too: later feedback side changes must not move defaults
 	// onto endpoints that an earlier candidate already checked and selected.
 	const chosenOffsets = portOffsetsForRoutes(routes);
-	// With repair on, a forward line that crosses a node or turns back into its own
-	// node gets the same obstacle-safe port search as feedback.
 	const blocked = (route: RoutedEdge) => {
 		const { start, end } = routeEndpoints(route, chosenOffsets);
 		return (
@@ -745,7 +708,6 @@ export function assignDirectFeedbackPorts(
 			...sides.map((side) => ({ sourceEdge: side, targetEdge: side })),
 			...sides.flatMap((sourceEdge) => sides.map((targetEdge) => ({ sourceEdge, targetEdge }))),
 		];
-		// Try every ordinary port pair before using inset boundary extremes.
 		const candidates = [false, true].flatMap((spread) =>
 			sidePairs.map((pair) => ({ ...pair, spread })),
 		);
@@ -897,7 +859,6 @@ export function stubReachForRoutes(
 	return reach;
 }
 
-/** Reserve fixed endpoint approaches before any route can occupy a later route's stub. */
 export function endpointStubsForRoutes(
 	routes: readonly RoutedEdge[],
 	portOffsets: ReadonlyMap<string, number>,
@@ -936,7 +897,6 @@ export function endpointStubsForRoutes(
 	});
 }
 
-/** Clear the bounding box even when the port is inset on a diamond or ellipse. */
 function endpointClearance(
 	shape: NodeSceneElement,
 	point: ScenePoint,
@@ -982,11 +942,6 @@ export function sourceStubLength(route: RoutedEdge, point: ScenePoint, distance:
 	);
 }
 
-/**
- * How far a choice's departure stub may run before it passes the
- * stub its target arrives by from the facing side, which would force the line
- * to double back. A label longer than that slides along the line instead.
- */
 function choiceStubRoom(route: RoutedEdge, point: ScenePoint): number {
 	if (route.source.kind !== "choice" || route.targetEdge !== OPPOSITE_EDGE[route.sourceEdge])
 		return Infinity;
@@ -1005,13 +960,8 @@ function choiceStubRoom(route: RoutedEdge, point: ScenePoint): number {
 	return ahead > ROUTE_STUB_LENGTH ? ahead : Infinity;
 }
 
-/**
- * Decision branches take distinct vertices: the two lateral vertices for the
- * outer branches and the forward vertex for an aligned or middle branch. LR and
- * RL mirror TB and BT only when `mirrored`: orthogonal stubs carry a branch out
- * of its vertex before turning, but a direct line from a top or bottom vertex
- * could cut back through the diamond.
- */
+// LR and RL mirror TB and BT only when `mirrored`: a direct line from a top or bottom vertex
+// could cut back through the diamond.
 export function assignDecisionSides(
 	routes: RoutedEdge[],
 	direction: GraphInput["layout"]["direction"],

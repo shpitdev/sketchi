@@ -85,7 +85,6 @@ function patchInputIssues(error: Schema.SchemaError): BuildIssue[] {
 	);
 }
 
-/** A patched scene that no longer validates is the caller's patch to repair, not a rebuild. */
 function patchRepairHint(validationIssue: CanvasValidationIssue): string {
 	switch (validationIssue.code) {
 		case "label_overflow":
@@ -182,7 +181,6 @@ const resolvePatchSource = Effect.fn("codeMode.patch.resolveSource")(function* (
 		});
 	}
 
-	// A flowchart is changed through its document, so its drawing is never patched.
 	const document = manifest.formats.some((format) => format.format === "document")
 		? yield* storedDocument(input.source.artifactId)
 		: undefined;
@@ -469,7 +467,6 @@ const applyDiagramPatchWorkflow = Effect.fn("codeMode.applyDiagramPatch.workflow
 	}).pipe(
 		Effect.mapError((error) =>
 			ApplyDiagramPatchFailure.new({
-				// The patched scene does not export: the caller's patch to repair, not a server fault.
 				status: error._tag === "ArtifactSceneInvalid" ? "invalid_canvas" : error.status,
 				context: {
 					...(error.status === "export_failed" ? exportContext : sourceContext),

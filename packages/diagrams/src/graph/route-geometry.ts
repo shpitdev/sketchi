@@ -66,11 +66,6 @@ function pointInsideBounds(point: ScenePoint, shape: NodeSceneElement): boolean 
 
 export const NODE_CLEARANCE = 12;
 
-/**
- * Whether an axis-aligned segment passes within `clearance` of a shape's drawn
- * outline: its rectangle, or its ellipse or diamond grown by `clearance`, so a
- * line never runs tangent to a rounded or pointed node it passes.
- */
 export function segmentNearOutline(
 	segment: AxisAlignedSegment,
 	shape: NodeSceneElement,
@@ -134,14 +129,6 @@ export function segmentAlongBorder(segment: AxisAlignedSegment, box: Box): boole
 	);
 }
 
-/**
- * Segments of a line that enter one of its own end nodes' boxes, other than
- * those of the straight run that attaches the line there. A line meets its
- * ends only by those runs: elsewhere it cuts a diamond's tip or an ellipse's
- * side, or runs through the node, inside its box. Routes are chosen clear of
- * these as of every node (routeNodeCrossingCount); exportRouteDefects keeps
- * every later move from making one.
- */
 export function ownEndRunCount(
 	points: readonly ScenePoint[],
 	source: NodeSceneElement | undefined,
@@ -432,10 +419,7 @@ export function routeArrowOverlapCount(
 	return overlapCount;
 }
 
-/**
- * Stems that leave or reach one node at one point in one direction, as lines
- * pinned to the same port do: the export validator lets them coincide.
- */
+// The export validator lets these coincide.
 function sharedPinnedStem(left: RouteSegment, right: RouteSegment): boolean {
 	const departure =
 		left.isFirstSegment && right.isFirstSegment && left.startBindingId === right.startBindingId;
@@ -629,13 +613,6 @@ export function routedSoFar(
 	};
 }
 
-/**
- * Candidate route quality against arrows routed so far. With `shared`, a line
- * sharing a node with the candidate runs beside it only when nearer than
- * `shared.gap`, the spacing its family gives such lines, where that is nearer
- * than a reader's corridor gap: its corridors are judged at the scale that
- * makes the corridor gap that spacing. Jogs and arrowheads count as ever.
- */
 function sharedQuality(
 	scored: readonly Parameters<typeof candidateRouteQuality>[0][number][],
 	arrows: readonly ArrowSceneElement[],
@@ -861,10 +838,7 @@ export function drawnSize(
 	};
 }
 
-/**
- * A route's corners alone: a point that continues a straight run is dropped, so
- * a line crossing the route there crosses one run, not the end of two.
- */
+// Dropping a point that continues a straight run makes a line crossing there cross one run, not the end of two.
 export function straightRuns(points: readonly ScenePoint[]): ScenePoint[] {
 	return points.filter((point, index) => {
 		const [before, after] = [points[index - 1], points[index + 1]];

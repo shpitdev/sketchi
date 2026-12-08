@@ -69,16 +69,10 @@ function isAcceptedCandidate(candidate: DiagramGenerationCandidate): boolean {
 const seconds = (milliseconds: number) => String(Math.round(milliseconds / 100) / 10);
 
 const DIAGRAM_SIZE_LIMIT = /^[a-z-]+\.[a-z_]+_too_large: /;
-/**
- * Size limits on how a diagram is arranged rather than how much it states: how
- * deep components or zones nest, how deep reporting chains run, how many stages
- * a flow passes. A model can meet these by restructuring, such as dropping a
- * redundant wrapper, without losing stated content, so repair still applies.
- */
+// A model meets these by restructuring, without dropping stated content, so repair still applies.
 const LAYOUT_BOUND =
 	/\bnest \d+ (?:levels )?deep\b|\brun \d+ levels deep\b|\bruns through \d+ stages\b/;
 
-/** A limit on how much the diagram holds, which repair can only meet by dropping content. */
 function isDiagramSizeLimitDiagnostic(diagnostic: string): boolean {
 	return DIAGRAM_SIZE_LIMIT.test(diagnostic) && !LAYOUT_BOUND.test(diagnostic);
 }
@@ -87,7 +81,6 @@ function diagramSizeLimitMessage(diagnostic: string): string {
 	return diagnostic.replace(DIAGRAM_SIZE_LIMIT, "").replace(/ Hint: .*$/s, "");
 }
 
-/** Every call a request makes is billed, so its usage is their sum. */
 function addUsage(
 	total: DiagramGenerationUsage | undefined,
 	next: DiagramGenerationUsage | undefined,
@@ -158,8 +151,6 @@ export const runDiagramGenerationWithPolicy = Effect.fn("diagramGeneration.runWi
 						retry_kind: "transient",
 					});
 				}
-				// Each call gets its own limit, cut short by what is left of the request's,
-				// and none starts once the request's is spent.
 				const remainingMs = deadline - (yield* Clock.currentTimeMillis);
 				if (remainingMs <= 0) return yield* requestTimeout();
 				const scope = remainingMs < policy.requestTimeoutMs ? "request" : "attempt";
@@ -213,7 +204,6 @@ export const runDiagramGenerationWithPolicy = Effect.fn("diagramGeneration.runWi
 					times: policy.maxRetries,
 					while: isRetryableGenerationError,
 				}),
-				// A retry's backoff ends at the request's limit too, not past it.
 				Effect.timeoutOrElse({
 					duration: remainingMs,
 					orElse: () => Effect.fail(requestTimeout()),
@@ -353,7 +343,6 @@ export const runDiagramGenerationWithPolicy = Effect.fn("diagramGeneration.runWi
 			let latestCandidate = originalCandidate;
 			let candidate = originalCandidate;
 			let diagnostics = [...originalCandidate.diagnostics];
-			// Validation and coverage repairs share the caller's repair budget.
 			let repairsUsed = 0;
 			for (
 				let repairAttempt = 1;

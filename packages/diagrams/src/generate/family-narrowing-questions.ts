@@ -24,10 +24,7 @@ export interface FamilyOption {
 	};
 }
 
-/**
- * One option per kind of diagram a person asks for. A flowchart draws two different things, a
- * process and a system's architecture, so it has an option for each.
- */
+// A flowchart draws two different things, a process and a system's architecture, so it has an option for each.
 export const FAMILY_OPTIONS = {
 	process_flowchart: {
 		family: "flowchart",
@@ -242,9 +239,5 @@ export const whichOfShortlistQuestion = (options: readonly FamilyOptionName[]) =
 		criteria: criteria(options, (option) => ({ kind: option.label, ...option.detail })),
 	});
 
-/**
- * The question that separates two kinds the re-check leaves close: the same Choice over just
- * those two, so a third option cannot split either one's share.
- */
 export const separatingQuestion = (a: FamilyOptionName, b: FamilyOptionName) =>
 	whichOfShortlistQuestion([a, b]);

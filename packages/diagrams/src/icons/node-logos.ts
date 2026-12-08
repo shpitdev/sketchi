@@ -52,10 +52,6 @@ export class BuildIconLoadError extends Schema.TaggedError<
 
 export interface BuildIconCatalog {
 	readonly get: (slug: string) => BuildCatalogIcon | undefined;
-	/**
-	 * A wordmark for an exact slug, when this host serves them. Only a
-	 * standalone icon draws one; a node's logo never does.
-	 */
 	readonly wordmark: (slug: string) => BuildCatalogIcon | undefined;
 	readonly search: (
 		query: string,
@@ -109,11 +105,7 @@ export interface BuildCommunityIcon {
 	readonly recipe: IconRecipe;
 }
 
-/**
- * Where a host reads community icons from. Reading never fails a build or a
- * search: a host that cannot read its store returns none, and their slugs draw
- * nothing. Hidden icons are never returned.
- */
+// Never fails: a host that cannot read its store returns none. Hidden icons are never returned.
 export interface BuildCommunityIcons {
 	readonly load: (slugs: readonly string[]) => Effect.Effect<readonly BuildCommunityIcon[]>;
 	readonly search: (query: string) => Effect.Effect<readonly BuildCommunityIcon[]>;
@@ -129,11 +121,6 @@ export interface BuildDrawnIcon {
 
 const DRAWN_ICON_NAME = "Drawn icon";
 
-/**
- * Every drawn icon a request carries, wherever it sits: any object whose
- * `recipe` checks, keyed by the slug the recipe draws under. A diagram's own
- * `drawn/…` assets count too, so a scene keeps its drawn icons through edits.
- */
 function drawnIconsIn(value: unknown): Map<string, BuildDrawnIcon> {
 	const found = new Map<string, BuildDrawnIcon>();
 	const visit = (entry: unknown, depth: number) => {
@@ -250,11 +237,6 @@ function communityIconSlugsIn(value: unknown): string[] {
 	return [...found];
 }
 
-/**
- * The catalog with community icons added under their `community/` slugs.
- * They resolve by exact slug and draw by recipe; search, label matching and
- * vendor checks see only the catalog, and a catalog slug always wins.
- */
 function withCommunityIcons(
 	catalog: BuildIconCatalog,
 	icons: readonly BuildCommunityIcon[],
@@ -359,7 +341,6 @@ export function makeBuildIconCatalog(options: {
 const SUGGESTION_LIMIT = 3;
 const ICON_LOAD_CONCURRENCY = 8;
 
-/** Agents may vary case or spacing; catalog slugs are lowercase. */
 export function normalizeIconSlug(value: string): string {
 	return canonicalIconSlug(cleanToolString(value).toLowerCase());
 }
@@ -408,16 +389,6 @@ function unknownIconIssue(input: {
 	};
 }
 
-/**
- * Keep only icons whose slug names an eligible catalog mark, and vendor marks
- * only on labels naming their vendor. Unknown slugs are dropped with an
- * unknown_icon warning and stray vendor marks with icon_dropped, so the
- * diagram still builds. With fillNamedLogos, once the diagram draws a logo,
- * each node given none gets the one its label unmistakably names ("Ship to
- * Cloudflare Workers" draws cloudflare), reported as an icon_filled note:
- * models often leave one named product bare among logos, and a retry to add
- * it costs a turn.
- */
 export function resolveNodeIcons<
 	Node extends {
 		readonly id: string;
@@ -607,14 +578,6 @@ export function resolveFlowchartLogos(
 	return { issues, icons };
 }
 
-/**
- * With fillNamedLogos, once a flowchart's nodes draw a logo, each group whose
- * label unmistakably names one ("Vercel") draws it before that label, reported
- * as an icon_filled note, on the same terms as resolveNodeIcons fills a node.
- * Groups take no authored logo, so this is the only way one gets a logo. A
- * group skips a logo a node inside it already draws, or a group around it:
- * the group's header would only repeat it. Only groups that hold nodes draw.
- */
 export function fillGroupLogos(
 	groups:
 		| readonly { readonly id: string; readonly label: string; readonly parent?: string }[]
@@ -746,15 +709,7 @@ function droppedIconIssue(input: {
 	};
 }
 
-/**
- * Embed every node icon's catalog forms in a scene: its hand-drawn recipe,
- * and its normalized SVG only where the scene draws the exact mark (an icon
- * asking for it, every icon with `exactIcons`, or a slug with no recipe).
- * Authored assets are always replaced, so output depends only on slugs.
- * Unknown slugs are dropped with unknown_icon warnings; icons that fail to
- * load, sit on a lifeline, leave no room for their label, or exceed the
- * budget are dropped with icon_dropped warnings. An icon never fails the build.
- */
+// Authored assets are always replaced, so output depends only on slugs. An icon never fails the build.
 export const embedSceneIcons = Effect.fn("codeMode.icons.embedScene")(function* (
 	scene: CanvasSpec,
 	catalog: BuildIconCatalog | undefined,

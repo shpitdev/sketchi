@@ -1,9 +1,3 @@
-/**
- * Keys that repeat inside one object of a JSON text, by path ("diagram.nodes.review"), in the
- * order they repeat. JSON.parse keeps only a repeated key's last value, so a flowchart that names
- * two steps by one id would silently lose the first. Reads the first value in the text, as
- * extractJsonObject does; it expects JSON that already parsed.
- */
 export function repeatedJsonKeys(text: string): string[] {
 	const repeated: string[] = [];
 	let at = text.indexOf("{");

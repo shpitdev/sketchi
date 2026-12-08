@@ -71,7 +71,6 @@ function complete(
 	repairAroundBands(search, unrepaired);
 	unpairCrossingReturns(search);
 	let layout = finished(search, search.best.layout);
-	// A rival already beaten as repaired needs no tightening or head repair.
 	if (hopeless?.(layout)) return { layout, settled: search.best };
 	layout = tightenFlow(search, layout);
 	layout = broadenLanes(search, layout);
@@ -79,10 +78,6 @@ function complete(
 	return { layout, settled: search.best };
 }
 
-// Continuations through the gap between bands that still cross after the
-// repairs give way to continuations around the ends of the bands, repaired
-// the same way, where those route no worse and end with strictly fewer
-// crossings or reader findings.
 function repairAroundBands(search: LayoutSearch, unrepaired: SettledLayout): void {
 	const diagram = search.layoutGraph.input;
 	const { renderOptions, levels, repairable } = search;
@@ -105,9 +100,7 @@ function repairAroundBands(search: LayoutSearch, unrepaired: SettledLayout): voi
 	}
 }
 
-// Only pairs still crossing after the normal repairs may leave their lanes.
-// One extra ordinary-routing layout is screened by the same export/reader
-// admission as other candidates. Preserve every unrelated paired lane.
+// Only pairs still crossing after the normal repairs leave their lanes; every other pair keeps its lane.
 function unpairCrossingReturns(search: LayoutSearch): void {
 	const { renderOptions, levels, repairable } = search;
 	if (!renderOptions.pairedReturns || arrowCrossings(search.best.layout.edgeArrows) === 0) return;
@@ -181,8 +174,6 @@ function drawnToTheEnd(search: LayoutSearch, start: CompletedLayout): CompletedL
 	return { layout, settled: search.best };
 }
 
-// A rival only ever improves the drawing: one that fails to lay out leaves
-// the drawing as it was.
 function rivalFrom(
 	search: LayoutSearch,
 	beforeRepairs: SettledLayout,
@@ -193,8 +184,6 @@ function rivalFrom(
 	const arrangement = { ...beforeRepairs.arrangement, ...rivalArrangement };
 	const attempt = layoutDiagram(search.layoutGraph, renderOptions, levels[0]!, arrangement);
 	const crossings = arrowCrossings(drawn.layout.edgeArrows);
-	// A rival that crosses far more before its repairs than the arranged
-	// layout did, or still crosses as many once repaired, is drawn no further.
 	if (
 		arrowCrossings(attempt.edgeArrows) >
 		arrowCrossings(beforeRepairs.layout.edgeArrows) + RIVAL_CROSSING_SLACK

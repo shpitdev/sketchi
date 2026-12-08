@@ -91,10 +91,6 @@ function withSketchiDiagramStyle(input: unknown): unknown {
 	return Predicate.isObject(input) ? { ...input, style: { ...SKETCHI_DIAGRAM_STYLE } } : input;
 }
 
-/**
- * Lowercase model-authored icon slugs and drop any that are not catalog-shaped,
- * so a stray icon never fails the whole candidate.
- */
 function sanitizeGeneratedNodeIcons(
 	nodes: unknown,
 	diagnostics: string[],
@@ -114,7 +110,6 @@ function sanitizeGeneratedNodeIcons(
 	});
 }
 
-/** Models name shapes such as "ellipse" that Sketchi doesn't draw; such a node draws plain. */
 function withKnownShape(id: string, node: unknown, diagnostics: string[]): unknown {
 	if (!Predicate.isObject(node) || node["shape"] === undefined) return node;
 	if (node["shape"] === "diamond" || Schema.is(FlowchartNodeShapeSchema)(node["shape"]))
@@ -126,7 +121,6 @@ function withKnownShape(id: string, node: unknown, diagnostics: string[]): unkno
 	return withoutShape;
 }
 
-/** A generated team's stray kind is presentation metadata, not a reason to rebuild the graph. */
 function withKnownGroupKind(id: string, group: unknown, diagnostics: string[]): unknown {
 	if (
 		!Predicate.isObject(group) ||
@@ -141,11 +135,6 @@ function withKnownGroupKind(id: string, group: unknown, diagnostics: string[]): 
 	return plain;
 }
 
-/**
- * A flowchart without the nodes no edge reaches whose label another node carries: a copy of a
- * step left behind when its arrows moved to the step, as a repair that rejoins a branch leaves
- * it. It draws nothing the step does not, and alone it fails the build.
- */
 function withoutStrayCopies(
 	input: Record<string, unknown>,
 	diagnostics: string[],
@@ -305,10 +294,6 @@ function normalizeGeneratedSequenceInput(input: unknown, diagnostics: string[]):
 	};
 }
 
-/**
- * Number transitions the model left without ids, by source and target, and
- * drop empty event, guard and action strings, which mean "none".
- */
 function normalizeGeneratedStateMachineInput(input: unknown): unknown {
 	const styled = splitContinuingFinalStates(withSketchiDiagramStyle(input));
 	if (!Predicate.isObject(styled) || !Array.isArray(styled["transitions"])) return styled;
@@ -335,11 +320,6 @@ function normalizeGeneratedStateMachineInput(input: unknown): unknown {
 	};
 }
 
-/**
- * Read one-line fields and cardinality aliases, drop `nullable` from primary
- * keys (a key is never empty; models write `"id ? PK"` for an unknown type),
- * and number relationships the model left without ids, by their two ends.
- */
 function normalizeGeneratedErInput(input: unknown): unknown {
 	const resolved = resolveErShorthand(withSketchiDiagramStyle(input));
 	if (!Predicate.isObject(resolved)) return resolved;
@@ -495,8 +475,6 @@ function parseFlowchartRevision(
 		const diagnostic = "revision_base_invalid: the current flowchart is not a flowchart document.";
 		return { diagnostics: [diagnostic], error: diagnostic, success: false };
 	}
-	// As in a generated document, a stray shape or group kind draws plain rather than failing; a
-	// null still clears the field.
 	const notes: string[] = [];
 	const keepingNull =
 		(field: string, known: (id: string, value: unknown, diagnostics: string[]) => unknown) =>
@@ -689,7 +667,6 @@ function parseCandidateDiagram(
 	if (!parsed.success || rawStyles === undefined) return parsed;
 	const styleDiagnostics: string[] = [];
 	const generated = generatedStyles(rawStyles, styleDiagnostics);
-	// A flowchart's node colors belong to its document, not to a patch over its drawing.
 	if (parsed.flowchart && generated.length > 0) {
 		const moved = flowchartStylesAsNodeColors(parsed.flowchart, generated);
 		const drawn = drawnFlowchart(moved.document, parsed.diagnostics);
@@ -728,10 +705,7 @@ function decodeAndValidate<S extends Schema.ConstraintDecoder<unknown>>(
 	});
 }
 
-/**
- * Arrows and comparison signs a model copies from a request ("dept → service"), in ASCII. The
- * CLI's export font has no arrows, so one "→" in a label would fail the whole PNG.
- */
+// The CLI's export font has no arrows, so one "→" in a label would fail the whole PNG.
 const ASCII_GLYPHS: ReadonlyArray<readonly [RegExp, string]> = [
 	[/[→⟶➔➜➝➞➡]/gu, "->"],
 	[/[←⟵⬅]/gu, "<-"],
@@ -801,11 +775,6 @@ function offeredSlug(icon: string, logos: readonly OfferedLogo[]): string {
 	);
 }
 
-/**
- * A flowchart document's logos settled to the ones the prompt offered: each node whose label
- * names one draws it, and every other icon is dropped. With logos on, every other node is set to
- * draw none, so the build fills no logo from the catalog that the request never named.
- */
 function groundFlowchartLogos(
 	document: FlowchartDocument,
 	logos: readonly OfferedLogo[],

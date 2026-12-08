@@ -31,7 +31,6 @@ function canvasIssueCode(validationIssue: CanvasValidationIssue): BuildIssueCode
 			return "unknown_layout_target";
 	}
 }
-/** A scene over a canvas limit is too large rather than broken: the caller splits it. */
 export function canvasFailureStatus(
 	validationIssues: readonly CanvasValidationIssue[],
 ): "limit_exceeded" | "render_failed" {

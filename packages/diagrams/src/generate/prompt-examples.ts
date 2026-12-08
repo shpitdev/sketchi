@@ -1,11 +1,3 @@
-/**
- * One worked example per family whose requests the CLI lost graded samples on: a tuning
- * scenario and the answer Haiku 5.5 gave that passed grading on all three samples, curated
- * only where it disagreed with a rule (the class answer drew an unstated aggregation; the
- * quadrant answer carried styles its request did not need). The flowchart answer is Haiku's,
- * rewritten as the flowchart document. A typed request of one of these families gets its example
- * in place of the family's JSON shape.
- */
 import type { DiagramTypeValue } from "../family-registry";
 
 export interface CuratedExample {
@@ -13,6 +5,7 @@ export interface CuratedExample {
 	readonly answer: string;
 }
 
+// Haiku 5.5 answers that passed grading on all three samples, edited only where one broke a rule.
 export const CURATED_EXAMPLES: Partial<Readonly<Record<DiagramTypeValue, CuratedExample>>> = {
 	// subscription-renewal-dunning
 	flowchart: {

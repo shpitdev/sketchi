@@ -43,10 +43,6 @@ const LANE_PADDING = 32;
 
 const LANE_END_PADDING = 48;
 
-/**
- * Columns of lanes sit at least two stubs apart, closer than ranks: the stubs
- * and labels between two columns widen the gap as they need.
- */
 const LANE_COLUMN_GAP = 2 * ROUTE_STUB_LENGTH;
 
 const LANE_MIN_NODE_WIDTH = 144;
@@ -55,28 +51,13 @@ const LANE_ROOM = 2 * PORT_SPACING;
 
 const LANE_HEADER_MIN_HEIGHT = 44;
 
-/**
- * A row of lanes still longer than this for its breadth once tightened, as the
- * PNG frames it, raises its thinnest lanes: past 2.5 a reader takes it for an
- * extreme strip.
- */
+// Past 2.5 a reader takes a row of lanes for an extreme strip.
 export const LANE_ASPECT = 2.4;
 
 export function laned(diagram: GraphInput): boolean {
 	return (diagram.lanes ?? []).length > 0;
 }
 
-/**
- * The column along the flow each step of a laned diagram takes. A step comes
- * after every step before it in its own lane and every step that leads to it
- * from a lane further than the next one. A step reached from the neighboring
- * lane may share that step's column, so the handoff runs straight across the
- * boundary between them; a source hands off straight to one step per lane.
- *
- * With `through`, a handoff to a lane further away may share its source's
- * column too, running straight across the lanes between, where none of their
- * steps stands in that column.
- */
 export function laneColumns(layoutGraph: GraphLayout, through = false): Map<string, number> {
 	const diagram = layoutGraph.input;
 	const lanes = diagram.lanes ?? [];
@@ -99,8 +80,6 @@ export function laneColumns(layoutGraph: GraphLayout, through = false): Map<stri
 		handedOff.add(key);
 		(skips ? far : straight).add(edge.id);
 	}
-	// Each column depends only on its predecessors. Native topological order
-	// therefore preserves the result without another ready queue or edge buckets.
 	const forwardGraph = Graph.mutate(layoutGraph.flow.graph, (mutable) => {
 		Graph.filterEdges(mutable, (edge) => !feedback.has(edge.id) && edge.source !== edge.target);
 	});
@@ -164,8 +143,6 @@ function laneGeometry(
 	const backSide = OPPOSITE_EDGE[forwardSide];
 	const reachOf = (nodeId: string, side: ConnectionEdge) =>
 		stubReach.get(portKey(nodeId, side)) ?? 0;
-	// Rows of lanes run long, so their steps wrap sooner and keep only the width
-	// their labels need.
 	const shapes = vertical
 		? sizedShapes(layoutGraph.flow, minimumSizes, vertical)
 		: sizedShapes(
@@ -335,14 +312,6 @@ function laneGeometry(
 
 const MAX_LANE_CONTINUATIONS = 2;
 
-/**
- * Pools for a laned flow too long for its breadth: runs of whole columns, each
- * drawn as a full set of lanes, stacked across the flow. A cut falls between
- * two columns that no loop spans and at most two forward edges cross, which
- * then continue from one pool into the next. Pools stay at least two columns
- * long and as even as the cuts allow, and the fewest pools that bring the
- * drawing within the target aspect win.
- */
 export function planLaneWrap(layoutGraph: GraphLayout): Wrap {
 	const diagram = layoutGraph.input;
 	const { columnCount, columns, depth, gapAfter, headerSize, poolBreadth } = laneGeometry(

@@ -1,13 +1,5 @@
 import { Array, Graph, MutableHashMap, MutableHashSet, Option } from "effect";
 
-/**
- * How many crossings a drawing of a graph cannot avoid, read from its
- * planarity: a flowchart whose graph is planar can be drawn crossing nothing,
- * so every crossing it draws is avoidable. Each block (biconnected component)
- * is tested on its own with the Demoucron–Malgrange–Pertuiset embedding,
- * which suits the small graphs diagrams hold.
- */
-
 type DiagramGraph = Graph.UndirectedGraph<string, string>;
 
 function diagramGraph(edges: readonly (readonly [string, string])[]): DiagramGraph {
@@ -56,8 +48,6 @@ function blockPlanar(graph: DiagramGraph): boolean {
 	);
 	let faces: (readonly Graph.NodeIndex[])[] = [cycle, [...cycle]];
 	for (;;) {
-		// The fragments still to embed: each undrawn edge between placed nodes,
-		// and each component of the unplaced nodes with the edges that attach it.
 		let fragments: Fragment[] = [];
 		for (const edge of Graph.values(Graph.edges(graph))) {
 			if (
@@ -84,7 +74,6 @@ function blockPlanar(graph: DiagramGraph): boolean {
 			}
 			fragments = Array.append(fragments, {
 				attachments: Array.fromIterable(attachments),
-				// Select the closest other attachment through this component, never a drawn chord.
 				path: () =>
 					Option.flatMap(Array.head(Array.fromIterable(attachments)), (from) => {
 						const fragment = Graph.mutate(
@@ -125,7 +114,6 @@ function blockPlanar(graph: DiagramGraph): boolean {
 			),
 		}));
 		if (Array.some(fitting, (options) => options.faces.length === 0)) return false;
-		// A fragment with one face it fits must go there; any other may go anywhere.
 		const placement = Option.gen(function* () {
 			const chosen = yield* Option.orElse(
 				Array.findFirst(fitting, (options) => options.faces.length === 1),
@@ -160,12 +148,6 @@ function blockPlanar(graph: DiagramGraph): boolean {
 	}
 }
 
-/**
- * Crossings no drawing of the graph through these edges (direction ignored,
- * loops and repeats dropped) can avoid, at least: none when it is planar, and
- * otherwise, for each block that is not, at least one and at least as many as
- * its edges beyond what a plane graph of its nodes holds (3n - 6).
- */
 export function unavoidableCrossings(edges: readonly (readonly [string, string])[]): number {
 	const graph = diagramGraph(edges);
 	return Array.reduce(Graph.biconnectedComponents(graph), 0, (sum, nodes) => {
@@ -208,12 +190,6 @@ function bends(points: readonly LinePoint[]): LinePoint[] {
 	return kept;
 }
 
-/**
- * Times the lines cross one another, at any angle: each pair of their runs
- * that pass strictly through each other. A crossing counts once wherever a
- * line runs straight on through a point it was drawn through; lines that only
- * meet, at an end or a bend, do not cross.
- */
 export function lineCrossings(lines: readonly (readonly LinePoint[])[]): number {
 	const runs = Array.map(lines, bends);
 	const side = (o: LinePoint, p: LinePoint, q: LinePoint) =>

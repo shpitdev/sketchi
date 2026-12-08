@@ -51,11 +51,7 @@ const SKIP_LANE_WEIGHT = 8;
 
 const SKIP_LANE_SWEEPS = 4;
 
-/**
- * Least-squares places along a line for items kept in order and at least
- * `gaps[i]` apart from the next, each pulled toward its `wanted` place by its
- * weight: pool-adjacent-violators over places shifted by the gaps before them.
- */
+// Pool-adjacent-violators over places shifted by the gaps before them.
 function orderedFit(
 	wanted: readonly number[],
 	weights: readonly number[],
@@ -81,14 +77,6 @@ function orderedFit(
 		.map((value, index) => value + before[index]!);
 }
 
-/**
- * Where each node's middle sits across the flow when every line that passes a
- * rank on its way to a later one keeps a lane there (Arrangement.skipLanes):
- * the ranks keep their layered order, passing lines among their nodes, and
- * each node and lane is pulled toward the nodes and lanes it links to in the
- * ranks beside it, a lane more strongly, so a long line runs straight past the
- * ranks it skips instead of around them.
- */
 function skipLaneCenters(
 	layered: LayeredOrder,
 	rankMetrics: readonly RankMetric[],
@@ -184,14 +172,6 @@ interface SkipLanesAcross {
 	readonly acrossLow: number;
 }
 
-/**
- * `centers` holds, by unit id, how far a zone block's members sit across the
- * flow from the block's middle, where its header strip (or a side widened for
- * its name) pushes them. A block alone in its rank is placed by its members, so
- * a flow running through nested zones stays straight.
- * With `skipLaneAt`, each skipping line's lane across the flow is recorded
- * there by edge id (Arrangement.skipLanes).
- */
 export function positionNodes(
 	flow: RankedFlow,
 	direction: LayoutDirection,

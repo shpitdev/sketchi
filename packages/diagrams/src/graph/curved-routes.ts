@@ -12,25 +12,14 @@ import {
 	type CanvasTextElement as TextSceneElement,
 } from "@sketchi/drawing";
 
-/**
- * Curved lines follow the orthogonal routes, so they keep every guarantee those
- * routes keep (no line through a node, none along another, labels clear, ports
- * where the router put them): each corner becomes a quarter curve as wide as
- * room allows, up to CURVE_RADIUS, and each end keeps a straight run, the
- * arrowhead's on the arrival, so a line still leaves and meets a node square.
- */
 const CURVE_RADIUS = 56;
 const DEPARTURE_RUN = 18;
-/** Straight run an arrival keeps into its arrowhead (Excalidraw draws heads 25 long). */
+// Excalidraw draws arrowheads 25 long.
 const ARRIVAL_RUN = 32;
 const CURVE_CLEARANCE = 12;
 const SAMPLES = [0.25, 0.5, 0.75] as const;
-/**
- * Longest run between the points a curved line carries. Excalidraw draws a
- * smooth spline through them, which overshoots where long runs meet the short
- * ones a curve is sampled at, and wavers where points crowd a straight run;
- * runs split this finely keep it on the route.
- */
+// Excalidraw draws a smooth spline through a line's points, which overshoots where long runs meet
+// short ones and wavers where points crowd a straight run; runs split this finely keep it on the route.
 const POINT_SPACING = 40;
 const SCALES = [1, 0.5, 0.25, 0.125] as const;
 
@@ -193,11 +182,6 @@ function trimmed(points: readonly ScenePoint[], start: number, end: number): Sce
 	return cut(cut(points, start).reverse(), end).reverse();
 }
 
-/**
- * Whether a point lies inside the shape a node draws, not only its box: a
- * diamond, an ellipse, or a composed shape's outline, whose curved or tapered
- * sides a line meets inside the box.
- */
 function insideShape(
 	point: ScenePoint,
 	node: NodeSceneElement,
@@ -325,7 +309,6 @@ export function curvedScene(scene: CanvasSpec): CanvasSpec {
 		const passed = nodes.filter(
 			(node) => node.nodeId !== arrow.sourceNodeId && node.nodeId !== arrow.targetNodeId,
 		);
-		// A line meets its own nodes only along the straight runs at its ends.
 		const ends = nodes.flatMap((node) => {
 			const [source, target] = [
 				node.nodeId === arrow.sourceNodeId,

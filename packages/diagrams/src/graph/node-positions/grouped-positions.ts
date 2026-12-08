@@ -69,15 +69,6 @@ interface GroupedPlacement {
 	readonly turned: ReadonlySet<string>;
 }
 
-/**
- * Lay out each group's members as a flow of their own, then the top level with
- * every group as one block among the ungrouped nodes, so a group's members stay
- * together and no two groups, or a group and an outside node, overlap. A nested
- * group is one block in its parent's flow the same way, laid out first. Each
- * frame keeps a band above it for its name, and each zone a header strip
- * inside its top for its label. Vertical flows enter and leave a group through
- * its top, so there the group widens until the top row's ports clear its name.
- */
 export function positionGroupedNodes(
 	diagram: GraphInput,
 	structure: GroupStructure,
@@ -189,8 +180,6 @@ function groupBlock(
 				: side === "left"
 					? node.x - content.x
 					: content.x + content.width - node.x - node.width;
-	// The frame holds its members' stubs with a lane to spare, so a group's own
-	// edges can turn inside it.
 	const pad = (side: ConnectionEdge) =>
 		Math.max(
 			zoned ? ZONE_PADDING : GROUP_PADDING,
@@ -378,13 +367,6 @@ interface UnitAlignment {
 	readonly size: "width" | "height";
 }
 
-/**
- * Line a group's flow up with its neighbors: a member sits off its block's
- * center, so a centered block would make the edge between them jog. Starting
- * from the broadest rank, each unit alone in its rank moves across the flow
- * until the edge from the rank before it (or, before the broadest rank, to the
- * rank after it) runs straight. A unit alone in its rank cannot meet another.
- */
 function alignUnits(
 	structure: GroupStructure,
 	units: Map<string, PlacedUnit>,
@@ -514,9 +496,6 @@ function alignToNeighbor(
 	shiftUnit(alignment, id, unitMiddle(alignment, theirs) - unitMiddle(alignment, mine));
 }
 
-// Zones gather a rank of several units under the members they join: each
-// unit in order of where its edges land, a loop back into a zone pulling
-// twice as hard so it stays short, and the rank centered on them all.
 function gatherRank(alignment: UnitAlignment, rank: number): void {
 	const { across, ranks, size, structure, units } = alignment;
 	const { crossEdges, top } = structure;

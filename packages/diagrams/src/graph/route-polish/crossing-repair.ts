@@ -36,20 +36,14 @@ import { branchVertices, nodeFlow, sideAssignments } from "./branch-sides";
 
 const CROSSING_MOVES = 6;
 
-/**
- * A layout with more crossings than this is too tangled for side changes to
- * untangle within the moves; the repair leaves it as the arrangements drew it.
- */
+// More tangled than this, side changes cannot untangle a layout within the moves.
 export const CROSSING_REPAIR_MAX_CROSSINGS = 6;
 
 const ROUND_MOVES = 3;
 
 const SCREENED_MOVES = 24;
 
-/**
- * Crossing repairs (reordered ranks, moved arrivals) each route the diagram once
- * more; denser diagrams keep a single routing pass.
- */
+// Each crossing repair routes the diagram once more.
 export const CROSSING_REPAIR_MAX_EDGES = 24;
 
 export function crossingPairs(
@@ -97,14 +91,6 @@ interface CrossingMoveSearch {
 	move: SideMove;
 }
 
-/**
- * Side changes that may remove a crossing between two routes: a loop moved to
- * one side of the flow with both its ends there, the two routes trading sides
- * at a node they share, a decision's branches trading vertices, and each end
- * moved to another side, the end nearest the crossing first. No line leaves or
- * arrives by a side along the flow that faces away from its other end, so none
- * leaves a node backward or arrives from beyond it.
- */
 function crossingMoves(
 	layoutGraph: GraphLayout,
 	first: RoutedEdge,
@@ -176,8 +162,6 @@ function sideOf(
 	return search.move.get(route.edge.id)?.[sideKey(endpoint)] ?? route[sideKey(endpoint)];
 }
 
-// In lanes an arrival never shares a side with a departure, so a line into a
-// step never reads as leaving it.
 function mixesRoles(search: CrossingMoveSearch): boolean {
 	const { routes } = search;
 	return [...search.move.keys()].some((id) => {
@@ -324,12 +308,6 @@ function loopsBackInto(search: CrossingMoveSearch): void {
 	}
 }
 
-/**
- * Crossings a side change would leave if only the routes it touches moved: the
- * moved edges and every edge whose port shifts route again around the others
- * as they lie, then the edges they now cross route again around them. A cheap
- * first look before a move is laid out in full.
- */
 function screenedCrossings(settled: SettledLayout, move: SideMove, polish: RoutingPolish): number {
 	const { layout } = settled;
 	if (!layout.portOffsets || !layout.routeOptions) return 0;

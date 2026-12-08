@@ -114,9 +114,6 @@ function repairInitialCrossings(search: LayoutSearch): void {
 	const diagram = search.layoutGraph.input;
 	const { repairable } = search;
 
-	// Crossing repairs are tried only where the polished router crossed: arrival
-	// order and moved arrivals stay when they route no worse, and reordered ranks
-	// only when they route with fewer crossings.
 	if (repairable && arrowCrossings(search.best.layout.edgeArrows, false) > 0)
 		consider(search, { ...search.best.arrangement, crossingRepair: true }, false);
 	if (repairable && !laned(diagram) && arrowCrossings(search.best.layout.edgeArrows, false) > 0) {

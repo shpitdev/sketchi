@@ -468,7 +468,6 @@ function rerouteArrow(scene: CanvasInput, arrow: PatchableArrow): BuildIssue[] {
 		];
 	}
 
-	// A curved connector, a mindmap branch, is redrawn as a curve, not an elbow.
 	if (arrow.curved) {
 		arrow.points = curvedConnectorBetween(source, target).map((point) => ({ ...point }));
 		syncArrowLabel(scene, arrow);

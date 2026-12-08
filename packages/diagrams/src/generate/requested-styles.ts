@@ -30,10 +30,6 @@ export function asksForStyling(request: string): boolean {
 	return STYLE_WORDS.test(request);
 }
 
-/**
- * Read the styles a response carries, dropping each malformed entry with a diagnostic so a stray
- * style never fails the diagram.
- */
 export function generatedStyles(raw: unknown, diagnostics: string[]): DiagramStyle[] {
 	if (raw === undefined) return [];
 	if (!Array.isArray(raw)) {

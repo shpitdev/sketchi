@@ -229,7 +229,6 @@ export function pairRank(routes: readonly RoutedEdge[], edgeId: string): number 
 /** Arrowheads are about 17 units wide; this keeps a visible gap beside an arrival. */
 export const ARRIVAL_SPACING = 36;
 
-/** In lanes, where handoffs and loops often meet one step, arrivals on a side sit farther apart. */
 export const LANE_ARRIVAL_SPACING = 1.5 * ARRIVAL_SPACING;
 
 export const OPPOSITE_EDGE: Readonly<Record<ConnectionEdge, ConnectionEdge>> = {

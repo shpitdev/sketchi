@@ -46,14 +46,6 @@ export function wrapZones(search: LayoutSearch): void {
 	const { arranged, orthogonal } = search;
 
 	const structure = search.layoutGraph.groups;
-	// A grouped flow still too long wraps level by level, each band reading in the
-	// stated direction and each group a whole block of its level, since a band cut
-	// would split a group (planZoneWraps). Of the plans that route no worse, the
-	// first with no more crossings or reader findings than before is kept, else
-	// the one with the fewest crossings, then findings, then the squarest; one
-	// still too long plans again from the wrap it kept. A state machine's
-	// composite states never wrap: with no direction stated, it reads in whichever
-	// of two reads better instead (renderStateMachineDiagram).
 	for (
 		let round = 0;
 		round < ZONE_WRAP_ROUNDS &&
@@ -85,12 +77,6 @@ function findingsOf(drawn: DiagramLayout): number {
 	return readerFindingCount(drawn.edgeArrows, [...drawn.nodeShapes, ...groupBlocks(drawn.groups)]);
 }
 
-// As drawn, each line cleared at last of every node it still passes: no more
-// crossings, detours, hooks, lines through heads or lines near nodes than the
-// reference, and no line past twice its direct connection beyond its stubs.
-// Judging `findings`, also no more reader findings, port jogs included, as
-// drawn or, where the drawing has more, as both are polished at last: the
-// ends' polish removes jogs a line steps on the way.
 function drawnNoWorse(
 	search: LayoutSearch,
 	candidate: DiagramLayout,
@@ -133,18 +119,12 @@ function chooseZonePlan(
 	const kept = search.best;
 	let chosen: ScoredLayout | undefined;
 	let repairedChoice: ScoredLayout | undefined;
-	// A chosen plan whose cuts carry a line skipping ranks also gives way to a
-	// later plan adding nothing that crosses fewer lines or draws fewer
-	// findings: the skipping line may cross another, so the plan is kept only
-	// where it draws neither more than such a rival.
 	let yielding = false;
 	for (const { hangs, zoneWraps } of zonePlans(search, structure, kept, length)) {
 		const judged = judgedZonePlan(search, structure, kept, hangs, zoneWraps);
 		if (!judged) continue;
 		const { arrangement, defects, layout, repaired } = judged;
 		const score = zoneScore(search, layout);
-		// A plan with no more crossings or reader findings than before needs no
-		// rival; a repaired one does among zones, where it is a fallback.
 		const [crossings, findings] = zoneScore(search, kept.layout);
 		const unrivaled = score[0]! <= crossings! && score[1]! <= findings!;
 		if (repaired) {
@@ -169,11 +149,6 @@ function chooseZonePlan(
 		}
 		if (unrivaled && !skips) break;
 	}
-	// A repaired plan only keeps sibling zones side by side: it replaces a
-	// chosen plan that stacks them, or one still too long, which plans again
-	// and may stack them, where it crosses and finds no more and is not too
-	// long itself. Every plan for a row of frames wraps its top level, so there
-	// it replaces any chosen plan it crosses and finds no more than.
 	if (
 		repairedChoice &&
 		(!chosen ||
@@ -187,10 +162,6 @@ function chooseZonePlan(
 	return chosen;
 }
 
-// A row's plans keep its zones along the flow. Those that hang a zone come
-// last, each kept only where it crosses fewer lines than the row and than
-// any plan before it, as a dense graph's lines back against the flow may;
-// a row that crosses none plans none.
 function zonePlans(
 	search: LayoutSearch,
 	structure: GroupStructure,
@@ -228,17 +199,6 @@ function judgedZonePlan(
 		zoneWraps,
 	};
 	const drawn = layoutDiagram(search.layoutGraph, renderOptions, levels[0]!, planned);
-	// A plan that crosses more than the layout it replaces routes each line
-	// across the fewest lines before it, so a crossing the plain router draws
-	// does not alone push sibling zones apart. One still refused that keeps
-	// the top level in one band, left a single crossing more, is judged as
-	// the crossing repairs leave it, as the kept plan is drawn, where they
-	// leave it crossing, detouring, hooking and passing near nodes no more
-	// than the layout it replaces, and no line in it runs more than twice
-	// its direct connection, past its stubs: a crossing a line's side change
-	// removes does not stack zones either. Such a plan never stacks them
-	// itself. A row or column of frames wraps its top level alone, so each of
-	// its plans may be judged so.
 	const crossed =
 		!planned.avoidCrossings &&
 		arrowCrossings(drawn.edgeArrows, false) > arrowCrossings(kept.layout.edgeArrows, false);
@@ -270,17 +230,11 @@ function judgedZonePlan(
 		drawnNoWorse(search, repair.layout, kept.layout, !structure.zoned);
 	const { arrangement, defects, layout } = repaired ? repair : unrepaired;
 	if (!repaired && !acceptable(unrepaired)) return undefined;
-	// A row of frames wraps only where, as drawn, it reads no worse than the
-	// row in every way a repaired plan must, and draws no more reader
-	// findings, port jogs included; failing that, the next plan is tried.
 	if (!repaired && !structure.zoned && !drawnNoWorse(search, layout, kept.layout, true))
 		return undefined;
 	return { arrangement, defects, layout, repaired };
 }
 
-// A band of frames rises to the blocks it lies under (Wrap.rise) where that
-// moves it at all, as planned, and routes and draws no worse than the plan
-// as laid out.
 function risenBands(
 	search: LayoutSearch,
 	structure: GroupStructure,
@@ -315,9 +269,6 @@ function risenBands(
 	return chosen;
 }
 
-// A line into a hanging band that runs around a step of the target's rank
-// to reach it is kept when that routes no worse, hooks or detours no line
-// more, and draws the lines shorter in total.
 function routeAroundRanks(search: LayoutSearch): void {
 	const diagram = search.layoutGraph.input;
 	const { renderOptions, levels } = search;
@@ -347,10 +298,6 @@ function routeAroundRanks(search: LayoutSearch): void {
 	}
 }
 
-// A line alongside a node in a zone, nearer than the corridor gap, moves out
-// to the gap last (clearOutlines). Where the zone's outline leaves it no lane
-// there, the zone grows, once every other choice is made, where that routes
-// no worse and leaves fewer such zones.
 function growRoomlessZones(search: LayoutSearch): void {
 	const { renderOptions, levels, orthogonal } = search;
 	const roomless =

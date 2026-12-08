@@ -22,7 +22,7 @@ export const MIN_NODE_HEIGHT = 72;
 
 export const PADDING = 48;
 
-/** Sketchi PNG export padding per side (browser-renderer EXPORT_PADDING). */
+// Matches browser-renderer EXPORT_PADDING.
 export const EXPORT_PADDING = 20;
 
 export const NODE_LABEL_FONT_SIZE = 14;
@@ -53,7 +53,6 @@ const NODE_ICON_SIZE: Readonly<Record<NodeSceneShape, number>> = {
 /** Excalidraw draws an arrowhead this long, at most half its final run. */
 export const ARROWHEAD_LENGTH = 25;
 
-/** Its wings fan 20 degrees off its line. */
 export const ARROWHEAD_WING = (20 * Math.PI) / 180;
 
 function measureLabel(label: string, maxLineUnits: number): LabelMetrics {
@@ -67,13 +66,8 @@ function measureLabel(label: string, maxLineUnits: number): LabelMetrics {
 	return { text, textHeight, textWidth, width, height };
 }
 
-/**
- * Smallest container whose Excalidraw bound-text box holds text of this size:
- * a label and any logo band, or a label centered between its description and
- * logo bands. Excalidraw re-wraps an edited label to this box (half the width
- * of a diamond, the inscribed rectangle of an ellipse), so sizing to it keeps
- * the stored wrap and the logo clear after editing.
- */
+// Excalidraw re-wraps an edited label to its bound-text box (half a diamond's width, an ellipse's
+// inscribed rectangle), so sizing to it keeps the stored wrap and the logo clear after editing.
 function boundTextContainerSize(
 	shape: NodeSceneShape,
 	textWidth: number,
@@ -95,11 +89,6 @@ function boundTextContainerSize(
 	return { width, height };
 }
 
-/**
- * A node's description draws as a smaller, muted subtitle under its label. The
- * label stays centered, as Excalidraw keeps a bound label, so the node holds a
- * band as deep as the description's (or its logo's, if deeper) on both sides.
- */
 export const NODE_DESCRIPTION_FONT_SIZE = 12;
 
 export const NODE_DESCRIPTION_LINE_HEIGHT = 1.25;
@@ -110,23 +99,12 @@ export const NODE_DESCRIPTION_GAP = 2;
 
 const NODE_DESCRIPTION_CLEARANCE = 4;
 
-/**
- * Lines a description wraps in before its node widens, up to its shape's
- * limit: two in a box, one in a diamond or an ellipse, which pay for a line in
- * width as well as height.
- */
 function descriptionLines(shape: NodeSceneShape): number {
 	return shape === "diamond" || shape === "ellipse" || shape === "circle" ? 1 : 2;
 }
 
 export const NODE_DESCRIPTION_MAX_LINES = 3;
 
-/**
- * Widest description text per shape: a box keeps its node within 300 px. A
- * diamond holds its text in half its width and height, and an ellipse in its
- * inscribed box, so every extra line costs them two or three times its height;
- * they widen further, to about 500 and 380 px, before wrapping another line.
- */
 const NODE_DESCRIPTION_MAX_WIDTH: Readonly<Record<NodeSceneShape, number>> = {
 	bucket: 220,
 	circle: 260,
@@ -143,11 +121,7 @@ function descriptionUnits(width: number): number {
 	return Math.floor((width * 100) / NODE_DESCRIPTION_FONT_SIZE);
 }
 
-/**
- * Wrap a description at whole words to its node's label width, or wider, up to
- * its shape's limit, when that keeps it to its shape's lines. It depends only on the
- * text and the shape, so layout and drawing wrap it alike.
- */
+// Depends only on the text and the shape, so layout and drawing wrap it alike.
 export function measureDescription(description: string, shape: NodeSceneShape): DescriptionMetrics {
 	const labelUnits = shape === "diamond" ? MAX_DIAMOND_LABEL_LINE_UNITS : MAX_LABEL_LINE_UNITS;
 	const base = descriptionUnits((labelUnits * NODE_LABEL_FONT_SIZE) / 100);
@@ -174,11 +148,6 @@ function descriptionBand(description: DescriptionMetrics, icon: CanvasNodeIcon |
 	);
 }
 
-/**
- * Edge of the round markers state machines draw: an initial pseudostate's dot
- * and a final state's bullseye. Each carries exactly one transition, so it
- * keeps one port per side and never widens for more.
- */
 const MARKER_SIZE: Readonly<Record<string, number>> = { initial: 20, final: 28 };
 
 const STATE_MIN_WIDTH = 136;
@@ -248,8 +217,6 @@ function createUncoloredNodeShape(
 	const [minWidth, minHeight] =
 		node.kind === "state" ? [STATE_MIN_WIDTH, STATE_MIN_HEIGHT] : [minimumWidth, MIN_NODE_HEIGHT];
 	if (node.description) {
-		// Every described node fits Excalidraw's edit-time text box: its centered
-		// label between two bands, the lower holding the description.
 		const description = measureDescription(node.description, shape);
 		const label = measureLabel(
 			node.label,
@@ -319,8 +286,6 @@ function freeLabelSize(
 	};
 }
 
-/** Each edge carries its label measurements through every arrangement and route.
- * A decision's compact label and its wide shared-port pitch are distinct sizes. */
 export function measureEdges(
 	nodes: readonly GraphNode[],
 	edges: readonly GraphEdge[],

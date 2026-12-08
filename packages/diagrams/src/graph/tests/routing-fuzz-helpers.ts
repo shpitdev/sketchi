@@ -157,12 +157,8 @@ function randomLongFlows(count: number) {
 	});
 }
 
-/**
- * Flowcharts in this set that main (d050809c) already exports with validator
- * issues under straight routing: a single straight segment cannot leave the
- * column or row of nodes between its ends. Never more than these. Curved
- * lines follow the orthogonal routes, so none fails.
- */
+// Main (d050809c) already exports these with validator issues under straight routing: a single
+// straight segment cannot leave the column or row of nodes between its ends. Never more than these.
 const PLAIN_DIRECT_FAILURES: Readonly<Record<"TB" | "BT" | "LR" | "RL", readonly number[]>> = {
 	TB: [0, 7, 16, 26, 27, 31, 33, 35, 36, 39],
 	BT: [0, 1, 7, 16, 26, 27, 31, 33, 35, 36, 39],
@@ -358,16 +354,8 @@ function worseThanPinned(
 		: failures;
 }
 
-/**
- * Lines through another line's arrowhead each graph draws, by set and
- * direction, in order; sets not listed (long flows, state graphs) draw none.
- * Main (7460cf29) drew 597 over these sets, now 407: the lines through a head
- * are routed again last, clear of heads first, or, in a graph few enough edges
- * to repair, every line is, each kept only where it routes no worse and draws
- * no longer. A graph may draw no more than pinned. Zoned 26 top to bottom and
- * grouped 22 right to left draw more than main, which reached their drawings
- * through a layout or a move that ran a line into its own end node's box.
- */
+// Lines through another line's arrowhead, by set and direction; unlisted sets draw none. A graph
+// may draw no more than pinned.
 const HEADS: Readonly<Record<string, Readonly<Record<"TB" | "BT" | "LR" | "RL", string>>>> = {
 	flowcharts: {
 		TB: "1 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 2 0 0 0 0 0 0 2 0 0 0 0 0 0 0",
@@ -395,15 +383,8 @@ const HEADS: Readonly<Record<string, Readonly<Record<"TB" | "BT" | "LR" | "RL", 
 	},
 };
 
-/**
- * Pairs of lines each graph draws along one visible segment (sharedSegments),
- * by set and direction, in order; sets not listed draw none. Main (d99eb3ca)
- * drew 468 over these sets, now 432: the polish of the drawn layout's ends no
- * longer moves a step or a port where that draws one line onto another, so a
- * port jog it would trade for one stays. A graph may draw no more than pinned.
- * Seven graphs draw one or two more than main, which reached their drawings
- * through a layout or a move that ran a line into its own end node's box.
- */
+// Pairs of lines drawn along one visible segment, by set and direction; unlisted sets draw none.
+// A graph may draw no more than pinned.
 const SHARED: Readonly<Record<string, Readonly<Record<"TB" | "BT" | "LR" | "RL", string>>>> = {
 	flowcharts: {
 		TB: "9 0 0 0 0 0 0 0 3 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 3 0 0 0 0 1 0 0",
@@ -437,18 +418,7 @@ const SHARED: Readonly<Record<string, Readonly<Record<"TB" | "BT" | "LR" | "RL",
 	},
 };
 
-/**
- * Pairs of lines each graph draws touching (touchingLines): a bend or end of
- * one within the touch gap of the other, anywhere but a clean crossing, by set
- * and direction, in order; sets not listed draw none. Main (5434bcc7) drew
- * 2,661 over these sets, now 2,538: where at most six lines touch, they are
- * routed again, clear of other lines' bends, and kept where that touches fewer
- * and draws no more crossings or findings, a touching pair counted as one. A
- * graph may draw no more than pinned. Fifteen graphs touch more than main,
- * which reached their drawings through a layout or a move that ran a line into
- * its own end node's box: bottom to top, zoned 3's e17 now passes just above
- * n1's tip instead of cutting through the diamond.
- */
+// Pairs of touching lines, by set and direction; unlisted sets draw none. A graph may draw no more than pinned.
 const TOUCHES: Readonly<Record<string, Readonly<Record<"TB" | "BT" | "LR" | "RL", string>>>> = {
 	flowcharts: {
 		TB: "49 0 0 1 0 0 0 0 12 0 0 0 0 0 0 0 0 0 0 0 0 0 3 4 0 8 0 4 6 0 5 0 13 0 0 0 5 5 0 0",
@@ -521,15 +491,8 @@ function moreHeadsThanPinned(
 	);
 }
 
-/**
- * Crossings and reader-scale findings ("crossings/findings") main (fd92ae12)
- * draws for each flowchart above, routed orthogonally, in order, counting a
- * line that crosses a route where the route runs straight on. Layout and
- * crossing repairs are kept only when they route no worse, so no flowchart may
- * draw more of either, and together they draw fewer crossings. Flowchart 29
- * left to right draws one finding more than main: its pair of lines that
- * touched (TOUCHES) now runs apart, by one jog or corridor.
- */
+// "crossings/findings" main (fd92ae12) draws per flowchart, counting a line that crosses a route
+// where the route runs straight on. No flowchart may draw more of either; together they draw fewer crossings.
 const MAIN_ROUTING: Readonly<
 	Record<"flowcharts" | "longFlows", Readonly<Record<"TB" | "BT" | "LR" | "RL", string>>>
 > = {
@@ -665,18 +628,7 @@ function detachedLabels(elements: readonly ExportedElement[]): string[] {
 	});
 }
 
-/**
- * Labels the label fuzz still sets no clearer of another line than of their
- * own, as `<flowchart>:<edge>><other edge>`: dense fan-ins whose lines run
- * between labels, and labels a crossing line already marks above. Main set 143
- * here. Never more than these.
- */
-/**
- * Long flows whose continuations still run around the ends of the bands, by
- * index: stepping through the gap draws another crossing. In 9 the decision
- * opening the second row already takes its other three sides for two branches
- * and a loop back into it, so the loop crosses the continuation's drop.
- */
+// Stepping through the gap draws another crossing in these. Never more than these.
 const KNOWN_AROUND_THE_BANDS: Readonly<Record<"TB" | "BT" | "LR" | "RL", readonly number[]>> = {
 	TB: [],
 	BT: [],
@@ -848,12 +800,7 @@ function randomGroupedFlowcharts(count: number, start: number) {
 	});
 }
 
-/**
- * Crossings and reader-scale findings ("crossings/findings") main (fd92ae12)
- * draws for each grouped flowchart, in order, counted as for MAIN_ROUTING. No
- * grouped flowchart may draw more of either, and together they draw fewer
- * crossings.
- */
+// Counted as for MAIN_ROUTING. No grouped flowchart may draw more of either; together they draw fewer crossings.
 const GROUPED_ROUTING: Readonly<Record<"TB" | "BT" | "LR" | "RL", string>> = {
 	TB: "11/0 1/0 5/0 23/6 12/2 3/3 2/0 10/0 59/14 2/1 24/13 122/37 9/1 119/44 26/6 19/1 13/0 20/11 7/1 24/7 67/21 87/22 23/4 0/0 66/15 51/8 10/3 57/8 51/6 0/0",
 	BT: "10/1 1/0 5/0 15/4 3/2 6/2 3/0 9/0 54/22 0/0 25/15 126/46 9/1 113/44 24/8 19/1 8/2 20/6 6/5 27/7 85/22 78/23 19/0 0/0 70/17 53/8 7/1 58/11 63/14 4/0",
@@ -928,19 +875,7 @@ function randomZonedFlowcharts(count: number, start: number) {
 	});
 }
 
-/**
- * Crossings and reader-scale findings ("crossings/findings") each zoned
- * flowchart draws, counted as for MAIN_ROUTING, since zones too long for one
- * row or column wrap and each zone sits by its members (totals within 1% of
- * the first pins). No zoned flowchart may draw more of either, nor all of them
- * more crossings in total. Zoned flowchart 3 left to right draws one finding
- * more than first pinned, and seven crossings fewer: its two pairs of lines
- * that touched run apart. Right to left, where a row hangs a zone only to cross
- * fewer lines, it draws two findings more than it did and a crossing fewer, and
- * three of its four pairs of touching lines run apart. Right to left, zoned
- * flowchart 15, still crossing after its repairs, is laid out again and draws
- * twelve crossings fewer for two findings more.
- */
+// Counted as for MAIN_ROUTING. No zoned flowchart may draw more of either, nor all of them more crossings in total.
 const ZONED_ROUTING: Readonly<Record<"TB" | "BT" | "LR" | "RL", string>> = {
 	TB: "97/31 0/0 17/3 30/5 36/7 36/12 7/0 12/1 68/24 32/8 0/0 28/12 22/5 0/0 0/0 41/9 0/0 0/0 36/24 173/65 77/21 98/44 60/11 33/11 1/0 22/2 138/59 0/0 86/25 62/12",
 	BT: "99/26 0/0 16/2 30/8 21/6 42/7 1/0 9/0 61/25 44/9 0/0 30/16 22/11 0/0 0/0 47/8 0/0 0/0 37/14 184/64 79/24 92/45 60/15 35/16 1/0 14/2 146/59 0/0 94/30 54/7",
@@ -948,11 +883,7 @@ const ZONED_ROUTING: Readonly<Record<"TB" | "BT" | "LR" | "RL", string>> = {
 	RL: "65/49 0/0 10/5 19/8 28/8 49/12 8/4 3/3 72/34 41/7 0/1 25/6 22/17 0/0 0/1 37/12 0/0 0/0 38/22 175/55 86/33 84/41 77/26 35/20 0/0 14/12 157/79 0/1 89/31 44/23",
 };
 
-/**
- * Branch labels on these dense random graphs that still touch a zone's outline
- * or label, pinned as known, as the label fuzz pins its label defects: a long
- * decision label wedged between its diamond and a zone a loop enters.
- */
+// Never more than these.
 const ZONED_LABEL_DEFECTS: Readonly<Record<"TB" | "BT" | "LR" | "RL", readonly string[]>> = {
 	TB: [],
 	BT: [
@@ -1011,14 +942,7 @@ function withoutLanes(elements: readonly ExportedElement[]): ExportedElement[] {
 	});
 }
 
-/**
- * Label defects the laned fuzz still draws, all on dense random graphs: a
- * decision with up to six long-labeled branches whose labels find no clear
- * spot within reach of their source. Never more than these. Right to left,
- * laned 1's e27 label sits on its own line, as it does left to right: main
- * reached its drawing through a layout or a move that ran a line into its own
- * end node's box.
- */
+// Never more than these.
 const KNOWN_LANED_LABEL_DEFECTS: Readonly<Record<"TB" | "BT" | "LR" | "RL", readonly string[]>> = {
 	TB: ["6: edge:e8:label on edge:e10:label", "6: edge:e10:label crossed by edge:e1"],
 	BT: [
@@ -1061,11 +985,7 @@ const KNOWN_LANED_LABEL_DEFECTS: Readonly<Record<"TB" | "BT" | "LR" | "RL", read
 	],
 };
 
-/**
- * Crossings and reader-scale findings ("crossings/findings") each laned
- * flowchart draws, in order, counted as for MAIN_ROUTING. No laned flowchart
- * may draw more of either, and together they draw no more crossings.
- */
+// Counted as for MAIN_ROUTING. No laned flowchart may draw more of either; together they draw no more crossings.
 const LANED_ROUTING: Readonly<Record<"TB" | "BT" | "LR" | "RL", string>> = {
 	TB: "63/8 47/17 4/0 5/0 13/1 0/0 24/0 14/3 0/0 0/0 0/0 29/10 3/0 11/1 86/12 0/0 3/0 0/0 0/0 54/12 24/5 0/0 14/4 109/35 0/0 83/36 18/4 0/0 62/4 0/0",
 	BT: "52/8 42/9 5/0 11/1 15/1 0/0 15/1 13/2 0/0 0/0 0/0 22/14 3/2 7/2 83/15 1/0 1/0 0/0 0/0 40/10 27/7 0/0 14/6 113/36 0/0 109/37 14/4 0/0 57/8 1/0",
@@ -1158,11 +1078,7 @@ function randomStateGraphs(count: number, start = 20261021) {
 	});
 }
 
-/**
- * Crossings and reader-scale findings ("crossings/findings") each random state
- * graph draws on main (fd92ae12), in order, counted as for MAIN_ROUTING. None
- * may draw more, and together they draw fewer crossings.
- */
+// Main (fd92ae12), counted as for MAIN_ROUTING. None may draw more; together they draw fewer crossings.
 const STATE_ROUTING: Readonly<Record<"TB" | "BT" | "LR" | "RL", string>> = {
 	TB: "0/0 0/0 1/0 0/0 1/0 0/0 2/1 5/0 0/0 0/0 0/0 1/0 0/0 0/0 0/0 3/0 1/1 1/0 0/0 0/0 0/0 0/0 0/0 2/0 0/0 1/1 1/0 0/0 0/0 3/1 0/0 0/0 0/0 1/0 2/0 3/1 0/0 1/1 4/1 3/0",
 	BT: "0/0 0/0 0/0 0/0 0/0 0/0 2/1 3/0 0/0 0/0 0/0 0/1 0/0 0/0 0/0 1/0 4/1 0/0 0/0 0/0 0/0 0/1 1/1 2/0 0/0 1/0 0/2 0/0 0/0 0/1 0/0 0/0 0/0 1/0 2/0 3/0 0/0 0/0 1/1 0/0",
@@ -1170,13 +1086,7 @@ const STATE_ROUTING: Readonly<Record<"TB" | "BT" | "LR" | "RL", string>> = {
 	RL: "0/0 0/0 0/1 0/0 0/0 0/0 0/0 2/3 0/0 0/0 0/0 0/0 0/1 0/0 0/0 2/4 2/4 3/2 0/0 0/0 0/0 1/3 1/2 0/0 0/0 1/1 1/1 1/0 0/0 0/3 0/0 0/0 1/0 1/1 1/1 3/4 0/0 0/1 3/1 0/1",
 };
 
-/**
- * State graph labels still set no clearer of another line than of their own,
- * as for KNOWN_DETACHED_LABELS. Main set 47, among them return labels under
- * another transition's run. Graph 6 hooks a line around its final marker along
- * a self-loop's label, and graph 34 leaves a composite's frame beside a label
- * inside it. Never more than these.
- */
+// `<graph>:<edge>><other edge>`: a label set no clearer of another line than of its own. Never more than these.
 const KNOWN_DETACHED_STATE_LABELS: Readonly<Record<"TB" | "BT" | "LR" | "RL", string>> = {
 	TB: "",
 	BT: "",

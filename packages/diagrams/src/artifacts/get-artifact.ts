@@ -124,7 +124,6 @@ const getArtifactWorkflow = Effect.fn("codeMode.getArtifact.workflow")(function*
 					}),
 				}
 			: {}),
-		// A flowchart's document is what a reader asks for, so it comes inline unless declined.
 		...((request.inline ?? format === "document") && isInlineArtifactFormat(format)
 			? { inline: artifact.data }
 			: {}),

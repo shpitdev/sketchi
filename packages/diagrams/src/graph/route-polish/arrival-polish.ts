@@ -404,14 +404,6 @@ export function straightenArrivals(
 	return current;
 }
 
-/**
- * The drawn layout with each line that meets a rounded node within a corner's
- * curve, nearer the corner along its side than the radius, moved along that
- * side onto its straight part: a line into the curve reads as aimed at the
- * corner. One line at a time routes again, around the others as they lie,
- * kept when the layout draws no worse. A family that draws its own boxes
- * (placed, square) keeps its lines.
- */
 export function endsOffCorners(
 	renderOptions: GraphRenderOptions,
 	diagram: GraphInput,
@@ -511,17 +503,6 @@ interface LoneArrivalCentering {
 	readonly fewer: (a: readonly [number, number], b: readonly [number, number]) => boolean;
 }
 
-/**
- * The drawn layout with each bent line that alone meets its target's flat
- * side, in the outer quarter of that side, moved along it to the port nearest
- * the middle from which it routes with no more bends and no longer than the
- * move: the middle, else just past what blocks its last run there, such as a
- * group's name, where nothing else does. A line that lands by a corner reads
- * as aimed at it. One line at a time routes again, around the others as they
- * lie, its step moved clear of its ends where the new port brings one near
- * (withStepMoved), kept when the layout draws no worse and passes no nearer a
- * node.
- */
 export function centerLoneArrivals(
 	renderOptions: GraphRenderOptions,
 	diagram: GraphInput,

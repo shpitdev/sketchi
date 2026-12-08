@@ -97,11 +97,8 @@ import { routeAllEdges, resideArrivals, rerouteDefects } from "./route-search";
 
 const PLAIN: RoutingPolish = { ports: false, reader: false, sides: false, repair: false };
 
-/**
- * Most polished first; each later level drops a pass. The last is the plain
- * router, so a layout never has more export defects or inward endpoints than
- * #405 would draw. Straight and curved routing only repair their port choices.
- */
+// The last level is the plain router, so a layout never has more export defects or inward
+// endpoints than #405 would draw.
 export function polishLevels(edgeRouting: GraphInput["layout"]["edgeRouting"]) {
 	return edgeRouting === "orthogonal"
 		? [
@@ -187,15 +184,6 @@ export function zoneCutEdges(
 	);
 }
 
-/**
- * A continuation steps through the gap between its bands, as a line of text
- * wraps: it leaves its band's last step by the side facing the next band and
- * enters the next band's first step by the side facing back, never around the
- * outer margins. A decision it enters that way sends its two branches by its
- * forward vertex and the one facing the next band, when the second branch's
- * target lies that way. An end whose side another step of its rank covers, or
- * a branch still leaves by, keeps its forward side.
- */
 function assignGutterSides(
 	routes: readonly RoutedEdge[],
 	nodes: readonly NodeSceneElement[],
@@ -209,8 +197,7 @@ function assignGutterSides(
 			? (["y", "height", "x"] as const)
 			: (["x", "width", "y"] as const);
 	const bandOf = (node: NodeSceneElement) => wrap.bandOf.get(node.nodeId) ?? 0;
-	// Whether another step of the node's band shares its stretch of the flow,
-	// further toward the next band (+1) or back toward the previous one (-1).
+	// sign +1 looks toward the next band, -1 toward the previous one.
 	const covered = (node: NodeSceneElement, sign: 1 | -1) =>
 		nodes.some(
 			(other) =>
@@ -355,7 +342,6 @@ function crowdedGroups(layout: DiagramLayout): Set<string> {
 				if (group !== undefined) crowded.add(group);
 			}
 		}
-	// Groups make room for labels as they always have; only the drawn labels avoid ambiguity.
 	const labels = branchLabels([...edgeArrows], routedEdges, nodeShapes, groups, false);
 	const outlines = groups.frames.flatMap((frame) => frameOutline(frame.box));
 	for (const label of labels) {
@@ -368,7 +354,6 @@ function crowdedGroups(layout: DiagramLayout): Set<string> {
 				label.maxWidth === 80,
 			),
 		);
-		// A label touching a zone it does not start in crowds that zone too.
 		if (groups.zoned)
 			for (const frame of groups.frames)
 				if (
@@ -421,15 +406,6 @@ export function zonesWithoutAlongsideRoom(layout: DiagramLayout): Set<string> {
 	return roomless;
 }
 
-/**
- * How short each gap between consecutive ranks of a column, or columns of
- * lanes, can draw: one that lines only cross straight, COMPACT_GAP; one that
- * lines turn in, a stub either side of the turns, which keep a port's spacing
- * apart. With `straight`, only the gaps lines cross straight. In a wrapped
- * flow each band counts only its own lines' turns, since every band starts
- * at the top, and the gap at a band's end, where the next band starts again,
- * has no length to tighten.
- */
 export function compactGaps(
 	layoutGraph: GraphLayout,
 	layout: DiagramLayout,
@@ -503,15 +479,6 @@ export function compactGaps(
 	return gaps;
 }
 
-/**
- * The breadth the thinner lanes of a drawn row of lanes, unwrapped and longer
- * than LANE_ASPECT for its breadth, rise to so it reads no longer than that:
- * the thinnest first, level with each other, never past the broadest lane, so
- * no lane stands emptier than the broadest already does. Undefined when the
- * drawing is short enough, or when even level lanes would leave it longer: a
- * row that long needs more than broader lanes, and broadening it only adds
- * empty lane and canvas.
- */
 export function laneBreadthFor(
 	{ lanes }: DiagramLayout,
 	size: { readonly width: number; readonly height: number },
@@ -532,15 +499,6 @@ export function laneBreadthFor(
 	return undefined;
 }
 
-/**
- * Rank gaps, by index along the flow, too narrow for a line's sideways step
- * across them to sit clear of both its ends, each with the length it grows by
- * so the step can sit midway, beyond a jog's reach of either end: a line
- * between steps of neighboring ranks that steps sideways once, a port jog
- * (portJogSteps), with its ends nearer along the flow than twice that reach.
- * Both are judged at the scale the grown drawing reads at, which reads more
- * steps as jogs and lengthens the reach, so the gaps grow until none is left.
- */
 export function narrowStepGaps(diagram: GraphInput, layout: DiagramLayout): Map<number, number> {
 	const { edgeArrows, groups, nodeShapes } = layout;
 	const { direction } = diagram.layout;
@@ -581,8 +539,6 @@ export function narrowStepGaps(diagram: GraphInput, layout: DiagramLayout): Map<
 		let changed = false;
 		for (const { corners, index } of steps) {
 			const span = Math.abs(corners[3]![along] - corners[0]![along]) + (gaps.get(index) ?? 0);
-			// A step as wide as a deliberate bend needs no room; one in a gap that grows
-			// must clear its ends too, wherever the router puts it.
 			if (
 				Math.hypot(corners[2]!.x - corners[1]!.x, corners[2]!.y - corners[1]!.y) >= wide ||
 				(!gaps.has(index) && portJogSteps(corners, reach, wide).length === 0)
@@ -683,7 +639,6 @@ function placedNodes(
 	});
 }
 
-/** Pin each anchored end to its side; its offset then overrides any the router computes. */
 function pinAnchors(
 	routes: readonly RoutedEdge[],
 	anchors: ReadonlyMap<string, GraphAnchor>,
@@ -781,12 +736,6 @@ function layoutDiagramOnce(
 	const routedEdges = flowEdges(layoutGraph.flow).map((edge, index) =>
 		routeForEdge(edge, index, shapesByNodeId, edgeDirection(edge), wrap.continuations.has(edge.id)),
 	);
-	// A zoned level's band hangs under the steps that reach it: an edge into it
-	// leaves forward when its target lies ahead, else toward the band, and turns
-	// into it from the side it hangs from. Around ranks, a target behind another
-	// step of its rank, which stands straight across the flow from the source, is
-	// reached around that step instead: leaving forward and turning back into the
-	// target's forward side.
 	for (const route of routedEdges)
 		if (zoneCuts.has(route.edge.id)) {
 			const { source, target } = route;
@@ -840,10 +789,6 @@ function layoutDiagramOnce(
 		portOffsets = direct.offsets;
 		capacity = direct.minimumSizes;
 	}
-	// A grouped layout always sizes its frames to hold their members' stubs; a
-	// placed one keeps the room its family left.
-	// A lane keeps room for the lines that turn by its steps; an unlabeled handoff
-	// straight across its boundary turns nowhere.
 	const reach =
 		orthogonal && !placement && (polish.repair || groups || lanes)
 			? lanes

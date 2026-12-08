@@ -26,9 +26,6 @@ export function rankLayout(
 	throughBlocks = false,
 ) {
 	const vertical = direction === "TB" || direction === "BT";
-	// Neighbors in a rank keep room for the stubs on their facing sides, so a long
-	// labeled stub never reaches the next node or meets its stub head-on, and,
-	// spread, a lane for each line beyond its stub (Arrangement.spreadFacing).
 	const [lowSide, highSide]: readonly [ConnectionEdge, ConnectionEdge] = vertical
 		? ["left", "right"]
 		: ["top", "bottom"];
@@ -66,8 +63,6 @@ export function rankLayout(
 	const reachOf = (shapes: readonly NodeSceneElement[], side: ConnectionEdge) =>
 		Math.max(0, ...shapes.map((shape) => stubReach.get(portKey(shape.nodeId, side)) ?? 0));
 	const gapAfter = rankMetrics.map((metric, rankIndex) => {
-		// Horizontal labels lengthen the departure stub. Reserve room for the
-		// opposing arrival stub and a routing lane instead of forcing them to overlap.
 		const labelGap = vertical
 			? 0
 			: Math.max(
@@ -109,13 +104,8 @@ export function rankLayout(
 	};
 }
 
-/** A column at least this tall for its breadth that cannot wrap tightens its rank gaps... */
 export const COMPACT_ASPECT = 2.3;
 
-/**
- * ...those only straight lines cross to this, room for a label beside an
- * arrowhead, and those lines turn in to the stubs either side of each turn.
- */
 export const COMPACT_GAP = 56;
 
 export const ACROSS_DIRECTION: Readonly<Record<LayoutDirection, LayoutDirection>> = {

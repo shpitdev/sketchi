@@ -76,7 +76,6 @@ export const WRAP_TARGET_ASPECT = 2;
 
 export const MAX_BANDS = 6;
 
-/** Bands sit farther apart than ranks so each reads as its own row or column. */
 export const BAND_GAP = 144;
 
 export const PLAIN_ARRANGEMENT: Arrangement = {

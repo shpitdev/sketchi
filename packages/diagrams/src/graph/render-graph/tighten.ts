@@ -30,20 +30,8 @@ import {
 	repaired,
 } from "./layout-search";
 
-// A plain column, or a laned flow, still too long for its breadth, which no
-// wrap shortened, tightens along the flow; so do the bands of a wrapped
-// flow whose text a screen still shrinks below WRAP_MIN_COLUMN_TEXT. In
-// lanes, a handoff to a lane
-// further than the next first stays in its source's column where the lanes
-// between are empty there (laneColumns). Then rank or column gaps draw as
-// short as the lines in them allow (compactGaps), or, failing that, only
-// those lines cross straight. Each is kept when it reads shorter (a wrapped
-// flow: its long side shrinks, which tighter bands can reach by rerouting a
-// line that ran out around them), routes no worse, lengthens, hooks or
-// detours no line and crowds no label more. Lanes
-// tighten only while no line runs through an arrowhead, before or after: the
-// head repair below reroutes such a line, and closed-up lanes leave it less
-// room to.
+// Lanes tighten only while no line runs through an arrowhead, before or after: the head repair
+// reroutes such a line, and closed-up lanes leave it less room to.
 export function tightenFlow(search: LayoutSearch, finishedLayout: DiagramLayout): DiagramLayout {
 	const diagram = search.layoutGraph.input;
 	let layout = finishedLayout;
@@ -121,10 +109,6 @@ function tightened(
 	return undefined;
 }
 
-// A row of lanes still longer than LANE_ASPECT for its breadth raises its
-// thinnest lanes to one breadth (laneBreadthFor), its steps centered in
-// them. Kept when it reads shorter, routes no worse and hooks, detours or
-// crowds no more; its lines may lengthen across the broader lanes.
 export function broadenLanes(search: LayoutSearch, layout: DiagramLayout): DiagramLayout {
 	const diagram = search.layoutGraph.input;
 	const { renderOptions, levels, arranged, orthogonal } = search;
@@ -156,17 +140,6 @@ export function broadenLanes(search: LayoutSearch, layout: DiagramLayout): Diagr
 	return layout;
 }
 
-// A plain flow, untightened and unwrapped, whose polished line still steps
-// sideways across a rank gap too narrow for the step to clear both its ends
-// grows that gap (narrowStepGaps), so the step can sit midway: a step within
-// a jog's reach of an arrowhead or a port reads as jogging into it. The
-// grown layout keeps the drawn one's sides, its crossing repairs among them,
-// and is finished and polished like it. Both are judged as they are drawn
-// at last, after the last clearance: the grown one is kept when it stays
-// short of tightening (COMPACT_ASPECT), draws fewer port jogs and no more
-// export defects, crossings, reader findings, lines through a head, hooks,
-// detours, dips or crowded labels, and passes no nearer a node. It draws
-// longer only by the gaps it grows.
 export function widenNarrowSteps(search: LayoutSearch, drawn: CompletedLayout): CompletedLayout {
 	const diagram = search.layoutGraph.input;
 	const { renderOptions, levels, arranged, orthogonal } = search;

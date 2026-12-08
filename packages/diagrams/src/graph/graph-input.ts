@@ -6,7 +6,7 @@ export interface GraphNode {
 	readonly description?: string;
 	readonly group?: string;
 	readonly lane?: string;
-	/** Drawn role: also selects marker sizing and branch-port placement. */
+	// Also selects marker sizing and branch-port placement.
 	readonly kind?: string | undefined;
 	readonly shape: CanvasShapeKind;
 	readonly icon?: DiagramIconRef | undefined;

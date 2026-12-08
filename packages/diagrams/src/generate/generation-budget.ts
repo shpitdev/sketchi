@@ -4,10 +4,8 @@ export const DiagramGenerationPolicyConfig = Schema.Struct({
 	concurrency: Schema.Number,
 	maxRepairAttempts: Schema.Number,
 	maxRetries: Schema.Number,
-	/** One model call, which must have time to write the whole output budget. */
 	requestTimeoutMs: Schema.Number,
 	retryDelayMs: Schema.Number,
-	/** Every call, retry and repair for one request. Callers wait for this long. */
 	totalTimeoutMs: Schema.Number,
 }).annotate({ identifier: "DiagramGenerationPolicyConfig" });
 

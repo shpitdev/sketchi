@@ -22,9 +22,7 @@ import {
 } from "./routing-fuzz-helpers";
 
 describe("routing fuzz", () => {
-	// Full proof: 40 flowcharts x 3 routing modes x 4 directions = 480 exports. Locally 4320
-	// exports over six seeds had none worse than main, and none invalid orthogonally;
-	// main fails 7-12 of these 40 per direction orthogonally. The timeout only guards a hang.
+	// The timeout only guards a hang.
 	const flowcharts = randomFlowcharts(FULL ? 40 : 4);
 	const failures = (
 		direction: "TB" | "BT" | "LR" | "RL",
@@ -44,9 +42,7 @@ describe("routing fuzz", () => {
 			return issues.length > 0 ? [index] : [];
 		});
 
-	// Long flows wrap into bands only when the wrapped layout routes no worse; it
-	// must never cost a valid export. Spine edges that run back along the flow
-	// show which flows wrapped.
+	// Spine edges that run back along the flow show which flows wrapped.
 	const longFlows = randomLongFlows(30);
 	const longFlowExports = (direction: "TB" | "BT" | "LR" | "RL") =>
 		longFlows.map((spec) => {

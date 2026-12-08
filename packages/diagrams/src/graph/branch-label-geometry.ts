@@ -148,10 +148,7 @@ export function labelAmbiguous(
 	return labelShortfall(box, own, segments) > 0;
 }
 
-/**
- * Text beside a vertical run aligns toward it. Widths are estimated wide, so
- * centered text would paint further from its line than placement measured.
- */
+// Widths are estimated wide, so centered text would paint further from its line than placement measured.
 export function labelAlign(
 	box: LabelBox,
 	own: readonly AxisAlignedSegment[],

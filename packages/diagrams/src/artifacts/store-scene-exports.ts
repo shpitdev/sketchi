@@ -51,10 +51,6 @@ class ArtifactExportFailure extends Schema.TaggedError<
 	issues: FailureContextSchema.fields.issues,
 }) {}
 
-/**
- * The scene failed Excalidraw export validation before anything rendered. A build's own scene
- * failing is still an export fault; a patch's scene is the caller's to repair.
- */
 class ArtifactSceneInvalid extends Schema.TaggedError<
 	ArtifactSceneInvalid,
 	{ readonly brand: unique symbol }

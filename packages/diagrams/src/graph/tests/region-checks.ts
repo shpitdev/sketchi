@@ -72,7 +72,6 @@ export function groupRegionIssues(scene: CanvasSpec): GroupRegionIssue[] {
 	if (frames.length === 0) return [];
 	const issues: GroupRegionIssue[] = [];
 	const nodes = scene.elements.flatMap((element) => (element.type === "node" ? [element] : []));
-	// An edge that starts or ends at a composite's frame belongs to that frame too.
 	const frameOfNode = new Map([
 		...nodes.map((node) => [node.nodeId, node.frameId] as const),
 		...frames.flatMap((frame) =>
