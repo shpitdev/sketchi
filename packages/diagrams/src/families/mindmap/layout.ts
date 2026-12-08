@@ -10,7 +10,7 @@ import {
 	type CanvasPoint as ScenePoint,
 } from "@sketchi/drawing";
 
-const LEVELS = [
+const DEPTH_STYLES = [
 	{ fontSize: 20, textWidth: 160, padX: 0, padY: 0 },
 	{ fontSize: 16, textWidth: 180, padX: 16, padY: 11 },
 	{ fontSize: 14, textWidth: 150, padX: 12, padY: 9 },
@@ -83,7 +83,7 @@ interface PlacedTopic {
 }
 
 function level(depth: number) {
-	return LEVELS[Math.min(depth, LEVELS.length - 1)]!;
+	return DEPTH_STYLES[Math.min(depth, DEPTH_STYLES.length - 1)]!;
 }
 
 /** The central topic is an ellipse whose inscribed text box, as Excalidraw computes it, holds the label. */

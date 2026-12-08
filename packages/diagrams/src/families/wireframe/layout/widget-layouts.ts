@@ -14,7 +14,7 @@ import {
 	ICON,
 	LABEL,
 	LABEL_GAP,
-	MEASURE,
+	PARAGRAPH_MAX_WIDTH,
 	PLACEHOLDER_PITCH,
 	SMALL,
 	TAB_PAD,
@@ -50,7 +50,7 @@ export function layoutText(
 	path: string,
 ): Laid {
 	if (component.text) {
-		const text = wrap(component.text, Math.min(width, MEASURE), BODY);
+		const text = wrap(component.text, Math.min(width, PARAGRAPH_MAX_WIDTH), BODY);
 		return leaf(component, path, width, text.height, {
 			kind: "text",
 			text,

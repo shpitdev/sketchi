@@ -74,7 +74,7 @@ export interface JourneyLayoutIssue {
 }
 
 const LINE_HEIGHT = 1.25;
-const GAP = 4;
+const TOUCHING_GAP = 4;
 
 const boxOf = (element: { x: number; y: number; width: number; height: number }): Box => ({
 	left: element.x,
@@ -316,7 +316,7 @@ function overlapIssues(sheet: LayoutCheckSheet): JourneyLayoutIssue[] {
 				meets(
 					entry.box,
 					other.box,
-					entry.id.startsWith("text:") || other.id.startsWith("text:") ? 2 : GAP,
+					entry.id.startsWith("text:") || other.id.startsWith("text:") ? 2 : TOUCHING_GAP,
 				)
 			)
 				issues.push(issue("boxes-overlap", entry.id, `"${entry.id}" and "${other.id}" overlap.`));

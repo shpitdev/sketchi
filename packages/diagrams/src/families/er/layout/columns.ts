@@ -42,15 +42,15 @@ export interface ErPlacement {
 
 const ER_STACK_GAP = 56;
 const MIN_COLUMN_GAP = 132;
-const LANE = 20;
+const LANE_WIDTH = 20;
 const TARGET_ASPECT = 1.6;
-const FLIPPED = 0.4;
-const SAME_COLUMN = 2.5;
-const PER_SKIPPED_COLUMN = 2.5;
-const OVERFLOW = 1.5;
-const FAN = 0.4;
-const CROWD = 1;
-const CROSSING = 1;
+const FLIPPED_LINK_COST = 0.4;
+const SAME_COLUMN_COST = 2.5;
+const SKIPPED_COLUMN_COST = 2.5;
+const OVERFLOW_COST = 1.5;
+const SHARED_SIDE_COST = 0.4;
+const CROWDED_END_COST = 1;
+const CROSSING_COST = 1;
 const WIDTH_ALLOWANCE = 1.25;
 const ESTIMATED_GAP = 150;
 export const ER_FAN_STEP = 32;
@@ -146,9 +146,9 @@ function targetFor(graph: Graph, aspect = TARGET_ASPECT): Target {
 function linkCost(parent: number, child: number, sameColumn: number): number {
 	const span = child - parent;
 	if (span === 1) return 0;
-	if (span === -1) return FLIPPED;
+	if (span === -1) return FLIPPED_LINK_COST;
 	if (span === 0) return sameColumn;
-	return PER_SKIPPED_COLUMN * (Math.abs(span) - 1) + (span < 0 ? FLIPPED : 0);
+	return SKIPPED_COLUMN_COST * (Math.abs(span) - 1) + (span < 0 ? FLIPPED_LINK_COST : 0);
 }
 
 function layoutCost(
@@ -172,8 +172,8 @@ function layoutCost(
 		leave(parent, column[child]!, link.parentY);
 		leave(child, column[parent]!, link.childY);
 	}
-	for (const count of sides.values()) cost += (FAN * count * (count - 1)) / 2;
-	for (const count of rows.values()) cost += CROWD * Math.max(0, count - 2);
+	for (const count of sides.values()) cost += (SHARED_SIDE_COST * count * (count - 1)) / 2;
+	for (const count of rows.values()) cost += CROWDED_END_COST * Math.max(0, count - 2);
 	const heights = new Map<number, number>();
 	const widths = new Map<number, number>();
 	for (const [node, table] of graph.tables.entries()) {
@@ -183,13 +183,13 @@ function layoutCost(
 	}
 	for (const height of heights.values()) {
 		const excess = Math.max(0, height - target.height) / target.unit;
-		cost += OVERFLOW * excess * excess;
+		cost += OVERFLOW_COST * excess * excess;
 	}
 	const width =
 		[...widths.values()].reduce((sum, value) => sum + value, 0) +
 		ESTIMATED_GAP * Math.max(0, widths.size - 1);
 	const wider = Math.max(0, width - target.width) / target.column;
-	return cost + OVERFLOW * wider * wider;
+	return cost + OVERFLOW_COST * wider * wider;
 }
 
 function neighborSets(graph: Graph): Set<number>[] {
@@ -269,7 +269,7 @@ function descend(
 
 function assignColumns(graph: Graph, options: ErPlacementOptions): number[] {
 	const target = targetFor(graph, options.aspect);
-	const sameColumn = options.sameColumn ?? SAME_COLUMN;
+	const sameColumn = options.sameColumn ?? SAME_COLUMN_COST;
 	const column = options.start === "hub" ? hubColumns(graph) : initialColumns(graph);
 	descend(graph, column, MAX_ROUNDS, (values) => layoutCost(graph, values, target, sameColumn));
 	const crossings = new Map<string, number>();
@@ -281,7 +281,7 @@ function assignColumns(graph: Graph, options: ErPlacementOptions): number[] {
 			count = orderColumns(layersOf(graph, compacted), false).crossings;
 			crossings.set(key, count);
 		}
-		return layoutCost(graph, values, target, sameColumn) + CROSSING * count;
+		return layoutCost(graph, values, target, sameColumn) + CROSSING_COST * count;
 	});
 	return compactRanks(column);
 }
@@ -330,7 +330,7 @@ function layersOf(graph: Graph, column: readonly number[]): Layers {
 
 function stackGap(layers: Layers, above: number, below: number): number {
 	const corridors = [above, below].filter((item) => layers.corridor[item] !== undefined).length;
-	return corridors === 2 ? LANE : corridors === 1 ? CORRIDOR_GAP : ER_STACK_GAP;
+	return corridors === 2 ? LANE_WIDTH : corridors === 1 ? CORRIDOR_GAP : ER_STACK_GAP;
 }
 
 function stackOffsets(layers: Layers, items: readonly number[]): number[] {
@@ -511,7 +511,7 @@ function alignRows(layers: Layers, stack: Stack): number[] {
 	);
 }
 
-const SNAP = 40;
+const LEVEL_SNAP_DISTANCE = 40;
 
 function snapRows(layers: Layers, stack: Stack, top: number[]): number[] {
 	const around = neighborsOf(layers);
@@ -536,7 +536,7 @@ function snapRows(layers: Layers, stack: Stack, top: number[]): number[] {
 					const step = top[other]! + otherY - top[item]! - ownY;
 					return layers.column[other] !== layers.column[item] &&
 						Math.abs(step) >= 0.5 &&
-						Math.abs(step) <= SNAP
+						Math.abs(step) <= LEVEL_SNAP_DISTANCE
 						? [step]
 						: [];
 				});
@@ -671,7 +671,7 @@ function columnGaps(
 	return lanes.map((count, gap) =>
 		Math.max(
 			MIN_COLUMN_GAP,
-			2 * endRun + fans[gap]!.low + fans[gap]!.high + labels[gap]! + LANE * (count + 1),
+			2 * endRun + fans[gap]!.low + fans[gap]!.high + labels[gap]! + LANE_WIDTH * (count + 1),
 		),
 	);
 }
@@ -701,7 +701,7 @@ export function placeErTables(
 		const at = column[graph.index.get(link.parent)!]!;
 		return at === column[graph.index.get(link.child)!]! && (at === 0 || at === columns - 1);
 	})
-		? endRun + 2 * LANE
+		? endRun + 2 * LANE_WIDTH
 		: 0;
 	const lefts: number[] = [];
 	let x = outer;

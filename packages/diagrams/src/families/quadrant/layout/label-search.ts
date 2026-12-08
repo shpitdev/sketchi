@@ -290,7 +290,7 @@ export function spotsConflict(a: LabelSpot, b: LabelSpot): boolean {
 	return segmentDistance(p, q, r, t) < LEADER_SPACING;
 }
 
-const INSET = 6;
+const PLOT_EDGE_INSET = 6;
 
 const LEADER_FIRST = 22;
 
@@ -368,10 +368,10 @@ export function startSearch(
 		thorough,
 		work,
 		room: {
-			left: INSET,
-			top: INSET,
-			right: size - INSET,
-			bottom: size - INSET,
+			left: PLOT_EDGE_INSET,
+			top: PLOT_EDGE_INSET,
+			right: size - PLOT_EDGE_INSET,
+			bottom: size - PLOT_EDGE_INSET,
 		},
 		centers,
 		dots: centers.map(dotBox),

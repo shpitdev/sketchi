@@ -9,7 +9,7 @@ const LABEL_ROOM = 14;
 const LABEL_ROW = 26;
 const CLEAR_LABEL_ROW = 40;
 const DIVIDER_CLEARANCE = 8;
-const SNAP = 36;
+const STRAIGHTEN_DISTANCE = 36;
 const LOOP_SPAN = 64;
 
 export type Side = GraphAnchor["side"];
@@ -299,7 +299,7 @@ function straightenNearJogs(sheet: PortSheet): void {
 		if (partner.box !== end.toward || !horizontal(partner.side) || partner.side === end.side)
 			continue;
 		const [x, y] = [left(end.box) + end.at, left(partner.box) + partner.at];
-		if (Math.abs(x - y) < 0.5 || Math.abs(x - y) > 2 * SNAP) continue;
+		if (Math.abs(x - y) < 0.5 || Math.abs(x - y) > 2 * STRAIGHTEN_DISTANCE) continue;
 		if (portFits(sheet, partner, Math.round(x - left(partner.box))))
 			partner.at = Math.round(x - left(partner.box));
 		else if (portFits(sheet, end, Math.round(y - left(end.box))))
