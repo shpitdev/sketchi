@@ -1,4 +1,3 @@
-/** Patient intake whose self-pay branch wound down past routine scheduling and round into its far side, though the side facing it was free: two stacked decisions both end there. Round 29 (Sonnet), drawn alike in four of five samples. */
 export default {
 	id: "patient-intake-scheduling",
 	title: "Patient Intake Scheduling",

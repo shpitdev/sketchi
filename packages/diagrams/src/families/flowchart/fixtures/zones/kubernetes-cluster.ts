@@ -1,8 +1,3 @@
-/**
- * A Kubernetes cluster: an ingress namespace, a frontend namespace and a
- * backend namespace of services and pods, with a managed database and a
- * message queue outside the cluster.
- */
 export default {
 	id: "kubernetes-cluster",
 	title: "Kubernetes cluster",

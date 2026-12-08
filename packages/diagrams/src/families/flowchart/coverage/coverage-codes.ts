@@ -11,10 +11,6 @@ export const FLOWCHART_COVERAGE_CODES = [
 	"flowchart_zone_merged",
 ] as const;
 
-/**
- * What a flowchart can miss of its request: the connections drawn with arrows or explicit
- * before/then order, the steps it states, and the containers an architecture names.
- */
 export type FlowchartCoverageCode = Exclude<
 	(typeof FLOWCHART_COVERAGE_CODES)[number],
 	"quoted_text_missing"

@@ -1,4 +1,3 @@
-/** Stress case: every node in one group, including a retry loop. */
 export default {
 	id: "single-group",
 	title: "Payment retries inside the billing service",

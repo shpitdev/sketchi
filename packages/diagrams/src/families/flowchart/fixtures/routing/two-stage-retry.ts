@@ -1,4 +1,3 @@
-/** Two direct returns must not collapse onto one boundary corridor. */
 export default {
 	id: "two-stage-retry",
 	title: "Revisit earlier checks",

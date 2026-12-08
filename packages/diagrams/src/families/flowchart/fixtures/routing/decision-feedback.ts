@@ -1,4 +1,3 @@
-/** A decision's retry branch must keep its own departure side. */
 export default {
 	id: "decision-feedback",
 	title: "Retry a failed attempt",

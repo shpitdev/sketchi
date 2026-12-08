@@ -1,4 +1,3 @@
-/** An expense approval split across three teams, with a revise loop back into the first team. */
 export default {
 	id: "grouped-approval",
 	title: "Expense approval by team",

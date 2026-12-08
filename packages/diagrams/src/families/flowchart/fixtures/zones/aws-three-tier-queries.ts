@@ -1,9 +1,3 @@
-/**
- * The three-tier AWS app as models drew it, both services querying one
- * database: the API's queries once dipped below the database to hook up into
- * its foot, and the users' requests swung out around the region's name to
- * drop into the load balancer. From a generated eval sample.
- */
 export default {
 	id: "aws-architecture",
 	title: "AWS Architecture",

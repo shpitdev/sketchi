@@ -1,4 +1,3 @@
-/** An incident response whose escalation loops back to collecting evidence while the provider branch skips past it to resolution. From a generated eval sample. */
 export default {
 	id: "incident-response-provider-loop",
 	title: "Incident Response Escalation Flow",

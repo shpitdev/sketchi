@@ -1,9 +1,3 @@
-/**
- * The hybrid setup whose sync function writes to a table above it and saves
- * to an archive below: each labeled line held its label's room on its first
- * run and stepped sideways just before its target's arrowhead. From a
- * generated eval sample (Sonnet, the #533 A/B, sample 2).
- */
 export default {
 	id: "hybrid-order-flow",
 	title: "Hybrid Order Flow",

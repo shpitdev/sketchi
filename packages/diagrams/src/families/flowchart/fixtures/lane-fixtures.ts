@@ -17,13 +17,6 @@ function flowchart(fixture: object, direction: "LR" | "TB" = "LR") {
 	}).pipe(Result.getOrThrow);
 }
 
-/**
- * Swimlane flowcharts: handoffs between neighboring lanes, a loop back across
- * lanes, handoffs that skip a lane, parallel steps in one lane, a single
- * lane, and a row whose short labels leave it long for its breadth. Every step
- * must sit in its lane, lanes in declared order, and edges cross lane
- * boundaries without running along them.
- */
 export const laneFixtures = {
 	"order-fulfilment": flowchart(orderFulfilment),
 	hiring: flowchart(hiring, "TB"),

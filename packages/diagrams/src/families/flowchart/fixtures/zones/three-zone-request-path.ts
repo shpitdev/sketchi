@@ -1,9 +1,3 @@
-/**
- * The three-zone request path asked for left to right, whose public internet,
- * DMZ and private subnet a top-level wrap stacked one under another: two bands
- * missed the target aspect, so three did. From a generated eval sample (Sol,
- * the real-voice v2 prompt, #596).
- */
 export default {
 	id: "web-request-across-three-network-zones",
 	title: "Web request across three network zones",

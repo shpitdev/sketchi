@@ -166,10 +166,6 @@ function checkGroups(diagram: FlowchartDiagram, issues: FlowchartValidationIssue
 	}
 }
 
-/**
- * Nesting problems, each with its repair: a parent nobody declared, a group
- * inside itself, and zones nested deeper than FLOWCHART_MAX_GROUP_DEPTH.
- */
 function checkGroupNesting(diagram: FlowchartDiagram, issues: FlowchartValidationIssue[]): void {
 	const groups = diagram.groups ?? [];
 	const groupIds = new Set(groups.map((group) => group.id));
@@ -234,14 +230,8 @@ function checkShapedDecisions(diagram: FlowchartDiagram, issues: FlowchartValida
 	}
 }
 
-/**
- * Lane problems, each with its repair: too many lanes, a repeated lane id, a
- * node in an undeclared lane or in none, and lanes
- * declared together with groups.
- */
 function checkLanes(diagram: FlowchartDiagram, issues: FlowchartValidationIssue[]): void {
 	const lanes = diagram.lanes ?? [];
-	// Without lanes, a node that names one names a lane nobody declared.
 	if (lanes.length === 0) {
 		for (const node of diagram.nodes) {
 			if (node.lane === undefined) continue;

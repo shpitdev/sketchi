@@ -1,4 +1,3 @@
-/** Patient intake whose valid-insurance and self-pay branches crossed on their way into routine scheduling, with labels a little shorter than the detour sample. Round 29 (Sol). */
 export default {
 	id: "patient-intake-scheduling",
 	title: "Patient Intake Scheduling",

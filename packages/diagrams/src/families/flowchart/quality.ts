@@ -104,7 +104,6 @@ function connectionFaults(diagram: FlowchartDiagram, tally: QualityTally): void 
 }
 
 // Size has no penalty: the family limit decides how many steps a flowchart holds,
-// and a request that states 60 steps needs 60 nodes.
 function sparseFault(diagram: FlowchartDiagram, tally: QualityTally): void {
 	if (diagram.nodes.length < 3) {
 		fault(tally, 2, "too sparse — a useful flow needs at least 3 nodes", {
@@ -151,7 +150,6 @@ function decisionFaults(diagram: FlowchartDiagram, tally: QualityTally): void {
 			continue;
 		}
 		// A question with one stated way on stays as written: inventing a second branch
-		// would draw a step the request never named.
 		const branches = outgoing.get(node.id) ?? [];
 		if (branches.length >= 2 && branches.some((edge) => !edge.label)) {
 			unlabeledBranches += 1;
@@ -193,10 +191,6 @@ function labelFaults(diagram: FlowchartDiagram, tally: QualityTally): void {
 	}
 }
 
-/**
- * Deterministic quality assessment shared by every canonical flowchart host.
- * Each check carries an explicit code and references for targeted repairs.
- */
 export function assessFlowchartQuality(
 	diagram: FlowchartDiagram,
 	threshold: number,

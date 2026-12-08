@@ -1,9 +1,3 @@
-/**
- * The three-tier AWS app whose users' requests dropped into the load
- * balancer's top by its rounded corner: the public subnet's name stands
- * where the drop would meet the middle. From a generated eval sample (Sonnet,
- * the #533 A/B, sample 3).
- */
 export default {
 	id: "aws-architecture",
 	title: "AWS Architecture",

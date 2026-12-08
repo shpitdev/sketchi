@@ -1,4 +1,3 @@
-/** Two release paths meet at one terminal; decision branches turn once into their targets. */
 export default {
 	id: "release-fan-in",
 	title: "Fix release",

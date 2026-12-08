@@ -1,4 +1,3 @@
-/** A waitlist whose keep-waiting loop returns to the response check that the ready check hangs from. From a generated eval sample. */
 export default {
 	id: "restaurant-waitlist",
 	title: "Restaurant waitlist",

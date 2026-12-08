@@ -1,4 +1,3 @@
-/** The incident flow with the triage step drawn as a queue and the fix check straight between severity and the bridge. Its monitoring line once crossed the triage connector and its high line crossed the fix check's yes. From a live eval sample (Sol, round 20). */
 export default {
 	id: "incident-escalation",
 	title: "Incident escalation",

@@ -1,7 +1,3 @@
-/**
- * Stress case: a group whose members sit far apart in the flow, so edges leave
- * it and come back, plus a long group label and a one-node group.
- */
 export default {
 	id: "scattered-members",
 	title: "Incident handling across on-call and support",

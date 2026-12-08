@@ -1,8 +1,3 @@
-/**
- * A three-tier AWS app: a load balancer in a public subnet, services in a
- * private subnet and a database in a database subnet, all inside a VPC in a
- * region, with a bucket in the region outside the VPC.
- */
 export default {
 	id: "aws-three-tier",
 	title: "AWS three-tier app",

@@ -1,8 +1,3 @@
-/**
- * A row of four team groups with ungrouped steps between them and a decision
- * whose "No" branch skips ahead into a later group. Every wrap of its row once
- * drew that branch with a port jog main does not draw. From the #548 review.
- */
 export default {
 	id: "mixed-membership-row",
 	title: "Mixed-membership row of teams",

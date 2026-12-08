@@ -71,7 +71,6 @@ export function checkFlow(
 		return seen;
 	};
 	// Entries by the edges alone: what nothing enters, else the first node written. A
-	// question can be an entry too.
 	const unentered = nodes.filter((node) => !incoming.has(node.id)).map((node) => node.id);
 	const first = nodes[0]?.id;
 	const entries = unentered.length > 0 ? unentered : first === undefined ? [] : [first];

@@ -1,4 +1,3 @@
-/** Patient intake as the detour sample, with round 28's longer questions: the widths that drew both branches into routine scheduling cleanly. */
 export default {
 	id: "patient-intake-scheduling",
 	title: "Patient Intake Scheduling",

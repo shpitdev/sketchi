@@ -1,4 +1,3 @@
-/** Several returns share an earlier stage; its final departure/arrival ports must stay distinct. */
 export default {
 	id: "shared-feedback-returns",
 	title: "Revisit earlier checks",

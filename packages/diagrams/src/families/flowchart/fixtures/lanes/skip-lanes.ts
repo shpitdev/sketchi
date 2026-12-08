@@ -1,4 +1,3 @@
-/** Handoffs that skip a lane in both directions, a lane with parallel steps, and a single-step lane. */
 export default {
 	id: "skip-lanes",
 	title: "Purchase request",

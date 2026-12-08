@@ -1,4 +1,3 @@
-/** The incident flow with an escalation step before the bridge, so the long branches pass more ranks. From a generated eval sample. */
 export default {
 	id: "incident-escalation-flowchart",
 	title: "Incident escalation flowchart",

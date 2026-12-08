@@ -1,17 +1,15 @@
 import { slug } from "../../../ids";
 import { type FlowchartDocument } from "./document-schemas";
 
-/** Node, group and lane ids: a letter, then letters, digits, `_` or `-`, so no key reads as an integer. */
+// A letter first, so no id reads as an integer key, which object key order would move first.
 export const FLOWCHART_ID_PATTERN = /^[A-Za-z][\w-]*$/u;
 
-/** The diagram id a document builds as: its own, or one made from its title. */
 export function flowchartDocumentId(document: Pick<FlowchartDocument, "id" | "title">): string {
 	return document.id ?? (slug(document.title) || "flowchart");
 }
 
 export const quoted = (ids: Iterable<string>) => [...ids].map((id) => `"${id}"`).join(", ");
 
-/** Up to three declared ids that look like an unknown one, else every id when there are few. */
 function nearestFlowchartIds(id: string, known: Iterable<string>): string[] {
 	const ids = [...known];
 	const lower = id.toLowerCase();
@@ -46,7 +44,6 @@ function nearestFlowchartIds(id: string, known: Iterable<string>): string[] {
 	return ids.length <= 12 ? ids : [];
 }
 
-/** "Use one of …" for an id nobody declared. */
 export function unknownFlowchartIdHint(id: string, known: Iterable<string>, noun: string): string {
 	const nearest = nearestFlowchartIds(id, known);
 	return nearest.length > 0

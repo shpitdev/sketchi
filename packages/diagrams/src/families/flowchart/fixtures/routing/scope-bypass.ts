@@ -1,8 +1,3 @@
-/**
- * A decision's bypass branch and the straight path meet at one end node. The
- * bypass leaves a side vertex, so it must land on that side of the straight
- * arrival instead of crossing it. Five short steps stay in one column.
- */
 export default {
 	id: "scope-bypass",
 	title: "Diagram request",

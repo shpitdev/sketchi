@@ -1,9 +1,3 @@
-/**
- * The incident response flow whose monitoring step leads to the resolution
- * through a rank gap narrower than twice a port jog's reach: the line steps
- * 148 units sideways across a 96-unit gap, so no place for the step clears
- * both its ends. From a generated eval sample (Oct 18).
- */
 export default {
 	id: "incident-response-escalation-flow",
 	title: "Incident response escalation flow",

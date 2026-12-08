@@ -13,7 +13,6 @@ import type { FlowchartDiagram, FlowchartGroup, FlowchartNode } from "../documen
 import type { FlowchartCoverageCode } from "./coverage-codes";
 import { NEGATED_ACTION } from "./request-phrases";
 
-/** A clause that places nothing where it names: "do not put the API in the public subnet". */
 const NEGATED_PLACEMENT = new RegExp(
 	`${NEGATED_ACTION.source}|\\b(?:not|no|nor|none|outside|except|instead)\\b`,
 	"iu",
@@ -44,7 +43,6 @@ function zoneAncestors(lookup: ZoneLookup, id: string): Set<string> {
 	return chain;
 }
 
-/** The one group a zone phrase names, if exactly one does. */
 function zoneGroup(lookup: ZoneLookup, phrase: string): number | undefined {
 	const named = zoneName(phrase);
 	if (!named) return undefined;
@@ -57,7 +55,6 @@ function zoneGroup(lookup: ZoneLookup, phrase: string): number | undefined {
 	return hits.length === 1 ? hits[0] : undefined;
 }
 
-/** Groups an item names: "the subnets" names every subnet; nodes otherwise. */
 function resolveItem(lookup: ZoneLookup, item: string): { groups: number[]; node?: number } {
 	const plural =
 		/^(?:the\s+|our\s+|all\s+|both\s+)*(subnets|vpcs|namespaces|clusters|regions|zones|networks)$/iu.exec(
@@ -75,7 +72,6 @@ function resolveItem(lookup: ZoneLookup, item: string): { groups: number[]; node
 	return node === undefined ? { groups: [] } : { groups: [], node };
 }
 
-/** The longest end of a clause that names a node or zone: "saves files to a file server" names the server. */
 function namingTail(lookup: ZoneLookup, phrase: string): string {
 	const parts = phrase.trim().split(/\s+/u);
 	for (let start = 0; start < parts.length; start += 1) {
@@ -94,9 +90,7 @@ function readPlacements(
 	const { groups } = lookup;
 	const outside: string[] = [];
 	const merged: string[] = [];
-	// Two statements of one fact, such as "VPC + S3 are in us-east-1" and "the VPC … in us-east-1".
 	const checked = new Set<string>();
-	/** Each node's stated zones, and the zones whose members the request names. */
 	const zonesOf = new Map<number, { readonly container: number; readonly zone: string }[]>();
 	const withMembers = new Set<number>();
 	for (const { item, zone, node } of stated) {
@@ -119,7 +113,6 @@ function readPlacements(
 			if (checked.has(`group ${index} ${container}`)) continue;
 			checked.add(`group ${index} ${container}`);
 			if (index === container) {
-				// One group named for two zones the request nests, such as "Production VPC (eu-west-1)".
 				if (!sameZone(item, zone)) merged.push(statement);
 			} else if (!zoneAncestors(lookup, groups[index]?.parent ?? "").has(zoneId))
 				outside.push(statement);
@@ -128,8 +121,6 @@ function readPlacements(
 	return { outside, merged, zonesOf, withMembers };
 }
 
-// "the VPC, queue and table are all in eu-west-1": the queue sits beside the VPC, not in it. A
-// node drawn inside a zone whose members the request names, but not it, adds a placement.
 function unstatedPlacements(
 	lookup: ZoneLookup,
 	nodes: readonly FlowchartNode[],
@@ -163,10 +154,6 @@ function unstatedPlacements(
 	return added;
 }
 
-/**
- * What the request puts inside a named zone, as "ALB (public subnet)" or "VPC + S3 are in
- * us-east-1", drawn outside it.
- */
 export function checkContainment(
 	request: string,
 	nodes: readonly FlowchartNode[],
@@ -234,11 +221,6 @@ export function checkNamedZones(
 	}
 }
 
-/**
- * A named zone the diagram lacks, quoted with the zone the request puts it in and the steps it
- * puts in it: '"corporate network" (inside "on-prem data center", holding "Office staff" and
- * "Legacy ERP")', so a repair draws the group whole.
- */
 function missingZone(
 	named: NamedZone,
 	zones: readonly NamedZone[],
@@ -246,7 +228,6 @@ function missingZone(
 	nodes: readonly FlowchartNode[],
 	matchNode: (item: string) => number | undefined,
 ): string {
-	/** The zone a phrase names, a bare "the VPC" standing for the request's one qualified VPC. */
 	const resolved = (phrase: string) => {
 		const zone = zoneName(phrase);
 		if (!zone || zone.modifiers.length > 0) return zone;
@@ -288,10 +269,6 @@ interface NamedZone {
 	readonly modifiers: readonly string[];
 }
 
-/**
- * The one qualified zone of a kind the request names ("production VPC"), which a bare mention of
- * that kind ("the VPC") refers back to; none when the request names several or none.
- */
 function qualifiedZone(
 	zones: readonly NamedZone[],
 	heads: readonly string[],
@@ -304,24 +281,17 @@ function qualifiedZone(
 	return qualified.size === 1 ? [...qualified.values()][0] : undefined;
 }
 
-/** What a request places in a zone: a step or zone, the zone's phrase, and the node it names. */
 interface Placement {
 	readonly item: string;
 	readonly zone: string;
 	readonly node?: number;
 }
 
-/**
- * Every placement a request states: "ALB (public subnet)", "the VPC and queue are in
- * eu-west-1", "staff and ERP, both on the corporate network", "gateway in our production VPC",
- * and a line headed by a zone. `tail` picks the words of a clause's end that name its item.
- */
 function placementStatements(
 	request: string,
 	nodes: readonly FlowchartNode[],
 	tail: (phrase: string) => string = (phrase) => phrase,
 ): Placement[] {
-	/** Nodes a phrase names in full: "office staff enter orders in the legacy ERP" names both. */
 	const mentioned = (phrase: string) => {
 		const said = new Set(stems(phrase));
 		return nodes.flatMap((node, index) => {
@@ -337,8 +307,6 @@ function placementStatements(
 	}
 	for (const sentence of request.split(/[.;\n]/u).map((part) => part.trim())) {
 		if (NEGATED_PLACEMENT.test(sentence)) continue;
-		// "the VPC, queue and table are all in eu-west-1, in our AWS cloud": each item in the first
-		// zone, and that zone in the second.
 		const located =
 			/^(.*?)\s+(?:are|is|sit|sits|live|lives|run|runs|stay|stays)\s+(?:all\s+|both\s+)?(?:in|inside|within|on)\s+([^,]+)(?:,\s*(?:all\s+)?(?:in|inside|within|on)\s+([^,]+))?/iu.exec(
 				sentence,
@@ -349,7 +317,6 @@ function placementStatements(
 			if (zoneName(located[3] ?? ""))
 				stated.push({ item: located[2] ?? "", zone: located[3] ?? "" });
 		}
-		// "office staff enter orders in the legacy ERP, both on the corporate network".
 		const both = /^(.*),\s*both\s+(?:are\s+)?(?:in|inside|within|on)\s+([^,]+)$/iu.exec(sentence);
 		const pair = both ? mentioned(both[1] ?? "") : [];
 		if (both && pair.length === 2 && zoneName(both[2] ?? "")) {
@@ -357,8 +324,6 @@ function placementStatements(
 				stated.push({ item: nodes[node]?.label ?? "", zone: both[2] ?? "", node });
 		}
 	}
-	// "VPN gateway in our production VPC → order API in the VPC's private subnet": each step in the
-	// zone right after it, and a possessive zone in its owner.
 	for (const segment of request.split(/→|->|=>|[\n.;:(),]/u)) {
 		if (NEGATED_PLACEMENT.test(segment)) continue;
 		const pieces = segment.split(/\s+(?:in|inside|within)\s+/iu);
@@ -366,7 +331,6 @@ function placementStatements(
 			const possessive = /^(.*?)['’]s\s+(.+)$/u.exec(pieces[index] ?? "");
 			const zone = possessive?.[2] ?? pieces[index] ?? "";
 			if (!zoneName(zone)) continue;
-			// "VPC + S3 are in us-east-1" lists its items before the verb.
 			const items = (pieces[index - 1] ?? "")
 				.replace(/\s+(?:are|is|sit|sits|live|lives|run|runs|stay|stays)(?:\s+(?:all|both))?$/iu, "")
 				.split(/\s*\+\s*|\s*&\s*|\s+and\s+/u);
@@ -375,8 +339,6 @@ function placementStatements(
 				stated.push({ item: zone, zone: possessive[1] ?? "" });
 		}
 	}
-	// A line headed by a zone ("on-prem data center: … on the corporate network") puts every zone
-	// it places something in inside that zone.
 	for (const line of request.split("\n")) {
 		const heading = /^\s*([^:\n]{1,60}?)\s*:\s*(.+)$/u.exec(line);
 		const head = heading?.[1] ?? "";
@@ -398,7 +360,6 @@ function placementStatements(
 	return stated;
 }
 
-/** A zone a phrase names: a container phrase, or a named cloud ("our AWS cloud") where it locates something. */
 function zoneName(
 	phrase: string,
 ): { readonly heads: readonly string[]; readonly modifiers: readonly string[] } | undefined {
@@ -411,7 +372,6 @@ function zoneName(
 	return modifiers.length > 0 ? { heads: ["cloud"], modifiers } : undefined;
 }
 
-/** Whether two phrases name the same kind of zone, such as "the data center" and "on-prem data center". */
 function sameZone(a: string, b: string): boolean {
 	const left = zoneName(a);
 	const right = zoneName(b);
@@ -420,7 +380,6 @@ function sameZone(a: string, b: string): boolean {
 	);
 }
 
-/** Container nouns that are names on their own, and ones that name a container only with a modifier. */
 const CONTAINER_HEADS = /^(?:subnet|vpc|vnet|namespac|dmz|data ?cent(?:er|re))$/u;
 const QUALIFIED_HEADS = /^(?:network|zon|region|cluster)$/u;
 const CONTAINER_PHRASE =
@@ -430,21 +389,14 @@ const NOT_A_NAME = new Set(
 		" ",
 	),
 );
-/** Words that point at a zone: whatever precedes one in a zone phrase is not its name. */
 const DETERMINERS = new Set("a an the our your their its this that each every all both".split(" "));
-/** Words that place a zone: whatever precedes one in a zone phrase is not its name. */
 const LOCATIVE = new Set(
 	"in on at for with by from into onto of to inside within across outside throughout behind under over between among beyond through via near beside around toward towards against past upon below above beneath alongside".split(
 		" ",
 	),
 );
 
-/**
- * The words of a zone phrase's lead that name the zone: those after its last preposition or
- * determiner, so "an ALB inside one VPC" names a VPC and "users reach the VPC" no "reach VPC". A
- * number stays part of the name ("Layer 2 network"), and a capitalized preposition before another
- * capitalized word starts one ("Inside Sales network").
- */
+// A capitalized preposition before another capitalized word starts a name ("Inside Sales network").
 function zoneNameWords(lead: string): string[] {
 	const tokens = lead.trim().split(/\s+/u).filter(Boolean);
 	const capitalized = (word: string | undefined) => word !== undefined && /^[A-Z]/u.test(word);

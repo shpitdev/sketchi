@@ -1,9 +1,3 @@
-/**
- * The hybrid setup with labeled lines, its orders table and invoice archive one
- * rank in a band hanging under the sync function, so the archive stands behind
- * the table. From a generated eval sample (Sonnet, round 19, sample 3), whose
- * lines to both hooked around the region's margin.
- */
 export default {
 	id: "hybrid-cloud-labeled",
 	title: "Hybrid setup: on-prem data center to AWS",

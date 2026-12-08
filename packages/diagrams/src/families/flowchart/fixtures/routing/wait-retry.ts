@@ -1,4 +1,3 @@
-/** A later decision retries an earlier branching decision. */
 export default {
 	id: "wait-retry",
 	title: "Wait and retry",

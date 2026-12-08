@@ -1,9 +1,3 @@
-/**
- * Expense approval across three team groups, read left to right, whose
- * rejected report goes straight back for review once revised. Drawn as one
- * row of groups it ran 4.26:1. From a generated eval sample (Sonnet, round 25,
- * sample 3).
- */
 export default {
 	id: "expense-approval-process",
 	title: "Expense Approval Process",

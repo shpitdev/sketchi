@@ -57,7 +57,7 @@ const flowchartContracts = familyBuildContracts({
 });
 
 function moveRequestOutOfSpec(input: unknown) {
-	// Agents sometimes put the user's request inside the document. It belongs to this build.
+	// Agents sometimes put the user's request inside the document.
 	if (typeof input !== "object" || input === null || !("spec" in input) || "request" in input)
 		return Result.succeed(input);
 	const spec = input.spec;

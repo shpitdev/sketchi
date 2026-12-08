@@ -1,4 +1,3 @@
-/** Incident response across three actors, with a handoff that skips a lane and a mitigation loop back across lanes. */
 export default {
 	id: "incident-response-lanes",
 	title: "Incident response",

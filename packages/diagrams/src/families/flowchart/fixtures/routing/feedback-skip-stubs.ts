@@ -1,4 +1,3 @@
-/** Skip routes must not occupy later routes' endpoint stubs after a retry moves sides. */
 export default {
 	id: "feedback-skip-stubs",
 	title: "Retry with skipped stages",

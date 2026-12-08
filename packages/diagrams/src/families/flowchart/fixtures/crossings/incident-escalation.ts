@@ -1,4 +1,3 @@
-/** An incident flow whose high-severity branch skips straight to the bridge while a monitoring branch and a fix branch skip to the end. From a generated eval sample. */
 export default {
 	id: "incident-escalation",
 	title: "Incident escalation",

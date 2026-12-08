@@ -1,9 +1,3 @@
-/**
- * The ten-node hybrid setup whose region's wrap beside the data center left
- * the sync function's lines to the orders table and the invoice PDF crossing
- * once, which one line's side change removes, so the data center stacked
- * above the cloud. From a generated eval sample (Sol, the #538 A/B, sample 1).
- */
 export default {
 	id: "hybrid-order-processing",
 	title: "Hybrid order processing",

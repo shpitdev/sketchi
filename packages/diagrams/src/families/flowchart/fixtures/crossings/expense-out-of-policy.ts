@@ -1,4 +1,3 @@
-/** An expense flow whose short out-of-policy branch once set its label so close beside its line that the arrowhead's wing touched the text. From a live eval sample (Sol, round 20). */
 export default {
 	id: "expense-reimbursement",
 	title: "Expense reimbursement",

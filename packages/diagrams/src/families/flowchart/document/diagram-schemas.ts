@@ -9,12 +9,6 @@ const Metadata = Schema.Record(Schema.String, Schema.Unknown);
 const LayoutDirectionSchema = Schema.Literals(["TB", "BT", "LR", "RL"]);
 const EdgeRoutingSchema = Schema.Literals(["straight", "orthogonal", "curved"]);
 
-/**
- * What a group stands for in an architecture: a provider's cloud or an
- * on-premises data center, a corporate, on-premises or hybrid network, a
- * region, an availability zone, a VPC and its subnets, or a cluster and its
- * namespaces. Each draws its own way.
- */
 export const FLOWCHART_ZONE_KINDS = [
 	"cloud",
 	"datacenter",
@@ -29,30 +23,16 @@ export const FLOWCHART_ZONE_KINDS = [
 export const FlowchartZoneKindSchema = Schema.Literals(FLOWCHART_ZONE_KINDS);
 export type FlowchartZoneKind = typeof FlowchartZoneKindSchema.Type;
 
-/**
- * A labeled region that holds nodes together, such as a team, a phase, or a
- * zone of an architecture. Nodes join one by setting `group` to its id, and a
- * group sits inside another by setting `parent` to that group's id. A group
- * with a parent or a kind draws as a zone: an outline styled by its kind, with
- * its label in a header strip inside it. Other groups draw as frames.
- */
 export const FlowchartGroup = Schema.Struct({
 	id: NonEmptyString,
 	label: NonEmptyString,
-	/** The id of the declared group this group sits inside. */
 	parent: Schema.optional(NonEmptyString),
 	kind: Schema.optional(FlowchartZoneKindSchema),
-	/** A catalog mark drawn before the group's label, such as its platform's logo. */
 	icon: Schema.optional(DiagramIconRef),
 }).annotate({ identifier: "FlowchartGroup" });
 
 export interface FlowchartGroup extends Schema.Schema.Type<typeof FlowchartGroup> {}
 
-/**
- * A swimlane: a full-length band for one actor, such as a customer, a team or
- * a system, drawn in declared order. Nodes join one by setting `lane` to its
- * id; a diagram with lanes puts every node in one, and declares no groups.
- */
 const FlowchartLane = Schema.Struct({
 	id: NonEmptyString,
 	label: NonEmptyString,
@@ -60,19 +40,10 @@ const FlowchartLane = Schema.Struct({
 
 interface FlowchartLane extends Schema.Schema.Type<typeof FlowchartLane> {}
 
-/**
- * Shapes an infrastructure node draws as in place of its kind's: a database
- * cylinder, a queue lying on its side, a document with a wavy foot, or object
- * storage as a bucket.
- */
 export const FLOWCHART_NODE_SHAPES = ["database", "queue", "document", "storage"] as const;
 export const FlowchartNodeShapeSchema = Schema.Literals(FLOWCHART_NODE_SHAPES);
 export type FlowchartNodeShape = typeof FlowchartNodeShapeSchema.Type;
 
-/**
- * Colors a node may take, each drawn as its stroke over a pale tint of it, so the label
- * stays readable.
- */
 export const FLOWCHART_NODE_COLORS = {
 	red: { stroke: "#dc2626", fill: "#fee2e2" },
 	orange: { stroke: "#ea580c", fill: "#ffedd5" },
@@ -168,13 +139,10 @@ const FlowchartNodeKindSchema = Schema.Literals(["start", "process", "decision",
 export const FlowchartNode = Schema.Struct({
 	id: NonEmptyString,
 	label: NonEmptyString,
-	/** The id of the declared group this node belongs to. */
 	group: Schema.optional(NonEmptyString),
-	/** The id of the declared lane this node sits in. */
 	lane: Schema.optional(NonEmptyString),
 	shape: Schema.optional(FlowchartNodeShapeSchema),
 	icon: Schema.optional(DiagramIconRef),
-	/** A palette color the node draws in, its stroke over a pale tint. */
 	color: Schema.optional(FlowchartNodeColorSchema),
 	metadata: withDefault(Metadata, {}),
 	description: Schema.optional(NonEmptyString),
@@ -213,7 +181,6 @@ export interface FlowchartDiagram extends Schema.Schema.Type<typeof FlowchartDia
 
 export type FlowchartNodeKind = typeof FlowchartNodeKindSchema.Type;
 
-/** Counts and domain nouns shown by generation consumers. */
 export function counts(diagram: FlowchartDiagram) {
 	return { nodeCount: diagram.nodes.length, edgeCount: diagram.edges.length };
 }

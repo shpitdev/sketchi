@@ -1,7 +1,6 @@
 import { type FlowchartNodeKind } from "./diagram-schemas";
 import { type FlowchartDocumentPair } from "./edge-pairs";
 
-/** Whether a label asks a question: a decision whatever its edges. */
 function asksQuestion(label: string): boolean {
 	return label.trim().endsWith("?");
 }
@@ -11,14 +10,8 @@ interface Degrees {
 	outgoing: number;
 }
 
-/**
- * Roles read from the edges. A decision is a node whose label asks a question, or
- * that is drawn as a diamond, and that something leaves; labeled edges out of any other node (an architecture's
- * "write orders", "publish jobs") stay plain labeled edges. Any other node nothing
- * enters is an entry (start) and one nothing leaves an end.
- * When every node is entered, as when a loop returns to the first step, the first
- * node written is the entry.
- */
+// A labeled edge alone never makes a decision: an architecture's "write orders" stays a plain
+// labeled edge.
 export function deriveFlowchartKinds(
 	nodes: readonly { readonly id: string; readonly label: string; readonly diamond?: boolean }[],
 	pairs: readonly Pick<FlowchartDocumentPair, "source" | "target" | "label">[],

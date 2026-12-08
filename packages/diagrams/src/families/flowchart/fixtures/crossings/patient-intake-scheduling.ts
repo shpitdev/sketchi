@@ -1,4 +1,3 @@
-/** Patient intake whose valid-insurance branch and self-pay branch both end at routine scheduling. From a generated eval sample. */
 export default {
 	id: "patient-intake-scheduling",
 	title: "Patient Intake Scheduling",

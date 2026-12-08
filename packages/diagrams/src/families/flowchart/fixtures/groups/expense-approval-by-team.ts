@@ -1,8 +1,3 @@
-/**
- * Expense approval across three team groups, read left to right, with a
- * rejection that the employee revises and resubmits. Drawn as one row of
- * groups it ran 4.96:1. From a generated eval sample (Sol, round 25, sample 4).
- */
 export default {
 	id: "expense-approval-process-by-team",
 	title: "Expense Approval Process by Team",

@@ -27,23 +27,14 @@ import { flowchartGroupTree } from "./document/containment";
 import { resolveFlowchartReference } from "./document/references";
 import { unknownFlowchartIdHint } from "./document/document-ids";
 
-/**
- * Edits to a flowchart document, each addressing nodes, groups and lanes by id
- * and edges by [from, to]. `set` takes the document's own shape, so a model that
- * can write a flowchart can change one.
- */
-
 const Label = Schema.NonEmptyString;
 
-/** Fields of a node to change; null clears an optional field. */
 const NodeChangeSchema = Schema.Struct({
 	label: Schema.optionalKey(Label),
 	note: Schema.optionalKey(Schema.NullOr(Schema.NonEmptyString)),
 	shape: Schema.optionalKey(Schema.NullOr(Schema.Literals([...FLOWCHART_NODE_SHAPES, "diamond"]))),
 	icon: Schema.optionalKey(FlowchartNodeIconSchema),
-	/** The node’s innermost group; null clears it. */
 	group: Schema.optionalKey(Schema.NullOr(Schema.NonEmptyString)),
-	/** The lane of whoever does the step. */
 	lane: Schema.optionalKey(Schema.NullOr(Schema.NonEmptyString)),
 	color: Schema.optionalKey(Schema.NullOr(FlowchartNodeColorSchema)),
 });
@@ -51,19 +42,15 @@ const NodeChangeSchema = Schema.Struct({
 const GroupChangeSchema = Schema.Struct({
 	label: Schema.optionalKey(Label),
 	kind: Schema.optionalKey(Schema.NullOr(Schema.Literals(FLOWCHART_ZONE_KINDS))),
-	/** Replaces what the group lists. */
 	contains: Schema.optionalKey(Schema.Array(Schema.NonEmptyString)),
 });
 
-/** Adds a node into an existing edge: a → b becomes a → node → b. */
 const FlowchartInsertEditSchema = Schema.Struct({
 	op: Schema.Literal("insert"),
-	/** The new node, as { id: label } or { id: { label, … } }. */
 	node: Schema.Record(Schema.String, FlowchartDocumentNodeSchema),
 	between: Schema.Tuple([Schema.NonEmptyString, Schema.NonEmptyString]),
 });
 
-/** Merges a partial document: new ids add, existing ids merge, null removes. */
 const FlowchartSetEditSchema = Schema.Struct({
 	op: Schema.Literal("set"),
 	title: Schema.optionalKey(Schema.NonEmptyString),
@@ -77,17 +64,14 @@ const FlowchartSetEditSchema = Schema.Struct({
 		),
 	),
 	groups: Schema.optionalKey(Schema.Record(Schema.String, Schema.NullOr(GroupChangeSchema))),
-	/** A lane's label, or null to remove it; a node's lane says who does it. */
 	lanes: Schema.optionalKey(Schema.Record(Schema.String, Schema.NullOr(Label))),
 });
 
-/** Adds edges, or relabels an edge that exists. */
 const FlowchartConnectEditSchema = Schema.Struct({
 	op: Schema.Literal("connect"),
 	edges: Schema.Array(FlowchartDocumentEdgeSchema),
 });
 
-/** Removes edges. */
 const FlowchartDisconnectEditSchema = Schema.Struct({
 	op: Schema.Literal("disconnect"),
 	edges: Schema.Array(Schema.Tuple([FlowchartEdgeEndSchema, FlowchartEdgeEndSchema])),
@@ -105,7 +89,6 @@ export const FlowchartEditsSchema = Schema.Array(FlowchartEditSchema).check(
 	Schema.isMinLength(1, { message: "Expected at least one edit" }),
 );
 
-/** A reason an edit list cannot apply, at the path of the op that names it. */
 interface FlowchartEditIssue {
 	readonly code: "unknown_edit_target" | "invalid_edit";
 	readonly path: string;
@@ -117,12 +100,10 @@ export type FlowchartEditResult =
 	| {
 			readonly ok: true;
 			readonly document: FlowchartDocument;
-			/** Each reference resolved to a declared id it does not spell exactly, at its path. */
 			readonly notes: readonly string[];
 	  }
 	| { readonly ok: false; readonly issues: readonly FlowchartEditIssue[] };
 
-/** One editable pair, retaining the authored edge that gives a fan-out its branch identity. */
 interface Edge {
 	readonly source: string;
 	readonly target: string;
@@ -143,7 +124,6 @@ type Mutable = {
 
 const pairKey = (source: string, target: string) => `${source}\u0000${target}`;
 
-/** Split list ends for pair-addressed edits without losing their shared branch. */
 function singlePairs(edges: readonly FlowchartDocumentEdge[], firstBranch = 0): Edge[] {
 	return edges.flatMap(([from, to, label], index) =>
 		flowchartEdgeEndIds(from).flatMap((source) =>
@@ -159,7 +139,6 @@ function singlePairs(edges: readonly FlowchartDocumentEdge[], firstBranch = 0): 
 
 const ends = (edge: Edge) => [edge.source, edge.target] as const;
 
-/** Rejoin only pairs from the same authored branch, separately for each source. */
 function documentEdges(edges: readonly Edge[]): FlowchartDocumentEdge[] {
 	const branches = new Map<
 		string,
@@ -182,7 +161,6 @@ function documentEdges(edges: readonly Edge[]): FlowchartDocumentEdge[] {
 	});
 }
 
-/** Replace or add an entry in an ordered map, a new one after `after` when given. */
 function upsert<V>(entries: [string, V][], id: string, value: V, after?: string): [string, V][] {
 	const index = entries.findIndex(([key]) => key === id);
 	if (index >= 0) return entries.map((entry, at) => (at === index ? [id, value] : entry));
@@ -191,7 +169,6 @@ function upsert<V>(entries: [string, V][], id: string, value: V, after?: string)
 	return [...entries.slice(0, position + 1), [id, value], ...entries.slice(position + 1)];
 }
 
-/** Drop a node from member lists, pruning only the groups its removal empties. */
 function removeNodeFromGroups(state: Mutable, id: string, affected: ReadonlySet<string>): void {
 	state.groups = state.groups.map(([key, group]) => [
 		key,
@@ -222,7 +199,6 @@ function removeNodeFromGroups(state: Mutable, id: string, affected: ReadonlySet<
 		]);
 }
 
-/** A node value with a change merged in; null clears a field. */
 function mergeNode(
 	current: FlowchartDocumentNode,
 	change: FlowchartDocumentNode | typeof NodeChangeSchema.Type,
@@ -231,7 +207,6 @@ function mergeNode(
 		return typeof current === "string" ? change : { ...current, label: change };
 	}
 	const merged: Record<string, unknown> = { ...flowchartNodeDetails(current) };
-	// A bare label merged with details keeps its label.
 	for (const [key, value] of Object.entries(change)) {
 		if (value === null && key !== "icon") delete merged[key];
 		else merged[key] = value;
@@ -240,11 +215,6 @@ function mergeNode(
 	return Object.keys(details).length === 1 ? details.label : details;
 }
 
-/**
- * Containers with changes merged in: new ids add, fields merge, `contains`
- * replaces, and null removes a container while the containers that listed it list
- * what it held instead.
- */
 function setContainers<C extends { readonly label: string; readonly contains?: readonly string[] }>(
 	entries: [string, C][],
 	changes: Readonly<Record<string, Record<string, unknown> | null>> | undefined,
@@ -311,7 +281,6 @@ function setContainers<C extends { readonly label: string; readonly contains?: r
 	return result;
 }
 
-/** Lanes with changes merged in: a label adds or renames a lane, and null removes it. */
 function setLanes(
 	entries: [string, string][],
 	changes: Readonly<Record<string, string | null>> | undefined,
@@ -362,10 +331,6 @@ function toDocument(state: Mutable): FlowchartDocument {
 	};
 }
 
-/**
- * Two changes to one id as one, field by field: a string is a label, null removes. Undefined when
- * they disagree.
- */
 function mergeChanges(left: unknown, right: unknown): unknown {
 	if (left === null || right === null) return left === right ? null : undefined;
 	const fields = (value: unknown): Record<string, unknown> | undefined =>
@@ -380,14 +345,10 @@ function mergeChanges(left: unknown, right: unknown): unknown {
 	return typeof left === "string" && typeof right === "string" ? left : merged;
 }
 
-/** The fields a node's details may hold, besides the id an inserted node may carry inline. */
 const NODE_DETAIL_FIELDS = new Set(["label", "note", "shape", "icon", "color", "group", "lane"]);
 
-/**
- * The node an insert adds, as { id: label } or { id: { label, … } }, or written flat as
- * { id, label, … }, which models often reach for. { id } alone names a node the edits already
- * declared, which has no node value of its own here.
- */
+// Models often write an inserted node flat, as { id, label, … }. { id } alone names a node the
+// edits already declared, which has no node value of its own here.
 function insertedNodeEntries(
 	node: Readonly<Record<string, FlowchartDocumentNode>>,
 ): [string, FlowchartDocumentNode | undefined][] {
@@ -415,7 +376,6 @@ interface EditSession {
 	nextBranch: number;
 	readonly issues: FlowchartEditIssue[];
 	readonly notes: string[];
-	/** Edges a removal joined across the removed node, and edges the edits wrote themselves. */
 	readonly bridges: Set<Edge>;
 	readonly added: Set<Edge>;
 }
@@ -423,7 +383,6 @@ interface EditSession {
 type SetEdit = Extract<FlowchartEdit, { op: "set" }>;
 
 // List ends multiply: count what the document and each edit's edges would draw before
-// expanding any of them.
 function oversizedEdits(
 	document: FlowchartDocument,
 	edits: readonly FlowchartEdit[],
@@ -485,7 +444,6 @@ function edgeIndex(state: Mutable, source: string, target: string): number {
 	return state.edges.findIndex((edge) => edge.source === source && edge.target === target);
 }
 
-/** A reference as the id it resolves to, by id, spelling or label; unchanged when none. */
 function resolveIn(
 	session: EditSession,
 	reference: string,
@@ -528,10 +486,6 @@ function edgeRef<E extends readonly [FlowchartEdgeEnd, FlowchartEdgeEnd, ...unkn
 	] as unknown as E;
 }
 
-/**
- * A change map keyed by the ids its keys resolve to. Two keys that name one id (its id and its
- * label) merge their fields; changes that disagree, or a removal beside a change, are refused.
- */
 function resolvedKeys<V>(
 	session: EditSession,
 	changes: Readonly<Record<string, V>> | undefined,
@@ -562,7 +516,6 @@ function resolvedKeys<V>(
 	return Object.fromEntries([...resolved].map(([id, { value }]) => [id, value]));
 }
 
-/** Drop a node, joining its one way in to its one way out. */
 function removeNode(session: EditSession, id: string): void {
 	const { state } = session;
 	const tree = flowchartGroupTree(toDocument(state));
@@ -606,8 +559,6 @@ function removeNode(session: EditSession, id: string): void {
 	removeNodeFromGroups(state, id, affected);
 }
 
-// The new node joins the lane of the step before it unless it names its own,
-// and the innermost group holding both ends.
 function placeInsertedNode(
 	state: Mutable,
 	id: string,
@@ -619,7 +570,6 @@ function placeInsertedNode(
 	if (lane !== undefined && flowchartNodeDetails(node).lane === undefined) {
 		state.nodes = upsert(state.nodes, id, mergeNode(node, { lane }));
 	}
-	// The innermost group around both ends, read from the derived tree.
 	const tree = flowchartGroupTree(toDocument(state));
 	const chain = (node: string) => {
 		const groups: string[] = [];
@@ -667,7 +617,6 @@ function applyInsert(
 	const [id, given] = entry;
 	const from = nodeRef(session, edit.between[0], `${at}.between[0]`);
 	const to = nodeRef(session, edit.between[1], `${at}.between[1]`);
-	// A node the edits declared but have not wired yet may be inserted; one in the flow may not.
 	const declared = state.nodes.find(([key]) => key === id)?.[1];
 	const wired = state.edges.some((edge) => edge.source === id || edge.target === id);
 	if (declared !== undefined && wired) {
@@ -709,7 +658,6 @@ function applyInsert(
 	const onward: Edge = { source: id, target: to, branch: session.nextBranch++ };
 	session.added.add(into).add(onward);
 	// Splitting a removal's joining edge leaves two joining halves, each dropped if the
-	// edits also lead around it.
 	if (old && session.bridges.delete(old)) session.bridges.add(into).add(onward);
 	state.edges.splice(position, 1, into, onward);
 	state.nodes = upsert(state.nodes, id, node, from);
@@ -819,7 +767,6 @@ function applyConnect(
 			session.nextBranch++,
 		);
 		// A connect joins the source's existing branch with this label, whether
-		// extending it or moving a target out of a differently labeled fan-out.
 		const labelKey = (label: string | undefined) => label?.trim().toLowerCase() ?? "";
 		const existingBranches = new Map<string, Edge>();
 		for (const pair of pairs) {
@@ -887,9 +834,8 @@ function applyDisconnect(
 	});
 }
 
-// A removal's joining edge goes when the edits replace it: an edge they added leaves its source
-// on the same branch (same label) and leads on to its target, as a split step's two new steps do.
-// Another branch reaching the target keeps the joining edge, so no branch is lost.
+// An edit's own edge replaces a removal's joining edge only on the same branch; another branch
+// reaching the target keeps it, so no branch is lost.
 function dropReplacedBridges(session: EditSession): void {
 	const { state } = session;
 	const branchKey = (label: string | undefined) => label?.trim().toLowerCase() ?? "";
@@ -922,7 +868,6 @@ function dropReplacedBridges(session: EditSession): void {
 	}
 }
 
-// Deduplicate pairs, then serialize their retained branch identities as list ends.
 function dedupeEdges(state: Mutable): void {
 	const seen = new Set<string>();
 	state.edges = state.edges.filter((edge) => {
@@ -933,11 +878,7 @@ function dedupeEdges(state: Mutable): void {
 	});
 }
 
-/**
- * Apply edits in order to a document. The result is an unchecked document: build
- * it as any other to learn whether it holds together. An edit that names an id or
- * an edge the document lacks stops the whole list, at its path.
- */
+// The result is unchecked: build it as any other document to learn whether it holds together.
 export function applyFlowchartEdits(
 	document: FlowchartDocument,
 	edits: readonly FlowchartEdit[],
@@ -971,7 +912,6 @@ export function applyFlowchartEdits(
 	return { ok: true, document: toDocument(session.state), notes: session.notes };
 }
 
-/** Decode unknown input as an edit list, every schema problem at once. */
 export const decodeFlowchartEdits = Schema.decodeUnknownResult(FlowchartEditsSchema, {
 	errors: "all",
 });

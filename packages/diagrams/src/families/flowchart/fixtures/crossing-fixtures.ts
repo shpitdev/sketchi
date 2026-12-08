@@ -29,12 +29,6 @@ function flowchart(fixture: object) {
 	}).pipe(Result.getOrThrow);
 }
 
-/**
- * Generated flowcharts whose layouts drew avoidable crossings: long branches
- * that skip ranks, nested loops on one side, two arrivals that swap at their
- * target, a branch that ran tangent to a terminal it passed, and branches
- * merging into one end that crossed or wound round to its far side.
- */
 export const crossingFixtures = {
 	"incident-escalation": flowchart(incidentEscalation),
 	"incident-escalation-bridge": flowchart(incidentEscalationBridge),

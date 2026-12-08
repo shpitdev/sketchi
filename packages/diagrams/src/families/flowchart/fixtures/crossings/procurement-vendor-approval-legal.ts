@@ -1,4 +1,3 @@
-/** Vendor approval as another sample drew it, the renegotiation loop on the other side of legal. From a generated eval sample. */
 export default {
 	id: "procurement-vendor-approval",
 	title: "Procurement Vendor Approval",

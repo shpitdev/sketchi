@@ -1,4 +1,3 @@
-/** Three remediation paths meet at one decision, and a retry loop rejoins a centered spine. */
 export default {
 	id: "stability-fan-in",
 	title: "Incident remediation",

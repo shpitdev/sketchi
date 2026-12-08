@@ -37,7 +37,6 @@ function flowchartIssues(
 	return issues;
 }
 
-/** Flowchart issues whose fix moves edges rather than only adding to the diagram. */
 const REROUTING_CODES: ReadonlySet<FlowchartCoverageCode> = new Set([
 	"flowchart_connection_missing",
 	"flowchart_return_step_missing",
@@ -54,12 +53,6 @@ function edgeLinks(
 	return edges.map((edge) => linkLabel(names, edge.source, edge.target));
 }
 
-/**
- * Whether a repair keeps every step the request names and every edge. A missing arrow, return
- * step or check may need an edge moved; the steps the request names stay either way. A borrowed
- * step loses only the arrows that borrow it, and a split step's dead-end copy merges into the
- * step by label.
- */
 function keepsFlowchartStructure(
 	request: string,
 	original: FlowchartDiagram,

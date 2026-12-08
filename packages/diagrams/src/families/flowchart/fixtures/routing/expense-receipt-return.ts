@@ -1,9 +1,3 @@
-/**
- * The expense flow whose receipt request returns to the receipt check: the
- * check sends its two branches out by its side vertices, so the return wound
- * round to the check's far side, beside a branch, instead of rising into its
- * free bottom vertex. From a generated eval sample (Sol, the #538 A/B, sample 3).
- */
 export default {
 	id: "expense-reimbursement",
 	title: "Expense reimbursement",

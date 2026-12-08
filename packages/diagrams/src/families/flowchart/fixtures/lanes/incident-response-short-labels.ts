@@ -1,4 +1,3 @@
-/** Incident response across three actors with round 29's shorter labels: its shorter decision left the row of lanes past 2.5:1. Round 29 (Sonnet). */
 export default {
 	id: "incident-response",
 	title: "Incident Response",
