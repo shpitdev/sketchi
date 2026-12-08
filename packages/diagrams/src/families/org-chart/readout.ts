@@ -46,9 +46,22 @@ function onOutline(point: { x: number; y: number }, box: NodeSceneElement): bool
  * every name and title inside its card, and no dotted line's label over a card.
  */
 export function orgChartLayoutIssues(scene: CanvasSpec): OrgChartLayoutIssue[] {
-	const issues: OrgChartLayoutIssue[] = [];
 	const cards = scene.elements.filter(isCard);
 	const byNode = new Map(cards.map((card) => [card.nodeId, card]));
+	const arrows = scene.elements.filter(
+		(element): element is ArrowSceneElement => element.type === "arrow",
+	);
+	return [
+		...touchingCards(cards),
+		...arrows.flatMap((arrow) => lineIssues(arrow, cards, byNode)),
+		...crossingReportingLines(arrows),
+		...labelsOverCards(scene, cards),
+		...namesOutsideCards(scene, byNode),
+	];
+}
+
+function touchingCards(cards: readonly NodeSceneElement[]): OrgChartLayoutIssue[] {
+	const issues: OrgChartLayoutIssue[] = [];
 	for (const [index, card] of cards.entries())
 		for (const other of cards.slice(index + 1))
 			if (
@@ -62,48 +75,56 @@ export function orgChartLayoutIssues(scene: CanvasSpec): OrgChartLayoutIssue[] {
 					elementId: card.id,
 					message: `Cards "${card.nodeId}" and "${other.nodeId}" touch.`,
 				});
-	const arrows = scene.elements.filter(
-		(element): element is ArrowSceneElement => element.type === "arrow",
-	);
-	for (const arrow of arrows) {
-		const points = arrow.points;
-		const orthogonal = points
-			.slice(1)
-			.every(
-				(point, index) =>
-					Math.abs(point.x - points[index]!.x) < 0.01 ||
-					Math.abs(point.y - points[index]!.y) < 0.01,
-			);
-		if (!orthogonal)
-			issues.push({
-				code: "line-not-orthogonal",
-				elementId: arrow.id,
-				message: `Line "${arrow.id}" runs diagonally.`,
-			});
-		const source = byNode.get(arrow.sourceNodeId);
-		const target = byNode.get(arrow.targetNodeId);
-		if (!source || !target || !onOutline(points[0], source) || !onOutline(points.at(-1)!, target))
-			issues.push({
-				code: "line-off-card",
-				elementId: arrow.id,
-				message: `Line "${arrow.id}" does not run from one card's outline to another's.`,
-			});
-		for (const segment of segmentsFromPoints(points))
-			for (const card of cards)
-				if (
-					segmentCrossesBoundsInterior(segment, {
-						x: card.x,
-						y: card.y,
-						width: card.width,
-						height: card.height,
-					})
-				)
-					issues.push({
-						code: "line-through-card",
-						elementId: arrow.id,
-						message: `Line "${arrow.id}" passes through card "${card.nodeId}".`,
-					});
-	}
+	return issues;
+}
+
+function lineIssues(
+	arrow: ArrowSceneElement,
+	cards: readonly NodeSceneElement[],
+	byNode: ReadonlyMap<string, NodeSceneElement>,
+): OrgChartLayoutIssue[] {
+	const issues: OrgChartLayoutIssue[] = [];
+	const points = arrow.points;
+	const orthogonal = points
+		.slice(1)
+		.every(
+			(point, index) =>
+				Math.abs(point.x - points[index]!.x) < 0.01 || Math.abs(point.y - points[index]!.y) < 0.01,
+		);
+	if (!orthogonal)
+		issues.push({
+			code: "line-not-orthogonal",
+			elementId: arrow.id,
+			message: `Line "${arrow.id}" runs diagonally.`,
+		});
+	const source = byNode.get(arrow.sourceNodeId);
+	const target = byNode.get(arrow.targetNodeId);
+	if (!source || !target || !onOutline(points[0], source) || !onOutline(points.at(-1)!, target))
+		issues.push({
+			code: "line-off-card",
+			elementId: arrow.id,
+			message: `Line "${arrow.id}" does not run from one card's outline to another's.`,
+		});
+	for (const segment of segmentsFromPoints(points))
+		for (const card of cards)
+			if (
+				segmentCrossesBoundsInterior(segment, {
+					x: card.x,
+					y: card.y,
+					width: card.width,
+					height: card.height,
+				})
+			)
+				issues.push({
+					code: "line-through-card",
+					elementId: arrow.id,
+					message: `Line "${arrow.id}" passes through card "${card.nodeId}".`,
+				});
+	return issues;
+}
+
+function crossingReportingLines(arrows: readonly ArrowSceneElement[]): OrgChartLayoutIssue[] {
+	const issues: OrgChartLayoutIssue[] = [];
 	// Reporting lines cross only where one passes through the inside of another's run.
 	const solid = arrows
 		.filter((arrow) => !arrow.edgeId.startsWith("dotted:"))
@@ -128,6 +149,14 @@ export function orgChartLayoutIssues(scene: CanvasSpec): OrgChartLayoutIssue[] {
 					message: `Lines "${left.arrow.id}" and "${right.arrow.id}" cross.`,
 				});
 		}
+	return issues;
+}
+
+function labelsOverCards(
+	scene: CanvasSpec,
+	cards: readonly NodeSceneElement[],
+): OrgChartLayoutIssue[] {
+	const issues: OrgChartLayoutIssue[] = [];
 	for (const element of scene.elements) {
 		if (element.type !== "text" || !element.id.startsWith("text:dotted:")) continue;
 		const width = element.maxWidth ?? estimateTextWidth(element.text, element.fontSize);
@@ -147,6 +176,14 @@ export function orgChartLayoutIssues(scene: CanvasSpec): OrgChartLayoutIssue[] {
 				message: `Label "${element.id}" covers card "${covered.nodeId}".`,
 			});
 	}
+	return issues;
+}
+
+function namesOutsideCards(
+	scene: CanvasSpec,
+	byNode: ReadonlyMap<string, NodeSceneElement>,
+): OrgChartLayoutIssue[] {
+	const issues: OrgChartLayoutIssue[] = [];
 	for (const element of scene.elements) {
 		if (element.type !== "text" || element.containerId || !element.id.endsWith(":name")) continue;
 		const card = byNode.get(element.id.slice("text:".length, -":name".length));

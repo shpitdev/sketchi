@@ -228,11 +228,29 @@ function reportingGraph(people: readonly OrgPerson[]) {
 	});
 }
 
+type IssueSink = (
+	code: OrgChartValidationIssueCode,
+	path: string,
+	message: string,
+	hint: string,
+) => void;
+
 function getOrgChartValidationIssues(diagram: OrgChartDiagram): OrgChartValidationIssue[] {
 	const issues: OrgChartValidationIssue[] = [];
-	const push = (code: OrgChartValidationIssueCode, path: string, message: string, hint: string) =>
-		issues.push({ code, path, message, hint });
-	const { people, dottedLines } = diagram;
+	const push: IssueSink = (code, path, message, hint) => issues.push({ code, path, message, hint });
+	sizeIssues(diagram, push);
+	const ids = personIssues(diagram.people, push);
+	managerIssues(diagram, ids, push);
+	const graph = reportingGraph(diagram.people);
+	const cycle = cycleIssues(diagram.people, graph, push);
+	const roots = orgChartRoots(diagram);
+	rootIssues(diagram, roots, push);
+	if (!cycle && roots.length > 0) depthIssues(diagram.people, graph, push);
+	dottedLineIssues(diagram, ids, push);
+	return issues.slice(0, ORG_CHART_MAX_ISSUES);
+}
+
+function sizeIssues({ people, dottedLines }: OrgChartDiagram, push: IssueSink): void {
 	if (people.length > ORG_CHART_MAX_PEOPLE)
 		push(
 			"org_chart_too_large",
@@ -247,6 +265,9 @@ function getOrgChartValidationIssues(diagram: OrgChartDiagram): OrgChartValidati
 			`An org chart holds at most ${ORG_CHART_MAX_DOTTED_LINES} dotted lines; this one has ${dottedLines.length}.`,
 			"Keep the dotted-line reports the request states.",
 		);
+}
+
+function personIssues(people: readonly OrgPerson[], push: IssueSink): Set<string> {
 	const ids = new Set<string>();
 	Arr.forEach(people, (person, index) => {
 		const path = `people.[${index}]`;
@@ -278,8 +299,12 @@ function getOrgChartValidationIssues(diagram: OrgChartDiagram): OrgChartValidati
 		long("title", person.title, ORG_CHART_MAX_TITLE_LENGTH);
 		long("department", person.department, ORG_CHART_MAX_DEPARTMENT_LENGTH);
 	});
+	return ids;
+}
+
+function managerIssues(diagram: OrgChartDiagram, ids: ReadonlySet<string>, push: IssueSink): void {
 	const reports = orgChartReports(diagram);
-	Arr.forEach(people, (person, index) => {
+	Arr.forEach(diagram.people, (person, index) => {
 		const path = `people.[${index}]`;
 		if (person.manager === undefined) {
 			if (person.assistant)
@@ -313,7 +338,15 @@ function getOrgChartValidationIssues(diagram: OrgChartDiagram): OrgChartValidati
 				"An assistant sits beside their manager with no reports; drop assistant: true to draw them as a manager.",
 			);
 	});
-	const graph = reportingGraph(people);
+}
+
+type ReportingGraph = ReturnType<typeof reportingGraph>;
+
+function cycleIssues(
+	people: readonly OrgPerson[],
+	graph: ReportingGraph,
+	push: IssueSink,
+): readonly string[] | undefined {
 	const cycle = Option.getOrUndefined(
 		Option.map(Graph.findCycle(graph), (found) =>
 			Arr.reverse(Arr.map(found.path, (index) => Option.getOrThrow(Graph.getNode(graph, index)))),
@@ -329,43 +362,55 @@ function getOrgChartValidationIssues(diagram: OrgChartDiagram): OrgChartValidati
 			`Reporting lines run in a cycle: ${Arr.join(cycle, " → ")}.`,
 			"Every chain of managers ends at a top person with no manager; remove one manager on the cycle.",
 		);
-	const roots = orgChartRoots(diagram);
+	return cycle;
+}
+
+function rootIssues(diagram: OrgChartDiagram, roots: readonly OrgPerson[], push: IssueSink): void {
 	if (roots.length > 1 && diagram.forest !== true)
 		push(
 			"multiple_roots",
-			`people.[${people.indexOf(roots[1]!)}].manager`,
+			`people.[${diagram.people.indexOf(roots[1]!)}].manager`,
 			`${roots.length} people have no manager: ${Arr.join(
 				Arr.map(roots.slice(0, 4), (person) => `"${person.id}"`),
 				", ",
 			)}${roots.length > 4 ? ", …" : ""}.`,
 			"Give everyone but the top person a manager, or set forest: true to draw separate trees.",
 		);
-	const byId = new Map(Arr.map(people, (person) => [person.id, person]));
+}
+
+function depthIssues(people: readonly OrgPerson[], graph: ReportingGraph, push: IssueSink): void {
 	// Depth walks the same graph the cycle check does: the last person of each id.
-	if (!cycle && roots.length > 0) {
-		const terminals = Graph.findNodes(graph, (id) => {
-			const manager = byId.get(id)?.manager;
-			return manager === undefined || !byId.has(manager);
-		});
-		const deepest =
-			1 +
-			Math.max(
-				0,
-				...Arr.flatMap(terminals, (start) => [
-					...Graph.unweightedDistances(graph, start, { direction: "incoming" }).values(),
-				]),
-			);
-		if (deepest > ORG_CHART_MAX_DEPTH)
-			push(
-				"org_chart_too_large",
-				"people",
-				`Reporting chains run ${deepest} levels deep; an org chart draws at most ${ORG_CHART_MAX_DEPTH}.`,
-				"Draw the deepest teams as charts of their own.",
-			);
-	}
+	const byId = new Map(Arr.map(people, (person) => [person.id, person]));
+	const terminals = Graph.findNodes(graph, (id) => {
+		const manager = byId.get(id)?.manager;
+		return manager === undefined || !byId.has(manager);
+	});
+	const deepest =
+		1 +
+		Math.max(
+			0,
+			...Arr.flatMap(terminals, (start) => [
+				...Graph.unweightedDistances(graph, start, { direction: "incoming" }).values(),
+			]),
+		);
+	if (deepest > ORG_CHART_MAX_DEPTH)
+		push(
+			"org_chart_too_large",
+			"people",
+			`Reporting chains run ${deepest} levels deep; an org chart draws at most ${ORG_CHART_MAX_DEPTH}.`,
+			"Draw the deepest teams as charts of their own.",
+		);
+}
+
+function dottedLineIssues(
+	diagram: OrgChartDiagram,
+	ids: ReadonlySet<string>,
+	push: IssueSink,
+): void {
+	const byId = new Map(Arr.map(diagram.people, (person) => [person.id, person]));
 	const lineIds = new Set<string>();
 	const pairs = new Set<string>();
-	Arr.forEach(dottedLines, (line, index) => {
+	Arr.forEach(diagram.dottedLines, (line, index) => {
 		const path = `dottedLines.[${index}]`;
 		if (lineIds.has(line.id))
 			push(
@@ -414,7 +459,6 @@ function getOrgChartValidationIssues(diagram: OrgChartDiagram): OrgChartValidati
 				`Shorten the label to at most ${ORG_CHART_MAX_LABEL_LENGTH} characters.`,
 			);
 	});
-	return issues.slice(0, ORG_CHART_MAX_ISSUES);
 }
 
 export class OrgChartValidationError extends Schema.TaggedError<
@@ -484,80 +528,105 @@ export function resolveOrgChartShorthand(input: unknown): unknown {
 	const { employees, members, reportingLines, reports, edges, ...chart } = input;
 	const listed = chart["people"] ?? employees ?? members;
 	const extraDotted: Record<string, unknown>[] = [];
+	const managers = listedManagers(listed);
+	const people = Arr.isArray(listed)
+		? Arr.map(listed, (person) => canonicalPerson(person, managers, extraDotted))
+		: listed;
+	const lines = Option.getOrUndefined(
+		Arr.findFirst([reportingLines, reports, edges], (value): value is unknown[] =>
+			Arr.isArray(value),
+		),
+	);
+	const resolvedPeople = Arr.isArray(people) && lines ? managersFromLines(people, lines) : people;
+	const dottedInput = chart["dottedLines"];
+	const dottedLines = canonicalDottedLines(dottedLineList(dottedInput, extraDotted, lines));
+	return {
+		...chart,
+		...(resolvedPeople === undefined ? {} : { people: resolvedPeople }),
+		...(dottedInput === undefined && dottedLines.length === 0 ? {} : { dottedLines }),
+	};
+}
+
+function listedManagers(listed: unknown): Map<unknown, unknown> {
 	// A person may list their direct reports by id instead of each report naming them.
-	const listedManagers = new Map<unknown, unknown>();
+	const managers = new Map<unknown, unknown>();
 	if (Arr.isArray(listed))
 		for (const person of listed)
 			if (Predicate.isObject(person))
 				for (const key of ["directReports", "reports"])
 					if (Arr.isArray(person[key]))
 						for (const report of person[key])
-							if (typeof report === "string" && !listedManagers.has(report))
-								listedManagers.set(report, person["id"]);
-	const people = Arr.isArray(listed)
-		? Arr.map(listed, (person) => {
-				if (!Predicate.isObject(person)) return person;
-				const rest: Record<string, unknown> = { ...person };
-				if (Arr.isArray(rest["directReports"])) delete rest["directReports"];
-				if (Arr.isArray(rest["reports"])) delete rest["reports"];
-				const manager = take(rest, MANAGER_KEYS) ?? listedManagers.get(rest["id"]);
-				const title = take(rest, TITLE_KEYS);
-				const department = take(rest, DEPARTMENT_KEYS);
-				const dotted = take(rest, DOTTED_KEYS);
-				const name = rest["name"] ?? rest["label"];
-				delete rest["label"];
-				if (rest["kind"] === "assistant" || rest["type"] === "assistant") {
-					rest["assistant"] = true;
-					delete rest["kind"];
-					delete rest["type"];
-				}
-				for (const target of Arr.isArray(dotted) ? dotted : dotted === undefined ? [] : [dotted])
-					extraDotted.push(
-						Predicate.isObject(target)
-							? { report: rest["id"], ...target }
-							: { report: rest["id"], manager: target },
-					);
-				return {
-					...rest,
-					...(name === undefined ? {} : { name }),
-					...(manager === undefined || manager === null || manager === "" ? {} : { manager }),
-					...(title === undefined || title === "" ? {} : { title }),
-					...(department === undefined || department === "" ? {} : { department }),
-				};
-			})
-		: listed;
+							if (typeof report === "string" && !managers.has(report))
+								managers.set(report, person["id"]);
+	return managers;
+}
+
+function canonicalPerson(
+	person: unknown,
+	managers: ReadonlyMap<unknown, unknown>,
+	extraDotted: Record<string, unknown>[],
+): unknown {
+	if (!Predicate.isObject(person)) return person;
+	const rest: Record<string, unknown> = { ...person };
+	if (Arr.isArray(rest["directReports"])) delete rest["directReports"];
+	if (Arr.isArray(rest["reports"])) delete rest["reports"];
+	const manager = take(rest, MANAGER_KEYS) ?? managers.get(rest["id"]);
+	const title = take(rest, TITLE_KEYS);
+	const department = take(rest, DEPARTMENT_KEYS);
+	const dotted = take(rest, DOTTED_KEYS);
+	const name = rest["name"] ?? rest["label"];
+	delete rest["label"];
+	if (rest["kind"] === "assistant" || rest["type"] === "assistant") {
+		rest["assistant"] = true;
+		delete rest["kind"];
+		delete rest["type"];
+	}
+	for (const target of Arr.isArray(dotted) ? dotted : dotted === undefined ? [] : [dotted])
+		extraDotted.push(
+			Predicate.isObject(target)
+				? { report: rest["id"], ...target }
+				: { report: rest["id"], manager: target },
+		);
+	return {
+		...rest,
+		...(name === undefined ? {} : { name }),
+		...(manager === undefined || manager === null || manager === "" ? {} : { manager }),
+		...(title === undefined || title === "" ? {} : { title }),
+		...(department === undefined || department === "" ? {} : { department }),
+	};
+}
+
+function managersFromLines(people: readonly unknown[], lines: readonly unknown[]): unknown[] {
 	// Explicit reporting lines set each report's manager, unless the person already names one.
-	const lines = Option.getOrUndefined(
-		Arr.findFirst([reportingLines, reports, edges], (value): value is unknown[] =>
-			Arr.isArray(value),
-		),
-	);
-	const resolvedPeople =
-		Arr.isArray(people) && lines
-			? Arr.map(people, (person) => {
-					if (!Predicate.isObject(person) || person["manager"] !== undefined) return person;
-					const line = Option.getOrUndefined(
-						Arr.findFirst(
-							lines,
-							(entry) =>
-								Predicate.isObject(entry) &&
-								(entry["report"] ?? entry["to"] ?? entry["target"]) === person["id"] &&
-								entry["dotted"] !== true,
-						),
-					);
-					const manager = Predicate.isObject(line)
-						? (line["manager"] ?? line["from"] ?? line["source"])
-						: undefined;
-					return manager === undefined ? person : { ...person, manager };
-				})
-			: people;
+	return Arr.map(people, (person) => {
+		if (!Predicate.isObject(person) || person["manager"] !== undefined) return person;
+		const line = Option.getOrUndefined(
+			Arr.findFirst(
+				lines,
+				(entry) =>
+					Predicate.isObject(entry) &&
+					(entry["report"] ?? entry["to"] ?? entry["target"]) === person["id"] &&
+					entry["dotted"] !== true,
+			),
+		);
+		const manager = Predicate.isObject(line)
+			? (line["manager"] ?? line["from"] ?? line["source"])
+			: undefined;
+		return manager === undefined ? person : { ...person, manager };
+	});
+}
+
+function dottedLineList(
+	dottedInput: unknown,
+	extraDotted: readonly Record<string, unknown>[],
+	lines: readonly unknown[] | undefined,
+): unknown[] {
 	const fromLines = Arr.filter(
 		lines ?? [],
 		(entry): entry is Record<string, unknown> =>
 			Predicate.isObject(entry) && entry["dotted"] === true,
 	);
-	const dottedInput = chart["dottedLines"];
-	const dottedList = [
+	return [
 		// One dotted line written alone is a list of one, which the decoder checks like any other.
 		...(Arr.isArray(dottedInput)
 			? dottedInput
@@ -571,12 +640,15 @@ export function resolveOrgChartShorthand(input: unknown): unknown {
 			...(line["label"] === undefined ? {} : { label: line["label"] }),
 		})),
 	];
+}
+
+function canonicalDottedLines(dottedList: readonly unknown[]): unknown[] {
 	const used = new Set(
 		Arr.flatMap(dottedList, (line) =>
 			Predicate.isObject(line) && typeof line["id"] === "string" ? [line["id"]] : [],
 		),
 	);
-	const dottedLines = Arr.map(dottedList, (line) => {
+	return Arr.map(dottedList, (line) => {
 		if (!Predicate.isObject(line)) return line;
 		const { from, to, source, target, person, employee, ...rest } = line;
 		const resolved: Record<string, unknown> = {
@@ -596,11 +668,6 @@ export function resolveOrgChartShorthand(input: unknown): unknown {
 		}
 		return resolved;
 	});
-	return {
-		...chart,
-		...(resolvedPeople === undefined ? {} : { people: resolvedPeople }),
-		...(dottedInput === undefined && dottedLines.length === 0 ? {} : { dottedLines }),
-	};
 }
 
 export const orgChartFixture = parseOrgChartDiagram({
