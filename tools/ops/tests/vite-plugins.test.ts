@@ -1,4 +1,3 @@
-// The client/server boundary plugin the Worker apps load from tools/build-config.
 import { expect, test } from "vitest";
 
 import { clientServerBoundary } from "../../build-config/client-server-boundary";
@@ -6,7 +5,6 @@ import { clientServerBoundary } from "../../build-config/client-server-boundary"
 type Hook = (this: unknown, ...args: unknown[]) => unknown;
 const hook = (value: unknown) => value as Hook;
 
-/** Runs the boundary plugin over one client chunk holding these module ids; returns its error. */
 function clientBuildError(moduleIds: string[]) {
 	const plugin = clientServerBoundary("studio");
 	const bundle = {

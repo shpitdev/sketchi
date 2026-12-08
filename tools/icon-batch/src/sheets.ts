@@ -32,7 +32,6 @@ export const SHEET_PAPER = {
 	dark: { paper: "#121212", ink: "#e3e3e3", muted: "#9a9a9a", rule: "#3a3a3a" },
 } satisfies Record<string, SheetPaper>;
 
-/** One mark on a contact sheet: its slug, a caption line, its source and its two previews. */
 export interface SheetCell {
 	readonly slug: string;
 	readonly caption: string;
@@ -123,7 +122,6 @@ export const writeContactSheets = Effect.fn("sketchi.iconBatch.writeContactSheet
 	return written;
 });
 
-/** One line on what happened to a mark. */
 function verdictLine(record: MarkRecord): string {
 	const chosen = record.chosen === undefined ? undefined : record.attempts[record.chosen];
 	if (record.status === "failed" || !chosen) {

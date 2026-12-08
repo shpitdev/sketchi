@@ -32,7 +32,6 @@ const Listing = Schema.fromJsonString(
 	Schema.Array(Schema.Struct({ id: Schema.String, prompt: Schema.String })),
 );
 
-/** Run the CLI in process and return what it printed and the exit code it set. */
 function cli(argv: readonly string[]) {
 	return Effect.gen(function* () {
 		const previousExitCode = process.exitCode;

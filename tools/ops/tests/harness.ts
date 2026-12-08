@@ -13,7 +13,6 @@ export function scratch(prefix: string) {
 	return dir;
 }
 
-/** Writes an executable Node script. */
 export function executable(path: string, source: string) {
 	writeFileSync(path, `#!${process.execPath}\n${source}`, { mode: 0o755 });
 }

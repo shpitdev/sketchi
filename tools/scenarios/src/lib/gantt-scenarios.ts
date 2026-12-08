@@ -20,7 +20,6 @@ import { readGanttScene } from "@sketchi/diagrams/families/gantt/readout";
 import type { DiagramScenarioDifficulty } from "./diagram-scenarios";
 import { type ScenarioCheck } from "./evaluate";
 
-/** One task the prompt states, with everything about it the prompt fixes. */
 interface GanttScenarioTask {
 	/** The key the scenario uses for it; model ids may differ. */
 	readonly key: string;

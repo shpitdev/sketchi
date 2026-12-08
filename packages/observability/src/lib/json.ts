@@ -1,4 +1,3 @@
-/** A value `JSON.stringify` writes back exactly. */
 export type JsonValue =
 	| boolean
 	| null

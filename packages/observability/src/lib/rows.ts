@@ -58,7 +58,6 @@ export type TelemetryEvent =
 
 export type TelemetryOutcome = "failure" | "interrupted" | "success";
 
-/** One finished span, with everything it recorded. */
 export interface TelemetrySpan {
 	readonly attempt_id?: string;
 	readonly attributes: Readonly<Record<string, JsonValue>>;

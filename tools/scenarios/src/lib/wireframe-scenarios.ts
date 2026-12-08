@@ -32,7 +32,6 @@ interface WireframeScenarioContainer {
 	readonly titles?: readonly string[];
 }
 
-/** A component the prompt states, and every fact it states about it. */
 interface WireframeScenarioComponent {
 	readonly key: string;
 	/** The screen it sits on, by key; the only screen when omitted. */
@@ -97,7 +96,6 @@ function amountOf(text: string): number | undefined {
 	return Number.isFinite(value) ? value * scale : undefined;
 }
 
-/** A component of the model's diagram with where it sits. */
 interface WireframeLocated {
 	readonly component: WireframeComponent;
 	readonly screen: number;
@@ -511,7 +509,6 @@ export function wireframeScenarioChecks(
 	return checks;
 }
 
-/** Whether every box in `inner` sits inside `outer`. */
 const holds = (
 	outer: { x: number; y: number; width: number; height: number },
 	inner: { x: number; y: number; width: number; height: number },
@@ -620,8 +617,6 @@ export function wireframeLayoutCheck(scene: CanvasSpec): ScenarioCheck {
 						.join(" "),
 	};
 }
-
-// ----------------------------------------------------------------- scenarios
 
 const field = (
 	key: string,

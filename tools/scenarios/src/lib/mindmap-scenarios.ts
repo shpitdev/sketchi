@@ -23,7 +23,6 @@ interface MindmapScenarioTopic {
 
 export interface MindmapScenario {
 	readonly assertions: {
-		/** The key of the central topic. */
 		readonly root: string;
 		/** Every stated topic, parents before their children. */
 		readonly topics: Readonly<Record<string, MindmapScenarioTopic>>;

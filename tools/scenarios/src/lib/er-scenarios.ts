@@ -16,7 +16,6 @@ import { type ScenarioCheck } from "./evaluate";
 import type { DiagramScenarioDifficulty } from "./diagram-scenarios";
 import { key } from "./text-keys";
 
-/** A field the prompt states, with every marker it states. */
 interface ErScenarioField {
 	readonly name: string;
 	/** Accepted spellings of its type; omitted when the prompt states none. */
@@ -27,7 +26,6 @@ interface ErScenarioField {
 	readonly nullable: boolean;
 }
 
-/** An entity the prompt names: the names it may go by and its fields in order. */
 interface ErScenarioEntity {
 	readonly names: readonly string[];
 	readonly fields: readonly ErScenarioField[];

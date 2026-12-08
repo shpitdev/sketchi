@@ -1,4 +1,3 @@
--- begin: span reassembly
 -- The rows of spans larger than one stream record, each part once even if a batch
 -- was delivered twice.
 CREATE OR REPLACE VIEW span_parts AS
@@ -91,7 +90,6 @@ SELECT
 FROM span_parts
 GROUP BY trace_id, span_id
 HAVING count(DISTINCT part_index) < any_value(part_count);
--- end: span reassembly
 
 -- Every span of one trace, indented under its parent and in start order. The Workers
 -- clock only advances on I/O, so spans that start in the same millisecond are ordered
@@ -225,7 +223,6 @@ FROM runs r
 LEFT JOIN work w ON w.run_span_id = r.span_id
 ORDER BY r.start_time DESC;
 
--- The slowest spans of the last seven days, with the trace to open in span_tree.
 CREATE OR REPLACE VIEW slowest_spans AS
 SELECT name, service, round(duration_ms) AS ms, outcome, error_tag, start_time, trace_id, span_id
 FROM spans
@@ -233,7 +230,6 @@ WHERE start_time > (now() AT TIME ZONE 'UTC') - INTERVAL 7 DAY
 ORDER BY duration_ms DESC
 LIMIT 100;
 
--- Duration by span name over the last seven days.
 CREATE OR REPLACE VIEW span_durations AS
 SELECT
 	name,
@@ -248,7 +244,6 @@ WHERE start_time > (now() AT TIME ZONE 'UTC') - INTERVAL 7 DAY
 GROUP BY ALL
 ORDER BY p95_ms DESC;
 
--- begin: usage views
 -- One row per Code Mode call (API build, patch, canvas, generate, MCP execute), from the
 -- usage summary its playground.codeModeUsage.capture span records, with the full
 -- request and response. Capture spans written before the summary moved onto them have
@@ -293,7 +288,6 @@ SELECT
 	span_id
 FROM captures;
 
--- One row per issue a Code Mode call reported.
 CREATE OR REPLACE VIEW usage_issues AS
 WITH issues AS (
 	SELECT
@@ -322,7 +316,6 @@ SELECT
 	trace_id,
 	span_id
 FROM issues;
--- end: usage views
 
 SELECT
 	getvariable('telemetry_env') AS environment,

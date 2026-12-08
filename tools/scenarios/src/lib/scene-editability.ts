@@ -12,7 +12,6 @@ class EditabilityError extends Schema.TaggedError<
 	message: Schema.String,
 }) {}
 
-/** Why a scene's editability metrics are missing. */
 export interface EditabilityUnavailable {
 	readonly editUnavailable: string;
 }
@@ -23,7 +22,6 @@ const failure = (reason: string) => (cause: unknown) =>
 		message: `${reason}: ${cause instanceof Error ? cause.message : String(cause)}`,
 	});
 
-/** Whether the exported scene binds an arrow, so there is a route to drag. */
 const bindsAnArrow = (elements: readonly unknown[]) =>
 	elements.some((element) => {
 		if (typeof element !== "object" || element === null) return false;

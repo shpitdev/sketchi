@@ -21,7 +21,6 @@ const openStore = (dir: string): Promise<Store> =>
 	Effect.runPromise(RunStore.make(dir).pipe(Effect.provide(NodeServices.layer)));
 const readRecords = (store: Store) => Effect.runPromise(store.records);
 const saveRecord = (store: Store, record: MarkRecord) => Effect.runPromise(store.save(record));
-/** A batch over `store`, with draws written as async functions or Effects. */
 const runWith = ({
 	store,
 	draw,
@@ -490,7 +489,6 @@ describe("runBatch", () => {
 		expect(calls).toEqual(["source", OPUS]);
 		expect(held).toContain("source");
 		const [record] = await readRecords(store);
-		// The attempt records the model the source chose.
 		expect(record?.attempts.map((done) => done.author)).toEqual([SONNET, OPUS]);
 	});
 

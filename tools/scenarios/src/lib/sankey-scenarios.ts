@@ -22,7 +22,6 @@ import { type ScenarioCheck } from "./evaluate";
 import type { DiagramScenarioDifficulty } from "./diagram-scenarios";
 import { key, list, singleSpaced } from "./text-keys";
 
-/** A node the prompt names, by every form its label may take. */
 interface SankeyScenarioNode {
 	readonly labels: readonly string[];
 	/**

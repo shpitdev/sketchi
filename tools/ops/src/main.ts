@@ -1,4 +1,3 @@
-// Sketchi operator commands: `pnpm ops <command>`, `pnpm ci:local`, `pnpm db`, `pnpm sanity`.
 import { NodeRuntime } from "@effect/platform-node";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Console, Effect, Layer } from "effect";

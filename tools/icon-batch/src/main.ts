@@ -1,9 +1,3 @@
-/**
- * Draw the icon catalog by hand: `draw` runs the draw service's engine over
- * every catalog mark without a recipe, `sheets` lays the results out for
- * review, `summary` writes the ledger, and `promote` turns recognized marks
- * into catalog recipes. See README.md.
- */
 import { join, resolve } from "node:path";
 
 import { NodeRuntime } from "@effect/platform-node";
@@ -118,7 +112,6 @@ const slugs = Flag.String("slugs").pipe(
 	Flag.optional,
 );
 
-/** Each command reads and writes the run named by its `--run` flag. */
 const inRun =
 	<I extends { readonly run: string }, A, E, R>(handler: (input: I) => Effect.Effect<A, E, R>) =>
 	(input: I) =>

@@ -45,7 +45,6 @@ const decoder = () => {
 	};
 };
 
-/** Runs a command to completion, capturing its exit code, stdout and stderr. */
 export const capture = Effect.fn("ops.process.capture")(function* (
 	file: string,
 	args: readonly string[],

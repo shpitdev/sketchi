@@ -17,12 +17,10 @@ import { type ScenarioCheck } from "./evaluate";
 import type { DiagramScenarioDifficulty } from "./diagram-scenarios";
 import { key, list, matchesAny, singleSpaced } from "./text-keys";
 
-/** A set the prompt names: the labels it may go by. */
 interface VennScenarioSet {
 	readonly labels: readonly string[];
 }
 
-/** An item the prompt places: the forms it may take and the sets, by key, it lies in. */
 interface VennScenarioItem {
 	readonly names: readonly string[];
 	readonly sets: readonly string[];
@@ -214,7 +212,6 @@ export function vennLayoutCheck(scene: CanvasSpec): ScenarioCheck {
 type ItemDefinition = readonly [
 	/** The item as stated, or every form it may take. */
 	names: string | readonly string[],
-	/** The set keys it lies in. */
 	sets: readonly string[],
 ];
 

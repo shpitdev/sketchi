@@ -34,7 +34,6 @@ interface SlotOptions {
 	readonly dir: string;
 	readonly slots: number;
 	readonly pollInterval?: `${number} ${"millis" | "seconds"}`;
-	/** Called on each full poll with the current holders. */
 	readonly onWait?: (holders: readonly SlotHolder[]) => Effect.Effect<void>;
 }
 
