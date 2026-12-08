@@ -181,7 +181,7 @@ interface Outline {
 	readonly closed: boolean;
 	readonly stroke: string | undefined;
 	readonly fill: string | undefined;
-	readonly edge: number;
+	readonly innerEdgeInset: number;
 }
 
 const ARC_STEPS = 6;
@@ -260,7 +260,7 @@ function outline(part: IconRecipePart): Outline | undefined {
 		...(part.kind === "stroke" ? strokePath(part) : { points: shapePoints(part), closed: true }),
 		stroke,
 		fill: part.fill,
-		edge: badge ? -halfPen : halfPen,
+		innerEdgeInset: badge ? -halfPen : halfPen,
 	};
 }
 
@@ -301,7 +301,7 @@ function crowdingFrame(recipe: IconRecipe, part: IconRecipeText): number | undef
 	const shapes = recipe.parts.map(outline);
 	for (const [index, frame] of shapes.entries()) {
 		if (!frame || frame.points.length < 3 || !inside(center, frame.points)) continue;
-		const clearance = frame.edge + ICON_RECIPE_TEXT_FIT.padding;
+		const clearance = frame.innerEdgeInset + ICON_RECIPE_TEXT_FIT.padding;
 		// A fill drawn later hides the pen, and so does a fill of the pen's own
 		// color, as the backdrop under a badge does.
 		const hidden = (point: Point) =>

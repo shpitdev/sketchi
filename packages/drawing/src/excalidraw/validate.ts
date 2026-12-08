@@ -384,11 +384,11 @@ function arrowSegmentsThroughShapes(
 		const holders = shapes.filter((shape) => holdsBoundEnd(shape, segment, boundsById));
 		for (const shape of shapes) {
 			if (
-				isSequenceStructureShape(shape) ||
+				isCrossableRendererShape(shape) ||
 				hiddenUnder(shape, holders, boundsById, order) ||
 				shape.id === segment.startBindingId ||
 				shape.id === segment.endBindingId ||
-				containsArrowEnd(shape, segment, frameOf) ||
+				frameHoldsArrow(shape, segment, frameOf) ||
 				holdsBoundEnd(shape, segment, boundsById)
 			) {
 				continue;
@@ -416,7 +416,7 @@ function arrowSegmentsThroughShapes(
 	return issues;
 }
 
-function containsArrowEnd(
+function frameHoldsArrow(
 	shape: ExcalidrawElement,
 	segment: ArrowSegment,
 	frameOf: ReadonlyMap<string, string>,
@@ -462,7 +462,7 @@ function hiddenUnder(
 		const outer = boundsById.get(holder.id);
 		return (
 			holder.id !== shape.id &&
-			masks(holder) &&
+			paintsOver(holder) &&
 			outer !== undefined &&
 			outer !== null &&
 			(order.get(holder.id) ?? 0) > (order.get(shape.id) ?? 0) &&
@@ -474,7 +474,7 @@ function hiddenUnder(
 	});
 }
 
-function masks(element: ExcalidrawElement): boolean {
+function paintsOver(element: ExcalidrawElement): boolean {
 	return (
 		element.type !== "frame" &&
 		typeof element.backgroundColor === "string" &&
@@ -483,7 +483,7 @@ function masks(element: ExcalidrawElement): boolean {
 	);
 }
 
-function isSequenceStructureShape(element: ExcalidrawElement): boolean {
+function isCrossableRendererShape(element: ExcalidrawElement): boolean {
 	const customData = element.customData;
 	if (customData === null || typeof customData !== "object") return false;
 	const role = (customData as Record<string, unknown>)["sketchiRendererRole"];

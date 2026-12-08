@@ -23,7 +23,7 @@ import {
  */
 const AXIS_TILT = 1e-6;
 
-const KEPT = 1e-9;
+const KEPT_END_TOLERANCE = 1e-9;
 
 const OUTLINE_TOLERANCE = 0.05;
 
@@ -61,7 +61,7 @@ const center = (shape: BindableShape): Point => [
 
 const distance = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
-function tilted(
+function tiltStuckEnds(
 	points: readonly Point[],
 	shapes: readonly [BindableShape | undefined, BindableShape | undefined],
 	stuck: readonly [boolean, boolean],
@@ -167,7 +167,8 @@ export function focusBoundEnds(
 			const point = points[index]!;
 			const offset = excalidrawOutlineDistance(shape, point);
 			return (
-				distance(placed, point) <= KEPT * Math.max(1, Math.abs(point[0]), Math.abs(point[1])) &&
+				distance(placed, point) <=
+					KEPT_END_TOLERANCE * Math.max(1, Math.abs(point[0]), Math.abs(point[1])) &&
 				offset !== null &&
 				offset >= -OUTLINE_TOLERANCE &&
 				offset <= EXCALIDRAW_BINDING_GAP + OUTLINE_TOLERANCE
@@ -195,7 +196,7 @@ export function focusBoundEnds(
 	if (kept(drawn)) return withBindings(drawn);
 	const stuck = missing(focusOf(route));
 	for (const tilt of [AXIS_TILT, -AXIS_TILT]) {
-		const attempt = settle(tilted(route, shapes, stuck, tilt));
+		const attempt = settle(tiltStuckEnds(route, shapes, stuck, tilt));
 		if (kept(attempt)) return withBindings(attempt);
 	}
 	// No focus Excalidraw keeps: aim at the middle, where its update takes the end.
