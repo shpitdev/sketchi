@@ -1,6 +1,5 @@
 import { Predicate, String as Str } from "effect";
 
-/** Stable ids, with each caller's explicit length and Unicode policy. */
 export function slug(
 	value: string,
 	options: {
@@ -26,7 +25,6 @@ export function slug(
 	return options.trimEnd ? Str.replace(/-+$/g, "")(result) : result;
 }
 
-/** The first of `keys` a shorthand record sets, removed from `rest`. */
 export function take(rest: Record<string, unknown>, keys: readonly string[]): unknown {
 	let found: unknown;
 	for (const key of keys) {
@@ -36,7 +34,6 @@ export function take(rest: Record<string, unknown>, keys: readonly string[]): un
 	return found;
 }
 
-/** `base`, or `base-2`, `base-3`… when taken; the id returned is marked used. */
 export function uniqueId(
 	base: string,
 	used: { has(id: string): boolean; add(id: string): unknown },
@@ -47,7 +44,6 @@ export function uniqueId(
 	return id;
 }
 
-/** Give each object in `list` without an id a unique one from `baseOf`, keeping the ids it has. */
 export function withMissingIds(
 	list: readonly unknown[],
 	baseOf: (entry: Record<string, unknown>) => string,

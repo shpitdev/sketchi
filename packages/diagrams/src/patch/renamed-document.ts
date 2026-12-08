@@ -12,7 +12,6 @@ import { type CanvasInput } from "../canvas/canvas-input";
 import { type DiagramPatchOperation } from "./patch-schemas";
 import { labelsMatch, resolveTargets } from "./patch-operations";
 
-/** A node or edge a replaceText names by the domain id its family drew it with. */
 interface LabelRef {
 	readonly kind: "node" | "edge";
 	readonly id: string;
@@ -33,7 +32,6 @@ function labelOwnerId(
 	if (type === "org-chart") {
 		const name = /^text:(.+):name$/.exec(text.id);
 		if (name) return `node:${name[1]}`;
-		// The card's bound text is its name unless the name is drawn apart above it.
 		const card = /^label:(.+)$/.exec(text.id);
 		return card && !scene.elements.some((element) => element.id === `text:${card[1]}:name`)
 			? text.containerId
@@ -43,10 +41,6 @@ function labelOwnerId(
 	return text.containerId;
 }
 
-/**
- * The nodes and edges a replaceText relabels, or undefined when it selects nothing or a text
- * that draws something else. A text selected only through its node or edge rides along.
- */
 function labelRefs(
 	type: CanonicalDiagramDocument["type"],
 	scene: CanvasInput,
@@ -95,7 +89,6 @@ function renameLabel(
 	}
 }
 
-/** The normalize, check and render steps of a family build. */
 interface Drawing<D, N, C> {
 	readonly normalize: (document: D) => N | Result.Result<N, unknown>;
 	readonly check: (document: N) => Result.Result<C, unknown>;
@@ -116,10 +109,6 @@ function draw<D, N, C>(build: Drawing<D, N, C>, spec: D): CanvasInput | undefine
 	return Result.getOrUndefined(drawn);
 }
 
-/**
- * The scene the family draws from a document, without icons, or undefined when the build
- * would refuse it. Labels drawn from a renamed one, such as a lifeline or avatar, change with it.
- */
 function drawnScene(document: CanonicalDiagramDocument): CanvasInput | undefined {
 	switch (document.type) {
 		case "mindmap":

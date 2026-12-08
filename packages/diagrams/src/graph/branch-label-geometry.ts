@@ -14,15 +14,12 @@ import { obstacleBox } from "./containers";
 import { routeLength } from "./route-geometry";
 import { endRunOf } from "./port-geometry";
 
-/** Clearance a label box keeps from its own line, and the wider one from other lines. */
 const LABEL_LINE_CLEARANCE = 3;
 
 export const LABEL_OTHER_LINE_CLEARANCE = 8;
 
-/** Room a label moved off an ambiguous spot keeps from everything, past the usual clearances. */
 export const LABEL_MOVE_MARGIN = 6;
 
-/** Route length from the source within which a label may slide to stay clear. */
 const LABEL_SLIDE_LENGTH = 240;
 
 const LABEL_SLIDE_STEP = 12;
@@ -36,7 +33,6 @@ export function labelBox(position: ScenePoint, size: { width: number; height: nu
 	};
 }
 
-/** The box point nearest a shape's center decides overlap with its true outline. */
 function boxOverlapsShape(box: LabelBox, shape: NodeSceneElement): boolean {
 	const [cx, cy] = [shape.x + shape.width / 2, shape.y + shape.height / 2];
 	const dx = Math.max(box.x, Math.min(cx, box.x + box.width)) - cx;
@@ -47,7 +43,6 @@ function boxOverlapsShape(box: LabelBox, shape: NodeSceneElement): boolean {
 	return u < 1 && v < 1;
 }
 
-/** Whether a label box lies within a region. */
 export function boxWithin(box: LabelBox, region: Box): boolean {
 	return (
 		box.x >= region.x - AXIS_ALIGNED_EPSILON &&
@@ -70,7 +65,6 @@ export function padBox(box: LabelBox, padding: number): LabelBox {
 	};
 }
 
-/** Distance from a label box to an axis-aligned segment. */
 export function boxSegmentDistance(box: LabelBox, segment: AxisAlignedSegment): number {
 	const [x0, x1, y0, y1] =
 		segment.orientation === "horizontal"
@@ -82,10 +76,6 @@ export function boxSegmentDistance(box: LabelBox, segment: AxisAlignedSegment): 
 	);
 }
 
-/**
- * Lines, nodes and other labels a label box touches. Other edges keep a wider
- * berth, so a label never reads as belonging to the line beside it.
- */
 export function labelConflicts(
 	box: LabelBox,
 	own: readonly AxisAlignedSegment[],
@@ -103,7 +93,6 @@ export function labelConflicts(
 	);
 }
 
-/** The box an arrow's head is drawn in, wings and stroke included. */
 export function arrowheadBox(arrow: ArrowSceneElement): NodeSceneElement | undefined {
 	if (arrow.endArrowhead === null) return undefined;
 	const [previous, tip] = [arrow.points.at(-2), arrow.points.at(-1)];
@@ -123,7 +112,6 @@ export function arrowheadBox(arrow: ArrowSceneElement): NodeSceneElement | undef
 	});
 }
 
-/** A label beside a straight line, pushed out across it past its own arrowhead's wing. */
 export function clearOfHead(
 	stub: ScenePoint,
 	arrow: ArrowSceneElement,
@@ -137,15 +125,10 @@ export function clearOfHead(
 		: [{ x: stub.x, y: stub.y + Math.sign(stub.y - start.y) * (reach + LABEL_LINE_CLEARANCE) }];
 }
 
-/** Distance from a label box to the nearest of some lines. */
 export function nearestLine(box: LabelBox, lines: readonly AxisAlignedSegment[]): number {
 	return Math.min(Infinity, ...lines.map((segment) => boxSegmentDistance(box, segment)));
 }
 
-/**
- * How much nearer a label box sits to another line than it may: a label reads
- * as its own line's only when every other line is further by the wider berth.
- */
 export function labelShortfall(
 	box: LabelBox,
 	own: readonly AxisAlignedSegment[],
@@ -157,7 +140,6 @@ export function labelShortfall(
 	);
 }
 
-/** Whether a label box sits no clearer of another line than of its own: it could belong to either. */
 export function labelAmbiguous(
 	box: LabelBox,
 	own: readonly AxisAlignedSegment[],
@@ -182,11 +164,6 @@ export function labelAlign(
 	return undefined;
 }
 
-/**
- * Positions beside the final route, nearest the source first: each axis-aligned
- * run within `LABEL_SLIDE_LENGTH` of the source, on either side, as the stub
- * label sits beside its stub.
- */
 export function labelSlidePositions(
 	points: readonly ScenePoint[],
 	size: { width: number; height: number },
@@ -208,7 +185,6 @@ export function labelSlidePositions(
 			offset += LABEL_SLIDE_STEP
 		) {
 			if (travelled + offset > LABEL_SLIDE_LENGTH) break;
-			// A label beside a run keeps clear of the end runs and their markers.
 			if (
 				(runs.start > 0 && travelled + offset - along < runs.start) ||
 				(runs.end > 0 && travelled + offset + along > total - runs.end)
@@ -228,7 +204,6 @@ export function labelSlidePositions(
 	return positions;
 }
 
-/** The end runs a label keeps clear of, from its line's start and end. */
 export function labelRuns(route: RoutedEdge | undefined): { start: number; end: number } {
 	return route
 		? { start: endRunOf(route, "source"), end: endRunOf(route, "target") }

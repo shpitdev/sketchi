@@ -4,12 +4,10 @@ import { Context, Effect, Layer, Schema } from "effect";
 
 import { type BuildCommunityIcons, type BuildIconCatalog } from "../icons/node-logos";
 
-/** What a host supplies to every build operation: ids, icons, rendering and artifact URLs. */
 export interface BuildRuntimeOptions {
 	createId?: (prefix: string) => string;
 	/** Node-logo catalog; without one, every node icon is dropped with a warning. */
 	icons?: BuildIconCatalog;
-	/** Published community icons, which a request names by `community/<slug>`. */
 	communityIcons?: BuildCommunityIcons;
 	pngRenderer?: PngRenderer;
 	/**
@@ -61,7 +59,6 @@ export class PngRenderFailed extends Schema.TaggedError<
 	{ readonly brand: unique symbol }
 >()("PngRenderFailed", { cause: Schema.Defect(), message: Schema.String }) {}
 
-/** Implementations may retain their own tagged renderer failures. */
 type TaggedArtifactRenderFailure = Pick<PngRenderFailed, "message"> & {
 	readonly _tag: string;
 };

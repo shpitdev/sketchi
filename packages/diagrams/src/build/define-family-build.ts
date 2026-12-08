@@ -17,7 +17,6 @@ import {
 } from "./build-issue";
 import { QualityReportSchema, type QualityReport, type DiagramCounts } from "./quality-report";
 
-/** Expected build errors retain their typed cause until a CLI, HTTP or tool host asks for a body. */
 export interface BuildRejection<A> {
 	readonly status: string;
 	readonly toResult: () => A;
@@ -34,7 +33,6 @@ export function buildResponse<A, B, R>(effect: Effect.Effect<A, BuildRejection<B
 	return effect.pipe(Effect.catch((error) => Effect.succeed(error.toResult())));
 }
 
-/** One envelope and operation; families supply only their document and actual domain policy. */
 export function defineBuild<
 	D,
 	N,
@@ -56,7 +54,6 @@ export function defineBuild<
 	readonly invalidStatus: S;
 	readonly documentStatus?: (error: E) => S | "limit_exceeded";
 	readonly requestText?: Schema.Codec<string>;
-	/** Rewrites an authored spec's shorthand into the document shape, before `prepare` and decoding. */
 	readonly shorthand?: (spec: unknown) => unknown;
 	readonly prepare?: (input: unknown) => Result.Result<unknown, E>;
 	readonly normalize: (document: D) => N | Result.Result<N, E>;
@@ -78,9 +75,7 @@ export function defineBuild<
 	readonly resolve?: (document: D) => Effect.Effect<
 		{
 			readonly document: N;
-			/** A family that resolves icons while validating reuses that checked model. */
 			readonly checked?: Result.Result<C, E>;
-			/** The authored document to store, when it is not the decoded request spec. */
 			readonly storedDocument?: unknown;
 			readonly issues: P["Type"][];
 			readonly render: (scene: CanvasSpec) => Effect.Effect<{
@@ -380,7 +375,6 @@ export function defineBuild<
 		result: Schema.Union([Accepted, Rejected]),
 		decode,
 		build,
-		/** Decode then build: one call a host can make on any family. */
 		run: (
 			input: unknown,
 			capabilities: ArtifactBuildCapabilities<BuildRuntimeEnvironment | ArtifactStorage>,

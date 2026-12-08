@@ -97,10 +97,6 @@ function patchRepairHint(validationIssue: CanvasValidationIssue): string {
 	}
 }
 
-/**
- * A rebuild that failed on our side: storage, a renderer crash or a PNG renderer. Anything else is
- * a rename the family or its layout refuses, which then patches the scene as before.
- */
 function rebuildFault(
 	rejected: Extract<FamilyBuildResult, { ok: false }>,
 ): "storage_failed" | "export_failed" | undefined {
@@ -117,7 +113,6 @@ const RawInlinePatchInput = Schema.Struct({
 interface PatchSource {
 	readonly scene: CanvasInput;
 	readonly sourceArtifactId?: string;
-	/** The family document an accepted artifact was built from; flowcharts never get here. */
 	readonly document?: CanonicalDiagramDocument;
 }
 
@@ -125,11 +120,6 @@ function cloneScene(scene: CanvasInput): CanvasInput {
 	return structuredClone(scene);
 }
 
-/**
- * The family document an artifact was built from: "flowchart" for a flowchart or a document
- * whose type cannot be read, neither of which is patched; undefined for another family's
- * document that does not decode, which then patches the scene.
- */
 const storedDocument = Effect.fn("codeMode.patch.readDocument")(function* (artifactId: string) {
 	const store = yield* ArtifactStorage;
 	const stored = yield* store.read(artifactId, "document").pipe(

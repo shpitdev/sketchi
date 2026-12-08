@@ -39,10 +39,8 @@ import {
 	WRAP_TARGET_ASPECT,
 } from "./plain-arrangement";
 
-/** Inner padding of a lane across the flow, around its steps. */
 const LANE_PADDING = 32;
 
-/** Room along the flow before a lane's first steps and after its last. */
 const LANE_END_PADDING = 48;
 
 /**
@@ -51,13 +49,10 @@ const LANE_END_PADDING = 48;
  */
 const LANE_COLUMN_GAP = 2 * ROUTE_STUB_LENGTH;
 
-/** A step in a row of lanes is at least this wide, narrower than elsewhere. */
 const LANE_MIN_NODE_WIDTH = 144;
 
-/** Room a lane keeps between its boundary and where its steps' lines turn. */
 const LANE_ROOM = 2 * PORT_SPACING;
 
-/** A vertical lane's header is at least this tall. */
 const LANE_HEADER_MIN_HEIGHT = 44;
 
 /**
@@ -67,7 +62,6 @@ const LANE_HEADER_MIN_HEIGHT = 44;
  */
 export const LANE_ASPECT = 2.4;
 
-/** Whether a diagram declares lanes; a laned diagram puts every node in one. */
 export function laned(diagram: GraphInput): boolean {
 	return (diagram.lanes ?? []).length > 0;
 }
@@ -94,8 +88,6 @@ export function laneColumns(layoutGraph: GraphLayout, through = false): Map<stri
 	const forward = diagram.edges.filter(
 		(edge) => !feedback.has(edge.id) && edge.source !== edge.target,
 	);
-	// A source's first forward edge into each neighboring lane may stay in its
-	// column, and with `through` into each lane further away.
 	const straight = new Set<string>();
 	const far = new Set<string>();
 	const handedOff = new Set<string>();
@@ -132,8 +124,6 @@ export function laneColumns(layoutGraph: GraphLayout, through = false): Map<stri
 		}
 		return column;
 	};
-	// A far handoff that a step of a lane between would stand in the way of
-	// moves on a column after all, until none does.
 	const edges = new Map(forward.map((edge) => [edge.id, edge]));
 	for (;;) {
 		const column = place(new Set([...straight, ...far]));
@@ -152,14 +142,6 @@ export function laneColumns(layoutGraph: GraphLayout, through = false): Map<stri
 	}
 }
 
-/**
- * A laned diagram's steps and lanes before they are placed: each step's column
- * and offset across its lane's content, each column's depth and the gap after
- * it, and each lane's breadth, padding and header. Steps that share a lane and
- * a column stack across the lane in the order that keeps their edges least
- * crossed. Lanes take the breadth their busiest column needs, at least
- * `minimumBreadth`, and columns hold their stubs and labels as ranks do.
- */
 function laneGeometry(
 	layoutGraph: GraphLayout,
 	minimumSizes: ReadonlyMap<string, { width: number; height: number }>,
@@ -198,7 +180,6 @@ function laneGeometry(
 	const laneOf = new Map(diagram.nodes.map((node) => [node.id, node.lane!]));
 	const columnCount = Math.max(0, ...columns.values()) + 1;
 
-	// Cells of one lane and one column, stacked across in barycentric order.
 	const cells = lanes.map(() => Array.from({ length: columnCount }, () => [] as string[]));
 	for (const node of diagram.nodes)
 		cells[laneIndex.get(node.lane!)!]![columns.get(node.id)!]!.push(node.id);
@@ -232,7 +213,6 @@ function laneGeometry(
 				cell.sort((a, b) => score.get(a)! - score.get(b)! || nodeOrder.get(a)! - nodeOrder.get(b)!);
 			}
 
-	// Along the flow: each column's depth and the gap after it, as between ranks.
 	const columnOf = Array.from({ length: columnCount }, (_, index) =>
 		diagram.nodes
 			.filter((node) => columns.get(node.id) === index)
@@ -243,7 +223,6 @@ function laneGeometry(
 		Math.max(0, ...column.map((shape) => reachOf(shape.nodeId, side)));
 	const gapAfter = columnOf.map((column, index) => {
 		const ids = new Set(column.map((shape) => shape.nodeId));
-		// A label on a line that leaves for a later column lengthens its stub.
 		const labelGap = vertical
 			? 0
 			: Math.max(
@@ -267,7 +246,6 @@ function laneGeometry(
 				: 0;
 		return Math.max(LANE_COLUMN_GAP, labelGap, stubGap);
 	});
-	// Across the flow: each lane's stacked content, centered cell by cell.
 	const gapBetween = (low: string, high: string) =>
 		Math.max(HORIZONTAL_GAP, reachOf(low, highSide) + reachOf(high, lowSide) + PORT_SPACING);
 	const stackBreadth = (cell: readonly string[]) =>
@@ -277,7 +255,6 @@ function laneGeometry(
 			0,
 		);
 	const content = cells.map((lane) => Math.max(0, ...lane.map(stackBreadth)));
-	// Local offsets across each lane's content.
 	const offset = new Map<string, number>();
 	for (const [lane, laneCells] of cells.entries())
 		for (const cell of laneCells) {
@@ -288,7 +265,6 @@ function laneGeometry(
 				at += shapes.get(id)![breadthOf];
 			}
 		}
-	// A lane's padding holds its steps' stubs on the sides that face its edges, with a lane to spare.
 	const padding = cells.map((laneCells, lane) => {
 		const ids = laneCells.flat();
 		const pad = (side: ConnectionEdge) =>
@@ -305,7 +281,6 @@ function laneGeometry(
 		return { low: pad(lowSide), high: pad(highSide) };
 	});
 
-	// Headers: a row's header is as wide as the widest name; a column's as tall as the tallest.
 	const names = lanes.map((lane) => measureLaneLabel(lane.label));
 	const headerDepth = vertical
 		? 0
@@ -358,7 +333,6 @@ function laneGeometry(
 	};
 }
 
-/** Forward edges a pool cut may carry from one pool to the next. */
 const MAX_LANE_CONTINUATIONS = 2;
 
 /**
@@ -382,7 +356,6 @@ export function planLaneWrap(layoutGraph: GraphLayout): Wrap {
 		const [from, to] = [columns.get(edge.source)!, columns.get(edge.target)!];
 		return [Math.min(from, to), Math.max(from, to)] as const;
 	};
-	// Forward edges crossing the cut after each column, or undefined where a loop spans it.
 	const crossing = Array.from({ length: columnCount - 1 }, (_, cut) => {
 		const spanning = diagram.edges.filter((edge) => {
 			const [low, high] = span(edge);
@@ -408,7 +381,6 @@ export function planLaneWrap(layoutGraph: GraphLayout): Wrap {
 			(a.carried < b.carried || (a.carried === b.carried && a.squares < b.squares)));
 	let chosen: { aspect: number; cuts: readonly number[] } | undefined;
 	for (let pools = 2; pools <= MAX_BANDS; pools += 1) {
-		// Best partitions of the columns up to each end into a number of pools.
 		let partitions = new Map<number, Partition>();
 		for (let end = 1; end < last; end += 1)
 			if (crossing[end] !== undefined)
@@ -459,17 +431,10 @@ export function planLaneWrap(layoutGraph: GraphLayout): Wrap {
 	};
 }
 
-/** The room between two pools of a wrapped laned diagram, for the continuations between them. */
 function lanePoolGap(continuations: number): number {
 	return Math.max(BAND_GAP, 2 * ROUTE_STUB_LENGTH + (continuations + 1) * PORT_SPACING);
 }
 
-/**
- * Lay a laned diagram out: each step in its lane's band at its column. A
- * wrapped one cuts its columns into pools, each a full set of lanes with their
- * headers, stacked across the flow; every pool runs one length. RL and BT read
- * their columns backward; headers stay on the left or top.
- */
 export function positionLanedNodes(
 	layoutGraph: GraphLayout,
 	minimumSizes: ReadonlyMap<string, { width: number; height: number }>,
@@ -510,7 +475,6 @@ export function positionLanedNodes(
 		arrangement.throughHandoffs,
 		arrangement.laneBreadth,
 	);
-	// Each column's pool; a wrap cuts between whole columns.
 	const poolOf = columnOf.map((column) => wrap.bandOf.get(column[0]?.nodeId ?? "") ?? 0);
 	const poolCount = Math.max(0, ...poolOf) + 1;
 	const firstOf = (pool: number) => poolOf.indexOf(pool);
@@ -543,7 +507,6 @@ export function positionLanedNodes(
 	}
 	const bodyEnd = bodyStart + bodyLength;
 	const poolEnd = bodyEnd + trailing;
-	// Pools stack across the flow, each gap holding the continuations that cross it.
 	const crossing = pools.map((pool) =>
 		[...wrap.continuations].filter((id) => {
 			const edge = diagram.edges.find((candidate) => candidate.id === id);

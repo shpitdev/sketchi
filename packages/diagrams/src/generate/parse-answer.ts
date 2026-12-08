@@ -203,11 +203,6 @@ function withoutStrayCopies(
 	};
 }
 
-/**
- * A generated flowchart document as a build reads it, or the problems that send it back for
- * repair: a node, group or lane key the response repeats (JSON keeps only the last), a schema
- * problem, or a graph the document can't draw. Unsupported shapes and group kinds draw plain, with a diagnostic note.
- */
 function parseGeneratedFlowchart(
 	input: Record<string, unknown>,
 	repeated: readonly string[],
@@ -232,7 +227,6 @@ function parseGeneratedFlowchart(
 	const nodes = fields["nodes"];
 	const groups = fields["groups"];
 	const edges = fields["edges"];
-	// A drawn graph's node and edge objects fail on every entry; one line says what to write.
 	if (Array.isArray(nodes) || (Array.isArray(edges) && edges.some(Predicate.isObject))) {
 		const diagnostic = `flowchart.invalid_type: nodes map each id to its label, and each edge is a list, not an object. Hint: ${FLOWCHART_RULES.documentShape}`;
 		return { diagnostics: [diagnostic], error: diagnostic, success: false };
@@ -270,7 +264,6 @@ function parseGeneratedFlowchart(
 	return drawnFlowchart(decoded.success, diagnostics);
 }
 
-/** The drawing a flowchart document builds as, each catalog-shaped icon its node's logo. */
 function drawnFlowchart(
 	input: FlowchartDocument,
 	diagnostics: readonly string[] = [],
@@ -279,7 +272,6 @@ function drawnFlowchart(
 	const buildNotes = [...diagnostics, ...notes.map((note) => `reference_resolved: ${note}`)];
 	const nodeIcons = new Map(
 		Object.entries(document.nodes).flatMap(([id, node]) => {
-			// Generated documents name logos by slug; they never carry a drawn icon.
 			const authored = flowchartNodeDetails(node).icon;
 			const icon = typeof authored === "string" ? authored.trim().toLowerCase() : undefined;
 			return icon && isDiagramIconSlug(icon) ? [[id, icon] as const] : [];
@@ -375,10 +367,6 @@ function normalizeGeneratedErInput(input: unknown): unknown {
 	};
 }
 
-/**
- * Read one-line members, kind and multiplicity aliases, and number
- * relationships the model left without ids, by their kind and two ends.
- */
 function normalizeGeneratedClassInput(input: unknown): unknown {
 	const resolved = resolveClassShorthand(withSketchiDiagramStyle(input));
 	if (!Predicate.isObject(resolved) || !Array.isArray(resolved["relationships"])) return resolved;
@@ -427,7 +415,6 @@ interface CandidateParseFailure {
 interface CandidateParseSuccess {
 	readonly styles?: DiagramStyle[];
 	readonly warnings?: StateMachineDefaultWarning[];
-	/** Non-fatal repairs applied while decoding. */
 	readonly diagnostics?: readonly string[];
 	readonly diagram: CanonicalDiagram;
 	readonly flowchart?: FlowchartDocument;
@@ -450,7 +437,6 @@ function schemaIssueDiagnostic(issue: {
 	return `schema_error at ${path}: ${issue.message}`;
 }
 
-/** One `schema_error at <path>: <message>` diagnostic per schema issue. */
 function schemaFailure(error: Schema.SchemaError): CandidateParseFailure {
 	const diagnostics = schemaIssueFormatter(error.issue).issues.map(schemaIssueDiagnostic);
 	return {
@@ -486,7 +472,6 @@ function diagramValidationFailure(
 		error: error.message,
 		success: false,
 	});
-	// Flowchart failures read as one message; other families list each issue.
 	if (error._tag === "SchemaError" || error._tag === "FlowchartValidationError")
 		return generic(error);
 	if (error._tag === "MindmapInputError")
@@ -495,15 +480,10 @@ function diagramValidationFailure(
 	return owner ? family(owner.type, error) : generic(error);
 }
 
-/** "API p50 latency, one week" as "api-p50-latency-one-week". */
 function idFromTitle(title: string): string {
 	return slug(title, { maxLength: 60, normalize: "before-lowercase", trimEnd: true });
 }
 
-/**
- * A flowchart revision written as edits: the edits applied to the base document, then drawn as
- * any generated flowchart. An edit naming what the base lacks goes back for repair at its path.
- */
 function parseFlowchartRevision(
 	base: Readonly<Record<string, unknown>>,
 	rawEdits: unknown,
@@ -606,12 +586,9 @@ function parseCandidateDiagram(
 	}
 
 	const { diagram: rawDiagram, styles: rawStyles, title, edits: rawEdits } = response.success;
-	// A flowchart revision writes edits; a whole diagram stays accepted.
 	if (rawDiagram === undefined && rawEdits !== undefined && base?.["type"] === "flowchart") {
 		const revised = parseFlowchartRevision(base, rawEdits);
 		if (!revised.success || rawStyles === undefined || !revised.flowchart) return revised;
-		// Colors and shapes the request asks for beside its edits: a node's color and a diamond go
-		// into the document; the rest stays a style.
 		const styleDiagnostics: string[] = [];
 		const moved = flowchartStylesAsNodeColors(
 			revised.flowchart,
@@ -651,7 +628,6 @@ function parseCandidateDiagram(
 	const finalTitle = modelTitleOrFallback(title, id, type);
 	const titledDiagram = {
 		...rawDiagram,
-		// A diagram the model left without an id takes one from its title; nothing else reads it.
 		...(id.trim() ? {} : { id: idFromTitle(finalTitle) || type }),
 		title: finalTitle,
 	};
@@ -694,7 +670,6 @@ function parseCandidateDiagram(
 			return result.success && repairs.length > 0 ? { ...result, diagnostics: repairs } : result;
 		},
 	};
-	// Every other family is parsed as its build reads a document: shorthand, then its canonical checks.
 	const parseFamily = (): CandidateParseResult => {
 		const owner = familyForType(type);
 		const prepared: Result.Result<unknown, CanonicalValidationError | Schema.SchemaError> =
@@ -777,7 +752,6 @@ export function candidateFromText(
 		diagnostics?: string[];
 		text: string;
 	},
-	/** The diagram a revision starts from, which a flowchart revision's edits apply to. */
 	base?: Readonly<Record<string, unknown>>,
 ): DiagramGenerationCandidate {
 	const diagnostics = [...(input.diagnostics ?? [])];
@@ -817,7 +791,6 @@ export function candidateFromText(
 	};
 }
 
-/** The offered logo an authored icon names, by slug, name or alias, or the icon as written. */
 function offeredSlug(icon: string, logos: readonly OfferedLogo[]): string {
 	const wanted = icon.trim().toLowerCase();
 	return (
@@ -874,12 +847,6 @@ function groundFlowchartLogos(
 	};
 }
 
-/**
- * Place logos the prompt offered on the flowchart nodes or sequence
- * participants that name them and drop the rest, so a generated diagram never
- * brands an element with a technology the user did not name, nor shifts a
- * logo onto the wrong one.
- */
 function groundDiagramIcons(
 	candidate: DiagramGenerationCandidate & { readonly diagram: CanonicalDiagram },
 	request: DiagramGenerationRequest,
@@ -913,7 +880,6 @@ function groundDiagramIcons(
 
 export const WRONG_DIAGRAM_TYPE_ERROR = "Generated diagram is not the requested type.";
 
-/** Hold the answer to the caller's explicit type, and ground its logos in the prompt. */
 export function enforceCandidateRequestRequirements(
 	input: DiagramGenerationCandidate,
 	request: DiagramGenerationRequest,

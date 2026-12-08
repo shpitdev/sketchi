@@ -10,7 +10,6 @@ import { Array, Graph, MutableHashMap, MutableHashSet, Option } from "effect";
 
 type DiagramGraph = Graph.UndirectedGraph<string, string>;
 
-/** Domain IDs retain first-occurrence indices; loops and undirected repeats add nothing. */
 function diagramGraph(edges: readonly (readonly [string, string])[]): DiagramGraph {
 	return Graph.undirected<string, string>((mutable) => {
 		const indices = MutableHashMap.empty<string, Graph.NodeIndex>();
@@ -37,7 +36,6 @@ interface Fragment {
 	readonly path: () => Option.Option<readonly Graph.NodeIndex[]>;
 }
 
-/** Whether a biconnected graph embeds in the plane. */
 function blockPlanar(graph: DiagramGraph): boolean {
 	const nodes = Graph.nodeCount(graph);
 	const edges = Graph.edgeCount(graph);
@@ -185,7 +183,6 @@ interface LinePoint {
 
 const COLLINEAR = 0.01;
 
-/** A line's points with every point that continues a straight run dropped. */
 function bends(points: readonly LinePoint[]): LinePoint[] {
 	let kept: LinePoint[] = [];
 	for (const point of points) {

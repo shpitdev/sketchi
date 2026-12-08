@@ -1,4 +1,3 @@
-/** Owns native graph adjacency, feedback and selected rank orders, including nested group levels. */
 import { measureEdges } from "./measure";
 import { type LayoutEdge } from "./layout-types";
 import { Graph, Option } from "effect";
@@ -95,7 +94,6 @@ const CROSSING_SWEEPS = 8;
 const SIFT_PASSES = 4;
 const SIFT_MAX_PLACEHOLDERS = 80;
 
-/** Ranks lifted so each level pair's later member ranks no earlier than the first. */
 function liftRanks(
 	flow: FlowGraph,
 	ranks: Map<string, number>,
@@ -203,14 +201,7 @@ function orderedRanks(
 	return rankedNodes;
 }
 
-/**
- * A layered order: each rank's nodes in order, and, with them, a placeholder
- * for each line that passes the rank on its way to a later one (`full`), with
- * the links between consecutive ranks that carry each line, keyed by the
- * upper rank.
- */
 export interface LayeredOrder {
-	/** Crossings between consecutive ranks, a skipping line's at every rank it passes. */
 	readonly crossings: number;
 	readonly real: ReadonlyMap<number, readonly string[]>;
 	readonly full: ReadonlyMap<number, readonly string[]>;
@@ -225,8 +216,6 @@ function reducedRankOrder(
 	feedbackEdges: ReadonlySet<string>,
 	thorough = false,
 ): LayeredOrder {
-	// Links between consecutive ranks, keyed by the upper rank. Virtual nodes carry
-	// skipping edges through the ranks between their ends.
 	const links = new Map<number, (readonly [string, string])[]>();
 	const virtual = new Set<string>();
 	const link = (upper: string, lower: string, rank: number) =>
@@ -242,7 +231,6 @@ function reducedRankOrder(
 		if (top === bottom) continue;
 		let previous = upper;
 		for (let rank = top + 1; rank < bottom; rank += 1) {
-			// A virtual node starts under its upper neighbor's relative position.
 			const id = `\u0000${edge.id}\u0000${rank}`;
 			virtual.add(id);
 			const above = order.get(rank - 1)!;
@@ -307,7 +295,6 @@ function reducedRankOrder(
 			ids.sort((a, b) => key.get(a)! - key.get(b)!);
 			place(rank);
 		}
-		// Swap neighbors in a rank while that removes crossings with the ranks beside it.
 		for (let improved = true; improved;) {
 			improved = false;
 			for (const rank of ranks) {
@@ -397,7 +384,6 @@ function reducedRankOrder(
 	return { crossings: best.crossings, real: best.order, full: best.full, links, virtual };
 }
 
-/** Size-independent results, shared by every arrangement and polish pass. */
 export interface RankOrder {
 	readonly ranks: ReadonlyMap<string, number>;
 	readonly plain: ReadonlyMap<number, readonly string[]>;
@@ -455,7 +441,6 @@ export function withReducedRanks(layout: GraphLayout): GraphLayout {
 			: {}),
 	};
 }
-/** Only an ungrouped crossing rival needs the skipping-line search. */
 export function withSiftedRanks(layout: GraphLayout): GraphLayout {
 	return layout.ranks
 		? {
@@ -464,8 +449,6 @@ export function withSiftedRanks(layout: GraphLayout): GraphLayout {
 			}
 		: layout;
 }
-/** The zoned rival alone asks which paths through blocks lift another rank.
- * Constraints become ranks immediately; no precedence protocol is retained. */
 export function withThroughRanks(layout: GraphLayout, reorder: boolean): GraphLayout {
 	const structure = layout.groups;
 	if (!structure?.zoned) return layout;
@@ -534,7 +517,6 @@ export function prepareGraph(diagram: GraphInput, place: boolean): GraphLayout {
 	};
 }
 
-/** The nested layouts of a diagram whose declared groups hold nodes; undefined otherwise. */
 function groupStructure(
 	diagram: GraphInput,
 	whole: FlowGraph,
@@ -546,7 +528,6 @@ function groupStructure(
 			group.parent === undefined ? [] : [[group.id, group.parent] as const],
 		),
 	);
-	// A group holds nodes itself or through the groups nested in it.
 	const holding = new Set<string>();
 	for (const node of diagram.nodes)
 		for (let id = node.group; id !== undefined && !holding.has(id); id = declaredParent.get(id))
@@ -571,7 +552,6 @@ function groupStructure(
 			[edge.source, edge.target].filter((id) => !nodeIds.has(id) && declared.has(id)),
 		),
 	);
-	// The groups around a node or composite, innermost first.
 	const chainOf = (id: string) => {
 		const chain: string[] = [];
 		for (
@@ -609,7 +589,6 @@ function groupStructure(
 		const edges = sourceEdges.flatMap((edge) => {
 			const [source, target] = [unitAt(group.id, edge.source), unitAt(group.id, edge.target)];
 			if (source === undefined || target === undefined) return [];
-			// An edge inside one nested group belongs to that group's level.
 			if (source === target && source !== edge.source) return [];
 			return [
 				source === edge.source && target === edge.target ? edge : { ...edge, source, target },
@@ -694,12 +673,6 @@ function groupStructure(
 	return { structure, feedback };
 }
 
-/**
- * The top level's own node pairs (blockPrecedence): a line from the first
- * into a block whose member reaches, through the block's members alone, a
- * line out of the block into the second, where the second does not already
- * lead to the first and the level ranks them alike.
- */
 function throughBlockPairs(
 	flow: FlowGraph,
 	top: FlowGraph,
@@ -743,12 +716,6 @@ function throughBlockPairs(
 	return pairs;
 }
 
-/**
- * A level's member pairs that leave it and come back: an edge out of the level
- * whose path, through nodes outside it alone, reaches an edge back in. Each
- * pair stays only while its later member does not already lead to the first,
- * so the level's ranks keep no loop.
- */
 function loopsThroughOutside(
 	flow: FlowGraph,
 	level: FlowGraph,

@@ -16,7 +16,6 @@ type PatchablePoint = PatchableArrow["points"][number];
 
 interface SelectorTargets {
 	arrows: PatchableArrow[];
-	/** Standalone icon elements, which only a translate moves. */
 	icons: Extract<CanvasInput["elements"][number], { type: "icon" }>[];
 	nodes: PatchableNode[];
 	texts: PatchableText[];

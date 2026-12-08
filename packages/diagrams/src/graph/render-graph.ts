@@ -1,5 +1,3 @@
-/** Owns the six-phase arrangement search and final Canvas assembly.
- * Candidate routing lives in layout-attempt; geometric repairs live in route-polish. */
 import {
 	type CanvasSpec,
 	type DiagramStyle,
@@ -113,13 +111,11 @@ import {
 } from "./topology";
 import { unavoidableCrossings } from "./crossing-counts";
 
-/** Lay out and route the trusted geometry supplied by a validated family. */
 export function renderGraphDiagram(
 	diagram: GraphInput,
 	presentation: { readonly id: string; readonly title: string; readonly style: DiagramStyle },
 	renderOptions: GraphRenderOptions = {},
 ): CanvasSpec {
-	// Curved lines follow the orthogonal routes, each corner curved (curvedScene).
 	if (diagram.layout.edgeRouting === "curved")
 		return curvedScene(
 			renderGraphDiagram(
@@ -198,7 +194,6 @@ export function renderGraphDiagram(
 	};
 }
 
-/** One render's search data. Only the prepared rank variants and chosen candidate change. */
 interface LayoutSearch {
 	readonly renderOptions: GraphRenderOptions;
 	readonly levels: ReturnType<typeof polishLevels>;
@@ -230,7 +225,6 @@ const routed = (layout: DiagramLayout, runs: boolean) => [
 		...laneBlocks(layout.lanes),
 	]),
 ];
-// Routes no worse, and with strictly fewer crossings or reader findings.
 const cleaner = (layout: DiagramLayout, current: DiagramLayout, runs: boolean) => {
 	const [counts, currentCounts] = [layout, current].map((candidate) => routed(candidate, runs));
 	return (
@@ -289,7 +283,6 @@ const lengthOf = (search: LayoutSearch, layout: DiagramLayout) => {
 		(NODE_LABEL_FONT_SIZE * FITTED_LONG_SIDE) / (Math.max(along, across) + 2 * EXPORT_PADDING);
 	return {
 		aspect,
-		// A column short of 4:1 whose text stays readable wraps only into even columns.
 		balance:
 			vertical && aspect < WRAP_EXTREME_ASPECT && fittedText >= WRAP_MIN_COLUMN_TEXT
 				? WRAP_COLUMN_BALANCE
@@ -300,8 +293,6 @@ const lengthOf = (search: LayoutSearch, layout: DiagramLayout) => {
 			(aspect >= WRAP_ASPECT && (vertical || along >= WRAP_MIN_LENGTH)),
 	};
 };
-// A layout as drawn: its lines cleared of the nodes they pass too closely and
-// of its labels.
 const finished = (search: LayoutSearch, settled: DiagramLayout) =>
 	search.orthogonal ? clearLabels(clearOutlines(settled)) : settled;
 // Returns that wind round to a decision's far side, lines that turn over a
@@ -378,7 +369,6 @@ const clearedLast = (search: LayoutSearch, settled: DiagramLayout) => {
 	return cleared === settled ? settled : clearLabels(cleared);
 };
 
-/** 1. Settle the plain arrangement, dropping polish only to recover a valid export. */
 function settleWithPolishFallback(
 	diagram: GraphInput,
 	renderOptions: GraphRenderOptions,
@@ -400,7 +390,6 @@ function settleWithPolishFallback(
 		return { arrangement, defects, layout };
 	};
 	const best = settle(PLAIN_ARRANGEMENT);
-	// A placed graph keeps its family's arrangement.
 	const arranged = renderOptions.placement === undefined;
 
 	const orthogonal = diagram.layout.edgeRouting === "orthogonal";
@@ -418,7 +407,6 @@ function settleWithPolishFallback(
 	};
 }
 
-/** 2. Try crossing repair, then reduced ranks only while crossings remain. */
 function repairInitialCrossings(search: LayoutSearch): void {
 	const diagram = search.layoutGraph.input;
 	const { repairable } = search;
@@ -435,7 +423,6 @@ function repairInitialCrossings(search: LayoutSearch): void {
 	}
 }
 
-/** 3. Wrap long flows or lane pools, then compare gap and line-break continuations. */
 function wrapFlow(search: LayoutSearch): boolean {
 	const diagram = search.layoutGraph.input;
 	const { arranged, orthogonal, repairable } = search;
@@ -458,7 +445,6 @@ function wrapFlow(search: LayoutSearch): boolean {
 							balance,
 						)
 			: NO_WRAP;
-	// A wrapped layout may need crossing repairs of its own; it tries them first.
 	const considerWrap = (next: Wrap, cleanerOnly = false) => {
 		let tried: DiagramLayout | undefined;
 		for (const crossingRepair of repairable && !search.best.arrangement.crossingRepair
@@ -498,7 +484,6 @@ function wrapFlow(search: LayoutSearch): boolean {
 	return tooLong;
 }
 
-/** 4. Place grouped members across a long flow; zones retain the authored direction. */
 function layGroupsAcrossFlow(search: LayoutSearch, tooLong: boolean): void {
 	const { arranged, orthogonal, repairable } = search;
 	// A long flow of groups first lays each group's members across the flow, when
@@ -515,7 +500,6 @@ function layGroupsAcrossFlow(search: LayoutSearch, tooLong: boolean): void {
 	}
 }
 
-/** 5. Compare zone/frame bands, around-rank routes and room for outline clearance. */
 function wrapZones(search: LayoutSearch): void {
 	const diagram = search.layoutGraph.input;
 	const { renderOptions, levels, arranged, orthogonal, repairable } = search;
@@ -639,7 +623,6 @@ function wrapZones(search: LayoutSearch): void {
 				defects: defectsOf(rerouted),
 				layout: rerouted,
 			};
-			// No more defects than the layout it replaces, and routed no worse.
 			const acceptable = ({ defects, layout }: SettledLayout) =>
 				!fewer(kept.defects, defects) &&
 				routesNoWorse(layout, kept.layout, false, false, false, false);
@@ -792,20 +775,15 @@ function wrapZones(search: LayoutSearch): void {
 	}
 }
 
-/** 6. Repair and tighten the winner, clear heads/touches, then judge fully drawn rivals.
- * The layout in hand passes between the steps as a CompletedLayout; search.best follows its settled. */
 function polishAndClear(search: LayoutSearch): DiagramLayout {
 	const diagram = search.layoutGraph.input;
 	const { renderOptions, levels, arranged, orthogonal, repairable } = search;
 
-	// In lanes a step takes lines in and sends them out by different sides, when
-	// that routes no worse.
 	if (arranged && orthogonal && laned(diagram))
 		consider(search, { ...search.best.arrangement, separateRoles: true }, false);
 	const beforeRepairs = search.best;
 	let drawn = complete(search, beforeRepairs);
 	search.best = drawn.settled;
-	// A decision's branches leave by the vertices that route them best together.
 	if (repairable && !laned(diagram)) {
 		drawn = chooseBranchSides(
 			search.layoutGraph,
@@ -833,7 +811,6 @@ function polishAndClear(search: LayoutSearch): DiagramLayout {
 	return drawn.layout;
 }
 
-// Crossings the arrangements leave are repaired where few enough to untangle.
 function repaired(search: LayoutSearch, settled: SettledLayout): SettledLayout {
 	const { renderOptions, levels, repairable } = search;
 	const crossings = arrowCrossings(settled.layout.edgeArrows);
@@ -842,8 +819,6 @@ function repaired(search: LayoutSearch, settled: SettledLayout): SettledLayout {
 		: settled;
 }
 
-// Repairs, then the finished layout, tightened where it runs long and with
-// its lines cleared of other lines' arrowheads.
 function complete(
 	search: LayoutSearch,
 	unrepaired: SettledLayout,
@@ -1007,8 +982,6 @@ function tightenable(search: LayoutSearch, layout: DiagramLayout): boolean {
 	);
 }
 
-// The tightened layout as finished, made the search's best, or undefined where it reads no shorter
-// or draws worse.
 function tightened(
 	search: LayoutSearch,
 	layout: DiagramLayout,
@@ -1136,24 +1109,19 @@ const clearerOfHeads = (candidate: DiagramLayout, layout: DiagramLayout) => {
 		labels!.every((count, index) => count <= currentLabels![index]!)
 	);
 };
-// The clearest: fewest lines through a head, then crossings, then findings.
 const headClearness = (candidate: DiagramLayout) => [
 	headCrossers(candidate).size,
 	...routed(candidate, true),
 ];
 
-// The drawn layout polished at last: its ends, a gap grown for a step too
-// near its ends, and lines that touch cleared.
 function drawnToTheEnd(search: LayoutSearch, start: CompletedLayout): CompletedLayout {
 	search.best = start.settled;
-	// Last, the drawn layout's ends are polished.
 	const widened = widenNarrowSteps(search, {
 		layout: polished(search, start.layout),
 		settled: start.settled,
 	});
 	search.best = widened.settled;
 	let layout = widened.layout;
-	// Each round starts from the lines the last one left touching.
 	for (let round = 0; round < TOUCH_ROUNDS; round += 1) {
 		const cleared = clearTouches(search, layout, round === 0);
 		if (cleared === layout) break;
@@ -1230,7 +1198,6 @@ function clearTouches(
 ): DiagramLayout {
 	const diagram = search.layoutGraph.input;
 	const { renderOptions, levels, arranged, orthogonal, repairable } = search;
-	// A family that places its own boxes keeps its lines.
 	const touching = arranged && orthogonal ? touchingEdges(layout) : new Set<string>();
 	if (touching.size === 0 || !layout.portOffsets || !layout.routeOptions) return layout;
 	const { edgeArrows, nodeShapes, portOffsets, routeOptions, routedEdges } = layout;
@@ -1384,7 +1351,6 @@ function rivals(
 	];
 }
 
-// Nesting is tried only where it orders some side's ports otherwise.
 function nests(search: LayoutSearch, layout: DiagramLayout): boolean {
 	const { portOffsets, routedEdges } = layout;
 	if (!portOffsets) return false;

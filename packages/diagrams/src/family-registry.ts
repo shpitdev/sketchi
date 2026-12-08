@@ -72,10 +72,6 @@ import { sequenceCoverage } from "./families/sequence/coverage";
 import type { CoverageIssue } from "./families/request-coverage";
 
 type CanvasNodeInput = Extract<CanvasInput["elements"][number], { readonly type: "node" }>;
-/**
- * The renderer roles a family's drawing gives canvas nodes. A hand-edited node keeps its role only
- * while the family's check still finds the structure that role draws.
- */
 type CanvasRoles = Readonly<Record<string, (scene: CanvasInput, node: CanvasNodeInput) => boolean>>;
 const NO_CANVAS_ROLES: CanvasRoles = {};
 
@@ -117,10 +113,6 @@ function canonical<S extends Schema.Top & { readonly Type: { readonly type: stri
 	};
 }
 
-/**
- * What a family checks of a generated diagram against what its request states outright, and
- * whether a repair keeps what the original drew of the request.
- */
 interface FamilyCoverage {
 	readonly check: (request: string, diagram: { readonly type: string }) => readonly CoverageIssue[];
 	readonly keeps: (
@@ -149,7 +141,6 @@ function coverage<N extends { readonly type: string }>(
 	};
 }
 
-/** A family's canonical diagram as the `{ type, spec }` document a build reads and stores. */
 function documentFrom<N extends { readonly type: string }, Spec>(
 	type: string,
 	spec: (diagram: N) => Spec,
@@ -168,10 +159,6 @@ const withoutTag = <N extends { readonly type: string }>({
 	...spec
 }: N): Omit<N, "type"> => spec;
 
-/**
- * Canonical documents already owned by a build need only the dispatch tag removed for storage,
- * unless the family supplies its own spec.
- */
 function fromBuild<
 	D,
 	N extends { readonly type: string },
@@ -233,7 +220,6 @@ function family<
 		readonly build: ReturnType<
 			typeof import("./build/define-family-build").defineBuild<D, N, E, S, T, R, C, P>
 		>;
-		/** The labels a Studio chat tool call names, drawn faintly while the diagram builds. */
 		readonly toolLabels: (spec: T["Type"]) => readonly string[];
 	},
 ) {
@@ -285,7 +271,6 @@ const topicLabels = (topic: {
 	readonly children?: readonly { readonly label: string }[] | undefined;
 }): string[] => [topic.label, ...(topic.children ?? []).flatMap(topicLabels)];
 
-/** One composition of the existing family owners. Runtime selection is bound by the server host. */
 const flowchartDescriptor = family({
 	operation: "buildFlowchart",
 	path: "/api/v1/flowcharts/build",
@@ -534,7 +519,6 @@ export type DiagramTypeValue = DiagramFamily["type"];
 export type FamilyBuildOperation = DiagramFamily["operation"];
 export type FamilyBuildResult = DiagramFamily["contracts"]["output"]["Type"];
 export const DIAGRAM_TYPES = families.map((family) => family.type);
-/** The status a family's build refuses its own invalid document with, such as invalid_venn_diagram. */
 export type FamilyInvalidStatus = DiagramFamily["build"]["invalidStatus"];
 export function isFamilyInvalidStatus(status: string): status is FamilyInvalidStatus {
 	return families.some((family) => family.build.invalidStatus === status);

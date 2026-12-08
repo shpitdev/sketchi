@@ -27,7 +27,6 @@ import {
 } from "./family-registry";
 import { GenerateAccepted, GenerateRejected, GenerateRequest } from "./generate/generate-schemas";
 
-/** The HTTP status of each refusal a build, canvas or generate response can carry. */
 const FAILURE_HTTP_STATUS = {
 	invalid_input: 400,
 	unsupported_model: 400,
@@ -48,17 +47,14 @@ const FAILURE_HTTP_STATUS = {
 	render_failed: 500,
 	export_failed: 500,
 	storage_failed: 500,
-	// Generation's upstream failures keep their gateway semantics.
 	provider_failed: 502,
 	generation_timeout: 504,
 } as const;
-/** A family's own invalid document, such as invalid_venn_diagram, is a 422 too. */
 export type FailureStatus = keyof typeof FAILURE_HTTP_STATUS | FamilyInvalidStatus;
 export function failureHttpStatus(status: FailureStatus): number {
 	return isFamilyInvalidStatus(status) ? 422 : FAILURE_HTTP_STATUS[status];
 }
 
-/** A family build body larger than this is refused with HTTP 413 before it is read further. */
 export const MAX_BUILD_REQUEST_BYTES = 256 * 1024;
 /** A canvas or patch carries a scene up to the canvas limit, with room for the request around it. */
 export const MAX_CANVAS_REQUEST_BYTES = CANVAS_LIMITS.maxSerializedBytes + 64 * 1024;
@@ -89,11 +85,6 @@ function failureAt<A, I>(rejected: Schema.Codec<A, I>, httpStatus: number) {
 	);
 }
 
-/**
- * One error declaration per HTTP status a refusal can be sent with, derived from the owning
- * rejection schema. `also` adds statuses the host uses for refusals outside the table, such as an
- * oversized body (HTTP 413 with an invalid_input body).
- */
 function failures<S extends Rejection>(rejected: S, also: ReadonlyArray<number> = []) {
 	const statuses = Arr.dedupe([
 		...Arr.map(rejected.fields.status.literals, (status) => failureHttpStatus(status)),
@@ -104,7 +95,6 @@ function failures<S extends Rejection>(rejected: S, also: ReadonlyArray<number> 
 	);
 }
 
-/** A refusal with the status it is sent with: the table's, unless the host sends it otherwise. */
 export function httpFailure<A extends { readonly status: FailureStatus }>(
 	body: A,
 	httpStatus: number = failureHttpStatus(body.status),
@@ -112,7 +102,6 @@ export function httpFailure<A extends { readonly status: FailureStatus }>(
 	return { httpStatus, body };
 }
 
-/** Each family's build, at the path the family owns. */
 const familyGroup = (family: DiagramFamily) =>
 	HttpApiGroup.make(family.type).add(
 		HttpApiEndpoint.post("build", family.path, {
@@ -140,8 +129,6 @@ export const DiagramsHttpApi = HttpApi.make("SketchiDiagramsApi")
 				success: CreateCanvasAccepted,
 				error: failures(CreateCanvasRejected),
 			}),
-			// `raw=true` answers with the stored file itself (Excalidraw, scene JSON or PNG), named
-			// for download; every other request answers with the retrieval result.
 			HttpApiEndpoint.get("getArtifact", "/api/v1/artifacts/:artifactId", {
 				params: { artifactId: Schema.String },
 				query: {
@@ -156,7 +143,6 @@ export const DiagramsHttpApi = HttpApi.make("SketchiDiagramsApi")
 				params: { artifactId: Schema.String },
 				payload: ApplyDiagramPatchRequest.mapFields((fields) => ({
 					...fields,
-					// The route's artifact is the source when the body names none.
 					source: Schema.optionalKey(fields.source),
 				})),
 				success: ApplyDiagramPatchAccepted,

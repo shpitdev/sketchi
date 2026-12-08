@@ -6,15 +6,10 @@ import {
 import { FLOWCHART_NODE_COLORS, type FlowchartNodeColor } from "../families/flowchart/diagram";
 import { Result, Schema, Predicate } from "effect";
 
-/** Node shapes a style may set, as the patch step draws them. */
 const DIAGRAM_STYLE_SHAPES = ["rectangle", "diamond", "ellipse", "circle"] as const;
 
 const HexColor = Schema.String.check(Schema.isPattern(/^#[0-9a-fA-F]{6}$/u));
 
-/**
- * One styling request the model returns beside its diagram: the elements it targets, by id or
- * label, and what to change on them. The host applies it as a patch after the build.
- */
 export const DiagramStyle = Schema.Struct({
 	targets: Schema.Array(Schema.String).check(Schema.isMinLength(1)),
 	fillColor: Schema.optionalKey(HexColor),
@@ -25,11 +20,9 @@ export const DiagramStyle = Schema.Struct({
 
 export interface DiagramStyle extends Schema.Schema.Type<typeof DiagramStyle> {}
 
-/** Words that ask for a color or a shape; only a request that uses one gets the styling rules. */
 const STYLE_WORDS =
 	/#[0-9a-f]{6}\b|\b(?:red|green|blue|yellow|orange|purple|violet|pink|gr[ae]y|black|white|teal|cyan|magenta|brown|gold|navy|colou?r(?:ed|s)?|highlight(?:ed)?|diamond|circle|ellipse|oval|rectangle)\b/iu;
 
-/** Whether a request asks for colors or shapes, so its prompt carries the styling rules. */
 export function asksForStyling(request: string): boolean {
 	return STYLE_WORDS.test(request);
 }
@@ -65,7 +58,6 @@ export function generatedStyles(raw: unknown, diagnostics: string[]): DiagramSty
 
 const hexRgb = (hex: string) => [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
 
-/** The palette color a #rrggbb names: its stroke or tint exactly, else the nearest stroke. */
 function paletteColor(hex: string): FlowchartNodeColor {
 	const wanted = hex.toLowerCase();
 	const entries = Object.entries(FLOWCHART_NODE_COLORS) as [
@@ -84,11 +76,6 @@ function paletteColor(hex: string): FlowchartNodeColor {
 	)[0];
 }
 
-/**
- * A flowchart's styles moved into its document where the document holds them: a node's color
- * becomes its palette color, and a diamond its shape. What remains (edges, text colors, other
- * shapes) stays a style.
- */
 export function flowchartStylesAsNodeColors(
 	document: FlowchartDocument,
 	styles: readonly DiagramStyle[],
@@ -115,7 +102,6 @@ export function flowchartStylesAsNodeColors(
 				...(diamond ? { shape: "diamond" as const } : {}),
 			};
 		}
-		// The node targets keep what the document cannot hold: a text color or another shape.
 		const moved = style.targets.filter((target) => !kept.includes(target));
 		const leftover = {
 			...(style.textColor ? { textColor: style.textColor } : {}),

@@ -18,7 +18,6 @@ const JevRequest = Schema.Struct({
 	),
 });
 
-/** A Workers AI binding, with the binding's native Promise contract, that records each call. */
 function binding(respond: (input: typeof JevRequest.Type) => Promise<unknown>) {
 	const calls: { model: string; input: unknown }[] = [];
 	const ai: WorkersAiRunner = {
@@ -30,7 +29,6 @@ function binding(respond: (input: typeof JevRequest.Type) => Promise<unknown>) {
 	return { ai, calls };
 }
 
-/** Jev answering timeline, sure of it, to every question. */
 const sureOfTimeline = async ({ questions }: typeof JevRequest.Type) => ({
 	model: "jev-1.14.0",
 	answers: Object.fromEntries(

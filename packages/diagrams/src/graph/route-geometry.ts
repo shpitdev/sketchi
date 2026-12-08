@@ -1,4 +1,3 @@
-/** Owns route segments, intersections, clearance predicates, lengths and drawn extents. */
 import {
 	type CanvasPoint as ScenePoint,
 	type CanvasShapeElement as NodeSceneElement,
@@ -65,7 +64,6 @@ function pointInsideBounds(point: ScenePoint, shape: NodeSceneElement): boolean 
 	);
 }
 
-/** Room a route keeps from the drawn outline of every node it neither leaves nor enters. */
 export const NODE_CLEARANCE = 12;
 
 /**
@@ -92,7 +90,6 @@ export function segmentNearOutline(
 		if (offset >= across) return false;
 		reach = along * Math.sqrt(1 - (offset / across) ** 2);
 	} else if (shape.shape === "diamond") {
-		// Each side moves out by the clearance along its normal.
 		const grown = 1 + clearance * Math.hypot(1 / halfAlong, 1 / halfAcross);
 		if (offset >= halfAcross * grown) return false;
 		reach = halfAlong * (grown - offset / halfAcross);
@@ -106,7 +103,6 @@ export function segmentNearOutline(
 	);
 }
 
-/** A drawn node a route must keep its clearance from: neither of its own ends, nor a label or frame. */
 export function keepsClearOf(
 	shape: NodeSceneElement,
 	ignoredNodeIds: ReadonlySet<string>,
@@ -114,7 +110,6 @@ export function keepsClearOf(
 	return shape.id.startsWith("node:") && !ignoredNodeIds.has(shape.nodeId);
 }
 
-/** Runs that lie along a drawn node's border, other than its own ends' nodes. */
 export function routeBorderRunCount(
 	points: readonly ScenePoint[],
 	shapes: readonly NodeSceneElement[],
@@ -127,7 +122,6 @@ export function routeBorderRunCount(
 	).length;
 }
 
-/** Whether a run lies on one of a box's sides, overlapping it. */
 export function segmentAlongBorder(segment: AxisAlignedSegment, box: Box): boolean {
 	const horizontal = segment.orientation === "horizontal";
 	const [low, size, along, length] = horizontal
@@ -158,7 +152,6 @@ export function ownEndRunCount(
 		const [from, to] = [points[segment.segmentIndex]!, points[segment.segmentIndex + 1]!];
 		return Math.sign(to.x - from.x + to.y - from.y);
 	};
-	// Segments that run straight on, the same way, from one to the next.
 	const straightOn = (a: AxisAlignedSegment, b: AxisAlignedSegment) =>
 		a.orientation === b.orientation &&
 		Math.abs(a.staticCoordinate - b.staticCoordinate) <= AXIS_ALIGNED_EPSILON &&
@@ -203,7 +196,6 @@ export function routeNodeCrossingCount(
 	return crossingCount;
 }
 
-/** Runs of a route that pass within the clearance of a node's outline without crossing it. */
 export function routeClearanceCount(
 	points: readonly ScenePoint[],
 	shapes: readonly NodeSceneElement[],
@@ -231,7 +223,6 @@ export function alongsideReach({
 	return { gap: routingCorridorGap(scale), run: routingCorridorRun(scale) };
 }
 
-/** Whether a run lies alongside a box's side, outside it but nearer than the gap, past a corner's length. */
 export function segmentAlongside(
 	segment: AxisAlignedSegment,
 	box: Box,
@@ -250,7 +241,6 @@ export function segmentAlongside(
 	);
 }
 
-/** Middle runs of a route that lie alongside a node it neither leaves nor enters. */
 export function routeAlongsideCount(
 	points: readonly ScenePoint[],
 	shapes: readonly NodeSceneElement[],
@@ -307,7 +297,6 @@ function routeSegments(input: {
 	});
 }
 
-/** Segment the routed arrows once per search; candidates and grid steps reuse the result. */
 function existingRouteSegments(existingArrows: readonly ArrowSceneElement[]): RouteSegment[] {
 	return existingArrows.flatMap((arrow) =>
 		routeSegments({
@@ -319,7 +308,6 @@ function existingRouteSegments(existingArrows: readonly ArrowSceneElement[]): Ro
 	);
 }
 
-/** Other lines a candidate meets anywhere but a clean crossing (touchingLines). */
 export function routeTouchCount(
 	points: readonly ScenePoint[],
 	route: RoutedEdge,
@@ -335,7 +323,6 @@ export function routeTouchCount(
 	);
 }
 
-/** First index in a list sorted by `key` whose key is at least `value`. */
 function lowerBound<T>(list: readonly T[], key: (item: T) => number, value: number): number {
 	let [low, high] = [0, list.length];
 	while (low < high) {
@@ -582,7 +569,6 @@ function endpointStubScore(
 	return score;
 }
 
-/** Touch scoring against the arrows routed so far: a reserved stub's free end is no bend. */
 function touchScoring(
 	arrows: readonly ArrowSceneElement[],
 	readerScale: number,
@@ -625,7 +611,6 @@ export function routedSoFar(
 		sourceId: arrow.sourceNodeId,
 		targetId: arrow.targetNodeId,
 		endArrowhead: arrow.endArrowhead !== null,
-		// A reserved arrival stub stands for a line whose head is drawn full size.
 		...(clearHeads && reservedArrivals.has(arrow) ? { headRun: 2 * ARROWHEAD_LENGTH } : {}),
 	}));
 	return {
@@ -672,7 +657,6 @@ function sharedQuality(
 	});
 }
 
-/** Crossing counts against routed arrows, sorted once per route so each query reads only nearby runs. */
 function crossingLookup(arrows: readonly ArrowSceneElement[]): CrossingLookup {
 	const runs: Record<AxisAlignedSegment["orientation"], CrossingRun[]> = {
 		horizontal: [],
@@ -704,7 +688,6 @@ function crossingLookup(arrows: readonly ArrowSceneElement[]): CrossingLookup {
 		arrowId: string,
 		includeHigh: boolean,
 	) => {
-		// A step crosses the runs across it whose fixed coordinate it passes.
 		const list = runs[orientation === "horizontal" ? "vertical" : "horizontal"];
 		let start = 0;
 		let end = list.length;
@@ -756,7 +739,6 @@ function crossingLookup(arrows: readonly ArrowSceneElement[]): CrossingLookup {
 	};
 }
 
-/** Runs of a route parallel to a frame outline and closer to it than its clearance. */
 export function routeOutlineBesideCount(
 	points: readonly ScenePoint[],
 	outlines: readonly RouteSegment[],
@@ -772,7 +754,6 @@ export function routeOutlineBesideCount(
 	).length;
 }
 
-/** How far a route keeps from an outline it runs along: a lane boundary asks for more room. */
 function outlineClearance(outline: RouteSegment): number {
 	return outline.arrowId.startsWith(LANE_OUTLINE)
 		? LANE_OUTLINE_CLEARANCE
@@ -856,7 +837,6 @@ export function chooseBestRoute(
 	return best;
 }
 
-/** Size of the nodes, arrows and any free labels drawn. */
 export function drawnSize(
 	nodes: readonly NodeSceneElement[],
 	arrows: readonly ArrowSceneElement[],

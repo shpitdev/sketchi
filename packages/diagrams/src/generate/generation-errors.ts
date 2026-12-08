@@ -64,18 +64,15 @@ export class DiagramGenerationTimeoutError extends Schema.TaggedError<
 >()("DiagramGenerationTimeoutError", {
 	message: Schema.String,
 	provider: DiagramGenerationProviderIdSchema,
-	/** One model call, retried while time remains, or the whole request, which ends it. */
 	scope: Schema.Literals(["attempt", "request"]),
 	timeoutMs: Schema.Number,
 }) {}
 
-/** The request needs more than Sketchi draws or than one answer may hold. */
 export class DiagramGenerationLimitError extends Schema.TaggedError<
 	DiagramGenerationLimitError,
 	{ readonly brand: unique symbol }
 >()("DiagramGenerationLimitError", {
 	diagnostics: Schema.Array(Schema.String),
-	/** `output_tokens`: the answer reached the output budget. `diagram_size`: a family limit. */
 	limit: Schema.Literals(["output_tokens", "diagram_size"]),
 	message: Schema.String,
 	provider: DiagramGenerationProviderIdSchema,

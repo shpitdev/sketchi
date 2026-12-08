@@ -1,4 +1,3 @@
-/** Owns node/text sizing and distinct edge-label measurements reused within one render. */
 import {
 	DEFAULT_GLYPH_UNITS,
 	type CanvasShapeKind as NodeSceneShape,
@@ -34,13 +33,11 @@ export const NODE_LABEL_HORIZONTAL_PADDING = 36;
 
 const NODE_LABEL_VERTICAL_PADDING = 28;
 
-/** Eighteen average glyphs per line before wrapping. */
 export const MAX_LABEL_LINE_UNITS = 18 * DEFAULT_GLYPH_UNITS;
 
 /** A diamond's bound-text box is half its width, so decisions wrap sooner. */
 export const MAX_DIAMOND_LABEL_LINE_UNITS = 12 * DEFAULT_GLYPH_UNITS;
 
-/** Logo edge per shape; smaller marks keep start/end and decision nodes compact. */
 const NODE_ICON_SIZE: Readonly<Record<NodeSceneShape, number>> = {
 	circle: 24,
 	bucket: 28,
@@ -109,7 +106,6 @@ export const NODE_DESCRIPTION_LINE_HEIGHT = 1.25;
 
 export const NODE_DESCRIPTION_COLOR = "#5f574c";
 
-/** Space between a label and its description, and under the description. */
 export const NODE_DESCRIPTION_GAP = 2;
 
 const NODE_DESCRIPTION_CLEARANCE = 4;
@@ -123,7 +119,6 @@ function descriptionLines(shape: NodeSceneShape): number {
 	return shape === "diamond" || shape === "ellipse" || shape === "circle" ? 1 : 2;
 }
 
-/** At the widest a description may run to this many lines before its build warns. */
 export const NODE_DESCRIPTION_MAX_LINES = 3;
 
 /**
@@ -172,7 +167,6 @@ export function measureDescription(description: string, shape: NodeSceneShape): 
 	};
 }
 
-/** Depth of the band on each side of a described node's centered label. */
 function descriptionBand(description: DescriptionMetrics, icon: CanvasNodeIcon | undefined) {
 	return Math.max(
 		canvasNodeIconBand(icon),
@@ -187,14 +181,12 @@ function descriptionBand(description: DescriptionMetrics, icon: CanvasNodeIcon |
  */
 const MARKER_SIZE: Readonly<Record<string, number>> = { initial: 20, final: 28 };
 
-/** A state is a compact rounded box; an unlabeled choice is a small diamond. */
 const STATE_MIN_WIDTH = 136;
 
 const STATE_MIN_HEIGHT = 56;
 
 const CHOICE_SIZE = 44;
 
-/** An unlabeled choice stays a square diamond as it grows for its ports. */
 export function squareChoice<T extends { width: number; height: number }>(
 	shape: T,
 	breadth: number,
@@ -207,7 +199,6 @@ export function markerSize(node: { readonly kind?: string | undefined }): number
 	return node.kind === undefined ? undefined : MARKER_SIZE[node.kind];
 }
 
-/** Nodes that branch on labeled outgoing edges: flowchart decisions and state-machine choices. */
 export function branches(kind: string | undefined): boolean {
 	return kind === "decision" || kind === "choice";
 }
@@ -245,7 +236,6 @@ function createUncoloredNodeShape(
 	const labelUnits = shape === "diamond" ? MAX_DIAMOND_LABEL_LINE_UNITS : lineUnits;
 	const labelMetrics = measureLabel(node.label, labelUnits);
 	const icon = node.icon ? { slug: node.icon.slug, size: NODE_ICON_SIZE[shape] } : undefined;
-	// A composed shape keeps its label's padding clear of the curves at its ends.
 	const curve = isCanvasComposedShape(shape) ? CANVAS_SHAPE_CURVE[shape] : 0;
 	const shapeWidthPad =
 		shape === "diamond" ? 32 : shape === "ellipse" ? 20 : shape === "pipe" ? 4 * curve : 0;
@@ -261,7 +251,6 @@ function createUncoloredNodeShape(
 		// Every described node fits Excalidraw's edit-time text box: its centered
 		// label between two bands, the lower holding the description.
 		const description = measureDescription(node.description, shape);
-		// The node is as wide as its description, so its label wraps no narrower.
 		const label = measureLabel(
 			node.label,
 			Math.max(labelUnits, Math.floor((description.width * 100) / NODE_LABEL_FONT_SIZE)),
@@ -319,7 +308,6 @@ function createUncoloredNodeShape(
 	};
 }
 
-/** The rendered text box, independent of a route's position or direction. */
 function freeLabelSize(
 	label: string,
 	maxWidth: number,
@@ -342,7 +330,6 @@ export function measureEdges(
 	const compact = new Set(
 		edges.flatMap((edge) => (edge.label && decisions.has(edge.source) ? [edge.label] : [])),
 	);
-	// These construction lookups are discarded; the measured edges share the results.
 	const sizes = new Map(
 		[...labels].map((label) => [
 			label,
@@ -356,7 +343,6 @@ export function measureEdges(
 	return edges.map((edge) => ({ ...edge, ...(sizes.get(edge.label ?? "") ?? unlabelled) }));
 }
 
-/** Decision branch labels wrap narrow to stay compact beside their vertex. */
 export function branchLabelMaxWidth(fromDecision: boolean | undefined): number {
 	return fromDecision ? 80 : 160;
 }

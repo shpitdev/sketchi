@@ -74,10 +74,6 @@ export function branchLabels(
 	return placedBranchLabels(arrows, routes, shapes, groups, unambiguous, lanes).labels;
 }
 
-/**
- * Branch labels placed as drawn, how many lines, nodes or labels they still
- * touch, and those that sit nearer another line than they may.
- */
 export function placedBranchLabels(
 	arrows: ArrowSceneElement[],
 	routes: readonly RoutedEdge[],
@@ -94,8 +90,6 @@ export function placedBranchLabels(
 	const labels: TextSceneElement[] = [];
 	let touches = 0;
 	const segments = arrows.map((arrow) => segmentsFromPoints(arrow.points));
-	// Group names and lane headers are obstacles, and frame outlines and lane
-	// boundaries are lines a label keeps clear of.
 	const nodes = [
 		...shapes,
 		...(groups?.frames ?? []).flatMap((frame) => [
@@ -110,7 +104,6 @@ export function placedBranchLabels(
 		...(groups?.frames ?? []).flatMap((frame) => frameOutline(frame.box)),
 		...(lanes ? laneBoundaries(lanes) : []),
 	];
-	// What the nodes, frames, lanes and lines span, without the labels.
 	const drawing = boundsOf([
 		...shapes,
 		...groupBlocks(groups),
@@ -242,8 +235,6 @@ export function clearOutlines(layout: DiagramLayout, last = false): DiagramLayou
 			.touches,
 	});
 	let current: ReturnType<typeof score> | undefined;
-	// Runs within the clearance first, as everywhere; then, last, in zones, runs
-	// alongside a node, each move bringing the line within the clearance of none.
 	const passes = [undefined, last ? alongsideReach(layout) : undefined];
 	for (const [index, arrow] of layout.edgeArrows.entries()) {
 		const ends = new Set([arrow.sourceNodeId, arrow.targetNodeId]);
@@ -294,14 +285,8 @@ export function clearOutlines(layout: DiagramLayout, last = false): DiagramLayou
 	return arrows === layout.edgeArrows ? layout : { ...layout, edgeArrows: arrows };
 }
 
-/** Passes over the drawn labels in which other routes move clear of them. */
 const LABEL_CLEARING_ROUNDS = 3;
 
-/**
- * Variants of a route whose middle runs that pass nearer a label than its own
- * line move clear of it by the wider berth, to either side of the label. A run
- * moves whole, from turn to turn, and the endpoint stubs stay as they were.
- */
 function runsClearOfLabel(
 	points: readonly [ScenePoint, ...ScenePoint[]],
 	label: LabelShortfall,
@@ -331,14 +316,6 @@ function runsClearOfLabel(
 	return variants;
 }
 
-/**
- * The drawn layout with other routes moved clear of each label that sits
- * nearer one of them than its own line, so no label reads as another line's.
- * A run moves just clear by the wider berth, kept only where the labels fall
- * short by less and the move draws no more export defects, crossings,
- * reader-scale findings, inward endpoints, runs beside an outline or labels
- * touching anything.
- */
 export function clearLabels(layout: DiagramLayout): DiagramLayout {
 	const { groups, lanes, nodeShapes, routedEdges } = layout;
 	let arrows = layout.edgeArrows;

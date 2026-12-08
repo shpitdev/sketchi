@@ -41,11 +41,6 @@ const BRANCHES = [
 	"Needs a second approval from finance",
 ];
 
-/**
- * Deterministic pseudo-random flowcharts that the flowchart validator accepts:
- * one start, reachable steps with a forward exit, decisions with two to six
- * uniquely labeled branches (some long enough to wrap), fan-in and retry loops.
- */
 function randomFlowcharts(count: number, start = 20261017, branches = BRANCHES, words = WORDS) {
 	let seed = start;
 	const random = () => {
@@ -117,11 +112,6 @@ function randomFlowcharts(count: number, start = 20261017, branches = BRANCHES, 
 	});
 }
 
-/**
- * Long flows the layout wraps into rows or columns: a spine of 5 to 16 steps,
- * some handoffs labeled, with decisions whose other branch ends, skips a step or
- * loops back, so some cuts are clean and others are spanned.
- */
 function randomLongFlows(count: number) {
 	let seed = 20261018;
 	const random = () => {
@@ -180,10 +170,8 @@ const PLAIN_DIRECT_FAILURES: Readonly<Record<"TB" | "BT" | "LR" | "RL", readonly
 	RL: [0, 8, 16, 23, 26, 27, 29, 31, 33, 35, 39],
 };
 
-/** Interior crossings between arrows and reader-scale findings, as the layout guards count them. */
 type Point = { x: number; y: number };
 
-/** Arrows with a run that is neither horizontal nor vertical, which no orthogonal route has. */
 function diagonalRuns(scene: CanvasSpec): string[] {
 	return scene.elements.flatMap((element) =>
 		element.type === "arrow" &&
@@ -198,14 +186,6 @@ function diagonalRuns(scene: CanvasSpec): string[] {
 	);
 }
 
-/**
- * Continuations of a wrapped long flow (spine edges running back along it) that
- * run around the ends of the bands where they could step through the gap
- * between them: beyond every node along the flow at the source's end, unless a
- * step of the source's band and rank lies toward the next band or another line
- * reaches the source from the gap, or at the target's end, unless a step lies
- * before the target or a branch leaves it by the side facing back.
- */
 function aroundTheBands(
 	scene: CanvasSpec,
 	direction: "TB" | "BT" | "LR" | "RL",
@@ -221,8 +201,6 @@ function aroundTheBands(
 	type Node = (typeof nodes)[number];
 	const node = (id: string) => nodes.find((n) => n.nodeId === id)!;
 	const middle = (n: Node) => ({ x: n.x + n.width / 2, y: n.y + n.height / 2 });
-	// Bands follow the spine, each continuation opening the next; a branch's stop
-	// sits in its decision's band.
 	const bandOf = new Map<string, number>();
 	let band = 0;
 	for (const edge of spine) {
@@ -249,7 +227,6 @@ function aroundTheBands(
 					0.5 &&
 				sign * (middle(other)[across] - middle(n)[across]) > 0,
 		);
-	// Whether another line's last runs reach the node from beyond its side facing the next band.
 	const reachedFromGap = (n: Node, arrow: (typeof arrows)[number]) =>
 		arrows.some(
 			(other) =>
@@ -290,7 +267,6 @@ function aroundTheBands(
 		});
 }
 
-/** A route's corners alone, so a line crossing it where it runs straight on counts once. */
 function corners(points: readonly Point[]): Point[] {
 	return points.filter((p, i) => {
 		const [a, b] = [points[i - 1], points[i + 1]];
@@ -359,11 +335,6 @@ function routingCounts(scene: CanvasSpec) {
 	};
 }
 
-/**
- * Graphs drawn with more crossings or findings than pinned ("crossings/findings"
- * per graph, in order), and the whole set when its crossings are not fewer in
- * total than pinned, or, not `fewer`, more.
- */
 function worseThanPinned(
 	set: string,
 	counts: readonly { crossings: number; findings: number }[],
@@ -511,7 +482,6 @@ const TOUCHES: Readonly<Record<string, Readonly<Record<"TB" | "BT" | "LR" | "RL"
 	},
 };
 
-/** Graphs that draw more pairs of lines along one visible segment than pinned. */
 function moreSharedThanPinned(
 	set: string,
 	direction: "TB" | "BT" | "LR" | "RL",
@@ -525,7 +495,6 @@ function moreSharedThanPinned(
 	);
 }
 
-/** Graphs that draw more pairs of lines touching than pinned. */
 function moreTouchesThanPinned(
 	set: string,
 	direction: "TB" | "BT" | "LR" | "RL",
@@ -539,7 +508,6 @@ function moreTouchesThanPinned(
 	);
 }
 
-/** Graphs that draw more lines through another line's arrowhead than pinned. */
 function moreHeadsThanPinned(
 	set: string,
 	direction: "TB" | "BT" | "LR" | "RL",
@@ -579,11 +547,6 @@ const MAIN_ROUTING: Readonly<
 	},
 };
 
-/**
- * Painted label defects in an export: a word broken across lines, or an
- * unbound edge label crossed by any arrow (its own included), overlapping a
- * node or another label, judged on the stored, wrapped text box.
- */
 function labelDefects(
 	elements: readonly ExportedElement[],
 	authored: ReadonlyMap<string, string>,
@@ -616,7 +579,6 @@ function labelDefects(
 	};
 	const texts = elements.filter((e) => e.type === "text");
 	const labels = texts.filter((e) => !e.containerId);
-	// A zone is a region labels sit in, not a shape they cover.
 	const shapes = elements.filter(
 		(e) =>
 			["rectangle", "diamond", "ellipse"].includes(e.type) &&
@@ -644,7 +606,6 @@ function labelDefects(
 			)
 				defects.push(`${label.id} crossed by ${arrow.id}`);
 		}
-		// A node's description is a subtitle inside that node.
 		const owner = label.id.startsWith("description:")
 			? `node:${label.id.slice("description:".length)}`
 			: undefined;
@@ -657,7 +618,6 @@ function labelDefects(
 	return defects;
 }
 
-/** Room a label keeps from any other line past its distance from its own. */
 const LABEL_OWN_MARGIN = 8;
 
 /**
@@ -667,11 +627,6 @@ const LABEL_OWN_MARGIN = 8;
  */
 const LABEL_DISTANCE_TOLERANCE = 1e-3;
 
-/**
- * Edge labels that read as another line's, as `<edge>><other edge>`: an
- * unbound edge label whose box sits no clearer of some other arrow than of its
- * own, by `LABEL_OWN_MARGIN`.
- */
 function detachedLabels(elements: readonly ExportedElement[]): string[] {
 	const arrows = elements.filter((e) => e.type === "arrow");
 	const segments = (arrow: ExportedElement) => {
@@ -729,7 +684,6 @@ const KNOWN_AROUND_THE_BANDS: Readonly<Record<"TB" | "BT" | "LR" | "RL", readonl
 	RL: [9],
 };
 
-/** A line's points every 2 units, its first `start` and last `end` units left out. */
 function sampledLine(points: readonly Point[], start = 0, end = 0): Point[] {
 	const samples = points.slice(1).flatMap((point, at) => {
 		const from = points[at]!;
@@ -755,10 +709,6 @@ const insideRegion = (point: Point, box: Region, inset: number) =>
 	point.y > box.y + inset &&
 	point.y < box.y + box.height - inset;
 
-/**
- * Whether a point lies inside the shape a node draws: a diamond's, an
- * ellipse's or a composed shape's outline, else its box.
- */
 function insideNodeShape(point: Point, node: Region & { readonly shape: string }): boolean {
 	if (isCanvasComposedShape(node.shape))
 		return canvasOutlineContains(canvasShapeOutline({ ...node, shape: node.shape }), point);
@@ -771,11 +721,6 @@ function insideNodeShape(point: Point, node: Region & { readonly shape: string }
 	return node.shape === "diamond" ? dx + dy < inner : dx * dx + dy * dy < inner * inner;
 }
 
-/**
- * Square routes that enter their own end node's drawn shape: a diamond's or an
- * ellipse's anywhere along the line, any other node's box outside the run that
- * attaches to it, where a composed shape's curve draws in from its box.
- */
 function ownEndStrays(scene: CanvasSpec): string[] {
 	const nodes = new Map(
 		scene.elements.flatMap((e) =>
@@ -802,13 +747,6 @@ function ownEndStrays(scene: CanvasSpec): string[] {
 	});
 }
 
-/**
- * Where a curved scene's lines stray from what its square routing keeps: a
- * line drawn square; a line into a node it does not join, or into its own
- * ends' nodes past the straight runs (18 out, 32 in) that meet them; into a
- * label its square route kept clear of; into a zone or group neither end sits
- * in; or out of one both ends sit in.
- */
 function curvedStrays(curved: CanvasSpec, square: CanvasSpec): string[] {
 	const nodes = curved.elements.flatMap((e) =>
 		e.type === "node" && e.rendererRole === undefined ? [e] : [],
@@ -881,11 +819,6 @@ const GROUP_LABELS = [
 	"WWW NETWORK OPERATIONS AND WEB WORKERS",
 ];
 
-/**
- * The random flowcharts above with groups: one to four per flowchart, holding
- * runs of steps in flow order or, in about a third, steps scattered through the
- * flow, with about a quarter of the steps left ungrouped.
- */
 function randomGroupedFlowcharts(count: number, start: number) {
 	let seed = start;
 	const random = () => {
@@ -941,13 +874,6 @@ const ZONE_KINDS = [
 ] as const;
 const ZONE_SHAPES = ["database", "queue", "document", "storage"] as const;
 
-/**
- * The random flowcharts above in nested zones: two to eight zones, each inside
- * an earlier one about two times in three (never past four deep), with random
- * kinds. Steps sit in runs of flow order in a zone, any zone, or no zone; a
- * fifth of the non-decision steps draw as a database, a queue, a document or a bucket.
- * Zones that hold no step, directly or through another zone, are dropped.
- */
 function randomZonedFlowcharts(count: number, start: number) {
 	let seed = start;
 	const random = () => {
@@ -1047,12 +973,6 @@ const LANE_LABELS = [
 	"Platform team",
 ];
 
-/**
- * The random flowcharts above with lanes: two to six, each step's lane a walk
- * from the step before it, mostly to the neighboring lane, sometimes staying
- * or jumping two, so handoffs run straight, skip lanes and loop back across
- * them. Lanes no step uses are dropped.
- */
 function randomLanedFlowcharts(count: number, start: number) {
 	let seed = start;
 	const random = () => {
@@ -1082,7 +1002,6 @@ function randomLanedFlowcharts(count: number, start: number) {
 	});
 }
 
-/** Lane bands and headers are background shapes, not the nodes labels keep clear of. */
 function withoutLanes(elements: readonly ExportedElement[]): ExportedElement[] {
 	return elements.filter((element) => {
 		const role = (element.customData as Record<string, unknown> | null | undefined)?.[
@@ -1165,12 +1084,6 @@ const EVENTS = [
 	"return [within 30 days] / refund",
 ];
 
-/**
- * Random graphs as a state machine draws them: an initial dot, a chain of
- * states with some returns (pairs), self-loops, a choice with guarded branches,
- * finals, and sometimes a composite state with its own initial dot and
- * transitions into and out of its frame.
- */
 function randomStateGraphs(count: number, start = 20261021) {
 	let seed = start;
 	const random = () => {
@@ -1213,7 +1126,6 @@ function randomStateGraphs(count: number, start = 20261021) {
 		add("init", "s0");
 		if (composite) add("c-init", members[0]!);
 		for (let i = 0; i + 1 < size; i += 1) {
-			// The composite is entered and left at its frame, its members linked inside.
 			const [from, to] = [states[i]!, states[i + 1]!];
 			if (composite && members.includes(to) && !members.includes(from))
 				add(from, "c", pick(EVENTS));

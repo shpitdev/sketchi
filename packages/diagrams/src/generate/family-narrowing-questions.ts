@@ -1,8 +1,5 @@
-/**
- * Every word Jev reads when it decides an untyped request's diagram family, and the thresholds
- * code reads its answers with. Nothing here names a scenario: each option says what a family
- * draws, and what separates it from the families it is confused with.
- */
+// Name no scenario here: each option says what a family draws, and what separates it from the
+// families it is confused with.
 import { Schema } from "effect";
 import { Decision } from "effect/ai";
 import type { DiagramTypeValue } from "../family-registry";
@@ -10,23 +7,17 @@ import type { DiagramTypeValue } from "../family-registry";
 /** Pinned, not an alias, so a graded result stays reproducible. */
 export const FAMILY_NARROWING_MODEL = "jev-1.14.0";
 
-/** An answer above `yes` reads as yes, below `no` as no; between, the question is not settled. */
 export const FAMILY_THRESHOLDS = {
-	/** A re-check's Choice at or above this decides its family without a separating question. */
 	sure: 0.7,
 	yes: 0.7,
 	no: 0.3,
-	/** How many of the ranked options the re-check reads. */
 	shortlist: 3,
 } as const;
 
 export interface FamilyOption {
 	readonly family: DiagramTypeValue;
-	/** What a person calls this kind of diagram. */
 	readonly label: string;
-	/** What a request for one states, as a noun phrase. */
 	readonly content: string;
-	/** The fuller description a shortlist is re-checked with. */
 	readonly detail: {
 		readonly draws: string;
 		readonly not_for: string;
@@ -217,7 +208,6 @@ function isFamilyOptionName(name: string): name is FamilyOptionName {
 	return Object.hasOwn(FAMILY_OPTIONS, name);
 }
 
-/** What Jev reads: the request, as the user typed it. */
 export const FamilyNarrowingInput = Schema.Struct({ request: Schema.String });
 
 function criteria(
@@ -227,14 +217,12 @@ function criteria(
 	return Object.fromEntries(options.map((option) => [option, describe(FAMILY_OPTIONS[option])]));
 }
 
-/** The Choice that ranks every option by what each one draws. */
 export const whichKindQuestion = (options: readonly FamilyOptionName[] = FAMILY_OPTION_NAMES) =>
 	Decision.classify({
 		instructions: "Which kind of diagram draws what `request` asks for?",
 		criteria: criteria(options, (option) => option.content),
 	});
 
-/** The companion to the Choice: does any of the kinds fit at all? */
 export const anyKindFitsQuestion = Decision.probability({
 	instructions: {
 		question: "Can what `request` asks for be drawn as one of these kinds of diagram?",
@@ -247,7 +235,6 @@ export const anyKindFitsQuestion = Decision.probability({
 	},
 });
 
-/** The Choice that re-checks a shortlist, with each option's fuller description. */
 export const whichOfShortlistQuestion = (options: readonly FamilyOptionName[]) =>
 	Decision.classify({
 		instructions:

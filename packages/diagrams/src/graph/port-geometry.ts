@@ -16,7 +16,6 @@ export const PORT_PADDING = 16;
 
 export const ROUTE_STUB_LENGTH = 36;
 
-/** Room past two facing stubs, when spread, for a lane each a corridor's width apart. */
 export const FACING_LANES = 2 * ROUTE_STUB_LENGTH;
 
 export const FORWARD_SIDE: Readonly<Record<GraphInput["layout"]["direction"], ConnectionEdge>> = {
@@ -95,10 +94,6 @@ export function connectionEdges(
 	return { sourceEdge: "top", targetEdge: "bottom" };
 }
 
-/**
- * Whether a side curves, so a lone line meets it at its middle: every side of a
- * diamond or ellipse, a cylinder's lid and foot, a pipe's ends, a document's foot.
- */
 export function curvedSide(shape: NodeSceneElement, side: ConnectionEdge): boolean {
 	switch (shape.shape) {
 		case "rectangle":
@@ -132,7 +127,6 @@ export function pointOnEdge(
 	edge: ConnectionEdge,
 	portOffset = 0,
 ): ScenePoint {
-	// A composed shape's sides curve or taper in from its box: lines end on them.
 	if (isCanvasComposedShape(shape.shape))
 		return canvasComposedOutlinePoint(
 			{ ...shape, shape: shape.shape },
@@ -214,7 +208,6 @@ export function isSelfLoop(route: RoutedEdge): boolean {
 	return route.edge.source === route.edge.target;
 }
 
-/** A self-loop's ports sit toward the corner between its two sides. */
 export function loopCorner(route: RoutedEdge, endpoint: "source" | "target"): number {
 	const [side, other] =
 		endpoint === "source"
@@ -223,17 +216,12 @@ export function loopCorner(route: RoutedEdge, endpoint: "source" | "target"): nu
 	return EDGE_NORMAL[other][slotAxis(side)];
 }
 
-/**
- * Where an endpoint's far end lies along its side, which orders the ports on
- * that side: past the corner a self-loop turns around.
- */
 export function farCoordinate(route: RoutedEdge, endpoint: "source" | "target"): number {
 	const side = endpoint === "source" ? route.sourceEdge : route.targetEdge;
 	if (isSelfLoop(route)) return loopCorner(route, endpoint) * 1e9;
 	return center(endpoint === "source" ? route.target : route.source)[slotAxis(side)];
 }
 
-/** Lines of a pair side by side in pair order; every other line ranks 0. */
 export function pairRank(routes: readonly RoutedEdge[], edgeId: string): number {
 	return routes.find((route) => route.edge.id === edgeId)?.pair ?? 0;
 }
@@ -281,13 +269,10 @@ export function routeEndpoints(
 	};
 }
 
-/** Arrival stubs reserved for lines not yet routed; their heads are drawn full size. */
 export const reservedArrivals = new WeakSet<ArrowSceneElement>();
 
-/** Departure stubs reserved for lines not yet routed. */
 export const reservedDepartures = new WeakSet<ArrowSceneElement>();
 
-/** The free end of a reserved stub, which its line runs on from: no bend until routed. */
 export function openEnd(arrow: ArrowSceneElement): "start" | "end" | undefined {
 	return reservedArrivals.has(arrow) ? "start" : reservedDepartures.has(arrow) ? "end" : undefined;
 }
@@ -309,17 +294,10 @@ export function pointAwayFromEdge(
 	}
 }
 
-/** The straight run a line keeps at one end: the end's own when pinned with one. */
 export function endRunOf(route: RoutedEdge, endpoint: "source" | "target"): number {
 	return route.runs?.[endpoint] ?? route.endRun ?? 0;
 }
 
-/**
- * The sideways steps of a line's corners, by the index of the corner each
- * starts at, that read as port jogs: between two runs heading the same way,
- * narrower than a deliberate bend, with a turn within a jog's reach of either
- * end of the line, counted once per end.
- */
 export function portJogSteps(
 	corners: readonly ScenePoint[],
 	reach: number,

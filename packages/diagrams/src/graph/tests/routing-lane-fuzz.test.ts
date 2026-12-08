@@ -21,11 +21,6 @@ import {
 } from "./routing-fuzz-helpers";
 
 describe("laned routing fuzz", () => {
-	// 30 laned flowcharts x 4 directions, each rendered once. Every export is valid
-	// and orthogonal, every step sits in its own lane's band, lanes keep their
-	// order and one length, no edge crosses a header, runs along a lane boundary
-	// or leaves the lanes, and labels stay whole and clear of nodes, headers and
-	// boundaries.
 	const flowcharts = randomLanedFlowcharts(30, 20261022);
 	const scenes = new Map<string, CanvasSpec[]>();
 	const rendered = (direction: "TB" | "BT" | "LR" | "RL") => {

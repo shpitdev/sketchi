@@ -35,7 +35,6 @@ import { Context, Effect, Schema } from "effect";
 import { cleanToolString } from "../tool-text";
 import { type PublishedBuildIssue } from "../build/build-issue";
 
-/** One catalog mark that diagrams may draw inside a node. */
 export interface BuildCatalogIcon {
 	readonly collection: string;
 	readonly name: string;
@@ -51,56 +50,25 @@ export class BuildIconLoadError extends Schema.TaggedError<
 	slug: Schema.String,
 }) {}
 
-/**
- * Node-logo catalog seen by builds. Hosts supply SVG bytes from wherever
- * they keep them (Worker static assets, a bundled CLI map, test fixtures);
- * slug lookup and ranked search always come from the shared icon catalog.
- */
 export interface BuildIconCatalog {
-	/** The eligible node-logo mark for an exact slug. */
 	readonly get: (slug: string) => BuildCatalogIcon | undefined;
 	/**
 	 * A wordmark for an exact slug, when this host serves them. Only a
 	 * standalone icon draws one; a node's logo never does.
 	 */
 	readonly wordmark: (slug: string) => BuildCatalogIcon | undefined;
-	/**
-	 * Ranked node-logo search, shared with icons.sketchi.app, each result with
-	 * how it answers the query: the product's own mark, its vendor's, or weak.
-	 */
 	readonly search: (
 		query: string,
 		limit: number,
 	) => readonly (BuildCatalogIcon & { readonly match: IconMatch })[];
-	/**
-	 * Whether a label leaves a vendor or platform mark unexplained: kubernetes
-	 * on "Ingress controller", not cloudflare on "Cloudflare Workers". A
-	 * product's own mark never is.
-	 */
 	readonly isStrayVendorLogo: (slug: string, label: string) => boolean;
-	/**
-	 * The one mark a label unmistakably names ("Ship to Cloudflare Workers"
-	 * names cloudflare); none for labels naming no product, several, or one
-	 * only by an everyday word ("Go to checkout").
-	 */
 	readonly logoNamedByLabel: (label: string) => BuildCatalogIcon | undefined;
-	/**
-	 * The marks a label names in a diagram that asks for logos: every one it names, unmistakable
-	 * names first ("Next.js app hosted on Vercel" names nextjs, then vercel), and any its first
-	 * word may mean when that word starts step labels far more often ("Make payment").
-	 */
 	readonly labelLogos: (label: string) => {
 		readonly named: readonly BuildCatalogIcon[];
 		readonly possible: readonly BuildCatalogIcon[];
 	};
-	/** Raw SVG source for an eligible mark. */
 	readonly loadSvg: (icon: BuildCatalogIcon) => Effect.Effect<string, BuildIconLoadError>;
-	/** The hand-drawn recipe for an eligible mark, when the catalog has one. */
 	readonly recipe: (slug: string) => IconRecipe | undefined;
-	/**
-	 * Where this host's agents look up exact slugs, quoted in unknown_icon
-	 * hints: `sketchi.searchIcons({ q })` in Code Mode, the catalog site offline.
-	 */
 	readonly slugLookup: string;
 }
 
@@ -108,7 +76,6 @@ function catalogIcon(icon: SketchiIcon): BuildCatalogIcon {
 	return { collection: icon.collection, name: icon.name, slug: icon.slug };
 }
 
-/** A concept as a search entry; concepts have no SVG source. */
 function conceptSearchIcon(concept: ConceptIcon): SketchiIcon {
 	return {
 		aliases: concept.aliases,
@@ -124,12 +91,10 @@ function conceptSearchIcon(concept: ConceptIcon): SketchiIcon {
 	};
 }
 
-/** Whether a catalog icon is a generic concept, drawn only by hand and never named by a label. */
 function isConceptIcon(icon: Pick<BuildCatalogIcon, "collection">): boolean {
 	return icon.collection === CONCEPT_COLLECTION;
 }
 
-/** Whether an icon is drawn only by its recipe: a concept, community or drawn icon has no SVG. */
 function isRecipeOnlyIcon(icon: Pick<BuildCatalogIcon, "collection">): boolean {
 	return (
 		isConceptIcon(icon) ||
@@ -138,9 +103,7 @@ function isRecipeOnlyIcon(icon: Pick<BuildCatalogIcon, "collection">): boolean {
 	);
 }
 
-/** A published community icon a diagram may draw by its `community/<slug>` slug. */
 export interface BuildCommunityIcon {
-	/** With the `community/` prefix. */
 	readonly slug: string;
 	readonly name: string;
 	readonly recipe: IconRecipe;
@@ -153,17 +116,11 @@ export interface BuildCommunityIcon {
  */
 export interface BuildCommunityIcons {
 	readonly load: (slugs: readonly string[]) => Effect.Effect<readonly BuildCommunityIcon[]>;
-	/**
-	 * A bounded set of icons whose name or slug contains the query, or a bare
-	 * query; the caller ranks and truncates it.
-	 */
 	readonly search: (query: string) => Effect.Effect<readonly BuildCommunityIcon[]>;
 }
 
-/** The most community icons, and the most drawn icons, one request resolves. */
 const MAX_REQUEST_ICONS = 24;
 
-/** A drawn icon a request carries: the recipe and the name it draws under. */
 export interface BuildDrawnIcon {
 	readonly slug: string;
 	readonly name: string;
@@ -202,15 +159,10 @@ function drawnIconsIn(value: unknown): Map<string, BuildDrawnIcon> {
 	return found;
 }
 
-/** An authored icon: a slug or product name, or a drawn icon's name and recipe. */
 export type BuildIconRef =
 	| string
 	| { readonly slug?: string; readonly name?: string; readonly recipe?: unknown };
 
-/**
- * The slug an authored icon draws under: its own, normalized, or its recipe's
- * drawn slug; or why it draws nothing (a failed drawIcon result has no recipe).
- */
 export function iconRefSlug(
 	ref: BuildIconRef,
 ): { readonly slug: string } | { readonly problem: string } {
@@ -223,7 +175,6 @@ export function iconRefSlug(
 	return { problem: "it has neither a slug nor a recipe." };
 }
 
-/** The issue for an authored icon that names no slug and carries no drawable recipe. */
 export function undrawableIconIssue(input: {
 	readonly owner: string;
 	readonly id: string;
@@ -240,7 +191,6 @@ export function undrawableIconIssue(input: {
 	};
 }
 
-/** What a host without a catalog draws from: only drawn icons. */
 const EMPTY_CATALOG: BuildIconCatalog = {
 	get: () => undefined,
 	wordmark: () => undefined,
@@ -260,7 +210,6 @@ const EMPTY_CATALOG: BuildIconCatalog = {
 	slugLookup: "a host with an icon catalog",
 };
 
-/** The catalog with a request's drawn icons added under their drawn slugs. */
 function withDrawnIcons(
 	catalog: BuildIconCatalog | undefined,
 	drawn: ReadonlyMap<string, BuildDrawnIcon>,
@@ -279,11 +228,6 @@ function withDrawnIcons(
 	};
 }
 
-/**
- * Every community slug a request names, wherever it sits: a node's `icon`
- * string, an `icon.slug`, a canvas element. Catalog slugs and other strings
- * are left alone, and a request naming none costs no lookup.
- */
 function communityIconSlugsIn(value: unknown): string[] {
 	const found = new Set<string>();
 	const visit = (entry: unknown, depth: number) => {
@@ -333,10 +277,6 @@ function withCommunityIcons(
 	};
 }
 
-/**
- * The catalog a request builds with: the host's, plus the community icons the
- * request names, read once per build, and the drawn icons it carries.
- */
 export const catalogForRequest = Effect.fn("codeMode.icons.community")(function* (
 	catalog: BuildIconCatalog | undefined,
 	communityIcons: BuildCommunityIcons | undefined,
@@ -357,16 +297,10 @@ const WORDMARK_QUERY = /\bwordmarks?\b/iu;
 
 export function makeBuildIconCatalog(options: {
 	readonly icons: readonly SketchiIcon[];
-	/**
-	 * Generic concepts (a database, a queue, a user) that search returns and a
-	 * slug attaches; only those with a drawable recipe are offered.
-	 */
 	readonly concepts?: readonly ConceptIcon[];
 	readonly loadSvg: (icon: BuildCatalogIcon) => Effect.Effect<string, BuildIconLoadError>;
-	/** Hand-drawn recipes keyed by slug; undrawable ones are ignored. */
 	readonly recipes?: Readonly<Record<string, unknown>>;
 	readonly slugLookup: string;
-	/** Whether loadSvg serves wordmarks too, which standalone icons may draw. */
 	readonly wordmarks?: boolean;
 }): BuildIconCatalog {
 	const eligible = options.icons.filter(isNodeLogoEligible);
@@ -377,7 +311,6 @@ export function makeBuildIconCatalog(options: {
 		const recipe = Object.hasOwn(options.recipes ?? {}, slug) ? options.recipes?.[slug] : undefined;
 		return isIconRecipe(recipe) ? recipe : undefined;
 	};
-	// A concept needs its recipe and a slug no mark uses.
 	const concepts = (options.concepts ?? [])
 		.filter((concept) => !icons.has(concept.slug) && recipeFor(concept.slug))
 		.map(conceptSearchIcon);
@@ -410,7 +343,6 @@ export function makeBuildIconCatalog(options: {
 				});
 			return { named: marks(found.named), possible: marks(found.possible) };
 		},
-		// Wordmarks answer only a query that asks for one ("Vercel wordmark").
 		search: (query, limit) =>
 			searchIcons(WORDMARK_QUERY.test(query) ? wordmarkIcons : searchable, {
 				limit,
@@ -428,7 +360,6 @@ const SUGGESTION_LIMIT = 3;
 const ICON_LOAD_CONCURRENCY = 8;
 
 /** Agents may vary case or spacing; catalog slugs are lowercase. */
-/** A slug as the catalog ships it: trimmed, lowercase, and a folded mark's slug as the mark it joined. */
 export function normalizeIconSlug(value: string): string {
 	return canonicalIconSlug(cleanToolString(value).toLowerCase());
 }
@@ -496,7 +427,6 @@ export function resolveNodeIcons<
 >(
 	nodes: readonly Node[],
 	catalog: BuildIconCatalog | undefined,
-	/** Sequence diagrams draw logos on participants rather than nodes. */
 	owner: { readonly noun: string; readonly path: string } = { noun: "node", path: "nodes" },
 	policy: { readonly fillNamedLogos?: boolean } = {},
 ): { readonly issues: (typeof PublishedBuildIssue.Type)[]; readonly nodes: Node[] } {
@@ -563,13 +493,6 @@ export function resolveNodeIcons<
 	return { issues, nodes: filled };
 }
 
-/**
- * The logos a flowchart document's nodes draw. A node's `icon` names a product or a
- * catalog slug and resolves on the server, so no lookup round trip is needed; null
- * draws none. With `logos` set, every other node whose label unmistakably names a
- * product draws its logo, reported as icon_filled. A vendor's mark stays only on a
- * label that names the vendor. Concept marks are never filled from labels.
- */
 export function resolveFlowchartLogos(
 	document: {
 		readonly logos?: boolean | "exact";
@@ -650,7 +573,6 @@ export function resolveFlowchartLogos(
 			continue;
 		}
 		if (!document.logos || !catalog) continue;
-		// A node draws one logo: the first product its label names.
 		const found = catalog.labelLogos(label);
 		const [named, ...others] = found.named;
 		const [possible] = found.possible;
@@ -697,7 +619,6 @@ export function fillGroupLogos(
 	groups:
 		| readonly { readonly id: string; readonly label: string; readonly parent?: string }[]
 		| undefined,
-	/** Nodes as resolveNodeIcons left them. */
 	nodes: readonly { readonly group?: string; readonly icon?: { readonly slug: string } }[],
 	catalog: BuildIconCatalog | undefined,
 ): {
@@ -712,14 +633,12 @@ export function fillGroupLogos(
 	const parentOf = new Map(
 		groups.flatMap((group) => (group.parent === undefined ? [] : [[group.id, group.parent]])),
 	);
-	// A group and every group around it, innermost first.
 	const chain = (id: string | undefined) => {
 		const ids: string[] = [];
 		for (let group = id; group !== undefined && !ids.includes(group); group = parentOf.get(group))
 			ids.push(group);
 		return ids;
 	};
-	// The logos the nodes in each group draw, nested groups' nodes included.
 	const inside = new Map<string, Set<string>>();
 	for (const node of nodes) {
 		for (const id of chain(node.group)) {
@@ -857,7 +776,6 @@ export const embedSceneIcons = Effect.fn("codeMode.icons.embedScene")(function* 
 		const icon = canvasElementIcon(element);
 		return icon ? [{ ...icon, standalone: element.type === "icon" }] : [];
 	});
-	// A standalone icon may draw a wordmark; a node's logo may not.
 	const iconFor = (slug: string, standalone: boolean) => {
 		if (!isDiagramIconSlug(slug)) return undefined;
 		return catalog?.get(slug) ?? (standalone ? catalog?.wordmark(slug) : undefined);
@@ -874,7 +792,6 @@ export const embedSceneIcons = Effect.fn("codeMode.icons.embedScene")(function* 
 			return recipe ? [[slug, recipe] as const] : [];
 		}),
 	);
-	// A slug's SVG is read only when some icon draws the exact mark; a concept has none.
 	const exactSlugs = new Set(
 		icons
 			.filter(({ exact, slug }) => options.exactIcons || exact || !recipes.has(slug))
@@ -889,7 +806,6 @@ export const embedSceneIcons = Effect.fn("codeMode.icons.embedScene")(function* 
 		(icon) =>
 			catalog
 				? catalog.loadSvg(icon).pipe(
-						// Malformed SVG is an unusable asset, like a missing one.
 						Effect.flatMap((svg) =>
 							Effect.try({
 								try: () => normalizeNodeLogoSvg(svg),
@@ -937,7 +853,6 @@ export const embedSceneIcons = Effect.fn("codeMode.icons.embedScene")(function* 
 	return { issues, scene: embedding.scene };
 });
 
-/** The host's request-scoped catalog and logo completion policy. */
 export class BuildIconSource extends Context.Service<
 	BuildIconSource,
 	{

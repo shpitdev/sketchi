@@ -15,7 +15,6 @@ import { Schema } from "effect";
 
 import { optionalContract, requiredArray } from "../build/request-fields";
 
-/** Authoring adds inline recipes; accepted scenes resolve them to slugs and assets. */
 const CanvasIconInput = Schema.Struct({
 	...CanvasNodeIcon.fields,
 	slug: optionalContract(CanvasNodeIcon.fields.slug).pipe(Schema.mutableKey),
@@ -61,5 +60,4 @@ export const CanvasInput = CanvasSpec.mapFields((fields) => ({
 	),
 }));
 
-/** A canvas as a request authors it, before icons resolve and point lists normalize. */
 export type CanvasInput = typeof CanvasInput.Type;

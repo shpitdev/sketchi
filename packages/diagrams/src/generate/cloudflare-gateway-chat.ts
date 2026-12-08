@@ -39,16 +39,13 @@ import { runDiagramGenerationWithPolicy } from "./run-generation";
 // The gateway client never dials this. Only its path, the gateway endpoint, is sent.
 const GATEWAY_API_URL = "https://sketchi-gateway.invalid";
 
-/** One upstream reached through `gateway.run`, using the key stored on the gateway. */
 export interface GatewayChatRoute {
-	/** The upstream's path before `/chat/completions`. */
 	readonly apiPath: string;
 	readonly gatewayLabel: string;
 	readonly gatewayProvider: string;
 	readonly modelId: (model: string) => string;
 	readonly modelLabel: string;
 	readonly provider: DiagramGenerationProviderId;
-	/** What this upstream takes beyond the model, messages and output budget. */
 	readonly requestFields: (request: DiagramGenerationRequest) => Record<string, unknown>;
 }
 
@@ -95,14 +92,12 @@ export class CloudflareGatewayChatConfig extends Context.Service<
 	CloudflareGatewayChatConfigValue
 >()("@sketchi/diagram-generation/CloudflareGatewayChatConfig") {}
 
-/** What the gateway answered, as it arrived. */
 interface GatewayReply {
 	body?: string;
 	logId?: string;
 	status?: number;
 }
 
-/** The binding's own failure, under the NetworkError and HttpClientError wrappers. */
 function transportFailure(networkError: AiError.NetworkError): unknown {
 	const httpError: unknown = networkError.cause;
 	const reason =

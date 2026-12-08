@@ -35,11 +35,6 @@ export function canvasExportIssues(
 	);
 }
 
-/**
- * A canvas icon's slug: its own, or its drawn icon's under the recipe's drawn
- * slug, recorded in `drawn`; none when it names no slug and carries no
- * drawable recipe (undrawableCanvasIconIssues reports those).
- */
 function canvasIconSlug(
 	ref: { readonly slug?: string; readonly name?: string; readonly recipe?: unknown },
 	drawn: Map<string, CanvasIconAsset>,
@@ -53,7 +48,6 @@ function canvasIconSlug(
 	return found.slug;
 }
 
-/** Warnings for canvas icons that name no slug and carry no drawable recipe. */
 export function undrawableCanvasIconIssues(scene: CanvasInput): BuildIssue[] {
 	return scene.elements.flatMap((element, index) => {
 		const ref = element.type === "icon" ? element : "icon" in element ? element.icon : undefined;
@@ -87,7 +81,6 @@ function hasCanvasRole(
 	return families.some((family) => family.canvasRoles[role]?.(scene, node) === true);
 }
 
-/** The drawable scene an authored canvas describes, or null when a point list is malformed. */
 export function normalizeCanvasInput(scene: CanvasInput): CanvasSpec | null {
 	const elements: Array<CanvasSpec["elements"][number]> = [];
 	const removed = new Set<string>();
@@ -242,7 +235,6 @@ export function normalizeCanvasInput(scene: CanvasInput): CanvasSpec | null {
 	);
 }
 
-/** A raw canvas that cannot serialize, or serializes past the limit, fails before decoding. */
 export function serializedCanvasLimitIssue(
 	canvas: unknown,
 	path: "spec" | "source.scene",

@@ -19,7 +19,6 @@ export function isCanonicalDocumentType(value: unknown): value is DiagramTypeVal
 	return DIAGRAM_TYPES.some((type) => type === value);
 }
 
-/** Build an authored document using the family's existing operation. */
 export function buildCanonicalDocument(
 	document: CanonicalDiagramDocument,
 	options?: BuildOptions,
@@ -34,11 +33,6 @@ export function buildCanonicalDocument(
 	});
 }
 
-/**
- * The canonical document for a validated core diagram, for example a
- * generated candidate about to be built and persisted. A flowchart has no
- * such conversion: it is written as its document.
- */
 export function canonicalDocumentFromDiagram(
 	diagram: Exclude<CanonicalDiagram, FlowchartDiagram>,
 ): CanonicalDiagramDocument {

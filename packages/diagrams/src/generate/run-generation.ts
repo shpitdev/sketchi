@@ -68,7 +68,6 @@ function isAcceptedCandidate(candidate: DiagramGenerationCandidate): boolean {
 
 const seconds = (milliseconds: number) => String(Math.round(milliseconds / 100) / 10);
 
-/** A family validator's size limit, such as `flowchart.flowchart_too_large: ...`. */
 const DIAGRAM_SIZE_LIMIT = /^[a-z-]+\.[a-z_]+_too_large: /;
 /**
  * Size limits on how a diagram is arranged rather than how much it states: how
@@ -84,7 +83,6 @@ function isDiagramSizeLimitDiagnostic(diagnostic: string): boolean {
 	return DIAGRAM_SIZE_LIMIT.test(diagnostic) && !LAYOUT_BOUND.test(diagnostic);
 }
 
-/** The validator's own sentence, without its family code or its repair hint. */
 function diagramSizeLimitMessage(diagnostic: string): string {
 	return diagnostic.replace(DIAGRAM_SIZE_LIMIT, "").replace(/ Hint: .*$/s, "");
 }
@@ -116,7 +114,6 @@ export const runDiagramGenerationWithPolicy = Effect.fn("diagramGeneration.runWi
 		input: DiagramGenerationRequest,
 		provider: DiagramGenerationProviderId,
 		policy: DiagramGenerationPolicyConfig,
-		/** Jev, for an untyped request whose words do not name one family. */
 		narrowing?: DiagramFamilyNarrowing["Service"],
 	) {
 		const startedAt = yield* Clock.currentTimeMillis;
@@ -236,7 +233,6 @@ export const runDiagramGenerationWithPolicy = Effect.fn("diagramGeneration.runWi
 			return candidate;
 		});
 
-		/** One request for a corrected diagram, with what it was told and what came back. */
 		const repairInvalid = Effect.fn("diagramGeneration.repair")(function* (
 			latest: DiagramGenerationCandidate,
 			repairAttempt: number,
@@ -306,10 +302,6 @@ export const runDiagramGenerationWithPolicy = Effect.fn("diagramGeneration.runWi
 			);
 		});
 
-		/**
-		 * One repair of a valid diagram that misses what its request states. The repair
-		 * is kept only when it fixes a miss without dropping what the diagram held.
-		 */
 		const repairCoverage = Effect.fn("diagramGeneration.coverage.repair")(function* (
 			original: DiagramGenerationCandidate,
 			covered: NonNullable<DiagramGenerationCandidate["diagram"]>,
@@ -397,8 +389,6 @@ export const runDiagramGenerationWithPolicy = Effect.fn("diagramGeneration.runWi
 					: { ...originalCandidate, diagnostics };
 				if (repeated) break;
 			}
-			// Check the accepted diagram against what the request states outright, and repair once
-			// with the specific miss. A diagram that passes costs nothing more.
 			const coverage =
 				candidate.diagram && !candidate.error && !request.prompt.base
 					? yield* checkCoverage(candidate.diagram)
@@ -549,10 +539,6 @@ function buildRepairRequest(
 	};
 }
 
-/**
- * One repair of a valid diagram that misses what its request states: the
- * specific misses, the request, and the diagram as the model wrote it.
- */
 function buildCoverageRepairRequest(
 	request: DiagramGenerationRequest,
 	candidate: DiagramGenerationCandidate,

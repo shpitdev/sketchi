@@ -25,14 +25,12 @@ const SearchIconsFailure = workflowFailure(
 	})),
 );
 
-/** A query for community icons, without the `community/` prefix of their slugs. */
 function communityIconQuery(query: string): string {
 	return query.toLowerCase().startsWith(COMMUNITY_ICON_SLUG_PREFIX)
 		? query.slice(COMMUNITY_ICON_SLUG_PREFIX.length)
 		: query;
 }
 
-/** How a community icon answers a query: exact when its name or slug is the query, else weak. */
 function communityIconMatch(query: string, icon: BuildCommunityIcon): "exact" | "weak" {
 	const words = (text: string) =>
 		text
@@ -45,11 +43,6 @@ function communityIconMatch(query: string, icon: BuildCommunityIcon): "exact" | 
 		: "weak";
 }
 
-/**
- * Curated marks first within each match, community icons after them: exact
- * curated, exact community, the curated vendor and weak marks, then weak
- * community icons.
- */
 function rankIconSearch(
 	query: string,
 	curated: ReturnType<BuildIconCatalog["search"]>,
@@ -118,7 +111,6 @@ const searchIconsWorkflow = Effect.fn("codeMode.searchIcons.workflow")(function*
 	} satisfies Extract<SearchIconsResult, { ok: true }>;
 });
 
-/** Ranked node-logo search; use a returned slug as a node `icon.slug`. */
 export const searchIcons: (input: unknown) => CodeModeWorkflowEffect<SearchIconsResult> = boundary(
 	"searchIcons",
 	searchIconsWorkflow,

@@ -79,7 +79,6 @@ describe("routing fuzz", () => {
 			};
 		});
 
-	// Rendered flowcharts with more crossings or reader-scale findings than main.
 	const worseThanMain = (direction: "TB" | "BT" | "LR" | "RL") =>
 		(
 			[
