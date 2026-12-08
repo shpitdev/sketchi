@@ -84,7 +84,6 @@ function hintRows(artifact: GeneratedArtifact): string[] {
 	return hint ? [row("Hint", hint)] : [];
 }
 
-/** Whether generate's text should carry the agent display hint: only off a terminal. */
 export function textNeedsDisplayHint(): boolean {
 	return process.stdout.isTTY !== true;
 }

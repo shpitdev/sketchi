@@ -6,7 +6,6 @@ import { PreviewToggle } from "../../components/preview-toggle";
 import { activeIcon as activeIconAtom, criteria } from "./catalog-state";
 import { CollectionFilter } from "./collection-filter";
 
-/** The page heading, search field, collection filter, and preview background. */
 export function IconToolbar({ searchRef }: { searchRef: RefObject<HTMLInputElement | null> }) {
 	const [{ query }, setCriteria] = useAtom(criteria);
 	const activeIcon = useAtomValue(activeIconAtom);

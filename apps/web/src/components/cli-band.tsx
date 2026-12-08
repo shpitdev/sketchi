@@ -10,7 +10,6 @@ import {
 } from "../lib/cli-package";
 
 export interface CliBandProps {
-	/** Link to the published npm package. */
 	npmUrl?: string;
 }
 

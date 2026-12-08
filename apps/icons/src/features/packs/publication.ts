@@ -1,14 +1,5 @@
 import { Array, Effect, Schema, SchemaGetter, SchemaIssue, String } from "effect";
 
-/**
- * Publishing a pack to Excalidraw's library collection: a visitor names
- * themselves as its author and the icons Worker sends the pack, as
- * excalidraw.com's "Publish library" dialog would, to the collection's
- * backend. That opens a pull request whose "Installation link" adds the
- * library on excalidraw.com without touching the canvas. Each pack version is
- * sent once.
- */
-
 /** Where a pull request in Excalidraw's library collection stands, as GitHub last said. */
 export type PullRequestState = "open" | "merged" | "closed";
 
@@ -18,13 +9,10 @@ export interface PackPullRequest {
 	readonly state?: PullRequestState;
 }
 
-/** What the pages know about a pack on Excalidraw. */
 export interface PackExcalidrawState {
 	/** Adds the pack's newest library still in reach to someone's Excalidraw library. */
 	readonly installUrl?: string;
-	/** The newest submitted version's pull request. */
 	readonly pullRequest?: PackPullRequest;
-	/** Whether a visitor may submit the pack's current version. */
 	readonly publishable: boolean;
 }
 
@@ -59,7 +47,6 @@ const X_PAGES = new Set([
 	"signup",
 	"tos",
 ]);
-/** A publish request body is three short fields. */
 export const PUBLISH_MAX_BODY_BYTES = 2048;
 
 export type XHandleCheck =

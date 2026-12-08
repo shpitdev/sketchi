@@ -7,7 +7,6 @@ import type { StudioTurnOutcome } from "./studio-build-tool.server";
 export const STUDIO_RAN_OUT_REPLY =
 	"I ran out of room before I could finish this diagram. Try again, or ask for a smaller diagram.";
 
-/** The reply when every build this turn was rejected: what the last rejection says. */
 function studioRejectedReply(issues: readonly BuildIssue[]): string {
 	const reasons = [...new Set(issues.map((issue) => issue.message.trim()).filter(Boolean))];
 	const shown = reasons.slice(0, 3).join(" ");

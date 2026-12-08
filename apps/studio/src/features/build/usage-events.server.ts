@@ -103,7 +103,6 @@ export class StudioCodeModeUsage extends Context.Service<
 	StudioCodeModeUsageShape
 >()("@sketchi/studio/StudioCodeModeUsage") {}
 
-/** The request's run and attempt, and a new event for this call. */
 const createCodeModeUsageContext = Effect.fn("playground.codeModeUsage.createContext")(
 	function* () {
 		const metadata = yield* StudioRequestMetadata;
@@ -115,7 +114,6 @@ const createCodeModeUsageContext = Effect.fn("playground.codeModeUsage.createCon
 	},
 );
 
-/** The usage event an HTTP request records, and when the request started. */
 export class CurrentCodeModeUsage extends Context.Service<
 	CurrentCodeModeUsage,
 	CodeModeUsageContext & { readonly startedAt: number }

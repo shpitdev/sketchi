@@ -5,7 +5,6 @@ import type { PackSummary } from "./packs";
 
 export interface PackShelfData {
 	readonly packs: readonly PackSummary[];
-	/** Each pack's install link and whether it can be published, by pack id. */
 	readonly excalidraw: Readonly<Record<string, PackExcalidrawState>>;
 }
 

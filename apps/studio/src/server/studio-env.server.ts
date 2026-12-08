@@ -24,7 +24,6 @@ export interface StudioEnv {
 	SKETCHI_ICON_DAILY_DRAWS?: string;
 	/** One limit object per client address, counting its icon draw requests. */
 	ICON_DRAW_CLIENT_LIMIT?: ClientLimitNamespace;
-	/** The daily icon-draw count. */
 	ICON_DRAW_BUDGET?: IconDrawBudgetNamespace;
 	TELEMETRY_SPANS?: TelemetryPipeline;
 }

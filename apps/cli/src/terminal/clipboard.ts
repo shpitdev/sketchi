@@ -6,7 +6,6 @@ import { Context, type Duration, Effect, FileSystem, Layer } from "effect";
 
 import type { DiagramFormat } from "../contracts";
 
-/** What happened when Sketchi tried, or declined, to put a PNG on the clipboard. */
 export type ClipboardOutcome =
 	| { readonly _tag: "Copied" }
 	/** Not attempted: policy said no, or the session has no desktop clipboard. */
@@ -14,7 +13,6 @@ export type ClipboardOutcome =
 	/** Attempted and failed; the reason says why and how to fix it. */
 	| { readonly _tag: "Failed"; readonly reason: string };
 
-/** The JSON shape: `{ copied: true }` or `{ copied: false, reason }`. */
 export function clipboardData(outcome: ClipboardOutcome) {
 	return outcome._tag === "Copied"
 		? { copied: true as const }
@@ -70,7 +68,6 @@ const POWERSHELL_COPY_PNG = [
 
 const present = (value: string | undefined) => value !== undefined && value.trim() !== "";
 
-/** Pick the clipboard tool for this session, or undefined when it has no desktop clipboard. */
 /**
  * Replaces platform detection: a command that reads the PNG on stdin, or "off". It serves
  * clipboards Sketchi does not detect (WSL's clip.exe wrappers, remote sessions) and keeps
@@ -135,7 +132,6 @@ export function clipboardTool(
 	}
 }
 
-/** Why generate should not copy automatically, or undefined when it should. */
 export function automaticCopySkipReason(input: {
 	readonly copy: boolean;
 	readonly continuousIntegration: boolean;
@@ -257,7 +253,6 @@ export interface ClipboardLayerOptions {
 	readonly timeout?: Duration.Input;
 }
 
-/** The live clipboard; its file tools stage the PNG through the platform FileSystem. */
 function makeClipboardLayer(options: ClipboardLayerOptions = {}) {
 	const platform = options.platform ?? process.platform;
 	const env = options.env ?? process.env;

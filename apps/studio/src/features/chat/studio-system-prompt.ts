@@ -11,7 +11,6 @@ const rules = (...sentences: readonly string[]) => sentences.join(" ");
 
 const FAMILY_TOOLS = families.map((family) => `- ${family.docs.toolName} ${family.docs.chatUse}`);
 
-/** "a", "b" or "c" */
 const quotedAlternatives = (names: readonly string[]) => {
 	const quoted = names.map((name) => `"${name}"`);
 	return quoted.length > 1

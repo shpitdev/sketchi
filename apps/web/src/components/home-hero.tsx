@@ -15,7 +15,6 @@ const heroAgentList = new Intl.ListFormat("en", { type: "disjunction" }).format(
 	heroAgents.map((entry) => entry.name),
 );
 
-/** What Sketchi does, the two ways to start, and a diagram it made that you can edit. */
 export function HomeHero({ primaryHref }: HomeHeroProps) {
 	return (
 		<section>

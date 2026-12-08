@@ -156,7 +156,6 @@ function closeBrowser<A, E>(browser: Browser, exit: Exit.Exit<A, E>): Effect.Eff
 	);
 }
 
-/** A Browser Run page with the export harness loaded and ready to export. */
 interface HarnessPage {
 	readonly browser: Browser;
 	readonly page: Page;

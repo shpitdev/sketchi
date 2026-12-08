@@ -99,7 +99,6 @@ export function makeStorageRootLayer(path: string) {
 	return Layer.succeed(StorageRoot, { path });
 }
 
-/** What every store operation reads: the local filesystem, the storage root and unique names. */
 export interface StoreContext {
 	readonly fs: (typeof LocalFileSystem)["Service"];
 	readonly root: (typeof StorageRoot)["Service"];

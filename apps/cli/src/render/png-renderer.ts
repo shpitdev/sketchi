@@ -178,7 +178,6 @@ function restoreFailed(cause: unknown): HeadlessPngRenderError {
 	});
 }
 
-/** Decode a restored share artifact as a render input. */
 export const decodeRenderInput = decodeOr(ExcalidrawFile, (error) =>
 	HeadlessPngRenderError.make({
 		cause: new Error("Stored Excalidraw data failed schema validation."),

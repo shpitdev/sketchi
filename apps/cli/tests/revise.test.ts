@@ -30,7 +30,6 @@ const build = (input: unknown) =>
 		}).pipe(Effect.provide(builderLayer)),
 	);
 
-/** The flowchart fixture with an approval decision added after review. */
 const revisedInput = {
 	type: "flowchart",
 	spec: {
@@ -102,7 +101,6 @@ function reviseRequest(fetch: typeof globalThis.fetch, diagramId = "release-flow
 
 const testParent = resolve(process.cwd(), ".memory/cli-tests");
 
-/** A real store in a fresh directory, removed afterwards. */
 function withRealStore<A, E>(
 	use: Effect.Effect<A, E, DiagramStore | DiagramPatcher>,
 	patcher: Layer.Layer<DiagramPatcher> = unusedPatcher,

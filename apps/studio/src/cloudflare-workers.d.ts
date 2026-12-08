@@ -1,5 +1,4 @@
 declare module "cloudflare:workers" {
-	/** The Durable Object storage calls Studio's objects make. */
 	export interface DurableObjectStorage {
 		get<T>(key: string): Promise<T | undefined>;
 		put<T>(key: string, value: T): Promise<void>;

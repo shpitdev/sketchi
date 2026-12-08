@@ -100,7 +100,6 @@ export class CodeModePngRenderer extends DurableObject<CodeModePngRendererEnv> {
 		);
 	}
 
-	/** Prepares logos and exports icon scenes for the icon draw service. */
 	async runIconJob(request: IconJobRequest, caller?: PngRenderCaller): Promise<IconJobResult> {
 		const runtime = this.#rendererRuntime();
 		if (!runtime) {

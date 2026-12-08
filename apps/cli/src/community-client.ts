@@ -21,7 +21,6 @@ const retryPolicy = Schedule.recurs(3).pipe(
 	),
 );
 
-/** Generated community transport; the draw endpoint and filesystem flow retain their owners. */
 export const publishIcon = Effect.fn("sketchi.cli.icon.publish")(function* (
 	endpoint: string,
 	icon: {

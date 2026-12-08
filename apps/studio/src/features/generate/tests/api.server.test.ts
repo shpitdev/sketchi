@@ -20,7 +20,6 @@ import { runStudioEffect } from "../../../server/runtime.server";
 import { MemoryStudioObjectBucket } from "../../projects/tests/memory-bucket";
 import { serveDiagramsApi } from "../../build/http.server";
 
-/** A model's flowchart answer: the flowchart document. */
 const flowchartAnswer = {
 	id: "generated-release-flow",
 	title: "Generated release flow",

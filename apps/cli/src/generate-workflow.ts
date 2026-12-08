@@ -102,7 +102,6 @@ export const exportCreatedDiagram = Effect.fn("sketchi.cli.exportCreatedDiagram"
 
 type PostGenerationExportFailure = CliExportError | CliFilesystemError | CliStorageError;
 
-/** Attach the already-committed record and a safe retry to every export-stage failure. */
 function preserveCreatedRecordOnExportFailure(
 	error: PostGenerationExportFailure,
 	diagramId: string,
@@ -149,7 +148,6 @@ export interface ReviseWorkflowInput extends ReviseDiagramInput {
 	readonly destination: GenerationDestination;
 }
 
-/** Revise a stored diagram with a request, then export its new revision. */
 export const runReviseWorkflow = Effect.fn("sketchi.cli.reviseWorkflow")(function* (
 	input: ReviseWorkflowInput,
 ) {

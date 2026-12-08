@@ -25,7 +25,6 @@ type LoadStatus = "error" | "loading" | "ready";
 export interface PackPageProps {
 	readonly errorMessage?: string;
 	readonly excalidraw?: PackExcalidrawState;
-	/** The pack's drawn marks, once the catalog has loaded. */
 	readonly icons?: readonly PackIcon[];
 	readonly onRetry?: () => void;
 	readonly pack: PackSummary;

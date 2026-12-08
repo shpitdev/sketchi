@@ -25,7 +25,6 @@ import { WorkspaceTopBar, type WorkspaceStatus } from "./workspace-top-bar";
 
 type CopyState = "copied" | "error" | "idle";
 
-/** The last copy, tagged with the diagram it was for. */
 const copyDocument = Atom.fn((input: { readonly diagramId: string; readonly json: string }) =>
 	Effect.tryPromise(() => copyText(input.json)).pipe(
 		Effect.as({ diagramId: input.diagramId, state: "copied" as const }),

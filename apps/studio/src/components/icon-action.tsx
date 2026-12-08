@@ -43,7 +43,6 @@ function actionClass(tone: IconActionShared["tone"], showLabel: boolean, classNa
 
 export type IconLinkProps = IconActionShared & Omit<ComponentProps<"a">, "aria-label" | "children">;
 
-/** A file or other URL outside Studio's routes. */
 export function IconLink({
 	icon,
 	label,

@@ -21,7 +21,6 @@ export interface HomeDiagramEditorProps {
 	Excalidraw: ComponentType<ExcalidrawProps>;
 	/** Makes the step that releases a route a drag folds through its own shape. */
 	releaseRoutes: () => ReturnType<typeof createFoldedRouteRelease>;
-	/** The committed .excalidraw file, parsed. */
 	scene: ExcalidrawInitialDataState;
 	/** Rendered width of the image this editor replaces. */
 	width: number;

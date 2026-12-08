@@ -9,7 +9,6 @@ const modes = [
 	{ icon: "moon", label: "Dark preview", mode: "dark" },
 ] as const;
 
-/** Two pressed-state buttons that switch the background behind every icon. */
 export function PreviewToggle() {
 	const [value, setValue] = useAtom(previewMode);
 	return (

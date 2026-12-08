@@ -13,7 +13,6 @@ export interface CommandBlockProps {
 	kind?: "code" | "prose";
 }
 
-/** A command or snippet on the dark code surface, with its copy button beside it. */
 export function CommandBlock({ value, label, kind = "code" }: CommandBlockProps) {
 	return (
 		<div className="command-block" data-kind={kind}>

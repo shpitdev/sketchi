@@ -39,7 +39,6 @@ export interface IconCommand {
 	readonly takesFocus?: boolean;
 }
 
-/** A page of this site, opened in place, or any other URL. */
 export type PaletteLink =
 	| { readonly name: string; readonly to: "/community" }
 	| { readonly external?: boolean; readonly href: string; readonly name: string };

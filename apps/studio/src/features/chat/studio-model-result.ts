@@ -106,7 +106,6 @@ function compactQuality(quality: unknown): StudioModelResult["quality"] {
 	};
 }
 
-/** A build tool's full result, compacted to what the model reads. */
 export function studioModelResult(result: unknown): StudioModelResult {
 	const status = text(field(result, "status"));
 	const buildId = text(field(result, "buildId"));
@@ -136,7 +135,6 @@ export function studioModelResult(result: unknown): StudioModelResult {
 	};
 }
 
-/** The most logo slugs one build result carries forward. */
 export const MAX_BUILD_LOGOS = 32;
 
 function collectIconSlugs(value: unknown, slugs: Set<string>): void {

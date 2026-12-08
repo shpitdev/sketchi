@@ -1,7 +1,6 @@
 export const SELECTION_LIMIT = 300;
 
 interface SelectionAddResult {
-	/** How many slugs were newly added. */
 	readonly added: number;
 	readonly selected: ReadonlySet<string>;
 	/** How many slugs were left out because the limit was reached. */
@@ -28,7 +27,6 @@ function addToSelection(
 	return { added, selected, skipped };
 }
 
-/** How many more icons the selection can still take. */
 export function remainingCapacity(
 	current: ReadonlySet<string>,
 	limit: number = SELECTION_LIMIT,
@@ -61,7 +59,6 @@ function describeSelectAll(result: Pick<SelectionAddResult, "added" | "skipped">
 	return `${result.added.toLocaleString()} ${result.added === 1 ? "icon" : "icons"} selected.`;
 }
 
-/** Something the last selection event needs to tell the user about. */
 export type SelectionNotice =
 	| {
 			readonly added: number;

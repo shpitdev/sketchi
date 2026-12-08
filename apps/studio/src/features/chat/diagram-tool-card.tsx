@@ -15,7 +15,6 @@ const LIVE_TAIL_LINES = 40;
 /** Roughly the lines the live block fits; beyond this its top edge fades. */
 const LIVE_VISIBLE_LINES = 10;
 
-/** A line that only closes an object or array. */
 const CLOSING_LINE = /^\s*[\]}],?$/;
 
 /**

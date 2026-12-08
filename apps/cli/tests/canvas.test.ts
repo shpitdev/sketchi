@@ -103,7 +103,6 @@ function acceptedResponse(): Response {
 	});
 }
 
-/** Create the fixture canvas through the CLI's HTTP client over a stand-in `fetch`. */
 function createCanvas(fetch: typeof globalThis.fetch) {
 	return createCanvasDiagram({ endpoint: DEFAULT_CANVAS_ENDPOINT, spec: canvasSpec }).pipe(
 		Effect.provide(fetchClient(fetch)),

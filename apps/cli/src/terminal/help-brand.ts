@@ -211,7 +211,6 @@ function brandLockup(options: HelpBrandOptions, colors: Painter): string {
 		return [...wordmark.map((row) => `  ${row}`), "", tagline].join("\n");
 	}
 
-	// Centre the four-cell wordmark against the eight-cell tile.
 	const tile = tileRows(options, colors);
 	const offset = (tile.length - wordmark.length) / 2;
 	const gap = " ".repeat(LOCKUP_GAP);

@@ -105,7 +105,6 @@ export function makeStudioFlowchartToolExecutor<E, R>(
 	buildFlowchart: (input: unknown) => Effect.Effect<BuildFlowchartResult, E, R>,
 	options: {
 		readonly logos?: readonly OfferedLogo[];
-		/** The user's latest message. */
 		readonly request?: string;
 		readonly turn?: StudioBuildTurn;
 	} = {},
@@ -127,7 +126,6 @@ export function makeStudioFlowchartToolExecutor<E, R>(
 	});
 }
 
-/** Studio's build_sequence_diagram tool over the shared buildSequenceDiagram vertical. */
 export function makeStudioSequenceToolExecutor<E, R>(
 	buildSequenceDiagram: (input: unknown) => Effect.Effect<typeof sequenceBuild.result.Type, E, R>,
 	options: { readonly logos?: readonly OfferedLogo[]; readonly turn?: StudioBuildTurn } = {},

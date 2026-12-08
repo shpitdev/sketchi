@@ -16,8 +16,6 @@
 	}
 }
 
-/* ===================== Sketchbook chrome ===================== */
-
 * {
 	box-sizing: border-box;
 }
@@ -77,8 +75,6 @@ body {
 	flex: 1;
 	min-height: 0;
 }
-
-/* ===================== Shared header ===================== */
 
 .studio-header {
 	align-items: center;
@@ -288,8 +284,6 @@ body {
 	border-radius: 10px;
 	font-size: 13px;
 }
-
-/* ===================== Diagram stage (build mode) ===================== */
 
 .studio__stage {
 	display: flex;
@@ -523,7 +517,6 @@ button.studio__artifact-link {
 	background: var(--accent-wash);
 }
 
-/* ----- always-visible hand-drawn action buttons ----- */
 .studio__icon-bar {
 	display: flex;
 	align-items: center;
@@ -588,7 +581,6 @@ button.studio__artifact-link {
 	white-space: nowrap;
 }
 
-/* Quiet honesty note shown next to save affordances. */
 .studio__note {
 	margin: 0;
 	color: var(--ink-3);
@@ -606,8 +598,6 @@ button.studio__artifact-link {
 		transform: none;
 	}
 }
-
-/* ===================== Canonical build tool calls in chat ===================== */
 
 .studio__build-result {
 	display: grid;
@@ -838,8 +828,6 @@ button.studio__artifact-link {
 	text-align: center;
 }
 
-/* ===================== Persisted Studio project routes ===================== */
-
 .studio-workspace {
 	min-height: 100dvh;
 	background: var(--paper);
@@ -929,8 +917,6 @@ button.studio__artifact-link {
 	gap: 8px;
 	flex-shrink: 0;
 }
-
-/* ===================== Artifact review route ===================== */
 
 .artifact-view {
 	display: flex;

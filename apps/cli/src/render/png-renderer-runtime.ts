@@ -190,7 +190,6 @@ function loadExcalidraw() {
 	return excalidrawModule;
 }
 
-/** Lay the drawing out as Excalidraw exports it, with the title banner when it has one. */
 export async function renderSvg(
 	input: PngRenderInput,
 	title: string | undefined,
@@ -241,7 +240,6 @@ export async function renderSvg(
 	};
 }
 
-/** Rasterize a laid-out drawing at the given scale. */
 export function rasterize(
 	drawing: { readonly svg: SVGSVGElement; readonly width: number; readonly height: number },
 	scale: number,
@@ -293,7 +291,6 @@ export async function normalizeExcalidrawArtifact(input: unknown): Promise<unkno
 			lockedMultiSelections:
 				"lockedMultiSelections" in inputAppState ? inputAppState.lockedMultiSelections : {},
 		},
-		// Image files (node logos, pasted images) travel with their elements.
 		files: restored.files,
 	};
 }

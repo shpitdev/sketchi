@@ -60,7 +60,6 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
-/** Short relative time for people: "just now", "5m ago", "3h ago", "yesterday", "4d ago", then a date. */
 export function relativeTime(time: number, now: number): string {
 	const elapsed = now - time;
 	if (elapsed < MINUTE) return "just now";
@@ -121,10 +120,6 @@ function notFound(input: string, suggestions: ReadonlyArray<string>) {
 	});
 }
 
-/**
- * Resolve what a person typed to a stored id: an exact id first, then `latest` for the
- * newest diagram, then a unique id prefix. Anything else fails with the closest ids.
- */
 export const resolveDiagramId = Effect.fn("sketchi.cli.resolveDiagramId")(function* (
 	input: string,
 ) {

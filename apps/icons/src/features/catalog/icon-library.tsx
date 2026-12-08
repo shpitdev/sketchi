@@ -78,12 +78,10 @@ function isTextEntry(target: EventTarget | null): boolean {
 	);
 }
 
-/** The commands, if they currently apply. */
 function commandsWhen(applies: boolean, ...commands: IconCommand[]): readonly IconCommand[] {
 	return applies ? commands : [];
 }
 
-/** The catalog page: its parts read the catalog atoms; this lays them out and owns the keyboard. */
 export function IconLibrary({ packs }: { readonly packs?: PackShelfData }) {
 	const registry = useContext(RegistryContext);
 	const navigate = useNavigate();

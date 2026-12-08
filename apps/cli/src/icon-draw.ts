@@ -145,7 +145,6 @@ const iconSources = Effect.fn("sketchi.cli.icon.sources")(function* (
 	return [{ path, name: chosen } satisfies IconSourceFile];
 });
 
-/** Ask the hosted service to draw one logo. */
 export const requestIconDraw = Effect.fn("sketchi.cli.icon.draw")(function* (input: {
 	readonly endpoint: string;
 	readonly source: IconSourceFile;
@@ -296,7 +295,6 @@ function prettyJson(value: unknown): string {
 	return `${JSON.stringify(value, null, 2)}\n`;
 }
 
-/** Write one drawn icon under its reserved stem: its library, both previews and its recipe. */
 const writeIcon = Effect.fn("sketchi.cli.icon.write")(function* (
 	dest: string,
 	stem: string,

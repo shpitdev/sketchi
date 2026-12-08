@@ -1,13 +1,5 @@
-/* =====================================================================
-   Sketchi v2 — "Drafting Studio" design language (excalidraw workspace)
-   Shares the web surface tokens; adds a full-height no-auth app shell.
-   Fonts loaded via <link> in routes/__root.tsx.
-   ===================================================================== */
 @import "../../../../packages/editor-surface/src/theme.css";
 
-/* ===================================================================== */
-/* App shell                                                             */
-/* ===================================================================== */
 .sketchi-excalidraw-app {
 	display: grid;
 	grid-template-rows: auto minmax(0, 1fr);
@@ -55,9 +47,6 @@
 	min-height: 0;
 }
 
-/* ===================================================================== */
-/* Top bar                                                               */
-/* ===================================================================== */
 .workspace-top-bar {
 	align-items: center;
 	background: color-mix(in srgb, var(--paper) 88%, transparent);
@@ -154,9 +143,6 @@
 	color: var(--paper-2);
 }
 
-/* ===================================================================== */
-/* Diagram switcher                                                      */
-/* ===================================================================== */
 .diagram-switcher {
 	background: var(--card);
 	border: 1px solid var(--line);
@@ -231,9 +217,6 @@
 	text-transform: uppercase;
 }
 
-/* ===================================================================== */
-/* Diagram inspector                                                     */
-/* ===================================================================== */
 .diagram-inspector {
 	background: var(--card);
 	border: 1px solid var(--line);
@@ -369,9 +352,6 @@
 	margin: 0;
 }
 
-/* ===================================================================== */
-/* Empty / loading / error states                                        */
-/* ===================================================================== */
 .workspace-state {
 	align-items: center;
 	color: var(--ink-2);
@@ -397,9 +377,6 @@
 	max-width: 38ch;
 }
 
-/* ===================================================================== */
-/* Responsive                                                            */
-/* ===================================================================== */
 @media (max-width: 900px) {
 	.sketchi-excalidraw-app {
 		height: auto;

@@ -1,12 +1,5 @@
 import type { ComponentProps } from "react";
 
-/*
- * GitHub's and Excalidraw's marks for the buttons that open a pack's pull
- * request and add it to Excalidraw, drawn once with Rough.js (roughness 0.3,
- * one stroke, fixed seeds) so they read as hand-drawn beside the site's line
- * icons. Each takes its button's color and size.
- */
-
 function Glyph({ children, ...props }: ComponentProps<"svg">) {
 	return (
 		<svg
@@ -24,7 +17,6 @@ function Glyph({ children, ...props }: ComponentProps<"svg">) {
 	);
 }
 
-/** GitHub's Octocat, in outline. */
 export function GitHubGlyph(props: ComponentProps<"svg">) {
 	return (
 		<Glyph data-slot="github-glyph" {...props}>
@@ -34,7 +26,6 @@ export function GitHubGlyph(props: ComponentProps<"svg">) {
 	);
 }
 
-/** Excalidraw's pen between its two filled corners. */
 export function ExcalidrawGlyph(props: ComponentProps<"svg">) {
 	return (
 		<Glyph data-slot="excalidraw-glyph" {...props}>

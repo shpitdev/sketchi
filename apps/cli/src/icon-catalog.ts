@@ -18,7 +18,6 @@ function bundledNodeLogoSvgs(): Readonly<Record<string, string>> {
 	return nodeLogoSvgs;
 }
 
-/** Offline node-logo catalog: the CLI bundles every hand-drawn recipe and normalized SVG. */
 export const cliIconCatalog = makeBuildIconCatalog({
 	icons: iconManifest.icons,
 	concepts: CONCEPT_ICONS,

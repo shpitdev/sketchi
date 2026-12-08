@@ -31,7 +31,6 @@ const CLI_INSTALL_SCRIPT_URL = `${SITE_URL}/install.sh`;
  */
 export const CLI_INSTALL_COMMAND = `curl -fsSL ${CLI_INSTALL_SCRIPT_URL} | sh`;
 
-/** The plain npm path, for people who would rather not pipe a script to a shell. */
 export const CLI_NPM_INSTALL_COMMAND = `npm install -g ${CLI_PACKAGE_NAME}`;
 
 /** From the published package's `engines.node`. */

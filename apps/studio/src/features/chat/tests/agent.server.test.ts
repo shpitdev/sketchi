@@ -590,7 +590,6 @@ describe("Studio build results the model reads", () => {
 			},
 		);
 		const body = await response.text();
-		// The client still gets the scene.
 		expect(body).toContain('\\"elements\\"');
 		expect(calls).toHaveLength(2);
 		const prompts = calls

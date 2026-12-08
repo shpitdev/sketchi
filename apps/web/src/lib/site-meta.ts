@@ -1,7 +1,5 @@
-/** Canonical production origin for the public Sketchi surface. */
 export const SITE_URL = "https://sketchi.app";
 
-/** Site name used for og:site_name. */
 const SITE_NAME = "Sketchi";
 
 /** What the home page and pages without their own copy say Sketchi does. */
@@ -26,10 +24,8 @@ type MetaTag =
 	| { name: string; content: string }
 	| { property: string; content: string };
 
-/** A route-head link entry. */
 type LinkTag = { rel: string; href: string };
 
-/** Turn a route path into an absolute, canonical URL. */
 function absoluteUrl(path: string): string {
 	const normalized = path.startsWith("/") ? path : `/${path}`;
 	return `${SITE_URL}${normalized}`;

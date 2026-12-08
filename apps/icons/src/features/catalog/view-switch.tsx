@@ -8,7 +8,6 @@ const views = [
 	{ label: "Hand-drawn", view: "drawn" },
 ] as const;
 
-/** Two pressed-state buttons that switch the grid between SVGs and hand-drawn marks. */
 export function ViewSwitch() {
 	const value = useAtomValue(viewAtom);
 	const setCriteria = useAtomSet(criteria);
