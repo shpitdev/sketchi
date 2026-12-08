@@ -4,7 +4,7 @@ import {
 	FLOWCHART_MAX_NODES,
 	FLOWCHART_NODE_COLOR_NAMES,
 	FLOWCHART_ZONE_KINDS,
-} from "./diagram";
+} from "./document/diagram-schemas";
 
 const zoneKinds = `${FLOWCHART_ZONE_KINDS.slice(0, -1).join(", ")} or ${FLOWCHART_ZONE_KINDS.at(-1)}`;
 

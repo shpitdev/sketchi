@@ -5,7 +5,7 @@ import {
 	FLOWCHART_ZONE_KINDS,
 	FlowchartNodeColorSchema,
 	FLOWCHART_MAX_EDGES,
-} from "./diagram";
+} from "./document/diagram-schemas";
 import {
 	FLOWCHART_DIRECTIONS,
 	FlowchartDocumentEdgeSchema,
@@ -13,12 +13,7 @@ import {
 	FlowchartNodeIconSchema,
 	FlowchartEdgeEndSchema,
 	FlowchartLogosSchema,
-	flowchartDocumentPairCount,
-	flowchartEdgeEndIds,
-	flowchartGroupTree,
 	flowchartNodeDetails,
-	resolveFlowchartReference,
-	unknownFlowchartIdHint,
 	type FlowchartDocument,
 	type FlowchartDocumentEdge,
 	type FlowchartEdgeEnd,
@@ -26,7 +21,11 @@ import {
 	type FlowchartDocumentLane,
 	type FlowchartDocumentNode,
 	type FlowchartDocumentNodeDetails,
-} from "./document";
+} from "./document/document-schemas";
+import { flowchartDocumentPairCount, flowchartEdgeEndIds } from "./document/edge-pairs";
+import { flowchartGroupTree } from "./document/containment";
+import { resolveFlowchartReference } from "./document/references";
+import { unknownFlowchartIdHint } from "./document/document-ids";
 
 /**
  * Edits to a flowchart document, each addressing nodes, groups and lanes by id
@@ -411,18 +410,25 @@ function insertedNodeEntries(
 	];
 }
 
-/**
- * Apply edits in order to a document. The result is an unchecked document: build
- * it as any other to learn whether it holds together. An edit that names an id or
- * an edge the document lacks stops the whole list, at its path.
- */
-export function applyFlowchartEdits(
+interface EditSession {
+	readonly state: Mutable;
+	nextBranch: number;
+	readonly issues: FlowchartEditIssue[];
+	readonly notes: string[];
+	/** Edges a removal joined across the removed node, and edges the edits wrote themselves. */
+	readonly bridges: Set<Edge>;
+	readonly added: Set<Edge>;
+}
+
+type SetEdit = Extract<FlowchartEdit, { op: "set" }>;
+
+// List ends multiply: count what the document and each edit's edges would draw before
+// expanding any of them.
+function oversizedEdits(
 	document: FlowchartDocument,
 	edits: readonly FlowchartEdit[],
-): FlowchartEditResult {
-	// List ends multiply: count what the document and each edit's edges would draw before
-	// expanding any of them.
-	const oversized = [
+): FlowchartEditIssue[] {
+	return [
 		["document.edges", document.edges] as const,
 		...edits.flatMap((edit, index) =>
 			edit.op === "connect" || edit.op === "disconnect"
@@ -442,8 +448,10 @@ export function applyFlowchartEdits(
 				]
 			: [];
 	});
-	if (oversized.length > 0) return { ok: false, issues: oversized };
-	const state: Mutable = {
+}
+
+function editState(document: FlowchartDocument): Mutable {
+	return {
 		title: document.title,
 		...(document.id === undefined ? {} : { id: document.id }),
 		...(document.direction === undefined ? {} : { direction: document.direction }),
@@ -454,399 +462,444 @@ export function applyFlowchartEdits(
 		groups: Object.entries(document.groups ?? {}),
 		lanes: Object.entries(document.lanes ?? {}),
 	};
-	let nextBranch = document.edges.length;
-	const issues: FlowchartEditIssue[] = [];
-	const nodeIds = () => state.nodes.map(([id]) => id);
-	const hasNode = (id: string) => state.nodes.some(([key]) => key === id);
-	const unknownNode = (id: string, path: string) =>
-		issues.push({
-			code: "unknown_edit_target",
-			path,
-			message: `${path} names "${id}", which is no node.`,
-			hint: unknownFlowchartIdHint(id, nodeIds(), "node"),
-		});
-	const edgeIndex = (source: string, target: string) =>
-		state.edges.findIndex((edge) => edge.source === source && edge.target === target);
-	const notes: string[] = [];
-	/** Edges a removal joined across the removed node, and edges the edits wrote themselves. */
-	const bridges = new Set<Edge>();
-	const added = new Set<Edge>();
-	/** A reference as the id it resolves to, by id, spelling or label; unchanged when none. */
-	const resolveIn = (
-		reference: string,
-		path: string,
-		declared: Iterable<readonly [string, string?]>,
-	): string => {
-		const found = resolveFlowchartReference(reference, declared);
-		if (found === undefined || found.by === "id") return reference;
-		notes.push(
-			`${path}: resolved ${JSON.stringify(reference)} to ${found.by === "label" ? "the node labeled it, " : "declared id "}${JSON.stringify(found.id)}.`,
-		);
-		return found.id;
-	};
-	const nodeRef = (reference: string, path: string) =>
-		resolveIn(
-			reference,
-			path,
-			state.nodes.map(([id, node]) => [id, flowchartNodeDetails(node).label] as const),
-		);
-	const endRef = (end: FlowchartEdgeEnd, path: string): FlowchartEdgeEnd =>
-		typeof end === "string"
-			? nodeRef(end, path)
-			: end.map((id, at) => nodeRef(id, `${path}[${at}]`));
-	const edgeRef = <E extends readonly [FlowchartEdgeEnd, FlowchartEdgeEnd, ...unknown[]]>(
-		edge: E,
-		path: string,
-	): E => {
-		const [from, to, ...rest] = edge;
-		return [endRef(from, `${path}[0]`), endRef(to, `${path}[1]`), ...rest] as unknown as E;
-	};
-	/** A change map keyed by the ids its keys resolve to. */
-	/**
-	 * A change map keyed by the ids its keys resolve to. Two keys that name one id (its id and its
-	 * label) merge their fields; changes that disagree, or a removal beside a change, are refused.
-	 */
-	const resolvedKeys = <V>(
-		changes: Readonly<Record<string, V>> | undefined,
-		path: string,
-		declared: () => Iterable<readonly [string, string?]>,
-	): Record<string, V> | undefined => {
-		if (changes === undefined) return undefined;
-		const resolved = new Map<string, { key: string; value: V }>();
-		for (const [key, value] of Object.entries(changes)) {
-			const id = resolveIn(key, `${path}.${key}`, declared());
-			const earlier = resolved.get(id);
-			if (earlier === undefined) {
-				resolved.set(id, { key, value });
-				continue;
-			}
-			const merged = mergeChanges(earlier.value, value);
-			if (merged === undefined) {
-				issues.push({
-					code: "invalid_edit",
-					path: `${path}.${key}`,
-					message: `${path}.${key} and ${path}.${earlier.key} both name "${id}" and disagree.`,
-					hint: `Write one change for "${id}".`,
-				});
-				continue;
-			}
-			resolved.set(id, { key: earlier.key, value: merged as V });
-		}
-		return Object.fromEntries([...resolved].map(([id, { value }]) => [id, value]));
-	};
+}
 
-	/** Drop a node, joining its one way in to its one way out. */
-	const removeNode = (id: string) => {
-		const tree = flowchartGroupTree(toDocument(state));
-		const affected = new Set<string>();
+function hasNode(state: Mutable, id: string): boolean {
+	return state.nodes.some(([key]) => key === id);
+}
+
+function unknownNode(session: EditSession, id: string, path: string): void {
+	session.issues.push({
+		code: "unknown_edit_target",
+		path,
+		message: `${path} names "${id}", which is no node.`,
+		hint: unknownFlowchartIdHint(
+			id,
+			session.state.nodes.map(([key]) => key),
+			"node",
+		),
+	});
+}
+
+function edgeIndex(state: Mutable, source: string, target: string): number {
+	return state.edges.findIndex((edge) => edge.source === source && edge.target === target);
+}
+
+/** A reference as the id it resolves to, by id, spelling or label; unchanged when none. */
+function resolveIn(
+	session: EditSession,
+	reference: string,
+	path: string,
+	declared: Iterable<readonly [string, string?]>,
+): string {
+	const found = resolveFlowchartReference(reference, declared);
+	if (found === undefined || found.by === "id") return reference;
+	session.notes.push(
+		`${path}: resolved ${JSON.stringify(reference)} to ${found.by === "label" ? "the node labeled it, " : "declared id "}${JSON.stringify(found.id)}.`,
+	);
+	return found.id;
+}
+
+function nodeRef(session: EditSession, reference: string, path: string): string {
+	return resolveIn(
+		session,
+		reference,
+		path,
+		session.state.nodes.map(([id, node]) => [id, flowchartNodeDetails(node).label] as const),
+	);
+}
+
+function endRef(session: EditSession, end: FlowchartEdgeEnd, path: string): FlowchartEdgeEnd {
+	return typeof end === "string"
+		? nodeRef(session, end, path)
+		: end.map((id, at) => nodeRef(session, id, `${path}[${at}]`));
+}
+
+function edgeRef<E extends readonly [FlowchartEdgeEnd, FlowchartEdgeEnd, ...unknown[]]>(
+	session: EditSession,
+	edge: E,
+	path: string,
+): E {
+	const [from, to, ...rest] = edge;
+	return [
+		endRef(session, from, `${path}[0]`),
+		endRef(session, to, `${path}[1]`),
+		...rest,
+	] as unknown as E;
+}
+
+/**
+ * A change map keyed by the ids its keys resolve to. Two keys that name one id (its id and its
+ * label) merge their fields; changes that disagree, or a removal beside a change, are refused.
+ */
+function resolvedKeys<V>(
+	session: EditSession,
+	changes: Readonly<Record<string, V>> | undefined,
+	path: string,
+	declared: () => Iterable<readonly [string, string?]>,
+): Record<string, V> | undefined {
+	if (changes === undefined) return undefined;
+	const resolved = new Map<string, { key: string; value: V }>();
+	for (const [key, value] of Object.entries(changes)) {
+		const id = resolveIn(session, key, `${path}.${key}`, declared());
+		const earlier = resolved.get(id);
+		if (earlier === undefined) {
+			resolved.set(id, { key, value });
+			continue;
+		}
+		const merged = mergeChanges(earlier.value, value);
+		if (merged === undefined) {
+			session.issues.push({
+				code: "invalid_edit",
+				path: `${path}.${key}`,
+				message: `${path}.${key} and ${path}.${earlier.key} both name "${id}" and disagree.`,
+				hint: `Write one change for "${id}".`,
+			});
+			continue;
+		}
+		resolved.set(id, { key: earlier.key, value: merged as V });
+	}
+	return Object.fromEntries([...resolved].map(([id, { value }]) => [id, value]));
+}
+
+/** Drop a node, joining its one way in to its one way out. */
+function removeNode(session: EditSession, id: string): void {
+	const { state } = session;
+	const tree = flowchartGroupTree(toDocument(state));
+	const affected = new Set<string>();
+	for (
+		let group = tree.nodeGroup.get(id);
+		group !== undefined && !affected.has(group);
+		group = tree.groupParent.get(group)
+	)
+		affected.add(group);
+	const into = state.edges.filter((edge) => edge.target === id);
+	const out = state.edges.filter((edge) => edge.source === id);
+	const [inEdge] = into;
+	const [outEdge] = out;
+	let joined: Edge | undefined;
+	if (
+		into.length === 1 &&
+		out.length === 1 &&
+		inEdge &&
+		outEdge &&
+		inEdge.source !== outEdge.target
+	) {
+		const label = inEdge.label ?? outEdge.label;
+		const [source] = ends(inEdge);
+		const [, target] = ends(outEdge);
+		if (edgeIndex(state, source, target) < 0)
+			joined = {
+				source,
+				target,
+				...(label === undefined ? {} : { label }),
+				branch: inEdge.label === undefined ? outEdge.branch : inEdge.branch,
+			};
+	}
+	const at = state.edges.findIndex((edge) => edge === inEdge);
+	state.edges = state.edges.filter((edge) => edge.source !== id && edge.target !== id);
+	if (joined) {
+		session.bridges.add(joined);
+		state.edges.splice(Math.max(0, Math.min(at, state.edges.length)), 0, joined);
+	}
+	state.nodes = state.nodes.filter(([key]) => key !== id);
+	removeNodeFromGroups(state, id, affected);
+}
+
+// The new node joins the lane of the step before it unless it names its own,
+// and the innermost group holding both ends.
+function placeInsertedNode(
+	state: Mutable,
+	id: string,
+	node: FlowchartDocumentNode,
+	from: string,
+	to: string,
+): void {
+	const lane = flowchartNodeDetails(state.nodes.find(([key]) => key === from)?.[1] ?? from).lane;
+	if (lane !== undefined && flowchartNodeDetails(node).lane === undefined) {
+		state.nodes = upsert(state.nodes, id, mergeNode(node, { lane }));
+	}
+	// The innermost group around both ends, read from the derived tree.
+	const tree = flowchartGroupTree(toDocument(state));
+	const chain = (node: string) => {
+		const groups: string[] = [];
 		for (
-			let group = tree.nodeGroup.get(id);
-			group !== undefined && !affected.has(group);
+			let group = tree.nodeGroup.get(node);
+			group !== undefined && !groups.includes(group);
 			group = tree.groupParent.get(group)
 		)
-			affected.add(group);
-		const into = state.edges.filter((edge) => edge.target === id);
-		const out = state.edges.filter((edge) => edge.source === id);
-		const [inEdge] = into;
-		const [outEdge] = out;
-		let joined: Edge | undefined;
-		if (
-			into.length === 1 &&
-			out.length === 1 &&
-			inEdge &&
-			outEdge &&
-			inEdge.source !== outEdge.target
-		) {
-			const label = inEdge.label ?? outEdge.label;
-			const [source] = ends(inEdge);
-			const [, target] = ends(outEdge);
-			if (edgeIndex(source, target) < 0)
-				joined = {
-					source,
-					target,
-					...(label === undefined ? {} : { label }),
-					branch: inEdge.label === undefined ? outEdge.branch : inEdge.branch,
-				};
-		}
-		const at = state.edges.findIndex((edge) => edge === inEdge);
-		state.edges = state.edges.filter((edge) => edge.source !== id && edge.target !== id);
-		if (joined) {
-			bridges.add(joined);
-			state.edges.splice(Math.max(0, Math.min(at, state.edges.length)), 0, joined);
-		}
-		state.nodes = state.nodes.filter(([key]) => key !== id);
-		removeNodeFromGroups(state, id, affected);
+			groups.push(group);
+		return groups;
 	};
+	const around = chain(to);
+	const shared = chain(from).find((group) => around.includes(group));
+	const holder = shared === undefined ? undefined : state.groups.find(([key]) => key === shared);
+	if (holder && flowchartNodeDetails(node).group === undefined) {
+		if (holder[1].contains === undefined) {
+			const current = state.nodes.find(([key]) => key === id)?.[1] ?? node;
+			state.nodes = upsert(state.nodes, id, mergeNode(current, { group: holder[0] }));
+		} else
+			state.groups = upsert(state.groups, holder[0], {
+				...holder[1],
+				contains: [...holder[1].contains, id],
+			});
+	}
+}
 
-	edits.forEach((authored, index) => {
-		const at = `edits[${index}]`;
-		const before = issues.length;
-		switch (authored.op) {
-			case "insert": {
-				const edit = authored;
-				const entries = insertedNodeEntries(edit.node);
-				const [entry] = entries;
-				if (!entry || entries.length !== 1) {
-					issues.push({
-						code: "invalid_edit",
-						path: `${at}.node`,
-						message: `${at}.node must hold exactly one node; it holds ${entries.length}.`,
-						hint: 'Insert one node per edit, as { op: "insert", node: { id: "Label" }, between: [from, to] }.',
-					});
-					return;
-				}
-				const [id, given] = entry;
-				const from = nodeRef(edit.between[0], `${at}.between[0]`);
-				const to = nodeRef(edit.between[1], `${at}.between[1]`);
-				// A node the edits declared but have not wired yet may be inserted; one in the flow may not.
-				const declared = state.nodes.find(([key]) => key === id)?.[1];
-				const wired = state.edges.some((edge) => edge.source === id || edge.target === id);
-				if (declared !== undefined && wired) {
-					issues.push({
-						code: "invalid_edit",
-						path: `${at}.node.${id}`,
-						message: `${at} inserts "${id}", which is already a node in the flow.`,
-						hint: "Give the new node an id of its own.",
-					});
-				}
-				if (declared === undefined && given === undefined) unknownNode(id, `${at}.node.id`);
-				if (!hasNode(from)) unknownNode(from, `${at}.between[0]`);
-				if (!hasNode(to)) unknownNode(to, `${at}.between[1]`);
-				if (issues.length > before) return;
-				const node: FlowchartDocumentNode =
-					declared === undefined
-						? (given as FlowchartDocumentNode)
-						: given === undefined
-							? declared
-							: mergeNode(declared, given);
-				const position = edgeIndex(from, to);
-				if (position < 0) {
-					issues.push({
-						code: "unknown_edit_target",
-						path: `${at}.between`,
-						message: `${at} inserts between ${from} → ${to}, but no edge runs from "${from}" to "${to}".`,
-						hint: 'Insert into an edge that exists, or add the node with "set" and wire it with "connect".',
-					});
-					return;
-				}
-				const old = state.edges[position];
-				const label = old?.label;
-				const into: Edge = {
-					source: from,
-					target: id,
-					...(label === undefined ? {} : { label }),
-					branch: old?.branch ?? nextBranch++,
-				};
-				const onward: Edge = { source: id, target: to, branch: nextBranch++ };
-				added.add(into).add(onward);
-				// Splitting a removal's joining edge leaves two joining halves, each dropped if the
-				// edits also lead around it.
-				if (old && bridges.delete(old)) bridges.add(into).add(onward);
-				state.edges.splice(position, 1, into, onward);
-				state.nodes = upsert(state.nodes, id, node, from);
-				// The new node joins the lane of the step before it unless it names its own,
-				// and the innermost group holding both ends.
-				const lane = flowchartNodeDetails(
-					state.nodes.find(([key]) => key === from)?.[1] ?? from,
-				).lane;
-				if (lane !== undefined && flowchartNodeDetails(node).lane === undefined) {
-					state.nodes = upsert(state.nodes, id, mergeNode(node, { lane }));
-				}
-				// The innermost group around both ends, read from the derived tree.
-				const tree = flowchartGroupTree(toDocument(state));
-				const chain = (node: string) => {
-					const groups: string[] = [];
-					for (
-						let group = tree.nodeGroup.get(node);
-						group !== undefined && !groups.includes(group);
-						group = tree.groupParent.get(group)
-					)
-						groups.push(group);
-					return groups;
-				};
-				const around = chain(to);
-				const shared = chain(from).find((group) => around.includes(group));
-				const holder =
-					shared === undefined ? undefined : state.groups.find(([key]) => key === shared);
-				if (holder && flowchartNodeDetails(node).group === undefined) {
-					if (holder[1].contains === undefined) {
-						const current = state.nodes.find(([key]) => key === id)?.[1] ?? node;
-						state.nodes = upsert(state.nodes, id, mergeNode(current, { group: holder[0] }));
-					} else
-						state.groups = upsert(state.groups, holder[0], {
-							...holder[1],
-							contains: [...holder[1].contains, id],
-						});
-				}
-				return;
-			}
-			case "set": {
-				const groupEntries = () => state.groups.map(([id, group]) => [id, group.label] as const);
-				const edit = {
-					...authored,
-					...(authored.nodes === undefined
-						? {}
-						: {
-								nodes: resolvedKeys(authored.nodes, `${at}.nodes`, () =>
-									state.nodes.map(([id, node]) => [id, flowchartNodeDetails(node).label] as const),
-								),
-							}),
-					...(authored.groups === undefined
-						? {}
-						: { groups: resolvedKeys(authored.groups, `${at}.groups`, groupEntries) }),
-					...(authored.lanes === undefined
-						? {}
-						: {
-								lanes: resolvedKeys(authored.lanes, `${at}.lanes`, () =>
-									state.lanes.map(([id, lane]) => [id, lane] as const),
-								),
-							}),
-				};
-				const originalGroups = new Set(state.groups.map(([id]) => id));
-				const removedGroups = new Set(
-					Object.entries(edit.groups ?? {})
-						.filter(([, value]) => value === null)
-						.map(([id]) => id),
-				);
-				const previousParents =
-					removedGroups.size === 0
-						? new Map<string, string>()
-						: flowchartGroupTree(toDocument(state)).groupParent;
-				if (edit.title !== undefined) state.title = edit.title;
-				if (edit.direction !== undefined) state.direction = edit.direction;
-				if (edit.curved !== undefined) state.curved = edit.curved;
-				if (edit.logos !== undefined) state.logos = edit.logos;
-				for (const [id, change] of Object.entries(edit.nodes ?? {})) {
-					const current = state.nodes.find(([key]) => key === id)?.[1];
-					if (change === null) {
-						if (current === undefined) unknownNode(id, `${at}.nodes.${id}`);
-						else removeNode(id);
-						continue;
-					}
-					if (current !== undefined) {
-						state.nodes = upsert(state.nodes, id, mergeNode(current, change));
-						continue;
-					}
-					const label = typeof change === "string" ? change : change.label;
-					if (label === undefined) {
-						issues.push({
-							code: "invalid_edit",
-							path: `${at}.nodes.${id}`,
-							message: `${at} adds node "${id}" without a label.`,
-							hint: `Give the new node its label, as { "${id}": "Label" }, or name an existing node id.`,
-						});
-						continue;
-					}
-					state.nodes = upsert(state.nodes, id, mergeNode(label, change));
-				}
-				// A node removal can already have pruned a group removed by this same set.
-				const groupChanges = Object.fromEntries(
-					Object.entries(edit.groups ?? {}).filter(
-						([id, change]) =>
-							change !== null ||
-							!originalGroups.has(id) ||
-							state.groups.some(([key]) => key === id),
+function applyInsert(
+	session: EditSession,
+	edit: Extract<FlowchartEdit, { op: "insert" }>,
+	at: string,
+): void {
+	const { state, issues } = session;
+	const before = issues.length;
+	const entries = insertedNodeEntries(edit.node);
+	const [entry] = entries;
+	if (!entry || entries.length !== 1) {
+		issues.push({
+			code: "invalid_edit",
+			path: `${at}.node`,
+			message: `${at}.node must hold exactly one node; it holds ${entries.length}.`,
+			hint: 'Insert one node per edit, as { op: "insert", node: { id: "Label" }, between: [from, to] }.',
+		});
+		return;
+	}
+	const [id, given] = entry;
+	const from = nodeRef(session, edit.between[0], `${at}.between[0]`);
+	const to = nodeRef(session, edit.between[1], `${at}.between[1]`);
+	// A node the edits declared but have not wired yet may be inserted; one in the flow may not.
+	const declared = state.nodes.find(([key]) => key === id)?.[1];
+	const wired = state.edges.some((edge) => edge.source === id || edge.target === id);
+	if (declared !== undefined && wired) {
+		issues.push({
+			code: "invalid_edit",
+			path: `${at}.node.${id}`,
+			message: `${at} inserts "${id}", which is already a node in the flow.`,
+			hint: "Give the new node an id of its own.",
+		});
+	}
+	if (declared === undefined && given === undefined) unknownNode(session, id, `${at}.node.id`);
+	if (!hasNode(state, from)) unknownNode(session, from, `${at}.between[0]`);
+	if (!hasNode(state, to)) unknownNode(session, to, `${at}.between[1]`);
+	if (issues.length > before) return;
+	const node: FlowchartDocumentNode =
+		declared === undefined
+			? (given as FlowchartDocumentNode)
+			: given === undefined
+				? declared
+				: mergeNode(declared, given);
+	const position = edgeIndex(state, from, to);
+	if (position < 0) {
+		issues.push({
+			code: "unknown_edit_target",
+			path: `${at}.between`,
+			message: `${at} inserts between ${from} → ${to}, but no edge runs from "${from}" to "${to}".`,
+			hint: 'Insert into an edge that exists, or add the node with "set" and wire it with "connect".',
+		});
+		return;
+	}
+	const old = state.edges[position];
+	const label = old?.label;
+	const into: Edge = {
+		source: from,
+		target: id,
+		...(label === undefined ? {} : { label }),
+		branch: old?.branch ?? session.nextBranch++,
+	};
+	const onward: Edge = { source: id, target: to, branch: session.nextBranch++ };
+	session.added.add(into).add(onward);
+	// Splitting a removal's joining edge leaves two joining halves, each dropped if the
+	// edits also lead around it.
+	if (old && session.bridges.delete(old)) session.bridges.add(into).add(onward);
+	state.edges.splice(position, 1, into, onward);
+	state.nodes = upsert(state.nodes, id, node, from);
+	placeInsertedNode(state, id, node, from, to);
+}
+
+function resolvedSetEdit(session: EditSession, authored: SetEdit, at: string) {
+	const { state } = session;
+	const groupEntries = () => state.groups.map(([id, group]) => [id, group.label] as const);
+	return {
+		...authored,
+		...(authored.nodes === undefined
+			? {}
+			: {
+					nodes: resolvedKeys(session, authored.nodes, `${at}.nodes`, () =>
+						state.nodes.map(([id, node]) => [id, flowchartNodeDetails(node).label] as const),
 					),
-				);
-				state.groups = setContainers(state.groups, groupChanges, "group", at, issues);
-				state.nodes = state.nodes.map(([id, node]) => {
-					let group = flowchartNodeDetails(node).group;
-					if (group === undefined || !removedGroups.has(group)) return [id, node];
-					const seen = new Set<string>();
-					while (group !== undefined && removedGroups.has(group) && !seen.has(group)) {
-						seen.add(group);
-						group = previousParents.get(group);
+				}),
+		...(authored.groups === undefined
+			? {}
+			: { groups: resolvedKeys(session, authored.groups, `${at}.groups`, groupEntries) }),
+		...(authored.lanes === undefined
+			? {}
+			: {
+					lanes: resolvedKeys(session, authored.lanes, `${at}.lanes`, () =>
+						state.lanes.map(([id, lane]) => [id, lane] as const),
+					),
+				}),
+	};
+}
+
+function setNodes(session: EditSession, changes: SetEdit["nodes"] | undefined, at: string): void {
+	const { state } = session;
+	for (const [id, change] of Object.entries(changes ?? {})) {
+		const current = state.nodes.find(([key]) => key === id)?.[1];
+		if (change === null) {
+			if (current === undefined) unknownNode(session, id, `${at}.nodes.${id}`);
+			else removeNode(session, id);
+			continue;
+		}
+		if (current !== undefined) {
+			state.nodes = upsert(state.nodes, id, mergeNode(current, change));
+			continue;
+		}
+		const label = typeof change === "string" ? change : change.label;
+		if (label === undefined) {
+			session.issues.push({
+				code: "invalid_edit",
+				path: `${at}.nodes.${id}`,
+				message: `${at} adds node "${id}" without a label.`,
+				hint: `Give the new node its label, as { "${id}": "Label" }, or name an existing node id.`,
+			});
+			continue;
+		}
+		state.nodes = upsert(state.nodes, id, mergeNode(label, change));
+	}
+}
+
+function applySet(session: EditSession, authored: SetEdit, at: string): void {
+	const { state } = session;
+	const edit = resolvedSetEdit(session, authored, at);
+	const originalGroups = new Set(state.groups.map(([id]) => id));
+	const removedGroups = new Set(
+		Object.entries(edit.groups ?? {})
+			.filter(([, value]) => value === null)
+			.map(([id]) => id),
+	);
+	const previousParents =
+		removedGroups.size === 0
+			? new Map<string, string>()
+			: flowchartGroupTree(toDocument(state)).groupParent;
+	if (edit.title !== undefined) state.title = edit.title;
+	if (edit.direction !== undefined) state.direction = edit.direction;
+	if (edit.curved !== undefined) state.curved = edit.curved;
+	if (edit.logos !== undefined) state.logos = edit.logos;
+	setNodes(session, edit.nodes, at);
+	// A node removal can already have pruned a group removed by this same set.
+	const groupChanges = Object.fromEntries(
+		Object.entries(edit.groups ?? {}).filter(
+			([id, change]) =>
+				change !== null || !originalGroups.has(id) || state.groups.some(([key]) => key === id),
+		),
+	);
+	state.groups = setContainers(state.groups, groupChanges, "group", at, session.issues);
+	state.nodes = state.nodes.map(([id, node]) => {
+		let group = flowchartNodeDetails(node).group;
+		if (group === undefined || !removedGroups.has(group)) return [id, node];
+		const seen = new Set<string>();
+		while (group !== undefined && removedGroups.has(group) && !seen.has(group)) {
+			seen.add(group);
+			group = previousParents.get(group);
+		}
+		return [id, mergeNode(node, { group: group ?? null })];
+	});
+	state.lanes = setLanes(state.lanes, edit.lanes, at, session.issues);
+}
+
+function applyConnect(
+	session: EditSession,
+	edit: Extract<FlowchartEdit, { op: "connect" }>,
+	at: string,
+): void {
+	const { state } = session;
+	edit.edges.forEach((written, edgeIndexAt) => {
+		const pairs = singlePairs(
+			[edgeRef(session, written, `${at}.edges[${edgeIndexAt}]`)],
+			session.nextBranch++,
+		);
+		// A connect joins the source's existing branch with this label, whether
+		// extending it or moving a target out of a differently labeled fan-out.
+		const labelKey = (label: string | undefined) => label?.trim().toLowerCase() ?? "";
+		const existingBranches = new Map<string, Edge>();
+		for (const pair of pairs) {
+			const branch = state.edges.find(
+				(edge) => edge.source === pair.source && labelKey(edge.label) === labelKey(pair.label),
+			);
+			if (branch) existingBranches.set(pair.source, branch);
+		}
+		for (const pair of pairs) {
+			const branch = existingBranches.get(pair.source);
+			const edge = branch
+				? {
+						...pair,
+						branch: branch.branch,
+						...(branch.label === undefined ? {} : { label: branch.label }),
 					}
-					return [id, mergeNode(node, { group: group ?? null })];
-				});
-				state.lanes = setLanes(state.lanes, edit.lanes, at, issues);
-				return;
+				: pair;
+			const [source, target] = ends(edge);
+			let ok = true;
+			for (const [id, side] of [
+				[source, 0],
+				[target, 1],
+			] as const) {
+				if (hasNode(state, id)) continue;
+				ok = false;
+				unknownNode(session, id, `${at}.edges[${edgeIndexAt}][${side}]`);
 			}
-			case "connect": {
-				authored.edges.forEach((written, edgeIndexAt) => {
-					const pairs = singlePairs(
-						[edgeRef(written, `${at}.edges[${edgeIndexAt}]`)],
-						nextBranch++,
-					);
-					// A connect joins the source's existing branch with this label, whether
-					// extending it or moving a target out of a differently labeled fan-out.
-					const labelKey = (label: string | undefined) => label?.trim().toLowerCase() ?? "";
-					const existingBranches = new Map<string, Edge>();
-					for (const pair of pairs) {
-						const branch = state.edges.find(
-							(edge) =>
-								edge.source === pair.source && labelKey(edge.label) === labelKey(pair.label),
-						);
-						if (branch) existingBranches.set(pair.source, branch);
-					}
-					for (const pair of pairs) {
-						const branch = existingBranches.get(pair.source);
-						const edge = branch
-							? {
-									...pair,
-									branch: branch.branch,
-									...(branch.label === undefined ? {} : { label: branch.label }),
-								}
-							: pair;
-						const [source, target] = ends(edge);
-						let ok = true;
-						for (const [id, side] of [
-							[source, 0],
-							[target, 1],
-						] as const) {
-							if (hasNode(id)) continue;
-							ok = false;
-							unknownNode(id, `${at}.edges[${edgeIndexAt}][${side}]`);
-						}
-						if (!ok) continue;
-						const existing = edgeIndex(source, target);
-						added.add(edge);
-						if (existing >= 0) state.edges[existing] = edge;
-						else state.edges.push(edge);
-					}
-				});
-				return;
-			}
-			case "disconnect": {
-				authored.edges.forEach((written, edgeIndexAt) => {
-					const [from, to] = edgeRef(written, `${at}.edges[${edgeIndexAt}]`);
-					for (const source of flowchartEdgeEndIds(from)) {
-						for (const target of flowchartEdgeEndIds(to)) {
-							const existing = edgeIndex(source, target);
-							if (existing < 0) {
-								issues.push({
-									code: "unknown_edit_target",
-									path: `${at}.edges[${edgeIndexAt}]`,
-									message: `${at} removes ${source} → ${target}, but no such edge exists.`,
-									hint: `Edges from "${source}": ${
-										state.edges
-											.filter((edge) => edge.source === source)
-											.map((edge) => `${source} → ${edge.target}`)
-											.join(", ") || "none"
-									}.`,
-								});
-								continue;
-							}
-							state.edges.splice(existing, 1);
-						}
-					}
-				});
-				return;
+			if (!ok) continue;
+			const existing = edgeIndex(state, source, target);
+			session.added.add(edge);
+			if (existing >= 0) state.edges[existing] = edge;
+			else state.edges.push(edge);
+		}
+	});
+}
+
+function applyDisconnect(
+	session: EditSession,
+	edit: Extract<FlowchartEdit, { op: "disconnect" }>,
+	at: string,
+): void {
+	const { state } = session;
+	edit.edges.forEach((written, edgeIndexAt) => {
+		const [from, to] = edgeRef(session, written, `${at}.edges[${edgeIndexAt}]`);
+		for (const source of flowchartEdgeEndIds(from)) {
+			for (const target of flowchartEdgeEndIds(to)) {
+				const existing = edgeIndex(state, source, target);
+				if (existing < 0) {
+					session.issues.push({
+						code: "unknown_edit_target",
+						path: `${at}.edges[${edgeIndexAt}]`,
+						message: `${at} removes ${source} → ${target}, but no such edge exists.`,
+						hint: `Edges from "${source}": ${
+							state.edges
+								.filter((edge) => edge.source === source)
+								.map((edge) => `${source} → ${edge.target}`)
+								.join(", ") || "none"
+						}.`,
+					});
+					continue;
+				}
+				state.edges.splice(existing, 1);
 			}
 		}
 	});
-	if (issues.length > 0) return { ok: false, issues };
-	// A removal's joining edge goes when the edits replace it: an edge they added leaves its source
-	// on the same branch (same label) and leads on to its target, as a split step's two new steps do.
-	// Another branch reaching the target keeps the joining edge, so no branch is lost.
+}
+
+// A removal's joining edge goes when the edits replace it: an edge they added leaves its source
+// on the same branch (same label) and leads on to its target, as a split step's two new steps do.
+// Another branch reaching the target keeps the joining edge, so no branch is lost.
+function dropReplacedBridges(session: EditSession): void {
+	const { state } = session;
 	const branchKey = (label: string | undefined) => label?.trim().toLowerCase() ?? "";
-	for (const bridge of bridges) {
+	for (const bridge of session.bridges) {
 		if (!state.edges.includes(bridge)) continue;
 		const starts = state.edges.filter(
 			(edge) =>
 				edge !== bridge &&
 				edge.source === bridge.source &&
-				added.has(edge) &&
+				session.added.has(edge) &&
 				branchKey(edge.label) === branchKey(bridge.label),
 		);
 		const seen = new Set<string>([bridge.source]);
@@ -867,7 +920,10 @@ export function applyFlowchartEdits(
 		}
 		if (replaced) state.edges = state.edges.filter((edge) => edge !== bridge);
 	}
-	// Deduplicate pairs, then serialize their retained branch identities as list ends.
+}
+
+// Deduplicate pairs, then serialize their retained branch identities as list ends.
+function dedupeEdges(state: Mutable): void {
 	const seen = new Set<string>();
 	state.edges = state.edges.filter((edge) => {
 		const key = pairKey(...ends(edge));
@@ -875,7 +931,44 @@ export function applyFlowchartEdits(
 		seen.add(key);
 		return true;
 	});
-	return { ok: true, document: toDocument(state), notes };
+}
+
+/**
+ * Apply edits in order to a document. The result is an unchecked document: build
+ * it as any other to learn whether it holds together. An edit that names an id or
+ * an edge the document lacks stops the whole list, at its path.
+ */
+export function applyFlowchartEdits(
+	document: FlowchartDocument,
+	edits: readonly FlowchartEdit[],
+): FlowchartEditResult {
+	const oversized = oversizedEdits(document, edits);
+	if (oversized.length > 0) return { ok: false, issues: oversized };
+	const session: EditSession = {
+		state: editState(document),
+		nextBranch: document.edges.length,
+		issues: [],
+		notes: [],
+		bridges: new Set(),
+		added: new Set(),
+	};
+	edits.forEach((edit, index) => {
+		const at = `edits[${index}]`;
+		switch (edit.op) {
+			case "insert":
+				return applyInsert(session, edit, at);
+			case "set":
+				return applySet(session, edit, at);
+			case "connect":
+				return applyConnect(session, edit, at);
+			case "disconnect":
+				return applyDisconnect(session, edit, at);
+		}
+	});
+	if (session.issues.length > 0) return { ok: false, issues: session.issues };
+	dropReplacedBridges(session);
+	dedupeEdges(session.state);
+	return { ok: true, document: toDocument(session.state), notes: session.notes };
 }
 
 /** Decode unknown input as an edit list, every schema problem at once. */

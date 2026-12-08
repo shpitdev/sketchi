@@ -1,5 +1,4 @@
-import { type FlowchartDiagram } from "./diagram";
-
+import { type FlowchartDiagram } from "./document/diagram-schemas";
 import { type QualityCheck, type QualityReport } from "../../build/quality-report";
 
 const GENERIC_LABEL = /^(node|step|item|box|thing|process|task)\s*\d*$/i;
@@ -44,98 +43,106 @@ function nodeRefs(nodes: FlowchartDiagram["nodes"]): QualityCheck["refs"] {
 	return nodes.map((node) => ({ kind: "node", id: node.id }));
 }
 
-/**
- * Deterministic quality assessment shared by every canonical flowchart host.
- * Each check carries an explicit code and references for targeted repairs.
- */
-export function assessFlowchartQuality(
-	diagram: FlowchartDiagram,
-	threshold: number,
-): QualityReport {
-	const checks: QualityCheck[] = [];
-	let penalty = 0;
+interface QualityTally {
+	readonly checks: QualityCheck[];
+	penalty: number;
+}
 
-	const fault = (
-		points: number,
-		message: string,
-		details: Pick<QualityCheck, "code" | "refs">,
-		error = false,
-	) => {
-		penalty += points;
-		checks.push({
-			...details,
-			passed: false,
-			severity: error ? "error" : "warning",
-			message,
-		});
-	};
+function fault(
+	tally: QualityTally,
+	points: number,
+	message: string,
+	details: Pick<QualityCheck, "code" | "refs">,
+	error = false,
+): void {
+	tally.penalty += points;
+	tally.checks.push({
+		...details,
+		passed: false,
+		severity: error ? "error" : "warning",
+		message,
+	});
+}
 
+function connectionFaults(diagram: FlowchartDiagram, tally: QualityTally): void {
 	const degree = new Map<string, number>();
-	const outgoing = new Map<string, FlowchartDiagram["edges"]>();
 	for (const edge of diagram.edges) {
 		degree.set(edge.source, (degree.get(edge.source) ?? 0) + 1);
 		degree.set(edge.target, (degree.get(edge.target) ?? 0) + 1);
-		outgoing.set(edge.source, [...(outgoing.get(edge.source) ?? []), edge]);
 	}
 
 	if (diagram.nodes.length > 1 && diagram.edges.length === 0) {
 		fault(
+			tally,
 			5,
 			"no edges at all — every node floats unconnected",
 			{ code: "disconnected_graph", refs: nodeRefs(diagram.nodes) },
 			true,
 		);
-	} else {
-		const orphans = diagram.nodes.filter((node) => (degree.get(node.id) ?? 0) === 0);
-		if (orphans.length > 0 && diagram.nodes.length > 1) {
-			fault(
-				Math.min(1.5 * orphans.length, 4.5),
-				`unconnected node(s): ${orphans.map((node) => node.id).join(", ")}`,
-				{ code: "disconnected_graph", refs: nodeRefs(orphans) },
-				true,
-			);
-		}
-		const components = connectedComponentCount(diagram);
-		if (components > 1 && orphans.length === 0) {
-			fault(
-				2,
-				`diagram splits into ${components} disconnected islands`,
-				{ code: "disconnected_graph", refs: nodeRefs(diagram.nodes) },
-				true,
-			);
-		}
+		return;
 	}
+	const orphans = diagram.nodes.filter((node) => (degree.get(node.id) ?? 0) === 0);
+	if (orphans.length > 0 && diagram.nodes.length > 1) {
+		fault(
+			tally,
+			Math.min(1.5 * orphans.length, 4.5),
+			`unconnected node(s): ${orphans.map((node) => node.id).join(", ")}`,
+			{ code: "disconnected_graph", refs: nodeRefs(orphans) },
+			true,
+		);
+	}
+	const components = connectedComponentCount(diagram);
+	if (components > 1 && orphans.length === 0) {
+		fault(
+			tally,
+			2,
+			`diagram splits into ${components} disconnected islands`,
+			{ code: "disconnected_graph", refs: nodeRefs(diagram.nodes) },
+			true,
+		);
+	}
+}
 
-	// Size has no penalty: the family limit decides how many steps a flowchart holds,
-	// and a request that states 60 steps needs 60 nodes.
+// Size has no penalty: the family limit decides how many steps a flowchart holds,
+// and a request that states 60 steps needs 60 nodes.
+function sparseFault(diagram: FlowchartDiagram, tally: QualityTally): void {
 	if (diagram.nodes.length < 3) {
-		fault(2, "too sparse — a useful flow needs at least 3 nodes", {
+		fault(tally, 2, "too sparse — a useful flow needs at least 3 nodes", {
 			code: "graph_too_sparse",
 			refs: [{ kind: "diagram", id: diagram.id, path: "spec.nodes" }],
 		});
 	}
+}
 
+// A request may name the same step on two branches; the repeat is reported, never rejected.
+function duplicateLabelFault(diagram: FlowchartDiagram, tally: QualityTally): void {
 	const labelCounts = new Map<string, number>();
 	for (const node of diagram.nodes) {
 		const key = node.label.trim().toLowerCase();
 		labelCounts.set(key, (labelCounts.get(key) ?? 0) + 1);
 	}
 	const duplicates = [...labelCounts.entries()].filter(([, count]) => count > 1);
-	// A request may name the same step on two branches; the repeat is reported, never rejected.
 	if (duplicates.length > 0) {
-		fault(0, `duplicate label(s): ${duplicates.map(([label]) => `"${label}"`).join(", ")}`, {
+		fault(tally, 0, `duplicate label(s): ${duplicates.map(([label]) => `"${label}"`).join(", ")}`, {
 			code: "duplicate_label",
 			refs: nodeRefs(
 				diagram.nodes.filter((node) => (labelCounts.get(node.label.trim().toLowerCase()) ?? 0) > 1),
 			),
 		});
 	}
+}
 
+function decisionFaults(diagram: FlowchartDiagram, tally: QualityTally): void {
+	const outgoing = new Map<string, FlowchartDiagram["edges"]>();
+	for (const edge of diagram.edges) {
+		outgoing.set(edge.source, [...(outgoing.get(edge.source) ?? []), edge]);
+	}
 	let unlabeledBranches = 0;
 	for (const node of diagram.nodes) {
 		if (node.kind !== "decision") {
 			if (node.label.endsWith("?")) {
 				fault(
+					tally,
 					0,
 					`question label on non-decision node "${node.id}"; use kind "decision" only for branch points`,
 					{ code: "question_label_not_decision", refs: nodeRefs([node]) },
@@ -148,17 +155,20 @@ export function assessFlowchartQuality(
 		const branches = outgoing.get(node.id) ?? [];
 		if (branches.length >= 2 && branches.some((edge) => !edge.label)) {
 			unlabeledBranches += 1;
-			fault(0, `label every branch out of decision "${node.id}" (yes/no, …)`, {
+			fault(tally, 0, `label every branch out of decision "${node.id}" (yes/no, …)`, {
 				code: "unlabeled_decision_branch",
 				refs: nodeRefs([node]),
 			});
 		}
 	}
-	penalty += Math.min(unlabeledBranches, 3);
+	tally.penalty += Math.min(unlabeledBranches, 3);
+}
 
+function labelFaults(diagram: FlowchartDiagram, tally: QualityTally): void {
 	const longLabels = diagram.nodes.filter((node) => node.label.length > 42);
 	if (longLabels.length > 0) {
 		fault(
+			tally,
 			Math.min(0.5 * longLabels.length, 2),
 			`shorten label(s): ${longLabels.map((node) => node.id).join(", ")}`,
 			{ code: "label_too_long", refs: nodeRefs(longLabels) },
@@ -168,6 +178,7 @@ export function assessFlowchartQuality(
 	const genericLabels = diagram.nodes.filter((node) => GENERIC_LABEL.test(node.label.trim()));
 	if (genericLabels.length > 0) {
 		fault(
+			tally,
 			Math.min(genericLabels.length, 3),
 			`generic label(s) say nothing: ${genericLabels.map((node) => `"${node.label}"`).join(", ")}`,
 			{ code: "generic_label", refs: nodeRefs(genericLabels) },
@@ -175,21 +186,37 @@ export function assessFlowchartQuality(
 	}
 
 	if (diagram.title.trim().length < 4 || GENERIC_TITLE.test(diagram.title.trim())) {
-		fault(0.5, "give the diagram a specific title", {
+		fault(tally, 0.5, "give the diagram a specific title", {
 			code: "weak_title",
 			refs: [{ kind: "diagram", id: diagram.id, path: "spec.title" }],
 		});
 	}
+}
 
-	const score = Math.max(0, Math.round((10 - penalty) * 10) / 10);
+/**
+ * Deterministic quality assessment shared by every canonical flowchart host.
+ * Each check carries an explicit code and references for targeted repairs.
+ */
+export function assessFlowchartQuality(
+	diagram: FlowchartDiagram,
+	threshold: number,
+): QualityReport {
+	const tally: QualityTally = { checks: [], penalty: 0 };
+	connectionFaults(diagram, tally);
+	sparseFault(diagram, tally);
+	duplicateLabelFault(diagram, tally);
+	decisionFaults(diagram, tally);
+	labelFaults(diagram, tally);
+
+	const score = Math.max(0, Math.round((10 - tally.penalty) * 10) / 10);
 	return {
-		accepted: score >= threshold && !checks.some((check) => check.severity === "error"),
+		accepted: score >= threshold && !tally.checks.some((check) => check.severity === "error"),
 		score,
 		threshold,
 		summary: {
 			nodeCount: diagram.nodes.length,
 			edgeCount: diagram.edges.length,
 		},
-		checks,
+		checks: tally.checks,
 	};
 }

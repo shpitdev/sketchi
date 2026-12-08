@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { BuildIssue } from "../../build/build-issue";
+import { BuildIssue } from "../../../build/build-issue";
 import { FLOWCHART_COVERAGE_CODES } from "./coverage-codes";
 
 /** Coverage notes can accompany an accepted flowchart. Keep the published codes. */

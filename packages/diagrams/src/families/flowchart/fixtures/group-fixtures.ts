@@ -1,6 +1,6 @@
 // Maintained fixture literals/factories are trusted: invalid fixture data is a startup defect, not user input.
 import { Result } from "effect";
-import { parseFlowchartDiagram } from "../diagram";
+import { parseFlowchartDiagram } from "../document/diagram-validation";
 import expenseApprovalByTeam from "./groups/expense-approval-by-team";
 import expenseApprovalResubmit from "./groups/expense-approval-resubmit";
 import fiveTeamRow from "./groups/five-team-row";

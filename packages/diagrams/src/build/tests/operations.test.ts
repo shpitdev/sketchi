@@ -1,5 +1,5 @@
 import { type BuildFlowchartResult } from "../../families/flowchart/build";
-import { FLOWCHART_MAX_NODES } from "../../families/flowchart/diagram";
+import { FLOWCHART_MAX_NODES } from "../../families/flowchart/document/diagram-schemas";
 import { getArtifact } from "../../artifacts/get-artifact";
 import { buildResponse, type BuildRejection } from "../family-build-pipeline";
 import { Context, Effect } from "effect";

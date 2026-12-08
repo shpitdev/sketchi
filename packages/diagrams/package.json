@@ -103,13 +103,21 @@
 			"types": "./dist/families/flowchart/fixtures/crossing-fixtures.d.ts",
 			"default": "./dist/families/flowchart/fixtures/crossing-fixtures.js"
 		},
-		"./families/flowchart/diagram": {
-			"types": "./dist/families/flowchart/diagram.d.ts",
-			"default": "./dist/families/flowchart/diagram.js"
+		"./families/flowchart/document/diagram-from-document": {
+			"types": "./dist/families/flowchart/document/diagram-from-document.d.ts",
+			"default": "./dist/families/flowchart/document/diagram-from-document.js"
 		},
-		"./families/flowchart/document": {
-			"types": "./dist/families/flowchart/document.d.ts",
-			"default": "./dist/families/flowchart/document.js"
+		"./families/flowchart/document/diagram-schemas": {
+			"types": "./dist/families/flowchart/document/diagram-schemas.d.ts",
+			"default": "./dist/families/flowchart/document/diagram-schemas.js"
+		},
+		"./families/flowchart/document/diagram-validation": {
+			"types": "./dist/families/flowchart/document/diagram-validation.d.ts",
+			"default": "./dist/families/flowchart/document/diagram-validation.js"
+		},
+		"./families/flowchart/document/document-schemas": {
+			"types": "./dist/families/flowchart/document/document-schemas.d.ts",
+			"default": "./dist/families/flowchart/document/document-schemas.js"
 		},
 		"./families/flowchart/edits": {
 			"types": "./dist/families/flowchart/edits.d.ts",

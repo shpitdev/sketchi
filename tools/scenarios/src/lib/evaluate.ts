@@ -3,10 +3,8 @@ import { sequenceActivations } from "@sketchi/diagrams/families/sequence/layout"
 import { parseChartDiagram } from "@sketchi/diagrams/families/chart/document";
 import { parseClassDiagram } from "@sketchi/diagrams/families/class/document/validation";
 import { parseErDiagram } from "@sketchi/diagrams/families/er/document";
-import {
-	type FlowchartDiagram,
-	parseFlowchartDiagram,
-} from "@sketchi/diagrams/families/flowchart/diagram";
+import { type FlowchartDiagram } from "@sketchi/diagrams/families/flowchart/document/diagram-schemas";
+import { parseFlowchartDiagram } from "@sketchi/diagrams/families/flowchart/document/diagram-validation";
 import { parseGanttDiagram } from "@sketchi/diagrams/families/gantt/document";
 import { parseJourneyDiagram } from "@sketchi/diagrams/families/journey/document";
 import { type MindmapInputError, parseMindmap } from "@sketchi/diagrams/families/mindmap/document";

@@ -7,12 +7,15 @@ import { validateClassDiagram } from "../families/class/document/validation";
 import { ErDiagram, resolveErShorthand, validateErDiagram } from "../families/er/document";
 import {
 	decodeFlowchartDocument,
-	flowchartDiagramFromDocument,
 	flowchartNodeDetails,
-	resolveFlowchartReferences,
 	type FlowchartDocument,
-} from "../families/flowchart/document";
-import { FlowchartNodeShapeSchema, FlowchartZoneKindSchema } from "../families/flowchart/diagram";
+} from "../families/flowchart/document/document-schemas";
+import { flowchartDiagramFromDocument } from "../families/flowchart/document/diagram-from-document";
+import { resolveFlowchartReferences } from "../families/flowchart/document/references";
+import {
+	FlowchartNodeShapeSchema,
+	FlowchartZoneKindSchema,
+} from "../families/flowchart/document/diagram-schemas";
 import {
 	applyFlowchartEdits,
 	decodeFlowchartEdits,

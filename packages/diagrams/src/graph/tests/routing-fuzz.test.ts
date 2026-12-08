@@ -1,4 +1,4 @@
-import { parseFlowchartDiagram } from "../../families/flowchart/diagram";
+import { parseFlowchartDiagram } from "../../families/flowchart/document/diagram-validation";
 import { renderFlowchartDiagram } from "../../families/flowchart/render";
 import { Result } from "effect";
 import { describe, expect, it } from "vitest";

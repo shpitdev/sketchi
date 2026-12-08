@@ -15,22 +15,24 @@ import {
 import { quotedTextIssues } from "../request-coverage";
 import { longNodeDescriptions } from "../../graph/scene-elements";
 import { NODE_DESCRIPTION_MAX_LINES } from "../../graph/measure";
-import { flowchartCoverage } from "./coverage";
+import { flowchartCoverage } from "./coverage/flowchart-coverage";
 import {
 	FlowchartDocumentSchema,
-	NormalizedFlowchartSpecSchema,
 	decodeFlowchartDocument,
-	normalizeFlowchartSpec,
-	flowchartDiagramFromDocument,
 	type FlowchartDocument,
-	type NormalizedFlowchartSpec,
-} from "./document";
+} from "./document/document-schemas";
 import {
-	FlowchartValidationError,
+	NormalizedFlowchartSpecSchema,
+	normalizeFlowchartSpec,
+	type NormalizedFlowchartSpec,
+} from "./document/normalize-spec";
+import { flowchartDiagramFromDocument } from "./document/diagram-from-document";
+import { FlowchartValidationError } from "./document/diagram-validation";
+import {
 	FlowchartValidationIssueCodeSchema,
 	FLOWCHART_MAX_ISSUES,
 	type FlowchartDiagram,
-} from "./diagram";
+} from "./document/diagram-schemas";
 import { assessFlowchartQuality } from "./quality";
 import { renderFlowchartDiagram } from "./render";
 

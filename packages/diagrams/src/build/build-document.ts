@@ -1,6 +1,6 @@
 import type { BuildRejection } from "./family-build-pipeline";
 import { Effect } from "effect";
-import { type FlowchartDiagram } from "../families/flowchart/diagram";
+import { type FlowchartDiagram } from "../families/flowchart/document/diagram-schemas";
 import {
 	DIAGRAM_TYPES,
 	familyForType,

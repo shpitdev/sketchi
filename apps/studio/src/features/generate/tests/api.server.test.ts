@@ -10,7 +10,7 @@ import { scenarioFlowchartDocument } from "@sketchi/diagram-scenarios";
 import {
 	FlowchartDiagram,
 	FLOWCHART_MAX_NODES,
-} from "@sketchi/diagrams/families/flowchart/diagram";
+} from "@sketchi/diagrams/families/flowchart/document/diagram-schemas";
 import { ExcalidrawFile } from "@sketchi/drawing/excalidraw";
 import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
