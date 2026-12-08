@@ -225,7 +225,8 @@ function setIssues(sheet: VennValidationSheet): void {
 function regionIssues(sheet: VennValidationSheet): void {
 	const { diagram } = sheet;
 	const { sets, regions } = diagram;
-	const ids = new Set(Arr.map(sets, (set) => set.id));
+	const ids = new Set<string>();
+	Arr.forEach(sets, (set) => ids.add(set.id));
 	const seenRegions = new Map<string, number>();
 	let total = 0;
 	Arr.forEach(regions, (region, index) => {
