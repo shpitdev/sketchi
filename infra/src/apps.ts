@@ -40,11 +40,7 @@ const placement = (stage: string, project: WorkerProjectId, hostname?: string) =
 	};
 };
 
-/**
- * What every app shares: its Vite root, entry, Worker, compatibility, logs and domain policy,
- * and under `alchemy dev` the port it serves on. Deployed stages leave `dev` out, so their
- * Worker props stay as deployed.
- */
+/** Deployed stages leave `dev` out, so their Worker props stay as deployed. */
 const appProps = (input: AppsInput, project: WorkerProjectId, hostname?: string) => {
 	const { main, compatibility, devPort } = workerProjectConfig(project);
 	return {

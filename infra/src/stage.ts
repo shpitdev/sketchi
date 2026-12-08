@@ -15,7 +15,6 @@ export const isProduction = (stage: string) => stage === PRODUCTION_STAGE;
  */
 export const PREVIEW_DATA_STAGE = "preview";
 
-/** The PR whose previews a `pr-<n>` stage holds, if it is one. */
 export const pullRequestNumber = (stage: string) => /^pr-([1-9][0-9]*)$/.exec(stage)?.[1];
 
 /**
@@ -39,15 +38,12 @@ export const stageRefusal = (stage: string, allowProduction: boolean, dev: boole
 	return undefined;
 };
 
-/** A hyphenated resource name: the production name as is, otherwise suffixed with the stage. */
 export const stageName = (stage: string, base: string) =>
 	isProduction(stage) ? base : `${base}-${stage}`;
 
-/** The Worker name of an app in this stage. */
 export const workerName = (stage: string, project: WorkerProjectId) =>
 	stageName(stage, workerProjectConfig(project).workerName);
 
-/** The production custom domains: one canonical hostname, plus aliases that also serve it. */
 const productionDomains: Partial<
 	Record<WorkerProjectId, { readonly name: string; readonly aliases?: readonly string[] }>
 > = {

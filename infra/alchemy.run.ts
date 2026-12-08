@@ -10,11 +10,9 @@ import { Apps } from "./src/apps";
 import { Data, DevData, PreviewData } from "./src/data";
 import { isProduction, PREVIEW_DATA_STAGE, pullRequestNumber, stageRefusal } from "./src/stage";
 
-/** An optional stage input from the environment. */
 const optional = (name: string) =>
 	Config.String(name).pipe(Config.option, Effect.map(Option.getOrUndefined));
 
-/** Sketchi's Cloudflare infrastructure: every Worker app and the resources it binds, per stage. */
 export default Alchemy.Stack(
 	"sketchi",
 	{
@@ -46,8 +44,6 @@ export default Alchemy.Stack(
 			return {};
 		}
 		const apps = yield* Effect.gen(function* () {
-			// `alchemy dev` runs every app in local workerd on local data. A PR stage holds only
-			// Worker Previews, bound to the shared preview data.
 			const data = dev
 				? yield* DevData(stage)
 				: pullRequestNumber(stage)
