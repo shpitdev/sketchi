@@ -63,7 +63,7 @@ export interface CloudflareBrowserRunRendererOptions {
 	assetOrigin?: string;
 }
 
-export interface CloudflareBrowserRunArtifactRenderer extends PngRenderer {
+export interface BrowserPngRenderer extends PngRenderer {
 	readonly renderPng: (
 		input: Parameters<PngRenderer["renderPng"]>[0],
 	) => Effect.Effect<ArrayBuffer | Uint8Array, BrowserRenderingFailure | BrowserRenderingTimeout>;
@@ -92,10 +92,10 @@ export const browserRunCaller = Effect.gen(function* () {
  * Renders through the `CodeModePngRenderer` Durable Object for the harness
  * URL, which keeps warm Browser Run pages between requests.
  */
-export function createCloudflareBrowserRunArtifactRenderer(
+export function createBrowserPngRenderer(
 	renderers: CodeModePngRendererNamespace,
 	options: CloudflareBrowserRunRendererOptions = {},
-): CloudflareBrowserRunArtifactRenderer {
+): BrowserPngRenderer {
 	const harnessUrl = browserRunHarnessUrl(options);
 	const caller = browserRunCaller;
 

@@ -10,7 +10,7 @@ import { Context, Effect, Layer } from "effect";
 import { StudioBindings, StudioRequestMetadata } from "../../server/context.server";
 import { createId } from "@sketchi/observability";
 import {
-	createCloudflareBrowserRunArtifactRenderer,
+	createBrowserPngRenderer,
 	DEFAULT_ASSET_ORIGIN,
 	type CloudflareBrowserRunRendererOptions,
 } from "../render/browser-renderer.server";
@@ -61,7 +61,7 @@ export const StudioBuildRequestLive = Layer.effectContext(
 					: {}),
 				...(env.CODEMODE_PNG_RENDERER
 					? {
-							pngRenderer: createCloudflareBrowserRunArtifactRenderer(
+							pngRenderer: createBrowserPngRenderer(
 								env.CODEMODE_PNG_RENDERER,
 								rendererOptions(metadata.origin),
 							),
