@@ -1,11 +1,9 @@
 import { slug, withMissingIds } from "../ids";
 import { isDiagramIconSlug, SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
 import { Array as Arr, Predicate, Result, Schema, SchemaIssue } from "effect";
-import {
-	ClassDiagram,
-	resolveClassShorthand,
-	validateClassDiagram,
-} from "../families/class/document";
+import { ClassDiagram } from "../families/class/document/class-schemas";
+import { resolveClassShorthand } from "../families/class/document/resolve-shorthand";
+import { validateClassDiagram } from "../families/class/document/validation";
 import { ErDiagram, resolveErShorthand, validateErDiagram } from "../families/er/document";
 import {
 	decodeFlowchartDocument,

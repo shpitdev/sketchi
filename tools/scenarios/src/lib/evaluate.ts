@@ -1,7 +1,7 @@
 import { type CanvasSpec } from "@sketchi/drawing";
 import { sequenceActivations } from "@sketchi/diagrams/families/sequence/layout";
 import { parseChartDiagram } from "@sketchi/diagrams/families/chart/document";
-import { parseClassDiagram } from "@sketchi/diagrams/families/class/document";
+import { parseClassDiagram } from "@sketchi/diagrams/families/class/document/validation";
 import { parseErDiagram } from "@sketchi/diagrams/families/er/document";
 import {
 	type FlowchartDiagram,

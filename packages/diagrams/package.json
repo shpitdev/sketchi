@@ -71,9 +71,21 @@
 			"types": "./dist/families/chart/layout/value-scale.d.ts",
 			"default": "./dist/families/chart/layout/value-scale.js"
 		},
-		"./families/class/document": {
-			"types": "./dist/families/class/document.d.ts",
-			"default": "./dist/families/class/document.js"
+		"./families/class/document/class-schemas": {
+			"types": "./dist/families/class/document/class-schemas.d.ts",
+			"default": "./dist/families/class/document/class-schemas.js"
+		},
+		"./families/class/document/member-text": {
+			"types": "./dist/families/class/document/member-text.d.ts",
+			"default": "./dist/families/class/document/member-text.js"
+		},
+		"./families/class/document/resolve-shorthand": {
+			"types": "./dist/families/class/document/resolve-shorthand.d.ts",
+			"default": "./dist/families/class/document/resolve-shorthand.js"
+		},
+		"./families/class/document/validation": {
+			"types": "./dist/families/class/document/validation.d.ts",
+			"default": "./dist/families/class/document/validation.js"
 		},
 		"./families/class/fixtures": {
 			"types": "./dist/families/class/fixtures.d.ts",

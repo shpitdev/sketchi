@@ -9,7 +9,7 @@ import {
 	normalized,
 	stems,
 } from "../request-coverage";
-import type { ClassDiagram, ClassNode, ClassRelationship } from "./document";
+import type { ClassDiagram, ClassNode, ClassRelationship } from "./document/class-schemas";
 
 /** What a class diagram can miss of the classes, fields and relationships its request declares. */
 type ClassCoverageCode =

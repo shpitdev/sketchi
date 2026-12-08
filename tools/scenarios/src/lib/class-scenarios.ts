@@ -6,16 +6,20 @@ import {
 	type ClassNode,
 	type ClassRelationshipKind,
 	type ClassVisibility,
+	classNodeKind,
+	classNodeName,
+} from "@sketchi/diagrams/families/class/document/class-schemas";
+import {
 	classAttributeText,
 	classKeywordLine,
 	classMethodText,
-	classNodeKind,
-	classNodeName,
+} from "@sketchi/diagrams/families/class/document/member-text";
+import { parseClassDiagram } from "@sketchi/diagrams/families/class/document/validation";
+import {
 	parseClassAttributeShorthand,
-	parseClassDiagram,
 	parseClassMethodShorthand,
 	resolveClassMultiplicity,
-} from "@sketchi/diagrams/families/class/document";
+} from "@sketchi/diagrams/families/class/document/resolve-shorthand";
 import { estimateTextWidth, segmentsFromPoints, type CanvasSpec } from "@sketchi/drawing";
 import { classRelationshipHeads } from "@sketchi/diagrams/families/class/render";
 
