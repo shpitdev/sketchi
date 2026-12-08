@@ -10,12 +10,10 @@ export const ICON_IMAGE_MIN_SIDE = 16;
 
 export type RasterMimeType = "image/png" | "image/jpeg" | "image/webp";
 
-/** What the caller handed over, made safe and measured. */
 export type IconSource =
 	| {
 			readonly kind: "svg";
 			readonly svg: string;
-			/** Exact `#rrggbb` paints of the drawing, most used first. */
 			readonly colors: readonly string[];
 	  }
 	| {
@@ -32,17 +30,11 @@ export interface IconDrawInput {
 }
 
 const PATH_DATA = /\sd="([^"]*)"/gu;
-/** A path command and its arguments; `e` is not a command, so an exponent stays in its number. */
+/** `e` is not a command, so an exponent stays in its number. */
 const PATH_COMMAND = /([mzlhvcsqta])([^mzlhvcsqta]*)/giu;
 const PATH_NUMBER = /-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/giu;
-/** Numbers each curve command takes; a command repeats for every further set. */
 const CURVE_ARITY: Readonly<Record<string, number>> = { c: 6, s: 4, q: 4, t: 2, a: 7 };
 
-/**
- * Curve segments in an SVG's path data, each repeat of a command counted: how
- * much of a mark is drawn freehand. Geometric marks need a few; an animal, a
- * face or a detailed emblem needs dozens.
- */
 export function svgCurveSegments(svg: string): number {
 	let segments = 0;
 	for (const [, data = ""] of svg.matchAll(PATH_DATA)) {
@@ -82,7 +74,6 @@ function uint32(bytes: Uint8Array, offset: number): number {
 const ascii = (bytes: Uint8Array, offset: number, length: number) =>
 	String.fromCharCode(...bytes.subarray(offset, offset + length));
 
-/** The file type and pixel size from a raster's header, without decoding it. */
 export function rasterHeader(
 	bytes: Uint8Array,
 ):

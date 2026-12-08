@@ -5,17 +5,13 @@ import type { IconImagingError } from "./errors";
 import type { IconSource } from "./input";
 import type { IconScene } from "./scenes";
 
-/** Draw a logo square on white paper, trimmed to its ink, and measure it. */
 export interface IconImagePrepare {
 	readonly id: string;
 	readonly source: IconSource;
-	/** Side of the square PNG, in pixels. */
 	readonly size: number;
-	/** Snap every pixel to the mark's palette, so compression noise and blends do not read as colors. */
 	readonly quantize: boolean;
 }
 
-/** Export an Excalidraw scene to PNG with Excalidraw's own renderer. */
 export interface IconImageExport {
 	readonly id: string;
 	readonly scene: IconScene;
@@ -29,24 +25,18 @@ export interface IconImagingJob {
 }
 
 export interface PreparedIconImage {
-	/** Base64 PNG. */
 	readonly png: string;
 	/** Measured on the untrimmed drawing at the catalog's look-alike size. */
 	readonly features: MarkFeatures;
 }
 
 export interface IconImagingResult {
-	/** Base64 PNGs by export id. */
 	readonly exported: Readonly<Record<string, string>>;
-	/** Prepared images by id; an id is missing when its image drew nothing. */
+	/** An id is missing when its image drew nothing. */
 	readonly prepared: Readonly<Record<string, PreparedIconImage>>;
 }
 
-/**
- * Raster work the service cannot do in a Worker: decoding logos, measuring
- * their pixels and exporting Excalidraw scenes. Studio runs it in Browser
- * Rendering; tests provide their own.
- */
+/** A Worker cannot do this raster work; Studio runs it in Browser Rendering. */
 export class IconImaging extends Context.Service<
 	IconImaging,
 	{

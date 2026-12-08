@@ -1,42 +1,21 @@
 import { searchIcons, type SearchableIcon } from "./search";
 import { isDistinctiveWord, isEnglishWord, isGenericTechWord, termTokens, wordsOf } from "./terms";
 
-/** Most catalog terms a prompt can offer one diagram. */
 const MAX_TEXT_ICON_MATCHES = 24;
 
 interface TextToken {
 	readonly lower: string;
 	readonly raw: string;
-	/** First word of a sentence, line, or clause after a colon. */
 	readonly startsSegment: boolean;
-	/** Inside a Title Case line, where capitals carry no signal. */
 	readonly inTitleCaseSegment: boolean;
-	/** Inside parentheses: "Next.js page (Vercel)". */
 	readonly inParentheses: boolean;
 }
 
 export interface IconMention<Icon extends SearchableIcon = SearchableIcon> {
 	readonly icon: Icon;
-	/**
-	 * True when the words could only be the product: a non-dictionary name
-	 * ("Docker", "kubernetes"), a token with digits or punctuation ("k8s",
-	 * "next.js"), or a camel-cased brand ("GitHub"). False when the mention is
-	 * an everyday word that only its capitalization marks as a name ("we use
-	 * Go", "tickets in Linear").
-	 */
 	readonly distinctive: boolean;
-	/**
-	 * True when only being the capitalized first word of a label made an English word a name
-	 * ("Python worker", "Sync the order"), which counts only where a diagram asks for logos.
-	 */
 	readonly labelInitial?: boolean;
-	/** The lowercased word after a label-initial mention ("app" in "React app"), if any. */
 	readonly nextWord?: string;
-	/**
-	 * True when the text names the product as where something else runs: after "on", "to", "in"
-	 * or another such word ("app hosted on Vercel"), in parentheses ("page (Vercel)"), or before
-	 * "hosted" or "based" ("Vercel-hosted page").
-	 */
 	readonly platform?: boolean;
 }
 
@@ -45,7 +24,6 @@ function isCapitalized(word: string): boolean {
 	return /^[A-Z]/u.test(word) && /[a-z]/u.test(word);
 }
 
-/** Every longer word is capitalized ("Look Up User ID", "Deploy With Go"). */
 function isTitleCase(words: readonly string[]): boolean {
 	const capitalized = words.filter(isCapitalized).length;
 	return capitalized >= 2 && words.every((word) => !/^[a-z]/u.test(word) || word.length <= 3);
@@ -55,7 +33,6 @@ function tokenize(text: string): TextToken[] {
 	return text.split(SEGMENT_BREAK).flatMap((segment) => {
 		const words = wordsOf(segment);
 		const titleCase = isTitleCase(words);
-		// Where each word starts, to tell whether it sits inside parentheses.
 		let from = 0;
 		return words.map((raw, index) => {
 			const at = segment.indexOf(raw, from);
@@ -72,7 +49,6 @@ function tokenize(text: string): TextToken[] {
 	});
 }
 
-/** Words that put the product after them as where something runs or goes: "on Vercel". */
 const PLATFORM_BEFORE: ReadonlySet<string> = new Set([
 	"at",
 	"atop",
@@ -89,7 +65,6 @@ const PLATFORM_BEFORE: ReadonlySet<string> = new Set([
 	"via",
 	"with",
 ]);
-/** Participles whose "by" names where something runs: "hosted by Supabase", "run by Cloudflare". */
 const PASSIVE_BY: ReadonlySet<string> = new Set([
 	"backed",
 	"hosted",
@@ -100,7 +75,6 @@ const PASSIVE_BY: ReadonlySet<string> = new Set([
 	"run",
 	"served",
 ]);
-/** Words that make the product before them where something runs: "Vercel-hosted". */
 const PLATFORM_AFTER: ReadonlySet<string> = new Set([
 	"backed",
 	"based",
@@ -113,27 +87,19 @@ function isDistinctive(token: TextToken): boolean {
 	return /[a-z][A-Z]/u.test(token.raw) || isDistinctiveWord(token.lower);
 }
 
-/** A capitalized everyday word, where capitals can only mean a name. */
 function isCasedAsName(token: TextToken): boolean {
 	return !token.startsSegment && !token.inTitleCaseSegment && isCapitalized(token.raw);
 }
 
-/**
- * A phrase as the term index keys it: lowercased words, a dot inside a name dropped, so
- * "Vue.js" finds the catalog's "Vuejs" and "socket.io" its "socketio". A dot between single
- * letters stays, so "i.e." never reads as "ie".
- */
+/** A dot between single letters stays, so "i.e." never reads as "ie". */
 function phraseKey(words: readonly string[]): string {
 	return words.map((word) => word.replace(/(?<=[a-z0-9]{2})\.(?=[a-z0-9]{2})/gu, "")).join(" ");
 }
 
 interface TermIndex<Icon> {
 	readonly icons: Map<string, Icon[]>;
-	/** Words in the longest term, so a vendor's full product name is one phrase. */
 	readonly longestTermWords: number;
-	/** One-word terms the catalog writes in capitals ("ALB", "SQS"), keyed as phrases. */
 	readonly acronyms: ReadonlySet<string>;
-	/** Terms that name their product in free text only with a qualifier (see QUALIFIED_ONLY). */
 	readonly qualifiedOnly: ReadonlySet<string>;
 }
 
@@ -146,7 +112,6 @@ const termIndexes = new WeakMap<readonly SearchableIcon[], TermIndex<SearchableI
  */
 const QUALIFIED_ONLY: ReadonlySet<string> = new Set(["dbt"]);
 
-/** Product-qualified aliases disambiguate names that are also ordinary words. */
 const QUALIFIED_PRODUCT_TERMS: ReadonlySet<string> = new Set([
 	"plaid api",
 	"honeycomb tracing",
@@ -157,10 +122,6 @@ const QUALIFIED_PRODUCT_TERMS: ReadonlySet<string> = new Set([
 	"dbt cloud",
 ]);
 
-/**
- * A term spelled in capitals, such as "ALB" or "EC2": in capitals in text, it
- * is that name. Generic technical acronyms ("API", "JSON") never are.
- */
 function isAcronym(term: string): boolean {
 	return (
 		/^[A-Z0-9]+$/u.test(term) &&
@@ -184,7 +145,6 @@ const DIAGRAM_MEDIUM_SLUGS: ReadonlySet<string> = new Set([
 	"uml",
 ]);
 
-/** Icons by tokenized slug, name, and alias, built once per icon list. */
 function termIndex<Icon extends SearchableIcon>(icons: readonly Icon[]): TermIndex<Icon> {
 	const cached = termIndexes.get(icons);
 	if (cached) return cached as TermIndex<Icon>;
@@ -214,32 +174,13 @@ function termIndex<Icon extends SearchableIcon>(icons: readonly Icon[]): TermInd
 	return built;
 }
 
-/**
- * Catalog icons named in free text, in order of first mention. Each phrase is
- * the longest run of words matching an icon's slug, name, or alias, up to the
- * longest term ("Amazon Managed Streaming for Apache Kafka"); when several icons
- * share a phrase, the ranked search breaks the tie. Everyday words count only
- * when cased as a name: mid-sentence, so "stream events" or "Sync Order" name
- * nothing while "tickets in Linear" names Linear, or in the capitals the catalog
- * writes an acronym in, so "ALB" names the load balancer and "alb" nothing.
- * Deterministic for a given text and icon list.
- */
 export function matchIconMentions<Icon extends SearchableIcon>(
 	text: string,
 	icons: readonly Icon[],
 	limit = MAX_TEXT_ICON_MATCHES,
 	options: {
-		/** Count a capitalized first word too, as a label in a diagram that asks for logos. */
 		readonly labelInitial?: boolean;
-		/**
-		 * Slugs whose everyday-word name counts however the text writes it: the request names
-		 * that product and never uses the word otherwise (see NamedLogo.alwaysNamed).
-		 */
 		readonly alwaysNamed?: ReadonlySet<string>;
-		/**
-		 * The icons are logos the request already names, so a name that free text needs qualified
-		 * counts bare ("dbt" once the request said "dbt models").
-		 */
 		readonly offered?: boolean;
 	} = {},
 ): IconMention<Icon>[] {
@@ -301,7 +242,6 @@ export function matchIconMentions<Icon extends SearchableIcon>(
 					...(platform ? { platform } : {}),
 				});
 			} else if (best && distinctive && earlier !== undefined) {
-				// A later unmistakable mention settles an earlier ambiguous one.
 				const { platform } = mentions[earlier] ?? {};
 				mentions[earlier] = { icon: best, distinctive, ...(platform ? { platform } : {}) };
 			}
@@ -313,7 +253,6 @@ export function matchIconMentions<Icon extends SearchableIcon>(
 	return mentions;
 }
 
-/** Catalog icons named in free text, in order of first mention. */
 function matchIconsInText<Icon extends SearchableIcon>(
 	text: string,
 	icons: readonly Icon[],
@@ -322,12 +261,6 @@ function matchIconsInText<Icon extends SearchableIcon>(
 	return matchIconMentions(text, icons, limit).map(({ icon }) => icon);
 }
 
-/**
- * The one catalog logo a node label unmistakably names ("Ship to Cloudflare
- * Workers" names cloudflare), or nothing when it names no product, several
- * ("Next.js page (Vercel)"), or one only by an everyday word ("Go to
- * checkout", "Log errors to Sentry").
- */
 export function logoNamedByLabel<Icon extends SearchableIcon>(
 	label: string,
 	icons: readonly Icon[],
@@ -337,21 +270,10 @@ export function logoNamedByLabel<Icon extends SearchableIcon>(
 }
 
 export interface LabelLogos<Icon extends SearchableIcon = SearchableIcon> {
-	/**
-	 * Every catalog logo the label names: the products it is before the platforms they run on
-	 * ("Vercel-hosted Next.js page" names nextjs, then vercel), unmistakable names first, then
-	 * names an English word carries only by its capitals ("Log errors to Sentry", "Python
-	 * worker"). The diagram draws the first.
-	 */
 	readonly named: readonly Icon[];
-	/**
-	 * A product an English first word may mean when the label reads as a step ("Make payment",
-	 * "Sync the order"); it draws nothing unless an icon names it.
-	 */
 	readonly possible: readonly Icon[];
 }
 
-/** Words that, after an English first word, show the label names software ("React app"). */
 const TECH_NOUNS: ReadonlySet<string> = new Set(
 	[
 		"api",
@@ -402,15 +324,10 @@ const GENERIC_TECH_SLUGS: ReadonlySet<string> = new Set([
 	"sync",
 ]);
 
-/** A cloud vendor's generic service mark ("Storage", "Batch") or a generic technology ("Edge"). */
 function isGenericMark(icon: SearchableIcon): boolean {
 	return GENERIC_COLLECTIONS.has(icon.collection) || GENERIC_TECH_SLUGS.has(icon.slug);
 }
 
-/**
- * Whether an English first word names the product: the label is only the name ("Python"), or
- * a tech noun follows it ("React app", "Spring service").
- */
 function namesProduct(mention: IconMention): boolean {
 	const generic = GENERIC_COLLECTIONS.has(mention.icon.collection);
 	if (mention.nextWord === undefined)
@@ -418,7 +335,6 @@ function namesProduct(mention: IconMention): boolean {
 	return TECH_NOUNS.has(mention.nextWord) && !generic && !GENERIC_TECH_SLUGS.has(mention.icon.slug);
 }
 
-/** The logos a node label names, in a diagram that asks for logos. */
 export function labelLogos<Icon extends SearchableIcon>(
 	label: string,
 	icons: readonly Icon[],
@@ -431,8 +347,6 @@ export function labelLogos<Icon extends SearchableIcon>(
 		...options,
 		labelInitial: true,
 	});
-	// A first word that is an English word reads as a step unless the label shows it is a name;
-	// a name that is no English word ("Kafka", "Kubernetes") is distinctive and always counts.
 	const step = (mention: IconMention<Icon>) =>
 		mention.labelInitial === true && !namesProduct(mention);
 	const names = mentions.filter((mention) => !step(mention));
@@ -442,13 +356,6 @@ export function labelLogos<Icon extends SearchableIcon>(
 	};
 }
 
-/**
- * Mentions in the order a label's logo is chosen from: the product the label is before the
- * platform it runs on, then unmistakable names before everyday words cased as names, and a
- * generic product word last. A node
- * draws one logo, the first: "Next.js page on Vercel" and "Vercel-hosted Next.js page" both
- * draw Next.js.
- */
 function primaryFirst<Mention extends IconMention>(mentions: readonly Mention[]): Mention[] {
 	// An everyday word that is also a generic product ("Edge function", "Storage service") never
 	// outranks an unmistakable name, even the platform's.
@@ -458,29 +365,14 @@ function primaryFirst<Mention extends IconMention>(mentions: readonly Mention[])
 	return [...mentions].sort((left, right) => rank(left) - rank(right));
 }
 
-/** A logo a text names, as generation offers it to a model. */
 export interface NamedLogo {
 	readonly aliases?: readonly string[];
-	/** The catalog collection, which marks cloud vendors (see isVendorLogo). */
 	readonly collection: string;
 	readonly name: string;
 	readonly slug: string;
-	/**
-	 * True when the product's name is an everyday word that the text writes only as a name, cased
-	 * mid-sentence ("posts each order to Slack"). A diagram of that text means the product
-	 * wherever a label has the word, so "Slack order post" draws the logo. One use that may be
-	 * the plain word, in lowercase, first in a sentence or line, or in a Title Case line ("go
-	 * live", "Render the page and verify it"), leaves "Go live" and "Render page" as steps.
-	 * Never set on a cloud vendor's generic service mark ("Storage", "Batch").
-	 */
 	readonly alwaysNamed?: true;
 }
 
-/**
- * Whether the text writes one of an icon's terms where it may be the everyday word: anywhere
- * its capitals don't mark a name, in lowercase ("go live"), first in a sentence or line ("Go
- * live after review"), or in a Title Case line.
- */
 function usesAsWord(tokens: readonly TextToken[], icon: SearchableIcon): boolean {
 	return [icon.slug.replaceAll("-", " "), icon.name, ...icon.aliases].some((term) => {
 		const words = termTokens(term);
@@ -496,11 +388,7 @@ function usesAsWord(tokens: readonly TextToken[], icon: SearchableIcon): boolean
 	});
 }
 
-/**
- * The logos a text names, in order of mention, with the aliases placement
- * matches labels against. `/api/v1/generate`, Studio chat, and the scenario
- * evals all offer exactly this list.
- */
+/** `/api/v1/generate`, Studio chat and the scenario evals all offer exactly this list. */
 export function logosNamedInText(text: string, icons: readonly SearchableIcon[]): NamedLogo[] {
 	const tokens = tokenize(text);
 	return matchIconsInText(text, icons).map((icon) => ({

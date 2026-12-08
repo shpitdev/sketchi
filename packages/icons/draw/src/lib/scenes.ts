@@ -3,7 +3,6 @@ import { type ExcalidrawElement, iconRecipeElements } from "@sketchi/drawing/exc
 
 import type { IconLibrary } from "../contract";
 
-/** The Excalidraw file a scene export reads. */
 export interface IconScene {
 	readonly type: "excalidraw";
 	readonly version: 2;
@@ -15,13 +14,10 @@ export interface IconScene {
 
 export const ICON_INK = "#1e1e1e";
 export const ICON_PAPER = "#ffffff";
-/** Node-logo size in diagrams. */
 export const NODE_ICON_SIZE = 28;
-/** The large preview: four times node size. */
 export const LARGE_ICON_SIZE = 112;
-/** Library items land on the canvas at this size. */
 export const LIBRARY_ICON_SIZE = 64;
-/** Scene exports render at twice their size, as Studio's PNG export does. */
+/** Matches Studio's PNG export. */
 export const ICON_EXPORT_SCALE = 2;
 
 const SOURCE = "https://sketchi.app";
@@ -48,7 +44,6 @@ function base(id: string): { readonly id: string } & Record<string, unknown> {
 	};
 }
 
-/** An empty square that fixes an export's bounds, so a narrow mark still exports square. */
 function boundsSquare(id: string, x: number, y: number, size: number): ExcalidrawElement {
 	return {
 		...base(id),
@@ -95,7 +90,6 @@ function pngImage(id: string, png: string, x: number, y: number, size: number) {
 	};
 }
 
-/** The recipe drawn as plain Excalidraw elements in one group. */
 export function drawnIcon(
 	recipe: IconRecipe,
 	box: { readonly x: number; readonly y: number; readonly size: number },
@@ -118,10 +112,6 @@ function scene(
 	};
 }
 
-/**
- * What the author sees after each draft: the source, the recipe at four times
- * node size, and the recipe at node size, left to right on one row.
- */
 export function roundSheet(recipe: IconRecipe, sourcePng: string): IconScene {
 	const gap = 24;
 	const source = pngImage("sheet-source", sourcePng, 0, 0, LARGE_ICON_SIZE);
@@ -140,7 +130,6 @@ export function roundSheet(recipe: IconRecipe, sourcePng: string): IconScene {
 	);
 }
 
-/** The recipe alone at one size, on paper. */
 export function previewScene(recipe: IconRecipe, size: number): IconScene {
 	return scene([
 		boundsSquare("preview-slot", 0, 0, size),
@@ -148,7 +137,6 @@ export function previewScene(recipe: IconRecipe, size: number): IconScene {
 	]);
 }
 
-/** An `.excalidrawlib` holding the icon as one library item. */
 export function iconLibrary(name: string, recipe: IconRecipe): IconLibrary {
 	const id = `sketchi-icon-${fnv1a32(`${name}\n${JSON.stringify(recipe)}`, "hex", "utf16")}`;
 	const elements = drawnIcon(recipe, { x: 0, y: 0, size: LIBRARY_ICON_SIZE }, id);

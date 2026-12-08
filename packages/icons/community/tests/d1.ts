@@ -7,10 +7,6 @@ const MIGRATION = new URL(
 	import.meta.url,
 );
 
-/**
- * Actual isolated workerd D1, in memory; no SQL matching or prepared-statement emulation. It holds
- * the table the deployed databases get from their migration.
- */
 export async function openD1(): Promise<{
 	database: D1Client.D1ClientConfig["db"];
 	dispose: () => Promise<void>;

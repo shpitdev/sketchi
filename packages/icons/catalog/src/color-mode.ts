@@ -1,32 +1,22 @@
 import type { IconColor, IconSurfaceTreatment } from "./manifest";
 import type { MarkPixels } from "./mark-features";
 
-/** The surfaces a mark is judged against: the darkest and lightest backgrounds it meets. */
 const ICON_SURFACES = Object.freeze({ dark: "#1e1e1e", light: "#ffffff" });
 
-/** Pixels this opaque or more are the mark's body; fainter ones are edges and shadows. */
 const MIN_BODY_ALPHA = 128;
-/** A pixel whose channels spread less than this is neutral (gray, black, white). */
 const MAX_NEUTRAL_CHANNEL_SPREAD = 36;
-/** Below this share of colored body pixels, color is anti-aliasing or a speck. */
 const MAX_COLORED_SHARE = 0.04;
-/** A color this close to a surface (CIE76 Lab distance) blends into it... */
 const MAX_BLEND_LAB_DISTANCE = 25;
 /**
- * ...and so does one with less luminance contrast (WCAG ratio) than this
- * against a dark surface, where deep colors lose their hue: dark navy reads as
- * black. On a light surface a saturated light color (yellow) still reads.
+ * Only the dark surface sets a contrast floor: deep colors lose their hue there (dark navy reads
+ * as black), while on white a saturated light color (yellow) still reads.
  */
 const DARK_BLEND_CONTRAST = 1.75;
-/** A mark needs treatment on a surface when more of what it shows than this blends in. */
 const MAX_BLENDED_SHARE = 0.4;
-/** Colors closer than this (Lab distance) are one paint. */
 const MAX_SAME_PAINT_LAB_DISTANCE = 12;
-/** A backdrop is one paint around at least this share of the outline... */
 const MIN_BACKDROP_OUTLINE_SHARE = 0.85;
-/** ...filling at least this share of the mark's box (a circle fills 0.79). */
+/** A circle fills 0.79 of its box; set this above that and round badges stop being backdrops. */
 const MIN_BACKDROP_BOX_FILL = 0.7;
-/** ...with at least this share of the body in other paint on top of it. */
 const MIN_BACKDROP_CONTENT_SHARE = 0.03;
 
 type Lab = readonly [number, number, number];
@@ -44,7 +34,6 @@ function luminance(red: number, green: number, blue: number): number {
 	return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue);
 }
 
-/** CIE L*a*b* (D65) of an sRGB color. */
 function srgbLab(red: number, green: number, blue: number): Lab {
 	const r = linear(red);
 	const g = linear(green);
@@ -66,7 +55,6 @@ function contrast(left: number, right: number): number {
 interface Surface {
 	readonly lab: Lab;
 	readonly luminance: number;
-	/** Luminance contrast below which a color blends in regardless of hue. */
 	readonly blendBelowContrast: number;
 }
 
@@ -87,18 +75,13 @@ interface Paint {
 	readonly neutral: boolean;
 }
 
-/** The mark's opaque pixels, indexed both ways against the canvas grid. */
 interface Body {
 	readonly width: number;
 	readonly height: number;
-	/** Body index of each canvas pixel, -1 off the mark. */
 	readonly bodyIndexByCell: Int32Array;
-	/** Canvas index of each body pixel. */
 	readonly cellByBodyIndex: Int32Array;
-	/** Paint index of each body pixel; flat artwork repeats a few colors. */
 	readonly paintIdByBodyIndex: Int32Array;
 	readonly paints: readonly Paint[];
-	/** 1 where a body pixel touches the transparent space around the mark. */
 	readonly onOutline: Uint8Array;
 	readonly boxArea: number;
 }
@@ -132,7 +115,6 @@ function measureBody(pixels: MarkPixels): Body {
 	const { data, width, height } = pixels;
 	const size = width * height;
 	const opaque = (index: number) => (data[index * 4 + 3] ?? 0) >= MIN_BODY_ALPHA;
-	// Transparent space reachable from the canvas edge; holes inside the mark are not outside.
 	const outsideFromEdge = new Uint8Array(size);
 	const queue: number[] = [];
 	const visit = (index: number) => {
@@ -218,11 +200,6 @@ function measureBody(pixels: MarkPixels): Body {
 	};
 }
 
-/**
- * Which paints form a backdrop the mark sits on (an app tile, a badge), or
- * undefined. A backdrop that blends into a surface leaves what is drawn on
- * it, which is what has to stay visible there.
- */
 function backdropPaints(body: Body): readonly boolean[] | undefined {
 	const total = body.cellByBodyIndex.length;
 	if (total < MIN_BACKDROP_BOX_FILL * body.boxArea) return undefined;
@@ -250,18 +227,10 @@ function backdropPaints(body: Body): readonly boolean[] | undefined {
 	return content >= MIN_BACKDROP_CONTENT_SHARE * total ? onBackdrop : undefined;
 }
 
-/**
- * Share of what the mark shows on a surface that is lost in it: paint that
- * blends into the surface and reaches the mark's edge. Paint enclosed by
- * other paint (a white leaf inside a green disc) still reads, as the surface
- * showing through a hole would.
- */
 function lostShare(body: Body, backdrop: readonly boolean[] | undefined, against: Surface): number {
 	const blendingPaint = body.paints.map((paint) => blends(paint, against));
 	const backdropId = backdrop?.indexOf(true) ?? -1;
-	// A backdrop that stands out carries everything drawn on it.
 	if (backdrop && backdropId !== -1 && !blendingPaint[backdropId]) return 0;
-	// A backdrop that blends in is part of the surface; what sits on it is the mark.
 	const surfaceLike = (index: number) => backdrop?.[body.paintIdByBodyIndex[index] ?? 0] === true;
 	const blended = (index: number) =>
 		!surfaceLike(index) && blendingPaint[body.paintIdByBodyIndex[index] ?? 0] === true;
@@ -296,7 +265,6 @@ function lostShare(body: Body, backdrop: readonly boolean[] | undefined, against
 	return count / Math.max(shown, 1);
 }
 
-/** Classify a mark from its pixels; undefined when it draws nothing opaque. */
 export function iconColor(pixels: MarkPixels): IconColor | undefined {
 	const body = measureBody(pixels);
 	const total = body.cellByBodyIndex.length;

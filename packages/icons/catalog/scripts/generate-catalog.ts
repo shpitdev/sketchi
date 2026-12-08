@@ -24,7 +24,6 @@ const source = Schema.decodeUnknownSync(Schema.fromJsonString(IconSourceData))(
 );
 
 await initResvg();
-// A folded mark ships under another product's slug, so only shipped marks are measured.
 const shipped = new Set(shippedSourceIcons(source.icons));
 const icons: SourceIcon[] = [];
 for (const icon of source.icons) {

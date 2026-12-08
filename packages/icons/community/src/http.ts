@@ -94,7 +94,6 @@ const withStore = Effect.fn("CommunityHttp.withStore")(function* (
 	);
 });
 
-/** Preserve pre-decode status decisions and the bounded read for chunked bodies. */
 const readJsonBody = Effect.fn("CommunityHttp.readBody")(function* () {
 	const request = yield* HttpServerRequest.HttpServerRequest;
 	const text = yield* request.text.pipe(
@@ -133,7 +132,7 @@ const publish = Effect.fn("CommunityHttp.publish")(function* () {
 		const request = yield* HttpServerRequest.HttpServerRequest;
 		const webRequest = yield* HttpServerRequest.toWeb(request).pipe(Effect.orDie);
 		const namespace = env.COMMUNITY_CLIENT_LIMIT;
-		// The existing limiter is fail-open when its Durable Object cannot answer.
+		// The limiter is fail-open when its Durable Object cannot answer.
 		const decision = yield* Effect.tryPromise(() =>
 			limitClient(namespace, webRequest, COMMUNITY_PUBLISHES_PER_CLIENT_MINUTE, 60_000),
 		).pipe(Effect.orElseSucceed(() => ({ allowed: true, retryAfterSeconds: 0 })));
@@ -284,7 +283,7 @@ export const CommunityHttpHandlers = HttpApiBuilder.group(
 		handlers
 			.handle("list", ({ query }) => list(query))
 			.handle("detail", ({ params }) => detail(params.slug))
-			// Quota/store/auth decisions precede decoding, with the existing public error envelopes.
+			// Quota, store and auth decisions run before decoding and keep their public error envelopes.
 			.handleRaw("publish", () => publish())
 			.handleRaw("visibility", ({ params }) => visibility(params.slug)),
 );

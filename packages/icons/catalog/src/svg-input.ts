@@ -1,12 +1,5 @@
 import { XMLBuilder, XMLParser, XMLValidator } from "fast-xml-parser";
 
-/**
- * Untrusted SVG made safe to rasterize: only drawing elements and presentation
- * attributes survive, references stay inside the document, and the root has an
- * explicit viewBox and intrinsic size. Brand colors come from the paint the
- * mark actually uses, not from guessing at pixels.
- */
-
 export const SVG_INPUT_MAX_BYTES = 1024 * 1024;
 export const SVG_INPUT_MAX_ELEMENTS = 20_000;
 /** Real drawings nest a handful of groups; this many is a file built to exhaust a parser. */
@@ -22,7 +15,6 @@ export interface SvgViewBox {
 export interface SanitizedSvg {
 	readonly svg: string;
 	readonly viewBox: SvgViewBox;
-	/** Distinct `#rrggbb` paints the drawing uses, the most used first. */
 	readonly colors: readonly string[];
 }
 
@@ -41,7 +33,6 @@ export type SanitizeSvgResult =
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 const XLINK_NAMESPACE = "http://www.w3.org/1999/xlink";
 
-/** Elements that draw, group or define paint. Everything else goes, children included. */
 const ALLOWED_ELEMENTS = new Set([
 	"svg",
 	"g",
@@ -66,7 +57,6 @@ const ALLOWED_ELEMENTS = new Set([
 	"tspan",
 	"image",
 ]);
-/** Wrappers whose children still draw: a link around a mark, a conditional group. */
 const UNWRAPPED_ELEMENTS = new Set(["a", "switch"]);
 const DRAWN_ELEMENTS = new Set([
 	"path",
@@ -79,7 +69,6 @@ const DRAWN_ELEMENTS = new Set([
 	"text",
 	"tspan",
 ]);
-/** Containers whose contents draw only where something references them. */
 const REFERENCED_CONTAINERS = new Set([
 	"defs",
 	"clipPath",
@@ -393,9 +382,6 @@ function hasDrawing(nodes: readonly XmlNode[]): boolean {
 	});
 }
 
-// ---------------------------------------------------------------------------
-// Paint colors
-
 const NAMED_COLORS: Readonly<Record<string, string>> = {
 	black: "#000000",
 	white: "#ffffff",
@@ -422,7 +408,6 @@ function hex2(value: number): string {
 		.padStart(2, "0");
 }
 
-/** A CSS color as lowercase `#rrggbb`, or undefined for none, a reference or anything unknown. */
 export function normalizeCssColor(value: string | undefined): string | undefined {
 	const color = value
 		?.trim()
@@ -498,9 +483,7 @@ function cssRules(tree: XmlNode): Map<string, Record<string, string>> {
 interface Paint {
 	readonly fill: string | undefined;
 	readonly stroke: string | undefined;
-	/** What `currentColor` means here: the nearest `color`, black when none is set. */
 	readonly currentColor: string | undefined;
-	/** The product of the `opacity` of this element and its ancestors. */
 	readonly inheritedOpacity: number;
 	readonly fillOpacity: number;
 	readonly strokeOpacity: number;
@@ -514,19 +497,12 @@ function opacityValue(value: string | undefined): number | undefined {
 	return Number.isFinite(number) ? Math.max(0, Math.min(1, number)) : undefined;
 }
 
-/** A paint drawn at some opacity over white paper: the color a viewer sees. */
 function overPaper(color: string, alpha: number): string {
 	if (alpha >= 1) return color;
 	const channels = [1, 3, 5].map((start) => Number.parseInt(color.slice(start, start + 2), 16));
 	return `#${channels.map((channel) => hex2(channel * alpha + 255 * (1 - alpha))).join("")}`;
 }
 
-/**
- * The colors a drawing paints with, counted once per drawn element: the fill
- * a shape inherits (black when nothing sets one), its stroke, and the stops
- * of any gradient it references, each as it shows over white paper at its
- * opacity.
- */
 function svgPaintColors(tree: XmlNode): string[] {
 	const rules = cssRules(tree);
 	const gradients = new Map<string, { readonly color: string; readonly alpha: number }[]>();
@@ -549,7 +525,6 @@ function svgPaintColors(tree: XmlNode): string[] {
 	collectGradients(tree);
 
 	const counts = new Map<string, number>();
-	// A translucent paint counts as the color it shows over paper, so a half-opaque black is a gray.
 	const count = (value: string | undefined, currentColor: string | undefined, alpha: number) => {
 		if (!value || alpha <= 0) return;
 		const paint =

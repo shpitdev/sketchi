@@ -1,5 +1,4 @@
 declare module "cloudflare:workers" {
-	/** The Durable Object storage calls the client-limit object makes. */
 	export interface DurableObjectStorage {
 		get<T>(key: string): Promise<T | undefined>;
 		put<T>(key: string, value: T): Promise<void>;

@@ -6,22 +6,16 @@ const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 const SVG_ROOT_TAG = /<svg\b[^>]*>/u;
 const VIEW_BOX_ATTRIBUTE = /\sviewBox\s*=\s*(["'])([^"']*)\1/u;
 
-/**
- * Node logos are compact brand marks. Wordmarks are unreadable at node scale,
- * and oversized sources would bloat every scene, drawing file, and PNG.
- */
 export function isNodeLogoEligible(icon: Pick<SketchiIcon, "bytes" | "variant">): boolean {
 	return icon.variant === undefined && icon.bytes <= NODE_LOGO_MAX_BYTES;
 }
 
-/** A wordmark a diagram may place as a standalone icon, never inside a node. */
 export function isStandaloneWordmark(icon: Pick<SketchiIcon, "bytes" | "variant">): boolean {
 	return icon.variant === "text" && icon.bytes <= NODE_LOGO_MAX_BYTES;
 }
 
 /**
- * Give a catalog SVG the intrinsic size image decoders need. Chrome sizes a
- * viewBox-only SVG image as 300x150, which distorts it when a canvas draws it
+ * Chrome sizes a viewBox-only SVG image as 300x150, which distorts it when a canvas draws it
  * into a square node-logo box. This mirrors Excalidraw's own normalizeSVG.
  */
 export function normalizeNodeLogoSvg(svg: string): string {
@@ -52,15 +46,12 @@ export function normalizeNodeLogoSvg(svg: string): string {
 	return `${svg.slice(0, insertAt)}${additions}${svg.slice(insertAt)}`;
 }
 
-/** The diagram ink a plate takes behind a mark lost on the paper. */
 const NODE_LOGO_PLATE = "#1e1e1e";
 const INVERT_FILTER_ID = "sketchi-node-logo-invert";
 
 /**
- * A node logo ready for diagram paper, which is light. A mark lost on a light
- * surface is inverted (a neutral mark) or drawn on a dark plate (a
- * multicolor one) inside its own SVG. Excalidraw's dark theme inverts SVG
- * images with the canvas, so the same treatment keeps the mark visible there.
+ * Excalidraw's dark theme inverts SVG images with the canvas, so the treatment for light paper
+ * also keeps the mark visible in the dark theme.
  */
 export function nodeLogoSvgForPaper(svg: string, icon: Pick<SketchiIcon, "onLight">): string {
 	const normalized = normalizeNodeLogoSvg(svg);

@@ -4,13 +4,10 @@ import { Decision, DecisionModel } from "effect/ai";
 
 import { CommunityIconModerationUnavailableError } from "./contracts";
 
-/** Jev on Workers AI, run as `typesafe/jev`: billed and logged through the account, no key needed. */
 const COMMUNITY_MODERATION_MODEL = "jev";
 
-/** Jev's probability of `unfit` at or above which a name is kept out of the gallery. */
 const COMMUNITY_MODERATION_THRESHOLD = 0.5;
 
-/** How long a publish waits for Jev before moderation counts as unavailable. */
 const COMMUNITY_MODERATION_TIMEOUT_MS = 4_000;
 
 interface CommunityIconModerationInput {
@@ -19,7 +16,6 @@ interface CommunityIconModerationInput {
 }
 
 export interface CommunityIconModerationShape {
-	/** Whether a name and the recipe's words may appear in a public gallery. */
 	readonly review: (
 		input: CommunityIconModerationInput,
 	) => Effect.Effect<{ readonly allowed: boolean }, CommunityIconModerationUnavailableError>;
@@ -30,7 +26,6 @@ export class CommunityIconModeration extends Context.Service<
 	CommunityIconModerationShape
 >()("@sketchi/community-icons/CommunityIconModeration") {}
 
-/** The one question Jev answers about every publish. */
 const unfitDecision = Decision.make({
 	input: Schema.Struct({ name: Schema.String, words: Schema.Array(Schema.String) }),
 	decisions: {
@@ -49,7 +44,6 @@ const unfitDecision = Decision.make({
 const unavailable = (cause: unknown) =>
 	CommunityIconModerationUnavailableError.make({ cause, message: "Moderation is unavailable." });
 
-/** Moderation by one Jev question, cut off after the timeout; any model failure is unavailable. */
 const makeJevCommunityModeration = Effect.gen(function* () {
 	const model = yield* DecisionModel.DecisionModel;
 	return CommunityIconModeration.of({
@@ -76,7 +70,6 @@ const makeJevCommunityModeration = Effect.gen(function* () {
 	});
 });
 
-/** Moderation by Jev through the Worker's own Workers AI binding. */
 export const workersAiCommunityModerationLayer = (
 	ai: WorkersAiRunner,
 ): Layer.Layer<CommunityIconModeration> =>
@@ -84,7 +77,6 @@ export const workersAiCommunityModerationLayer = (
 		Layer.provide(workersAiJevLayer({ ai, model: COMMUNITY_MODERATION_MODEL })),
 	);
 
-/** Without a moderator, nothing publishes: every review reports moderation unavailable. */
 export const unavailableCommunityModerationLayer: Layer.Layer<CommunityIconModeration> =
 	Layer.succeed(
 		CommunityIconModeration,

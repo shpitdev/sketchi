@@ -1,10 +1,7 @@
 /**
- * The best-known AWS services are called by either vendor prefix ("AWS S3",
- * "Amazon S3") and by the bare product ("S3", "DynamoDB"). Only bare names that
- * are unmistakably AWS are listed: "IAM", "KMS", "VPC" and "WAF" also name other
- * clouds' products, and English words ("Batch", "Shield") never are.
+ * Only bare names that are unmistakably AWS are listed: "IAM", "KMS", "VPC" and "WAF" also name
+ * other clouds' products, and English words ("Batch", "Shield") never are.
  */
-
 const AWS_BARE_NAMES: Readonly<Record<string, readonly string[]>> = {
 	"amazon-athena": ["Athena"],
 	"amazon-aurora": ["Aurora"],
@@ -57,7 +54,6 @@ const AWS_BARE_NAMES: Readonly<Record<string, readonly string[]>> = {
 	"elastic-load-balancing": ["ELB"],
 };
 
-/** What architecture labels call the commonest AWS resources. */
 const AWS_RESOURCE_NAMES: Readonly<Record<string, readonly string[]>> = {
 	"amazon-aurora-instance": ["Aurora instance"],
 	"amazon-cloudwatch-alarm": ["CloudWatch alarm"],
@@ -87,7 +83,6 @@ export function vendorAliases(icon: {
 	if (icon.collection === "aws-resources") return AWS_RESOURCE_NAMES[icon.slug] ?? [];
 	const bare = icon.collection === "aws" ? AWS_BARE_NAMES[icon.slug] : undefined;
 	if (!bare) return [];
-	// "Amazon S3" is also written "AWS S3", and "AWS Glue" "Amazon Glue".
 	const swapped = icon.name.startsWith("Amazon ")
 		? [`AWS ${icon.name.slice("Amazon ".length)}`]
 		: icon.name.startsWith("AWS ")

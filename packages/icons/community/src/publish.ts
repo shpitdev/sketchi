@@ -17,11 +17,6 @@ const decodeRequest = Schema.decodeUnknownEffect(PublishCommunityIconRequest);
 const removed = () =>
 	CommunityIconRejectedError.make({ message: "This icon was removed from the gallery." });
 
-/**
- * Publish a drawn icon: check the request and recipe, return the icon already
- * published with the same recipe, otherwise moderate the name and the
- * recipe's words and store it.
- */
 export const publishCommunityIcon = Effect.fn("communityIcons.publish")(function* (body: unknown) {
 	const request = yield* decodeRequest(body).pipe(
 		Effect.mapError((error) =>

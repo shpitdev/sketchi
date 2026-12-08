@@ -34,10 +34,6 @@ export function loadCommonEnglishWords(): Set<string> {
 	return words;
 }
 
-/**
- * The words of catalog slugs, names, and aliases that are common English.
- * Shipping only these keeps the runtime list to a few hundred words.
- */
 export function catalogCommonWords(
 	icons: readonly Pick<SearchableIcon, "aliases" | "name" | "slug">[],
 	english: ReadonlySet<string>,

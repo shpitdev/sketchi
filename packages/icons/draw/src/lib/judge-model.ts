@@ -29,7 +29,6 @@ const decodeGeminiUsage = Schema.decodeUnknownEffect(
 	),
 );
 
-/** The reply's shape, constrained by the provider; `decodeJudgeReply` still reads it tolerantly. */
 const JUDGE_REPLY_FORMAT = {
 	type: "json_schema",
 	json_schema: {
@@ -44,10 +43,9 @@ const JUDGE_REPLY_FORMAT = {
 	},
 } as const;
 
-/** The judge every draw uses; the icon batch's price table assumes it. */
+/** The icon batch's price table assumes this model. */
 export const ICON_JUDGE_MODEL = "gemini-3.8-flash";
 
-/** One forced choice over Gemini's OpenAI-compatible chat API, through the gateway's stored Google key. */
 export const makeJudgeCall = (options: {
 	readonly gateway: CloudflareAiGateway;
 	readonly config: IconDrawGatewayConfigValue;
