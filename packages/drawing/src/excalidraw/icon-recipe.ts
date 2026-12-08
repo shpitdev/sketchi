@@ -16,7 +16,6 @@ const SMALL_ICON_EDGE = 48;
 const TEXT_LINE_HEIGHT = 1.25;
 
 export interface IconRecipeDrawing {
-	/** The square the icon fills. */
 	readonly box: { readonly x: number; readonly y: number; readonly size: number };
 	/** Element ids are `${id}-${part}`; the icon's own group is `id`. */
 	readonly id: string;

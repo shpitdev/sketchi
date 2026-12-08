@@ -30,7 +30,6 @@ export const CANVAS_GROUP_ICON = Object.freeze({ gap: 6, inset: 10, size: 18 });
  */
 export const CANVAS_ZONE_HEADER = Object.freeze({ height: 36, labelInset: 12 });
 
-/** How far a group's logo pushes its name along: the logo and its gap. */
 export function canvasGroupIconRun(icon: CanvasNodeIcon | undefined): number {
 	return icon ? icon.size + CANVAS_GROUP_ICON.gap : 0;
 }
@@ -100,7 +99,6 @@ interface Box {
 	readonly height: number;
 }
 
-/** Where a frame's name is painted, padded by its clearance. */
 export function canvasFrameNameBox(frame: Box & { readonly name?: string | undefined }): Box {
 	const { clearance, height } = CANVAS_FRAME_NAME;
 	const width = canvasFrameNameWidth(frame.name ?? "Frame");

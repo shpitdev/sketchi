@@ -116,10 +116,6 @@ function tilted(
 
 type Focus = readonly [number | undefined, number | undefined];
 
-/**
- * Whether a square run ends on a box side that runs the same way, hugging the
- * side instead of meeting it.
- */
 function runsAlongSide(shape: BindableShape, from: Point, end: Point): boolean {
 	if (shape.type === "ellipse" || shape.type === "diamond") return false;
 	const near = (a: number, b: number) => Math.abs(a - b) < 1e-6;
@@ -281,7 +277,6 @@ export function fixedBoundEnds(
 		const end = points[index]!;
 		if (!target) return ratio(end);
 		const neighbour = points[index + step]!;
-		// Which coordinate a square run into the end keeps: x for a vertical run.
 		const square = end[0] === neighbour[0] ? 0 : end[1] === neighbour[1] ? 1 : undefined;
 		const keepSquare = (point: Point): Point =>
 			square === 0 ? [end[0], point[1]] : square === 1 ? [point[0], end[1]] : point;

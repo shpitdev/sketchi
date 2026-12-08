@@ -47,7 +47,6 @@ function node(id: string, overrides: Partial<CanvasShapeElement> = {}): CanvasSh
 	};
 }
 
-/** Two nodes a row layout places apart, an arrow between them and a free text. */
 const flow = canvas(
 	[
 		node("a"),

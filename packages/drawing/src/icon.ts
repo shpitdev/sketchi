@@ -8,7 +8,6 @@ import { Schema } from "effect";
  */
 export const COMMUNITY_ICON_SLUG_PREFIX = "community/";
 
-/** The collection community icons report in catalogs and search results. */
 export const COMMUNITY_ICON_COLLECTION = "community";
 
 /**
@@ -18,7 +17,6 @@ export const COMMUNITY_ICON_COLLECTION = "community";
  */
 export const DRAWN_ICON_SLUG_PREFIX = "drawn/";
 
-/** The collection drawn icons report in catalogs. */
 export const DRAWN_ICON_COLLECTION = "drawn";
 
 /**
@@ -43,7 +41,6 @@ export function isDiagramIconSlug(value: string): boolean {
 	return value.length <= DIAGRAM_ICON_SLUG_MAX_LENGTH && DIAGRAM_ICON_SLUG_PATTERN.test(value);
 }
 
-/** Whether a slug names a community icon rather than a catalog mark. */
 export function isCommunityIconSlug(value: string): boolean {
 	return value.startsWith(COMMUNITY_ICON_SLUG_PREFIX) && isDiagramIconSlug(value);
 }

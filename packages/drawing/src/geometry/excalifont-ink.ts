@@ -1,9 +1,3 @@
-/**
- * Where Excalifont actually paints a one-line word, for checks that must know
- * whether a word clears a shape. The layout estimates in `text-metrics` keep a
- * uniform advance that errs wide; this measures each printable ASCII glyph.
- */
-
 import { textLineUnits } from "./text-metrics";
 
 /**
@@ -134,7 +128,8 @@ export interface InkBox {
  * The painted box of a one-line word drawn centered on (0, 0), as Excalidraw
  * draws a center-aligned, middle-aligned text element: its advance centered
  * across and its line box centered down. A glyph outside printable ASCII is
- * taken at the layout estimate's advance and the font's full height.
+ * taken at the layout estimate's advance and the font's full height. Checks
+ * that a word clears a shape use this; `text-metrics` errs wide.
  */
 export function excalifontInkBox(text: string, fontSize: number): InkBox {
 	let pen = 0;
