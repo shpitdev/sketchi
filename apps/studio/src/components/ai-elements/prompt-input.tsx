@@ -26,7 +26,6 @@ export type PromptInputProps = Omit<
   onSubmit: (message: { text: string }) => void;
 };
 
-// Dropping a file on the composer should not open it in the browser.
 const preventFileDrop: DragEventHandler<HTMLFormElement> = (event) => {
   if (event.dataTransfer.types.includes("Files")) {
     event.preventDefault();

@@ -7,7 +7,6 @@ import type { CommunityIconEntry } from "./entry";
 import { queryError, queryStatus } from "../browser/query";
 import { CommunityGallery } from "./community-gallery";
 
-/** The Community view: newest first, searched on the server as the user types. */
 export function CommunityPage({ slug }: { readonly slug?: string }) {
 	const [query, setQuery] = useAtom(communitySearch);
 	const [pages, loadMore] = useAtom(communityPages);

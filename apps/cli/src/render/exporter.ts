@@ -31,7 +31,6 @@ function renderFailed(diagramId: string, error?: HeadlessPngRenderError) {
 	});
 }
 
-/** Decode one stored JSON artifact; anything unreadable is a render failure of the record. */
 function decodeStored<S extends Schema.Decoder<unknown>>(
 	diagramId: string,
 	schema: S,

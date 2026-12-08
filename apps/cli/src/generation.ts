@@ -36,7 +36,6 @@ export interface ReviseDiagramInput {
 	readonly endpoint: string;
 	readonly diagramId: string;
 	readonly prompt: string;
-	/** Another family to turn the diagram into; omit to keep its own. */
 	readonly type?: GenerationType;
 }
 
@@ -47,7 +46,6 @@ export interface GenerateDiagramResult {
 	readonly attempts?: number;
 	readonly durationMs?: number;
 	readonly outputTokens?: number;
-	/** A flowchart revision's edits, as the hosted model wrote them. */
 	readonly edits?: ReadonlyArray<unknown>;
 }
 
@@ -205,11 +203,6 @@ const requestGeneration = Effect.fn("sketchi.cli.generate.request")(
 	}),
 );
 
-/**
- * Draw the colors and shapes a request asked for on a just-stored diagram, as the record's next
- * revision: the scene becomes authoritative, as after sketchi patch, and the unstyled revision
- * stays restorable.
- */
 const applyRequestedStyles = Effect.fn("sketchi.cli.generate.styles")(function* (
 	diagram: StoredDiagram,
 	scene: CanvasSpec,
@@ -225,7 +218,6 @@ const applyRequestedStyles = Effect.fn("sketchi.cli.generate.styles")(function* 
 		`cli-styles-${id}-${String(diagram.manifest.revision + 1)}`,
 	);
 	const styled = yield* store.commitPatch(id, diagram.manifest.revision, artifacts);
-	// Styling is part of the same invocation, so the generation's warnings stay on its result.
 	const warnings = [...(diagram.warnings ?? []), ...(styled.warnings ?? [])];
 	return warnings.length === 0 ? styled : { ...styled, warnings };
 });
@@ -276,10 +268,6 @@ function notRevisable(diagramId: string): CliValidationError {
 	});
 }
 
-/**
- * Send a stored diagram's document with a request to change it, and keep the result as the
- * record's next revision. The generate API returns the complete revised document with the same id.
- */
 export const reviseDiagram = Effect.fn("sketchi.cli.revise")(function* (input: ReviseDiagramInput) {
 	const store = yield* DiagramStore;
 	const current = yield* store.show(input.diagramId);

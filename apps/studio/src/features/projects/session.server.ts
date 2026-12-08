@@ -28,7 +28,6 @@ export interface StudioSessionResolution {
 	setCookie?: string;
 }
 
-/** Resolved once by the native HTTP middleware for the current request. */
 export class CurrentStudioSession extends Context.Service<
 	CurrentStudioSession,
 	StudioSessionResolution

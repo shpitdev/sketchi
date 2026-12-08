@@ -31,11 +31,9 @@ import { families } from "@sketchi/diagrams/family-registry";
 import { DrawnIconSchema, IconRecipeSchema } from "@sketchi/drawing";
 import { Schema } from "effect";
 
-/** sketchi.drawIcon: a logo and its name in, the hand-drawn recipe and the judge's verdict out. */
 const DrawIconRequestSchema = Schema.Struct({
 	name: Schema.String,
 	svg: Schema.optionalKey(Schema.String),
-	/** A PNG, JPEG or WebP as base64 or a data: URL, instead of svg. */
 	image: Schema.optionalKey(Schema.String),
 	model: Schema.optionalKey(Schema.String),
 });
@@ -45,12 +43,10 @@ const DrawIconResultSchema = Schema.Union([
 		status: Schema.Literal("drawn"),
 		name: Schema.String,
 		recipe: IconRecipeSchema,
-		/** Whether a judge from another model family picked the source out of look-alikes at 28 px. */
 		judge: Schema.Struct({
 			recognizable: Schema.Boolean,
 			picked: Schema.optionalKey(Schema.String),
 		}),
-		/** The source colors the recipe may use, with the share of the mark each covers. */
 		palette: Schema.Array(Schema.Tuple([Schema.String, Schema.Number])),
 		author: Schema.Struct({ model: Schema.String, rounds: Schema.Number }),
 		usage: Schema.Struct({ calls: Schema.Number, ms: Schema.Number }),
@@ -76,10 +72,6 @@ const codeModeContracts = [
 ] as const;
 export type CodeModeOperation = (typeof codeModeContracts)[number][0];
 
-/**
- * Package schemas that recur across operations. Each is declared once and referenced by name, so
- * per-operation declarations stay small as families are added.
- */
 const sharedContracts = [
 	["IssueCode", BuildIssueCodeSchema],
 	["IssueRef", BuildIssueRef],

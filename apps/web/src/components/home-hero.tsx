@@ -9,7 +9,6 @@ export interface HomeHeroProps {
 	primaryHref: string;
 }
 
-/** Agents shown on the hero action, each backed by a setup page. */
 const heroAgents = (["codex", "claude-code", "opencode"] as const).map(getAgentSetupEntry);
 const heroAgentList = new Intl.ListFormat("en", { type: "disjunction" }).format(
 	heroAgents.map((entry) => entry.name),

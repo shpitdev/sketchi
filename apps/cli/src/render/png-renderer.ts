@@ -63,7 +63,6 @@ function unsupportedGlyph(text: string): string | undefined {
 	return undefined;
 }
 
-/** Charts, Gantt charts and Sankey diagrams draw their own title in the scene; a second banner would repeat it. */
 function bannerTitle(scene: PngRenderInput["scene"]): string | undefined {
 	if (
 		!scene ||
@@ -107,10 +106,6 @@ function rasterizationFailed(cause: unknown): HeadlessPngRenderError {
 	});
 }
 
-/**
- * Size and glyph checks that need neither Excalidraw nor the rasterizer. They run on stored
- * data, so anything they throw (an oversized point list, say) is a rasterization failure.
- */
 function renderableFailure(
 	excalidraw: ExcalidrawFile,
 	title: string | undefined,

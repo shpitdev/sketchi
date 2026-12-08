@@ -44,7 +44,6 @@ export function summaryText(
 	].join("\n");
 }
 
-/** One aligned "Label    value" row of human status output. */
 export function row(label: string, value: string): string {
 	return `${label.padEnd(10)}${value}`;
 }

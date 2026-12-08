@@ -7,7 +7,6 @@ import { crc32 } from "node:zlib";
  */
 export const STRAY_PNG_FILE = "diagram.png";
 
-/** PNG framing: signature, a nonzero IHDR and IEND, each with a valid CRC. */
 export function hasPngStructure(bytes: Uint8Array): boolean {
 	const signature = [137, 80, 78, 71, 13, 10, 26, 10];
 	const end = bytes.byteLength - 12;

@@ -1,6 +1,4 @@
 /**
- * Writes sketchi.app's link-preview card, public/media/sketchi-card.png.
- *
  * The diagram on the card is real Sketchi output: sketchi-card.excalidraw came
  * from `sketchi generate`, and scripts/diagrams/sketchi-card.json is the document
  * it drew (`sketchi create --file` draws it again). sketchi-card-diagram.png is
@@ -28,7 +26,6 @@ const media = resolve(import.meta.dirname, "../public/media");
 const diagram = readFileSync(resolve(media, "sketchi-card-diagram.png"));
 const { width, height } = pngSize(diagram);
 
-// The diagram sits on its own sheet at the right, as tall as the card allows.
 const margin = 30;
 const sheetPadding = 14;
 const drawnHeight = CARD_HEIGHT - 2 * (margin + sheetPadding);

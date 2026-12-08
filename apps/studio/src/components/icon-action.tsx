@@ -10,11 +10,6 @@ import {
 } from "@sketchi/ui/components/tooltip";
 import { cn } from "@sketchi/ui/lib/utils";
 
-/**
- * A row of always-visible, hand-drawn action buttons. Wraps its own
- * TooltipProvider so it works on any route (nesting an existing provider is
- * safe), and each action carries an accessible label plus a hover tooltip.
- */
 export function IconActionBar({ className, children, ...props }: ComponentProps<"div">) {
 	return (
 		<TooltipProvider delayDuration={200}>

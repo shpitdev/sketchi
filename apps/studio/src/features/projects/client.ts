@@ -49,7 +49,6 @@ export const projectQuery = Atom.family((projectId: string) =>
 		.pipe(Atom.setIdleTTL(0), Atom.withServerValueInitial),
 );
 
-// A different artifact owns a different mutation, including its errors and scope.
 export const createProject = Atom.family((artifactId: string) =>
 	projectsRuntime
 		.fn(() =>

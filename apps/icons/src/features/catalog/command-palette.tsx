@@ -22,20 +22,11 @@ import { useRef } from "react";
 
 import { allCollections, catalog, criteria, paletteOpen, toggledCollection } from "./catalog-state";
 
-/**
- * Something the palette can run. The library builds one list of these and
- * registers the same entries with `useHotkeys`, so a command's name and key
- * are defined once.
- */
 export interface IconCommand {
 	readonly hotkey?: Hotkey;
 	readonly id: string;
 	readonly name: string;
 	readonly run: () => void;
-	/**
-	 * The command moves focus itself (for example into the search field), so
-	 * closing the palette must not hand focus back to where it was.
-	 */
 	readonly takesFocus?: boolean;
 }
 

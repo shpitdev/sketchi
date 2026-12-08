@@ -124,7 +124,6 @@ function acceptedBuild(operation: "flowchart" | "mindmap") {
 		ok: true,
 		status: "accepted",
 		buildId: `build-http-${operation}`,
-		// The smallest valid normalized document: an accepted body is encoded through its schema.
 		normalizedSpec:
 			operation === "flowchart"
 				? {
@@ -279,7 +278,6 @@ function canvasSpec(elements: unknown[], layers: unknown[] = []) {
 	};
 }
 
-// createCanvas runs for real: its status comes from the workflow, not a stub.
 // Every shape sits on a hidden layer, so the export is empty: the caller's canvas to repair.
 const hiddenCanvas = canvasSpec(
 	[

@@ -5,12 +5,11 @@ import nativeIcons from "@sketchi/icon-catalog/native-icons";
 import { Effect } from "effect";
 import { gunzipSync } from "node:zlib";
 
-/** Every node logo's SVG by slug, gzipped into the build (see scripts/build.mjs). */
+/** Injected by scripts/build.mjs. */
 declare const __SKETCHI_NODE_LOGOS_GZIP_BASE64__: string;
 
 let nodeLogoSvgs: Readonly<Record<string, string>> | undefined;
 
-/** The bundled node-logo SVGs, unpacked on first use: most commands never draw a logo. */
 function bundledNodeLogoSvgs(): Readonly<Record<string, string>> {
 	nodeLogoSvgs ??= JSON.parse(
 		gunzipSync(Buffer.from(__SKETCHI_NODE_LOGOS_GZIP_BASE64__, "base64")).toString("utf8"),
@@ -35,6 +34,5 @@ export const cliIconCatalog = makeBuildIconCatalog({
 			: Effect.succeed(svg);
 	},
 	recipes: nativeIcons,
-	// The offline runtime has no search operation; the catalog site does.
 	slugLookup: "https://icons.sketchi.app",
 });

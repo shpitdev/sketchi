@@ -28,8 +28,6 @@ export const editCommand = Command.make(
 				const id = yield* resolveDiagramId(diagramId);
 				const input = yield* readEditInput(source);
 				if (input._tag === "Edits") {
-					// Edits change the stored flowchart document, offline, with the function the
-					// hosted editFlowchart uses; the result is the record's next revision.
 					const stored = yield* store.show(id);
 					if (stored.document.type !== "flowchart") {
 						return yield* CliValidationError.make({

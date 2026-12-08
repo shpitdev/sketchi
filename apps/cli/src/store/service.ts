@@ -47,7 +47,6 @@ export class DiagramStore extends Context.Service<
 		readonly create: (
 			diagram: BuiltDiagram,
 		) => Effect.Effect<StoredDiagram, CliFilesystemError | CliStorageError>;
-		/** expectedRevision, when given, refuses the edit if the record moved past it. */
 		readonly edit: (
 			diagramId: string,
 			diagram: BuiltDiagram,
@@ -82,7 +81,6 @@ export class DiagramStore extends Context.Service<
 			ReadonlyArray<DiagramListEntry>,
 			CliFilesystemError | CliStorageError
 		>;
-		/** Visible record ids in code-unit order, without loading any record. */
 		readonly ids: () => Effect.Effect<ReadonlyArray<string>, CliFilesystemError | CliStorageError>;
 		readonly readExportSource: (
 			diagramId: string,

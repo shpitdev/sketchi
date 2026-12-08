@@ -29,7 +29,6 @@ import { logosNamedIn } from "../build/icon-catalog.server";
 import { StudioBindings } from "../../server/context.server";
 
 interface GenerateDiagramServiceInput {
-	/** The current diagram a revision starts from, as canonical diagram JSON. */
 	readonly base?: Readonly<Record<string, unknown>>;
 	readonly model?: SupportedGenerationModel;
 	readonly prompt: string;
@@ -114,7 +113,6 @@ export const StudioGenerationLive = Layer.effect(
 					});
 				}
 				const client = yield* clientForBindings(env.AI, studioAi.gatewayId, route);
-				// A revision keeps the logos its current diagram names, as well as any the request adds.
 				const logos = logosNamedIn(
 					// @effect-diagnostics-next-line globalJsonInEffect:off -- The prompt adapter preserves the exact JSON text appended for an existing base diagram.
 					input.base ? `${input.prompt}\n${JSON.stringify(input.base)}` : input.prompt,

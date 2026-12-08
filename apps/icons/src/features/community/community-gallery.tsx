@@ -30,9 +30,7 @@ export interface CommunityGalleryProps {
 	readonly hasMore?: boolean;
 	readonly loadingMore?: boolean;
 	readonly onLoadMore?: () => void;
-	/** The icon `/community/<slug>` opens, wherever it sits in the list. */
 	readonly initialIcon?: CommunityIconEntry;
-	/** A linked icon that is not published, or could not be loaded. */
 	readonly linked?: { readonly slug: string; readonly status: "error" | "missing" };
 	readonly onRetryLinked?: () => void;
 }
@@ -140,7 +138,6 @@ export function CommunityGallery({
 
 	return (
 		<TooltipProvider>
-			{/* The first pointer or focus on the page fetches the export code, so a copy never waits on it. */}
 			<div
 				className="icons-product"
 				onFocus={preloadExcalidrawExport}
@@ -193,7 +190,6 @@ export function CommunityGallery({
 									type="button"
 								>
 									<Icon name="download" aria-hidden="true" />
-									{/* A phone keeps the verb; Names beside it says which. */}
 									<span>
 										{"Download "}
 										<span className="community-download__scope">
@@ -207,7 +203,6 @@ export function CommunityGallery({
 								</div>
 							</div>
 
-							{/* An empty gallery's state says what a zero count would. */}
 							<div className="icons-results-bar" data-empty={empty ? "true" : undefined}>
 								<p
 									aria-live="polite"

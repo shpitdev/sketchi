@@ -27,7 +27,6 @@ import { STUDIO_RAN_OUT_REPLY } from "../studio-reply.server";
 type GatewayData = Parameters<CloudflareAiGateway["run"]>[0];
 const spec = { title: "Review", nodes: { start: "Open", end: "Done" }, edges: [["start", "end"]] };
 const event = (value: unknown) => `data: ${JSON.stringify(value)}\n\n`;
-// Anthropic Messages stream events, as the gateway relays them.
 const messageStart = {
 	type: "message_start",
 	message: {
@@ -123,7 +122,6 @@ it("keeps the gateway settings, all family contracts and compact build results o
 	)(calls[0]?.query);
 	// Haiku 5.5 answers 400 to any temperature.
 	expect(calls[0]?.query).not.toHaveProperty("temperature");
-	// The shared rules end in a cache breakpoint, so every chat reads them from the cache.
 	expect(first.system[0]?.cache_control).toEqual({ type: "ephemeral", ttl: "1h" });
 	const expected = [...families]
 		.sort((a, b) => a.docs.studioOrder - b.docs.studioOrder)
@@ -194,7 +192,6 @@ function buildResults<A>(body: string, schema: Schema.Codec<A, unknown>) {
 		});
 }
 
-// The independent review's prepared inputs: neither passes the raw tool schema.
 const orgChartShorthand = {
 	spec: {
 		title: "Engineering",
@@ -272,7 +269,6 @@ it.each([true, false])(
 		expect(result.body).not.toContain('"type":"TOOL_CALL_RESULT"');
 		expect(result.body).not.toContain(STUDIO_RAN_OUT_REPLY);
 		expect(result.body).toContain('"type":"RUN_FINISHED"');
-		// An unfinished call must not be replayed as an executable call on the retry.
 		expect(JSON.stringify(result.calls[1]?.query)).not.toContain("toolu_1");
 	},
 );
@@ -352,7 +348,6 @@ it.each(["request", "response body", "response body with stalled gateway cleanup
 			const stopping = boundary === "request" ? abort.abort() : reader.cancel();
 			await Effect.runPromise(Deferred.await(cancelled));
 			await body;
-			// Neither the client nor waitUntil should depend on releasing the gateway's cleanup.
 			await stopping;
 			expect(pending.length).toBeGreaterThan(0);
 			await Promise.all(pending);
@@ -443,7 +438,6 @@ it.each(["response headers", "the next event"])(
 			push(messageStart);
 			push(start);
 			await until('"type":"TOOL_CALL_START"');
-			// Active events keep a turn alive past the bound in total.
 			for (const text of ["alpha", "bravo"]) {
 				await adjust(almost);
 				push({ ...delta, delta: { type: "input_json_delta", partial_json: text } });
@@ -540,7 +534,6 @@ describe("Studio build results the model reads", () => {
 		);
 
 	it("keeps the scene, its files and the normalized spec out of every model call", async () => {
-		// The history a client replays carries an earlier build's full result, scene and all.
 		const earlier: BuildFlowchartResult = await Effect.runPromise(build({ spec }));
 		expect(JSON.stringify(earlier)).toContain('"elements"');
 		const { model, calls } = await mockModel([
@@ -613,7 +606,6 @@ describe("Studio build results the model reads", () => {
 	it("keeps a long conversation on a large diagram within the request limits", async () => {
 		const earlier: BuildFlowchartResult = await Effect.runPromise(build({ spec }));
 		if (!earlier.ok) throw new Error("The release review should build.");
-		// A large diagram: each accepted result carries a scene of about 16k characters.
 		const large = {
 			...earlier,
 			artifact: {

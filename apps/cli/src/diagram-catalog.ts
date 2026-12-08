@@ -5,14 +5,12 @@ import { validateStorageId } from "./document";
 import { CliStorageError } from "./errors";
 import { DiagramStore } from "./store/service";
 
-/** The id alias that names the newest diagram. */
 export const LATEST_DIAGRAM = "latest";
 
 function isAvailable(entry: DiagramListEntry): entry is DiagramSummary {
 	return !("status" in entry);
 }
 
-/** Creation time, or for records older than createdAt, when the record last changed. */
 export function entryTime(entry: DiagramListEntry): number | undefined {
 	for (const value of [entry.createdAt, entry.updatedAt]) {
 		if (value === undefined) continue;
@@ -26,7 +24,6 @@ function compareCodeUnits(left: string, right: string): number {
 	return left < right ? -1 : left > right ? 1 : 0;
 }
 
-/** Newest first; undated records follow by id, and unreadable records come last. */
 export function newestFirst(entries: ReadonlyArray<DiagramListEntry>): DiagramListEntry[] {
 	return [...entries].sort((left, right) => {
 		const leftAvailable = isAvailable(left);
@@ -47,7 +44,6 @@ export interface DiagramQuery {
 	readonly type?: string;
 }
 
-/** Every word of the text must appear in the title, id, or prompt; case-insensitive. */
 export function matchesQuery(entry: DiagramListEntry, query: DiagramQuery): boolean {
 	if (query.type !== undefined && entry.type !== query.type) return false;
 	const words = (query.text ?? "").toLowerCase().split(/\s+/u).filter(Boolean);
@@ -87,7 +83,6 @@ function editDistance(left: string, right: string): number {
 	return previous[right.length] ?? 0;
 }
 
-/** Up to three ids that look like what was typed: containing it, or a few edits away. */
 function closestIds(input: string, ids: ReadonlyArray<string>): string[] {
 	const needle = input.toLowerCase();
 	const budget = Math.max(2, Math.floor(needle.length / 3));

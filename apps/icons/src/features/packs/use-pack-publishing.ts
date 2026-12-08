@@ -2,11 +2,6 @@ import { useCallback, useState } from "react";
 
 import type { PackExcalidrawState, PublishResult } from "./publication";
 
-/**
- * The packs' Excalidraw states as the server rendered them, updated when a
- * visitor publishes one here: it gets its install link and its open pull
- * request, and is not offered again.
- */
 export function usePackPublishing(initial: Readonly<Record<string, PackExcalidrawState>> = {}) {
 	const [states, setStates] = useState(initial);
 	const [publishing, setPublishing] = useState<string | undefined>(undefined);

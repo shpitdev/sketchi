@@ -10,10 +10,6 @@ import { handleSketchiMcpRequest } from "./features/mcp/mcp.server";
 import type { StudioRequestBoundary } from "./server/runtime.server";
 import type { StudioEnv } from "./server/studio-env.server";
 
-/**
- * Studio's HTTP API: chat, projects, and the diagrams and icon-draw API. Each request runs in its
- * own Studio request context; a path or method no route serves answers 404.
- */
 async function serveApi(pathname: string, boundary: StudioRequestBoundary): Promise<Response> {
 	const { request } = boundary;
 	const { runStudioEffect } = await import("./server/runtime.server");

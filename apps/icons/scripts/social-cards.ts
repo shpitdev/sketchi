@@ -21,7 +21,6 @@ import { SITE_CARD_ALT } from "../src/shared/site";
 
 const fontDirectory = resolve(import.meta.dirname, "../public/fonts/Excalifont");
 let excalifont: Promise<Uint8Array[]> | undefined;
-/** Some marks letter a word in Excalifont, as Excalidraw does. */
 function marksFonts(): Promise<Uint8Array[]> {
 	excalifont ??= (async () => {
 		const files = (await readdir(fontDirectory)).filter((file) => file.endsWith(".woff2")).sort();

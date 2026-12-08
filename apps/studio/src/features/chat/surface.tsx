@@ -21,10 +21,8 @@ import { Suggestion } from "@/components/ai-elements/suggestion";
 import { type ArtifactFileUrls } from "@/features/artifacts/artifact-view-client";
 import { DEPLOY_PIPELINE_SCENE } from "./deploy-pipeline-sample";
 
-/** The sample never changes, so it is converted once. */
 const DEPLOY_PIPELINE_DRAWING = convertSceneToExcalidraw(DEPLOY_PIPELINE_SCENE);
 
-/** Each chip shows a short label and sends the full prompt. */
 const STARTERS = [
 	{
 		label: "AWS architecture",
@@ -343,8 +341,6 @@ export function StudioComposer({
 					/>
 				</PromptInputBody>
 				<PromptInputFooter className="justify-end">
-					{/* After a failed request the button still sends (a retry), so it keeps
-					    the send glyph; the error message above says what went wrong. */}
 					<PromptInputSubmit
 						aria-label={status === "submitted" || status === "streaming" ? "Stop" : "Send"}
 						disabled={!hydrated}

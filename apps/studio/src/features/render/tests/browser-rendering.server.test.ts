@@ -29,7 +29,6 @@ const transientMessage =
 	"Unable to connect to browser: code: 410: message: Browser not running (state: unhealthy)";
 const harnessUrl = "https://studio.test/codemode-export-harness";
 
-/** A Browser Run session whose harness page exports "PNG" on every call. */
 function mockBrowser() {
 	let connected = true;
 	const page = {
@@ -70,13 +69,10 @@ const renderPng = (input: PngRenderRequest) =>
 
 const poolLayer = BrowserRenderPool.layer(browserBinding);
 
-/** Wake times of the test-clock sleeps forked renders are waiting on. */
 const pendingWakes: number[] = [];
 const pendingWakesAt = (millis: number) => pendingWakes.filter((wake) => wake === millis).length;
-/** Whether a forked render is parked on a sleep that wakes by `millis`. */
 const parkedBy = (millis: number) => pendingWakes.some((wake) => wake <= millis);
 
-/** The test clock, recording each pending sleep so a test can wait for pool state instead of wall time. */
 const trackedClock = Layer.effect(
 	Clock.Clock,
 	TestClock.testClockWith((clock) =>
@@ -100,11 +96,9 @@ const trackedClock = Layer.effect(
 
 const macrotask = Effect.promise(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
 
-/** Lets forked renders run until `ready` holds; a state that never comes fails on the test timeout. */
 const waitUntil = (ready: () => boolean): Effect.Effect<void> =>
 	Effect.suspend(() => (ready() ? Effect.void : macrotask.pipe(Effect.andThen(waitUntil(ready)))));
 
-/** Lets forked renders act on a clock step before a check that nothing happened, without wall time. */
 const yieldTurns = Effect.replicateEffect(macrotask, 10, { discard: true });
 
 describe("Browser Run harness page pool", () => {
@@ -123,7 +117,6 @@ describe("Browser Run harness page pool", () => {
 				.mockRejectedValueOnce(new Error(transientMessage))
 				.mockImplementation(async () => mockBrowser().browser);
 
-			// Independent harnesses request acquisitions without assuming pool growth timing.
 			const renders = yield* Effect.forkChild(
 				Effect.all(
 					Array.from({ length: 3 }, (_, index) =>
@@ -134,7 +127,6 @@ describe("Browser Run harness page pool", () => {
 					},
 				),
 			);
-			// Each failed launch backs off 250ms, then waits for the launch window.
 			yield* waitUntil(() => pendingWakesAt(250) === 3);
 			expect(launchMock).toHaveBeenCalledTimes(3);
 			yield* TestClock.adjust(250);

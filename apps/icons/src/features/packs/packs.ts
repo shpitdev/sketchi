@@ -8,34 +8,18 @@ import {
 	type IconDrawings,
 } from "../catalog/drawings";
 
-/**
- * A pack is a ready-made Excalidraw library: the drawn marks of some catalog
- * collections, or of the whole catalog. Membership is by collection, so a
- * mark drawn or added to one of them joins the pack on the next build.
- */
 export interface IconPackDefinition {
 	readonly id: string;
 	readonly name: string;
-	/** Collections the pack draws from; omitted, it holds every drawn mark. */
+	/** Omitted, the pack holds every drawn mark. */
 	readonly collections?: readonly string[];
-	/** Marks from other collections the pack also holds, such as the vendor's own logo. */
 	readonly marks?: readonly string[];
-	/** Marks its preview shows, in order; missing or undrawn ones are skipped. */
 	readonly featured: readonly string[];
-	/**
-	 * What the pack is called in Excalidraw's library collection: a name and
-	 * one plain English sentence. Only a pack with a listing can be published
-	 * there.
-	 */
 	readonly excalidrawListing?: { readonly name: string; readonly description: string };
 }
 
 export const ALL_ICONS_PACK_ID = "all";
 
-/**
- * Packs a wide shelf shows before "More packs": the whole catalog and the
- * vendor packs, two rows on a laptop so the icons stay on the first screen.
- */
 export const SHELF_FIRST_PACK_IDS: ReadonlySet<string> = new Set([
 	ALL_ICONS_PACK_ID,
 	"palantir",
@@ -245,7 +229,6 @@ export const ICON_PACKS: readonly IconPackDefinition[] = [
 	},
 ];
 
-/** One drawn mark in a pack: its library item is named after the product. */
 export const PackIcon = Schema.Struct({
 	slug: Schema.String,
 	name: Schema.String,
@@ -253,11 +236,9 @@ export const PackIcon = Schema.Struct({
 });
 export interface PackIcon extends Schema.Schema.Type<typeof PackIcon> {}
 
-/** What the home page and a pack's page show before its icons load. */
 export const PackSummary = Schema.Struct({
 	id: Schema.String,
 	name: Schema.String,
-	/** A hash of the built library: what a submission to Excalidraw is recorded against. */
 	version: Schema.String,
 	count: Schema.Number,
 	preview: Schema.Array(PackIcon),
@@ -286,7 +267,6 @@ export function packIcons(
 	});
 }
 
-/** The featured marks the pack holds, topped up from the rest of it. */
 export function packPreview(
 	pack: IconPackDefinition,
 	members: readonly PackIcon[],
@@ -320,14 +300,12 @@ export function packPagePath(id: string): string {
 	return `/packs/${id}`;
 }
 
-/** The pack's drawn marks, which its page loads instead of the whole catalog. */
 export function packIconsPath(id: string): string {
 	return `/packs/${id}.icons.json`;
 }
 
 const isPackIcon = Schema.is(PackIcon);
 
-/** A pack's published marks; an entry that is not a drawn mark is dropped, not fatal. */
 export const PublishedPackIcons = Schema.Array(Schema.Unknown).pipe(
 	Schema.decodeTo(Schema.Array(PackIcon), {
 		decode: SchemaGetter.transform(Arr.filter(isPackIcon)),
@@ -345,7 +323,7 @@ export interface LibraryStyle {
 
 const NAMED_SUFFIX = "-with-names";
 
-/** The pack as an Excalidraw library; the whole catalog keeps its original URL. */
+/** The whole catalog keeps its original URL. */
 export function packLibraryPath(id: string, { named = false }: LibraryStyle = {}): string {
 	if (id === ALL_ICONS_PACK_ID) return named ? DRAWINGS_NAMED_LIBRARY_PATH : DRAWINGS_LIBRARY_PATH;
 	return `/packs/${id}${named ? NAMED_SUFFIX : ""}.excalidrawlib`;
@@ -374,7 +352,6 @@ export function isExcalidrawInstallUrl(href: string): boolean {
 	);
 }
 
-/** A pack version: the first 16 hex digits of the SHA-256 of its library file. */
 export async function packVersion(library: string): Promise<string> {
 	const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(library));
 	return Array.from(new Uint8Array(digest).subarray(0, 8), (byte) =>
@@ -390,10 +367,6 @@ const isPublishedPack = Schema.is(
 	Schema.Struct({ ...PackSummary.fields, preview: Schema.Array(Schema.Unknown) }),
 );
 
-/**
- * The published index, keeping only packs this build defines. A malformed
- * entry, or a preview mark that is not drawn, is dropped rather than fatal.
- */
 export const PublishedPackIndex = Schema.Array(Schema.Unknown).pipe(
 	Schema.decodeTo(Schema.Array(PackSummary), {
 		decode: SchemaGetter.transform(

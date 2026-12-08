@@ -10,7 +10,6 @@ import { useRef, useState } from "react";
 
 export interface CopyButtonProps {
 	value: string;
-	/** What is being copied, for the accessible name (e.g. "install command"). */
 	label?: string;
 }
 

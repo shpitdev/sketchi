@@ -72,7 +72,6 @@ const ExecuteBuildArtifactContract = Schema.Struct({
 	artifactId: Schema.optionalKey(Schema.String),
 	diagramId: Schema.optionalKey(Schema.String),
 	formats: ExecuteArtifactDeliveryContract.fields.formats,
-	/** The artifact an edit started from. */
 	provenance: Schema.optionalKey(Schema.Struct({ sourceArtifactId: Schema.String })),
 });
 const BUILD_OPERATIONS = [
@@ -92,7 +91,6 @@ const ExecuteBuildContract = Schema.Struct({
 	quality: Schema.optionalKey(Schema.Unknown),
 	artifact: Schema.optionalKey(ExecuteBuildArtifactContract),
 	partial: Schema.optionalKey(ExecuteBuildArtifactContract),
-	/** The edits an editFlowchart applied. */
 	edits: Schema.optionalKey(Schema.Unknown),
 	issues: Schema.Array(BuildIssue).pipe(Schema.mutable),
 });
@@ -154,10 +152,6 @@ function compactBuildResult(value: unknown, builds: readonly ExecuteBuild[]): un
 	}
 	return value;
 }
-/**
- * A flowchart built from a request it misses in part is still delivered, but the caller first
- * gets one chance to fix it with an edit. An edit's own misses do not hold delivery again.
- */
 function coverageNotice(
 	delivery: ArtifactDelivery | undefined,
 	builds: readonly (ExecuteBuild | undefined)[],
@@ -188,7 +182,6 @@ const ExecuteResultContract = Schema.Struct({
 	builds: Schema.Array(ExecuteBuildContract).pipe(Schema.mutable),
 	artifactDelivery: Schema.optionalKey(ExecuteArtifactDeliveryContract),
 	finalResponseText: Schema.optionalKey(Schema.String),
-	/** What an accepted flowchart misses of the request it was given, to fix before answering. */
 	coverageNotice: Schema.optionalKey(Schema.String),
 	ok: Schema.Boolean,
 	result: Schema.optionalKey(Schema.Unknown),
@@ -386,7 +379,6 @@ function artifactDeliveryFrom(
 		...(sceneUrl ? { sceneUrl } : {}),
 	};
 }
-/** Toolkit decodes once; execute owns its sandbox and every host callback fiber. */
 export const executeSketchiCodeMode = Effect.fn("studio.mcp.execute")(function* (
 	input: typeof ExecuteRequestSchema.Type,
 ) {

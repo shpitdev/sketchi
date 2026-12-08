@@ -1,15 +1,9 @@
 import { CopyButton } from "./copy-button";
 
 export interface CommandBlockProps {
-	/** Exactly what the copy button writes; shell commands must run as pasted. */
+	/** Shell commands must run as pasted. */
 	value: string;
-	/** What the block holds, for the copy button's accessible name. */
 	label: string;
-	/**
-	 * `code` keeps every line as written and scrolls sideways when a line is
-	 * too long, so a path or URL never breaks. `prose` is for chat prompts:
-	 * it wraps between words.
-	 */
 	kind?: "code" | "prose";
 }
 

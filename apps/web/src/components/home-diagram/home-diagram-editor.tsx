@@ -17,16 +17,12 @@ import {
 import { HOME_DIAGRAM } from "./home-diagram-data";
 
 export interface HomeDiagramEditorProps {
-	/** Excalidraw's editor, from editor's loader. */
 	Excalidraw: ComponentType<ExcalidrawProps>;
-	/** Makes the step that releases a route a drag folds through its own shape. */
 	releaseRoutes: () => ReturnType<typeof createFoldedRouteRelease>;
 	scene: ExcalidrawInitialDataState;
-	/** Rendered width of the image this editor replaces. */
 	width: number;
 }
 
-/** How long the drawing takes to settle clear of the toolbars. */
 const SETTLE_MS = 320;
 
 /**
@@ -111,11 +107,6 @@ export function HomeDiagramEditor({
 	);
 }
 
-/**
- * Eases Excalidraw's camera from `from` to `to`, or jumps there when the
- * visitor prefers less motion. A press on the canvas stops it, so the move
- * never fights the visitor. Returns a function that stops it.
- */
 function moveCamera(
 	api: ExcalidrawImperativeAPI,
 	from: Camera,

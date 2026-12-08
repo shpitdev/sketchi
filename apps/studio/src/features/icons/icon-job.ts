@@ -9,7 +9,6 @@ import type {
 
 /** Must match the catalog's look-alike render size, so features compare like for like. */
 const MEASURE_SIZE = 256;
-/** White space around the trimmed mark, as a share of its longer side. */
 const MARGIN = 0.08;
 
 export type IconScenePngExport = (

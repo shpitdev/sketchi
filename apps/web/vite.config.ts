@@ -11,7 +11,6 @@ export default defineConfig({
 	cacheDir: viteCacheDir("web"),
 	publicDir: new URL("./public", import.meta.url).pathname,
 	plugins: [
-		// The home diagram's editor draws with Excalidraw's fonts from /fonts/.
 		excalidrawFonts(),
 		workerVitePlugin("web"),
 		tanstackStart({

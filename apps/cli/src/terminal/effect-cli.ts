@@ -1,7 +1,4 @@
-/**
- * Reviewed boundary for Effect's stable CLI package.
- * No other Sketchi CLI source may import `effect/cli` directly.
- */
+// No other Sketchi CLI source may import `effect/cli` directly.
 import { Console, Effect, Option } from "effect";
 import { Argument, CliConfig, CliError, CliOutput, Command, Flag, GlobalFlag } from "effect/cli";
 
@@ -86,7 +83,6 @@ export function invalidFlagValue(name: string, value: string, expected: string) 
 	});
 }
 
-/** Usage errors use the first --output value before the -- separator; the parser rejects repeats. */
 export function requestedOutputFormat(args: ReadonlyArray<string>): OutputFormat {
 	for (const [index, argument] of args.entries()) {
 		if (argument === "--") break;

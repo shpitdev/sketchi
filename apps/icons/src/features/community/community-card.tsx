@@ -7,7 +7,6 @@ import { drawnNames } from "../browser/drawn-names";
 import { previewMode } from "../browser/preview-mode";
 import { DrawnIcon } from "../../components/drawn-icon";
 
-/** One community icon. The tile copies it as Excalidraw shapes; the corner opens its details. */
 export function CommunityCard({
 	copied,
 	icon,
@@ -39,7 +38,6 @@ export function CommunityCard({
 					/>
 					<span className="icon-card__copy-cue">{copied ? "Copied" : "Copy"}</span>
 				</span>
-				{/* Named, the tile already writes the name. */}
 				{named ? null : <span className="icon-card__name">{icon.name}</span>}
 				<span className="icon-card__collection community-card__slug" id={metaId}>
 					{icon.slug}

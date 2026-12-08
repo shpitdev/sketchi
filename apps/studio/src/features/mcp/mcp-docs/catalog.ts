@@ -111,7 +111,6 @@ const DELIVERY_OPTIONS = `{ artifactFormats: ["scene", "excalidraw", "png"], inl
 const FLOWCHART_EDIT_SPEC = `editFlowchart({ artifactId, edits }) changes a built flowchart; no read first. ${FLOWCHART_EDIT_RULES.ops}`;
 const FLOWCHART_EDIT_LINES = [FLOWCHART_EDIT_RULES.refs];
 
-/** The editFlowchart topic: the edit list, what it keeps, and the request type. */
 const FLOWCHART_EDIT_DOCS = [
 	FLOWCHART_EDIT_SPEC,
 	...FLOWCHART_EDIT_LINES,

@@ -78,7 +78,6 @@ const createStudioModel = Effect.fn("playground.ai.model")(function* () {
 	}).pipe(
 		Effect.provideService(AnthropicClient.AnthropicClient, {
 			...client,
-			// The idle bound covers the wait for headers and then each gap between events.
 			createMessageStream: (options) =>
 				client.createMessageStream(options).pipe(
 					Effect.timeoutOrElse({

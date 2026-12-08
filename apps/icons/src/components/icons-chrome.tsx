@@ -14,10 +14,8 @@ export function IconsChrome({
 	onOpenCommands,
 }: {
 	children: ReactNode;
-	/** Platform label for the palette shortcut, e.g. "⌘K" or "Ctrl K", shown in the tooltip. */
 	commandShortcut?: string;
 	detailOpen: boolean;
-	/** Opens the command palette; a page without one shows no trigger. */
 	onOpenCommands?: () => void;
 }) {
 	return (
@@ -34,7 +32,6 @@ export function IconsChrome({
 						</span>
 						<SketchiWordmark />
 					</a>
-					{/* The current set's link carries aria-current; a pack's page is in neither. */}
 					<nav aria-label="Icon sets" className="icons-sets">
 						<Link to="/">Catalog</Link>
 						<Link to="/community">Community</Link>

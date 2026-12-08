@@ -3,7 +3,6 @@ import type { AgUiSchema } from "effect/ai";
 import { studioRequestResult } from "./studio-model-result";
 
 export const MAX_CHAT_MESSAGES = 64;
-/** The most characters one Studio chat request's messages may serialize to, tool payloads included. */
 export const MAX_CHAT_TOTAL_CHARACTERS = 32_000;
 
 export function messageText(message: AgUiSchema.Message | undefined): string {
@@ -69,12 +68,6 @@ function parseJson(text: string): unknown {
 	}
 }
 
-/**
- * The conversation as a request sends it: user messages, and each assistant message's text and
- * the tool calls that have a result, each result right after its call and compacted. Reasoning
- * and unfinished calls stay in the browser. Returns the ids of the calls that saved a diagram,
- * and each sent message in the form the request limits count.
- */
 function requestConversation(messages: readonly AgUiSchema.Message[]) {
 	const results = new Map<string, AgUiSchema.ToolMessage>();
 	for (const message of messages)
@@ -137,15 +130,6 @@ function requestConversation(messages: readonly AgUiSchema.Message[]) {
 	return { sent, saved, counted };
 }
 
-/**
- * The messages a Studio chat request sends: each earlier build as its compact result, and only
- * as many of the latest exchanges as the request limits hold. An exchange is a user message and
- * the replies after it; older exchanges are dropped first, and the latest one always goes, so a
- * request too large on its own still reaches the server, which says so. When the exchange that
- * saved the latest diagram does not fit whole, its build call and result still go ahead of the
- * newer exchanges, within the same limits: every edit sends its diagram's complete spec and
- * builds on that one, and the result carries the logos it drew.
- */
 export function studioChatRequestMessages(
 	messages: readonly AgUiSchema.Message[],
 ): AgUiSchema.Message[] {
@@ -159,7 +143,6 @@ export function studioChatRequestMessages(
 		else current.push(message);
 	}
 	const latestSave = exchanges.findLastIndex((exchange) => exchange.some(savedBuild));
-	// The exchange cut to the diagram it saved: the reply's last accepted build call and its result.
 	const pinned = ((): AgUiSchema.Message[] => {
 		const exchange = exchanges[latestSave] ?? [];
 		const reply = exchange.findLast(savedBuild);
@@ -191,7 +174,6 @@ export function studioChatRequestMessages(
 	let oldest = exchanges.length;
 	for (let index = exchanges.length - 1; index >= 0; index -= 1) {
 		const candidate = [exchanges[index] ?? [], ...kept];
-		// Room stays for the saved diagram while it is older than every exchange kept.
 		const tried = latestSave < index ? [pinned, ...candidate] : candidate;
 		if (kept.length > 0 && !fits(tried)) break;
 		kept = candidate;

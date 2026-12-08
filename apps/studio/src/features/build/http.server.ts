@@ -89,10 +89,6 @@ const notJson = requestRefusal(
 	"Send one JSON object.",
 );
 
-/**
- * Records the call as a usage event and answers with its result: an accepted result as the
- * success, a refusal as the failure HttpApi sends with its status.
- */
 const answer = Effect.fn("playground.http.answer")(function* <
 	A extends { readonly ok: true },
 	B extends { readonly ok: false; readonly status: FailureStatus },
@@ -118,10 +114,6 @@ type Accepted<T> = Extract<T, { readonly ok: true }>;
 type Refused<T> = Extract<T, { readonly ok: false }>;
 type RequestRefusal = ReturnType<typeof requestRefusal>;
 
-/**
- * Reads a bounded body and runs one operation over it, refusing a body too large or not JSON.
- * Callers name the operation's accepted and refused results.
- */
 const runOperation = Effect.fn("playground.http.operation")(function* <
 	A extends { readonly ok: true },
 	B extends { readonly ok: false; readonly status: FailureStatus },
@@ -291,7 +283,6 @@ const CanvasLive = HttpApiBuilder.group(DiagramsHttpApi, "canvas", (handlers) =>
 				operation: "applyDiagramPatch",
 				label: "Artifact patch",
 				maxBytes: MAX_CANVAS_REQUEST_BYTES,
-				// The route's artifact is the source when the body names none.
 				input: (body) =>
 					Predicate.isObject(body)
 						? { ...body, source: body.source ?? { artifactId: params.artifactId } }
@@ -336,10 +327,7 @@ const diagramsApp = HttpRouter.toWebHandler(
 	{ disableLogger: true, routerConfig: { maxParamLength: 2048 } },
 );
 
-/**
- * Serves one diagrams or icon-draw API request in the request's own context. It opens no span,
- * so the router records the matched route (`http.route`) on the request's span.
- */
+/** Opens no span, so the router records the matched route (`http.route`) on the request's span. */
 export const serveDiagramsApi = Effect.fnUntraced(function* (request: Request) {
 	const ids = yield* StudioCodeModeUsage;
 	const usage = { ...(yield* ids.createContext), startedAt: yield* Clock.currentTimeMillis };
@@ -355,7 +343,6 @@ export const serveDiagramsApi = Effect.fnUntraced(function* (request: Request) {
 		diagramsApp.handler(request, Context.add(context, CurrentCodeModeUsage, usage)),
 	);
 	response.headers.set("Cache-Control", "no-store");
-	// Every write operation is a usage event; its ids let a caller find it.
 	if (request.method !== "GET")
 		for (const [name, value] of Rec.toEntries(codeModeUsageResponseHeaders(usage)))
 			response.headers.set(name, value);

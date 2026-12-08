@@ -28,7 +28,6 @@ export const Route = createRootRoute({
 			{ property: "og:title", content: "Sketchi Playground" },
 			{ property: "og:description", content: DESCRIPTION },
 			{ property: "og:url", content: "https://playground.sketchi.app/" },
-			// sketchi.app's card (apps/web/src/lib/site-meta.ts), by absolute URL for crawlers.
 			{ property: "og:image", content: CARD.url },
 			{ property: "og:image:type", content: "image/png" },
 			{ property: "og:image:width", content: "1200" },
@@ -42,8 +41,6 @@ export const Route = createRootRoute({
 		],
 		links: [
 			{ rel: "icon", href: "/icon.svg", type: "image/svg+xml" },
-			// Excalifont's Latin subset is the face Excalidraw draws diagram text
-			// in; preload it so a diagram paints in it without reflowing.
 			{
 				rel: "preload",
 				as: "font",

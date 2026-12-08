@@ -70,7 +70,6 @@ async function successBody(
 	});
 }
 
-/** Responses without styles never patch. */
 const unusedPatcher = Layer.succeed(DiagramPatcher, { patch: () => Effect.die("unused patch") });
 
 function stubFetch(
@@ -83,7 +82,6 @@ function stubFetch(
 	};
 }
 
-/** Answer the request only after `edit` commits through its own runtime, as a competing writer would. */
 function stubFetchAfter<A, E>(edit: Effect.Effect<A, E>, response: string) {
 	return stubFetch(async () => {
 		await Effect.runPromise(edit);

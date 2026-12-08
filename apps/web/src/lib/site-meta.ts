@@ -2,14 +2,9 @@ export const SITE_URL = "https://sketchi.app";
 
 const SITE_NAME = "Sketchi";
 
-/** What the home page and pages without their own copy say Sketchi does. */
 export const SITE_DESCRIPTION =
 	"Describe a diagram and Sketchi draws it in Excalidraw, with product logos, ready to edit. Use it in the browser, a coding agent or the terminal.";
 
-/**
- * The link-preview card crawlers show for every page, and the Playground's too.
- * `pnpm nx run web:social-card` draws it; its diagram is real Sketchi output.
- */
 export const OG_IMAGE = {
 	url: `${SITE_URL}/media/sketchi-card.png`,
 	width: "1200",
@@ -18,7 +13,6 @@ export const OG_IMAGE = {
 	alt: "The Sketchi wordmark beside a hand-drawn architecture diagram Sketchi made: a Next.js app on Vercel and a GitHub webhook call an API on Cloudflare Workers, which reads Postgres and caches in Redis.",
 } as const;
 
-/** A route-head meta entry (subset of what TanStack Router accepts). */
 type MetaTag =
 	| { title: string }
 	| { name: string; content: string }
@@ -31,10 +25,6 @@ function absoluteUrl(path: string): string {
 	return `${SITE_URL}${normalized}`;
 }
 
-/**
- * Page-agnostic social meta that is identical on every page. Rendered once
- * from the root route so it applies site-wide.
- */
 export function siteSocialMeta(): MetaTag[] {
 	return [
 		{ property: "og:type", content: "website" },
@@ -53,21 +43,16 @@ export function siteSocialMeta(): MetaTag[] {
 export interface PageMetaInput {
 	title: string;
 	description: string;
-	/** Route path, e.g. "/" or "/docs". Used for og:url and canonical. */
 	path: string;
 	/**
-	 * Emit a canonical link. Defaults to true. Layout routes that also match
+	 * Layout routes that also match
 	 * their children (e.g. `/agents`) pass `false` so the canonical is left to
 	 * the deepest matched route and never duplicated.
 	 */
 	canonical?: boolean;
 }
 
-/**
- * Per-page title, description, and OpenGraph/Twitter text, plus a self-
- * referential canonical. Meta entries dedupe by name/property with the deepest
- * route winning, so a child route's values override the root defaults.
- */
+/** Meta entries dedupe by name/property with the deepest route winning, so a child route's values override the root defaults. */
 export function pageMeta({ title, description, path, canonical = true }: PageMetaInput): {
 	meta: MetaTag[];
 	links?: LinkTag[];

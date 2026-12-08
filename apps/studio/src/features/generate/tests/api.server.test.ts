@@ -60,7 +60,6 @@ const sankeyAnswer = {
 
 function generationText(diagram: Readonly<Record<string, unknown>>): string {
 	const { title, type, ...diagramWithoutTitle } = diagram;
-	// A drawn flowchart fixture reaches the model's answer as its document.
 	if (type === "flowchart" && Array.isArray(diagram["nodes"])) {
 		const { title: documentTitle, ...document } = scenarioFlowchartDocument(
 			Schema.decodeUnknownSync(FlowchartDiagram)(diagram),

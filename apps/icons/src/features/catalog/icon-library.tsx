@@ -51,10 +51,7 @@ import { SelectionBar } from "./selection-bar";
 import { useIconSources } from "./use-icon-sources";
 import { ViewSwitch } from "./view-switch";
 
-/**
- * Links, buttons and form controls, which keep their own arrow and Enter keys.
- * Hotkeys only leaves a checkbox its Space key, so the grid checks this itself.
- */
+/** Hotkeys only leaves a checkbox its Space key, so the grid checks this itself. */
 function isActionTarget(target: EventTarget | null): boolean {
 	return (
 		target instanceof HTMLElement &&
@@ -64,10 +61,7 @@ function isActionTarget(target: EventTarget | null): boolean {
 
 const nonTextInputTypes = new Set(["button", "checkbox", "radio", "reset", "submit"]);
 
-/**
- * Fields where Mod+A means "select this text". The selection checkboxes are
- * inputs too, but have no text, so selection shortcuts still apply there.
- */
+/** The selection checkboxes are inputs too, but have no text, so selection shortcuts still apply there. */
 function isTextEntry(target: EventTarget | null): boolean {
 	if (!(target instanceof HTMLElement)) return false;
 	if (target instanceof HTMLInputElement) return !nonTextInputTypes.has(target.type);
@@ -109,7 +103,6 @@ export function IconLibrary({ packs }: { readonly packs?: PackShelfData }) {
 	const showSelectResults =
 		status === "ready" && results.length > 0 && (filtered || results.length <= SELECTION_LIMIT);
 	const canSelectResults = showSelectResults && pendingCount > 0 && capacityLeft > 0;
-	// The grid's keys stand down whenever a dialog or menu owns the keyboard.
 	const gridKeysActive = !detailIcon && !paletteIsOpen && !menuOpen;
 	const closeDetail = () => setDetail(undefined);
 	// Hydration-safe: the server renders "Ctrl", and Mac clients switch after.
@@ -171,7 +164,6 @@ export function IconLibrary({ packs }: { readonly packs?: PackShelfData }) {
 		[registry, showNotice],
 	);
 
-	// Stable per-card handlers keep the memoized cards from re-rendering on every page.
 	const toggleSelected = useCallback(
 		(icon: SketchiIcon) => dispatchSelection({ slug: icon.slug, type: "toggle" }),
 		[dispatchSelection],
@@ -190,10 +182,6 @@ export function IconLibrary({ packs }: { readonly packs?: PackShelfData }) {
 		searchRef.current?.focus();
 	}
 
-	/**
-	 * Copies the keyboard-highlighted icon. With nothing highlighted, Enter from
-	 * the search field falls back to the top result so "type, Enter" still works.
-	 */
 	function copyKeyboardTarget(event: KeyboardEvent, allowTopResult: boolean) {
 		if (event.defaultPrevented) return;
 		const icon =
@@ -225,8 +213,6 @@ export function IconLibrary({ packs }: { readonly packs?: PackShelfData }) {
 	const selectionBusy = busySelectionAction !== undefined;
 	const selectedLabel = plural(selectedCount, "selected SVG", "selected SVGs");
 
-	// One list of commands feeds both the palette and the keyboard shortcuts
-	// registered below, so every name and key is defined once.
 	const commands: readonly IconCommand[] = [
 		{ hotkey: "/", id: "search", name: "Search icons", run: focusSearch, takesFocus: true },
 		...commandsWhen(canSelectResults, {
@@ -325,8 +311,6 @@ export function IconLibrary({ packs }: { readonly packs?: PackShelfData }) {
 	);
 
 	useHotkeys([
-		// The palette shortcut works from anywhere, the search field included,
-		// and closes the palette again from inside it.
 		{
 			callback: () => setPaletteOpen((open) => !open),
 			hotkey: "Mod+K",
@@ -451,7 +435,6 @@ export function IconLibrary({ packs }: { readonly packs?: PackShelfData }) {
 							<IconToolbar searchRef={searchRef} />
 
 							<div className="icons-results-bar">
-								{/* "No icons found" below says what a zero count would. */}
 								<p
 									aria-live="polite"
 									className={

@@ -17,17 +17,12 @@ import { DateTime, Effect, Layer, Schema, Result } from "effect";
 
 import { StudioBindings } from "../../server/context.server";
 
-/**
- * Serves one `/api/studio/` projects request over the request's bucket and build capabilities.
- * It opens no span, so the router records the matched route (`http.route`) on the request's span.
- */
+/** Opens no span, so the router records the matched route (`http.route`) on the request's span. */
 export const serveStudioProjects = Effect.fnUntraced(function* (request: Request) {
 	const env = yield* StudioBindings;
 	const build = yield* Effect.context<ArtifactStorage | BuildRuntimeEnvironment>();
 	const sourceArtifacts = StudioSourceArtifactStore.of({
 		load: Effect.fn("playground.studio.sourceArtifact.load")(function* (artifactId: string) {
-			// Source persistence consumes only the stored scene and diagram id;
-			// HTTP URL/correlation metadata is not part of this lookup.
 			const artifact = yield* getArtifact({
 				artifactId,
 				format: "scene",
@@ -76,7 +71,6 @@ export const serveStudioProjects = Effect.fnUntraced(function* (request: Request
 					HttpServerRequest.HttpServerRequest,
 					HttpServerRequest.fromWeb(request),
 				),
-				// A path or method no route serves answers as the router does: 404.
 				Effect.catchIf(HttpServerError.isHttpServerError, (error) =>
 					error.reason._tag === "RouteNotFound"
 						? Effect.succeed(HttpServerResponse.empty({ status: 404 }))
@@ -92,7 +86,6 @@ export const serveStudioProjects = Effect.fnUntraced(function* (request: Request
 	);
 });
 
-/** Logs the failure, then answers 500 without its details. */
 function persistenceFailed(error: unknown) {
 	return Effect.logError("Studio persistence failed", { error }).pipe(
 		Effect.as(

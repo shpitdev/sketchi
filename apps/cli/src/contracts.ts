@@ -15,7 +15,6 @@ export const EXCALIDRAW_FILE = "diagram.excalidraw";
 export const REVISIONS_DIRECTORY = "revisions";
 
 export type DiagramFormat = "scene" | "excalidraw" | "png";
-/** Artifacts a record stores; PNG is always rendered on export. */
 export type StoredFormat = Exclude<DiagramFormat, "png">;
 export type OutputFormat = "text" | "json";
 export type DiagramAuthority = "canonical" | "patched" | "detached";
@@ -40,7 +39,6 @@ export const DiagramRecordManifest = Schema.Struct({
 
 export interface DiagramRecordManifest extends Schema.Schema.Type<typeof DiagramRecordManifest> {}
 
-/** Creation provenance every later revision of a record keeps. */
 export function recordProvenance(manifest: DiagramRecordManifest): {
 	readonly createdAt?: string;
 	readonly prompt?: string;
@@ -73,7 +71,6 @@ export interface PatchedDiagramArtifacts {
 }
 
 export interface StoredDiagram {
-	/** Warnings for this invocation; not persisted as record state. */
 	readonly warnings?: ReadonlyArray<BuildIssue>;
 	readonly manifest: DiagramRecordManifest;
 	readonly document: DiagramDocument;
@@ -89,10 +86,8 @@ export interface DiagramSummary {
 	readonly formats: ReadonlyArray<DiagramFormat>;
 	readonly authority: DiagramAuthority;
 	readonly documentAuthoritative: boolean;
-	/** ISO time the record was created; absent on records older than this field. */
 	readonly createdAt?: string;
 	readonly prompt?: string;
-	/** ISO time the record last changed on disk; set by list. */
 	readonly updatedAt?: string;
 }
 

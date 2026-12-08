@@ -14,7 +14,6 @@ const decodeDrawing = HttpApiClient.decodeResponse(StudioHttpApi, {
 	endpoint: "drawing",
 });
 
-/** The diagram's saved drawing, or its generated scene before the first Save. */
 const loadDiagramDrawing = Effect.fn("Studio.diagram.drawing")(function* (diagramId: string) {
 	const id = yield* Schema.decodeUnknownEffect(StudioRecordIdSchema)(diagramId);
 	const api = yield* StudioApi;
@@ -61,7 +60,6 @@ function sceneFromDrawing(drawing: StudioDrawing): ExcalidrawScene {
 	};
 }
 
-/** What a Save stores: live elements, the background, and the image files they use. */
 export function drawingFromScene(scene: ExcalidrawScene): StudioDrawing {
 	const elements = Array.filter(scene.elements, (element) => !element.isDeleted);
 	const fileIds = new Set(
@@ -80,10 +78,7 @@ export function drawingFromScene(scene: ExcalidrawScene): StudioDrawing {
 	};
 }
 
-/**
- * Identifies the drawing's content cheaply. Excalidraw bumps an element's version on
- * every content edit and never for selection, scrolling or zoom.
- */
+/** Excalidraw bumps an element's version on every content edit and never for selection, scrolling or zoom. */
 export function drawingSignature(scene: ExcalidrawScene): string {
 	const background = scene.appState.viewBackgroundColor;
 	let signature = typeof background === "string" ? background : "";

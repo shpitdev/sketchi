@@ -1,5 +1,4 @@
 export const SKETCHI_WEB_HOME_URL = "https://sketchi.app";
-/** The icons site's production origin, for absolute URLs crawlers follow. */
 const ICONS_SITE_URL = "https://icons.sketchi.app";
 export const PLAYGROUND_URL = "https://playground.sketchi.app";
 export const REPO_URL = "https://github.com/shpitdev/sketchi";
@@ -22,10 +21,6 @@ type MetaTag =
 	| { name: string; content: string }
 	| { property: string; content: string };
 
-/**
- * A page's title, description and link-preview tags. Crawlers need absolute
- * URLs, so the image and page URLs name the production host.
- */
 export function pageMeta({
 	title,
 	description,

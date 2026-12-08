@@ -1,25 +1,19 @@
 import { PORTABLE_SKILL_URL } from "../lib/portable-skill";
 
 const mcpEndpoint = "https://playground.sketchi.app/mcp";
-/** The first ask on every agent page: what a person would actually type. */
 const FIRST_DIAGRAM_PROMPT = "Use Sketchi to draw our release approval flow as a flowchart.";
 
 export type AgentSetupId = "codex" | "opencode" | "claude-code" | "antigravity";
 
 interface AgentSetupStep {
 	label: string;
-	/**
-	 * What the copy button writes. `shell` steps must run as pasted: long
-	 * commands continue onto the next line with a trailing backslash.
-	 */
+	/** `shell` steps must run as pasted: long commands continue onto the next line with a trailing backslash. */
 	value: string;
-	/** `shell` and `json` keep their lines; `prompt` is sent in the agent's chat. */
 	kind: "shell" | "json" | "prompt";
 }
 
 export interface AgentSetupEntry {
 	accent: string;
-	/** How Sketchi installs: a packaged plugin, or a skill plus the MCP server. */
 	badge: "Plugin" | "MCP";
 	href: `/agents/${AgentSetupId}`;
 	icon: `/agents/${AgentSetupId}.svg`;

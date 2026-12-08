@@ -11,11 +11,6 @@ export type JsonBody =
 
 const decodeJson = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Unknown));
 
-/**
- * Reads a JSON body of at most `maxBytes`. The native reader refuses a larger declared length
- * before reading and stops counting bytes past the limit. The span records the body as it arrived
- * (unless `recordBody` is false), or the outcome when there is none to record.
- */
 export const readJsonBody = Effect.fn("playground.http.readJsonBody")(function* (
 	request: HttpServerRequest.HttpServerRequest,
 	maxBytes: number,
@@ -49,7 +44,6 @@ export const readJsonBody = Effect.fn("playground.http.readJsonBody")(function* 
 	yield* Effect.annotateCurrentSpan({
 		"http.request.body.size": read.success.byteLength,
 		"http.request.body.outcome": body._tag,
-		// A body that carries an uploaded file is sized, not recorded.
 		...(options.recordBody === false ? {} : { [SpanContent.httpRequestBody]: text }),
 	});
 	return body;

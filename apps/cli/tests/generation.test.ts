@@ -91,7 +91,6 @@ function capturingStore(created: BuiltDiagram[]) {
 	});
 }
 
-/** Responses without styles never patch. */
 const unusedPatcher = Layer.succeed(DiagramPatcher, { patch: () => Effect.die("unused patch") });
 
 function stubFetch(handler: (request: Request) => Response | Promise<Response>): typeof fetch {
@@ -210,7 +209,6 @@ describe("prompt-assisted generation over the public generate API", () => {
 				const created: BuiltDiagram[] = [];
 				const fiber = yield* Effect.flip(runGenerate(created, fetch)).pipe(Effect.forkChild);
 				yield* Deferred.await(started);
-				// A large diagram's model calls may take two minutes; the CLI waits past them.
 				yield* TestClock.adjust("149 seconds");
 				assert.isUndefined(fiber.pollUnsafe());
 				yield* TestClock.adjust("1 second");

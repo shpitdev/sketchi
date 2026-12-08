@@ -51,7 +51,6 @@ function runScopedMessageIds<E, R>(runId: string) {
 			});
 		});
 }
-/** Studio policy over the native Chat loop. Chat alone owns history and tool rounds. */
 export function studioReplyStream<E, R>(options: {
 	readonly runId: string;
 	readonly run: () => Stream.Stream<Response.AnyPart, E, R>;
@@ -63,7 +62,6 @@ export function studioReplyStream<E, R>(options: {
 		const relay = () =>
 			Stream.suspend(() => {
 				let held: Response.AnyPart[] = [];
-				// Held text blocks whose start already went out to hold their place.
 				const placed = new Set<string>();
 				let text = "";
 				let calledTool = false;

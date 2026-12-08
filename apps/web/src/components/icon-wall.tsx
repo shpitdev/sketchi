@@ -39,7 +39,6 @@ const rowTwo = [
 	"anthropic",
 ];
 
-/** The vendor packs on Sketchi Icons, by their page ids there. */
 const ICON_PACK_LINKS = [
 	{ id: "palantir", name: "Palantir" },
 	{ id: "aws", name: "AWS" },
@@ -76,10 +75,6 @@ function Rail({ slugs, reverse }: { slugs: readonly string[]; reverse?: boolean 
 	);
 }
 
-/**
- * The logos diagrams draw, as two moving rows, and the hand-drawn packs on
- * Sketchi Icons that work in any Excalidraw drawing.
- */
 export function IconWall({ iconsHref }: IconWallProps) {
 	const iconsBase = iconsHref.replace(/\/+$/u, "");
 

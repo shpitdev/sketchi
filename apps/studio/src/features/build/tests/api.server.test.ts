@@ -24,7 +24,6 @@ function testBoundary(env: StudioEnv, request: Request) {
 	};
 }
 
-/** Every route goes through the native diagrams API, as the Worker serves it. */
 function serve(env: StudioEnv, request: Request) {
 	return runStudioEffect(serveDiagramsApi(request), testBoundary(env, request));
 }
@@ -283,7 +282,6 @@ describe("Code Mode API handlers", () => {
 			format: "scene",
 		});
 
-		// The build, the get and the patch above each record one usage capture.
 		const [build] = usageCaptures(spans);
 		expect(build).toMatchObject({
 			event: {

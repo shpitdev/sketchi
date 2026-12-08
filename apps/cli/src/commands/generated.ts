@@ -38,7 +38,6 @@ function generatedData(result: GenerateDiagramResult) {
 
 interface GenerateCommandResult extends GenerateWorkflowResult {
 	readonly clipboard: ClipboardOutcome;
-	/** Agents reading piped text need the display hint; a person at a terminal does not. */
 	readonly displayHint: boolean;
 }
 
@@ -54,7 +53,6 @@ function savedRow(artifact: GeneratedArtifact): string {
 	return artifact.destination === "-" ? row("Wrote", "stdout") : row("Saved", artifact.destination);
 }
 
-/** A skipped copy is silent: only a copy or a real failure is news. */
 function clipboardRows(outcome: ClipboardOutcome): string[] {
 	switch (outcome._tag) {
 		case "Copied":
@@ -88,7 +86,6 @@ export function textNeedsDisplayHint(): boolean {
 	return process.stdout.isTTY !== true;
 }
 
-/** Copy a freshly written PNG unless policy says not to; never fails the command. */
 export const copyGeneratedArtifact = Effect.fn("sketchi.cli.generate.copy")(function* (
 	artifact: GeneratedArtifact,
 	copy: boolean,

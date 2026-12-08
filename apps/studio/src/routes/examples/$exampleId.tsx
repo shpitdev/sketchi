@@ -21,12 +21,6 @@ interface CuratedExample {
 	title: string;
 }
 
-/**
- * Curated, read-only diagrams that the docs link to. They're authored as real
- * canonical FlowchartDocument values and rendered from the same normalized core
- * diagram used by buildFlowchart, so "how it works" stays contract-accurate
- * without persisting a new artifact for every page view.
- */
 const EXAMPLES: Record<string, CuratedExample> = {
 	"public-mindmap": {
 		title: "Public mindmap generation",
@@ -64,7 +58,6 @@ const HOW_IT_WORKS: FlowchartDocument = {
 
 type ExampleDrawing = ReturnType<typeof convertSceneToExcalidraw>;
 
-/** Curated fixtures never change, so each is drawn on its first view and reused. */
 const drawings = new Map<string, ExampleDrawing>();
 
 function exampleDrawing(exampleId: string, example: CuratedExample): ExampleDrawing {

@@ -4,10 +4,6 @@ import { type IconRecipe } from "@sketchi/drawing";
 import { previewMode as previewModeAtom } from "../features/browser/preview-mode";
 import { RecipePreview } from "./recipe-preview";
 
-/**
- * A drawing as it lands in Excalidraw: alone, or with its name written under
- * it in the same hand, in the proportions the named libraries use.
- */
 export function DrawnIcon({
 	className,
 	label,
@@ -15,9 +11,7 @@ export function DrawnIcon({
 	recipe,
 }: {
 	readonly className: string;
-	/** Accessible name; omitted, the drawing is decorative. */
 	readonly label?: string;
-	/** The name to write under the drawing; omitted, the drawing stands alone. */
 	readonly name?: string | undefined;
 	readonly recipe: IconRecipe;
 }) {

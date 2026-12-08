@@ -17,7 +17,6 @@ export interface ExportedDrawing {
 }
 
 export interface ExportOptions {
-	/** Write the icon's name under the drawing, grouped with it as one item. */
 	readonly named?: boolean;
 }
 
@@ -42,7 +41,6 @@ function round(value: number): number {
 	return Math.round(value * 100) / 100;
 }
 
-/** The name under a drawing: centered, wrapped before it outgrows the drawing. */
 function nameElement(
 	icon: ExportedDrawing,
 	id: string,
@@ -97,11 +95,6 @@ function nameElement(
 	};
 }
 
-/**
- * Where an icon lands in Excalidraw: a 96px square, drawn in the default ink
- * on white. Named, the drawing and its name share an outer group, so the two
- * select, move and resize as one and the drawing alone is a double-click away.
- */
 function excalidrawElements(
 	icon: ExportedDrawing,
 	origin: DrawingOrigin,
@@ -127,7 +120,6 @@ function excalidrawElements(
 		: drawing;
 }
 
-/** Clipboard text Excalidraw pastes as editable shapes. */
 export function excalidrawClipboard(
 	icon: ExportedDrawing,
 	origin: DrawingOrigin = "community",

@@ -1,14 +1,7 @@
-/**
- * The diagram on the home page: real Sketchi output, committed as the scene
- * Sketchi returned (public/media/home-diagram.excalidraw) and as Excalidraw's
- * SVG export of it (public/media/home-diagram.svg, written by
- * scripts/home-diagram.ts).
- */
 export const HOME_DIAGRAM = {
 	/** The request that produced the scene, word for word. */
 	prompt:
 		"A Next.js app on Vercel and a GitHub webhook call a Cloudflare Workers API, which reads Postgres and caches in Redis.",
-	/** The title Sketchi gave it; Excalidraw names saved files after it. */
 	title: "Next.js and GitHub API flow",
 	scene: "/media/home-diagram.excalidraw",
 	image: "/media/home-diagram.svg",

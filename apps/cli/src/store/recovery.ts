@@ -31,7 +31,6 @@ function transactionPid(name: string): number | undefined {
 	return Number.isSafeInteger(candidate) ? candidate : undefined;
 }
 
-/** Creates the storage root and clears transactions a dead process left behind. */
 export function makeRecovery({ fs, root }: StoreContext) {
 	const ensureOwnedDirectory = Effect.fn("sketchi.cli.storage.ensureOwnedDirectory")(function* (
 		path: string,

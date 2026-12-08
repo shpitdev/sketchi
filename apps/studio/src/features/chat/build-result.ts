@@ -43,11 +43,6 @@ export function isDiagramToolPart(part: MessagePart): part is DiagramToolPart & 
 	return families.some((family) => family.toolPart === part.type);
 }
 
-/**
- * The tool card heading, and whether the call is still being written or
- * checked. A call still waiting for input when its run is no longer active was
- * stopped, and never finishes drawing.
- */
 export function diagramToolCardStatus(
 	part: DiagramToolPart,
 	active: boolean,

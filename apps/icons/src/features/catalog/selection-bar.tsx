@@ -5,11 +5,6 @@ import { detailIcon, selection } from "./catalog-state";
 import { SELECTION_LIMIT } from "./selection";
 import type { SelectionAction } from "./use-icon-sources";
 
-/**
- * Appears once anything is selected. The count covers the whole selection,
- * and icons the current search or filter hides are called out so they are
- * never exported by surprise.
- */
 export function SelectionBar({
 	busySelectionAction,
 	onAction,

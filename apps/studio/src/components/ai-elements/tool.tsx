@@ -28,12 +28,7 @@ export type ToolPart = ChatToolPart;
 export type ToolHeaderProps = {
   title?: string;
   className?: string;
-  /** The run ended before this call finished; show that instead of its live state. */
   stopped?: boolean;
-  /**
-   * Show the status badge. Without it, the status icon takes the tool icon's
-   * place, for titles that already say the state.
-   */
   badge?: boolean;
 } & { type: ChatToolPart["type"]; state: ChatToolPart["state"] };
 

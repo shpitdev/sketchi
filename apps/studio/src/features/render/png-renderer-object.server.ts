@@ -127,10 +127,6 @@ export class CodeModePngRenderer extends DurableObject<CodeModePngRendererEnv> {
 		);
 	}
 
-	/**
-	 * Roots one call's spans under the caller's span, with the caller's ray, run and
-	 * attempt IDs, and sends them when the call ends.
-	 */
 	#exportSpans(name: string, caller: PngRenderCaller | undefined) {
 		const scope = Scope.makeUnsafe();
 		const target = { pipeline: this.env.TELEMETRY_SPANS, scope };

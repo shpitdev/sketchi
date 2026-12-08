@@ -24,9 +24,7 @@ import { SITE_CARD_PATH } from "../src/shared/site";
 import { packPreviewImage } from "./pack-preview-image";
 import { packCard, siteCard } from "./social-cards";
 
-// The catalog package owns the manifest, SVG sources and hand-drawn recipes.
-// The app publishes copies at stable public URLs; every output is generated
-// and ignored.
+// Every output is a generated, git-ignored copy of the catalog package's files.
 const appRoot = resolve(import.meta.dirname, "..");
 const publicRoot = resolve(appRoot, "public");
 const catalogRoot = dirname(
@@ -51,10 +49,6 @@ const drawings = catalogDrawings(
 	recipes,
 );
 await writeFile(resolve(publicRoot, `.${DRAWINGS_PATH}`), `${JSON.stringify(drawings)}\n`, "utf8");
-// Each pack publishes as a library to download, versioned by its hash, and as
-// the same library with names; a pack
-// listed for Excalidraw's library collection also gets the preview a
-// submission sends. The index carries what the pages show before they load more.
 const SOURCE = "https://icons.sketchi.app";
 await rm(resolve(publicRoot, "packs"), { force: true, recursive: true });
 await mkdir(resolve(publicRoot, "packs"), { recursive: true });
@@ -62,11 +56,8 @@ const summaries = [];
 const featured = new Map<string, PackIcon[]>();
 for (const pack of ICON_PACKS) {
 	const members = packIcons(pack, iconManifest.icons, drawings);
-	// A pack whose marks are not drawn yet is not published.
 	if (members.length === 0) continue;
 	const library = excalidrawLibrary(members, SOURCE, "catalog");
-	// The same library with each name under its drawing, to download; only the
-	// plain one is versioned and published to Excalidraw's collection.
 	const named = excalidrawLibrary(members, SOURCE, "catalog", { named: true });
 	for (const [path, content] of [
 		[packLibraryPath(pack.id), library],
@@ -97,7 +88,6 @@ for (const pack of ICON_PACKS) {
 	featured.set(pack.id, packPreview(pack, members));
 	summaries.push(packSummary(pack, members, await packVersion(library)));
 }
-// The site's card mixes the packs' featured marks, the named packs first.
 const CARD_PACKS = ["palantir", "google-cloud", "aws", "ai-models", "cloud", "devtools", "data"];
 const marks: PackIcon[] = [];
 for (let round = 0; marks.length < 12 && round < 6; round++) {
