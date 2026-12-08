@@ -22,7 +22,7 @@ function jevResult(response: unknown): unknown {
 		: response;
 }
 
-const bindingClient = (ai: WorkersAiRunner) =>
+const systemOneBindingClient = (ai: WorkersAiRunner) =>
 	HttpClient.make(
 		Effect.fn("WorkersAiJev.systemOne")(function* (request, url) {
 			const encodeError = (cause: unknown) =>
@@ -77,7 +77,7 @@ const makeWorkersAiJev = Effect.fn("WorkersAiJev.make")(function* (options: {
 	const client = yield* TypeSafeClient.make({
 		// Request identity for tracing/errors only; the binding client never fetches this URL.
 		apiUrl: "https://workers-ai.invalid",
-	}).pipe(Effect.provideService(HttpClient.HttpClient, bindingClient(options.ai)));
+	}).pipe(Effect.provideService(HttpClient.HttpClient, systemOneBindingClient(options.ai)));
 	return yield* TypeSafeDecisionModel.make({ model: options.model }).pipe(
 		Effect.provideService(TypeSafeClient.TypeSafeClient, client),
 	);

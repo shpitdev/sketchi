@@ -18,7 +18,7 @@ const iconMcpHost = (env: IconsMcpEnv) => ({
 	version: "1.0.0",
 	serviceName: "sketchi-icons",
 	spanName: "icons.mcp",
-	recordResponse: false,
+	recordResponseOnSpan: false,
 	registrations: IconMcpRegistrations,
 	pipeline: env.TELEMETRY_SPANS,
 	context: (request: Request) => ({
