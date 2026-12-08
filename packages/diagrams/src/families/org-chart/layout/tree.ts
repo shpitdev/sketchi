@@ -1,13 +1,5 @@
 import { clearanceLeft, clearanceRight, type EdgeBox } from "@sketchi/drawing";
 
-/**
- * Deterministic org-chart placement: a compact top-down tree whose managers
- * hang their reports from a bus, stack many leaf reports in one or two
- * columns under them, keep assistants beside them on their stem, and wrap a
- * too-wide row of reports into several rows down a trunk. Every connector is
- * an orthogonal polyline from its manager's card to its report's.
- */
-
 export interface OrgPoint {
 	readonly x: number;
 	readonly y: number;
@@ -58,7 +50,7 @@ interface RowInfo {
 	readonly rows: number;
 }
 
-export interface OrgLayout {
+export interface OrgTreeLayout {
 	readonly cards: ReadonlyMap<string, OrgRect>;
 	readonly links: readonly OrgLink[];
 	readonly regions: readonly OrgRegion[];
@@ -474,18 +466,29 @@ function layoutNode(node: OrgTreeNode, policy: Policy, inRegion: boolean, column
 	const { width, height } = node;
 	addCard(block, node.id, { x: -width / 2, y: 0, width, height });
 	block.tails.push({ report: node.id, points: [{ x: 0, y: 0 }] });
-	const stem: OrgPoint = { x: 0, y: height };
 	const allLeaves = node.reports.length > 0 && node.reports.every(isLeaf);
 	const stacked =
 		allLeaves &&
 		(column !== undefined ||
 			(node.reports.length >= policy.stackMin && node.reports.length <= MAX_STACK));
 	const oneColumn = stacked && (column !== undefined || node.reports.length < policy.twoColumns);
+	const outline = canOutline(node) ? policy.outline.get(node.id) : undefined;
+	const rightOnly = oneColumn || outline === 1 || (outline === 2 && node.reports.length < 3);
+	const base = hangAssistants(block, node, rightOnly);
+	if (node.reports.length === 0) return block;
+	const regions = inRegion || node.region !== undefined;
+	if (stacked) hangStack(block, node, policy, base, oneColumn ? (column ?? 1) : undefined);
+	else if (outline !== undefined) listAlongStem(block, node, policy, base, outline, regions);
+	else hangRows(block, node, policy, base, regions);
+	return block;
+}
+
+function hangAssistants(block: Block, node: OrgTreeNode, rightOnly: boolean): number {
+	const { height } = node;
+	const stem: OrgPoint = { x: 0, y: height };
 	let base = height;
 	// Assistants hang off the stem, alternating right and left, or all right of the
 	// spine of a one-column stack or list near the manager's left edge.
-	const outline = canOutline(node) ? policy.outline.get(node.id) : undefined;
-	const rightOnly = oneColumn || outline === 1 || (outline === 2 && node.reports.length < 3);
 	node.assistants.forEach((assistant, index) => {
 		const side = rightOnly || index % 2 === 0 ? 1 : -1;
 		const row = rightOnly ? index : Math.floor(index / 2);
@@ -500,45 +503,90 @@ function layoutNode(node: OrgTreeNode, policy: Policy, inRegion: boolean, column
 		]);
 		base = Math.max(base, y + assistant.height);
 	});
-	if (node.reports.length === 0) return block;
-	const regions = inRegion || node.region !== undefined;
-	if (stacked) {
-		// The stack hangs straight from the manager: from the stem, or for one column
-		// from a spine near the manager's left edge.
-		const side = column ?? 1;
-		const stack = stackBlock(node.reports, oneColumn ? side : undefined, policy.twoColumns);
-		const spine = oneColumn ? side * (-width / 2 + INDENT) : 0;
-		const top = base + STACK_TOP;
-		merge(block, { ...stack, links: [], regions: [], rows: new Map(), tails: [] }, spine, top);
-		hang(block, node.id, { x: spine, y: height }, [], stack.tails, spine, top);
-		return block;
-	}
-	if (outline !== undefined) {
-		// Reports listed along the stem in reading order, left then right, each with its
-		// team indented under it.
-		const twoColumns = outline === 2 && node.reports.length >= 3;
-		const spine = twoColumns ? 0 : -width / 2 + INDENT;
-		// Each column fills on its own, so a short team never leaves a hole beside a long one.
-		const next = new Map<1 | -1, number>([
-			[1, base + STACK_TOP],
-			[-1, base + STACK_TOP],
+	return base;
+}
+
+function hangStack(
+	block: Block,
+	node: OrgTreeNode,
+	policy: Policy,
+	base: number,
+	oneColumn: 1 | -1 | undefined,
+): void {
+	// The stack hangs straight from the manager: from the stem, or for one column
+	// from a spine near the manager's left edge.
+	const stack = stackBlock(node.reports, oneColumn, policy.twoColumns);
+	const spine = oneColumn === undefined ? 0 : oneColumn * (-node.width / 2 + INDENT);
+	const top = base + STACK_TOP;
+	merge(block, { ...stack, links: [], regions: [], rows: new Map(), tails: [] }, spine, top);
+	hang(block, node.id, { x: spine, y: node.height }, [], stack.tails, spine, top);
+}
+
+function listAlongStem(
+	block: Block,
+	node: OrgTreeNode,
+	policy: Policy,
+	base: number,
+	outline: 1 | 2,
+	regions: boolean,
+): void {
+	// Reports listed along the stem in reading order, left then right, each with its
+	// team indented under it.
+	const twoColumns = outline === 2 && node.reports.length >= 3;
+	const spine = twoColumns ? 0 : -node.width / 2 + INDENT;
+	// Each column fills on its own, so a short team never leaves a hole beside a long one.
+	const next = new Map<1 | -1, number>([
+		[1, base + STACK_TOP],
+		[-1, base + STACK_TOP],
+	]);
+	node.reports.forEach((report, index) => {
+		const side: 1 | -1 = twoColumns && index % 2 === 0 ? -1 : 1;
+		const top = next.get(side)!;
+		const child = layoutNode(report, policy, regions, side);
+		const dx = spine + side * (ORG_STUB + report.width / 2);
+		merge(block, child, dx, top);
+		const middle = top + report.height / 2;
+		addLink(block, node.id, report.id, [
+			{ x: spine, y: node.height },
+			{ x: spine, y: middle },
+			{ x: dx - (side * report.width) / 2, y: middle },
 		]);
-		node.reports.forEach((report, index) => {
-			const side: 1 | -1 = twoColumns && index % 2 === 0 ? -1 : 1;
-			const top = next.get(side)!;
-			const child = layoutNode(report, policy, regions, side);
-			const dx = spine + side * (ORG_STUB + report.width / 2);
-			merge(block, child, dx, top);
-			const middle = top + report.height / 2;
-			addLink(block, node.id, report.id, [
-				{ x: spine, y: height },
-				{ x: spine, y: middle },
-				{ x: dx - (side * report.width) / 2, y: middle },
-			]);
-			next.set(side, top + extent(child.boxes).y1 + STACK_GAP);
-		});
-		return block;
-	}
+		next.set(side, top + extent(child.boxes).y1 + STACK_GAP);
+	});
+}
+
+function hangRows(
+	block: Block,
+	node: OrgTreeNode,
+	policy: Policy,
+	base: number,
+	regions: boolean,
+): void {
+	const items = rowItems(node, policy, regions);
+	const rowCount = Math.max(1, Math.min(policy.rows.get(node.id) ?? 1, items.length));
+	const rows = partition(
+		items,
+		items.map((item) => item.width),
+		rowCount,
+	);
+	let busTop = base;
+	let rowWidth = 0;
+	rows.forEach((row, rowIndex) => {
+		const span = placeRow(block, node, row, rowIndex === rows.length - 1, busTop);
+		rowWidth = Math.max(rowWidth, span.x1 - span.x0);
+		busTop = span.y1;
+	});
+	const widest = items.reduce((best, item) => (item.width > best.width ? item : best));
+	block.rows.set(node.id, {
+		width: rowWidth,
+		widestItem: widest.width,
+		widest: widest.root,
+		items: items.length,
+		rows: rows.length,
+	});
+}
+
+function rowItems(node: OrgTreeNode, policy: Policy, regions: boolean): Item[] {
 	// A row of reports below a bus; a mixed row stacks its leaves as one item.
 	const leaves = node.reports.filter(isLeaf);
 	const groupLeaves = leaves.length >= policy.stackMin;
@@ -565,64 +613,56 @@ function layoutNode(node: OrgTreeNode, policy: Policy, inRegion: boolean, column
 		const wrapped = regions ? child : wrapRegion(child, report);
 		items.push({ block: wrapped, width: widthOf(wrapped), root: report.id });
 	}
-	const rowCount = Math.max(1, Math.min(policy.rows.get(node.id) ?? 1, items.length));
-	const rows = partition(
-		items,
-		items.map((item) => item.width),
-		rowCount,
-	);
-	let busTop = base;
-	let rowWidth = 0;
-	rows.forEach((row, rowIndex) => {
-		const last = rowIndex === rows.length - 1;
-		let offsets: number[];
-		if (last) {
-			offsets = packRow(row);
-			const attaches = row.map((item, index) => offsets[index]! + item.block.attach);
-			const center = (Math.min(...attaches) + Math.max(...attaches)) / 2;
-			offsets = offsets.map((offset) => offset - center);
-		} else {
-			// The trunk carries on down between this row's left and right halves.
-			const widths = row.map((item) => item.width);
-			const { split } = splitAtTrunk(widths, 0, row.length);
-			const trunk: EdgeBox = { x0: -1, x1: 1, y0: -1e6, y1: 1e6 };
-			offsets = [...packLeft(row.slice(0, split), [trunk]), ...packRow(row.slice(split), [trunk])];
-		}
-		// Every report of a row tops out level; a region's name rises above its root.
-		const overhang = Math.max(0, ...row.map((item) => -item.block.top));
-		const bus = busTop + ORG_LEVEL_GAP / 2;
-		const rootTop = busTop + ORG_LEVEL_GAP + overhang;
-		const placed: EdgeBox[] = [];
-		row.forEach((item, index) => {
-			const dx = offsets[index]!;
-			merge(block, item.block, dx, rootTop);
-			hang(
-				block,
-				node.id,
-				stem,
-				[
-					{ x: 0, y: bus },
-					{ x: dx + item.block.attach, y: bus },
-				],
-				item.block.tails,
-				dx,
-				rootTop,
-			);
-			placed.push(...item.block.boxes.map((box) => shiftBox(box, dx, rootTop)));
-		});
-		const span = extent(placed);
-		rowWidth = Math.max(rowWidth, span.x1 - span.x0);
-		busTop = span.y1;
+	return items;
+}
+
+function placeRow(
+	block: Block,
+	node: OrgTreeNode,
+	row: readonly Item[],
+	last: boolean,
+	busTop: number,
+): EdgeBox {
+	const offsets = last ? centeredRowOffsets(row) : trunkRowOffsets(row);
+	// Every report of a row tops out level; a region's name rises above its root.
+	const overhang = Math.max(0, ...row.map((item) => -item.block.top));
+	const bus = busTop + ORG_LEVEL_GAP / 2;
+	const rootTop = busTop + ORG_LEVEL_GAP + overhang;
+	const stem: OrgPoint = { x: 0, y: node.height };
+	const placed: EdgeBox[] = [];
+	row.forEach((item, index) => {
+		const dx = offsets[index]!;
+		merge(block, item.block, dx, rootTop);
+		hang(
+			block,
+			node.id,
+			stem,
+			[
+				{ x: 0, y: bus },
+				{ x: dx + item.block.attach, y: bus },
+			],
+			item.block.tails,
+			dx,
+			rootTop,
+		);
+		placed.push(...item.block.boxes.map((box) => shiftBox(box, dx, rootTop)));
 	});
-	const widest = items.reduce((best, item) => (item.width > best.width ? item : best));
-	block.rows.set(node.id, {
-		width: rowWidth,
-		widestItem: widest.width,
-		widest: widest.root,
-		items: items.length,
-		rows: rows.length,
-	});
-	return block;
+	return extent(placed);
+}
+
+function centeredRowOffsets(row: readonly Item[]): number[] {
+	const offsets = packRow(row);
+	const attaches = row.map((item, index) => offsets[index]! + item.block.attach);
+	const center = (Math.min(...attaches) + Math.max(...attaches)) / 2;
+	return offsets.map((offset) => offset - center);
+}
+
+function trunkRowOffsets(row: readonly Item[]): number[] {
+	// The trunk carries on down between this row's left and right halves.
+	const widths = row.map((item) => item.width);
+	const { split } = splitAtTrunk(widths, 0, row.length);
+	const trunk: EdgeBox = { x0: -1, x1: 1, y0: -1e6, y1: 1e6 };
+	return [...packLeft(row.slice(0, split), [trunk]), ...packRow(row.slice(split), [trunk])];
 }
 
 function widthOf(block: Block): number {
@@ -689,7 +729,45 @@ function excess(block: Block): number {
  * those that would narrow most, keeping the wrap that fits on the narrowest
  * subtrees, or else the one that reads best, until it fits or nothing helps.
  */
-export function layoutOrgChart(roots: readonly OrgTreeNode[]): OrgLayout {
+export function layoutOrgTrees(roots: readonly OrgTreeNode[]): OrgTreeLayout {
+	const search = startSearch(roots);
+	for (let step = 0; step < MAX_STEPS && excess(search.best) > 1; step += 1) {
+		const next = narrowerStacks(search) ?? outlinedTeams(search) ?? wrappedRows(search);
+		if (!next) break;
+		[search.policy, search.best] = [next.policy, next.block];
+	}
+	unwrapRows(search);
+	const box = extent(drawnBoxes(search.best));
+	return {
+		cards: search.best.cards,
+		links: search.best.links,
+		regions: search.best.regions,
+		width: box.x1 - box.x0,
+		height: box.y1 - box.y0,
+		attempts: search.attempts,
+	};
+}
+
+interface TreeSearch {
+	readonly roots: readonly OrgTreeNode[];
+	readonly depthOf: ReadonlyMap<string, number>;
+	readonly outlinable: readonly string[];
+	policy: Policy;
+	best: Block;
+	attempts: number;
+}
+
+interface PolicyCandidate {
+	readonly policy: Policy;
+	readonly preference: number;
+}
+
+interface PlacedPolicy extends PolicyCandidate {
+	readonly block: Block;
+	readonly excess: number;
+}
+
+function startSearch(roots: readonly OrgTreeNode[]): TreeSearch {
 	let policy: Policy = {
 		stackMin: HARD_STACK_MIN,
 		twoColumns: TWO_COLUMNS,
@@ -713,120 +791,121 @@ export function layoutOrgChart(roots: readonly OrgTreeNode[]): OrgLayout {
 		for (const report of node.reports) visit(report, depth + 1);
 	};
 	for (const root of roots) visit(root, 0);
-	/** Try each candidate policy and keep the one that fits best, or reads best if none fits. */
-	const tryAll = (candidates: readonly { policy: Policy; preference: number }[]) => {
-		let next: { policy: Policy; block: Block; excess: number; preference: number } | undefined;
-		for (const { policy: candidate, preference } of candidates) {
-			const block = place(roots, candidate);
-			attempts += 1;
-			const entry = { policy: candidate, block, excess: excess(block), preference };
-			const better =
-				!next ||
-				(entry.excess <= 1 && next.excess <= 1
-					? entry.preference < next.preference - 1e-9
-					: entry.excess < next.excess - 1e-9);
-			if (better) next = entry;
-		}
-		return next && next.excess < excess(best) - 1e-6 ? next : undefined;
-	};
-	for (let step = 0; step < MAX_STEPS && excess(best) > 1; step += 1) {
-		const rows = best.rows;
-		// First stack more leaves in one column; then list the widest small teams along
-		// their manager's stem, in two columns and then one, deepest first. Every level
-		// above keeps its row, and each report stays beside its manager.
-		const narrower =
-			policy.twoColumns <= ONE_COLUMN_MOST
-				? tryAll([{ policy: { ...policy, twoColumns: ONE_COLUMN_MOST + 1 }, preference: 0 }])
-				: undefined;
-		if (narrower) {
-			[policy, best] = [narrower.policy, narrower.block];
-			continue;
-		}
-		const widestFirst = (left: string, right: string) =>
-			(rows.get(right)?.width ?? 0) - (rows.get(left)?.width ?? 0) || left.localeCompare(right);
-		const outlines = [
-			...outlinable
-				.filter((id) => !policy.outline.has(id) && rows.has(id))
-				.toSorted(widestFirst)
-				.slice(0, WRAP_CANDIDATES)
-				.map((id) => ({
-					policy: { ...policy, outline: new Map(policy.outline).set(id, 2 as const) },
-					preference: -depthOf.get(id)!,
-				})),
-			...[...policy.outline]
-				.filter(([, columns]) => columns === 2)
-				.map(([id]) => id)
-				.slice(0, WRAP_CANDIDATES)
-				.map((id) => ({
-					policy: { ...policy, outline: new Map(policy.outline).set(id, 1 as const) },
-					preference: 1 - depthOf.get(id)!,
-				})),
-		];
-		const outlined = tryAll(outlines);
-		if (outlined) {
-			[policy, best] = [outlined.policy, outlined.block];
-			continue;
-		}
-		// Then wrap rows: of the rows no single subtree dominates, those that would narrow
-		// most, and the rows down the chain of widest subtrees, whose width the chart's rests
-		// on; rows below the top before the top's own.
-		const open = ([, info]: [string, RowInfo]) => info.items > info.rows;
-		const narrowing = [...rows]
-			.filter((entry) => open(entry) && entry[1].widestItem < DOMINANT * entry[1].width)
-			.toSorted(
-				([leftId, left], [rightId, right]) =>
-					right.width - right.widestItem - (left.width - left.widestItem) ||
-					leftId.localeCompare(rightId),
-			)
-			.slice(0, WRAP_CANDIDATES);
-		const chain: [string, RowInfo][] = [];
-		for (const root of roots) {
-			let id: string | undefined = root.id;
-			while (id !== undefined && rows.has(id)) {
-				chain.push([id, rows.get(id)!]);
-				id = rows.get(id)!.widest;
-			}
-		}
-		const wrappable = [
-			...narrowing,
-			...chain
-				.filter(open)
-				.filter(([id]) => !narrowing.some(([other]) => other === id))
-				.slice(0, WRAP_CANDIDATES),
-		];
-		const wrap = (entries: readonly [string, RowInfo][]) =>
-			tryAll(
-				entries.map(([id, info]) => ({
-					policy: { ...policy, rows: new Map(policy.rows).set(id, info.rows + 1) },
-					// Of the wraps that fit, the one on the narrowest subtrees keeps the tree whole.
-					preference: info.widestItem,
-				})),
-			);
-		const wrapped =
-			wrap(wrappable.filter(([id]) => depthOf.get(id)! >= 1)) ??
-			wrap(wrappable.filter(([id]) => depthOf.get(id) === 0));
-		if (!wrapped) break;
-		[policy, best] = [wrapped.policy, wrapped.block];
+	return { roots, depthOf, outlinable, policy, best, attempts };
+}
+
+function tryPolicies(
+	search: TreeSearch,
+	candidates: readonly PolicyCandidate[],
+): PlacedPolicy | undefined {
+	let next: PlacedPolicy | undefined;
+	for (const { policy: candidate, preference } of candidates) {
+		const block = place(search.roots, candidate);
+		search.attempts += 1;
+		const entry = { policy: candidate, block, excess: excess(block), preference };
+		const better =
+			!next ||
+			(entry.excess <= 1 && next.excess <= 1
+				? entry.preference < next.preference - 1e-9
+				: entry.excess < next.excess - 1e-9);
+		if (better) next = entry;
 	}
+	return next && next.excess < excess(search.best) - 1e-6 ? next : undefined;
+}
+
+function narrowerStacks(search: TreeSearch): PlacedPolicy | undefined {
+	const { policy } = search;
+	// First stack more leaves in one column.
+	return policy.twoColumns <= ONE_COLUMN_MOST
+		? tryPolicies(search, [
+				{ policy: { ...policy, twoColumns: ONE_COLUMN_MOST + 1 }, preference: 0 },
+			])
+		: undefined;
+}
+
+function outlinedTeams(search: TreeSearch): PlacedPolicy | undefined {
+	const { policy, depthOf } = search;
+	const rows = search.best.rows;
+	// List the widest small teams along their manager's stem, in two columns and then one,
+	// deepest first. Every level above keeps its row, and each report stays beside its manager.
+	const widestFirst = (left: string, right: string) =>
+		(rows.get(right)?.width ?? 0) - (rows.get(left)?.width ?? 0) || left.localeCompare(right);
+	return tryPolicies(search, [
+		...search.outlinable
+			.filter((id) => !policy.outline.has(id) && rows.has(id))
+			.toSorted(widestFirst)
+			.slice(0, WRAP_CANDIDATES)
+			.map((id) => ({
+				policy: { ...policy, outline: new Map(policy.outline).set(id, 2 as const) },
+				preference: -depthOf.get(id)!,
+			})),
+		...[...policy.outline]
+			.filter(([, columns]) => columns === 2)
+			.map(([id]) => id)
+			.slice(0, WRAP_CANDIDATES)
+			.map((id) => ({
+				policy: { ...policy, outline: new Map(policy.outline).set(id, 1 as const) },
+				preference: 1 - depthOf.get(id)!,
+			})),
+	]);
+}
+
+function wrappedRows(search: TreeSearch): PlacedPolicy | undefined {
+	const { policy, depthOf } = search;
+	const rows = search.best.rows;
+	// Of the rows no single subtree dominates, those that would narrow most, and the rows
+	// down the chain of widest subtrees, whose width the chart's rests on; rows below the
+	// top before the top's own.
+	const open = ([, info]: [string, RowInfo]) => info.items > info.rows;
+	const narrowing = [...rows]
+		.filter((entry) => open(entry) && entry[1].widestItem < DOMINANT * entry[1].width)
+		.toSorted(
+			([leftId, left], [rightId, right]) =>
+				right.width - right.widestItem - (left.width - left.widestItem) ||
+				leftId.localeCompare(rightId),
+		)
+		.slice(0, WRAP_CANDIDATES);
+	const chain: [string, RowInfo][] = [];
+	for (const root of search.roots) {
+		let id: string | undefined = root.id;
+		while (id !== undefined && rows.has(id)) {
+			chain.push([id, rows.get(id)!]);
+			id = rows.get(id)!.widest;
+		}
+	}
+	const wrappable = [
+		...narrowing,
+		...chain
+			.filter(open)
+			.filter(([id]) => !narrowing.some(([other]) => other === id))
+			.slice(0, WRAP_CANDIDATES),
+	];
+	const wrap = (entries: readonly [string, RowInfo][]) =>
+		tryPolicies(
+			search,
+			entries.map(([id, info]) => ({
+				policy: { ...policy, rows: new Map(policy.rows).set(id, info.rows + 1) },
+				// Of the wraps that fit, the one on the narrowest subtrees keeps the tree whole.
+				preference: info.widestItem,
+			})),
+		);
+	return (
+		wrap(wrappable.filter(([id]) => depthOf.get(id)! >= 1)) ??
+		wrap(wrappable.filter(([id]) => depthOf.get(id) === 0))
+	);
+}
+
+function unwrapRows(search: TreeSearch): void {
 	// A wrap an earlier step needed may be one a later wrap made unnecessary: unwrap
 	// each row, last wrapped first, while the chart still fits as well.
-	for (const id of [...policy.rows.keys()].toReversed()) {
-		for (let rows = policy.rows.get(id)! - 1; rows >= 1; rows -= 1) {
-			const candidate = { ...policy, rows: new Map(policy.rows).set(id, rows) };
-			const block = place(roots, candidate);
-			attempts += 1;
-			if (excess(block) > Math.max(1, excess(best)) + 1e-9) break;
-			policy = candidate;
-			best = block;
+	for (const id of [...search.policy.rows.keys()].toReversed()) {
+		for (let rows = search.policy.rows.get(id)! - 1; rows >= 1; rows -= 1) {
+			const candidate = { ...search.policy, rows: new Map(search.policy.rows).set(id, rows) };
+			const block = place(search.roots, candidate);
+			search.attempts += 1;
+			if (excess(block) > Math.max(1, excess(search.best)) + 1e-9) break;
+			search.policy = candidate;
+			search.best = block;
 		}
 	}
-	const box = extent(drawnBoxes(best));
-	return {
-		cards: best.cards,
-		links: best.links,
-		regions: best.regions,
-		width: box.x1 - box.x0,
-		height: box.y1 - box.y0,
-		attempts,
-	};
 }
