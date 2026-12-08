@@ -113,7 +113,6 @@ export interface JourneyBandLayout {
 export interface JourneyLayout {
 	readonly width: number;
 	readonly height: number;
-	/** Whether any card carries an actor or touchpoint. */
 	readonly detailed: boolean;
 	readonly title: JourneyText;
 	readonly subtitles: readonly JourneyText[];
