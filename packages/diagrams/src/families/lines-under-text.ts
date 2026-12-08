@@ -13,11 +13,6 @@ export interface RuleBox {
 
 const round = (value: number) => Math.round(value * 100) / 100;
 
-/**
- * The stretches of one axis-aligned rule (a gridline, baseline or axis) left
- * after cutting it wherever it would run behind a text box, so no rule crosses
- * a label. Undefined when the rule is not axis-aligned or crosses nothing.
- */
 export function ruleStretchesClearOfText(
 	from: CanvasPoint,
 	to: CanvasPoint,
@@ -65,11 +60,6 @@ export function ruleStretchesClearOfText(
 		);
 }
 
-/**
- * Break axis-aligned rules wherever they would run behind a text box. Each kept
- * stretch keeps the rule's style; the first keeps its id and later ones get `:<n>`.
- * Returns the replacements by original id; rules that cross nothing are absent.
- */
 export function breakRulesUnderText(
 	elements: readonly SceneElement[],
 	boxes: readonly RuleBox[],
