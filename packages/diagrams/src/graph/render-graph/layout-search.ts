@@ -57,18 +57,20 @@ export const defectsOf = (attempt: DiagramLayout) =>
 	] as const;
 export const fewer = (a: readonly [number, number], b: readonly [number, number]) =>
 	a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]);
-export const routed = (layout: DiagramLayout, runs: boolean) => [
-	arrowCrossings(layout.edgeArrows, runs),
+export const routed = (layout: DiagramLayout, byStraightRuns: boolean) => [
+	arrowCrossings(layout.edgeArrows, byStraightRuns),
 	readerFindingCount(layout.edgeArrows, [
 		...layout.nodeShapes,
 		...groupBlocks(layout.groups),
 		...laneBlocks(layout.lanes),
 	]),
 ];
-export const cleaner = (layout: DiagramLayout, current: DiagramLayout, runs: boolean) => {
-	const [counts, currentCounts] = [layout, current].map((candidate) => routed(candidate, runs));
+export const cleaner = (layout: DiagramLayout, current: DiagramLayout, byStraightRuns: boolean) => {
+	const [counts, currentCounts] = [layout, current].map((candidate) =>
+		routed(candidate, byStraightRuns),
+	);
 	return (
-		routesNoWorse(layout, current, false, runs) &&
+		routesNoWorse(layout, current, false, byStraightRuns) &&
 		counts!.some((count, index) => count < currentCounts![index]!)
 	);
 };

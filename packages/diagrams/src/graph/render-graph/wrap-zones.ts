@@ -81,16 +81,16 @@ function drawnNoWorse(
 	search: LayoutSearch,
 	candidate: DiagramLayout,
 	reference: DiagramLayout,
-	findings = false,
+	judgeFindings = false,
 ): boolean {
 	const [drawnCandidate, drawnReference] = [candidate, reference].map((settled) =>
 		clearedLast(search, finished(search, settled)),
 	);
 	return (
 		[false, true].every(
-			(runs) =>
-				arrowCrossings(drawnCandidate!.edgeArrows, runs) <=
-				arrowCrossings(drawnReference!.edgeArrows, runs),
+			(byStraightRuns) =>
+				arrowCrossings(drawnCandidate!.edgeArrows, byStraightRuns) <=
+				arrowCrossings(drawnReference!.edgeArrows, byStraightRuns),
 		) &&
 		detouredLines(drawnCandidate!.edgeArrows) <= detouredLines(drawnReference!.edgeArrows) &&
 		hookedRoutes(drawnCandidate!) <= hookedRoutes(drawnReference!) &&
@@ -104,7 +104,7 @@ function drawnNoWorse(
 					2 * (Math.abs(end.x - start.x) + Math.abs(end.y - start.y)) + 2 * ROUTE_STUB_LENGTH
 			);
 		}) &&
-		(!findings ||
+		(!judgeFindings ||
 			findingsOf(drawnCandidate!) <= findingsOf(drawnReference!) ||
 			findingsOf(clearedLast(search, polished(search, finished(search, candidate)))) <=
 				findingsOf(clearedLast(search, polished(search, finished(search, reference)))))

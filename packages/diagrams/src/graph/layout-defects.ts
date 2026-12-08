@@ -143,10 +143,12 @@ export function pathCrossings(
 	route: readonly ScenePoint[],
 	other: readonly ScenePoint[],
 	from = 0,
-	runs = true,
+	byStraightRuns = true,
 ): number {
-	const a = runs ? straightRuns(route.slice(Math.max(0, from))) : route.slice(Math.max(0, from));
-	const b = runs ? straightRuns(other) : other;
+	const a = byStraightRuns
+		? straightRuns(route.slice(Math.max(0, from)))
+		: route.slice(Math.max(0, from));
+	const b = byStraightRuns ? straightRuns(other) : other;
 	const between = (value: number, p: number, q: number) =>
 		value > Math.min(p, q) + AXIS_ALIGNED_EPSILON && value < Math.max(p, q) - AXIS_ALIGNED_EPSILON;
 	const horizontal = (p: ScenePoint, q: ScenePoint) =>
@@ -180,15 +182,21 @@ export function pathCrossings(
 	return crossings;
 }
 
-// With `runs` false it counts as the arrangements always have, missing a crossing where a route
-// runs straight on past a point it was routed through.
-export function arrowCrossings(arrows: readonly ArrowSceneElement[], runs = true): number {
+// With `byStraightRuns` false it counts as the arrangements always have, missing a crossing
+// where a route runs straight on past a point it was routed through.
+export function arrowCrossings(
+	arrows: readonly ArrowSceneElement[],
+	byStraightRuns = true,
+): number {
 	return arrows.reduce(
 		(sum, arrow, index) =>
 			sum +
 			arrows
 				.slice(index + 1)
-				.reduce((pair, other) => pair + pathCrossings(arrow.points, other.points, 0, runs), 0),
+				.reduce(
+					(pair, other) => pair + pathCrossings(arrow.points, other.points, 0, byStraightRuns),
+					0,
+				),
 		0,
 	);
 }
@@ -254,13 +262,13 @@ export function routesNoWorse(
 	candidate: Pick<DiagramLayout, "edgeArrows" | "groups" | "lanes" | "nodeShapes">,
 	current: Pick<DiagramLayout, "edgeArrows" | "groups" | "lanes" | "nodeShapes">,
 	fewerCrossings = false,
-	runs = true,
+	byStraightRuns = true,
 	narrower = false,
 	jogs = true,
 	touches = false,
 ): boolean {
 	const [crossings, currentCrossings] = [candidate, current].map((layout) =>
-		arrowCrossings(layout.edgeArrows, runs),
+		arrowCrossings(layout.edgeArrows, byStraightRuns),
 	);
 	const findings = (layout: typeof candidate) =>
 		readerFindingCount(
