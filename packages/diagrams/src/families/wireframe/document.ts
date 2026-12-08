@@ -474,13 +474,26 @@ function getWireframeValidationIssues(diagram: WireframeDiagram): WireframeValid
 	return issues.slice(0, WIREFRAME_MAX_ISSUES);
 }
 
-function validateComponent(
-	component: WireframeComponent,
+type IssueSink = (
+	code: WireframeValidationIssueCode,
 	path: string,
-	push: (code: WireframeValidationIssueCode, path: string, message: string, hint: string) => void,
-): void {
+	message: string,
+	hint: string,
+) => void;
+
+function validateComponent(component: WireframeComponent, path: string, push: IssueSink): void {
+	const name = `The ${component.type} at ${path}`;
+	optionIssues(component, path, push);
+	textLengthIssues(component, path, name, push);
+	missingTextIssues(component, path, name, push);
+	itemIssues(component, path, name, push);
+	countIssues(component, path, name, push);
+	columnIssues(component, path, name, push);
+	arrangementIssues(component, path, name, push);
+}
+
+function optionIssues(component: WireframeComponent, path: string, push: IssueSink): void {
 	const { type } = component;
-	const name = `The ${type} at ${path}`;
 	for (const [field, types] of Rec.toEntries(OPTION_TYPES))
 		if (component[field as keyof WireframeComponent] !== undefined && !types.has(type))
 			push(
@@ -489,6 +502,15 @@ function validateComponent(
 				`A ${type} takes no ${field}.`,
 				OPTION_HINTS[field] ?? `Remove ${field}; it applies only to ${Arr.join([...types], ", ")}.`,
 			);
+}
+
+function textLengthIssues(
+	component: WireframeComponent,
+	path: string,
+	name: string,
+	push: IssueSink,
+): void {
+	const { type } = component;
 	const long = (field: "text" | "label" | "title" | "placeholder" | "value", limit: number) => {
 		const value = component[field];
 		if (value !== undefined && Str.trim(value).length > limit)
@@ -511,6 +533,15 @@ function validateComponent(
 	long("title", WIREFRAME_MAX_LABEL_LENGTH);
 	long("placeholder", WIREFRAME_MAX_LABEL_LENGTH);
 	long("value", WIREFRAME_MAX_LABEL_LENGTH);
+}
+
+function missingTextIssues(
+	component: WireframeComponent,
+	path: string,
+	name: string,
+	push: IssueSink,
+): void {
+	const { type, items } = component;
 	const required = (field: "text" | "label", what: string) => {
 		if (component[field] === undefined)
 			push(
@@ -523,7 +554,6 @@ function validateComponent(
 	if (type === "heading" || type === "link" || type === "badge" || type === "button")
 		required("text", "the words it shows");
 	if (CHECKED_TYPES.has(type)) required("label", "the option it sets");
-	const items = component.items;
 	if (
 		(type === "tabs" || type === "nav" || type === "breadcrumbs" || type === "list") &&
 		(items === undefined || items.length === 0)
@@ -534,6 +564,15 @@ function validateComponent(
 			`${name} has no items.`,
 			`List the ${type === "list" ? "items" : type === "breadcrumbs" ? "pages of the trail" : type} it shows as items.`,
 		);
+}
+
+function itemIssues(
+	component: WireframeComponent,
+	path: string,
+	name: string,
+	push: IssueSink,
+): void {
+	const { items } = component;
 	if (items !== undefined) {
 		if (items.length > WIREFRAME_MAX_ITEMS)
 			push(
@@ -559,6 +598,14 @@ function validateComponent(
 			`${name} marks "${component.active}" active, which is not one of its items.`,
 			"Set active to one of items, word for word.",
 		);
+}
+
+function countIssues(
+	component: WireframeComponent,
+	path: string,
+	name: string,
+	push: IssueSink,
+): void {
 	if (component.level !== undefined && (component.level < 1 || component.level > 3))
 		push(
 			"invalid_wireframe_option",
@@ -578,7 +625,15 @@ function validateComponent(
 	};
 	range("lines", WIREFRAME_MAX_ROWS);
 	range("rows", WIREFRAME_MAX_ROWS);
-	const { columns } = component;
+}
+
+function columnIssues(
+	component: WireframeComponent,
+	path: string,
+	name: string,
+	push: IssueSink,
+): void {
+	const { type, columns } = component;
 	if (type === "grid") {
 		if (typeof columns !== "number")
 			push(
@@ -622,6 +677,15 @@ function validateComponent(
 			});
 		}
 	}
+}
+
+function arrangementIssues(
+	component: WireframeComponent,
+	path: string,
+	name: string,
+	push: IssueSink,
+): void {
+	const { type } = component;
 	if (
 		(type === "row" || type === "column" || type === "grid") &&
 		(component.children?.length ?? 0) === 0
@@ -860,6 +924,36 @@ function resolveComponent(input: unknown): unknown {
 	if (!Predicate.isObject(input)) return input;
 	const rest: Record<string, unknown> = { ...input };
 	delete rest["id"];
+	const { type, squashed } = resolveType(rest);
+	const resolved: Record<string, unknown> = { type };
+	if (typeof type !== "string") return { ...rest, type };
+	dropRepeatedKind(type, rest);
+	resolveAliasDefaults(squashed, rest, resolved);
+	const container = CONTAINERS.has(type);
+	resolveWords(type, container, rest, resolved);
+	resolvePlaceholder(type, rest, resolved);
+	resolveItems(type, rest, resolved);
+	resolveChecked(type, rest, resolved);
+	if (rest["enabled"] === false && rest["disabled"] === undefined) rest["disabled"] = true;
+	delete rest["enabled"];
+	resolveButton(type, rest, resolved);
+	if (type === "heading" && typeof rest["level"] === "string") {
+		const level = Number(Str.replace(/^h/iu, "")(rest["level"]));
+		rest["level"] = Number.isFinite(level) ? level : rest["level"];
+	}
+	if (type === "table") {
+		const titled = titledTable(input, rest);
+		if (titled !== undefined) return titled;
+		resolveTable(rest, resolved);
+	}
+	resolveArrangement(type, container, rest, resolved);
+	return { ...rest, ...resolved };
+}
+
+function resolveType(rest: Record<string, unknown>): {
+	readonly type: unknown;
+	readonly squashed: string | undefined;
+} {
 	let raw = take(rest, ["type", "component", "widget", "element"]);
 	// A chart kind written as the type is a chart of that kind.
 	if (raw === undefined && typeof rest["kind"] === "string") {
@@ -896,8 +990,10 @@ function resolveComponent(input: unknown): unknown {
 			: (WIREFRAME_COMPONENT_TYPES as readonly string[]).includes(squashed)
 				? squashed
 				: (alias(TYPE_ALIASES, squashed) ?? raw);
-	const resolved: Record<string, unknown> = { type };
-	if (typeof type !== "string") return { ...rest, type };
+	return { type, squashed };
+}
+
+function dropRepeatedKind(type: string, rest: Record<string, unknown>): void {
 	// "kind": "container" beside "type": "sidebar" names the component twice; the type decides.
 	if (type !== "chart" && type !== "button" && typeof rest["kind"] === "string") {
 		const named = squash(rest["kind"]);
@@ -907,6 +1003,13 @@ function resolveComponent(input: unknown): unknown {
 		)
 			delete rest["kind"];
 	}
+}
+
+function resolveAliasDefaults(
+	squashed: string | undefined,
+	rest: Record<string, unknown>,
+	resolved: Record<string, unknown>,
+): void {
 	if (squashed !== undefined && /^h[1-4]$/u.test(squashed) && rest["level"] === undefined)
 		resolved["level"] = Math.min(3, Number(Str.slice(1)(squashed)));
 	if (squashed === "barchart" || squashed === "linechart" || squashed === "piechart")
@@ -916,7 +1019,14 @@ function resolveComponent(input: unknown): unknown {
 		resolved["label"] = "Password";
 	if (squashed === "email" && rest["label"] === undefined && rest["text"] === undefined)
 		resolved["label"] = "Email";
-	const container = CONTAINERS.has(type);
+}
+
+function resolveWords(
+	type: string,
+	container: boolean,
+	rest: Record<string, unknown>,
+	resolved: Record<string, unknown>,
+): void {
 	if (container) {
 		const children = take(rest, CHILDREN_KEYS, true);
 		const title = take(rest, TITLE_KEYS);
@@ -935,56 +1045,78 @@ function resolveComponent(input: unknown): unknown {
 		const label = take(rest, LABEL_KEYS);
 		if (label !== undefined) resolved["label"] = words(label);
 	}
-	if (PLACEHOLDER_TYPES.has(type)) {
-		// A closed select draws only the option it shows.
-		const value = take(
-			rest,
-			type === "select"
-				? ["value", "selected", "active", "current", "defaultValue"]
-				: ["value", "defaultValue"],
+}
+
+function resolvePlaceholder(
+	type: string,
+	rest: Record<string, unknown>,
+	resolved: Record<string, unknown>,
+): void {
+	if (!PLACEHOLDER_TYPES.has(type)) return;
+	// A closed select draws only the option it shows.
+	const value = take(
+		rest,
+		type === "select"
+			? ["value", "selected", "active", "current", "defaultValue"]
+			: ["value", "defaultValue"],
+	);
+	if (value !== undefined) resolved["value"] = words(value);
+	if (type === "select") take(rest, ["items", "options", "choices"]);
+	// A search bar has no label; whatever it says is its placeholder.
+	const placeholder = take(
+		rest,
+		type === "search"
+			? ["placeholder", "hint", "prompt", "text", "label"]
+			: ["placeholder", "hint", "prompt"],
+	);
+	if (placeholder !== undefined) resolved["placeholder"] = words(placeholder);
+}
+
+function resolveItems(
+	type: string,
+	rest: Record<string, unknown>,
+	resolved: Record<string, unknown>,
+): void {
+	if (!ITEM_TYPES.has(type)) return;
+	const items = take(rest, ITEM_KEYS, true);
+	if (Arr.isArray(items)) {
+		resolved["items"] = Arr.map(items, itemText);
+		const marked = Option.getOrUndefined(
+			Arr.findFirst(
+				items,
+				(item) =>
+					Predicate.isObject(item) &&
+					(item["active"] === true || item["selected"] === true || item["current"] === true),
+			),
 		);
-		if (value !== undefined) resolved["value"] = words(value);
-		if (type === "select") take(rest, ["items", "options", "choices"]);
-		// A search bar has no label; whatever it says is its placeholder.
-		const placeholder = take(
-			rest,
-			type === "search"
-				? ["placeholder", "hint", "prompt", "text", "label"]
-				: ["placeholder", "hint", "prompt"],
-		);
-		if (placeholder !== undefined) resolved["placeholder"] = words(placeholder);
-	}
-	if (ITEM_TYPES.has(type)) {
-		const items = take(rest, ITEM_KEYS, true);
-		if (Arr.isArray(items)) {
-			resolved["items"] = Arr.map(items, itemText);
-			const marked = Option.getOrUndefined(
-				Arr.findFirst(
-					items,
-					(item) =>
-						Predicate.isObject(item) &&
-						(item["active"] === true || item["selected"] === true || item["current"] === true),
-				),
-			);
-			if (marked !== undefined && rest["active"] === undefined)
-				resolved["active"] = itemText(marked);
-		} else if (items !== undefined) resolved["items"] = items;
-		const active = take(rest, ["active", "selected", "current", "value", "activeTab"]);
-		// An index picks its item; an index past the items, or anything else, stays for the schema to reject.
-		const picked =
-			typeof active === "number" && Arr.isArray(resolved["items"])
-				? resolved["items"][active]
-				: undefined;
-		if (picked !== undefined) resolved["active"] = picked;
-		else if (active !== undefined) resolved["active"] = active;
-	}
-	if (CHECKED_TYPES.has(type)) {
-		const checked = take(rest, ["checked", "selected", "on", "value", "active", "enabled"]);
-		if (typeof checked === "boolean") resolved["checked"] = checked;
-		else if (checked !== undefined) resolved["checked"] = checked;
-	}
-	if (rest["enabled"] === false && rest["disabled"] === undefined) rest["disabled"] = true;
-	delete rest["enabled"];
+		if (marked !== undefined && rest["active"] === undefined) resolved["active"] = itemText(marked);
+	} else if (items !== undefined) resolved["items"] = items;
+	const active = take(rest, ["active", "selected", "current", "value", "activeTab"]);
+	// An index picks its item; an index past the items, or anything else, stays for the schema to reject.
+	const picked =
+		typeof active === "number" && Arr.isArray(resolved["items"])
+			? resolved["items"][active]
+			: undefined;
+	if (picked !== undefined) resolved["active"] = picked;
+	else if (active !== undefined) resolved["active"] = active;
+}
+
+function resolveChecked(
+	type: string,
+	rest: Record<string, unknown>,
+	resolved: Record<string, unknown>,
+): void {
+	if (!CHECKED_TYPES.has(type)) return;
+	const checked = take(rest, ["checked", "selected", "on", "value", "active", "enabled"]);
+	if (typeof checked === "boolean") resolved["checked"] = checked;
+	else if (checked !== undefined) resolved["checked"] = checked;
+}
+
+function resolveButton(
+	type: string,
+	rest: Record<string, unknown>,
+	resolved: Record<string, unknown>,
+): void {
 	if (type === "button" || type === "link") {
 		const target = take(rest, [
 			"target",
@@ -1000,58 +1132,62 @@ function resolveComponent(input: unknown): unknown {
 		]);
 		if (target !== undefined) resolved["target"] = words(target);
 	}
-	if (type === "button") {
-		const variant = take(rest, ["variant", "style", "appearance", "kind", "emphasis"]);
-		const primary = typeof rest["primary"] === "boolean" ? take(rest, ["primary"]) : undefined;
-		if (typeof variant === "string") {
-			const value = squash(variant);
-			resolved["variant"] = ["primary", "filled", "solid", "cta", "main"].includes(value)
-				? "primary"
-				: ["secondary", "outline", "outlined", "ghost", "tertiary", "default", "text"].includes(
-							value,
-					  )
-					? "secondary"
-					: variant;
-		} else if (variant !== undefined) resolved["variant"] = variant;
-		else if (primary === true) resolved["variant"] = "primary";
-	}
-	if (type === "heading" && typeof rest["level"] === "string") {
-		const level = Number(Str.replace(/^h/iu, "")(rest["level"]));
-		rest["level"] = Number.isFinite(level) ? level : rest["level"];
-	}
-	if (type === "table") {
-		// A table has no title of its own; a titled one sits in a section with that title.
-		const caption = take(rest, ["title", "caption", "heading", "name", "label"]);
-		if (caption !== undefined) {
-			const {
-				title: _title,
-				caption: _caption,
-				heading: _heading,
-				name: _name,
-				label: _label,
-				...table
-			} = input;
-			return {
-				type: "section",
-				title: words(caption),
-				children: [resolveComponent({ ...table, type: "table" })],
-			};
-		}
-		const headers = take(rest, ["columns", "headers", "fields", "cols"], true);
-		if (Arr.isArray(headers)) resolved["columns"] = Arr.map(headers, itemText);
-		else if (headers !== undefined) resolved["columns"] = headers;
-		const rows = take(rest, ["rows", "data", "rowCount"], true);
-		// "rows": "3" is three rows; "rows": "placeholder" names no count, so the table draws its default.
-		const count = typeof rows === "string" ? Number(rows) : undefined;
-		resolved["rows"] = Arr.isArray(rows)
-			? Math.max(1, Math.min(WIREFRAME_MAX_ROWS, rows.length))
-			: count === undefined
-				? rows
-				: Number.isInteger(count) && count > 0
-					? count
-					: undefined;
-		if (resolved["rows"] === undefined) delete resolved["rows"];
-	}
+	if (type !== "button") return;
+	const variant = take(rest, ["variant", "style", "appearance", "kind", "emphasis"]);
+	const primary = typeof rest["primary"] === "boolean" ? take(rest, ["primary"]) : undefined;
+	if (typeof variant === "string") {
+		const value = squash(variant);
+		resolved["variant"] = ["primary", "filled", "solid", "cta", "main"].includes(value)
+			? "primary"
+			: ["secondary", "outline", "outlined", "ghost", "tertiary", "default", "text"].includes(value)
+				? "secondary"
+				: variant;
+	} else if (variant !== undefined) resolved["variant"] = variant;
+	else if (primary === true) resolved["variant"] = "primary";
+}
+
+function titledTable(input: Record<string, unknown>, rest: Record<string, unknown>): unknown {
+	// A table has no title of its own; a titled one sits in a section with that title.
+	const caption = take(rest, ["title", "caption", "heading", "name", "label"]);
+	if (caption === undefined) return undefined;
+	const {
+		title: _title,
+		caption: _caption,
+		heading: _heading,
+		name: _name,
+		label: _label,
+		...table
+	} = input;
+	return {
+		type: "section",
+		title: words(caption),
+		children: [resolveComponent({ ...table, type: "table" })],
+	};
+}
+
+function resolveTable(rest: Record<string, unknown>, resolved: Record<string, unknown>): void {
+	const headers = take(rest, ["columns", "headers", "fields", "cols"], true);
+	if (Arr.isArray(headers)) resolved["columns"] = Arr.map(headers, itemText);
+	else if (headers !== undefined) resolved["columns"] = headers;
+	const rows = take(rest, ["rows", "data", "rowCount"], true);
+	// "rows": "3" is three rows; "rows": "placeholder" names no count, so the table draws its default.
+	const count = typeof rows === "string" ? Number(rows) : undefined;
+	resolved["rows"] = Arr.isArray(rows)
+		? Math.max(1, Math.min(WIREFRAME_MAX_ROWS, rows.length))
+		: count === undefined
+			? rows
+			: Number.isInteger(count) && count > 0
+				? count
+				: undefined;
+	if (resolved["rows"] === undefined) delete resolved["rows"];
+}
+
+function resolveArrangement(
+	type: string,
+	container: boolean,
+	rest: Record<string, unknown>,
+	resolved: Record<string, unknown>,
+): void {
 	if (type === "grid") {
 		const columns = take(rest, ["columns", "cols", "columnCount"], true);
 		const count = typeof columns === "string" ? Number(columns) : columns;
@@ -1069,23 +1205,21 @@ function resolveComponent(input: unknown): unknown {
 		const side = take(rest, ["side", "position", "placement"]);
 		if (side !== undefined) resolved["side"] = side;
 	}
-	if (container) {
-		const align = take(rest, ["align", "justify", "alignment"]);
-		if (typeof align === "string") {
-			const value = squash(align);
-			resolved["align"] =
-				value === "left" || value === "top" || value === "flexstart"
-					? "start"
-					: value === "right" || value === "bottom" || value === "flexend"
-						? "end"
-						: value === "middle" || value === "centre"
-							? "center"
-							: value === "spacebetween" || value === "spread"
-								? "between"
-								: align;
-		} else if (align !== undefined) resolved["align"] = align;
-	}
-	return { ...rest, ...resolved };
+	if (!container) return;
+	const align = take(rest, ["align", "justify", "alignment"]);
+	if (typeof align === "string") {
+		const value = squash(align);
+		resolved["align"] =
+			value === "left" || value === "top" || value === "flexstart"
+				? "start"
+				: value === "right" || value === "bottom" || value === "flexend"
+					? "end"
+					: value === "middle" || value === "centre"
+						? "center"
+						: value === "spacebetween" || value === "spread"
+							? "between"
+							: align;
+	} else if (align !== undefined) resolved["align"] = align;
 }
 
 const DEVICE_ALIASES: Readonly<Record<string, string>> = {
