@@ -28,18 +28,26 @@ function contentBounds(
 		...bands.flatMap((band) => [polygonBounds(band.points), band.text.box]),
 		...bands.flatMap((band) => (band.leader ? [polygonBounds(band.leader)] : [])),
 	];
-	return {
-		left: Math.min(...boxes.map((box) => box.left)),
-		top: Math.min(...boxes.map((box) => box.top)),
-		right: Math.max(...boxes.map((box) => box.right)),
-		bottom: Math.max(...boxes.map((box) => box.bottom)),
-	};
+	return boxes.reduce(
+		(all, box) => ({
+			left: Math.min(all.left, box.left),
+			top: Math.min(all.top, box.top),
+			right: Math.max(all.right, box.right),
+			bottom: Math.max(all.bottom, box.bottom),
+		}),
+		{ left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity },
+	);
 }
 
 function placeTitle(title: string, content: SankeyBox): SankeyText {
 	const text = wrapTextToWidth(title, Math.max(content.right - content.left, 360), TITLE_FONT);
 	const lines = text.split("\n");
-	const width = Math.ceil(Math.max(...lines.map((line) => estimateTextWidth(line, TITLE_FONT))));
+	const width = Math.ceil(
+		lines.reduce(
+			(widest, line) => Math.max(widest, estimateTextWidth(line, TITLE_FONT)),
+			-Infinity,
+		),
+	);
 	const height = Math.ceil(lines.length * TITLE_FONT * SANKEY_LINE_HEIGHT);
 	return {
 		text,
