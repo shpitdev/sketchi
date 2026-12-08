@@ -64,7 +64,7 @@ const ROW_SLACK = 8;
 const STACK_GAP = 14;
 const STACK_TOP = 18;
 const ORG_STUB = 18;
-const INDENT = 20;
+const STACK_SPINE_INDENT = 20;
 const ASSIST_GAP = 16;
 const ASSIST_STUB = 22;
 const ROOT_GAP = 64;
@@ -86,7 +86,7 @@ const MIN_ASPECT = 0.45;
 const AREA_BUDGET = 5_600_000;
 const PNG_PADDING = 40;
 const TITLE_BAND = 64;
-const DOMINANT = 0.6;
+const DOMINANT_ITEM_SHARE = 0.6;
 const MAX_STEPS = 30;
 const WRAP_CANDIDATES = 3;
 
@@ -437,7 +437,7 @@ function hangStack(
 	oneColumn: 1 | -1 | undefined,
 ): void {
 	const stack = stackBlock(node.reports, oneColumn, policy.twoColumns);
-	const spine = oneColumn === undefined ? 0 : oneColumn * (-node.width / 2 + INDENT);
+	const spine = oneColumn === undefined ? 0 : oneColumn * (-node.width / 2 + STACK_SPINE_INDENT);
 	const top = base + STACK_TOP;
 	merge(block, { ...stack, links: [], regions: [], rows: new Map(), tails: [] }, spine, top);
 	hang(block, node.id, { x: spine, y: node.height }, [], stack.tails, spine, top);
@@ -452,7 +452,7 @@ function listAlongStem(
 	regions: boolean,
 ): void {
 	const twoColumns = outline === 2 && node.reports.length >= 3;
-	const spine = twoColumns ? 0 : -node.width / 2 + INDENT;
+	const spine = twoColumns ? 0 : -node.width / 2 + STACK_SPINE_INDENT;
 	const next = new Map<1 | -1, number>([
 		[1, base + STACK_TOP],
 		[-1, base + STACK_TOP],
@@ -752,7 +752,7 @@ function wrappedRows(search: TreeSearch): PlacedPolicy | undefined {
 	const rows = search.best.rows;
 	const open = ([, info]: [string, RowInfo]) => info.items > info.rows;
 	const narrowing = [...rows]
-		.filter((entry) => open(entry) && entry[1].widestItem < DOMINANT * entry[1].width)
+		.filter((entry) => open(entry) && entry[1].widestItem < DOMINANT_ITEM_SHARE * entry[1].width)
 		.toSorted(
 			([leftId, left], [rightId, right]) =>
 				right.width - right.widestItem - (left.width - left.widestItem) ||

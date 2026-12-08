@@ -620,9 +620,9 @@ function stepCostOf(
 	);
 }
 
-const FIRST = 0;
-const LONG = 1;
-const SHORT = 2;
+const FIRST_RUN = 0;
+const LONG_RUN = 1;
+const SHORT_RUN = 2;
 
 interface SearchRun {
 	readonly grid: SearchGrid;
@@ -679,12 +679,12 @@ function costOf(run: SearchRun, id: number): number {
 
 function outdone(run: SearchRun, id: number, cost: number): boolean {
 	const kind = id % 3;
-	if (kind === FIRST) return false;
+	if (kind === FIRST_RUN) return false;
 	const base = id - kind;
-	const kink = kind === SHORT && !run.grid.straightFinish.has(base / 3) ? KINK_COST : 0;
+	const kink = kind === SHORT_RUN && !run.grid.straightFinish.has(base / 3) ? KINK_COST : 0;
 	return (
-		costOf(run, base + FIRST) <= cost + kink + 1e-9 ||
-		(kind === SHORT && costOf(run, base + LONG) <= cost + kink + 1e-9)
+		costOf(run, base + FIRST_RUN) <= cost + kink + 1e-9 ||
+		(kind === SHORT_RUN && costOf(run, base + LONG_RUN) <= cost + kink + 1e-9)
 	);
 }
 
@@ -694,7 +694,7 @@ function startAtSources(run: SearchRun): void {
 		const lead = grid.leads[index]!;
 		const node = gridKey(grid, lead);
 		if (node === undefined || !runIsFree(grid, port, lead, true, true)) return;
-		const id = (node * 4 + port.direction) * 3 + FIRST;
+		const id = (node * 4 + port.direction) * 3 + FIRST_RUN;
 		const cost = port.cost + (port.lead ?? ROUTE_LEAD);
 		if (cost < costOf(run, id)) {
 			stamp[id] = epoch;
@@ -716,7 +716,7 @@ function arrive(
 ): void {
 	if (cost >= costOf(run, id) - 1e-9 || outdone(run, id, cost)) return;
 	let estimate = estimateAt(run.grid, node, heading);
-	if (id % 3 === SHORT)
+	if (id % 3 === SHORT_RUN)
 		estimate = Math.min(
 			KINK_COST + estimate,
 			run.grid.straightFinish.get(node * 4 + heading) ?? Infinity,
@@ -739,7 +739,7 @@ function expandState(run: SearchRun, current: number, cost: number): void {
 	const row = (node - column) / width;
 	const x = xs[column]!;
 	const y = ys[row]!;
-	const kink = kind === SHORT ? KINK_COST : 0;
+	const kink = kind === SHORT_RUN ? KINK_COST : 0;
 	for (const port of grid.finishes.get(node) ?? []) {
 		if ((port.direction + 2) % 4 === direction) continue;
 		const total =
@@ -755,7 +755,7 @@ function expandState(run: SearchRun, current: number, cost: number): void {
 	const aheadColumn = column + DX[direction];
 	const aheadRow = row + DY[direction];
 	if (
-		kind !== SHORT &&
+		kind !== SHORT_RUN &&
 		aheadColumn >= 0 &&
 		aheadColumn < width &&
 		aheadRow >= 0 &&
@@ -765,7 +765,7 @@ function expandState(run: SearchRun, current: number, cost: number): void {
 		const id = (ahead * 4 + direction) * 3 + kind;
 		const step = Math.abs(xs[aheadColumn]! - x) + Math.abs(ys[aheadRow]! - y);
 		if (cost + step < costOf(run, id) - 1e-9) {
-			const extra = stepCost(grid, node, ahead, direction, kind === FIRST);
+			const extra = stepCost(grid, node, ahead, direction, kind === FIRST_RUN);
 			if (extra !== Infinity) arrive(run, id, cost + extra, current, ahead, direction);
 		}
 	}
@@ -782,7 +782,7 @@ function expandState(run: SearchRun, current: number, cost: number): void {
 			const step = Math.abs(xs[nextColumn]! - xs[atColumn]!) + Math.abs(ys[nextRow]! - ys[atRow]!);
 			const next = nextRow * width + nextColumn;
 			const base = (next * 4 + heading) * 3;
-			if (Math.min(costOf(run, base), costOf(run, base + LONG)) <= total + step + 1e-9) break;
+			if (Math.min(costOf(run, base), costOf(run, base + LONG_RUN)) <= total + step + 1e-9) break;
 			const extra = stepCost(grid, atRow * width + atColumn, next, heading, false);
 			if (extra === Infinity) break;
 			total += extra;
@@ -790,7 +790,7 @@ function expandState(run: SearchRun, current: number, cost: number): void {
 			atColumn = nextColumn;
 			atRow = nextRow;
 			const long = !run.kinks || length >= KINK_LENGTH;
-			arrive(run, base + (long ? LONG : SHORT), total, current, next, heading);
+			arrive(run, base + (long ? LONG_RUN : SHORT_RUN), total, current, next, heading);
 			if (long) break;
 		}
 	}

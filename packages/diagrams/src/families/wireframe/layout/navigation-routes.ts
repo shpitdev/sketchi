@@ -16,15 +16,15 @@ export interface NavigationRequest {
 	readonly obstacles: readonly NavigationBox[];
 }
 
-const CLEARANCE = 4;
-const BEND = 48;
-const ALONG = 60;
-const ACROSS = 16;
-const NEAR = 6;
+const OBSTACLE_CLEARANCE = 4;
+const BEND_COST = 48;
+const ALONG_ROUTE_COST = 60;
+const CROSSING_COST = 16;
+const NEAR_ROUTE_GAP = 6;
 const EDGE_MARGIN = 24;
-const APPROACH = 28;
-const SPACING = 96;
-const BUDGET = 400_000;
+const FRAME_APPROACH_RUN = 28;
+const MAX_GRID_SPACING = 96;
+const EXPANSION_BUDGET = 400_000;
 
 const MOVES = [
 	{ dx: 1, dy: 0 },
@@ -122,7 +122,7 @@ function lines(values: readonly number[], low: number, high: number): number[] {
 		const previous = sorted[index - 1];
 		if (previous !== undefined) {
 			const gap = value - previous;
-			const pieces = Math.max(2, Math.ceil(gap / SPACING));
+			const pieces = Math.max(2, Math.ceil(gap / MAX_GRID_SPACING));
 			for (let piece = 1; piece < pieces; piece += 1)
 				filled.push(round(previous + (gap * piece) / pieces));
 		}
@@ -150,11 +150,11 @@ function crowding(
 			const otherHigh = otherHorizontal ? Math.max(a.x, b.x) : Math.max(a.y, b.y);
 			const otherFixed = otherHorizontal ? a.y : a.x;
 			if (otherHorizontal === horizontal) {
-				if (Math.abs(otherFixed - fixed) >= NEAR) continue;
+				if (Math.abs(otherFixed - fixed) >= NEAR_ROUTE_GAP) continue;
 				const overlap = Math.min(high, otherHigh) - Math.max(low, otherLow);
-				if (overlap > 0) cost += overlap * ALONG;
+				if (overlap > 0) cost += overlap * ALONG_ROUTE_COST;
 			} else if (otherFixed >= low && otherFixed <= high && fixed >= otherLow && fixed <= otherHigh)
-				cost += ACROSS;
+				cost += CROSSING_COST;
 		}
 	return cost;
 }
@@ -202,10 +202,10 @@ function searchGrid(request: NavigationRequest, area: NavigationBox): SearchGrid
 	const { source, target } = request;
 	const middle = round(source.y + source.height / 2);
 	const blocks: Rect[] = outermost([...request.obstacles, source]).map((box) => ({
-		left: box.x - CLEARANCE,
-		top: box.y - CLEARANCE,
-		right: box.x + box.width + CLEARANCE,
-		bottom: box.y + box.height + CLEARANCE,
+		left: box.x - OBSTACLE_CLEARANCE,
+		top: box.y - OBSTACLE_CLEARANCE,
+		right: box.x + box.width + OBSTACLE_CLEARANCE,
+		bottom: box.y + box.height + OBSTACLE_CLEARANCE,
 	}));
 	const goal: Rect = {
 		left: round(target.x),
@@ -213,8 +213,8 @@ function searchGrid(request: NavigationRequest, area: NavigationBox): SearchGrid
 		right: round(target.x + target.width),
 		bottom: round(target.y + target.height),
 	};
-	const exitRight = round(source.x + source.width + CLEARANCE);
-	const exitLeft = round(source.x - CLEARANCE);
+	const exitRight = round(source.x + source.width + OBSTACLE_CLEARANCE);
+	const exitLeft = round(source.x - OBSTACLE_CLEARANCE);
 	const xs = lines(
 		[
 			area.x,
@@ -225,8 +225,8 @@ function searchGrid(request: NavigationRequest, area: NavigationBox): SearchGrid
 			goal.right,
 			goal.left + EDGE_MARGIN,
 			goal.right - EDGE_MARGIN,
-			goal.left - APPROACH,
-			goal.right + APPROACH,
+			goal.left - FRAME_APPROACH_RUN,
+			goal.right + FRAME_APPROACH_RUN,
 			...blocks.flatMap((block) => [block.left, block.right]),
 		],
 		area.x,
@@ -241,8 +241,8 @@ function searchGrid(request: NavigationRequest, area: NavigationBox): SearchGrid
 			goal.bottom,
 			goal.top + EDGE_MARGIN,
 			goal.bottom - EDGE_MARGIN,
-			goal.top - APPROACH,
-			goal.bottom + APPROACH,
+			goal.top - FRAME_APPROACH_RUN,
+			goal.bottom + FRAME_APPROACH_RUN,
 			...blocks.flatMap((block) => [block.top, block.bottom]),
 		],
 		area.y,
@@ -294,7 +294,7 @@ function meetsFrame(
 		move.dx !== 0
 			? ny >= goal.top + EDGE_MARGIN && ny <= goal.bottom - EDGE_MARGIN
 			: nx >= goal.left + EDGE_MARGIN && nx <= goal.right - EDGE_MARGIN;
-	return square && clear && straight >= APPROACH && stepClear(grid, x, y, nx, ny);
+	return square && clear && straight >= FRAME_APPROACH_RUN && stepClear(grid, x, y, nx, ny);
 }
 
 function searchRoute(
@@ -322,7 +322,7 @@ function searchRoute(
 	let expanded = 0;
 	let finish: SearchEnd | undefined;
 	let finishCost = Number.POSITIVE_INFINITY;
-	while (heap.size > 0 && expanded < BUDGET) {
+	while (heap.size > 0 && expanded < EXPANSION_BUDGET) {
 		const { cost, state } = heap.pop();
 		if (cost >= finishCost) break;
 		const spent = best[state]!;
@@ -342,7 +342,7 @@ function searchRoute(
 			const nx = xs[ni]!;
 			const ny = ys[nj]!;
 			const length = Math.abs(nx - x) + Math.abs(ny - y);
-			const bend = turn === direction ? 0 : BEND;
+			const bend = turn === direction ? 0 : BEND_COST;
 			const straight = (turn === direction ? run[state]! : 0) + length;
 			if (onGoal(goal, nx, ny)) {
 				const total = spent + bend + length;

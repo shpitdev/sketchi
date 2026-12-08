@@ -82,7 +82,7 @@ export const MODAL_PAD = 24;
 
 export const STACK_GAP = 12;
 
-export const MEASURE = 640;
+export const PARAGRAPH_MAX_WIDTH = 640;
 
 export const PLACEHOLDER_MEASURE = 560;
 

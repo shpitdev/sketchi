@@ -13,7 +13,7 @@ export interface MindmapLayoutIssue {
 
 const CURVE_STEPS = 12;
 const MAX_STEP = 4;
-const JOINT = 3;
+const JOINT_TOUCH_DISTANCE = 3;
 
 function bezier(p0: ScenePoint, p1: ScenePoint, p2: ScenePoint, p3: ScenePoint, t: number) {
 	const u = 1 - t;
@@ -94,7 +94,9 @@ interface Drawn {
 }
 
 function near(point: ScenePoint, joints: readonly ScenePoint[]): boolean {
-	return joints.some((joint) => Math.hypot(point.x - joint.x, point.y - joint.y) <= JOINT);
+	return joints.some(
+		(joint) => Math.hypot(point.x - joint.x, point.y - joint.y) <= JOINT_TOUCH_DISTANCE,
+	);
 }
 
 function joints(left: ArrowSceneElement, right: ArrowSceneElement): ScenePoint[] {

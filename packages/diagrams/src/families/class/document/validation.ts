@@ -24,10 +24,10 @@ function classNameKey(name: string): string {
 	return name.trim().toLowerCase();
 }
 
-const MULTIPLICITY = /^(\d+|\*)(?:\.\.(\d+|\*))?$/u;
+const MULTIPLICITY_PATTERN = /^(\d+|\*)(?:\.\.(\d+|\*))?$/u;
 
 function isClassMultiplicity(value: string): boolean {
-	const match = MULTIPLICITY.exec(value.trim());
+	const match = MULTIPLICITY_PATTERN.exec(value.trim());
 	if (!match) return false;
 	const [, lower, upper] = match;
 	if (upper === undefined) return true;

@@ -7,7 +7,7 @@ import {
 	FIELD_PAD,
 	ICON,
 	LABEL,
-	MEASURE,
+	PARAGRAPH_MAX_WIDTH,
 	SMALL,
 	TAB_PAD,
 	TRACK_WIDTH,
@@ -87,7 +87,7 @@ function measureWords(component: WireframeComponent, context: Context): Measure 
 			return component.text
 				? {
 						min: longestWord(component.text, BODY),
-						pref: Math.min(MEASURE, lineWidth(component.text, BODY)),
+						pref: Math.min(PARAGRAPH_MAX_WIDTH, lineWidth(component.text, BODY)),
 						grow: true,
 					}
 				: { min: 80, pref: 320, grow: true };
@@ -148,7 +148,7 @@ function measureControl(component: WireframeComponent, context: Context): Measur
 				min: longestWord(component.label, BODY) + 16 + TRACK_WIDTH,
 				pref: lineWidth(component.label, BODY) + 16 + TRACK_WIDTH,
 				grow: true,
-				max: MEASURE,
+				max: PARAGRAPH_MAX_WIDTH,
 			};
 		case "tabs": {
 			const items = component.items ?? [];
