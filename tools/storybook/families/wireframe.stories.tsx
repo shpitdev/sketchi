@@ -1,4 +1,4 @@
-import { familyForType } from "@sketchi/diagrams/family-registry";
+import { wireframeFixture } from "@sketchi/diagrams/families/wireframe/document/sample-wireframe";
 import { type Meta, type StoryObj } from "@storybook/react-vite";
 
 import { wireframeScenarios } from "@sketchi/diagram-scenarios";
@@ -6,8 +6,6 @@ import { wireframeStressFixtures } from "@sketchi/diagrams/families/wireframe/fi
 
 import { GenerationWorkspace } from "./generation-workspace";
 import { scenarioDiagram } from "./scenario";
-
-const wireframeFixture = familyForType("wireframe").fixture;
 
 const meta = {
 	title: "Diagram Types/Wireframe",

@@ -1,4 +1,4 @@
-import { familyForType } from "@sketchi/diagrams/family-registry";
+import { orgChartFixture } from "@sketchi/diagrams/families/org-chart/sample-org-chart";
 import { type Meta, type StoryObj } from "@storybook/react-vite";
 
 import { orgChartScenarios } from "@sketchi/diagram-scenarios";
@@ -6,8 +6,6 @@ import { orgChartStressFixtures } from "@sketchi/diagrams/families/org-chart/fix
 
 import { GenerationWorkspace } from "./generation-workspace";
 import { scenarioDiagram } from "./scenario";
-
-const orgChartFixture = familyForType("org-chart").fixture;
 
 const meta = {
 	title: "Diagram Types/Org Chart",

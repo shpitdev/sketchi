@@ -12,7 +12,7 @@ import {
 import { cleanToolString } from "../../tool-text";
 import { slug } from "../../ids";
 import { DiagramStyle, SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
-const vennDiagramType = "venn" as const;
+export const vennDiagramType = "venn" as const;
 const VENN_MIN_SETS = 2;
 const VENN_MAX_SETS = 3;
 export const VENN_MAX_REGION_ITEMS = 12;
@@ -421,25 +421,6 @@ export function resolveVennShorthand(input: unknown): unknown {
 		...(stated === undefined && regions.length === 0 ? {} : { regions }),
 	};
 }
-export const vennFixture = parseVennDiagram({
-	id: "product-team-skills",
-	title: "Product team skills",
-	type: vennDiagramType,
-	sets: [
-		{ id: "design", label: "Design" },
-		{ id: "engineering", label: "Engineering" },
-		{ id: "product", label: "Product" },
-	],
-	regions: [
-		{ sets: ["design"], items: ["Visual design", "Prototyping"] },
-		{ sets: ["engineering"], items: ["System design", "Code review"] },
-		{ sets: ["product"], items: ["Roadmapping", "Pricing"] },
-		{ sets: ["design", "engineering"], items: ["Design systems"] },
-		{ sets: ["design", "product"], items: ["User research"] },
-		{ sets: ["engineering", "product"], items: ["Technical specs"] },
-		{ sets: ["design", "engineering", "product"], label: "Shared", items: ["Customer empathy"] },
-	],
-}).pipe(Result.getOrThrow);
 
 export function counts(diagram: VennDiagram) {
 	return {

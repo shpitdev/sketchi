@@ -5,15 +5,13 @@ import {
 	parseCanonicalDiagram,
 	renderDiagram,
 } from "@sketchi/diagrams/family-registry";
-import {
-	flowchartFixture,
-	pharmaBatchDispositionFlowchart,
-} from "@sketchi/diagrams/families/flowchart/fixtures";
+import { flowchartFixture } from "@sketchi/diagrams/families/flowchart/document/sample-flowchart";
+import { pharmaBatchDispositionFlowchart } from "@sketchi/diagrams/families/flowchart/fixtures";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { Effect, Result } from "effect";
 import { AsyncResult, Atom } from "effect/reactivity";
 
-import { mindmapFixture } from "@sketchi/diagrams/families/mindmap/fixtures";
+import { mindmapFixture } from "@sketchi/diagrams/families/mindmap/sample-mindmap";
 
 import { DrawingEditor } from "@sketchi/editor-surface";
 import { copyText } from "@sketchi/ui/lib/browser-actions";

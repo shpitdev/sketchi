@@ -1,4 +1,4 @@
-import { familyForType } from "@sketchi/diagrams/family-registry";
+import { timelineFixture } from "@sketchi/diagrams/families/timeline/sample-timeline";
 import { type Meta, type StoryObj } from "@storybook/react-vite";
 import { Result } from "effect";
 
@@ -7,8 +7,6 @@ import { parseTimelineDiagram } from "@sketchi/diagrams/families/timeline/docume
 
 import { GenerationWorkspace } from "./generation-workspace";
 import { scenarioDiagram } from "./scenario";
-
-const timelineFixture = familyForType("timeline").fixture;
 
 const meta = {
 	title: "Diagram Types/Timeline",

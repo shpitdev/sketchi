@@ -1,4 +1,4 @@
-import { familyForType } from "@sketchi/diagrams/family-registry";
+import { erFixture } from "@sketchi/diagrams/families/er/sample-er";
 import { type Meta, type StoryObj } from "@storybook/react-vite";
 
 import { erScenarios } from "@sketchi/diagram-scenarios";
@@ -6,8 +6,6 @@ import { orgChartEr } from "@sketchi/diagrams/families/er/fixtures";
 
 import { GenerationWorkspace } from "./generation-workspace";
 import { scenarioDiagram } from "./scenario";
-
-const erFixture = familyForType("er").fixture;
 
 const meta = {
 	title: "Diagram Types/Er",

@@ -1,4 +1,3 @@
-// Maintained fixture literals/factories are trusted: invalid fixture data is a startup defect, not user input.
 import {
 	DateTime,
 	Effect,
@@ -329,21 +328,6 @@ export function orderedTimelineEvents(diagram: Pick<TimelineDocument, "events">)
 		return delta < 0 ? -1 : delta > 0 ? 1 : 0;
 	});
 }
-export const timelineFixture = parseTimelineDiagram({
-	id: "release-timeline",
-	title: "Release milestones",
-	type: "timeline",
-	events: [
-		{ id: "plan", label: "Scope agreed", date: "2026-09-01" },
-		{
-			id: "beta",
-			label: "Public beta",
-			date: "2026-09-15",
-			description: "Collect feedback from early users.",
-		},
-		{ id: "release", label: "General availability", date: "2026-10-01", kind: "milestone" },
-	],
-}).pipe(Result.getOrThrow);
 
 export function counts(diagram: TimelineDiagram) {
 	return {

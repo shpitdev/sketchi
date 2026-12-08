@@ -4,7 +4,7 @@ import { type ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { type Meta, type StoryObj } from "@storybook/react-vite";
 
 import { parseFlowchartDiagram } from "@sketchi/diagrams/families/flowchart/document/diagram-validation";
-import { flowchartFixture } from "@sketchi/diagrams/families/flowchart/fixtures";
+import { flowchartFixture } from "@sketchi/diagrams/families/flowchart/document/sample-flowchart";
 
 import { renderGraphDiagram } from "@sketchi/diagrams/graph/render-graph/render-graph";
 import { SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
