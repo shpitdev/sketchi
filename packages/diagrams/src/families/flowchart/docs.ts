@@ -4,11 +4,11 @@ const PROMPT = "the prompt";
 const DELIVERY_OPTIONS = `{ artifactFormats: ["scene", "excalidraw", "png"], inlineArtifacts: [] }`;
 const FLOWCHART_COLORS = FLOWCHART_NODE_COLOR_NAMES.map((name) => `"${name}"`).join(" | ");
 const FLOWCHART_SPEC = `spec: { title, direction?: "TB" | "LR", curved?: true, logos?: true | "exact", nodes: { [id]: label | { label, note?, shape?: "database" | "queue" | "document" | "storage" | "diamond", icon?: name | null, color?: ${FLOWCHART_COLORS} (only when asked), group?: id, lane?: id } }, edges: [[from, to, label?]] (ends may list ids), groups?: { [id]: { label, kind?, contains?: [ids] } }, lanes?: { [id]: label } }`;
-const FLOWCHART_DOC_RULES = [
-	[
-		"Pass { spec, request }: request is the prompt, verbatim; the build lists what it misses.",
-		"Each coverage issue names a stated arrow, step or zone the accepted diagram lacks; one editFlowchart adds it.",
-	],
+const FLOWCHART_REQUEST_RULE = [
+	"Pass { spec, request }: request is the prompt, verbatim; the build lists what it misses.",
+	"Each coverage issue names a stated arrow, step or zone the accepted diagram lacks; one editFlowchart adds it.",
+];
+const FLOWCHART_DOCUMENT_RULES = [
 	[FLOWCHART_RULES.separateNodes(PROMPT)],
 	[FLOWCHART_RULES.statedChecks],
 	[FLOWCHART_RULES.labelWords(PROMPT)],
@@ -38,11 +38,13 @@ const FLOWCHART_DOC_RULES = [
 	[FLOWCHART_RULES.layers],
 	[FLOWCHART_RULES.keepNamed(PROMPT)],
 ];
+const FLOWCHART_DOC_RULES = [FLOWCHART_REQUEST_RULE, ...FLOWCHART_DOCUMENT_RULES];
+const ruleWithDetail = ([rule, detail]: readonly string[]) => (detail ? `${rule} ${detail}` : rule);
 const flowchartDocs = (requestType: string) =>
 	[
 		"buildFlowchart accepts the flowchart document: title, nodes and edges, with optional direction, curved, logos, groups and lanes. Builds use the fixed Sketchi palette.",
 		FLOWCHART_RULES.documentShape,
-		...FLOWCHART_DOC_RULES.map(([rule, detail]) => (detail ? `${rule} ${detail}` : rule)),
+		...FLOWCHART_DOC_RULES.map(ruleWithDetail),
 		"",
 		requestType,
 	].join("\n");
@@ -76,6 +78,11 @@ export const docs = {
 		"Build and persist one canonical flowchart artifact. Pass { spec } with the flowchart document: nodes as { id: label }, edges as [from, to, label?], optional groups and lanes that list what they contain. The host supplies artifact options and the user's request. If rejected, repair every structured issue and retry, up to three total attempts.",
 	spec: FLOWCHART_SPEC,
 	rules: FLOWCHART_DOC_RULES,
+	fieldsAndRules: [
+		FLOWCHART_SPEC,
+		FLOWCHART_RULES.documentShape,
+		...FLOWCHART_DOCUMENT_RULES.map(ruleWithDetail),
+	],
 	entry: (requestType: string) => ({
 		id: "buildFlowchart",
 		kind: "operation" as const,

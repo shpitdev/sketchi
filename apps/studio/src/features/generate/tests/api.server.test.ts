@@ -9,8 +9,6 @@ import {
 	type CloudflareAiGateway,
 	type CloudflareAiGatewayProvider,
 } from "@sketchi/cloudflare/ai-gateway";
-import { scenarioFlowchartDocument } from "@sketchi/diagram-scenarios";
-
 import {
 	FlowchartDiagram,
 	FLOWCHART_MAX_NODES,
@@ -97,9 +95,9 @@ const answers: Readonly<Record<DiagramTypeValue, Readonly<Record<string, unknown
 function generationText(diagram: Readonly<Record<string, unknown>>): string {
 	const { title, type, ...diagramWithoutTitle } = diagram;
 	if (type === "flowchart" && Array.isArray(diagram["nodes"])) {
-		const { title: documentTitle, ...document } = scenarioFlowchartDocument(
+		const { title: documentTitle, ...document } = familyForType("flowchart").toDocument(
 			Schema.decodeUnknownSync(FlowchartDiagram)(diagram),
-		);
+		).spec;
 		return JSON.stringify({ title: documentTitle, diagram: { type, ...document } });
 	}
 	return JSON.stringify({

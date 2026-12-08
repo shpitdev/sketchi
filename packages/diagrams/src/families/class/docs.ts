@@ -2,6 +2,22 @@ import { CLASS_RULES } from "./rules";
 const PROMPT = "the prompt";
 const DELIVERY_OPTIONS = `{ artifactFormats: ["scene", "excalidraw", "png"], inlineArtifacts: [] }`;
 
+const SPEC =
+	"spec: { id?, title, classes: [{ id, name?, kind?, stereotype?, attributes, methods }], relationships: [{ id?, kind, from, to, fromMultiplicity?, toMultiplicity?, fromRole?, toRole?, navigable?, label? }] }";
+const LAYOUT =
+	"The renderer draws each class as a box of name, attributes and methods, superclasses and interfaces above the classes that extend or implement them, and each relationship with its UML line and head.";
+const DOCUMENT_RULES = [
+	`${CLASS_RULES.members} ${CLASS_RULES.kinds} ${CLASS_RULES.ids}`,
+	[
+		CLASS_RULES.relationships,
+		CLASS_RULES.multiplicities,
+		CLASS_RULES.hierarchy,
+		CLASS_RULES.typedFields(PROMPT),
+		CLASS_RULES.onlyStated(PROMPT),
+	].join(" "),
+	CLASS_RULES.copy(PROMPT),
+];
+
 export const docs = {
 	choice: { label: "Class diagram", hint: "best for UML classes, members and relationships" },
 	summary: "UML classes, members and relationships",
@@ -16,6 +32,7 @@ export const docs = {
 	toolName: "build_class_diagram" as const,
 	toolDescription:
 		'Build and persist a native UML class diagram: classes, interfaces and enums drawn as boxes of name, attributes and methods, superclasses above their subclasses, and relationships drawn with their UML heads: inheritance and realization (from extends or implements to) with hollow triangles, composition and aggregation (from is the whole) with filled and hollow diamonds, association (navigable: true adds an arrow) and dependency (dashed arrow). Members may be strings "- name: Type" and "+ name(p: Type): Return"; associations, compositions and aggregations take multiplicities and roles at each end. The host lays out the boxes. Repair structured issues, up to three total attempts.',
+	fieldsAndRules: [SPEC, LAYOUT, ...DOCUMENT_RULES],
 
 	entry: (requestType: string) => ({
 		id: "buildClassDiagram",
@@ -34,16 +51,8 @@ export const docs = {
 		],
 		snippet: "Create a native UML class diagram from classes, their members, and relationships.",
 		content: [
-			"buildClassDiagram accepts { spec: { id?, title, classes: [{ id, name?, kind?, stereotype?, attributes, methods }], relationships: [{ id?, kind, from, to, fromMultiplicity?, toMultiplicity?, fromRole?, toRole?, navigable?, label? }] }, options? }. The renderer draws each class as a box of name, attributes and methods, superclasses and interfaces above the classes that extend or implement them, and each relationship with its UML line and head.",
-			`${CLASS_RULES.members} ${CLASS_RULES.kinds} ${CLASS_RULES.ids}`,
-			[
-				CLASS_RULES.relationships,
-				CLASS_RULES.multiplicities,
-				CLASS_RULES.hierarchy,
-				CLASS_RULES.typedFields(PROMPT),
-				CLASS_RULES.onlyStated(PROMPT),
-			].join(" "),
-			CLASS_RULES.copy(PROMPT),
+			`buildClassDiagram accepts { ${SPEC}, options? }. ${LAYOUT}`,
+			...DOCUMENT_RULES,
 			requestType,
 		].join("\n\n"),
 		examples: [

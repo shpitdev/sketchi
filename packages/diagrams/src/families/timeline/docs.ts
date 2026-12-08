@@ -2,6 +2,14 @@ import { TIMELINE_RULES } from "./rules";
 const PROMPT = "the prompt";
 const DELIVERY_OPTIONS = `{ artifactFormats: ["scene", "excalidraw", "png"], inlineArtifacts: [] }`;
 
+const SPEC =
+	"spec: { id?, title, events: [{ id, label, date?, end?, order?, kind?, lane?, description? }], lanes?, today? }";
+const LAYOUT = "The renderer owns layout: a time-scaled axis, alternating labels and wrapped rows.";
+const DOCUMENT_RULES = [
+	`${TIMELINE_RULES.precision(PROMPT)} ${TIMELINE_RULES.mode} ${TIMELINE_RULES.noInvention}`,
+	`${TIMELINE_RULES.optional(PROMPT)} ${TIMELINE_RULES.ties}`,
+];
+
 export const docs = {
 	choice: { label: "Timeline", hint: "best for dated milestones and chronologies" },
 	summary: "dated or ordered events, milestones and phases",
@@ -16,6 +24,7 @@ export const docs = {
 	toolName: "build_timeline" as const,
 	toolDescription:
 		"Build and persist a native timeline from semantic events with dates or explicit order: optional phases (end), milestones, lanes and a stated today. The host lays out the timeline. Repair structured issues, up to three total attempts.",
+	fieldsAndRules: [SPEC, LAYOUT, ...DOCUMENT_RULES],
 
 	entry: (requestType: string) => ({
 		id: "buildTimeline",
@@ -35,9 +44,8 @@ export const docs = {
 		snippet:
 			"Create a native timeline from dated milestones, phases, or explicitly ordered events.",
 		content: [
-			"buildTimeline accepts { spec: { id?, title, events: [{ id, label, date?, end?, order?, kind?, lane?, description? }], lanes?, today? }, options? }. The renderer owns layout: a time-scaled axis, alternating labels and wrapped rows.",
-			`${TIMELINE_RULES.precision(PROMPT)} ${TIMELINE_RULES.mode} ${TIMELINE_RULES.noInvention}`,
-			`${TIMELINE_RULES.optional(PROMPT)} ${TIMELINE_RULES.ties}`,
+			`buildTimeline accepts { ${SPEC}, options? }. ${LAYOUT}`,
+			...DOCUMENT_RULES,
 			"Results match the other native builders, including a hosted PNG by default in execute.",
 			requestType,
 		].join("\n\n"),

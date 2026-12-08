@@ -2,6 +2,15 @@ import { GANTT_RULES } from "./rules";
 const PROMPT = "the prompt";
 const DELIVERY_OPTIONS = `{ artifactFormats: ["scene", "excalidraw", "png"], inlineArtifacts: [] }`;
 
+const SPEC =
+	"spec: { id?, title, tasks: [{ id, label, start, end?, duration?, milestone?, phase?, dependsOn?, progress? }], phases?, today? }";
+const LAYOUT =
+	"The renderer owns layout: a to-scale date axis, one row per task under phase headers, and dependency arrows.";
+const DOCUMENT_RULES = [
+	`${GANTT_RULES.tasks} ${GANTT_RULES.optional(PROMPT)} ${GANTT_RULES.limits}`,
+	`${GANTT_RULES.duration} ${GANTT_RULES.copy(PROMPT)} ${GANTT_RULES.conflicts}`,
+];
+
 export const docs = {
 	choice: { label: "Gantt chart", hint: "best for scheduled tasks, dependencies and milestones" },
 	summary: "Gantt charts of dated tasks, durations, dependencies and milestones",
@@ -16,6 +25,7 @@ export const docs = {
 	toolName: "build_gantt" as const,
 	toolDescription:
 		"Build and persist a native Gantt chart: tasks with id, label, start (YYYY-MM-DD) and end (last day, inclusive) or duration (calendar days), optional milestone, phase, finish-to-start dependsOn ids and progress percent. The host draws the date axis, rows and dependency arrows. Repair structured issues, up to three total attempts.",
+	fieldsAndRules: [SPEC, LAYOUT, ...DOCUMENT_RULES],
 
 	entry: (requestType: string) => ({
 		id: "buildGantt",
@@ -35,9 +45,8 @@ export const docs = {
 		snippet:
 			"Create a native Gantt chart from dated tasks, durations, dependencies and milestones.",
 		content: [
-			"buildGantt accepts { spec: { id?, title, tasks: [{ id, label, start, end?, duration?, milestone?, phase?, dependsOn?, progress? }], phases?, today? }, options? }. The renderer owns layout: a to-scale date axis, one row per task under phase headers, and dependency arrows.",
-			`${GANTT_RULES.tasks} ${GANTT_RULES.optional(PROMPT)} ${GANTT_RULES.limits}`,
-			`${GANTT_RULES.duration} ${GANTT_RULES.copy(PROMPT)} ${GANTT_RULES.conflicts}`,
+			`buildGantt accepts { ${SPEC}, options? }. ${LAYOUT}`,
+			...DOCUMENT_RULES,
 			requestType,
 		].join("\n\n"),
 		examples: [

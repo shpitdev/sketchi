@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { join, resolve } from "node:path";
 
 import { afterEach, assert, describe, it } from "@effect/vitest";
+import { DIAGRAM_TYPES } from "@sketchi/diagrams/family-registry";
 import { ExcalidrawFile } from "@sketchi/drawing/excalidraw";
 import { Schema } from "effect";
 
@@ -187,6 +188,17 @@ describe("sketchi offline command flow", () => {
 			json(6, ["create", "--json", JSON.stringify(flowchart)]).error.code,
 			"diagram_already_exists",
 		);
+	});
+
+	it("prints for every diagram type an example that create accepts", () => {
+		const { json } = offlineCli();
+		for (const type of DIAGRAM_TYPES) {
+			const { example } = json(0, ["docs", type]).data;
+			assert.strictEqual(
+				json(0, ["create", "--json", JSON.stringify(example)]).data.id,
+				example.spec.id,
+			);
+		}
 	});
 
 	it("keeps share-link keys out of parser and typed error output", () => {

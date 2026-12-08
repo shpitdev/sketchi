@@ -40,11 +40,20 @@ const SEQUENCE_LOGOS_EXAMPLE = `async () => {
     options: ${DELIVERY_OPTIONS}
   });
 }`;
+const SPEC =
+	'spec: { title, participants: [{ id, label, icon?: { slug } }], messages: [{ source, target, label, type?: "return", style?: "dashed" }] }';
+const DOCUMENT_RULES = [
+	SEQUENCE_RULES.order,
+	SEQUENCE_RULES.activation,
+	SEQUENCE_RULES.selfMessage,
+	`A sequence diagram may have ${SEQUENCE_RULES.limits}; larger ones are rejected with sequence_too_large.`,
+];
+
 export const docs = {
 	choice: { label: "Sequence diagram", hint: "best for ordered participant interactions" },
 	example: SEQUENCE_DIAGRAM_EXAMPLE,
 	summary: "time-ordered messages between participants",
-	fastPath: `spec: { title, participants: [{ id, label, icon?: { slug } }], messages: [{ source, target, label, type?: "return", style?: "dashed" }] }. Order is kept. ${SEQUENCE_RULES.replies(PROMPT)} ${SEQUENCE_RULES.selfStep}`,
+	fastPath: `${SPEC}. Order is kept. ${SEQUENCE_RULES.replies(PROMPT)} ${SEQUENCE_RULES.selfStep}`,
 	codeHint: "time-ordered messages",
 	catalogOrder: 17,
 	fastPathOrder: 2,
@@ -56,6 +65,7 @@ export const docs = {
 	toolName: "build_sequence_diagram" as const,
 	toolDescription:
 		"Build and persist one canonical sequence diagram artifact. Pass { spec: SequenceDiagramSpec } with ordered participants and chronological messages; the host supplies artifact options. If rejected, repair every structured issue and retry, up to three total attempts.",
+	fieldsAndRules: [SPEC, SEQUENCE_RULES.replies(PROMPT), ...DOCUMENT_RULES],
 
 	entry: (requestType: string) => ({
 		id: "buildSequenceDiagram",
@@ -76,10 +86,7 @@ export const docs = {
 		content: [
 			"buildSequenceDiagram accepts a semantic SequenceDiagramSpec with ordered participants and chronological messages. Builds use the fixed Sketchi palette.",
 			"Use a sequence diagram when time-ordered interactions between actors or systems are the main idea. Use buildFlowchart for decisions and process paths; use buildMindmap for nested topic hierarchy.",
-			SEQUENCE_RULES.order,
-			SEQUENCE_RULES.activation,
-			SEQUENCE_RULES.selfMessage,
-			`A sequence diagram may have ${SEQUENCE_RULES.limits}; larger ones are rejected with sequence_too_large.`,
+			...DOCUMENT_RULES,
 			"For every named technology participant (e.g. GitHub, Cloudflare Worker, Docker), call sketchi.searchIcons and set participant.icon to { slug } using a matching returned slug. Labels alone do not add logos, and omitted icons produce no warning. Leave human actors unbranded; a technology logo is drawn in the participant header and exported as an Excalidraw image. Unknown slugs are dropped with an unknown_icon warning, never a failed build.",
 			"",
 			requestType,

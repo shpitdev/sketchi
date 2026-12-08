@@ -34,7 +34,6 @@
 		"@cloudflare/codemode": "0.5.6"
 	},
 	"devDependencies": {
-		"@sketchi/diagram-scenarios": "workspace:*",
 		"@tailwindcss/vite": "4.3.5",
 		"tailwindcss": "4.3.5"
 	},

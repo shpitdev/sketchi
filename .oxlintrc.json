@@ -295,6 +295,19 @@
 							// Ops reads the telemetry resource names the Alchemy stack creates.
 							"^\\.\\./\\.\\./\\.\\./\\.\\./infra/src/telemetry-names$"
 						],
+						"checkDynamicDependenciesExceptions": [
+							"@sketchi/diagrams/build",
+							"@sketchi/diagrams/build/build-issue",
+							"@sketchi/diagrams/build/request-issues",
+							"@sketchi/diagrams/canvas/create-canvas-schemas",
+							"@sketchi/diagrams/families/flowchart/edits",
+							"@sketchi/diagrams/family-registry",
+							"@sketchi/diagrams/http-endpoints",
+							"@sketchi/diagrams/ids",
+							"@sketchi/diagrams/patch/apply-patch",
+							"@sketchi/diagrams/patch/patch-schemas",
+							"@sketchi/diagrams/patch/renamed-document"
+						],
 						"depConstraints": [
 							{
 								"sourceTag": "domain:drawing",
