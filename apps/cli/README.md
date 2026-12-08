@@ -446,9 +446,8 @@ copyable prompt, and the few commands used to continue working with a diagram.
 the Sketchi pencil lockup and restrained brand color. Pipes, `NO_COLOR`, and
 JSON output remain plain and contain no ANSI control sequences.
 
-`sketchi docs` shows flowchart, mindmap, and sequence documents. The other
-families' fields, each with an example to pass to `sketchi create`, are in the
-repository's [docs](https://github.com/shpitdev/sketchi/tree/main/docs).
+`sketchi docs TYPE` prints one family's fields and rules and a complete example
+to pass to `sketchi create`, for any of the types `--type` accepts.
 
 Source and issue tracking live in the
 [Sketchi repository](https://github.com/shpitdev/sketchi).
