@@ -1,7 +1,6 @@
 #!/usr/bin/env node
-// `pnpm ci:local` bootstrap. The gate (tools/ops/src/ci-local/gate.ts) is typed Effect and needs
-// the workspace's dependencies, so this installs the frozen lockfile and then replaces itself
-// with the gate. Run `pnpm ci:local --help` for the gate's options.
+// The gate is typed Effect and needs the workspace's dependencies, so this installs the frozen
+// lockfile and then replaces itself with the gate.
 import { spawnSync } from "node:child_process";
 import { closeSync, mkdirSync, openSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";

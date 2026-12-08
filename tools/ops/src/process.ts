@@ -1,10 +1,7 @@
 import { Effect, FileSystem, Schema, Stream } from "effect";
 import { ChildProcess } from "effect/process";
 
-/**
- * An operator command's failure. The message is what the operator reads.
- * @public The inferred error types of exported Effects name this branded class.
- */
+/** @public The inferred error types of exported Effects name this branded class. */
 export class OpsError extends Schema.TaggedError<OpsError, { readonly brand: unique symbol }>()(
 	"OpsError",
 	{
@@ -21,10 +18,6 @@ export interface RunOptions {
 	readonly env?: Record<string, string | undefined>;
 }
 
-/**
- * The process group gets SIGTERM when its scope closes early (interruption or timeout), and
- * SIGKILL if it is still running after this grace period.
- */
 const KILL = { killSignal: "SIGTERM", forceKillAfter: "10 seconds" } as const;
 
 function command(file: string, args: readonly string[], options: RunOptions) {
@@ -62,7 +55,6 @@ export const capture = Effect.fn("ops.process.capture")(function* (
 	);
 });
 
-/** Stdout of a command that must succeed; its stderr becomes the failure message. */
 export const output = Effect.fn("ops.process.output")(function* (
 	file: string,
 	args: readonly string[],
@@ -79,10 +71,7 @@ export const output = Effect.fn("ops.process.output")(function* (
 	return result.stdout;
 });
 
-/**
- * Runs a command with stdout and stderr interleaved into `logFile`. A command that cannot start
- * exits 127 with the reason in its log.
- */
+/** A command that cannot start exits 127 with the reason in its log. */
 export const runToLog = Effect.fn("ops.process.runToLog")(function* (
 	file: string,
 	args: readonly string[],

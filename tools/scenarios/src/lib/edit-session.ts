@@ -33,9 +33,7 @@ export interface EditorElement {
 	version: number;
 }
 
-/** Excalidraw's Scene, which holds the elements an edit changes. */
 export interface EditorScene {
-	/** Empties the scene and drops it from Excalidraw's static map of element ids to scenes. */
 	destroy(): void;
 	replaceAllElements(elements: readonly EditorElement[]): void;
 	getElementsIncludingDeleted(): readonly EditorElement[];
@@ -44,7 +42,6 @@ export interface EditorScene {
 	getElementsMapIncludingDeleted(): Map<string, EditorElement>;
 }
 
-/** The parts of Excalidraw 0.18.1's editor a person's edits run through. */
 export interface ExcalidrawEditor {
 	Scene_default: new () => EditorScene;
 	dragSelectedElements(
@@ -95,7 +92,6 @@ export interface ExcalidrawEditor {
 	updateBoundElements(element: EditorElement, elementsMap: Map<string, EditorElement>): void;
 }
 
-/** How far Excalidraw keeps an elbow arrow end it has to re-place off its outline. */
 const FIXED_BINDING_DISTANCE = 5;
 /**
  * How far inside a rounded corner Excalidraw may leave an end: its curve
@@ -103,15 +99,9 @@ const FIXED_BINDING_DISTANCE = 5;
  * then drops the end on the focus point just inside it.
  */
 const CORNER_SOLVE_SLACK = 1.5;
-/** First-touch ends must match to float precision. */
 const FLOAT_PRECISION = 1e-9;
-/** How far past its gap, or inside its outline, a bound end may read. */
 const OUTLINE_SLACK = 0.05;
 
-/**
- * The drag offsets a person's gestures are drawn from: each bound shape takes
- * the one at its index, in turn.
- */
 export const DRAG_OFFSETS: readonly Point[] = [
 	[48, 0],
 	[0, 36],
@@ -129,17 +119,15 @@ export const isBoundArrow = (element: EditorElement) =>
 	!element.isDeleted &&
 	Boolean(element.startBinding || element.endBinding);
 
-/** A route Excalidraw keeps as drawn: a sharp polyline, or an elbow arrow with pinned runs. */
 const keptAsDrawn = (arrow: EditorElement) =>
 	arrow.elbowed
 		? (arrow.fixedSegments?.length ?? 0) > 0
 		: (arrow.points?.length ?? 0) > 2 && arrow.roundness === null;
 
-/** A curved arrow, which bends through its points and which the canvas leaves as it is. */
 export const isCurved = (arrow: EditorElement) =>
 	!arrow.elbowed && arrow.roundness !== null && (arrow.points?.length ?? 0) > 2;
 
-/** Excalidraw's adaptive and proportional corner radius. */
+/** Mirrors Excalidraw's adaptive and proportional corner radius. */
 function cornerRadius(shape: EditorElement): number {
 	const size = Math.min(shape.width, shape.height);
 	const roundness = shape.roundness;
@@ -151,11 +139,7 @@ function cornerRadius(shape: EditorElement): number {
 	return 0;
 }
 
-/**
- * The outline Excalidraw draws for a shape, as a closed polyline: a box with
- * its quadratic corners, a diamond on Excalidraw's corners (a pixel past the
- * box's middle), an ellipse.
- */
+/** Mirrors the outline Excalidraw draws; a diamond's corners sit a pixel past the box's middle. */
 function drawnOutline(shape: EditorElement): Point[] {
 	const { x, y, width: w, height: h } = shape;
 	if (shape.type === "ellipse") {
@@ -193,7 +177,6 @@ function drawnOutline(shape: EditorElement): Point[] {
 	];
 }
 
-/** Distance from a closed polyline, negative inside it. */
 function signedDistance(point: Point, outline: readonly Point[]): number {
 	let nearest = Infinity;
 	let inside = false;
@@ -240,7 +223,6 @@ const overlap = (a: EditorElement, b: EditorElement, pad: number) =>
 	a.y - pad < b.y + b.height &&
 	b.y - pad < a.y + a.height;
 
-/** What a click on a shape selects: its outermost group, else the shape. */
 function clickSelection(scene: EditorScene, shape: EditorElement): EditorElement[] {
 	const group = shape.groupIds.at(-1);
 	return group
@@ -251,43 +233,23 @@ function clickSelection(scene: EditorScene, shape: EditorElement): EditorElement
 const originals = (scene: EditorScene) =>
 	new Map(scene.getNonDeletedElements().map((element) => [element.id, structuredClone(element)]));
 
-/**
- * Where a bound end sits against the shape it is bound to, after an edit. An
- * end that is not elbowed belongs on Excalidraw's outline grown by its gap,
- * whose corners stay square on a sharp box: up to the gap's diagonal out. An
- * elbow end belongs on the outline or FIXED_BINDING_DISTANCE out, a distance
- * that grows with its shape when Excalidraw scales the fixed point.
- */
 export interface EndReading {
 	readonly arrow: EditorElement;
 	readonly key: "startBinding" | "endBinding";
 	readonly shapeId: string;
-	/** The bound shape, absent when the binding names no shape in the scene. */
 	readonly shape: EditorElement | undefined;
-	/** Whether the shape lists the arrow among its bound elements. */
 	readonly listed: boolean;
-	/**
-	 * Whether the end has no outline to meet: its shapes overlap, or a curved
-	 * arrow, which Excalidraw aims from its neighbouring point, bends through
-	 * one inside its shape.
-	 */
 	readonly crowded: boolean;
-	/** The end's distance from the outline Excalidraw draws, negative inside it. */
 	readonly off: number;
-	/** How far inside the outline the end may read: Excalidraw's corner solve leaves a little. */
 	readonly slack: number;
-	/** How far outside the outline its binding keeps the end. */
 	readonly reach: number;
-	/** The end's distance from a composed shape's drawn stroke (a database, a bucket), when it has one. */
 	readonly drawnOff: number | undefined;
 }
 
-/** An end inside the outline a person sees. */
 export const endInside = (end: EndReading) =>
 	!end.crowded &&
 	(end.off < -end.slack || (end.drawnOff !== undefined && end.drawnOff <= -OUTLINE_SLACK));
 
-/** An end its shape no longer holds: unlisted, gone, or farther out than its binding reaches. */
 export const endDetached = (end: EndReading) =>
 	!end.shape || !end.listed || (!end.crowded && end.off > end.reach + OUTLINE_SLACK);
 
@@ -298,7 +260,6 @@ export function createEditSession(editor: ExcalidrawEditor) {
 	});
 	const releases = new WeakMap<EditorScene, ReturnType<typeof createRouteRelease>>();
 
-	/** An arrow's points in the scene, turned with the arrow as Excalidraw draws them. */
 	const absolute = (arrow: EditorElement): Point[] =>
 		arrow.points?.length
 			? editor.LinearElementEditor.getPointsGlobalCoordinates(arrow, new Map())
@@ -309,12 +270,6 @@ export function createEditSession(editor: ExcalidrawEditor) {
 		return [points[0] ?? [arrow.x, arrow.y], points.at(-1) ?? [arrow.x, arrow.y]];
 	}
 
-	/**
-	 * What the canvas does after each change, with what is selected, as the editor
-	 * passes its selectedElementIds: release the routes it folded through their own
-	 * shapes and have Excalidraw route them, leaving a selected route alone.
-	 * Returns the released ids.
-	 */
 	function change(scene: EditorScene, selected: readonly EditorElement[] = []): string[] {
 		const release = releases.get(scene)!;
 		const { elements, released } = release(
@@ -336,7 +291,6 @@ export function createEditSession(editor: ExcalidrawEditor) {
 		return released.map((arrow) => arrow.id);
 	}
 
-	/** The scene as Excalidraw's editor loads it from initial data, and the canvas sees it. */
 	function open(elements: readonly unknown[]): EditorScene {
 		const scene = new editor.Scene_default();
 		scene.replaceAllElements(
@@ -359,7 +313,6 @@ export function createEditSession(editor: ExcalidrawEditor) {
 		scene.destroy();
 	}
 
-	/** Shapes a person can drag that hold a bound arrow. */
 	const boundShapes = (scene: EditorScene) =>
 		scene
 			.getNonDeletedElements()
@@ -370,8 +323,7 @@ export function createEditSession(editor: ExcalidrawEditor) {
 			);
 
 	/**
-	 * The first touch of a shape: Excalidraw re-places every arrow bound to it
-	 * before anything moves. Returns the routes the canvas released.
+	 * Excalidraw re-places every arrow bound to a shape on its first touch, before anything moves.
 	 */
 	function touch(scene: EditorScene): string[] {
 		for (const shape of boundShapes(scene)) {
@@ -380,11 +332,6 @@ export function createEditSession(editor: ExcalidrawEditor) {
 		return change(scene);
 	}
 
-	/**
-	 * A pointer drag of what a click on `shape` selects, through Excalidraw's drag,
-	 * one pointer move every two pixels or so, with the canvas's step after each
-	 * move seeing that selection. Returns the routes it released.
-	 */
 	function drag(scene: EditorScene, shape: EditorElement, offset: Point): string[] {
 		const steps = Math.max(1, Math.ceil(Math.hypot(offset[0], offset[1]) / 2));
 		const pointerDownState = { originalElements: originals(scene) };
@@ -404,7 +351,6 @@ export function createEditSession(editor: ExcalidrawEditor) {
 		return released;
 	}
 
-	/** A pointer drag of a selection handle, through Excalidraw's resize. */
 	function resize(scene: EditorScene, shape: EditorElement, handle: "nw" | "se", offset: Point) {
 		const steps = Math.max(1, Math.ceil(Math.hypot(offset[0], offset[1]) / 2));
 		const originalElements = originals(scene);
@@ -441,7 +387,6 @@ export function createEditSession(editor: ExcalidrawEditor) {
 				.map((arrow) => [arrow.id, ends(arrow)] as const),
 		);
 
-	/** Every bound route and the shapes it binds to, as they stand. */
 	function routesAndShapes(scene: EditorScene) {
 		const elements = scene.getNonDeletedElementsMap();
 		return new Map(
@@ -458,11 +403,6 @@ export function createEditSession(editor: ExcalidrawEditor) {
 		);
 	}
 
-	/**
-	 * Where each bound end of the arrows `which` picks (every one, by default)
-	 * sits against its bindable shape. `grown` gives how much a resize grew a
-	 * shape, which scales an elbow end's reach.
-	 */
 	function readEnds(
 		scene: EditorScene,
 		{
@@ -533,11 +473,6 @@ export function createEditSession(editor: ExcalidrawEditor) {
 		return readings;
 	}
 
-	/**
-	 * Each bound route that `which` picks and that runs through a shape it is
-	 * bound to, as [route, shape] ids: by default the routes Excalidraw still
-	 * keeps as drawn, which the canvas releases once a drag folds them.
-	 */
 	function routesThroughShapes(
 		scene: EditorScene,
 		which: (arrow: EditorElement) => boolean = keptAsDrawn,
@@ -557,9 +492,8 @@ export function createEditSession(editor: ExcalidrawEditor) {
 	}
 
 	/**
-	 * How close Excalidraw's update keeps an end to where it is drawn: to float
-	 * precision, except an elbow end at a side's middle, whose fixed point
-	 * Excalidraw reads as 0.5001 of the side, a ten-thousandth across.
+	 * Excalidraw reads an elbow end's fixed point at a side's middle as 0.5001 of the side, a
+	 * ten-thousandth across.
 	 */
 	function keptWithin(
 		arrow: EditorElement,
@@ -578,7 +512,6 @@ export function createEditSession(editor: ExcalidrawEditor) {
 		);
 	}
 
-	/** How far from its drawing a touched route may read: the larger of its ends' kept distances. */
 	const routeKeptWithin = (arrow: EditorElement, elements: Map<string, EditorElement>) =>
 		Math.max(
 			keptWithin(arrow, "startBinding", elements),

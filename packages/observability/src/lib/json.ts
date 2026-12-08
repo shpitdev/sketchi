@@ -22,7 +22,6 @@ function binaryValue(bytes: Uint8Array): JsonValue {
 
 type Container = JsonValue[] | Record<string, JsonValue>;
 
-/** A value that is already JSON, or a container whose entries still need converting. */
 type Converted =
 	| { readonly json: JsonValue }
 	| {
@@ -109,12 +108,7 @@ function convert(value: unknown, ancestors: ReadonlySet<object>): Converted {
 	return { entries: ownEntries(object), source: object, target: {} };
 }
 
-/**
- * Converts any value to one JSON can hold without losing what it says: errors keep
- * their stack and cause, binary data becomes base64, maps and sets become objects
- * and arrays, and a reference to an enclosing value becomes "[Circular]". It walks
- * the value without recursion, so nesting depth cannot overflow the stack.
- */
+/** It walks the value without recursion, so nesting depth cannot overflow the stack. */
 export function toJsonValue(value: unknown): JsonValue {
 	const ancestors = new Set<object>();
 	const root = convert(value, ancestors);
@@ -146,7 +140,6 @@ export function utf8Length(text: string): number {
 	return encoder.encode(text).byteLength;
 }
 
-/** The bytes `text`'s code unit at `index` adds inside a JSON string, and how many units it spans. */
 function escapedCost(text: string, index: number): readonly [bytes: number, units: number] {
 	const code = text.charCodeAt(index);
 	if (code === 0x22 || code === 0x5c) return [2, 1];
@@ -166,10 +159,7 @@ function escapedCost(text: string, index: number): readonly [bytes: number, unit
 	return [3, 1];
 }
 
-/**
- * The longest prefix of `text` from `start` whose JSON string encoding fits in
- * `budget` bytes. It never ends between the two halves of a surrogate pair.
- */
+/** It never ends between the two halves of a surrogate pair. */
 export function fittingPrefix(
 	text: string,
 	start: number,

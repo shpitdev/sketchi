@@ -11,8 +11,8 @@ const INIT_SQL = decodeURIComponent(new URL("./duckdb-init.sql", import.meta.url
 const VIEWS_SQL = decodeURIComponent(new URL("./duckdb-views.sql", import.meta.url).pathname);
 
 /**
- * Attaches the selected span catalog. DuckDB takes an ATTACH path only as a literal, so it runs
- * between the init file, which creates the secret, and the views that read `telemetry`.
+ * DuckDB takes an ATTACH path only as a literal, so this runs after the init file creates the
+ * secret and before the views read `telemetry`.
  */
 function attach(accountId: string, bucket: string, alias: string) {
 	const id = accountId.replaceAll("'", "''");

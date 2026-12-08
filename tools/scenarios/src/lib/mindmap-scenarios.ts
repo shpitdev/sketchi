@@ -6,16 +6,11 @@ import {
 	parseMindmap,
 } from "@sketchi/diagrams/families/mindmap/document";
 import { mindmapLayoutIssues } from "@sketchi/diagrams/families/mindmap/readout";
-// Maintained scenario literals are trusted fixture data; invalid construction is a fixture defect.
 import { Result } from "effect";
 
 import { type ScenarioCheck } from "./evaluate";
 import type { DiagramScenarioDifficulty } from "./diagram-scenarios";
 
-/**
- * A topic the prompt states, with any-of label alternatives made of its words,
- * and the key of the topic it sits under (none for the central topic).
- */
 interface MindmapScenarioTopic {
 	readonly labels: readonly string[];
 	readonly parent?: string;
@@ -59,7 +54,6 @@ function wordMatches(expected: string, word: string): boolean {
 	);
 }
 
-/** How closely a label matches an alternative, by the share of its words the alternative covers; 0 when it doesn't. */
 function matchScore(label: string, alternative: string): number {
 	const words = tokens(label);
 	const expected = tokens(alternative);
@@ -73,12 +67,6 @@ function bestScore(label: string, alternatives: readonly string[]): number {
 	return Math.max(0, ...alternatives.map((alternative) => matchScore(label, alternative)));
 }
 
-/**
- * Match the drawn topics to the stated ones, top down: the central topic takes
- * the root, then each stated topic, in order, takes the unclaimed drawn topic
- * that best matches its words, preferring one under the topic its parent took,
- * then the tightest match, then the first drawn.
- */
 function assignTopics(scenario: MindmapScenario, diagram: Mindmap): ReadonlyMap<string, string> {
 	const parentOf = new Map(
 		[...mindmapTopics(diagram.root)].map((topic) => [topic.id, topic.parent]),
@@ -118,11 +106,7 @@ function assignTopics(scenario: MindmapScenario, diagram: Mindmap): ReadonlyMap<
 	return assigned;
 }
 
-/**
- * Mindmap checks score what the prompt states: the central topic, every
- * stated topic under its stated parent, and no topic the prompt never states
- * (a stated topic drawn twice counts as invented the second time).
- */
+/** A stated topic drawn twice counts as invented the second time. */
 export function mindmapScenarioChecks(
 	scenario: MindmapScenario,
 	diagram: Mindmap,
@@ -177,7 +161,6 @@ export function mindmapScenarioChecks(
 	];
 }
 
-/** The drawn map reads: topics clear of each other, no crossing curves, no curve through a topic. */
 export function mindmapLayoutCheck(scene: CanvasSpec): ScenarioCheck {
 	const issues = mindmapLayoutIssues(scene);
 	return {
@@ -190,10 +173,6 @@ export function mindmapLayoutCheck(scene: CanvasSpec): ScenarioCheck {
 	};
 }
 
-/**
- * A stated topic: its drawn label, any-of alternatives (its drawn label's
- * words by default), and its children in prompt order.
- */
 interface TopicDefinition {
 	readonly label: string;
 	readonly labels?: readonly string[];

@@ -1,10 +1,8 @@
 export interface FlowchartValidationPanelProps {
 	edgeCount: number;
-	/** Plural noun for edgeCount; sequence diagrams count messages. */
 	edgeNoun?: string;
 	intermediateMessage: string;
 	nodeCount: number;
-	/** Plural noun for nodeCount; sequence diagrams count participants. */
 	nodeNoun?: string;
 	realSceneIssueCount: number;
 	realSceneMessage: string;

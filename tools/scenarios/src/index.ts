@@ -1,4 +1,4 @@
-// Library entry for Storybook and Studio tests. Frontierclimb runs dist/cli.js, not this module.
+// Frontierclimb runs dist/cli.js, not this module.
 export { chartScenarios } from "./lib/chart-scenarios";
 export { classScenarios } from "./lib/class-scenarios";
 export {

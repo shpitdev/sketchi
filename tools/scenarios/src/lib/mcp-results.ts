@@ -93,11 +93,7 @@ function filledGroupLogos(build: Record<string, unknown>): ReadonlyMap<string, s
 	return logos;
 }
 
-/**
- * Build a flowchart document as Sketchi draws it: each node's logo is the slug its
- * normalized icon names, and each group draws the logo `groupLogos` gives it by id.
- * A document that does not build is returned as is, for the parse to reject.
- */
+/** A document that does not build is returned as is, for the parse to reject. */
 function specToFlowchartCandidate(
 	spec: unknown,
 	groupLogos: ReadonlyMap<string, string> = new Map(),
@@ -135,7 +131,6 @@ function specToSequenceCandidate(spec: unknown): unknown {
 	};
 }
 
-/** The family a build produced, from its operation or, failing that, a canvas spec. */
 function builtDiagramType(
 	build: Record<string, unknown>,
 	spec: Record<string, unknown>,
@@ -180,10 +175,7 @@ function failureDetails(value: Record<string, unknown>): string {
 	return [error, ...issues, ...content].filter(Boolean).join(" ");
 }
 
-/**
- * Recognize MCP/build inputs without changing the existing bare IR/envelope path.
- * An execute success does not imply its nested build was accepted.
- */
+/** An execute success does not imply its nested build was accepted. */
 export function candidateFromMcpResult(
 	value: unknown,
 	diagramType: DiagramScenario["diagramType"],

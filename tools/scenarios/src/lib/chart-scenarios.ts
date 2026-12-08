@@ -1,4 +1,3 @@
-// Maintained scenario literals are trusted fixture data; invalid construction is a fixture defect.
 import { Result } from "effect";
 import { estimateTextWidth, type CanvasSpec } from "@sketchi/drawing";
 import {
@@ -13,7 +12,6 @@ import type { DiagramScenarioDifficulty } from "./diagram-scenarios";
 import { type ScenarioCheck } from "./evaluate";
 
 interface ChartScenarioSeries {
-	/** Accepted series names; empty for a lone series the prompt does not name. */
 	readonly names: readonly string[];
 	readonly values: readonly number[];
 }
@@ -32,7 +30,6 @@ export interface ChartScenario {
 		readonly kind: ChartKind;
 		readonly categories: readonly string[];
 		readonly series: readonly ChartScenarioSeries[];
-		/** Accepted spellings of the prompt's unit. */
 		readonly units?: readonly string[];
 		readonly categoryAxisTitle?: string;
 		readonly valueAxisTitle?: string;
@@ -46,7 +43,6 @@ interface ScenarioInput {
 	readonly categories: readonly string[];
 	readonly series: readonly { readonly name?: string; readonly values: readonly number[] }[];
 	readonly unit?: string;
-	/** Other spellings of the unit that read the same. */
 	readonly unitAliases?: readonly string[];
 	readonly categoryAxisTitle?: string;
 	readonly valueAxisTitle?: string;
@@ -292,7 +288,6 @@ const normalize = (text: string) =>
 
 const unitKey = (unit: string) => unit.replace(/\s+/gu, "").toLowerCase();
 
-/** A title passes when it contains the prompt's words. */
 function titleMatches(actual: string | undefined, expected: string): boolean {
 	return actual !== undefined && normalize(actual).includes(normalize(expected));
 }
@@ -306,7 +301,6 @@ function sameValues(actual: readonly number[], expected: readonly number[]): boo
 	);
 }
 
-/** A suffix states this category's prompt value, optionally with its unit, or its pie share. */
 function categoryValueMatches(scenario: ChartScenario, index: number, text: string): boolean {
 	const match = /^([+-]?)\s*([^\d\s+.,-]*)\s*(\d+(?:,\d{3})*(?:\.\d+)?|\.\d+)\s*(.*?)$/u.exec(text);
 	if (!match) return false;
@@ -332,7 +326,6 @@ function categoryValueMatches(scenario: ChartScenario, index: number, text: stri
 	return total > 0 && sameValues([value], [(values[index]! / total) * 100]);
 }
 
-/** Keep the full category name; only a separated, correct value may follow it. */
 function categoryLabelMatches(scenario: ChartScenario, index: number, actual: string): boolean {
 	const name = normalize(scenario.assertions.categories[index]!);
 	if (normalize(actual) === name) return true;
@@ -348,11 +341,6 @@ function categoryLabelMatches(scenario: ChartScenario, index: number, actual: st
 	return false;
 }
 
-/**
- * Score the model's chart against the prompt: its kind, every category in
- * order, every series and value, the unit, axis titles, and the stacked or
- * donut choice.
- */
 export function chartScenarioChecks(
 	scenario: ChartScenario,
 	diagram: ChartDiagram,
@@ -458,11 +446,9 @@ export function chartScenarioChecks(
 	];
 }
 
-/** Drawn marks may differ from the values' proportions by this much. */
 const BAR_TOLERANCE_PX = 0.6;
 const SLICE_TOLERANCE_DEGREES = 0.1;
 
-/** The drawn chart is to scale: bar lengths follow |value| and slice angles follow share. */
 export function chartGeometryCheck(diagram: ChartDiagram, scene: CanvasSpec): ScenarioCheck {
 	const marks = readChartMarks(scene);
 	if (diagram.kind === "pie") {
@@ -496,7 +482,6 @@ export function chartGeometryCheck(diagram: ChartDiagram, scene: CanvasSpec): Sc
 	};
 }
 
-/** The share a slice label states, from its "42%" or "<0.1%" line. */
 function statedShare(
 	text: string,
 ): { value: number; below: boolean; decimals: number } | undefined {
@@ -505,10 +490,6 @@ function statedShare(
 	return { value: Number(match[2]), below: match[1] === "<", decimals: match[3]?.length ?? 0 };
 }
 
-/**
- * Pie labels state each slice's share of the total at the chart's precision,
- * and slices with different values never share a label.
- */
 export function chartPieLabelCheck(diagram: ChartDiagram, scene: CanvasSpec): ScenarioCheck {
 	if (diagram.kind !== "pie")
 		return { id: "chart-pie-labels", passed: true, message: "Not a pie." };
@@ -555,14 +536,8 @@ function sceneTexts(scene: CanvasSpec): SceneText[] {
 	return scene.elements.filter((element): element is SceneText => element.type === "text");
 }
 
-/** Value-bearing text: bar and point values, data-table cells and pie labels. */
 const VALUE_TEXT = /^chart:(value|table|slice-label):/u;
 
-/**
- * Data fidelity graded on what is drawn: every prompt value, formatted as the
- * renderer formats it, appears in value text as often as the prompt gives it,
- * and every category, series name and axis title appears in the scene's text.
- */
 export function chartDrawnDataCheck(
 	scenario: ChartScenario,
 	diagram: ChartDiagram,
@@ -601,7 +576,6 @@ export function chartDrawnDataCheck(
 	};
 }
 
-/** Gridlines, the zero baseline and the axis never run through text. */
 export function chartClearRulesCheck(scene: CanvasSpec): ScenarioCheck {
 	const boxes = sceneTexts(scene).map((element) => {
 		const width = element.maxWidth ?? estimateTextWidth(element.text, element.fontSize);

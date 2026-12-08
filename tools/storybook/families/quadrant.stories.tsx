@@ -1,5 +1,4 @@
 import { familyForType } from "@sketchi/diagrams/family-registry";
-// Positive fixtures deliberately unwrap Results: failure here is invalid test/story data, not user input.
 import { type Meta, type StoryObj } from "@storybook/react-vite";
 import { Result } from "effect";
 
@@ -23,25 +22,20 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** Four tinted quadrants with their names in their corners, and a label beside each dot. */
 export const Ready: Story = {};
 
-/** Eight items crowded into Quick wins take leader lines; one sits on the effort midline. */
 export const CrowdedBacklog: Story = {
 	args: { diagram: scenarioDiagram(quadrantScenarios, "effort-impact-quadrant-v2") },
 };
 
-/** Tasks placed only by quadrant sit well inside it. */
 export const EisenhowerMatrix: Story = {
 	args: { diagram: scenarioDiagram(quadrantScenarios, "eisenhower-matrix-quadrant-v2") },
 };
 
-/** One product in a group of its own color, and a quadrant left empty. */
 export const CompetitorPositioning: Story = {
 	args: { diagram: scenarioDiagram(quadrantScenarios, "competitor-positioning-quadrant-v2") },
 };
 
-/** Points on the plot's corners, edges and middle lines stay readable. */
 export const BoundaryPoints: Story = {
 	args: {
 		diagram: parseQuadrantDiagram({
@@ -61,7 +55,6 @@ export const BoundaryPoints: Story = {
 	},
 };
 
-/** Ten items at one spot stack their labels in columns beside it, each on a leader. */
 export const SharedPosition: Story = {
 	args: {
 		diagram: parseQuadrantDiagram({

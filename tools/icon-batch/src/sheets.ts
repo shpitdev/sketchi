@@ -86,10 +86,6 @@ function cellSvg(cell: SheetCell, paper: SheetPaper, x: number, y: number): stri
 	return pieces.join("");
 }
 
-/**
- * Lay cells out as PNG contact sheets of `SHEET_COLUMNS` × `SHEET_ROWS`.
- * `fileName` gets each sheet's two-digit page number and returns its path.
- */
 export const writeContactSheets = Effect.fn("sketchi.iconBatch.writeContactSheets")(function* (
 	cells: readonly SheetCell[],
 	options: { readonly paper: SheetPaper; readonly fileName: (page: string) => string },
@@ -159,11 +155,6 @@ const reviewCell = Effect.fnUntraced(function* <E, R>(
 	} satisfies SheetCell;
 });
 
-/**
- * Contact sheets for review: each mark's source, its drawing at four times
- * node size and at node size, with the judge's verdict. Recognized marks (the
- * ones promotion would add) and the rest go on separate sheets.
- */
 export const writeSheets = Effect.fn("sketchi.iconBatch.writeSheets")(function* <E, R>(
 	loadSvg: (slug: string) => Effect.Effect<string | undefined, E, R>,
 	outDir: string,

@@ -42,12 +42,7 @@ export class ScenarioCliUsageError extends Schema.TaggedError<
 	message: Schema.String,
 }) {}
 
-/**
- * At the timeout the generator's process group gets SIGTERM, and SIGKILL if it is still running
- * after this grace period.
- */
 const generatorKill = { killSignal: "SIGTERM", forceKillAfter: "2 seconds" } as const;
-/** How long output may keep arriving after the generator exits or is killed. */
 const outputGrace = "1 second";
 
 function scenarioToolError(message: string, cause?: unknown): ScenarioToolError {
@@ -106,9 +101,8 @@ function generatorFailure(command: string, error: PlatformError): ScenarioToolEr
 }
 
 /**
- * Runs a generator shell command with the prompt on stdin and returns its stdout. Fails with
- * `Generator command <timed out | was terminated by SIGNAL | exited with N>.` and its stderr;
- * the external grader reads that text.
+ * The external grader reads the failure text: `Generator command <timed out | was terminated by
+ * SIGNAL | exited with N>.` and its stderr.
  */
 export const runGenerator = Effect.fn("diagramScenarios.runGenerator")(function* (
 	command: string,

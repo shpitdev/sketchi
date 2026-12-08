@@ -55,7 +55,7 @@ function hookBundlerImports() {
 	});
 }
 
-/** The editor module's URL. The package entry resolves to dist/prod/index.js; the module sits beside it. */
+/** The package entry resolves to dist/prod/index.js; the editor module sits beside it. */
 const editorModule = () =>
 	pathToFileURL(
 		path.join(
@@ -84,7 +84,6 @@ export function withoutHeldTimers<T>(edit: () => T): T {
 
 let editor: Promise<ExcalidrawEditor> | undefined;
 
-/** Excalidraw 0.18.1's editor, loaded once per process into plain Node. */
 export function loadExcalidrawEditor(): Promise<ExcalidrawEditor> {
 	editor ??= Promise.resolve().then(() => {
 		hookBundlerImports();

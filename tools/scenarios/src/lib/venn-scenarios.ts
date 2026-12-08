@@ -1,5 +1,4 @@
 import { type CanvasSpec } from "@sketchi/drawing";
-// Maintained scenario literals are trusted fixture data; invalid construction is a fixture defect.
 import { Result } from "effect";
 import {
 	parseVennDiagram,
@@ -30,7 +29,6 @@ export interface VennScenario {
 	readonly assertions: {
 		readonly sets: Readonly<Record<string, VennScenarioSet>>;
 		readonly items: Readonly<Record<string, VennScenarioItem>>;
-		/** Set-key combinations the prompt states are empty. */
 		readonly emptyRegions: readonly (readonly string[])[];
 	};
 	readonly description: string;
@@ -47,15 +45,8 @@ export interface VennScenario {
 const sameSets = (a: readonly string[], b: readonly (string | undefined)[]) =>
 	a.length === b.length && a.every((entry) => b.includes(entry));
 
-/**
- * Venn checks score what the prompt states, each on its own: every set by
- * label, every item present and in exactly its stated combination of sets
- * (in any key order), no unstated set or item and no item in two regions,
- * and every region the prompt states empty holding nothing.
- */
 export function vennScenarioChecks(scenario: VennScenario, diagram: VennDiagram): ScenarioCheck[] {
 	const { sets, items, emptyRegions } = scenario.assertions;
-	// Each stated set, by key, as the diagram's set id that carries its label.
 	const setIds = new Map(
 		Object.entries(sets).map(([setKey, expected]) => [
 			setKey,
@@ -63,7 +54,6 @@ export function vennScenarioChecks(scenario: VennScenario, diagram: VennDiagram)
 		]),
 	);
 	const setKeyOf = new Map([...setIds].flatMap(([setKey, id]) => (id ? [[id, setKey]] : [])));
-	// Every drawn item with the stated set keys of its region; an unmatched set keeps its id.
 	const placed = diagram.regions.flatMap((region) =>
 		(region.items ?? []).map((item) => ({
 			item,
@@ -129,15 +119,8 @@ export function vennScenarioChecks(scenario: VennScenario, diagram: VennDiagram)
 	];
 }
 
-/** A set label sits no farther than this from its own outline. */
 const LABEL_REACH = 40;
 
-/**
- * The drawn scene says what the diagram says: an outline for every set with
- * its label outside it and nearer its own outline than any other, and every
- * item, region label and count drawn once, wholly inside each of its sets and
- * outside every other set.
- */
 export function vennDrawnCheck(diagram: VennDiagram, scene: CanvasSpec): ScenarioCheck {
 	const problems: string[] = [];
 	const readout = readVennScene(scene);
@@ -193,7 +176,6 @@ export function vennDrawnCheck(diagram: VennDiagram, scene: CanvasSpec): Scenari
 	};
 }
 
-/** No text overlapping, items clear of every outline by a margin, set labels clear of every circle. */
 export function vennLayoutCheck(scene: CanvasSpec): ScenarioCheck {
 	const issues = vennLayoutIssues(scene);
 	return {
@@ -209,11 +191,7 @@ export function vennLayoutCheck(scene: CanvasSpec): ScenarioCheck {
 	};
 }
 
-type ItemDefinition = readonly [
-	/** The item as stated, or every form it may take. */
-	names: string | readonly string[],
-	sets: readonly string[],
-];
+type ItemDefinition = readonly [names: string | readonly string[], sets: readonly string[]];
 
 interface VennScenarioDefinition {
 	readonly id: string;

@@ -1,5 +1,4 @@
 import { familyForType } from "@sketchi/diagrams/family-registry";
-// Positive fixtures deliberately unwrap Results: failure here is invalid test/story data, not user input.
 import { type Meta, type StoryObj } from "@storybook/react-vite";
 import { Result } from "effect";
 
@@ -23,25 +22,20 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** Day ticks under a month band, phases, progress, and elbow dependencies into each start. */
 export const ReleasePlan: Story = {};
 
-/** Week ticks, milestones, and dependencies routed around the bars between them. */
 export const AppRelease: Story = {
 	args: { diagram: scenarioDiagram(ganttScenarios, "app-release-gantt-v2") },
 };
 
-/** Names indented under phases, with phase spans in the date column, and a Today line. */
 export const PhasesAndToday: Story = {
 	args: { diagram: scenarioDiagram(ganttScenarios, "cafe-fit-out-gantt-v2") },
 };
 
-/** 28 tasks over seven months: month ticks with weekly gridlines, and the axis repeated below. */
 export const LongPlan: Story = {
 	args: { diagram: scenarioDiagram(ganttScenarios, "data-platform-migration-gantt-v2") },
 };
 
-/** A multi-year roadmap reads in quarters, and long names wrap in the name column. */
 export const MultiYearRoadmap: Story = {
 	args: {
 		diagram: parseGanttDiagram({

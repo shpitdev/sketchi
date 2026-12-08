@@ -30,11 +30,8 @@ const bindsAnArrow = (elements: readonly unknown[]) =>
 	});
 
 /**
- * How a delivered scene holds up when a person drags its shapes in Excalidraw,
- * loaded into this process. A scene that binds no arrow has nothing to drag and
- * never loads the editor. Metrics, never a check: a scene the editor can't open
- * or edit leaves them out, with the reason as `editUnavailable`, and the sample
- * keeps its result.
+ * Metrics, never a check: a scene the editor can't open or edit leaves them out, with the reason as
+ * `editUnavailable`, and the sample keeps its result.
  */
 export const editabilityMetrics = Effect.fn("diagramScenarios.editabilityMetrics")(
 	function* (elements: readonly unknown[]) {

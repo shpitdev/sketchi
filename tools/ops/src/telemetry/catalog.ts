@@ -1,6 +1,5 @@
-// Span storage: one Pipeline stream per environment feeding an Iceberg table in that
-// environment's telemetry bucket. `resources` prints the map. The Alchemy stack in infra/ owns
-// both: production in the `production` stage, previews in the `preview` stage.
+// The Alchemy stack in infra/ owns these: production in the `production` stage, previews in the
+// `preview` stage.
 import { Console, Effect } from "effect";
 
 import { telemetryNames } from "../../../../infra/src/telemetry-names";

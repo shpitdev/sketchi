@@ -11,10 +11,7 @@ const STATUS_CONTEXT = "local-ci";
 // oxlint-disable-next-line no-control-regex -- strips colour codes from logged output
 const ANSI = /\x1b\[[0-9;]*m/g;
 
-/**
- * A failed check, already reported with its log tail.
- * @public The inferred error types of exported Effects name this branded class.
- */
+/** @public The inferred error types of exported Effects name this branded class. */
 export class GateFailed extends Schema.TaggedError<GateFailed, { readonly brand: unique symbol }>()(
 	"GateFailed",
 	{},
@@ -72,7 +69,6 @@ const readPullRequest = Effect.fn("ops.ciLocal.readPullRequest")(function* (cwd:
 	return pr.state === "OPEN" ? Option.some(pr) : Option.none<PullRequest>();
 });
 
-/** The HEAD to sign off, after refusing a dirty worktree or a HEAD the open PR does not have. */
 const assertSignoffReady = Effect.fn("ops.ciLocal.assertSignoffReady")(function* (
 	cwd: string,
 	pr: Option.Option<PullRequest>,

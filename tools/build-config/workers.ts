@@ -1,17 +1,10 @@
-/** TanStack Start's default server entry: a `{ fetch }` module Cloudflare runs as the Worker. */
 const SERVER_ENTRY = "@tanstack/react-start/server-entry";
 
-/** Durable Objects keep running while they wait on I/O, and see client disconnects. */
 const OBJECT_FLAGS = ["enable_request_signal", "durable_object_io_tasks_prevent_eviction"] as const;
 
 const COMPATIBILITY_DATE = "2026-06-06";
 
-/**
- * The deployed Worker apps: each Nx project id resolves to one durable Worker identity, the port
- * `pnpm nx dev` serves it on, and the Worker build settings the Alchemy stack and a standalone
- * `vite build` share. Vite configs read this synchronously, so it throws instead of returning
- * Effects.
- */
+/** Vite configs read this synchronously, so it throws instead of returning Effects. */
 const workerProjects = {
 	editor: { workerName: "sketchi-excalidraw", devPort: 6202, main: SERVER_ENTRY, flags: [] },
 	icons: {
@@ -38,7 +31,6 @@ export interface WorkerProject {
 	readonly projectRoot: string;
 	readonly workerName: string;
 	readonly devPort: number;
-	/** The Worker entry: a path relative to the app, or a package export. */
 	readonly main: string;
 	readonly compatibility: { readonly date: string; readonly flags: string[] };
 }

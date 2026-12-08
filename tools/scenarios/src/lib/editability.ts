@@ -11,11 +11,7 @@ import {
 	type Point,
 } from "./edit-session";
 
-/**
- * How a delivered Excalidraw scene holds up when a person drags its shapes in
- * the editor, as counts. A scene with no bound route reports only
- * `editBoundRoutes: 0`; the rest have nothing to count.
- */
+/** A scene with no bound route reports only `editBoundRoutes: 0`. */
 export interface EditabilityMetrics {
 	/** Arrows bound to a shape at one end or both. */
 	readonly editBoundRoutes: number;
@@ -52,7 +48,6 @@ const sameRoute = (a: readonly Point[], b: readonly Point[]) =>
 	a.length === b.length &&
 	a.every((point, index) => point[0] === b[index]![0] && point[1] === b[index]![1]);
 
-/** The schedule's shapes: every one, or `cap` spread evenly, each with its index in the full schedule. */
 function schedule<T>(shapes: readonly T[], cap: number): (readonly [number, T])[] {
 	if (shapes.length <= cap) return shapes.map((shape, index) => [index, shape] as const);
 	return Array.from({ length: cap }, (_, step) => {
@@ -65,12 +60,6 @@ function schedule<T>(shapes: readonly T[], cap: number): (readonly [number, T])[
 const isElbowRouterError = (error: unknown) =>
 	String(error instanceof Error ? error.stack : error).includes("elbowArrow");
 
-/**
- * Measures a scene's editability with the session's editor: the first touch,
- * then each bound shape dragged by its schedule's offset from a freshly opened
- * scene, with the canvas's step after every pointer move. The same input
- * always gives the same counts.
- */
 export function measureEditability(
 	session: EditSession,
 	elements: readonly unknown[],
@@ -84,7 +73,6 @@ export function measureEditability(
 	}
 }
 
-/** The metrics of a scene `measureEditability` opened, which it closes after. */
 function measureOpened(
 	session: EditSession,
 	scene: EditorScene,
@@ -144,7 +132,6 @@ type DragCounts = {
 	]-?: number;
 };
 
-/** Drags `target` in a freshly opened scene and adds what the drag did to the counts. */
 function measureDrag(
 	session: EditSession,
 	dragged: EditorScene,

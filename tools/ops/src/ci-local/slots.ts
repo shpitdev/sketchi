@@ -37,10 +37,7 @@ interface SlotOptions {
 	readonly onWait?: (holders: readonly SlotHolder[]) => Effect.Effect<void>;
 }
 
-/**
- * Takes one of `slots` slots under `dir`, waiting while all are held, and holds it for the
- * enclosing scope. `slot-<n>.json` names the holder, for the wait notice only.
- */
+/** `slot-<n>.json` names the holder, for the wait notice only. */
 export const acquireSlot = Effect.fn("ops.ciLocal.acquireSlot")(function* (options: SlotOptions) {
 	const fs = yield* FileSystem.FileSystem;
 	const path = yield* Path.Path;

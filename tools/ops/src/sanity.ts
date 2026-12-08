@@ -1,5 +1,4 @@
-// Hand-run end-to-end sanity checks against a deployed Studio. Never run by CI:
-// graded evals live in Frontierclimb.
+// Never run by CI: graded evals live in Frontierclimb.
 import { Clock, Console, DateTime, Effect, Option, Random, Schema } from "effect";
 import { HttpClient, HttpClientRequest, type HttpClientResponse } from "effect/http";
 
@@ -32,8 +31,7 @@ interface Context {
 const decodeJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
 
 /**
- * The response with its whole body read. Each check's deadline wraps this, not just the request:
- * a server can send headers at once and then stall the body.
+ * A server can send headers at once and then stall the body, so each check's deadline wraps this.
  */
 const withText = (response: HttpClientResponse.HttpClientResponse) =>
 	response.text.pipe(Effect.map((text) => ({ response, text })));
@@ -128,7 +126,6 @@ const RpcMessage = Schema.Struct({
 	error: Schema.optional(Schema.Struct({ message: Schema.String })),
 });
 
-/** The JSON-RPC messages of a Streamable HTTP answer, plain JSON or server-sent events. */
 function rpcMessages(contentType: string, text: string) {
 	const bodies = contentType.includes("text/event-stream")
 		? text
@@ -226,10 +223,7 @@ const mcpExecute = Effect.fn("ops.sanity.mcpExecute")(function* (context: Contex
 	return `flowchart artifact ${payload.artifactDelivery?.artifactId}, ${bytes.length} byte PNG`;
 });
 
-/**
- * Each check names the kind it expects and the labels the result must keep. The untyped prompt
- * names no kind and avoids every word the router reads as one.
- */
+/** The untyped prompt names no kind and avoids every word the router reads as one. */
 const CHECKS = [
 	{
 		name: "typed-generate",
@@ -265,7 +259,6 @@ const newRunId = Effect.gen(function* () {
 	return `sanity_${stamp}_${suffix}`;
 });
 
-/** Runs the named checks (all when none are named) and returns the number that failed. */
 export const runSanity = Effect.fn("ops.sanity")(function* (
 	endpointInput: string,
 	names: readonly string[],

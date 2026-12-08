@@ -31,7 +31,6 @@ const WORD_ALIASES = new Map([
 	["validation", "validate"],
 	["successfully", "succeed"],
 	["attachment", "attach"],
-	// Abbreviations people type for the components they name.
 	["alb", "application load balancer"],
 	["db", "database"],
 	["postgresql", "postgres"],
@@ -52,16 +51,8 @@ export function flowchartLabelWords(label: string): string[] {
 }
 
 /**
- * Reduce a word to a shared inflection stem in three stages, so singular,
- * plural, past, and gerund forms meet: `exists`/`exist`,
- * `identified`/`identify`, `settings`/`setting`, `cookies`/`cookie`,
- * `uses`/`used`/`using`/`use`. (1) Strip a plural or third-person `-s`,
- * `-es`, or `-ies`. (2) Strip `-ed`, `-ied`, or `-ing`. (3) Turn a final `ie`
- * into `y`, or drop a final silent `e`. A stage that would leave under two
- * letters or produce an operator word is skipped, and later stages stop, so
- * every form of a word stops at the same point. Derivations (`verification`,
- * `payment`) and irregular forms (`sent`, `paid`) stay in WORD_ALIASES, and
- * operator words keep their exact form for the negation rules below.
+ * A stage that would leave under two letters or produce an operator word is skipped, and later
+ * stages stop, so every form of a word stops at the same point.
  */
 function inflectionStem(word: string): string {
 	if (!/^\p{Ll}+$/u.test(word) || OPERATOR_WORDS.has(word)) return word;
@@ -176,18 +167,12 @@ const STOPWORDS = new Set([
 	"that",
 ]);
 
-/** Content lemmas, retaining negation and words that state additional work. */
 export function flowchartContentWords(label: string): string[] {
 	return flowchartLabelWords(label).filter((word) => !STOPWORDS.has(word));
 }
 
 const NEGATION_BOUNDARIES = new Set(["and", "or", "then", "but", "so", "otherwise"]);
 
-// A subordinate clause or `without` phrase qualifies the action before it: in
-// `Roll back the feature after failed internal checks` the failure negates the
-// checks, and in `Decline application without exception approval` the
-// `without` negates the approval, not the decline. Neither lifts a negator
-// that precedes the required words.
 const SUBORDINATORS = new Set(["after", "because", "if", "once", "when"]);
 const SEGMENT_STARTS = new Set([...NEGATION_BOUNDARIES, ...SUBORDINATORS, "without"]);
 
@@ -203,14 +188,12 @@ const OPERATOR_WORDS = new Set([
 	"yes",
 ]);
 
-/** Every content-word lemma must occur, in any order, without unrequested negation. */
 export function flowchartLabelMatches(label: string, alternatives: readonly string[]): boolean {
 	let clause = 0;
 	let captionGroup = 0;
 	let lastWord: string | undefined;
 	const tokens = label.split(/([,:;—–→!?()/]|\s-\s|\.(?=\s|$)|\r?\n)/u).flatMap((part) => {
 		if (/^(?:[,:;—–→!?()/.]|\s-\s|\r?\n)$/u.test(part)) {
-			// A wrap immediately after an operator/auxiliary continues negation.
 			const continuation =
 				!/[,:;]/u.test(part) &&
 				lastWord !== undefined &&
@@ -266,8 +249,6 @@ export function flowchartLabelMatches(label: string, alternatives: readonly stri
 				phrase.every((word) => clauseWords.includes(word)),
 			);
 		}
-		// A prompt's negative precondition keeps its operator attached to the
-		// immediately governed content word ("not ready", not "ready ... not keep").
 		const governedWord = (entries: readonly string[], index: number): string | undefined => {
 			const target = entries
 				.slice(index + 1)
@@ -296,8 +277,6 @@ export function flowchartLabelMatches(label: string, alternatives: readonly stri
 				clauseWords.some((candidate, index) => {
 					if (candidate !== word) return false;
 					const prefix = clauseWords.slice(0, index);
-					// Conjunctions reset negation, but may share a subject within one
-					// punctuation-delimited clause ("Item received and inspected").
 					const contextStart = prefix.findLastIndex((entry) => NEGATION_BOUNDARIES.has(entry)) + 1;
 					let start = Math.max(contextStart, prefix.length - 2);
 					while (
@@ -344,15 +323,6 @@ const LEADING_ACTION_VERBS = new Set(
 	].map(inflectionStem),
 );
 
-/**
- * An action step may be drawn as the noun phrase left when its leading verb is
- * dropped: `Routine appointment` for `schedules a routine appointment`. The
- * alternative must start with a LEADING_ACTION_VERBS verb followed by at least
- * two plain object words, and the label's content words must be exactly
- * those object words, in any order. A question (`Is the answer cached?`), a
- * lone noun (`Appointment`), a different verb (`Cancel routine appointment`),
- * extra words, and negation all fail.
- */
 export function flowchartObjectPhraseMatches(
 	label: string,
 	alternatives: readonly string[],
@@ -375,7 +345,6 @@ export function flowchartObjectPhraseMatches(
 	});
 }
 
-// A comparison criterion's opposite side: `Under` answers no to `Amount over threshold?`.
 const COMPARATOR_OPPOSITES: ReadonlyMap<string, readonly string[]> = new Map(
 	(
 		[
@@ -391,19 +360,7 @@ const COMPARATOR_OPPOSITES: ReadonlyMap<string, readonly string[]> = new Map(
 	).map(([word, opposites]) => [inflectionStem(word), opposites.map(inflectionStem)]),
 );
 
-/**
- * A yes/no branch may restate its decision's criterion instead of answering
- * yes or no: `Healthy`, `Not healthy` or `Unhealthy` for `Canary healthy?`;
- * `Pass` or `Fail` for `Tests pass?`; `Over` or `Under` for `Amount over
- * threshold?`. Every content word must come from the criterion, and the
- * caption must carry the outcome: the criterion's predicate (its last content
- * word, `healthy`), its comparator (`over`) or, for "no", `fail` or the
- * comparator's opposite (`under`). A subject alone (`Canary`) states no
- * outcome. A "no" restatement has exactly one negation (a negator, an
- * un-/in- prefixed predicate or an opposite comparator); a "yes" one has
- * none. Double negations (`Not failed`, `Not unhealthy`) are rejected rather
- * than composed.
- */
+/** Double negations (`Not failed`, `Not unhealthy`) are rejected rather than composed. */
 export function flowchartBranchRestates(
 	label: string,
 	criterion: string,

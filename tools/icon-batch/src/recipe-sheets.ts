@@ -41,11 +41,6 @@ const recipeCell = Effect.fnUntraced(function* (mark: RecipeSheetMark, theme: Sh
 	} satisfies SheetCell;
 });
 
-/**
- * Contact sheets of committed recipes: each mark's source beside its recipe at
- * four times node size and at node size, on light paper or Excalidraw's dark
- * theme.
- */
 export const writeRecipeSheets = Effect.fn("sketchi.iconBatch.writeRecipeSheets")(function* (
 	marks: readonly RecipeSheetMark[],
 	theme: SheetTheme,

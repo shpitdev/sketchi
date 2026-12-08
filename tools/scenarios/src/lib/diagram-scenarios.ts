@@ -16,10 +16,7 @@ import { type QuadrantScenario, quadrantScenarios } from "./quadrant-scenarios";
 
 export type DiagramScenarioDifficulty = "smoke" | "standard" | "challenge";
 
-/**
- * A catalog logo the scenario prompt names, exactly as `/api/v1/generate`
- * offers it (see logosNamedInText), aliases included.
- */
+/** Exactly as `/api/v1/generate` offers it (see logosNamedInText), aliases included. */
 export interface DiagramScenarioLogo {
 	readonly aliases?: readonly string[];
 	readonly alwaysNamed?: true;

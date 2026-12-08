@@ -5,9 +5,8 @@ import { workerProjectConfig } from "./workers";
 const repoRoot = new URL("../../", import.meta.url);
 
 /**
- * The Worker build settings for an app: entry and compatibility, as the Alchemy stack deploys
- * them. A relative entry is made absolute, because the plugin resolves it from the process's
- * working directory.
+ * The plugin resolves a relative entry from the process's working directory, so the entry is made
+ * absolute.
  */
 export function workerBuildOptions(project: string) {
 	const { main, compatibility, projectRoot } = workerProjectConfig(project);

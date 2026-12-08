@@ -1,4 +1,3 @@
-// Maintained scenario literals are trusted fixture data; invalid construction is a fixture defect.
 import { Result } from "effect";
 import {
 	compositeStateIds,
@@ -13,26 +12,13 @@ import {
 import type { ScenarioCheck } from "./evaluate";
 import type { DiagramScenarioDifficulty } from "./diagram-scenarios";
 
-/**
- * A state the prompt names. A generated state matches when its kind matches
- * and its label contains any alternative, case-insensitively; a final state
- * or a choice may go unlabeled, so one without `labels` matches by kind.
- */
 interface StateMachineScenarioState {
 	readonly labels?: readonly string[];
 	readonly kind?: StateMachineStateKind;
-	/** The composite the prompt puts this state in, by its key. */
 	readonly parent?: string;
-	/** For a composite: the substate it starts in, by its key. */
 	readonly initial?: string;
 }
 
-/**
- * A transition the prompt states, between states by key. Each stated part must
- * appear in its own structured field: the event in `event`, the condition in
- * `guard`, the effect in `action`. A transition into or out of a composite
- * must start or end at the composite itself, not one of its substates.
- */
 interface StateMachineScenarioTransition {
 	readonly source: string;
 	readonly target: string;
@@ -94,7 +80,6 @@ function stateMatches(
 	return kind === "state" || kind === "final";
 }
 
-/** A state that ends the machine: a final state, or one with a transition into one. */
 function endsIn(state: StateMachineState, diagram: StateMachineDiagram): boolean {
 	const finals = new Set(
 		diagram.states.flatMap((candidate) => (stateKind(candidate) === "final" ? [candidate.id] : [])),
@@ -108,8 +93,8 @@ function endsIn(state: StateMachineState, diagram: StateMachineDiagram): boolean
 }
 
 /**
- * A transition enters the expected state when it targets that state or, for a composite, the
- * substate the composite starts in: entering a composite lands in its initial substate either way.
+ * Entering a composite lands in its initial substate, so a transition to that substate also enters
+ * it.
  */
 function entersTarget(
 	state: StateMachineState,
@@ -143,12 +128,6 @@ function describeTransition(
 	return `${describe(transition.source, states[transition.source])} -> ${describe(transition.target, states[transition.target])}${parts.length > 0 ? ` with ${parts.join(", ")}` : ""}`;
 }
 
-/**
- * State-machine checks score what the prompt states: each named state (and its
- * composite), the initial state, each composite's initial substate, and each
- * transition between the right states with its event, guard and action in
- * their own fields. Self-loops and final states are transitions like any other.
- */
 export function stateMachineScenarioChecks(
 	scenario: StateMachineScenario,
 	diagram: StateMachineDiagram,
@@ -246,12 +225,7 @@ export function stateMachineScenarioChecks(
 	];
 }
 
-type StateDefinition = readonly [
-	key: string,
-	expected: StateMachineScenarioState,
-	/** The drawn label, when the expected state has one. */
-	label?: string,
-];
+type StateDefinition = readonly [key: string, expected: StateMachineScenarioState, label?: string];
 type TransitionDefinition = readonly [
 	expected: StateMachineScenarioTransition,
 	drawn?: { readonly event?: string; readonly guard?: string; readonly action?: string },

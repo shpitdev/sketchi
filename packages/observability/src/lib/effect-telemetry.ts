@@ -83,17 +83,15 @@ export interface TelemetrySpanSink {
 	readonly export: (span: TelemetrySpan) => void;
 }
 
-/** A Cloudflare Pipelines stream binding. */
 export interface TelemetryPipeline {
 	send(records: readonly unknown[]): Promise<void>;
 }
 
 export interface TelemetryExportTarget {
-	/** The spans stream. Without one, the request's spans are not stored. */
 	readonly pipeline: TelemetryPipeline | undefined;
 	/**
-	 * Closes once the request and the work it left running have ended. Closing it sends
-	 * the request's spans and waits for the sends, so close it under the request's `waitUntil`.
+	 * Closing it sends the request's spans and waits for the sends, so close it under the request's
+	 * `waitUntil`.
 	 */
 	readonly scope: Scope.Scope;
 }
@@ -298,7 +296,6 @@ function exitDetails(exit: Exit.Exit<unknown, unknown>): ExitDetails {
 	return { cause, error_tag: "defect", outcome: "failure" };
 }
 
-/** Orders spans that start in the same millisecond within one isolate. */
 export const START_SEQ_ATTRIBUTE = "sketchi.span.start_seq";
 
 class RequestSpans {
@@ -378,7 +375,6 @@ class SpanExporter implements TelemetryExporterShape {
 		};
 	}
 
-	/** A log or metric with no open span to hold it becomes a row of its own. */
 	standalone(event: TelemetryEvent, parent: Tracer.AnySpan | undefined): void {
 		const time = "time" in event ? event.time : new Date().toISOString();
 		const request = parent instanceof ExportingSpan ? parent.request : undefined;
@@ -432,7 +428,6 @@ class ExportingSpan extends Tracer.NativeSpan {
 		return this.#request;
 	}
 
-	/** Makes this span the root of a new request, unless it already belongs to one. */
 	adopt(): RequestSpans | undefined {
 		if (this.#request || this.status._tag === "Ended") return undefined;
 		this.#request = new RequestSpans(this);
@@ -498,9 +493,8 @@ class ExportingSpan extends Tracer.NativeSpan {
 }
 
 /**
- * Makes the current span the root of a request whose spans go to `target` when
- * `target.scope` closes. Run it inside the request's root span; every span under
- * that root joins the request, including work the request leaves running.
+ * Run it inside the request's root span; every span under that root joins the request, including
+ * work the request leaves running.
  */
 export function withTelemetryExport(target: TelemetryExportTarget) {
 	return <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>

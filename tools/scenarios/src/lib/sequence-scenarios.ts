@@ -1,4 +1,3 @@
-// Maintained scenario literals are trusted fixture data; invalid construction is a fixture defect.
 import { Result } from "effect";
 import {
 	type SequenceDiagram,
@@ -8,14 +7,8 @@ import {
 
 import type { DiagramScenarioDifficulty, DiagramScenarioLogo } from "./diagram-scenarios";
 
-/**
- * One message the model must draw. Participants and labels match when the
- * generated text contains any listed alternative, case-insensitively, so the
- * check scores structure rather than exact wording.
- */
 export interface SequenceScenarioMessage {
 	readonly label?: readonly string[];
-	/** The message must be a self-message: its source participant is its target. */
 	readonly self?: true;
 	readonly source: readonly string[];
 	readonly target: readonly string[];
@@ -23,17 +16,12 @@ export interface SequenceScenarioMessage {
 }
 
 interface SequenceScenarioAssertions {
-	/** Calls the diagram must answer with a matching return (activation spans). */
 	readonly minAnsweredCalls: number;
 	readonly minMessageCount: number;
 	readonly minParticipantCount: number;
-	/** Messages that must appear, in this chronological order. */
 	readonly orderedMessages: readonly SequenceScenarioMessage[];
-	/** Logos the expected diagram draws; generated diagrams must include them. */
 	readonly requiredIconSlugs: readonly string[];
-	/** Participants that must appear; each entry lists label alternatives. */
 	readonly requiredParticipants: readonly (readonly string[])[];
-	/** Fire-and-forget calls that must appear and that no return may answer. */
 	readonly unansweredCalls?: readonly SequenceScenarioMessage[];
 }
 
@@ -44,7 +32,6 @@ export interface SequenceScenario {
 	readonly difficulty: DiagramScenarioDifficulty;
 	readonly expectedDiagram: SequenceDiagram;
 	readonly id: string;
-	/** Logos offered to generation; generated icons must stay within them. */
 	readonly logos: readonly DiagramScenarioLogo[];
 	readonly prompt: string;
 	readonly tags: readonly string[];

@@ -110,7 +110,6 @@ function normalizeLabel(label: string): string {
 
 const MAX_INTERMEDIATE_NODES = 2;
 
-/** Collapse only unmatched stages; retain the decision's first-hop caption. */
 function scenarioConnections(
 	diagram: FlowchartDiagram,
 	matchedNodes: ReadonlyMap<string, ReadonlySet<string>>,
@@ -153,7 +152,6 @@ function edgeMatchesExpected(
 	);
 }
 
-/** Keep split-step witnesses on a continuous scenario-valid start-to-end path. */
 function scenarioPathFinder(
 	scenario: FlowchartScenario,
 	diagram: FlowchartDiagram,
@@ -208,7 +206,6 @@ function scenarioPathFinder(
 
 const MAX_OWNERSHIP_STATES = 10_000;
 
-/** Find edge witnesses whose model nodes have one consistent step ownership. */
 function connectedStepOwners(
 	scenario: FlowchartScenario,
 	connections: readonly FlowchartConnection[],
@@ -342,24 +339,14 @@ function connectedStepOwners(
 
 interface ScenarioLogoExpectations {
 	readonly logos: readonly DiagramScenarioLogo[];
-	/** The prompt, whose product abbreviations also ground their products' logos. */
 	readonly prompt?: string;
 	readonly requiredIconSlugs: readonly string[];
-	/**
-	 * Only an owned entry node naming every part may share its single logo
-	 * slot. A group around that node naming a part may draw that part's logo.
-	 */
 	readonly sharedIconEntries?: readonly {
 		readonly parts: NonNullable<FlowchartScenarioRequiredNode["entryParts"]>;
 		readonly nodeIds: ReadonlySet<string>;
 	}[];
 }
 
-/**
- * Products a prompt may name only by an abbreviation the catalog does not
- * list, by full name: the product's own logo is grounded wherever the
- * abbreviation is, and sits well on a step named by either.
- */
 const PRODUCT_ABBREVIATIONS: Readonly<Record<string, string>> = {
 	aks: "azure kubernetes service",
 	eks: "elastic kubernetes service",
@@ -368,7 +355,6 @@ const PRODUCT_ABBREVIATIONS: Readonly<Record<string, string>> = {
 	rds: "relational database service",
 };
 
-/** The logo a prompt's product abbreviation grounds for a slug, if any. */
 function abbreviatedLogo(
 	slug: string,
 	prompt: string | undefined,
@@ -385,7 +371,6 @@ function abbreviatedLogo(
 	return undefined;
 }
 
-/** The label contains one of the logo's names as whole words. */
 function labelNamesLogo(label: string, logo: DiagramScenarioLogo): boolean {
 	const words = ` ${termTokens(label).join(" ")} `;
 	return [logo.slug.replaceAll("-", " "), logo.name, ...(logo.aliases ?? [])]
@@ -393,21 +378,12 @@ function labelNamesLogo(label: string, logo: DiagramScenarioLogo): boolean {
 		.some((phrase) => phrase !== "" && words.includes(` ${phrase} `));
 }
 
-/**
- * Logo checks on the model's own diagram, before generation places, drops, or
- * grounds its logos, so they measure the model rather than the repair:
- * recall for each named technology, precision against the prompt, and
- * whether each logo sits on the flowchart step or sequence participant that
- * names it. A logo on a generic or unnamed one ("Sync order", "Run the test
- * suite", "Developer") fails the last check.
- */
 function scenarioLogoChecks(
 	expected: ScenarioLogoExpectations,
 	modelDiagram: FlowchartDiagram | SequenceDiagram,
 ): ScenarioCheck[] {
 	const offered = new Map(expected.logos.map((logo) => [logo.slug, logo]));
 	const logoFor = (slug: string) => offered.get(slug) ?? abbreviatedLogo(slug, expected.prompt);
-	// Flowcharts draw logos on nodes; sequence diagrams on participants.
 	const owner = modelDiagram.type === "flowchart" ? "step" : "participant";
 	const elements: readonly {
 		readonly icon?: { readonly slug: string } | undefined;
@@ -443,8 +419,6 @@ function scenarioLogoChecks(
 				})
 			);
 		});
-	// A group draws the logo its label names; credit it only for the entry part
-	// that group stands for around the owned entry node.
 	const hostGroupIcon = (slug: string) =>
 		modelDiagram.type === "flowchart" &&
 		(expected.sharedIconEntries ?? []).some(({ parts, nodeIds }) =>
@@ -488,16 +462,6 @@ function scenarioLogoChecks(
 	];
 }
 
-/**
- * Group checks on the model's own groups: each group the prompt states exists
- * under one of its prompt-grounded labels and holds every node of every step
- * the prompt puts in it (directly or in a group nested in it), stated groups
- * stay distinct. Steps outside every group belong to none; steps outside a
- * stated group may belong to other groups, but not its descendants. A stated
- * zone also sits inside the zone the prompt puts it in and is
- * of a kind that reads as what the prompt calls it, and a step the prompt
- * makes a database, queue or document draws as one.
- */
 function flowchartGroupChecks(
 	scenario: FlowchartScenario,
 	graph: FlowchartDiagram,
@@ -529,7 +493,6 @@ function flowchartGroupChecks(
 	const groupOf = new Map(graph.nodes.map((node) => [node.id, node.group]));
 	const laneOf = new Map(graph.nodes.map((node) => [node.id, node.lane]));
 	const groupsById = new Map(groups.map((group) => [group.id, group]));
-	// A group and every group around it, innermost first; a loop stops the walk.
 	const groupAndAncestors = (groupId: string | undefined) => {
 		const ids: string[] = [];
 		for (let id = groupId; id !== undefined && !ids.includes(id); id = groupsById.get(id)?.parent)
@@ -654,13 +617,6 @@ function flowchartGroupChecks(
 	];
 }
 
-/**
- * Lane checks on the model's own lanes: each lane the prompt states exists
- * under one of its prompt-grounded labels and holds every node of every step
- * the prompt puts in it, stated lanes stay distinct and keep the prompt's
- * order, and every stated handoff between two lanes leaves the one for the
- * other, directly or through unmatched steps in either of those two lanes.
- */
 function flowchartLaneChecks(
 	scenario: FlowchartScenario,
 	graph: FlowchartDiagram,
@@ -685,7 +641,6 @@ function flowchartLaneChecks(
 	});
 	const found = matched.flatMap(({ lane }) => (lane ? [lane.id] : []));
 	const positions = found.map((id) => lanes.findIndex((lane) => lane.id === id));
-	// Each stated step's drawn lane, by the stated lane it belongs to.
 	const drawnLane = new Map(
 		matched.flatMap(({ expected, lane }) =>
 			lane ? expected.members.map((member) => [member, lane.id] as const) : [],
@@ -909,9 +864,8 @@ function evaluation(
 }
 
 /**
- * The text contains one alternative. Short alternatives ("ok", "ack", "200")
- * must be whole words, so "ok" never matches "Card token"; longer ones are
- * stems ("approv", "verif") and match inside words.
+ * Short alternatives ("ok", "ack", "200") match whole words only, so "ok" never matches "Card
+ * token"; longer ones are stems ("approv", "verif") and match inside words.
  */
 function matchesAny(text: string, alternatives: readonly string[] | undefined): boolean {
 	if (!alternatives) return true;
@@ -949,11 +903,6 @@ function describeSequenceMessage(expected: SequenceScenarioMessage): string {
 	return `${expected.source.join("|")} -> ${expected.target.join("|")}${self}${type}${label}`;
 }
 
-/**
- * Sequence checks score structure the model must get right: who takes part,
- * which messages flow between them, their chronological order, and whether
- * every return answers a call (the pairs Sketchi draws as activation bars).
- */
 function sequenceScenarioChecks(
 	scenario: SequenceScenario,
 	diagram: SequenceDiagram,
@@ -1049,10 +998,8 @@ function sequenceScenarioChecks(
 }
 
 /**
- * Evaluate the diagram generation returns. Pass the model's own diagram from
- * before candidate enforcement as `modelCandidate` so model-quality checks
- * (logos, sequence structure) score the model; it defaults to the returned
- * diagram for unrepaired output.
+ * Scene checks score the returned diagram; prompt checks score `modelCandidate`, the model's own
+ * diagram before candidate enforcement.
  */
 export function evaluateScenarioDiagram(
 	scenario: DiagramScenario,
@@ -1064,7 +1011,6 @@ export function evaluateScenarioDiagram(
 			const diagram = yield* parseChartDiagram(candidate);
 			const modelDiagram =
 				modelCandidate === candidate ? diagram : yield* parseChartDiagram(modelCandidate);
-			// Geometry reads the drawn scene, so it scores the returned diagram.
 			return yield* evaluation(
 				scenario.id,
 				diagram,
@@ -1081,7 +1027,6 @@ export function evaluateScenarioDiagram(
 			const diagram = yield* parseGanttDiagram(candidate);
 			const modelDiagram =
 				modelCandidate === candidate ? diagram : yield* parseGanttDiagram(modelCandidate);
-			// Geometry, drawn data and clearance read the drawn scene, so they score the returned diagram.
 			return yield* evaluation(
 				scenario.id,
 				diagram,
@@ -1097,7 +1042,6 @@ export function evaluateScenarioDiagram(
 			const diagram = yield* parseTimelineDiagram(candidate);
 			const modelDiagram =
 				modelCandidate === candidate ? diagram : yield* parseTimelineDiagram(modelCandidate);
-			// Spacing reads the drawn scene, so it scores the returned diagram.
 			const dated = scenario.assertions.events.some((event) => event.date !== undefined);
 			return yield* evaluation(
 				scenario.id,
@@ -1116,7 +1060,6 @@ export function evaluateScenarioDiagram(
 			const diagram = yield* parseMindmap(candidate);
 			const modelDiagram =
 				modelCandidate === candidate ? diagram : yield* parseMindmap(modelCandidate);
-			// The layout check reads the drawn scene, so it scores the returned diagram.
 			return yield* evaluation(
 				scenario.id,
 				diagram,
@@ -1138,7 +1081,6 @@ export function evaluateScenarioDiagram(
 			const diagram = yield* parseErDiagram(candidate);
 			const modelDiagram =
 				modelCandidate === candidate ? diagram : yield* parseErDiagram(modelCandidate);
-			// The drawing reads the scene, so it scores the returned diagram.
 			return yield* evaluation(
 				scenario.id,
 				diagram,
@@ -1150,7 +1092,6 @@ export function evaluateScenarioDiagram(
 			const diagram = yield* parseClassDiagram(candidate);
 			const modelDiagram =
 				modelCandidate === candidate ? diagram : yield* parseClassDiagram(modelCandidate);
-			// The drawing and its clearance read the scene, so they score the returned diagram.
 			return yield* evaluation(
 				scenario.id,
 				diagram,
@@ -1162,7 +1103,6 @@ export function evaluateScenarioDiagram(
 			const diagram = yield* parseQuadrantDiagram(candidate);
 			const modelDiagram =
 				modelCandidate === candidate ? diagram : yield* parseQuadrantDiagram(modelCandidate);
-			// The drawing and its layout read the scene, so they score the returned diagram.
 			return yield* evaluation(
 				scenario.id,
 				diagram,
@@ -1174,7 +1114,6 @@ export function evaluateScenarioDiagram(
 			const diagram = yield* parseOrgChartDiagram(candidate);
 			const modelDiagram =
 				modelCandidate === candidate ? diagram : yield* parseOrgChartDiagram(modelCandidate);
-			// The drawing and its layout read the scene, so they score the returned diagram.
 			return yield* evaluation(
 				scenario.id,
 				diagram,
@@ -1188,7 +1127,6 @@ export function evaluateScenarioDiagram(
 				modelCandidate === candidate
 					? diagram
 					: yield* parseVennDiagram(resolveVennShorthand(modelCandidate));
-			// The drawing and its layout read the scene, so they score the returned diagram.
 			return yield* evaluation(
 				scenario.id,
 				diagram,
@@ -1200,7 +1138,6 @@ export function evaluateScenarioDiagram(
 			const diagram = yield* parseJourneyDiagram(candidate);
 			const modelDiagram =
 				modelCandidate === candidate ? diagram : yield* parseJourneyDiagram(modelCandidate);
-			// The drawing and its layout read the scene, so they score the returned diagram.
 			return yield* evaluation(
 				scenario.id,
 				diagram,
@@ -1212,7 +1149,6 @@ export function evaluateScenarioDiagram(
 			const diagram = yield* parseSankeyDiagram(candidate);
 			const modelDiagram =
 				modelCandidate === candidate ? diagram : yield* parseSankeyDiagram(modelCandidate);
-			// The drawing and its layout read the scene, so they score the returned diagram.
 			return yield* evaluation(
 				scenario.id,
 				diagram,
@@ -1224,7 +1160,6 @@ export function evaluateScenarioDiagram(
 			const diagram = yield* parseWireframeDiagram(candidate);
 			const modelDiagram =
 				modelCandidate === candidate ? diagram : yield* parseWireframeDiagram(modelCandidate);
-			// The drawing and its layout read the scene, so they score the returned diagram.
 			return yield* evaluation(
 				scenario.id,
 				diagram,
@@ -1254,7 +1189,6 @@ export function evaluateScenarioDiagram(
 		const { checks, ownedNodes } = flowchartChecks(scenario, diagram);
 		const modelOwners =
 			modelDiagram === diagram ? ownedNodes : flowchartChecks(scenario, modelDiagram).ownedNodes;
-		// The drawing reads the scene, so it scores the returned diagram.
 		return yield* evaluation(
 			scenario.id,
 			diagram,
@@ -1282,7 +1216,6 @@ export function evaluateScenarioDiagram(
 	});
 }
 
-/** A prompt that asks for curved lines gets them: every line drawn as a curve. */
 function flowchartCurvedCheck(scene: CanvasSpec) {
 	const lines = scene.elements.flatMap((element) => (element.type === "arrow" ? [element] : []));
 	const square = lines.filter((line) => line.curved !== true);
@@ -1297,9 +1230,8 @@ function flowchartCurvedCheck(scene: CanvasSpec) {
 }
 
 /**
- * Lines the drawing crosses, at any angle, where its graph is planar and so
- * could be drawn crossing none. A graph that is not planar forces at least
- * unavoidableCrossings, a lower bound only, so its drawing is not failed.
+ * A graph that is not planar forces at least `unavoidableCrossings`, a lower bound only, so its
+ * drawing is not failed.
  */
 function flowchartCrossingCheck(diagram: FlowchartDiagram, scene: CanvasSpec) {
 	const drawn = lineCrossings(
