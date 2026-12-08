@@ -3,8 +3,15 @@ import {
 	type CanvasElement as SceneElement,
 	type CanvasPoint as ScenePoint,
 } from "@sketchi/drawing";
-import { FIELD_PAD, LABEL } from "../layout/device-metrics";
+import { FIELD_PAD } from "../layout/device-metrics";
 import { type Box, type WireframeLook } from "../layout/laid-component";
+import {
+	columnLefts,
+	type MarkPoint,
+	type PlacedText,
+	placeChart,
+	recordTops,
+} from "../layout/mark-placement";
 import { type Wrapped } from "../layout/text-metrics";
 import {
 	FILL,
@@ -25,13 +32,10 @@ import {
 	WIREFRAME_ACCENT,
 } from "./scene-shapes";
 
-const BAR_SHARES = [0.45, 0.7, 0.55, 0.85, 0.65, 0.95];
-
-const LINE_SHARES = [0.3, 0.55, 0.45, 0.7, 0.6, 0.85, 0.75];
-
 export function paintImage(
 	component: WireframeComponent,
 	label: Wrapped | undefined,
+	placed: PlacedText | undefined,
 	box: Box,
 	scope: Scope,
 	id: string,
@@ -73,29 +77,18 @@ export function paintImage(
 			),
 		);
 	});
-	if (label)
-		elements.push(
-			freeText(
-				`${id}:text`,
-				label,
-				LABEL,
-				{ x: box.x, y: box.y + (box.height - label.height) / 2, width: box.width },
-				"center",
-				MUTED,
-				scope,
-			),
-		);
+	if (placed) elements.push(freeText(`${id}:text`, placed, MUTED, scope));
 	return elements;
 }
 
 export function paintChart(
 	component: WireframeComponent,
 	look: Extract<WireframeLook, { kind: "chart" }>,
+	title: PlacedText | undefined,
 	box: Box,
 	scope: Scope,
 	id: string,
 ): SceneElement[] {
-	const { label, head, plotHeight } = look;
 	const elements: SceneElement[] = [
 		shape(
 			`${id}:box`,
@@ -107,27 +100,11 @@ export function paintChart(
 			scope,
 		),
 	];
-	if (label)
-		elements.push(
-			freeText(
-				`${id}:title`,
-				label,
-				LABEL,
-				{ x: box.x + 16, y: box.y + 16, width: label.width },
-				"left",
-				TEXT,
-				scope,
-			),
-		);
-	const plot: Box = {
-		x: box.x + 24,
-		y: box.y + 16 + head,
-		width: box.width - 48,
-		height: plotHeight,
-	};
-	const kind = component.kind ?? "bar";
-	if (kind === "pie") return [...elements, ...paintPie(plot, scope, id)];
-	const base = plot.y + plot.height;
+	if (title) elements.push(freeText(`${id}:title`, title, TEXT, scope));
+	const marks = placeChart(component.kind ?? "bar", look, box);
+	if (marks.kind === "pie")
+		return [...elements, ...paintPie(marks.circle, marks.slices, scope, id)];
+	const { plot, base } = marks;
 	elements.push(
 		line(
 			`${id}:x-axis`,
@@ -150,20 +127,30 @@ export function paintChart(
 			scope,
 		),
 	);
-	if (kind === "line") return [...elements, paintLineSeries(plot, base, scope, id)];
-	return [...elements, ...paintBars(plot, base, scope, id)];
+	if (marks.kind === "line")
+		return [...elements, line(`${id}:series`, marks.series, WIREFRAME_ACCENT, 2, scope)];
+	return [
+		...elements,
+		...marks.bars.map((bar, index) =>
+			shape(
+				`${id}:bar-${index}`,
+				"chart-bar",
+				bar,
+				REGION,
+				{ fill: PLACEHOLDER, stroke: PLACEHOLDER },
+				"Bar",
+				scope,
+			),
+		),
+	];
 }
 
-function paintPie(plot: Box, scope: Scope, id: string): SceneElement[] {
-	const size = Math.min(plot.width, plot.height);
-	const circle: Box = {
-		x: plot.x + (plot.width - size) / 2,
-		y: plot.y,
-		width: size,
-		height: size,
-	};
-	const cx = circle.x + size / 2;
-	const cy = circle.y + size / 2;
+function paintPie(
+	circle: Box,
+	slices: readonly (readonly [MarkPoint, MarkPoint])[],
+	scope: Scope,
+	id: string,
+): SceneElement[] {
 	return [
 		shape(
 			`${id}:pie`,
@@ -174,64 +161,18 @@ function paintPie(plot: Box, scope: Scope, id: string): SceneElement[] {
 			"Pie",
 			scope,
 		),
-		...[-90, 40, 150].map((degrees, index) => {
-			const angle = (degrees * Math.PI) / 180;
-			return line(
-				`${id}:slice-${index}`,
-				[
-					{ x: cx, y: cy },
-					{ x: cx + (size / 2) * Math.cos(angle), y: cy + (size / 2) * Math.sin(angle) },
-				],
-				STROKE,
-				1,
-				scope,
-			);
-		}),
+		...slices.map((slice, index) => line(`${id}:slice-${index}`, slice, STROKE, 1, scope)),
 	];
-}
-
-function paintLineSeries(plot: Box, base: number, scope: Scope, id: string): SceneElement {
-	const step = (plot.width - 16) / (LINE_SHARES.length - 1);
-	return line(
-		`${id}:series`,
-		LINE_SHARES.map((share, index) => ({
-			x: plot.x + 8 + step * index,
-			y: base - 8 - (plot.height - 16) * share,
-		})),
-		WIREFRAME_ACCENT,
-		2,
-		scope,
-	);
-}
-
-function paintBars(plot: Box, base: number, scope: Scope, id: string): SceneElement[] {
-	const slot = (plot.width - 16) / BAR_SHARES.length;
-	return BAR_SHARES.map((share, index) => {
-		const barHeight = Math.round((plot.height - 8) * share);
-		return shape(
-			`${id}:bar-${index}`,
-			"chart-bar",
-			{
-				x: Math.round(plot.x + 8 + slot * index + slot * 0.2),
-				y: base - barHeight,
-				width: Math.max(4, Math.round(slot * 0.6)),
-				height: barHeight,
-			},
-			REGION,
-			{ fill: PLACEHOLDER, stroke: PLACEHOLDER },
-			"Bar",
-			scope,
-		);
-	});
 }
 
 export function paintColumnTable(
 	look: Extract<WireframeLook, { kind: "column-table" }>,
+	placed: readonly PlacedText[],
 	box: Box,
 	scope: Scope,
 	id: string,
 ): SceneElement[] {
-	const { headers, columns, texts, headHeight, rows, rowHeight } = look;
+	const { headers, columns, headHeight, rows, rowHeight } = look;
 	const elements: SceneElement[] = [
 		shape(
 			`${id}:box`,
@@ -252,28 +193,9 @@ export function paintColumnTable(
 			scope,
 		),
 	];
-	let x = box.x;
-	const lefts = columns.map((column) => {
-		const left = x;
-		x += column;
-		return left;
-	});
-	texts.forEach((text, index) =>
-		elements.push(
-			freeText(
-				`${id}:header-${index}`,
-				text,
-				LABEL,
-				{
-					x: lefts[index]! + FIELD_PAD,
-					y: box.y + Math.round((headHeight - text.height) / 2),
-					width: text.width,
-				},
-				"left",
-				INK,
-				scope,
-			),
-		),
+	const lefts = columnLefts(columns, box);
+	placed.forEach((text, index) =>
+		elements.push(freeText(`${id}:header-${index}`, text, INK, scope)),
 	);
 	for (let row = 0; row < rows; row += 1) {
 		const top = box.y + headHeight + row * rowHeight;
@@ -313,11 +235,12 @@ export function paintColumnTable(
 
 export function paintRecordTable(
 	look: Extract<WireframeLook, { kind: "record-table" }>,
+	placed: readonly PlacedText[],
 	box: Box,
 	scope: Scope,
 	id: string,
 ): SceneElement[] {
-	const { headers, texts, headerWidth, fieldHeights, recordHeight, rows } = look;
+	const { headers, texts, headerWidth, fieldHeights } = look;
 	const elements: SceneElement[] = [
 		shape(
 			`${id}:box`,
@@ -329,15 +252,14 @@ export function paintRecordTable(
 			scope,
 		),
 	];
-	for (let row = 0; row < rows; row += 1) {
-		let top = box.y + row * recordHeight + 8;
+	recordTops(look, box).forEach(({ top: recordTop, fields }, row) => {
 		if (row > 0)
 			elements.push(
 				line(
 					`${id}:rule-${row}`,
 					[
-						{ x: box.x, y: top - 8 },
-						{ x: box.x + box.width, y: top - 8 },
+						{ x: box.x, y: recordTop - 8 },
+						{ x: box.x + box.width, y: recordTop - 8 },
 					],
 					PLACEHOLDER,
 					1,
@@ -345,21 +267,10 @@ export function paintRecordTable(
 				),
 			);
 		texts.forEach((text, index) => {
+			const top = fields[index]!;
 			const fieldHeight = fieldHeights[index]!;
 			elements.push(
-				freeText(
-					`${id}:header-${row}-${index}`,
-					text,
-					LABEL,
-					{
-						x: box.x + FIELD_PAD,
-						y: top + Math.round((fieldHeight - text.height) / 2),
-						width: text.width,
-					},
-					"left",
-					MUTED,
-					scope,
-				),
+				freeText(`${id}:header-${row}-${index}`, placed[row * texts.length + index]!, MUTED, scope),
 			);
 			const valueLeft = box.x + FIELD_PAD + Math.max(headerWidth, text.width) + FIELD_PAD;
 			const room = box.x + box.width - FIELD_PAD - valueLeft;
@@ -376,8 +287,7 @@ export function paintRecordTable(
 					scope,
 				),
 			);
-			top += fieldHeight;
 		});
-	}
+	});
 	return elements;
 }

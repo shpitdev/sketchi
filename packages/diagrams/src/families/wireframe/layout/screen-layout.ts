@@ -5,10 +5,11 @@ import {
 	type WireframeDevice,
 	type WireframeScreen,
 } from "../document/wireframe-schemas";
-import { layout } from "./container-layout";
+import { layoutComponent } from "./tree-layout";
 import { MAX_ASPECT, SCREEN_GAP_X, SCREEN_GAP_Y, WIREFRAME_DEVICE_METRICS } from "./device-metrics";
 import { type Box, type Laid, type WireframeFlow } from "./laid-component";
 import { type Context } from "./layout-context";
+import { placeTexts, type PlacedText } from "./mark-placement";
 import { columnWidth, measure } from "./measure";
 
 /** Containers drawn with an outline or band, which group everything inside them. */
@@ -143,7 +144,7 @@ export function layoutScreen(screen: WireframeScreen): PlacedScreen {
 	const laid: Laid[] = [];
 	let top = 0;
 	for (const { component, index } of headers) {
-		const item = layout(component, context, width, at(index));
+		const item = layoutComponent(component, context, width, at(index));
 		item.x = 0;
 		item.y = top;
 		top += item.height;
@@ -156,7 +157,7 @@ export function layoutScreen(screen: WireframeScreen): PlacedScreen {
 	let y = device.pad;
 	body.forEach(({ component, index }) => {
 		const own = columnWidth(measure(component, context), contentWidth, align);
-		const item = layout(component, context, own, at(index));
+		const item = layoutComponent(component, context, own, at(index));
 		item.x =
 			left +
 			device.pad +
@@ -172,15 +173,15 @@ export function layoutScreen(screen: WireframeScreen): PlacedScreen {
 	const contentHeight = body.length ? y - device.gap + device.pad : 0;
 	const sideItems = sidebars.map(({ component, index }) => {
 		const size = measure(component, context);
-		return layout(component, context, size.min, at(index));
+		return layoutComponent(component, context, size.min, at(index));
 	});
 	const footerItems = footers.map(({ component, index }) =>
-		layout(component, context, width, at(index)),
+		layoutComponent(component, context, width, at(index)),
 	);
 	const footerHeight = footerItems.reduce((sum, item) => sum + item.height, 0);
 	const modalItems = modals.map(({ component, index }) => {
 		const size = measure(component, context);
-		return layout(
+		return layoutComponent(
 			component,
 			context,
 			Math.max(size.min, Math.min(size.pref, width - 2 * device.pad)),
@@ -261,9 +262,10 @@ export function arrangeScreens(placed: readonly PlacedScreen[]): { x: number; y:
 	return arrangement(Math.ceil(placed.length / rows)).origins;
 }
 
-interface ScreenComponent {
+export interface ScreenComponent {
 	readonly item: Laid;
 	readonly box: Box;
+	readonly texts: readonly PlacedText[];
 	readonly groupIds: string[];
 	readonly opacity: number | undefined;
 	readonly overlay: boolean;
@@ -300,6 +302,7 @@ export function screenComponents(
 		entries.push({
 			item,
 			box,
+			texts: placeTexts(item, box),
 			groupIds: own,
 			opacity: faded,
 			overlay,
@@ -329,4 +332,9 @@ export function screenComponents(
 	for (const item of placed.laid)
 		visit(item, origin.x, origin.y, [], undefined, placed.modals.has(item.path), undefined);
 	return entries;
+}
+
+/** A frame's name runs on one line, so an authored line break there reads as a space. */
+export function wireframeFrameName(name: string): string {
+	return name.replace(/\s*\n\s*/gu, " ");
 }

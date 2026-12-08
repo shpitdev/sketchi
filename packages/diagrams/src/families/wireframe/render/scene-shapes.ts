@@ -8,8 +8,7 @@ import {
 } from "@sketchi/drawing";
 import { LINE_HEIGHT } from "../layout/device-metrics";
 import { type Box } from "../layout/laid-component";
-import { type TextAlign } from "../layout/layout-context";
-import { type Wrapped } from "../layout/text-metrics";
+import { type PlacedText, textCenter } from "../layout/mark-placement";
 
 export const INK = SKETCHI_DIAGRAM_PALETTE.ink;
 
@@ -64,26 +63,23 @@ export function paintedWidth(text: string, fontSize: number): number {
 	return Math.min(Math.ceil(estimateTextWidth(text, fontSize)), Math.ceil(units * fontSize));
 }
 
-/** Free text at the top left of `box`, or centered across it. */
 export function freeText(
 	id: string,
-	wrapped: Wrapped,
-	fontSize: number,
-	box: { readonly x: number; readonly y: number; readonly width: number },
-	align: TextAlign,
+	placed: PlacedText,
 	color: string,
 	scope: Scope,
 ): TextSceneElement {
+	const { x, y } = textCenter(placed);
 	return {
 		type: "text",
 		id,
-		x: align === "left" ? box.x + wrapped.width / 2 : box.x + box.width / 2,
-		y: box.y + wrapped.height / 2,
-		text: wrapped.text,
-		fontSize,
+		x,
+		y,
+		text: placed.text.text,
+		fontSize: placed.size,
 		lineHeight: LINE_HEIGHT,
-		maxWidth: wrapped.width,
-		textAlign: align,
+		maxWidth: placed.text.width,
+		textAlign: placed.align,
 		textColor: color,
 		...scope,
 	};
