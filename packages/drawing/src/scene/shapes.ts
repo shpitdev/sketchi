@@ -24,7 +24,6 @@ export const CANVAS_SHAPE_CURVE: Readonly<Record<CanvasComposedShapeKind, number
 /** How far a bucket's foot draws in from each side, as a share of its width. */
 const BUCKET_TAPER = 0.08;
 
-/** How far a bucket's sides lean in at its foot. */
 function bucketTaper(width: number): number {
 	return Math.round(width * BUCKET_TAPER);
 }
@@ -164,7 +163,6 @@ export function canvasShapeStrokes(
 	];
 }
 
-/** A box side a line meets. */
 export type CanvasSide = "top" | "right" | "bottom" | "left";
 
 /**
@@ -207,7 +205,6 @@ export function canvasComposedOutlinePoint(
 	return { x: side === "left" ? x + lean : x + width - lean, y: point.y };
 }
 
-/** Whether a point lies on a composed shape's drawn outline, within a tolerance. */
 export function canvasComposedOnOutline(
 	node: Pick<CanvasShapeElement, "height" | "width" | "x" | "y"> & {
 		readonly shape: CanvasComposedShapeKind;

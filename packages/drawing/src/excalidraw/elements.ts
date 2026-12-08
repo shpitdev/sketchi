@@ -1,8 +1,6 @@
 import { type ExcalidrawElement } from "./scene";
 import { type BindableShape } from "./excalidraw-binding";
 
-// Reading an exported element's fields, shared by conversion and scene validation.
-
 export const SHAPE_TYPES = new Set(["rectangle", "ellipse", "diamond"]);
 export const TEXT_HORIZONTAL_PADDING = 24;
 export const TEXT_VERTICAL_PADDING = 18;
@@ -42,7 +40,6 @@ export function elementBounds(element: ExcalidrawElement): ElementBounds | null 
 		: { x, y, width, height };
 }
 
-/** An exported shape as the binding geometry reads it; null without a box. */
 export function bindableShape(element: ExcalidrawElement | undefined): BindableShape | undefined {
 	const bounds = element ? elementBounds(element) : null;
 	if (!element || !bounds) return undefined;

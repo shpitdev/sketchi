@@ -1,8 +1,3 @@
-/**
- * The browser globals Excalidraw reads, from linkedom, so its export and editor run in plain Node.
- * The canvas context only answers Excalidraw's import-time probes: measuring text throws, because
- * a headless export must keep the scene's stored text sizes.
- */
 import * as Linkedom from "linkedom";
 
 export function installHeadlessDom(location = "https://offline.sketchi.invalid/"): void {

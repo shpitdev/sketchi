@@ -7,7 +7,6 @@ import {
 } from "./excalidraw-binding";
 import { elbowFixedPointAt, routeEntersShape } from "./route-folds";
 
-/** The fields of an Excalidraw element the release step reads. */
 export interface ReleasableElement {
 	readonly angle: number;
 	readonly height: number;
@@ -20,13 +19,11 @@ export interface ReleasableElement {
 	readonly y: number;
 }
 
-/** An arrow end's binding, as Excalidraw keeps it. */
 interface ReleasableBinding {
 	readonly elementId: string;
 	readonly fixedPoint?: Point | null;
 }
 
-/** The fields of an Excalidraw arrow the release step reads and rewrites. */
 interface ReleasableArrow extends ReleasableElement {
 	readonly elbowed?: boolean;
 	readonly endBinding: ReleasableBinding | null;
@@ -89,7 +86,6 @@ interface Port {
 }
 type Ports = readonly [Port | null, Port | null];
 
-/** Each bound end's port: an elbow arrow's own fixed point, else the end's place on its shape. */
 function portsOf(arrow: ReleasableArrow, shapes: ReadonlyMap<string, ReleasableElement>): Ports {
 	const points = scenePoints(arrow);
 	const port = (binding: ReleasableBinding | null, point: Point): Port | null => {

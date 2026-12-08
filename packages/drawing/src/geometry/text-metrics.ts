@@ -1,7 +1,6 @@
 /**
- * Deterministic label metrics shared by layout, validation, and the Excalidraw
- * adapter. Widths are integer hundredths of an em per grapheme cluster, so
- * wrapping never depends on floating-point accumulation. The estimates are
+ * Widths are integer hundredths of an em per grapheme cluster, so wrapping
+ * never depends on floating-point accumulation. The estimates are
  * calibrated against Excalidraw's own Excalifont/Xiaolai measurement in
  * Chromium and err wide: an estimate below the painted width clips glyphs,
  * because Excalidraw draws bound text into a canvas sized from the element's
@@ -81,7 +80,6 @@ function lineWidth(line: string, fontSize: number): number {
 	return defaultClusters * fontSize * (DEFAULT_GLYPH_UNITS / 100) + (otherUnits * fontSize) / 100;
 }
 
-/** Estimated width in pixels of the widest line. */
 export function estimateTextWidth(text: string, fontSize: number): number {
 	return Math.max(...text.split("\n").map((line) => lineWidth(line, fontSize)));
 }

@@ -105,7 +105,6 @@ function holdsRows(element: ExcalidrawElement | undefined): boolean {
  * its shape's side, binds as an elbow end instead.
  */
 function boundRoute(input: {
-	/** Whether the route is a curve, drawn smooth through its points. */
 	curved: boolean;
 	endShape: ExcalidrawElement | undefined;
 	endId: string | undefined;
@@ -393,11 +392,6 @@ function iconImageElement(input: {
 	};
 }
 
-/**
- * A node's or frame's logo: its hand-drawn recipe as native elements, or the
- * embedded SVG as one image when the icon asks for its exact mark or the
- * slug has no recipe. Empty when the scene embeds neither.
- */
 function iconElements(input: {
 	files: Record<string, ExcalidrawBinaryFile>;
 	ink: string;
@@ -429,7 +423,6 @@ function iconElements(input: {
 	return iconRecipeElements(asset.recipe, {
 		box: { x: box.x, y: box.y, size: box.width },
 		id: iconElementId(node, input.usedElementIds, asset.recipe.parts.length),
-		// A frame's logo is one of its children; a node's sits in the node's frame.
 		...(node.type === "frame"
 			? { frameId: node.id, groupIds: [] }
 			: {
@@ -445,11 +438,6 @@ function iconElements(input: {
 	});
 }
 
-/**
- * A standalone icon: its recipe as native elements grouped under the icon's
- * id, or its embedded SVG as one image, in the largest square its box holds.
- * Empty when the scene embeds neither form.
- */
 function standaloneIconElements(input: {
 	element: IconSceneElement;
 	files: Record<string, ExcalidrawBinaryFile>;
@@ -661,7 +649,6 @@ function lineElement(input: {
 		boundTo(input.element.endBinding),
 	];
 	const drawn = input.element.points.map((point): Point => [point.x, point.y]);
-	// A plain line keeps its points and binds nothing.
 	const route = hasArrow
 		? boundRoute({
 				curved: false,
@@ -899,7 +886,6 @@ function iconElementId(
 	return claimElementId(`${node.id.replace(/[^\w-]/gu, "-")}-icon`, usedElementIds, parts);
 }
 
-/** An unused id from a base, with every `${id}-${part}` id its parts take reserved too. */
 function claimElementId(baseId: string, usedElementIds: Set<string>, parts = 0): string {
 	const claimed = (id: string) => [
 		id,
@@ -915,7 +901,6 @@ function claimElementId(baseId: string, usedElementIds: Set<string>, parts = 0):
 	return id;
 }
 
-/** An id for a composed shape's stroke, unique in the scene. */
 function strokeElementId(
 	node: NodeSceneElement,
 	index: number,

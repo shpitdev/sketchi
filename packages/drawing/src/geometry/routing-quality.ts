@@ -1,10 +1,3 @@
-/**
- * Reader-scale routing defects from the visual taxonomy (v1.1): endpoint jogs,
- * near-coincident corridors and touching arrowheads. Thresholds are pixels in
- * the exported PNG fitted to 2000 px on its long side, so callers convert
- * scene units with {@link routingQualityScale} instead of fixed canvas units.
- */
-
 interface Point {
 	readonly x: number;
 	readonly y: number;
@@ -56,7 +49,6 @@ const SHARED_STROKE_PX = 4;
 const TOUCH_GAP_PX = 12;
 /** Shorter side-by-side runs are corners or crossings, not corridors. */
 const CORRIDOR_RUN_PX = 30;
-/** Arrowheads need at least this much visible space between them. */
 const ARROWHEAD_GAP_PX = 8;
 /** Excalidraw "arrow" head: 25 units long (at most half the last segment), wings 20 degrees off axis. */
 const ARROWHEAD_SIZE = 25;
@@ -71,22 +63,18 @@ export function routingQualityScale(content: { width: number; height: number }):
 	return FITTED_LONG_SIDE_PX / (Math.max(content.width, content.height, 1) + 2 * EXPORT_PADDING);
 }
 
-/** Scene-unit distance below which parallel runs read as one line at this scale. */
 export function routingCorridorGap(scale: number): number {
 	return CORRIDOR_GAP_PX / scale;
 }
 
-/** Scene-unit length from which side-by-side runs read as a corridor rather than a corner at this scale. */
 export function routingCorridorRun(scale: number): number {
 	return CORRIDOR_RUN_PX / scale;
 }
 
-/** Scene-unit reach from an end within which a kink reads as a port jog at this scale. */
 export function routingJogReach(scale: number): number {
 	return JOG_WINDOW_PX / scale;
 }
 
-/** Scene-unit width from which a sideways step reads as a deliberate bend at this scale. */
 export function routingWideBend(scale: number): number {
 	return WIDE_BEND_PX / scale;
 }
@@ -285,7 +273,6 @@ export interface TouchingLines {
 	readonly at: Point;
 }
 
-/** Scene-unit distance within which a bend or end of one line reads as joining another at this scale. */
 export function routingTouchGap(scale: number): number {
 	return TOUCH_GAP_PX / scale;
 }
@@ -468,7 +455,6 @@ function pairFindings(
 	);
 }
 
-/** Every endpoint jog, near-coincident corridor and touching arrowhead pair at this scale. */
 export function routingQualityFindings(
 	arrows: readonly RoutingQualityArrow[],
 	scale: number,

@@ -10,10 +10,6 @@ function round(value: number): number {
 	return Math.round(value * 100) / 100;
 }
 
-/**
- * The points a curved connector carries for a cubic Bézier through its four
- * control points: sampled at quarters, the end points exact.
- */
 export function cubicConnectorPoints(
 	controls: readonly [Point, Point, Point, Point],
 ): [Point, ...Point[]] {

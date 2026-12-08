@@ -1,13 +1,3 @@
-/**
- * Hand-drawn icons as a few drawing primitives instead of an embedded SVG.
- *
- * A recipe is what a person sketches in Excalidraw: rectangles, ellipses,
- * strokes, an arrow, a word, on a 24-unit grid. Renderers place it in any
- * square box and draw it with their own pen, so it reads as part of the
- * scene, stays editable, and recolors with it: parts drawn in `ink` take the
- * scene's text color, while brand colors stay fixed.
- */
-
 import { Predicate } from "effect";
 import { type IconRecipeSchema } from "./recipe-schema";
 import { excalifontInkBox, type InkBox } from "./geometry/excalifont-ink";
@@ -29,7 +19,6 @@ export const ICON_RECIPE_INK = "ink";
 /** Draws in the scene's background color: the cutout of an inverted mark. */
 export const ICON_RECIPE_PAPER = "paper";
 
-/** Recipe types come from the drawing primitive codec. */
 export type IconRecipe = typeof IconRecipeSchema.Type;
 export type IconRecipePart = IconRecipe["parts"][number];
 export type IconRecipeRect = Extract<IconRecipePart, { kind: "rect" }>;
@@ -314,7 +303,6 @@ function inside([x, y]: Point, polygon: readonly Point[]): boolean {
 	return within;
 }
 
-/** Points along the segments an outline's pen draws. */
 function penPoints(shape: Outline): Point[] {
 	const segments = shape.closed ? shape.points.length : shape.points.length - 1;
 	const points: Point[] = [];

@@ -1,12 +1,5 @@
 import { Effect, Schema } from "effect";
 import { IconRecipeSchema } from "../recipe-schema";
-/**
- * Canonical, renderer-independent scene IR used by every Sketchi diagram.
- *
- * The public contract deliberately describes drawing intent rather than raw
- * Excalidraw elements. Adapters may compile this representation to Excalidraw,
- * PNG, or another render target without changing the authored scene.
- */
 
 export const CANVAS_SPEC_VERSION = 1 as const;
 

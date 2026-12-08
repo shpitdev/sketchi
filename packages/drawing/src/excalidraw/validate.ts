@@ -175,7 +175,6 @@ function sameBoundEnd(
 	);
 }
 
-/** The common route from a bound source to the start of these runs. */
 function sameTrunkPrefix(left: ArrowSegment, right: ArrowSegment): boolean {
 	if (
 		left.startBindingId === null ||
@@ -607,7 +606,6 @@ function pointOnBox(point: { x: number; y: number }, bounds: ElementBounds): boo
 	return onVerticalSide || onHorizontalSide;
 }
 
-/** Compare the endpoint and its metadata through native fixed-point normalization. */
 function fixedPointResolvesToEndpoint(
 	fixedPoint: [number, number],
 	point: { x: number; y: number },

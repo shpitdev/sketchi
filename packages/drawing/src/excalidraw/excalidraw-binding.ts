@@ -17,7 +17,6 @@ export type Point = readonly [number, number];
 type Segment = readonly [Point, Point];
 type Curve = readonly [Point, Point, Point, Point];
 
-/** The fields of an Excalidraw element its binding geometry reads. */
 export interface BindableShape {
 	readonly angle?: number;
 	readonly height: number;
@@ -60,12 +59,9 @@ const RECTANGULOIDS = new Set([
 	"magicframe",
 ]);
 
-/** Element types Excalidraw binds arrows to and re-places their ends against. */
 export function isExcalidrawBindableType(type: string): boolean {
 	return RECTANGULOIDS.has(type) || type === "diamond" || type === "ellipse";
 }
-
-// ../math: points and vectors
 
 const pointFrom = (x: number, y: number): Point => [x, y];
 
@@ -108,8 +104,6 @@ const round = (value: number, precision: number) => {
 	const multiplier = Math.pow(10, precision);
 	return Math.round((value + Number.EPSILON) * multiplier) / multiplier;
 };
-
-// ../math: segments, curves, ellipses
 
 function linesIntersectAt(a: Segment, b: Segment): Point | null {
 	const A1 = a[1][1] - a[0][1];
@@ -302,8 +296,6 @@ function ellipseLineIntersectionPoints(
 	}
 	return candidates;
 }
-
-// element: outlines
 
 function cornerRadius(x: number, shape: BindableShape): number {
 	const type = shape.roundness?.type;
@@ -640,7 +632,6 @@ export function excalidrawOutlineHit(
 	return hits.sort((g, h) => pointDistanceSq(g, from) - pointDistanceSq(h, from))[0]!;
 }
 
-/** Excalidraw's outline for a shape as a closed polyline, its curves finely stepped. */
 /**
  * Sampled outlines by shape geometry, so the many distance checks an export or
  * an edit makes against one shape sample it once, whichever arrow asks. Keyed

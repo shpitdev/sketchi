@@ -1,4 +1,3 @@
-/** An axis-aligned box by its edges. */
 export interface EdgeBox {
 	readonly x0: number;
 	readonly x1: number;
