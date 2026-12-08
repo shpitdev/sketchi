@@ -8,7 +8,6 @@ import { isNodeLogoEligible, isStandaloneWordmark } from "./node-logos";
 const catalog = Schema.decodeUnknownSync(IconCatalog)(generatedCatalogJson);
 const iconBySlug = new Map(catalog.manifest.icons.map((icon) => [icon.slug, icon]));
 
-/** Public URL prefix of catalog SVG sources, relative to the package `svg/` directory. */
 export const ICON_SOURCE_URL_PREFIX = "/output/upload-ready/svg/";
 
 export const iconManifest = catalog.manifest;
@@ -19,7 +18,6 @@ export const nodeLogoIcons: readonly SketchiIcon[] =
 export const standaloneWordmarkIcons: readonly SketchiIcon[] =
 	catalog.manifest.icons.filter(isStandaloneWordmark);
 
-/** The mark a slug names, following a folded slug to the mark it ships under. */
 export function getIconBySlug(slug: string): SketchiIcon | undefined {
 	return iconBySlug.get(canonicalIconSlug(slug));
 }
@@ -29,7 +27,6 @@ export function getIconSourcePath(slug: string): string | undefined {
 	return Object.hasOwn(catalog.sources, shipped) ? catalog.sources[shipped] : undefined;
 }
 
-/** Source file of an icon relative to this package's `svg/` directory. */
 export function getIconSourceFile(slug: string): string | undefined {
 	const sourcePath = getIconSourcePath(slug);
 	return sourcePath?.startsWith(ICON_SOURCE_URL_PREFIX)

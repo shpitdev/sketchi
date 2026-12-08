@@ -12,8 +12,8 @@ export const CommunityIconVerdict = Schema.Struct({
 export interface CommunityIconVerdict extends Schema.Schema.Type<typeof CommunityIconVerdict> {}
 
 /**
- * `POST /api/community`. The recipe is checked by the shared recipe checker
- * after decoding, so its issues read the same as everywhere else recipes go.
+ * The recipe is checked by the shared recipe checker after decoding, so its issues read the
+ * same as everywhere else recipes go.
  */
 export const PublishCommunityIconRequest = Schema.Struct({
 	name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200)),
@@ -24,14 +24,12 @@ export interface PublishCommunityIconRequest extends Schema.Schema.Type<
 	typeof PublishCommunityIconRequest
 > {}
 
-/** One published icon. `slug` is bare; diagrams name it with the community prefix. */
+/** `slug` is bare; diagrams name it with the community prefix. */
 export interface CommunityIcon {
 	readonly slug: string;
 	readonly name: string;
 	readonly recipe: IconRecipe;
-	/** Fixed colors the recipe draws in, sorted. */
 	readonly colors: readonly string[];
-	/** ISO timestamp. */
 	readonly createdAt: string;
 	readonly hash: string;
 	readonly verdict?: CommunityIconVerdict;
@@ -45,12 +43,10 @@ export const COMMUNITY_ICON_LIMITS = Object.freeze({
 	maxPerDiagram: 24,
 });
 
-/** The slug a diagram uses for a community icon: `community/<slug>`. */
 export function communityDiagramSlug(slug: string): string {
 	return `${COMMUNITY_ICON_SLUG_PREFIX}${slug}`;
 }
 
-/** The bare slug of `community/<slug>`, or of a bare slug. */
 export function bareCommunitySlug(slug: string): string {
 	return slug.startsWith(COMMUNITY_ICON_SLUG_PREFIX)
 		? slug.slice(COMMUNITY_ICON_SLUG_PREFIX.length)
@@ -61,13 +57,11 @@ export class CommunityIconInvalidRequestError extends Schema.TaggedError<
 	CommunityIconInvalidRequestError,
 	{ readonly brand: unique symbol }
 >()("CommunityIconInvalidRequestError", {
-	/** `recipe_clips`: drawable, but a word is too large for the icon and would be cut off. */
 	code: Schema.Literals(["invalid_request", "invalid_recipe", "recipe_clips"]),
 	message: Schema.String,
 	issues: Schema.Array(Schema.String),
 }) {}
 
-/** Moderation found the name or the recipe's words unfit to publish, or the owner hid the icon. */
 export class CommunityIconRejectedError extends Schema.TaggedError<
 	CommunityIconRejectedError,
 	{ readonly brand: unique symbol }

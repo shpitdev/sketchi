@@ -16,17 +16,12 @@ export const ICON_AUTHOR_MODELS = [
 export type IconAuthorModel = (typeof ICON_AUTHOR_MODELS)[number];
 
 /**
- * Curve segments from which a mark counts as detailed. On such marks (animals,
- * faces, detailed emblems) Opus draws a closer likeness than Sonnet for about
- * the same cost, finishing in fewer rounds; on geometric marks the two draw
- * alike and Sonnet costs less.
+ * On marks with at least this many curve segments (animals, faces, detailed emblems) Opus draws
+ * a closer likeness than Sonnet for about the same cost, finishing in fewer rounds; on geometric
+ * marks the two draw alike and Sonnet costs less.
  */
 export const DETAILED_MARK_CURVES = 40;
 
-/**
- * The author for a source when the request names none: Opus for a detailed
- * SVG and for a raster, whose outline cannot be measured; Sonnet otherwise.
- */
 export function iconAuthorFor(source: IconSource): IconAuthorModel {
 	return source.kind === "raster" || svgCurveSegments(source.svg) >= DETAILED_MARK_CURVES
 		? "anthropic/claude-opus-5-5"
@@ -40,14 +35,12 @@ export function iconAuthorModel(model: string): IconAuthorModel | undefined {
 	);
 }
 
-/** Internal accounting extends the wire call without changing its schema. */
 export interface AccountedModelCall extends ModelCall {
-	/** False when the provider omitted usage; zero-filled totals are not a price estimate. */
+	/** Zero-filled totals are not a price estimate. */
 	readonly usageReported: boolean;
 }
 
 export interface AuthorCallReply {
-	/** The assistant prompt, with provider thinking metadata for replay in the next round. */
 	readonly content: Prompt.Prompt;
 	readonly text: string;
 	readonly call: AccountedModelCall;
@@ -61,12 +54,10 @@ export interface JudgeCallReply {
 export class IconDrawModels extends Context.Service<
 	IconDrawModels,
 	{
-		/** One author turn: the conversation so far in, the next reply out. */
 		readonly author: (request: {
 			readonly model: IconAuthorModel;
 			readonly messages: Prompt.Prompt;
 		}) => Effect.Effect<AuthorCallReply, IconModelError>;
-		/** One forced choice: the sketch, then the lineup, as base64 PNGs. */
 		readonly judge: (request: {
 			readonly sketch: string;
 			readonly lineup: readonly string[];
@@ -78,7 +69,6 @@ export class IconDrawModels extends Context.Service<
 export interface IconDrawGatewayConfigValue {
 	readonly gatewayId: string;
 	readonly surface: string;
-	/** Budgeted operators can forbid replay of a model request on ambiguous transport errors. */
 	readonly retryModelPosts?: false;
 }
 
@@ -87,11 +77,11 @@ export class IconDrawGatewayConfig extends Context.Service<
 	IconDrawGatewayConfigValue
 >()("@sketchi/icon-draw/IconDrawGatewayConfig") {}
 
-/** Output tokens one author call may spend; with the round limit, it bounds a draw's cost. */
+/** With the round limit, this bounds a draw's cost. */
 export const AUTHOR_MAX_TOKENS = 8_192;
 const AUTHOR_TIMEOUT_MS = 75_000;
 const JUDGE_TIMEOUT_MS = 30_000;
-/** Output tokens one judge call may spend, reasoning included; a reply needs a few hundred. */
+/** Reasoning counts against this cap; a reply needs a few hundred. */
 export const JUDGE_MAX_OUTPUT_TOKENS = 1_024;
 
 const transientRetry = Schedule.exponential(500, 2).pipe(
@@ -100,7 +90,6 @@ const transientRetry = Schedule.exponential(500, 2).pipe(
 	Schedule.while(({ input }) => input.retryable),
 );
 
-/** Author and judge calls through the Cloudflare AI Gateway, with the keys it stores. */
 export const IconDrawModelsGateway = Layer.effect(IconDrawModels)(
 	Effect.gen(function* () {
 		const binding = yield* CloudflareAiGatewayBinding;

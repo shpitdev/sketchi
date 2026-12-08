@@ -28,46 +28,35 @@ import {
 	roundSheet,
 } from "./scenes";
 
-/** Catalog marks by slug, as SVG markup, for the judge's lineup. */
 export class IconCatalogSvgs extends Context.Service<
 	IconCatalogSvgs,
 	{ readonly load: (slug: string) => Effect.Effect<string | undefined> }
 >()("@sketchi/icon-draw/IconCatalogSvgs") {}
 
-/** The author's view of the source. */
 const AUTHOR_SOURCE_SIZE = 256;
-/** Each logo in the judge's lineup. */
 const LINEUP_LOGO_SIZE = 128;
-/** Author calls per draw, the judge's revision included. */
+/** The judge's revision counts as a round. */
 export const ICON_DRAW_MAX_ROUNDS = 3;
-/** A draw answers within this, so a client can wait on one HTTP request. */
 export const ICON_DRAW_BUDGET_MS = 85_000;
-/** Time a round needs: an author call and a render. A round that would not fit is not started. */
 const ROUND_RESERVE_MS = 25_000;
-/** Kept free for the judge: no author call or render may run into it. */
 const JUDGE_RESERVE_MS = 15_000;
-/** Catalog marks ranked for the lineup, so one that fails to load or draw is replaced by the next. */
+/** More than the lineup needs, so one that fails to load or draw is replaced by the next. */
 const LOOK_ALIKE_CANDIDATES = 8;
 
 export interface IconDrawOptions {
 	readonly authorModel: IconAuthorModel;
 	readonly maxRounds?: number;
 	readonly budgetMs?: number;
-	/** A reviewer's note on what an earlier drawing of this mark lost, for a redraw. */
 	readonly note?: string;
 }
 
 export interface IconDrawResult extends Omit<IconDrawSuccess, "ok" | "status"> {
-	/** Internal spend check. False when any recorded call lacks provider-reported usage. */
 	readonly usageReported: boolean;
 }
 
-/** A measured color this far from every paint is something the paint reader missed, such as an embedded image. */
 const PAINT_MATCH_DISTANCE = 120;
-/** How close to the line from a paint to white a color must be to count as that paint thinned over paper. */
 const TINT_MAX_LINE_DISTANCE = 24;
 
-/** Whether `measured` is `paint` blended with white paper: thin lines and anti-aliasing, not a color of its own. */
 function isTint(measured: string, paint: string): boolean {
 	const [mr, mg, mb] = hexRgb(measured);
 	const [pr, pg, pb] = hexRgb(paint);
@@ -81,13 +70,6 @@ function isTint(measured: string, paint: string): boolean {
 	);
 }
 
-/**
- * The colors a recipe may use, with the share of the mark each covers. An
- * SVG's are its exact paints: each measured color counts toward the nearest
- * paint, so a gradient's blends count toward its stops rather than becoming
- * colors the source never names, and a paint thinned over paper is dropped.
- * A raster's are its quantized pixel colors.
- */
 export function sourcePalette(source: IconSource, pixels: readonly MarkColor[]): MarkColor[] {
 	if (source.kind === "raster" || source.colors.length === 0) return [...pixels];
 	const shares = new Map<string, number>();
@@ -139,12 +121,6 @@ function renderExports(recipe: IconRecipe, sourcePng: string): IconImageExport[]
 	];
 }
 
-/**
- * Draw a logo as a hand-drawn recipe: prepare the source, let the author draft
- * and revise against renders of its own recipe, then have a judge from another
- * model family pick the source out of look-alikes from the 28 px drawing alone.
- * A drawing the judge does not recognise still comes back, marked.
- */
 export const drawIcon = Effect.fn("iconDraw.draw")(function* (
 	input: IconDrawInput,
 	options: IconDrawOptions,
@@ -158,10 +134,6 @@ export const drawIcon = Effect.fn("iconDraw.draw")(function* (
 	const calls: AccountedModelCall[] = [];
 	const deadline = startedAt + budgetMs;
 	const timeLeft = Effect.map(Clock.currentTimeMillis, (now) => deadline - now);
-	/**
-	 * Run one step within what is left of the budget, keeping `reserveMs` of it for what must
-	 * follow: imaging, model calls and their retries all stop at the deadline.
-	 */
 	const inTime = <A, E, R>(
 		stage: IconTimeoutError["stage"],
 		reserveMs: number,
@@ -179,7 +151,6 @@ export const drawIcon = Effect.fn("iconDraw.draw")(function* (
 			);
 		});
 
-	// 1. The source, trimmed and square on paper, and what it looks like.
 	const prepared = yield* inTime(
 		"source",
 		JUDGE_RESERVE_MS,
@@ -215,8 +186,6 @@ export const drawIcon = Effect.fn("iconDraw.draw")(function* (
 	const tone = sourceTone(palette);
 	yield* Effect.annotateCurrentSpan({ "sketchi.icon.palette": paletteHexes.join(" ") });
 
-	// 2. The judge's lineup: the catalog marks the source most resembles, with spares ranked
-	//    after them for any that fail to load or draw.
 	const lookAlikes = rankLookAlikes(source.features, {
 		name: input.name,
 		count: LOOK_ALIKE_CANDIDATES,
@@ -250,7 +219,6 @@ export const drawIcon = Effect.fn("iconDraw.draw")(function* (
 	);
 	const lineupImages: Record<string, string> = { source: lineupSource.png };
 
-	// 3. Draft, render, review.
 	let messages = Prompt.make([
 		{
 			role: "user",
@@ -302,7 +270,6 @@ export const drawIcon = Effect.fn("iconDraw.draw")(function* (
 		return { recipe, sheet, png28, png112 } satisfies Rendered;
 	});
 
-	/** One author turn that should end in a recipe; undefined when it did not. */
 	const revise = Effect.fnUntraced(function* () {
 		const reply = yield* authorTurn();
 		const invalid = (issues: readonly string[]) => {
@@ -327,7 +294,6 @@ export const drawIcon = Effect.fn("iconDraw.draw")(function* (
 		return yield* render(normalized.recipe);
 	});
 
-	/** A revision that runs out of time ends the rounds when there is a drawing to keep. */
 	const reviseInTime = revise().pipe(
 		Effect.catchTag("IconTimeoutError", (error) =>
 			current ? Effect.succeed("timeout" as const) : Effect.fail(error),
@@ -364,8 +330,7 @@ export const drawIcon = Effect.fn("iconDraw.draw")(function* (
 		});
 	}
 
-	// 4. The judge, and one revision when it mistook the drawing for a look-alike. It needs a full
-	//    lineup: with fewer look-alikes a pick would mean less, so it does not run.
+	// The judge runs only on a full lineup: with fewer look-alikes a pick would mean less.
 	const lineupSlugs = loaded
 		.flatMap((entry) => (entry && lineupImages[entry.slug] !== undefined ? [entry.slug] : []))
 		.slice(0, JUDGE_LOOK_ALIKES);

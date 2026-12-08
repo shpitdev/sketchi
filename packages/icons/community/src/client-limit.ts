@@ -1,13 +1,5 @@
-/**
- * An exact per-client request limit: one Durable Object per client address keeps the times of
- * that client's recent requests, so a client that sends more than `limit` in any `windowMs`
- * is refused until its oldest one leaves the window. Workers' rate-limit binding is eventually
- * consistent and was seen never to refuse; this one counts every request.
- */
-
 export interface ClientLimitDecision {
 	readonly allowed: boolean;
-	/** Whole seconds until the client may send again; 0 when allowed. */
 	readonly retryAfterSeconds: number;
 }
 
@@ -16,7 +8,6 @@ export interface ClientLimitStorage {
 	put<T>(key: string, value: T): Promise<void>;
 }
 
-/** A client-limit Durable Object namespace, narrowed to what a Worker calls. */
 export interface ClientLimitNamespace {
 	getByName(name: string): {
 		take(limit: number, windowMs: number): Promise<ClientLimitDecision>;
@@ -26,9 +17,9 @@ export interface ClientLimitNamespace {
 const REQUESTS = "requests";
 
 /**
- * Count one request at `now` in a sliding window: allowed while fewer than `limit` allowed
- * requests fall within the last `windowMs`. A refused request is not counted, so a client that
- * keeps retrying is let in as soon as its oldest request ages out.
+ * Workers' rate-limit binding is eventually consistent and was seen never to refuse; this counts
+ * every request. A refused request is not counted, so a client that keeps retrying is let in as
+ * soon as its oldest request ages out.
  */
 export async function takeClientRequest(
 	storage: ClientLimitStorage,
@@ -50,7 +41,6 @@ export async function takeClientRequest(
 	return { allowed: true, retryAfterSeconds: 0 };
 }
 
-/** The address a request came from, as Cloudflare reports it. */
 export function clientAddress(request: Request): string {
 	return request.headers.get("CF-Connecting-IP") ?? "unknown";
 }

@@ -1,17 +1,9 @@
 import { SVGPathData, SVGPathDataTransformer } from "svg-pathdata";
 
-/**
- * Lucide draws on a 24-unit grid with 2-unit centerline strokes, which is how
- * a person sketches: a circle becomes an ellipse, a rect a rectangle, and each
- * path subpath one stroke, smooth where it curves and split at sharp corners
- * so smoothing never rounds them. A zero-length stroke is a dot.
- */
-
 export type LucideIconNode = readonly (readonly [string, Readonly<Record<string, string>>])[];
 
 type Point = readonly [number, number];
 
-/** The recipe parts this transcription emits (the IconRecipe format in diagram-core). */
 type TranscribedPart =
 	| {
 			readonly kind: "ellipse";
@@ -40,11 +32,8 @@ export interface TranscribedRecipe {
 	readonly parts: readonly TranscribedPart[];
 }
 
-/** A Lucide dot (a round-capped zero-length stroke) drawn as a filled disc. */
 const DOT_RADIUS = 1;
-/** Corners turning more than this split a stroke so smoothing keeps them sharp. */
 const SHARP_TURN_DEGREES = 35;
-/** A straight side longer than this keeps a midpoint, so smoothing cannot bow it. */
 const MIDPOINT_MIN_SIDE_LENGTH = 4;
 /**
  * A curve shorter than this that turns a corner is a rounded corner, drawn as
@@ -138,7 +127,6 @@ function squareCorners(segments: readonly Segment[]): Segment[] {
 	});
 }
 
-/** Merge consecutive collinear lines, so a squared corner leaves one vertex. */
 function mergeCollinearLines(segments: readonly Segment[]): Segment[] {
 	const merged: Segment[] = [];
 	for (const segment of segments) {
@@ -285,7 +273,6 @@ function listPoints(value: string | undefined): Point[] {
 	return points;
 }
 
-/** Transcribe one Lucide icon; throws when it needs more parts than a recipe holds. */
 export function transcribeLucideIcon(name: string, node: LucideIconNode): TranscribedRecipe {
 	const parts = node.flatMap(([tag, attributes]): TranscribedPart[] => {
 		switch (tag) {

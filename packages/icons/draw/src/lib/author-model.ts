@@ -68,7 +68,6 @@ export const makeAuthorCall = (options: {
 						max_tokens: options.maxTokens,
 						cache_control: { type: "ephemeral" },
 						thinking: { type: "adaptive" },
-						// Low is enough to draw a mark and keeps rounds short.
 						output_config: { effort: "low" },
 						fallbacks: "default",
 					},

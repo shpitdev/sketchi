@@ -71,7 +71,6 @@ interface Script {
 	readonly judgeDelayMs?: number;
 }
 
-/** Scripted model replies; every other draw service is a stand-in. */
 function scripted(script: Script) {
 	const authorReplies = [...script.author];
 	const judgeReplies = [...script.judge];
@@ -125,7 +124,6 @@ const draw = <E, R>(
 		Effect.provide(layer),
 	);
 
-/** The real gateway models, over a gateway whose replies the test writes per operation. */
 function throughGateway(
 	reply: (operation: "icon-author" | "icon-judge", signal: AbortSignal) => Promise<Response>,
 ) {
@@ -175,7 +173,6 @@ const authorWire = (reply: unknown) =>
 		usage: { input_tokens: 1, output_tokens: 1 },
 	});
 const unavailable = () => Response.json({ error: { message: "capacity" } }, { status: 503 });
-/** A reply whose body breaks while it is read. */
 const brokenBody = (status = 200) =>
 	new Response(
 		new ReadableStream({
@@ -184,7 +181,6 @@ const brokenBody = (status = 200) =>
 		{ status, headers: { "content-type": "application/json" } },
 	);
 
-/** Runs a draw to completion on the test clock. */
 const settle = <A, E>(effect: Effect.Effect<A, E>) =>
 	Effect.gen(function* () {
 		const fiber = yield* Effect.forkChild(
@@ -197,7 +193,6 @@ const settle = <A, E>(effect: Effect.Effect<A, E>) =>
 describe("drawIcon", () => {
 	it.effect("revises at most once when the judge keeps mistaking the drawing", () =>
 		Effect.gen(function* () {
-			// Reply with a look-alike's position whatever the lineup order.
 			const { layer } = scripted({
 				author: [{ accept: false, recipe: draft }, accept, { accept: false, recipe: revised }],
 				judge: ['{"logo": 0}'],

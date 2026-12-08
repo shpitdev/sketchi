@@ -15,7 +15,6 @@ import nativeIcons from "@sketchi/icon-catalog/native-icons";
  * caches it across requests.
  */
 
-/** Recipes shown as worked examples: a cutout mark in ink, flat brand blocks, a filled outline with paper strokes. */
 const EXAMPLES = [
 	{
 		slug: "github",
@@ -98,7 +97,6 @@ function part(kind: string, properties: Record<string, unknown>, required: reado
 	};
 }
 
-/** The reply format, as a JSON schema the provider enforces. */
 export const AUTHOR_REPLY_SCHEMA = {
 	type: "object",
 	properties: {
@@ -160,7 +158,6 @@ export const AUTHOR_REPLY_SCHEMA = {
 	additionalProperties: false,
 } as const;
 
-/** The first turn: the logo, its name and its exact colors. */
 export function draftRequestText(
 	name: string,
 	palette: readonly MarkColor[],
@@ -176,7 +173,6 @@ export function draftRequestText(
 	].join("\n");
 }
 
-/** A review turn: the draft drawn beside the source. */
 export const REVIEW_REQUEST_TEXT = [
 	"Your recipe, drawn. Left: the source. Middle: your recipe at 112 px. Right: the same at 28 px, as diagrams show it.",
 	"A sketch is not a copy: if someone who knows the source would name it from the 28 px drawing, accept it. Revise only",
@@ -184,7 +180,6 @@ export const REVIEW_REQUEST_TEXT = [
 	"to read) and send the whole recipe, still at most 8 parts.",
 ].join("\n");
 
-/** A turn after the checker rejected a recipe. */
 export function repairRequestText(issues: readonly string[]): string {
 	return [
 		"That recipe cannot be drawn:",
@@ -193,7 +188,6 @@ export function repairRequestText(issues: readonly string[]): string {
 	].join("\n");
 }
 
-/** A turn after a reviewer mistook the drawing for another logo. */
 export function confusedRequestText(): string {
 	return [
 		"A reviewer shown only your 28 px drawing picked the logo on the right instead of the source on the left.",
@@ -206,7 +200,6 @@ export interface AuthorReply {
 	readonly recipe: unknown;
 }
 
-/** The reply's JSON, or undefined when it is not the agreed shape. */
 export function decodeAuthorReply(text: string): AuthorReply | undefined {
 	const start = text.indexOf("{");
 	const end = text.lastIndexOf("}");
@@ -221,10 +214,6 @@ export function decodeAuthorReply(text: string): AuthorReply | undefined {
 	}
 }
 
-// ---------------------------------------------------------------------------
-// Normalization: the small slips a checker would otherwise bounce back.
-
-/** How far a color may be from a source color and still be taken as it. */
 const COLOR_SNAP_DISTANCE = 64;
 const NUMBER_FIELDS = ["x", "y", "width", "height", "cx", "cy", "rx", "ry", "size"] as const;
 const COLOR_FIELDS = ["stroke", "fill", "color"] as const;
@@ -233,7 +222,6 @@ function round(value: number): number {
 	return Math.round(value * 100) / 100;
 }
 
-/** Pull a coordinate that strays just past the overhang back onto it. */
 function clampCoordinate(value: number): number {
 	const low = -ICON_RECIPE_LIMITS.overhang;
 	const high = ICON_RECIPE_GRID + ICON_RECIPE_LIMITS.overhang;
@@ -252,16 +240,10 @@ export interface NormalizedRecipe {
 	readonly issues: readonly string[];
 }
 
-/** Channel spread from which a color reads as a hue, not a gray (the catalog's own). */
+/** The catalog's own values, in color-mode.ts; change them together. */
 const MAX_NEUTRAL_CHANNEL_SPREAD = 36;
-/** A mark is monochrome while its hues cover less than this share (the catalog's own). */
 const MAX_COLORED_SHARE = 0.04;
-/** Luminance halfway between the dark (#1e1e1e) and light (#ffffff) surfaces. */
 const SURFACE_MIDPOINT = 0.56;
-/**
- * How dark a gray must be to be a dark mark's ink (#333333 at most), and how
- * light to be a light mark's. A gray between stays the source's gray.
- */
 const NEAR_BLACK = 0.2;
 const NEAR_WHITE = 0.85;
 
@@ -270,16 +252,8 @@ function isNeutral(hex: string): boolean {
 	return Math.max(red, green, blue) - Math.min(red, green, blue) < MAX_NEUTRAL_CHANNEL_SPREAD;
 }
 
-/** The most of a light mark that may show on white paper: past it, the mark reads there as drawn. */
 const LIGHT_MARK_VISIBLE_SHARE = 0.05;
 
-/**
- * A monochrome source's tone, from the share each color covers: `dark` for a
- * black or gray mark, `light` for a white one that would vanish on white
- * paper, undefined for a colored mark or a light one that reads on paper as it
- * is (a pale panel with gray lines). The catalog inverts a monochrome mark on
- * a surface it would vanish into, and on no other.
- */
 export type SourceTone = "dark" | "light";
 
 export function sourceTone(palette: readonly MarkColor[]): SourceTone | undefined {
@@ -294,11 +268,6 @@ export function sourceTone(palette: readonly MarkColor[]): SourceTone | undefine
 		: undefined;
 }
 
-/**
- * A monochrome mark's own gray as the scene's ink or paper, whatever the
- * source paints it with: its ink side becomes ink and the other side paper, so
- * the drawing inverts with the theme as the mark does.
- */
 function toneColor(hex: string, tone: SourceTone | undefined): string | undefined {
 	if (!tone || !isNeutral(hex)) return undefined;
 	const value = luminance(hex);
@@ -309,11 +278,9 @@ function toneColor(hex: string, tone: SourceTone | undefined): string | undefine
 }
 
 /**
- * Round the numbers, take near-misses of a source color as that color, and
- * check the result. A monochrome mark's black and white (white and black for a
- * light mark) become ink and paper even when the source paints with them, and
- * for any mark black and white it does not use become ink and paper, which is
- * what the model meant by them.
+ * Black and white become ink and paper (white and black for a light mark) even when a monochrome
+ * source paints with them, and for any mark when the source does not use them: that is what the
+ * model meant by them.
  */
 export function normalizeRecipe(
 	raw: unknown,
@@ -341,7 +308,6 @@ export function normalizeRecipe(
 		const nearest = [...palette].sort(
 			(left, right) => colorDistance(left, hex) - colorDistance(right, hex),
 		)[0];
-		// A near-miss snaps to the source's color, which may itself be the mark's black or white.
 		if (nearest && colorDistance(nearest, hex) <= COLOR_SNAP_DISTANCE) {
 			return toneColor(nearest, tone) ?? nearest;
 		}
@@ -377,13 +343,11 @@ export function normalizeRecipe(
 				copy[key] = value;
 			}
 		}
-		// A default pen is the absence of one.
 		if (copy["pen"] === 1) delete copy["pen"];
 		return copy;
 	});
 	const recipe = { parts };
 	const drawable = iconRecipeIssues(recipe);
-	// A word past the grid clips in every square; one over its frame's pen is unreadable.
 	const fit = drawable.length === 0 ? iconRecipeFitIssues(recipe as unknown as IconRecipe) : [];
 	const checked = [...issues, ...drawable, ...fit];
 	return checked.length === 0

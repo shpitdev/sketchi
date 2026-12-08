@@ -4,7 +4,6 @@ import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/ht
 
 import { CommunityIconVerdict, PublishCommunityIconRequest } from "./contracts";
 
-/** The public wire representation, shared by HTTP serving and generated clients. */
 export const CommunityIconResult = Schema.Struct({
 	slug: Schema.String,
 	name: Schema.String,

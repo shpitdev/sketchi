@@ -1,10 +1,6 @@
 import type { ConceptIcon } from "./concept";
 
-/**
- * The concept icons diagrams may draw, each transcribed from a Lucide (ISC)
- * icon or drawn under recipes/concepts/ where Lucide has no pictogram that
- * reads as the concept at node-logo size. Slugs never collide with a mark.
- */
+/** A concept slug must never collide with a catalog mark's slug. */
 export const CONCEPT_ICONS: readonly ConceptIcon[] = [
 	{ slug: "database", name: "Database", aliases: ["db", "sql", "data store"], lucide: "database" },
 	{

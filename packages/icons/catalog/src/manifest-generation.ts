@@ -4,16 +4,12 @@ import { IconColor, SketchiIconViewBox } from "./manifest";
 import { canonicalIconSlug, FOLDED_INTO_SLUG } from "./folded-slugs";
 import { vendorAliases } from "./vendor-aliases";
 
-/** One mark in the pipeline's review data; the record carries more fields, which decoding drops. */
 const SourceIcon = Schema.Struct({
-	/** Other official names a vendor icon set gives the product ("Amazon Simple Storage Service"). */
 	aliases: Schema.optionalKey(Schema.Array(Schema.String)),
 	baseSlug: Schema.optionalKey(Schema.String),
 	bytes: Schema.Number,
-	/** Measured from the SVG by the generator for every shipped mark; a folded mark is never measured. */
 	color: Schema.optionalKey(IconColor),
 	collection: Schema.String,
-	/** The product name a vendor icon set gives the mark ("Amazon S3"); others derive it from the slug. */
 	name: Schema.optionalKey(Schema.String),
 	slug: Schema.String,
 	urlPath: Schema.String,
@@ -22,7 +18,6 @@ const SourceIcon = Schema.Struct({
 });
 export interface SourceIcon extends Schema.Schema.Type<typeof SourceIcon> {}
 
-/** The pipeline's `review-data.json`. */
 export const IconSourceData = Schema.Struct({
 	generatedAt: Schema.optionalKey(Schema.String),
 	icons: Schema.Array(SourceIcon),
@@ -44,8 +39,7 @@ const COLLISION_CANONICAL_COLLECTIONS: Readonly<Record<string, string>> = {
 };
 
 /**
- * The catalog's name for a pipeline collection where the two differ. Google
- * distributes its per-product icons as "legacy console icons", yet it is its
+ * Google distributes its per-product icons as "legacy console icons", yet it is its
  * only set with an icon for each product (BigQuery, Pub/Sub, Dataflow); its
  * 2025 core-product set, `gcp`, covers about twenty. The SVGs keep their
  * published paths, and a slug qualified by collection keeps the pipeline's
@@ -55,12 +49,11 @@ const CATALOG_COLLECTION_BY_SOURCE: Readonly<Record<string, string>> = {
 	"gcp-legacy": "gcp-products",
 };
 
-/** Product marks whose name ends in "-text", which the pipeline reads as wordmarks. */
+/** The pipeline reads a name ending in "-text" as a wordmark; these are products. */
 const PRODUCTS_NAMED_TEXT: ReadonlySet<string> = new Set(["speech-to-text"]);
 
 type SourceKey = Pick<SourceIcon, "collection" | "slug">;
 
-/** The source marks that ship, leaving out those folded into another product's mark. */
 export function shippedSourceIcons<Icon extends SourceKey>(icons: readonly Icon[]): Icon[] {
 	const slugs = publicSlugs(icons);
 	return icons.filter((icon) => {
@@ -718,7 +711,6 @@ function displayNameForSourceIcon(icon: SourceIcon): string {
 	return wordmark ? `${baseName} Wordmark` : baseName;
 }
 
-/** A source mark's public slug: its own, or qualified by its source collection where shared. */
 function publicSlugs<Icon extends SourceKey>(icons: readonly Icon[]): Map<Icon, string> {
 	const counts = new Map<string, number>();
 	for (const icon of icons) counts.set(icon.slug, (counts.get(icon.slug) ?? 0) + 1);

@@ -1,12 +1,5 @@
 import { fnv1a32 } from "@sketchi/drawing";
 
-/**
- * The judge: a model from another family, shown only the 28 px drawing and
- * five logos, picks the one it depicts. The other four are the catalog marks
- * the source most resembles in color and shape, so a pass means the drawing
- * tells the mark apart from its neighbours, not just that it is some logo.
- */
-
 export const JUDGE_LOOK_ALIKES = 4;
 
 export const JUDGE_PROMPT = [
@@ -15,14 +8,13 @@ export const JUDGE_PROMPT = [
 	'Reply with JSON only: {"logo": <number 1-5>}.',
 ].join("\n");
 
-/** One logo the judge is shown: the source, or a catalog look-alike by slug. */
 export type JudgeCandidate =
 	| { readonly kind: "source" }
 	| { readonly kind: "catalog"; readonly slug: string };
 
 /**
- * The source among its look-alikes, in an order fixed by the request, so the
- * source's position varies between logos but a retry shows the same lineup.
+ * The order is fixed by the request, so the source's position varies between logos but a retry
+ * shows the same lineup.
  */
 export function judgeLineup(seed: string, lookAlikes: readonly string[]): JudgeCandidate[] {
 	const lineup: JudgeCandidate[] = [
@@ -38,7 +30,6 @@ export function judgeLineup(seed: string, lookAlikes: readonly string[]): JudgeC
 		.map(({ candidate }) => candidate);
 }
 
-/** The logo number in a judge reply, or undefined when there is none in range. */
 export function decodeJudgeReply(text: string, count: number): number | undefined {
 	const fromJson = (() => {
 		try {

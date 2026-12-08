@@ -9,9 +9,8 @@ import { LOOK_ALIKE_RENDER_SIZE } from "../src/look-alikes";
 import { markFeatures } from "../src/mark-features";
 import { sanitizeSvg } from "../src/svg-input";
 
-// Features of every node-logo mark, rendered on white the way the draw service
-// renders an uploaded logo, so a new mark can be judged against the marks it
-// most resembles. Committed; regenerate when a node-logo source changes.
+// Rendered on white the way the draw service renders an uploaded logo, so the two compare like
+// for like. The output is committed: regenerate it when a node-logo source changes.
 const packageRoot = resolve(import.meta.dirname, "..");
 const target = resolve(packageRoot, "src/generated/look-alikes.json");
 

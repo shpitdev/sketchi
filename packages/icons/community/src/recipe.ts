@@ -11,7 +11,6 @@ import { Digest } from "effect/crypto";
 /** The longest name a community icon keeps; also bounds its slug. */
 export const COMMUNITY_ICON_NAME_MAX_LENGTH = 48;
 
-/** Collapse whitespace and drop control characters, so a name reads as one line. */
 export function cleanCommunityIconName(value: string): string {
 	return value
 		.normalize("NFC")
@@ -20,7 +19,6 @@ export function cleanCommunityIconName(value: string): string {
 		.trim();
 }
 
-/** A lowercase kebab-case slug from a name: "Kafka topic!" -> "kafka-topic". */
 export function communityIconBaseSlug(name: string): string {
 	const slug = name
 		.normalize("NFKD")
@@ -35,10 +33,6 @@ export function communityIconBaseSlug(name: string): string {
 
 const MAX_SLUG_LENGTH = DIAGRAM_ICON_SLUG_MAX_LENGTH - COMMUNITY_ICON_SLUG_PREFIX.length;
 
-/**
- * Slugs to try in order: the name's, then the name's with a longer and longer
- * piece of the recipe hash, each within the length a diagram slug allows.
- */
 export function communityIconSlugCandidates(name: string, hash: string): string[] {
 	const base = communityIconBaseSlug(name);
 	const suffixed = [6, 12, 24].map((length) => {
@@ -49,7 +43,6 @@ export function communityIconSlugCandidates(name: string, hash: string): string[
 	return [base, ...suffixed];
 }
 
-/** The fixed colors a recipe draws in, sorted; `ink` and `paper` follow the scene. */
 export function communityIconColors(recipe: IconRecipe): string[] {
 	const colors = new Set<string>();
 	const add = (value: string | undefined) => {
@@ -68,12 +61,10 @@ export function communityIconColors(recipe: IconRecipe): string[] {
 	return [...colors].sort();
 }
 
-/** The words a recipe writes, which moderation reads along with the name. */
 export function communityIconWords(recipe: IconRecipe): string[] {
 	return recipe.parts.flatMap((part: IconRecipePart) => (part.kind === "text" ? [part.text] : []));
 }
 
-/** JSON with object keys sorted, so equal recipes hash equally whatever their key order. */
 function canonicalJson(value: unknown): string {
 	if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
 	if (value !== null && typeof value === "object") {
@@ -85,7 +76,6 @@ function canonicalJson(value: unknown): string {
 	return JSON.stringify(value);
 }
 
-/** SHA-256 of the recipe's canonical JSON, hex: two uploads of one drawing share it. */
 export const communityIconHash = (recipe: IconRecipe) =>
 	Digest.Digest.use((digest) =>
 		digest.digestHex(Digest.sha256, new TextEncoder().encode(canonicalJson(recipe))),

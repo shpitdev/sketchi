@@ -3,7 +3,6 @@
  * logos, so the two compare like for like.
  */
 
-/** RGBA pixels, row-major, as canvas `ImageData` and resvg produce them. */
 export interface MarkPixels {
 	readonly data: ArrayLike<number>;
 	readonly width: number;
@@ -17,24 +16,17 @@ export interface MarkBox {
 	readonly height: number;
 }
 
-/** A palette color and the share of inked pixels it covers, in percent. */
 export type MarkColor = readonly [color: string, sharePercent: number];
 
 export interface MarkFeatures {
-	/** Inked width over height. */
 	readonly aspect: number;
-	/** The dominant colors, most coverage first; near-white paper excluded. */
 	readonly palette: readonly MarkColor[];
-	/** Ink coverage on an 8x8 grid over the mark's square, one hex digit (0-f) per cell. */
 	readonly grid: string;
 }
 
 export const MARK_GRID_CELLS = 8;
-/** How far a channel may stray from paper before a pixel counts as ink. */
 const INK_MIN_PAPER_DISTANCE = 28;
-/** Colors closer than this (RGB distance) are one palette color. */
 const PALETTE_MERGE_DISTANCE = 48;
-/** Colors covering less of the mark than this, in percent, are edge blends. */
 const PALETTE_MIN_SHARE_PERCENT = 3;
 const MAX_PALETTE = 6;
 const MAX_SAMPLES = 40_000;
@@ -67,7 +59,6 @@ export function inkBox(pixels: MarkPixels): MarkBox | undefined {
 		: { x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1 };
 }
 
-/** The square around a box, centred on it, grown by `margin` of its side on each edge. */
 export function squareAround(box: MarkBox, margin = 0): MarkBox {
 	const side = Math.max(box.width, box.height) * (1 + 2 * margin);
 	return {
@@ -98,9 +89,8 @@ export function colorDistance(left: string, right: string): number {
 }
 
 /**
- * The colors the ink covers most. Each palette color is the most common exact
- * pixel color of its cluster, so flat brand fills come back exactly and
- * anti-aliased edges fall below the share floor.
+ * Each palette color is its cluster's most common exact pixel color, not its mean, so a flat
+ * brand fill comes back exactly.
  */
 function markPalette(pixels: MarkPixels, box: MarkBox): MarkColor[] {
 	const { data, width } = pixels;
@@ -134,7 +124,6 @@ function markPalette(pixels: MarkPixels, box: MarkBox): MarkColor[] {
 		.slice(0, MAX_PALETTE);
 }
 
-/** Ink coverage over the mark's square, cell by cell. */
 function markGrid(pixels: MarkPixels, box: MarkBox): string {
 	const { data, width, height } = pixels;
 	const square = squareAround(box);
@@ -200,7 +189,6 @@ function gridDistance(left: string, right: string): number {
 	return sum / (15 * Math.max(left.length, 1));
 }
 
-/** How unlike two marks look, from 0 (the same) up: color, then layout, then proportion. */
 export function markDistance(left: MarkFeatures, right: MarkFeatures): number {
 	const aspect = Math.min(1, Math.abs(Math.log(left.aspect / right.aspect)) / Math.log(4));
 	return (

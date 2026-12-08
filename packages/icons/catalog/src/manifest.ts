@@ -1,21 +1,8 @@
 import { Schema } from "effect";
 
-/**
- * How a mark meets light and dark surfaces, measured from its pixels drawn on
- * a transparent canvas.
- *
- * - `mono-dark`: neutral (black or gray) ink, mostly darker than mid-tone.
- * - `mono-light`: neutral ink, mostly lighter than mid-tone.
- * - `multicolor`: brand colors, never recolored.
- */
 export const IconColorMode = Schema.Literals(["mono-dark", "mono-light", "multicolor"]);
 export type IconColorMode = typeof IconColorMode.Type;
 
-/**
- * What keeps a mark visible on a surface it would blend into: `invert` (a
- * neutral mark only, so no brand color changes) or a neutral `plate` behind
- * it (a multicolor mark, whose artwork is never touched).
- */
 export const IconSurfaceTreatment = Schema.Literals(["invert", "plate"]);
 export type IconSurfaceTreatment = typeof IconSurfaceTreatment.Type;
 

@@ -2,9 +2,7 @@ import { getIconBySlug } from "./catalog";
 import lookAlikesJson from "./generated/look-alikes.json" with { type: "json" };
 import { markDistance, type MarkFeatures } from "./mark-features";
 
-/** Catalog marks and uploads are measured at this longest side. */
 export const LOOK_ALIKE_RENDER_SIZE = 256;
-/** Below this distance two marks are the same drawing under different names. */
 const MAX_SAME_DRAWING_DISTANCE = 0.02;
 
 export const lookAlikeMarks: Readonly<Record<string, MarkFeatures>> = (
@@ -18,12 +16,10 @@ function words(value: string): string {
 		.trim();
 }
 
-/** A name without spaces, case or a trailing version number: `Netlify 2` and `netlify2` are `netlify`. */
 function brandKey(value: string): string {
 	return words(value).replace(/ /gu, "").replace(/\d+$/u, "");
 }
 
-/** Whether a catalog mark is the brand the caller named, under any of its names or versions. */
 function namesMark(name: string, slug: string): boolean {
 	const wanted = brandKey(name);
 	const icon = getIconBySlug(slug);
@@ -37,10 +33,6 @@ export interface LookAlike {
 	readonly distance: number;
 }
 
-/**
- * The catalog marks a new mark most resembles in color, layout and proportion,
- * nearest first: never the brand it names, never the same drawing twice.
- */
 export function rankLookAlikes(
 	features: MarkFeatures,
 	options: { readonly name: string; readonly count: number },

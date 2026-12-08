@@ -1,14 +1,6 @@
 /**
- * Catalog marks that name the same product as another mark, keyed by public
- * slug. Each product ships once, under the slug it maps to. The folded slug
- * keeps resolving there wherever a slug is looked up (saved diagrams, API and
- * page URLs, recipes), its names become that mark's aliases, and its published
- * SVG stays in place.
- *
- * Two kinds fold: marks that drew the same glyph as another product's, and
- * Google Cloud products in both of Google's sets. Such a product ships Google's
- * current core-product icon (`gcp`); its icon from the per-product console set
- * (`gcp-products`) folds into it. Category icons do not fold: they name an area
+ * A folded slug must keep resolving: saved diagrams, API and page URLs and recipes still name it,
+ * and its published SVG stays in place. Category icons do not fold: they name an area
  * ("Storage", "Marketplace"), not a product.
  */
 export const FOLDED_INTO_SLUG: Readonly<Record<string, string>> = {
@@ -34,7 +26,6 @@ export const FOLDED_INTO_SLUG: Readonly<Record<string, string>> = {
 	"workshop-module-app": "palantir-workshop",
 };
 
-/** The slug a catalog mark ships under: its own, or the mark it was folded into. */
 export function canonicalIconSlug(slug: string): string {
 	return Object.hasOwn(FOLDED_INTO_SLUG, slug) ? FOLDED_INTO_SLUG[slug]! : slug;
 }

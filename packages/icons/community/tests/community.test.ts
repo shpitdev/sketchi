@@ -54,7 +54,6 @@ const publish = (body: unknown, env: CommunityEnv, headers: HeadersInit = {}) =>
 		env,
 	);
 
-/** A Workers AI binding whose moderation model scores every icon `unfit`, or fails. */
 function moderationAi(unfit: number | Error | object = 0.1) {
 	const calls: unknown[] = [];
 	const AI = {
@@ -77,7 +76,6 @@ describe("community icon API", () => {
 		expect(created.status).toBe(201);
 		expect(await created.json()).toMatchObject({ slug: "community/ring-queue", recipe: RING });
 
-		// The same drawing returns the stored icon without paying for moderation again.
 		const again = await publish({ name: "Same drawing", recipe: RING }, env);
 		expect(again.status).toBe(200);
 		expect(await again.json()).toMatchObject({ slug: "community/ring-queue", created: false });

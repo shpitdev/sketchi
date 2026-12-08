@@ -2,7 +2,6 @@ import { IconRecipeSchema } from "@sketchi/drawing";
 import { Schema } from "effect";
 
 export const ICON_NAME_MAX_LENGTH = 48;
-/** Largest decoded raster accepted. */
 export const ICON_IMAGE_MAX_BYTES = 4 * 1024 * 1024;
 /** A request carries one SVG or one base64 raster; this bounds the JSON around it. */
 export const ICON_DRAW_REQUEST_MAX_BYTES = Math.ceil((ICON_IMAGE_MAX_BYTES * 4) / 3) + 64 * 1024;
@@ -10,9 +9,7 @@ export const ICON_DRAW_REQUEST_MAX_BYTES = Math.ceil((ICON_IMAGE_MAX_BYTES * 4) 
 export const IconDrawRequestSchema = Schema.Struct({
 	name: Schema.String,
 	svg: Schema.optionalKey(Schema.String),
-	/** A PNG, JPEG or WebP file as base64, or as a `data:` URL. */
 	image: Schema.optionalKey(Schema.String),
-	/** The author model; omitted uses the service default. */
 	model: Schema.optionalKey(Schema.String),
 });
 
@@ -45,7 +42,6 @@ interface IconDrawUsage extends Schema.Schema.Type<typeof IconDrawUsage> {}
 
 export const IconJudgeVerdict = Schema.Struct({
 	recognizable: Schema.Boolean,
-	/** `source` or a look-alike's catalog slug; omitted when the judge gave no answer. */
 	picked: Schema.optionalKey(Schema.String),
 	lineup: Schema.Array(Schema.String),
 	model: Schema.String,
@@ -82,10 +78,8 @@ export const IconDrawSuccess = Schema.Struct({
 	status: Schema.Literal("drawn"),
 	name: Schema.String,
 	recipe: IconRecipeSchema,
-	/** Base64 PNGs at node size and four times node size, exported at twice their size. */
 	previews: Schema.Struct({ png28: Schema.String, png112: Schema.String }),
 	excalidrawlib: IconLibrary,
-	/** The source colors the recipe may use, with the share of the mark each covers. */
 	palette: Schema.Array(Schema.Tuple([Schema.String, Schema.Number])),
 	judge: IconJudgeVerdict,
 	author: Schema.Struct({
