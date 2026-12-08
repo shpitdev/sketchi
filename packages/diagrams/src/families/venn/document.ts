@@ -13,19 +13,14 @@ import { cleanToolString } from "../../tool-text";
 import { slug } from "../../ids";
 import { DiagramStyle, SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
 const vennDiagramType = "venn" as const;
-/** Two or three overlapping sets; more stop reading as one symmetric diagram. */
 const VENN_MIN_SETS = 2;
 const VENN_MAX_SETS = 3;
-/** A region lists at most this many items, and the diagram this many in all. */
 export const VENN_MAX_REGION_ITEMS = 12;
 export const VENN_MAX_ITEMS = 40;
 const VENN_MAX_ITEM_LENGTH = 60;
 const VENN_MAX_LABEL_LENGTH = 40;
 const VENN_MAX_ISSUES = 20;
-/**
- * Named set colors, validated for color-vision deficiencies on the card
- * surface. Sets without a color take blue, orange and green in order.
- */
+/** Validated for color-vision deficiencies on the card surface. */
 const VENN_COLORS = Object.freeze({
 	blue: "#2a78d6",
 	orange: "#eb6834",
@@ -40,34 +35,23 @@ type VennColorName = keyof typeof VENN_COLORS;
 export const VENN_COLOR_NAMES = Rec.keys(VENN_COLORS);
 const VENN_DEFAULT_COLORS: readonly VennColorName[] = ["blue", "orange", "green"];
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/u;
-/** One set: a circle with its label outside it. */
 export const VennSet = Schema.Struct({
 	id: Schema.NonEmptyString,
 	label: Schema.NonEmptyString,
-	/** A palette name (blue, orange, green, yellow, pink, violet, red, gray) or a #rrggbb hex. */
 	color: Schema.optionalKey(Schema.NonEmptyString),
 }).annotate({ identifier: "VennSet" });
 export interface VennSet extends Schema.Schema.Type<typeof VennSet> {}
-/**
- * One region: the items in every listed set and in no other. `["a"]` is only
- * in a, `["a", "b"]` in a and b but not c. A region holds items or a count.
- */
+/** A region holds the items in every listed set and in no other. */
 export const VennRegion = Schema.Struct({
 	sets: Schema.Array(Schema.NonEmptyString).pipe(
 		Schema.mutable,
 		Schema.check(Schema.isMinLength(1)),
 	),
-	/** A name for the overlap itself, drawn above its items. */
 	label: Schema.optionalKey(Schema.NonEmptyString),
 	items: Schema.optionalKey(Schema.Array(Schema.NonEmptyString).pipe(Schema.mutable)),
 	count: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
 }).annotate({ identifier: "VennRegion" });
 export interface VennRegion extends Schema.Schema.Type<typeof VennRegion> {}
-/**
- * The canonical Venn diagram: two or three sets and what sits in each of
- * their regions. The renderer owns every position and size. Every surface
- * that accepts, generates, renders or evaluates a Venn diagram uses this shape.
- */
 export const VennDocument = Schema.Struct({
 	id: Schema.optionalKey(Schema.NonEmptyString),
 	title: Schema.NonEmptyString,
@@ -79,7 +63,6 @@ export const VennDocument = Schema.Struct({
 	style: DiagramStyle.pipe(Schema.withDecodingDefaultKey(Effect.succeed(SKETCHI_DIAGRAM_STYLE))),
 });
 export interface VennDocument extends Schema.Schema.Type<typeof VennDocument> {}
-/** The dispatcher adds a tag and rendering needs a stable id; set and region fields have one owner. */
 export const VennDiagram = Schema.Struct({
 	...VennDocument.fields,
 	id: Schema.NonEmptyString,
@@ -122,7 +105,6 @@ export const VennValidationIssueCodeSchema = Schema.Literals([
 type VennValidationIssueCode = typeof VennValidationIssueCodeSchema.Type;
 export const VennValidationIssue = Schema.Struct({
 	code: VennValidationIssueCodeSchema,
-	/** Dotted path into the diagram, for example `regions.[2].sets`. */
 	path: Schema.NonEmptyString,
 	message: Schema.NonEmptyString,
 	hint: Schema.NonEmptyString,
@@ -132,7 +114,6 @@ const sameText = (text: string) => Str.toLowerCase(Str.trim(text));
 /** A palette name, read from the palette's own keys so inherited ones ("constructor") never match. */
 const isPaletteName = (color: string): color is VennColorName =>
 	Arr.some(VENN_COLOR_NAMES, (name) => name === color);
-/** A set's color as hex: its own, or the next default in order. */
 export function vennSetColor(set: Pick<VennSet, "color">, index: number): string {
 	const color = set.color === undefined ? undefined : Str.trim(set.color);
 	if (color && HEX_COLOR.test(color)) return Str.toLowerCase(color);
@@ -140,7 +121,6 @@ export function vennSetColor(set: Pick<VennSet, "color">, index: number): string
 	const named = key && isPaletteName(key) ? VENN_COLORS[key] : undefined;
 	return named ?? VENN_COLORS[VENN_DEFAULT_COLORS[index] ?? "violet"];
 }
-/** A region's sets in set order, so `["b", "a"]` and `["a", "b"]` are one region. */
 export function vennRegionKey(
 	diagram: Pick<VennDiagram, "sets">,
 	region: Pick<VennRegion, "sets">,
@@ -348,13 +328,6 @@ export function parseVennDiagram(
 		validateVennDiagram,
 	);
 }
-/**
- * Read the ways people write a Venn diagram into the canonical shape: a set
- * without an id takes its label, regions may name sets by label, a lone set
- * name stands for a list of one, and `members` reads as `items`. A set may
- * instead list its whole membership as `items`: each item then sits in the
- * region of exactly the sets that list it.
- */
 export function resolveVennShorthand(input: unknown): unknown {
 	if (!Predicate.isObject(input) || !Arr.isArray(input["sets"])) return input;
 	const memberships = new Map<
@@ -396,7 +369,6 @@ export function resolveVennShorthand(input: unknown): unknown {
 	const setRef = (ref: unknown) =>
 		typeof ref === "string" && !byId.has(ref) ? (byLabel.get(sameText(ref)) ?? ref) : ref;
 	const stated = input["regions"];
-	// A lone region object reads as a list of one; any other non-list is left for the schema to reject.
 	if (stated !== undefined && !Arr.isArray(stated) && !Predicate.isObject(stated))
 		return { ...input, sets };
 	const listed = Arr.isArray(stated) ? stated : Predicate.isObject(stated) ? [stated] : [];
@@ -411,7 +383,6 @@ export function resolveVennShorthand(input: unknown): unknown {
 			...(rest["items"] === undefined && members !== undefined ? { items: members } : {}),
 		};
 	});
-	// Whole memberships add each item to the region of exactly the sets listing it.
 	const derived = new Map<
 		string,
 		{
@@ -470,7 +441,6 @@ export const vennFixture = parseVennDiagram({
 	],
 }).pipe(Result.getOrThrow);
 
-/** Counts and domain nouns shown by generation consumers. */
 export function counts(diagram: VennDiagram) {
 	return {
 		nodeCount: diagram.sets.length,

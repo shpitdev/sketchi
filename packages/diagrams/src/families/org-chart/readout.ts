@@ -20,13 +20,11 @@ export interface OrgChartLayoutIssue {
 	readonly message: string;
 }
 
-/** Cards closer than this read as touching. */
 const CARD_GAP = 6;
 
 const isCard = (element: CanvasSpec["elements"][number]): element is NodeSceneElement =>
 	element.type === "node" && (element.kind === "person" || element.kind === "assistant");
 
-/** Whether a point lies on a box's outline. */
 function onOutline(point: { x: number; y: number }, box: NodeSceneElement): boolean {
 	const within = (value: number, low: number, high: number) =>
 		value >= low - 0.5 && value <= high + 0.5;
@@ -39,12 +37,6 @@ function onOutline(point: { x: number; y: number }, box: NodeSceneElement): bool
 	);
 }
 
-/**
- * How an org chart's drawing reads: cards apart, every line orthogonal from
- * the outline of one card to another's and through none, no two reporting
- * lines crossing (a line may leave another where they part, as a bus does),
- * every name and title inside its card, and no dotted line's label over a card.
- */
 export function orgChartLayoutIssues(scene: CanvasSpec): OrgChartLayoutIssue[] {
 	const cards = scene.elements.filter(isCard);
 	const byNode = new Map(cards.map((card) => [card.nodeId, card]));
@@ -125,7 +117,6 @@ function lineIssues(
 
 function crossingReportingLines(arrows: readonly ArrowSceneElement[]): OrgChartLayoutIssue[] {
 	const issues: OrgChartLayoutIssue[] = [];
-	// Reporting lines cross only where one passes through the inside of another's run.
 	const solid = arrows
 		.filter((arrow) => !arrow.edgeId.startsWith("dotted:"))
 		.flatMap((arrow) => segmentsFromPoints(arrow.points).map((segment) => ({ arrow, segment })));

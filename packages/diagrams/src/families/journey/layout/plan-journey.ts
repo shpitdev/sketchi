@@ -27,13 +27,10 @@ export const SCORE_FONT = 12;
 
 /** Text keeps this far from a box's sides; Excalidraw's bound-text rules need 12. */
 export const BOX_PAD_X = 12;
-/** Room below a card's details. */
 export const CARD_PAD_BOTTOM = 6;
 const LABEL_GAP = 6;
-/** Every card of a journey shares one width within these bounds; labels wrap whole. */
 const CARD_MIN_WIDTH = 128;
 const CARD_MAX_WIDTH = 220;
-/** Cards narrow to fit a wide journey only while every label keeps to this many lines. */
 const MAX_LABEL_LINES = 4;
 const CARD_WIDTH_STEP = 4;
 const STEP_GAP = 12;
@@ -43,29 +40,19 @@ export const NOTE_GAP = 8;
 export const BAND_GAP = 44;
 const TITLE_GAP = 18;
 const HEADER_MIN_HEIGHT = 40;
-/** A face's diameter, and the rise of one score on the experience curve. */
 export const FACE_SIZE = 28;
-/**
- * The rise of one score. The least leaves a face's printed score clear of the
- * level above, so no rule needs to break around it; a wide journey raises its
- * curve a step at a time before it wraps, so the map stays one band.
- */
 const LEVEL_PITCHES = [34, 40, 46] as const;
-/** Each face's score is printed this far above it, clear of the level above. */
 export const SCORE_GAP = 2;
 const SCORE_HEIGHT = Math.ceil(SCORE_FONT * 1.25);
-/** Above the top level, room for a 5's face and its printed score; below the bottom, for a 1's face. */
 export const EXPERIENCE_TOP_PAD = FACE_SIZE / 2 + SCORE_GAP + SCORE_HEIGHT + 4;
 const EXPERIENCE_PAD = FACE_SIZE / 2 + 6;
 export const experienceHeight = (pitch: number) =>
 	EXPERIENCE_TOP_PAD + EXPERIENCE_PAD + (JOURNEY_MAX_SCORE - JOURNEY_MIN_SCORE) * pitch;
-/** The header column's labels keep this far from the first stage. */
 export const ROW_LABEL_GAP = 16;
-/** Wider journeys wrap into bands of whole stages, so the map reads at this aspect or less. */
 export const JOURNEY_MAX_ASPECT = 2.45;
 /** The CLI's PNG ceiling in square units, with room for its 64-unit title banner. */
 const MAX_AREA = 6_291_456;
-/** A placement with more elements than this reads as crowded; well under the canvas's limit. */
+/** A readability limit, well under the canvas's element limit. */
 export const JOURNEY_MAX_ELEMENTS = 600;
 const BANNER_HEIGHT = 64;
 
@@ -78,15 +65,12 @@ export interface Measured {
 const lineCount = (text: string) => text.split("\n").length;
 const textHeight = (text: string, fontSize: number) =>
 	Math.ceil(lineCount(text) * fontSize * LINE_HEIGHT);
-/** The height a box needs for its bound text to pass Excalidraw's and the canvas's checks. */
 const boundHeight = (text: string, fontSize: number) =>
 	Math.ceil(lineCount(text) * fontSize * CHECK_LINE_HEIGHT) + 18;
 
-/** Wrap to the narrowest width that keeps the line count, so lines balance. */
 function balancedWrap(text: string, maxWidth: number, fontSize: number): string {
 	const wrapped = wrapToWidth(text, maxWidth, fontSize);
 	if (lineCount(wrapped) === 1) return wrapped;
-	// No line is narrower than the widest word, so the search starts there.
 	const widestWord = Math.max(...text.split(" ").map((word) => (unitsOf(word) * fontSize) / 100));
 	let low = Math.max(fontSize, Math.min(maxWidth, Math.floor(widestWord)) - 1);
 	let high = maxWidth;
@@ -98,7 +82,6 @@ function balancedWrap(text: string, maxWidth: number, fontSize: number): string 
 	return wrapToWidth(text, high, fontSize);
 }
 
-/** Each word's advance, measured once per render. */
 const wordUnits = new Map<string, number>();
 const SPACE_UNITS = textLineUnits(" ");
 
@@ -111,9 +94,8 @@ function unitsOf(word: string): number {
 }
 
 /**
- * `wrapTextToWidth`, line for line, for a single line whose every word fits:
- * the same greedy breaks from word advances measured once, so trying many
- * widths stays cheap. Any other text takes the shared path.
+ * Must break exactly as `wrapTextToWidth` does, from word advances measured once; any text
+ * it cannot match takes the shared path.
  */
 function wrapToWidth(text: string, maxWidth: number, fontSize: number): string {
 	const maxUnits = Math.floor((maxWidth * 100) / fontSize + 1e-6);
@@ -159,10 +141,8 @@ function wrapToWidth(text: string, maxWidth: number, fontSize: number): string {
 	return lines.join("\n");
 }
 
-/** The widest run of a text that never wraps: a whole word, or a piece of an overlong one. */
 const widestPiece = (text: string, fontSize: number) => measure(text, 1, fontSize).width;
 
-/** Texts measured during one render: placement tries many widths, and most repeat. */
 const measured = new Map<string, Measured>();
 
 export function measure(text: string, maxWidth: number, fontSize: number): Measured {
@@ -181,16 +161,11 @@ export function measure(text: string, maxWidth: number, fontSize: number): Measu
 
 export const round = (value: number) => Math.round(value * 100) / 100;
 
-/** A step's card text, measured at one card width. */
 interface StepText {
 	readonly label: Measured;
 	readonly details: Measured | undefined;
 }
 
-/**
- * A step's actor and touchpoint under its label: on one line as `actor ·
- * touchpoint` when that fits, otherwise each on lines of its own.
- */
 function stepDetails(
 	step: JourneyDiagram["stages"][number]["steps"][number],
 	textWidth: number,
@@ -223,10 +198,6 @@ function stepTexts(diagram: JourneyDiagram, cardWidth: number): StepText[][] {
 /** Excalidraw's inset from a container's edge to its bound text. */
 export const BOUND_INSET = 5;
 
-/**
- * One card height for the whole journey, so every row of cards reads as one:
- * the label bound to the card's top, the actor and touchpoint at its foot.
- */
 function cardHeight(texts: readonly StepText[][]): number {
 	return Math.max(
 		48,
@@ -241,7 +212,6 @@ function cardHeight(texts: readonly StepText[][]): number {
 	);
 }
 
-/** Whether every card's words fit its text box: a longer word widens every card. */
 function wordsFit(texts: readonly StepText[][], width: number): boolean {
 	return texts
 		.flat()
@@ -252,11 +222,6 @@ function wordsFit(texts: readonly StepText[][], width: number): boolean {
 		);
 }
 
-/**
- * The card widths a journey may take: from the narrowest on which every label
- * keeps to MAX_LABEL_LINES, up to the narrowest on which no label or details
- * take more lines than on the widest card.
- */
 function cardWidths(diagram: JourneyDiagram): { narrowest: number; needed: number } {
 	const lines = (texts: StepText[][]) =>
 		texts
@@ -281,20 +246,13 @@ function cardWidths(diagram: JourneyDiagram): { narrowest: number; needed: numbe
 	return { narrowest: narrowest ?? CARD_MAX_WIDTH, needed: CARD_MAX_WIDTH };
 }
 
-/** A run of one stage's steps in one band: the whole stage, or a part of one too long for any band. */
 interface Segment {
 	readonly stage: number;
 	readonly from: number;
 	readonly to: number;
 }
 
-/**
- * Contiguous runs of whole stages, `count` of them: the widest run as narrow
- * as it can be, then the runs as even as they can be, then earlier runs
- * fuller, so a short last band trails.
- */
 function partitionStages(stepCounts: readonly number[], count: number): Segment[][] {
-	// Steps count as columns; each stage boundary inside a run adds its wider gap.
 	const width = (run: readonly number[]) =>
 		run.reduce((total, stage) => total + stepCounts[stage]!, 0) +
 		((run.length - 1) * STAGE_GAP) / (CARD_MIN_WIDTH + STEP_GAP);
@@ -317,7 +275,6 @@ function partitionStages(stepCounts: readonly number[], count: number): Segment[
 		const widths = runs.map(width);
 		const candidate = {
 			runs,
-			// Narrowest widest run, then the most even runs, then earlier runs fuller.
 			key: [
 				Math.max(...widths),
 				widths.reduce((total, value) => total + value * value, 0),
@@ -333,11 +290,6 @@ function partitionStages(stepCounts: readonly number[], count: number): Segment[
 	return best!.runs.map((run) => run.map((stage) => ({ stage, from: 0, to: stepCounts[stage]! })));
 }
 
-/**
- * Bands of about a `count`th of the steps each, filled in order with whole
- * stages; a stage longer than a band, or than the room left in one, splits at
- * the band's end and runs on in the next.
- */
 function splitStages(stepCounts: readonly number[], count: number): Segment[][] {
 	const total = stepCounts.reduce((sum, steps) => sum + steps, 0);
 	const capacity = Math.max(1, Math.ceil(total / count));
@@ -370,19 +322,16 @@ function splitStages(stepCounts: readonly number[], count: number): Segment[][] 
 
 export interface StageColumn {
 	readonly stage: number;
-	/** The stage's first step in this column; past 0, the column continues the stage. */
 	readonly from: number;
 	readonly to: number;
 	readonly x: number;
 	readonly width: number;
-	/** Left edge of each step's card. */
 	readonly steps: readonly number[];
 }
 
 export interface BandPlan {
 	readonly stages: readonly StageColumn[];
 	readonly right: number;
-	/** One card height per band, so its row of cards reads as one. */
 	readonly cardHeight: number;
 	readonly headerHeight: number;
 	readonly header: readonly Measured[];
@@ -403,18 +352,14 @@ interface RowLabels {
 
 export interface Plan {
 	readonly cardWidth: number;
-	/** The rise of one score on the experience curve. */
 	readonly pitch: number;
-	/** How many elements the scene draws, at most. */
 	readonly elements: number;
-	/** Whether any card carries an actor or touchpoint. */
 	readonly detailed: boolean;
 	readonly texts: readonly StepText[][];
 	readonly bands: readonly BandPlan[];
 	readonly title: Measured;
 	readonly subtitles: readonly Measured[];
 	readonly rowLabels: RowLabels;
-	/** The experience row's level labels, 1 through 5. */
 	readonly levels: readonly Measured[];
 	readonly gridLeft: number;
 	readonly top: number;
@@ -422,13 +367,11 @@ export interface Plan {
 	readonly height: number;
 }
 
-/** A stage column's header: its name, marked as continued past the stage's first band. */
 export const stageName = (diagram: JourneyDiagram, column: Pick<StageColumn, "stage" | "from">) =>
 	column.from === 0
 		? diagram.stages[column.stage]!.name.trim()
 		: `${diagram.stages[column.stage]!.name.trim()} (continued)`;
 
-/** A stack of notes, each in its own box as wide as its stage. */
 function noteStack(notes: readonly string[] | undefined, width: number): Measured[] {
 	return (notes ?? []).map((note) => {
 		const text = measure(note, width - 2 * BOX_PAD_X, NOTE_FONT);
@@ -488,8 +431,6 @@ function stageColumns(
 	const stages = segments.map(({ stage, from, to }): StageColumn => {
 		const count = to - from;
 		const stepsWidth = count * cardWidth + (count - 1) * STEP_GAP;
-		// A column is never narrower than its header's or its notes' widest word: a stage
-		// wider than its steps centers them.
 		const notes =
 			from === 0
 				? [
@@ -535,7 +476,6 @@ function bandPlan(
 		HEADER_MIN_HEIGHT,
 		...header.map((name) => boundHeight(name.text, STAGE_FONT)),
 	);
-	// A stage's notes stand under its first column.
 	const pains = stages.map((column) =>
 		column.from === 0 ? noteStack(diagram.stages[column.stage]!.painPoints, column.width) : [],
 	);
@@ -660,17 +600,11 @@ function planJourney(
 }
 
 const aspectOf = (plan: Plan) => (plan.width - 2 * PADDING) / (plan.height - 2 * PADDING);
-/** Whether a placement keeps to JOURNEY_MAX_ELEMENTS, the PNG ceiling and the readable aspect. */
 const fits = (plan: Plan) =>
 	plan.elements <= JOURNEY_MAX_ELEMENTS &&
 	plan.width * (plan.height + BANNER_HEIGHT) <= MAX_AREA &&
 	aspectOf(plan) <= JOURNEY_MAX_ASPECT;
-/** Past this a fallback placement reads too tall: a column of bands no screen shows whole. */
 const MIN_ASPECT = 0.8;
-/**
- * When no placement fits, how far one misses: past JOURNEY_MAX_ELEMENTS first, then past the PNG ceiling and the readable aspect (either way)
- * together, each relative to its bound.
- */
 const excessOf = (plan: Plan): readonly [number, number] => [
 	Math.max(0, plan.elements - JOURNEY_MAX_ELEMENTS),
 	Math.max(0, plan.width * (plan.height + BANNER_HEIGHT) - MAX_AREA) / MAX_AREA +
@@ -678,15 +612,6 @@ const excessOf = (plan: Plan): readonly [number, number] => [
 		Math.max(0, MIN_ASPECT - aspectOf(plan)) / MIN_ASPECT,
 ];
 
-/**
- * The journey's placement: every stage in one band when it reads at
- * JOURNEY_MAX_ASPECT or less, with cards no wider than their text needs,
- * narrowed while every label keeps to MAX_LABEL_LINES and then with a taller
- * curve before a band wraps; otherwise the fewest
- * bands of whole stages that read that narrow, all within the CLI's PNG
- * ceiling; failing that, the placement that overflows the ceiling least,
- * then reads nearest that aspect.
- */
 export function chooseJourneyPlan(diagram: JourneyDiagram): Plan {
 	const { narrowest, needed } = cardWidths(diagram);
 	const stepCounts = diagram.stages.map((stage) => stage.steps.length);
@@ -718,7 +643,6 @@ export function chooseJourneyPlan(diagram: JourneyDiagram): Plan {
 		);
 		if (plan) return plan;
 	}
-	// A stage too long for any band splits across bands, its header marked as continued.
 	for (let bands = 2; bands <= total; bands += 1) {
 		const plan = attempt(splitStages(stepCounts, bands), LEVEL_PITCHES.slice(0, 1));
 		if (plan) return plan;

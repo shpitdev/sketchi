@@ -9,7 +9,6 @@ import {
 	WireframeDocument,
 } from "./wireframe-schemas";
 
-/** Clean authored words once; placement consumes this same recursive tree. */
 export function normalizeWireframe(spec: WireframeDocument): WireframeDiagram {
 	const optional = (key: string, value: string | undefined) =>
 		value && cleanToolString(value) ? { [key]: cleanToolString(value) } : {};

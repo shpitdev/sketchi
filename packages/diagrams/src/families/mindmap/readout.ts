@@ -11,10 +11,8 @@ export interface MindmapLayoutIssue {
 	readonly message: string;
 }
 
-/** Bezier pieces per connector segment, and the longest step between sampled points. */
 const CURVE_STEPS = 12;
 const MAX_STEP = 4;
-/** Where connectors that share a node meet, they may touch this close to it. */
 const JOINT = 3;
 
 function bezier(p0: ScenePoint, p1: ScenePoint, p2: ScenePoint, p3: ScenePoint, t: number) {
@@ -48,7 +46,6 @@ function drawnConnector(arrow: ArrowSceneElement): ScenePoint[] {
 	return drawn;
 }
 
-/** The polyline with no step longer than MAX_STEP, so point tests see every stretch of it. */
 function densify(points: readonly ScenePoint[]): ScenePoint[] {
 	const dense: ScenePoint[] = [points[0]!];
 	for (let index = 1; index < points.length; index += 1) {
@@ -64,7 +61,6 @@ function densify(points: readonly ScenePoint[]): ScenePoint[] {
 	return dense;
 }
 
-/** Strictly inside a node's drawn outline: its ellipse, or its box less a pixel. */
 function inside(point: ScenePoint, node: NodeSceneElement): boolean {
 	if (node.shape === "ellipse") {
 		const a = node.width / 2;
@@ -101,7 +97,6 @@ function near(point: ScenePoint, joints: readonly ScenePoint[]): boolean {
 	return joints.some((joint) => Math.hypot(point.x - joint.x, point.y - joint.y) <= JOINT);
 }
 
-/** Where two connectors meet by design: a shared endpoint they both bind to. */
 function joints(left: ArrowSceneElement, right: ArrowSceneElement): ScenePoint[] {
 	const ends = (arrow: ArrowSceneElement) => [
 		{ id: arrow.sourceNodeId, point: arrow.points[0] },
@@ -112,11 +107,6 @@ function joints(left: ArrowSceneElement, right: ArrowSceneElement): ScenePoint[]
 	);
 }
 
-/**
- * What would make a drawn mindmap misread: topics overlapping, connectors
- * crossing, or a connector running through a topic (its own ends included,
- * away from where it binds), judged on the curves Excalidraw paints.
- */
 export function mindmapLayoutIssues(scene: CanvasSpec): MindmapLayoutIssue[] {
 	const nodes = scene.elements.filter((element) => element.type === "node");
 	const arrows = scene.elements.filter((element) => element.type === "arrow");

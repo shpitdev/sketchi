@@ -30,7 +30,6 @@ export const sequenceFixture = parseSequenceDiagram({
 	],
 }).pipe(Result.getOrThrow);
 
-/** A request path with a nested call, a fire-and-forget event, and returns. */
 export const apiRequestSequence = parseSequenceDiagram({
 	id: "api-request-sequence",
 	title: "API request with cache miss",
@@ -53,7 +52,6 @@ export const apiRequestSequence = parseSequenceDiagram({
 	],
 }).pipe(Result.getOrThrow);
 
-/** A deploy webhook whose participants carry catalog logos. */
 export const deployWebhookLogoSequence = parseSequenceDiagram({
 	id: "deploy-webhook-logos",
 	title: "Deploy webhook",
@@ -73,7 +71,6 @@ export const deployWebhookLogoSequence = parseSequenceDiagram({
 	],
 }).pipe(Result.getOrThrow);
 
-/** Self-messages: consecutive checks inside an active bar, and a retry on an idle lifeline. */
 export const selfMessageSequence = parseSequenceDiagram({
 	id: "self-message-sequence",
 	title: "Login with credential checks",

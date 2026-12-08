@@ -9,15 +9,12 @@ export interface Box {
 	readonly height: number;
 }
 
-/** How a container arranges its children, for the spacing invariant. */
 export interface WireframeFlow {
 	readonly axis: "column" | "row" | "grid";
 	readonly gap: number;
-	/** The free space of a row spread between its children, so gaps vary. */
 	readonly spread: boolean;
 }
 
-/** A component placed: its box, relative to its parent until the screen is placed. */
 export interface Laid {
 	readonly component: WireframeComponent;
 	readonly path: string;
@@ -27,11 +24,8 @@ export interface Laid {
 	y: number;
 	readonly children: Laid[];
 	readonly flow?: WireframeFlow;
-	/** A card or section fills the height of its row or grid line. */
 	readonly stretch: boolean;
-	/** Children placed over the rest: a screen's modals. */
 	readonly overlay?: boolean;
-	/** The height a titled container's title takes, so titles side by side can share one. */
 	readonly titleHeight?: number;
 	readonly look: WireframeLook;
 }

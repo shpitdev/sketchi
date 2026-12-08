@@ -16,7 +16,6 @@ import { SANKEY_LINE_HEIGHT } from "./layout/sankey-metrics";
 
 const SANKEY_MARK_ROLE = "sankey-mark";
 
-/** A Sankey mark keeps its role only while it still reads as one: an unlabeled shape on its Sankey id. */
 export function isStructurallyValidSankeyMark(element: {
 	readonly id: string;
 	readonly nodeId: string;
@@ -31,12 +30,9 @@ export function isStructurallyValidSankeyMark(element: {
 
 const INK = SKETCHI_DIAGRAM_PALETTE.ink;
 const LEADER_INK = SKETCHI_DIAGRAM_PALETTE.muted;
-/** Bands are translucent so overlaps read and the bars stay the strongest marks. */
 const BAND_OPACITY = 45;
-/** Paper behind a middle label lets its bands show faintly through, so they still leave the bar. */
 const KNOCKOUT_OPACITY = 75;
 
-/** Scene ids of a node's bar and label and of a flow's band and value. */
 const sankeyNodeId = (id: string) => `sankey:node:${id}`;
 const sankeyLinkId = (source: string, target: string) => `sankey:link:${source}:${target}`;
 
@@ -106,7 +102,6 @@ function nodeElements(diagram: SankeyDiagram, marks: PlacedSankey, layers: Scene
 	for (const node of marks.nodes) {
 		const nodeId = sankeyNodeId(node.id);
 		if (node.labelBackground) {
-			// Paper behind a middle column's label, so its own bands' edges fade under the text.
 			const knockoutId = `sankey:knockout:${node.id}`;
 			layers.middle.push({
 				type: "node",
@@ -151,7 +146,6 @@ function nodeElements(diagram: SankeyDiagram, marks: PlacedSankey, layers: Scene
 	}
 }
 
-/** Draw placed Sankey marks: bands behind, bars over them, then every label. */
 function sankeySceneFromMarks(diagram: SankeyDiagram, marks: PlacedSankey): CanvasSpec {
 	const layers: SceneLayers = { back: [], middle: [], front: [] };
 	bandElements(diagram, marks, layers);

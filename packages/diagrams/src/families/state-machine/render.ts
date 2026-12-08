@@ -17,7 +17,7 @@ import {
 import { arrowCrossings } from "../../graph/layout-defects";
 import { renderGraphDiagram } from "../../graph/render-graph/render-graph";
 
-/** The machine's own initial pseudostate; state ids never contain ":". */
+/** State ids never contain ":". */
 const INITIAL_ID = ":initial";
 
 /**
@@ -26,13 +26,6 @@ const INITIAL_ID = ":initial";
  */
 const READABLE_ASPECT = 2.2;
 
-/**
- * The graph a state machine draws: an initial dot into the starting state, a
- * frame for each composite with its own initial dot inside, one bullseye per
- * transition into an unlabeled final state, and every transition labeled
- * `event [guard] / action`. A labeled final state draws as its named state
- * followed by a bullseye, which reads the same.
- */
 function stateMachineGraph(diagram: StateMachineDiagram, direction: "TB" | "LR"): GraphInput {
 	const composites = compositeStateIds(diagram);
 	const node = (id: string, label: string, kind: string, group?: string): GraphNode => ({
@@ -55,7 +48,6 @@ function stateMachineGraph(diagram: StateMachineDiagram, direction: "TB" | "LR")
 
 		...(label ? { label } : {}),
 	});
-	// The graph's own edges take ids no authored transition uses.
 	const taken = new Set(diagram.transitions.map((transition) => transition.id));
 	const fresh = (base: string) => {
 		let id = base;
@@ -65,7 +57,6 @@ function stateMachineGraph(diagram: StateMachineDiagram, direction: "TB" | "LR")
 	};
 	const nodes: GraphNode[] = [node(INITIAL_ID, "", "initial")];
 	const edges: GraphEdge[] = [edge(fresh(INITIAL_ID), INITIAL_ID, diagram.initial)];
-	// Each transition into an unlabeled final state ends at a bullseye of its own.
 	const bullseyes = new Map<string, string>();
 	const finals = new Map<string, string[]>();
 	for (const state of diagram.states) {
@@ -120,7 +111,6 @@ function stateMachineGraph(diagram: StateMachineDiagram, direction: "TB" | "LR")
 	};
 }
 
-/** Crossings plus reader-scale findings, judged at the scene's export size. */
 function routingCost(scene: CanvasSpec): number {
 	const arrows = scene.elements.filter((e): e is ArrowSceneElement => e.type === "arrow");
 	return (
@@ -137,12 +127,6 @@ function routingCost(scene: CanvasSpec): number {
 	);
 }
 
-/**
- * Render a state machine in its authored direction or, when it names none, in
- * whichever of left-to-right and top-to-bottom reads better: among layouts
- * whose aspect stays readable, the one with fewer crossings and reader
- * findings (left to right on a tie); otherwise the less elongated one.
- */
 export function renderStateMachineDiagram(diagram: StateMachineDiagram): CanvasSpec {
 	const render = (direction: "TB" | "LR") =>
 		renderGraphDiagram(stateMachineGraph(diagram, direction), diagram, { pairedReturns: true });

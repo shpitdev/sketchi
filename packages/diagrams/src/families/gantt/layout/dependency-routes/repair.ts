@@ -4,13 +4,10 @@ import { placeRoute } from "./place-route";
 import { routeConflicts, runsCross } from "./route-conflicts";
 import { addRoute, rebuildRoutes, type Routing } from "./routing-state";
 
-/** Rerouting passes over routes that pass an arrowhead or lie along another route. */
 const REPAIR_PASSES = 2;
 
-/** How arrival orders compare once their conflicts tie: length, plus this per bend and per crossing. */
 const REORDER_BEND_COST = 24;
 const REORDER_CROSSING_COST = 60;
-/** Arrivals into one successor are tried in the other order once they detour this far in all. */
 const REORDER_DETOUR = 60;
 
 export function kinOf(routing: Routing, index: number, at: number) {
@@ -21,7 +18,6 @@ export function kinOf(routing: Routing, index: number, at: number) {
 	};
 }
 
-/** How often a route passes another's arrowhead or lies along another route, either way round. */
 function conflictsOf(routing: Routing, index: number): number {
 	const own = routing.placed[index]!;
 	let count = 0;
@@ -40,7 +36,6 @@ function routeLength(points: readonly RoutePoint[]): number {
 	);
 }
 
-/** How often a route crosses the others. */
 export function crossingsOf(routing: Routing, index: number): number {
 	const runs = routeSegments(routing.placed[index]!);
 	let count = 0;
@@ -52,7 +47,6 @@ export function crossingsOf(routing: Routing, index: number): number {
 	return count;
 }
 
-/** How routes read: their conflicts first, then their length, bends, kinks and crossings. */
 interface Standing {
 	readonly conflicts: number;
 	readonly drawn: number;
@@ -78,7 +72,6 @@ function better(a: Standing, b: Standing): boolean {
 	return a.conflicts < b.conflicts || (a.conflicts === b.conflicts && a.drawn < b.drawn - 1e-6);
 }
 
-/** Whether arrivals detour, cross or conflict: only those are worth trying in another order. */
 function strained(routing: Routing, indices: readonly number[]): boolean {
 	return (
 		indices.some((index) => conflictsOf(routing, index) > 0 || crossingsOf(routing, index) > 0) ||
@@ -90,11 +83,6 @@ function strained(routing: Routing, indices: readonly number[]): boolean {
 	);
 }
 
-/*
- * Arrivals into one successor take its entries in routing order, so the first can take the
- * entry that suits a later one. Try them in reverse and keep whichever order draws shorter,
- * straighter routes with fewer conflicts.
- */
 export function reorderArrivals(routing: Routing): void {
 	const { dependencies, placed, split } = routing;
 	const arrivals = new Map<string, number[]>();
@@ -103,7 +91,6 @@ export function reorderArrivals(routing: Routing): void {
 	);
 	for (const [target, indices] of arrivals) {
 		if (indices.length < 2 || !strained(routing, indices)) continue;
-		// The other order; into a milestone, also the entries above and below its left vertex first.
 		const plans = [
 			{ order: indices.toReversed(), split: false },
 			...(routing.chart.schedules.get(target)!.milestone ? [{ order: indices, split: true }] : []),
@@ -114,10 +101,7 @@ export function reorderArrivals(routing: Routing): void {
 			split: false,
 		};
 		for (const plan of plans) {
-			// Without search budget left, another plan could only take the corridor.
 			if (routing.budget.remaining <= 0) break;
-			// The entries beside a milestone's vertex are worth trying only while arrivals still
-			// cross or kink.
 			if (plan.split) {
 				indices.forEach((index, at) => (placed[index] = kept.routes[at]));
 				const troubled = indices.some(
@@ -148,7 +132,6 @@ export function reorderArrivals(routing: Routing): void {
 	}
 }
 
-/** A new route for one dependency around all the others, leaving the drawing as it was. */
 function tryAgain(routing: Routing, index: number): RoutePoint[] | undefined {
 	if (routing.reroutes >= REPAIR_PASSES * routing.dependencies.length) return undefined;
 	routing.reroutes += 1;
@@ -161,10 +144,6 @@ function tryAgain(routing: Routing, index: number): RoutePoint[] | undefined {
 	return points;
 }
 
-/**
- * Clear a conflict between a route and the one whose arrowhead it passes: reroute either,
- * and keep whichever change leaves the pair with the fewest conflicts, then the shortest.
- */
 function resolve(routing: Routing, passer: number, owner: number): boolean {
 	const { placed, versions } = routing;
 	const pair = [passer, owner];
@@ -191,12 +170,6 @@ function resolve(routing: Routing, passer: number, owner: number): boolean {
 	return true;
 }
 
-/*
- * Repair: a route placed early may lie where a later arrowhead had to land, or a
- * crowded fallback may pass one. Reroute each route that comes near another's
- * arrowhead or lies along another route, now that every other route is known, and
- * keep the new route only when it has fewer such conflicts.
- */
 export function repairConflicts(routing: Routing): void {
 	const { placed, versions } = routing;
 	// Each conflicting pair is resolved once; again only once either route has changed.

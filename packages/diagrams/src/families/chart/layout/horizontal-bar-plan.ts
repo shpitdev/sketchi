@@ -14,7 +14,6 @@ import { wrapped } from "./text-wrap";
 import { scaleWithRoom, valueAxis, type ValueAxis, widestTick } from "./value-axis";
 import { extendScale, type ValueScale } from "./value-scale";
 
-/** Horizontal bars run this far at full scale. */
 const BAR_PLOT_WIDTH = 480;
 const CATEGORY_LABEL_MAX_WIDTH = 220;
 
@@ -42,10 +41,6 @@ interface BarFrame {
 	readonly zeroX: number;
 }
 
-/**
- * Stacked segments in pixels. A value fits inside when its text box does; any other sits in
- * a row below the stack.
- */
 function barSegments(plan: BarPlan, thickness: number, scale: ValueScale): BarSegment[][] {
 	const unit = BAR_PLOT_WIDTH / (scale.max - scale.min);
 	const x = (value: number) => (value - scale.min) * unit;
@@ -70,13 +65,8 @@ function barSegments(plan: BarPlan, thickness: number, scale: ValueScale): BarSe
 	});
 }
 
-/**
- * Tick labels must clear each other along the bottom, so the scale takes fewer intervals
- * when they do not; stacked, it grows a step until negative labels fit left of zero.
- */
 function barScale(plan: BarPlan, thickness: number): ValueScale {
 	const width = BAR_PLOT_WIDTH;
-	// Every label that sits past a bar's end, with the value that end reaches.
 	const endLabels = plan.stacked
 		? plan.totals.flatMap((total) => [total.up, total.down].filter((label) => label !== undefined))
 		: plan.labels.flat();
@@ -114,7 +104,6 @@ function barFrame(plan: BarPlan): BarFrame {
 	const { diagram, stacked } = plan;
 	const bars = stacked ? 1 : diagram.series.length;
 	const valueHeight = measure("0", VALUE_FONT).height;
-	// Grouped bars stay tall enough for the value beside each one.
 	const thickness = bars === 1 ? 24 : Math.max(valueHeight - 2, Math.round(44 / bars));
 	const groupHeight = bars * thickness + (bars - 1) * BAR_GAP;
 	const natural = Math.max(
@@ -245,10 +234,6 @@ function placeBarTotals(sheet: MarkSheet, frame: BarFrame, c: number, center: nu
 		);
 }
 
-/**
- * Outside labels line up in a row under the stack, each on an elbow leader.
- * Labels keep to their own side of the bold zero baseline.
- */
 function placeOutsideBarLabels(
 	sheet: MarkSheet,
 	frame: BarFrame,
@@ -305,7 +290,6 @@ function placeOutsideBarLabels(
 
 function placeBarCategory(sheet: MarkSheet, frame: BarFrame, c: number): void {
 	const { band, rowSpace, groupHeight } = frame;
-	// Bars center in the band above any row of outside labels.
 	const center = band * c + (band - rowSpace) / 2;
 	const name = frame.names[c]!;
 	sheet.text(

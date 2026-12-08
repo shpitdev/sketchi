@@ -45,7 +45,6 @@ interface LineFrame {
 	readonly axis: ValueAxis;
 	readonly valueLabels: readonly Measured[] | undefined;
 	readonly labelBoxes: Box[] | undefined;
-	/** Values that cannot sit on their points, one row per series. */
 	readonly table: readonly (readonly Measured[])[] | undefined;
 	readonly plotRight: number;
 }
@@ -73,7 +72,6 @@ function segmentHitsBox(segment: Segment, box: Box): boolean {
 	return corners.some((corner, index) => cross(from, to, corner, corners[(index + 1) % 4]!));
 }
 
-/** Diagonal spots clear the point's own marker; the far spots clear steep segments. */
 function labelSpots(
 	series: readonly number[],
 	index: number,
@@ -113,7 +111,6 @@ function labelSpots(
 				: [below, belowLeft, belowRight, farBelow, above, farAbove];
 }
 
-/** Place every point label clear of every line, marker and other label, or none. */
 function placePointLabels(
 	diagram: ChartDiagram,
 	valueLabels: readonly Measured[],
@@ -134,7 +131,6 @@ function placePointLabels(
 			to: { x: xOf(index + 1), y: yOf(value) },
 		})),
 	);
-	// The zero baseline is a bold rule; labels keep clear of it like any line.
 	if (scale.min < 0 && scale.max > 0)
 		segments.push({ from: { x: 0, y: yOf(0) }, to: { x: band * n, y: yOf(0) } });
 	const markers = points.map((point) => ({
@@ -168,10 +164,6 @@ function placePointLabels(
 	return placed;
 }
 
-/**
- * Each label takes its preferred clear spot; the scale grows a step wherever that spot
- * leaves the plot, rather than pushing a peak's label under its point.
- */
 function scaleForPointLabels(
 	diagram: ChartDiagram,
 	valueLabels: readonly Measured[] | undefined,
@@ -200,7 +192,6 @@ function scaleForPointLabels(
 function lineFrame(diagram: ChartDiagram): LineFrame {
 	const n = diagram.categories.length;
 	const parts = unitParts(diagram.unit);
-	// Every category is named: points spread until each name wraps to two lines.
 	let band = bandForLabels(
 		diagram.categories,
 		Math.max(Math.min(COLUMN_TARGET_WIDTH / n, 120), 36, MIN_PLOT_WIDTH / n),
@@ -295,7 +286,6 @@ function placeLineSeries(sheet: MarkSheet, frame: LineFrame): void {
 	});
 }
 
-/** Keys line up in one column, each series name left-aligned after its key. */
 function placeValueTable(
 	sheet: MarkSheet,
 	frame: LineFrame,

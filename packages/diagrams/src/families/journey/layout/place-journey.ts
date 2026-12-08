@@ -142,7 +142,6 @@ const centeredText = (text: Measured, x: number, y: number): JourneyText => ({
 	maxWidth: text.width,
 });
 
-/** Where a score sits on a band's experience row: 5 at the top, 1 at the bottom. */
 function scoreY(experienceTop: number, score: number, pitch: number): number {
 	return experienceTop + EXPERIENCE_TOP_PAD + (JOURNEY_MAX_SCORE - score) * pitch;
 }
@@ -180,7 +179,6 @@ function placeTitle(plan: Plan): Pick<JourneyLayout, "title" | "subtitles"> {
 	return { title, subtitles };
 }
 
-/** A face: its circle, two eyes and a mouth that smiles, sets flat or frowns with the score. */
 function placeFace(center: Point, score: number): JourneyFace {
 	const radius = FACE_SIZE / 2;
 	const eye = (dx: number): JourneyBox => ({
@@ -189,7 +187,6 @@ function placeFace(center: Point, score: number): JourneyFace {
 		width: 4,
 		height: 4,
 	});
-	// Corners and middle of the mouth: the middle dips for a smile and rises for a frown.
 	const bend = (score - JOURNEY_NEUTRAL_SCORE) * 2.5;
 	const mouthY = center.y + 5 - bend / 2;
 	return {
@@ -246,8 +243,6 @@ function placeStep(
 		stage: column.stage,
 		index,
 		card: { x: left, y: rows.cardsTop, width: plan.cardWidth, height: band.cardHeight },
-		// The label is the card's own text. Where any card carries details, every label
-		// stands at its card's top, so the row reads level; the details sit at the foot.
 		label: {
 			text: label.text,
 			x: round(centerX),
@@ -346,8 +341,6 @@ function placeRowLabels(
 	};
 }
 
-// The scale at the row's left, a label per level; faint rules mark every level but
-// neutral, whose dashed baseline runs on its own.
 function placeLevels(
 	plan: Plan,
 	band: BandPlan,
@@ -374,8 +367,6 @@ function placeLevels(
 	});
 }
 
-// A wrapped curve runs on: dashed out of a band toward the next step's score, and dashed
-// into the next band from the last one's.
 function curveRunOn(
 	diagram: JourneyDiagram,
 	plan: Plan,

@@ -24,12 +24,10 @@ export const CORNER_CLEARANCE = 16;
 
 type Boxes = ErPlacement["boxes"];
 
-/** Where an end's row or band sits on the canvas. */
 function rowOf(end: PinnedEnd, boxes: Boxes): number {
 	return boxes.get(end.link[end.end].entity)!.y + end.row;
 }
 
-/** Where an end's port sits on the canvas. */
 function portOf(end: PinnedEnd, boxes: Boxes): number {
 	return boxes.get(end.link[end.end].entity)!.y + end.y;
 }
@@ -49,10 +47,6 @@ function sameColumn(boxes: Boxes, a: PinnedEnd, b: PinnedEnd): boolean {
 	return sharesColumn(boxes.get(a.link[a.end].entity)!, boxes.get(b.link[b.end].entity)!);
 }
 
-/**
- * How far an end's table side stands inside its column's outer edge: runs
- * count from that edge, so lines of narrower tables turn in line with the rest.
- */
 function insetOf(end: PinnedEnd, boxes: Boxes): number {
 	const box = boxes.get(end.link[end.end].entity)!;
 	const column = [...boxes.values()].filter((other) => sharesColumn(other, box));
@@ -65,7 +59,6 @@ function partnerOf(ends: readonly PinnedEnd[], end: PinnedEnd): PinnedEnd {
 	return ends.find((other) => other.link === end.link && other !== end)!;
 }
 
-/** The ends on each side of each row; ends over a table's top stand apart. */
 export function rowGroups(ends: readonly PinnedEnd[]): PinnedEnd[][] {
 	const rows = new Map<string, PinnedEnd[]>();
 	for (const end of ends) {
@@ -76,11 +69,6 @@ export function rowGroups(ends: readonly PinnedEnd[]): PinnedEnd[][] {
 	return [...rows.values()];
 }
 
-/**
- * One side of a row's ends in port order: lines climbing, loops within the
- * column (which turn nearest) then the farthest first, lines level with their
- * partners, then lines dropping, so none crosses another.
- */
 export function portOrder(
 	row: readonly PinnedEnd[],
 	ends: readonly PinnedEnd[],
@@ -97,11 +85,6 @@ export function portOrder(
 	};
 }
 
-/**
- * Each end's line on a row grown to `lines` lines, from its first: lines
- * climbing take the top ones, lines level with their partners the next, and
- * lines dropping the bottom ones.
- */
 export function lineSlots(
 	order: ReturnType<typeof portOrder>,
 	lines: number,
@@ -138,17 +121,6 @@ export function endAnchors(
 	);
 }
 
-/**
- * Every end has a port of its own, so no two lines share a run or a head.
- * Ends on one side of a plain row spread a port step apart around its middle
- * in port order; on a grown row each takes a line of its own, a line apart
- * around its middle, so lines beside each other stay as far apart as rows of
- * text, or, `packed`, they spread as on a plain row. Lines climbing turn at
- * runs of their own from the column's edge, the farthest first so the nearer
- * nest inside it; so do lines dropping. An end alone on its row then meets
- * its partner's port level where that port lies within its row, so a line
- * between level rows runs straight.
- */
 function spreadPorts(
 	ends: readonly PinnedEnd[],
 	boxes: Boxes,
@@ -188,8 +160,6 @@ function spreadPorts(
 		const port = portOf(partner, boxes) - (rowOf(end, boxes) - end.row);
 		if (port >= lowest(end) && port <= highest(end)) end.y = port;
 	}
-	// An end alone on its row turns at the end run from its column's edge too,
-	// clear of the marks on any wider table's side in that column.
 	for (const end of ends)
 		if (end.side !== "top" && !runs.has(end) && insetOf(end, boxes) > 0)
 			runs.set(end, insetOf(end, boxes) + END_RUN);
@@ -210,14 +180,6 @@ function spreadPorts(
 	return runs;
 }
 
-/**
- * Hold the ports down one side of a table apart: ports of neighboring rows at
- * least a mark's reach apart, so no end's bar or foot reaches across another
- * row's line, and ports of one row as far apart as every port fitting within
- * its own row's band then allows, up to a port step. Each port moves from
- * where its row put it only as far as that takes, and none comes nearer a
- * corner than the router allows. `side` runs top to bottom.
- */
 function keepClear(
 	side: readonly PinnedEnd[],
 	lowest: (end: PinnedEnd) => number,
@@ -242,7 +204,6 @@ function keepClear(
 			if (fits(middle)) low = middle;
 			else high = middle;
 		}
-	// The lowest each port may sit and still leave room for the ports below it.
 	const latest = side.map(highest);
 	for (let index = side.length - 2; index >= 0; index -= 1)
 		latest[index] = Math.min(latest[index]!, latest[index + 1]! - apart(low, index + 1));
@@ -254,12 +215,6 @@ function keepClear(
 	}
 }
 
-/**
- * A loop between two tables of one column, or from a table to itself, turns
- * at one line for both its ends: at its own slot's run from the column's edge,
- * so it nests among the row's other lines, and outside any shorter loop on
- * that side whose rows it spans.
- */
 function loopRuns(ends: readonly PinnedEnd[], boxes: Boxes, runs: Map<PinnedEnd, number>): void {
 	const loops = ends
 		.filter((end) => end.end === "parent")

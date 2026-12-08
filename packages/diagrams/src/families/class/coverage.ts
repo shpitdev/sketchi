@@ -11,7 +11,6 @@ import {
 } from "../request-coverage";
 import type { ClassDiagram, ClassNode, ClassRelationship } from "./document/class-schemas";
 
-/** What a class diagram can miss of the classes, fields and relationships its request declares. */
 type ClassCoverageCode =
 	| "class_missing"
 	| "class_field_missing"
@@ -29,14 +28,12 @@ interface DeclaredClass {
 	readonly name: string;
 	readonly parents: readonly string[];
 	readonly fields: readonly DeclaredField[];
-	/** Every identifier in the declaration, members and bodies included. */
 	readonly mentions: ReadonlySet<string>;
 }
 
 const DECLARATION =
 	/\b(?:(?:public|private|protected|internal|abstract|export|final|sealed|static|data|open)\s+)*(class|interface|enum|record)\s+([A-Za-z_]\w*)(?:\s*<[^<>{}]*(?:<[^<>{}]*>[^<>{}]*)*>)?((?:\s+(?:extends|implements)\s+[\w.<>~]+(?:\s*,\s*[\w.<>~]+)*)*)\s*(?::\s*[\w.<>~,\s]+?)?\s*\{/gu;
 
-/** The text between a "{" and its matching "}", and its top level without nested bodies. */
 function braceBody(source: string, open: number): { readonly all: string; readonly top: string } {
 	let depth = 0;
 	let top = "";
@@ -74,7 +71,6 @@ function declaredField(statement: string): DeclaredField | undefined {
 		const name = value.slice(0, colon).replace(/[?!]$/u, "").trim();
 		return /^[A-Za-z_]\w*$/u.test(name) ? { name, type: value.slice(colon + 1).trim() } : undefined;
 	}
-	// Join a generic's arguments, so "Map<String, Room> rooms" keeps its type whole.
 	const joined = value.replace(/<[^<>]*(?:<[^<>]*>[^<>]*)*>/gu, (generic) =>
 		generic.replace(/\s+/gu, ""),
 	);
@@ -109,7 +105,6 @@ function declaredClasses(request: string): DeclaredClass[] {
 const MERMAID_RELATION =
 	/^\s*([A-Za-z_]\w*)\s*(?:"[^"]*"\s*)?(?:<\|--|--\|>|\*--|--\*|o--|--o|-->|<--|\.\.>|<\.\.|\.\.\|>|<\|\.\.|--|\.\.)\s*(?:"[^"]*"\s*)?([A-Za-z_]\w*)/gmu;
 
-/** The request without its class declarations and their bodies: the prose around the code. */
 function outsideDeclarations(request: string): string {
 	let prose = "";
 	let from = 0;
@@ -123,7 +118,6 @@ function outsideDeclarations(request: string): string {
 	return prose + request.slice(from);
 }
 
-/** Clauses of the prose, for whole-part statements such as "a library is composed of its branches". */
 function proseClauses(prose: string): string[][] {
 	return prose
 		.split(/[.;:\n]|,\s*(?:and|but|while)\s+/u)
@@ -131,7 +125,6 @@ function proseClauses(prose: string): string[][] {
 		.filter((clause) => clause.length > 0);
 }
 
-/** "WeatherStation" as the words of a sentence: "weather station". */
 const nameStems = (name: string) => stems(name.replace(/([a-z0-9])([A-Z])/gu, "$1 $2"));
 
 function classIssues(request: string, diagram: ClassDiagram): CoverageIssue<ClassCoverageCode>[] {
@@ -227,17 +220,11 @@ function classIssues(request: string, diagram: ClassDiagram): CoverageIssue<Clas
 	return issues;
 }
 
-/** A sentence that makes one thing part of another: "is composed of", "aggregates", "made of", "owns". */
 const WHOLE_PART =
 	/\b(?:compos\w*|aggregat\w*|made (?:up )?of|consists? of|comprised? of|part of|owns?|owned by)\b/iu;
 const MERMAID_WHOLE_PART =
 	/^\s*([A-Za-z_]\w*)\s*(?:"[^"]*"\s*)?(?:\*--|--\*|o--|--o)\s*(?:"[^"]*"\s*)?([A-Za-z_]\w*)/gmu;
 
-/**
- * Compositions between declared classes that the request supports as a relationship but never
- * states as whole and part: a field typed with another class is an association unless a
- * sentence calls the pair composed.
- */
 function unstatedWholeParts(
 	request: string,
 	diagram: ClassDiagram,
@@ -259,7 +246,6 @@ function unstatedWholeParts(
 	const nameOfId = new Map(diagram.classes.map((entry) => [entry.id, entry]));
 	return diagram.relationships.flatMap((relationship) => {
 		const kind = relationship.kind;
-		// An aggregation of a collection field reads as a loose whole; a composition claims ownership.
 		if (kind !== "composition" || unstated.has(relationship)) return [];
 		const ends = [relationship.from, relationship.to].map((end) => end.split(".")[0] ?? "");
 		const [a, b] = ends.map((end) =>
@@ -281,7 +267,6 @@ function unstatedWholeParts(
 	});
 }
 
-/** Relationships between declared classes that no member, signature, body or sentence supports. */
 function unstatedRelationships(
 	request: string,
 	diagram: ClassDiagram,
@@ -331,10 +316,6 @@ function relationshipLinks(
 	);
 }
 
-/**
- * Whether a repair keeps every class with its fields, and every relationship except one the
- * check found unstated.
- */
 function keepsClassStructure(
 	request: string,
 	original: ClassDiagram,

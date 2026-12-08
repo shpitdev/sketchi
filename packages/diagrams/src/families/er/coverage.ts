@@ -9,7 +9,6 @@ import {
 } from "../request-coverage";
 import type { ErDiagram, ErEntity, ErRelationship } from "./document";
 
-/** What an ER diagram can miss of the tables its request creates as SQL. */
 type ErCoverageCode =
 	| "er_table_missing"
 	| "er_column_missing"
@@ -191,7 +190,6 @@ function relationshipLinks(diagram: ErDiagram): string[] {
 	);
 }
 
-/** Whether a repair keeps every table with its columns, and every relationship. */
 function keepsErStructure(_request: string, original: ErDiagram, repaired: ErDiagram): boolean {
 	return (
 		keepsLabels(original.entities, repaired.entities, entityLabel) &&

@@ -16,10 +16,8 @@ import { DiagramStyle, SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
 
 const sankeyDiagramType = "sankey" as const;
 
-/** Larger flows stop reading as one diagram; split them by stage or fold small flows together. */
 const SANKEY_MAX_NODES = 40;
 export const SANKEY_MAX_LINKS = 100;
-/** Stages past this many columns read too wide. */
 const SANKEY_MAX_COLUMNS = 8;
 const SANKEY_MAX_LABEL_LENGTH = 48;
 const SANKEY_MAX_LINK_LABEL_LENGTH = 40;
@@ -27,38 +25,28 @@ const SANKEY_MAX_ISSUES = 20;
 
 const HexColor = Schema.String.check(Schema.isPattern(/^#[0-9a-fA-F]{6}$/u));
 
-/** One stage of a flow, drawn as a bar as tall as the larger of its in and out totals. */
 const SankeyNode = Schema.Struct({
 	id: Schema.NonEmptyString,
 	label: Schema.NonEmptyString,
-	/** Colors the bar and every flow leaving it; a stable palette color when omitted. */
 	color: Schema.optionalKey(HexColor),
 }).annotate({ identifier: "SankeyNode" });
 
 interface SankeyNode extends Schema.Schema.Type<typeof SankeyNode> {}
 
-/** A flow of `value` from one node to another, drawn as a band as wide as its value. */
 const SankeyLink = Schema.Struct({
 	source: Schema.NonEmptyString,
 	target: Schema.NonEmptyString,
 	value: Schema.Finite,
-	/** Drawn with the flow's value, such as what the flow carries. */
 	label: Schema.optionalKey(Schema.NonEmptyString),
 }).annotate({ identifier: "SankeyLink" });
 
 interface SankeyLink extends Schema.Schema.Type<typeof SankeyLink> {}
 
-/**
- * A Sankey diagram: nodes and the weighted flows between them, running one
- * way from sources to sinks. The renderer owns every coordinate, column and
- * band width.
- */
 export const SankeyDocument = Schema.Struct({
 	id: Schema.optionalKey(Schema.NonEmptyString),
 	title: Schema.NonEmptyString,
 	nodes: Schema.Array(SankeyNode).pipe(Schema.mutable, Schema.check(Schema.isMinLength(2))),
 	links: Schema.Array(SankeyLink).pipe(Schema.mutable, Schema.check(Schema.isMinLength(1))),
-	/** Value unit, formatted as charts format it: "$" → $12, "$M" → $12M, "%" → 12%, "GWh" → 12 GWh. */
 	unit: Schema.optionalKey(Schema.NonEmptyString),
 	style: DiagramStyle.pipe(
 		Schema.withDecodingDefaultKey(Effect.succeed({ ...SKETCHI_DIAGRAM_STYLE })),
@@ -91,7 +79,6 @@ type SankeyValidationIssueCode = typeof SankeyValidationIssueCodeSchema.Type;
 
 export const SankeyValidationIssue = Schema.Struct({
 	code: SankeyValidationIssueCodeSchema,
-	/** Dotted path into the diagram, for example `links.[3].target`. */
 	path: Schema.NonEmptyString,
 	message: Schema.NonEmptyString,
 	hint: Schema.NonEmptyString,
@@ -99,7 +86,6 @@ export const SankeyValidationIssue = Schema.Struct({
 
 export interface SankeyValidationIssue extends Schema.Schema.Type<typeof SankeyValidationIssue> {}
 
-/** Ids on one cycle of links, in flow order, or undefined when the flows run one way. */
 function sankeyCycle(
 	links: readonly Pick<SankeyLink, "source" | "target">[],
 ): string[] | undefined {
@@ -125,12 +111,7 @@ function sankeyCycle(
 	);
 }
 
-/**
- * Each node's column: the longest run of links from any source (a node with
- * no inflow) to it. A sink (a node nothing flows out of) fed by several nodes,
- * such as a shared drop-off or an outcome, aligns with the last column; a sink
- * fed by one node stays beside it. Assumes the links run one way.
- */
+/** Assumes the links run one way. */
 export function sankeyColumns(
 	diagram: Pick<SankeyDiagram, "nodes" | "links">,
 ): ReadonlyMap<string, number> {
@@ -159,18 +140,12 @@ export function sankeyColumns(
 	return columns;
 }
 
-/** Fraction digits a value carries, read from its shortest round-trip form. */
 function decimalsOf(value: number): number {
 	const [mantissa, exponent = "0"] = Str.split(Math.abs(value).toString(), "e");
 	return Math.max(0, (Str.split(mantissa, ".")[1]?.length ?? 0) - Number(exponent));
 }
 
-/**
- * A sum of authored values without floating-point noise: rounded to the finest
- * precision among them, never coarser, so 0.1 + 0.2 reads 0.3 while 1e-13 and
- * 0.1234567890123 keep every digit. Precisions past toFixed's reach (finer than
- * 1e-100) keep 15 significant digits.
- */
+/** Precisions past toFixed's reach (finer than 1e-100) keep 15 significant digits. */
 function sankeySum(values: readonly number[]): number {
 	const decimals = Math.max(0, ...Arr.map(values, decimalsOf));
 	const total = Arr.reduce(values, 0, (sum, value) => sum + value);
@@ -180,11 +155,9 @@ function sankeySum(values: readonly number[]): number {
 export interface SankeyNodeTotals {
 	readonly inflow: number;
 	readonly outflow: number;
-	/** The larger of the two, which the node's bar and label show. */
 	readonly total: number;
 }
 
-/** Each node's inflow, outflow and the total it shows. */
 export function sankeyNodeTotals(
 	diagram: Pick<SankeyDiagram, "nodes" | "links">,
 ): ReadonlyMap<string, SankeyNodeTotals> {
@@ -451,13 +424,6 @@ function numeric(value: unknown): unknown {
 	return Str.trim(value) !== "" && Number.isFinite(parsed) ? parsed : value;
 }
 
-/**
- * Read the ways people write a Sankey into the canonical shape: `flows` or
- * `edges` for links, `from`/`to` for source and target, `amount`, `weight` or
- * `count` for value, nodes written as bare names or with `name` for label,
- * links that name nodes by label, and links alone with no node list (each name
- * becomes a node).
- */
 export function resolveSankeyShorthand(input: unknown): unknown {
 	if (!Predicate.isObject(input)) return input;
 	const { flows, edges, connections, ...diagram } = input;
@@ -619,7 +585,6 @@ export function normalizeSankey(spec: SankeyDocument): SankeyDiagram {
 	};
 }
 
-/** Counts and domain nouns shown by generation consumers. */
 export function counts(diagram: SankeyDiagram) {
 	return {
 		nodeCount: diagram.nodes.length,

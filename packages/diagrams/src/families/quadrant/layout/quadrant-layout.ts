@@ -13,9 +13,7 @@ import {
 	wrapped,
 } from "./text-metrics";
 
-/** The plot's side, in pixels; a crowded chart grows through these until its labels read. */
 const QUADRANT_PLOT_SIZES = [560, 640, 720, 800, 880, 960] as const;
-/** A chart with no more labels than this blocked as it stops growing sets them smaller first. */
 const FEW_BLOCKED = 3;
 /**
  * The spot checks a chart its first search leaves blocked may spend on the rest, so a chart
@@ -33,10 +31,6 @@ interface PlotSizeSearch {
 	next: number;
 }
 
-/**
- * The smallest plot every name's longest word fits in a quadrant of, and whose x axis
- * holds its two end labels side by side; none when even the largest plot cannot.
- */
 function minimumPlotSize(diagram: QuadrantDiagram): number | undefined {
 	const name = Math.max(
 		...QUADRANT_KEYS.map((key) => widestWord(diagram.quadrants[key], NAME_FONT)),
@@ -48,10 +42,6 @@ function minimumPlotSize(diagram: QuadrantDiagram): number | undefined {
 	return QUADRANT_PLOT_SIZES.find((size) => name <= size / 2 - 2 * NAME_PAD && ends <= size);
 }
 
-/**
- * The smallest plot whose labels all sit clear, and beside their dots for all but a few;
- * a chart with no such plot is rejected with a repair hint.
- */
 export function planQuadrantLayout(
 	diagram: QuadrantDiagram,
 ): Result.Result<QuadrantPlan, QuadrantValidationError> {
@@ -75,14 +65,12 @@ export function planQuadrantLayout(
 			const fallback = tryRemainingSizes(search);
 			if (fallback) return fallback;
 		}
-		// A chart that still cannot place every label clear is rejected, never drawn unreadable.
 		if (search.best!.blocked || search.best!.covered)
 			return yield* Result.fail(tooCrowdedError(search.best!));
 		return search.best!;
 	});
 }
 
-// A plan is worse with more labels blocked, then more leaders over dots, then more leaders.
 function score(plan: QuadrantPlan): number[] {
 	return [plan.blocked + plan.covered, plan.overDots, plan.leaders];
 }
@@ -101,12 +89,9 @@ function done(search: PlotSizeSearch, plan: QuadrantPlan): boolean {
 	return clean(plan) && plan.leaders <= search.allowance + plan.clumped;
 }
 
-/** One plot size's plan, kept when it reads better than the best so far. */
 function attemptSize(search: PlotSizeSearch, size: number): QuadrantPlan {
 	const { diagram, work } = search;
 	let plan = planLayout(diagram, size, { work });
-	// A plot this crowded grows before it retries: names give a blocked label more room
-	// and the labels try again, and past that, leaders may pass over other dots.
 	const retry = plan.blocked > 0 && plan.blocked <= Math.max(3, diagram.points.length / 4);
 	if (retry) {
 		const again = planLayout(diagram, size, { crowded: new Set(plan.blockedPoints), work });
@@ -124,8 +109,6 @@ function attemptSize(search: PlotSizeSearch, size: number): QuadrantPlan {
 	return plan;
 }
 
-// The largest plot sets its labels a size smaller, searches longer, and only then lets
-// leaders pass over other dots.
 function shrinkLabels(search: PlotSizeSearch): void {
 	const { diagram, work } = search;
 	const crowded = new Set(search.best!.blockedPoints);
@@ -147,10 +130,6 @@ function shrinkLabels(search: PlotSizeSearch): void {
 	search.shrunk = search.best;
 }
 
-// The cheapest search first: a chart grows until its labels sit clear with few leaders,
-// and stops growing for fewer leaders once two larger plots in a row read no better, or
-// for clear labels once two larger plots in a row block no fewer. With a few labels still
-// blocked, the largest plot then sets them smaller.
 function growUntilClear(search: PlotSizeSearch): QuadrantPlan | undefined {
 	const { sizes } = search;
 	let previous: number | undefined;
@@ -171,8 +150,6 @@ function growUntilClear(search: PlotSizeSearch): QuadrantPlan | undefined {
 	return undefined;
 }
 
-// A chart still blocked tries every size it skipped, then the smaller labels again from
-// the best of those, within a fixed budget of spot checks.
 function tryRemainingSizes(search: PlotSizeSearch): QuadrantPlan | undefined {
 	const { sizes, work } = search;
 	work.limit = work.spent + FALLBACK_WORK;

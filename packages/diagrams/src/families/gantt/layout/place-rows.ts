@@ -11,7 +11,6 @@ import {
 import type { DependencyRoute } from "./dependency-routes/routing-state";
 import { roundPoint, type ChartPlacer, type PlacedArrow } from "./placed-items";
 
-/** Each phase's name and span in the table. */
 export function placePhases(placer: ChartPlacer, chart: Chart): void {
 	for (const row of chart.rows) {
 		if (row.kind !== "phase") continue;
@@ -41,7 +40,6 @@ export function placePhases(placer: ChartPlacer, chart: Chart): void {
 	}
 }
 
-/** Bars and milestones in the plot; names and dates in the table. */
 export function placeTasks(
 	placer: ChartPlacer,
 	chart: Chart,
@@ -141,14 +139,12 @@ function withArrowheadRun(points: readonly RoutePoint[]): RoutePoint[] {
 	];
 }
 
-/** The length of a route's final run that its arrowhead covers. */
 function arrowheadRun(points: readonly RoutePoint[]): number {
 	const end = points.at(-1)!;
 	const before = points.at(-2)!;
 	return Math.abs(end.y - before.y) < 0.01 ? ROUTE_APPROACH : ROUTE_VERTICAL_APPROACH;
 }
 
-/** A task id with `%` and `:` escaped, so a dependency's two ids never run together. */
 function escapeId(id: string): string {
 	return id.replaceAll("%", "%25").replaceAll(":", "%3A");
 }

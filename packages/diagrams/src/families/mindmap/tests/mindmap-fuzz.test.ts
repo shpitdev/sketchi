@@ -67,7 +67,6 @@ interface Outline {
 	readonly children: Outline[];
 }
 
-/** A random tree: up to `limit` topics, bushy near the center and thinning with depth. */
 function randomOutline(next: () => number, limit: number): Outline {
 	let count = 1;
 	const label = () => {
@@ -92,7 +91,6 @@ function randomOutline(next: () => number, limit: number): Outline {
 	return grow(0);
 }
 
-/** The tree's shape for a failure message: child counts, nested. */
 function sketch(outline: Outline): string {
 	return outline.children.length === 0
 		? "."
@@ -109,7 +107,6 @@ function nodesOf(scene: CanvasSpec): NodeSceneElement[] {
 	return scene.elements.filter((element) => element.type === "node");
 }
 
-/** Width over height and height over width of the exported drawing. */
 function exportAspects(scene: CanvasSpec): { wide: number; tall: number } {
 	const nodes = nodesOf(scene);
 	const width =
@@ -123,10 +120,6 @@ function exportAspects(scene: CanvasSpec): { wide: number; tall: number } {
 	return { wide: width / height, tall: height / width };
 }
 
-/**
- * Each side's stack of main branches, as tall as their drawn subtrees and the
- * gaps between them (lone topics sit closer), and the tallest branch.
- */
 function sideStacks(scene: CanvasSpec): { right: number; left: number; tallest: number } {
 	const nodes = nodesOf(scene);
 	const root = nodes.find((node) => node.kind === "root")!;
@@ -176,7 +169,6 @@ describe("mindmap layout fuzz", () => {
 			expect(aspects.wide, shape).toBeLessThanOrEqual(MAX_ASPECT);
 			expect(aspects.tall, shape).toBeLessThanOrEqual(MAX_ASPECT);
 			const sides = sideStacks(scene);
-			// The best clockwise split leaves the sides at most one branch apart.
 			expect(Math.abs(sides.right - sides.left), shape).toBeLessThanOrEqual(sides.tallest + 28);
 		});
 	}

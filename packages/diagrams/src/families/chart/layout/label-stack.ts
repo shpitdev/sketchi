@@ -1,8 +1,3 @@
-/**
- * Starts for labels on one line (a column or a row) near their preferred
- * centers, in input order: none overlaps another, and all stay in [min, max]
- * while there is room.
- */
 export function stackLabels(
 	entries: readonly { readonly preferred: number; readonly size: number }[],
 	min: number,

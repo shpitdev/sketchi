@@ -10,17 +10,10 @@ import { type SankeyText } from "./label-text";
 import { type SankeyGraph, type Segment } from "./sankey-graph";
 import { SANKEY_LABEL_GAP, SANKEY_NODE_WIDTH, SANKEY_VALUE_FONT } from "./sankey-metrics";
 
-/**
- * A value along a band's curve, or on a leader, keeps at least this far from every
- * other band, so it never reads as sitting on one.
- */
 const MID_CLEARANCE = 5;
-/** The last-resort search for a value's spot tries at most about this many places. */
 const GRID_SPOTS = 2_500;
-/** How far a crowded value may move from its band, in steps, on a leader. */
 const LEADER_RADII = [26, 40, 56, 76, 100, 130, 170, 220, 300] as const;
 
-/** What a flow value must keep clear of: labels and values placed so far, leaders, bars and bands. */
 interface ValueRoom {
 	readonly placed: SankeyBox[];
 	readonly bars: readonly SankeyBox[];
@@ -42,7 +35,6 @@ export function sankeyBoxesOverlap(a: SankeyBox, b: SankeyBox, gap = 0): boolean
 	);
 }
 
-/** Whether a segment passes through a box's interior. */
 export function segmentMeetsBox(from: Point, to: Point, box: SankeyBox): boolean {
 	let low = 0;
 	let high = 1;
@@ -66,7 +58,6 @@ export function segmentMeetsBox(from: Point, to: Point, box: SankeyBox): boolean
 	return high - low > 1e-6;
 }
 
-/** Whether a segment enters a polygon: crosses its outline or starts or ends inside it. */
 function segmentMeetsPolygon(
 	from: Point,
 	to: Point,
@@ -113,7 +104,6 @@ export function sankeyPointInPolygon(point: Point, polygon: readonly Point[]): b
 	return inside;
 }
 
-/** Whether a box's interior meets a polygon's interior (touching edges do not count). */
 export function sankeyBoxMeetsPolygon(
 	box: SankeyBox,
 	polygon: readonly Point[],
@@ -146,11 +136,6 @@ export function sankeyBoxMeetsPolygon(
 	return false;
 }
 
-/**
- * Whether a value fits at `box`: clear of labels, leaders and bars, and of every
- * other band by `margin`. A value beside its band at either end keeps to its stack
- * (margin 0); one along the curves, where bands pass and cross, keeps its distance.
- */
 function clear(room: ValueRoom, box: SankeyBox, own: number, margin = 0) {
 	const reach = {
 		left: box.left - margin,
@@ -182,7 +167,6 @@ function valueAt(graph: SankeyGraph, index: number, left: number, top: number): 
 	};
 }
 
-/** Where a segment's curve starts and ends, between its straight leads. */
 function curveSpan(plan: SankeyPlan, columnX: readonly number[], segment: Segment) {
 	const gap = segment.from.column;
 	return [
@@ -191,10 +175,6 @@ function curveSpan(plan: SankeyPlan, columnX: readonly number[], segment: Segmen
 	] as const;
 }
 
-/**
- * Flow values: inside the band on its lead into the target when the band is thick
- * enough; otherwise just above or below it wherever that is clear.
- */
 export function placeValues(
 	graph: SankeyGraph,
 	plan: SankeyPlan,
@@ -237,12 +217,10 @@ export function placeValues(
 			room.placed.push(found.box);
 			return { ...band, text: found };
 		}
-		// Last resort: the nearest clear spot, on a short leader from the band's middle
-		// that crosses no label or bar and as few other bands as it can.
 		crowded += 1;
 		const anchors = leaderAnchors(plan, columnX, graph.chains[band.index]!, band);
-		// Nowhere near: the nearest clear spot anywhere around the diagram. Once one value
-		// in a drawing has none, the drawing reflows or is rejected, so the rest skip this search.
+		// Once one value in a drawing has no spot near its band, the drawing reflows or is
+		// rejected, so the rest skip this search.
 		const best =
 			leaderSpot(graph, room, band, anchors) ??
 			(unplaced === 0 ? gridSpot(graph, room, band, anchors[0]!) : undefined);
@@ -269,10 +247,6 @@ export function placeValues(
 	return { bands: texted, crowded, unplaced };
 }
 
-/**
- * A clear spot beside the band where it meets its target, then its source, then along
- * its curves; failing those, inside the band if that is clear.
- */
 function valueBeside(
 	graph: SankeyGraph,
 	plan: SankeyPlan,
@@ -313,7 +287,6 @@ function valueBeside(
 	);
 }
 
-/** Points along the middle of a band's curves that a leader may start from, best first. */
 function leaderAnchors(
 	plan: SankeyPlan,
 	columnX: readonly number[],
@@ -330,7 +303,6 @@ function leaderAnchors(
 	return anchors;
 }
 
-/** Where a leader from `anchor` meets a value's box: its nearest edge. */
 function leaderEnd(anchor: Point, box: SankeyBox): Point {
 	return {
 		x: Math.min(Math.max(anchor.x, box.left), box.right),
@@ -338,7 +310,6 @@ function leaderEnd(anchor: Point, box: SankeyBox): Point {
 	};
 }
 
-/** The clear spot in the smallest ring around an anchor whose leader crosses the fewest other bands. */
 function leaderSpot(
 	graph: SankeyGraph,
 	room: ValueRoom,
@@ -376,7 +347,6 @@ function leaderSpot(
 	return best;
 }
 
-/** The nearest clear spot anywhere around the diagram, on a grid of bounded size. */
 function gridSpot(
 	graph: SankeyGraph,
 	room: ValueRoom,

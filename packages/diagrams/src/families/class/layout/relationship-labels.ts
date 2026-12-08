@@ -3,13 +3,11 @@ import { type AxisAlignedSegment, estimateTextWidth, segmentsFromPoints } from "
 import { type ClassDiagram, type ClassRelationship } from "../document/class-schemas";
 import { CLASS_END_RUN } from "./placement-spacing";
 
-/** Multiplicities, roles and relationship names. */
 export const LABEL_FONT_SIZE = 13;
 export const LABEL_HEIGHT = Math.ceil(LABEL_FONT_SIZE * 1.35);
 /** A label stands this far beside its line, clear of the widest head (an open arrow's wings). */
 export const LABEL_OFFSET = 10;
 
-/** The labels each end of a relationship carries: its multiplicity and its role. */
 export function endLabels(relationship: ClassRelationship, end: "from" | "to"): string[] {
 	return [
 		relationship[end === "from" ? "fromMultiplicity" : "toMultiplicity"],
@@ -19,13 +17,11 @@ export function endLabels(relationship: ClassRelationship, end: "from" | "to"): 
 
 export const labelWidth = (text: string) => Math.ceil(estimateTextWidth(text, LABEL_FONT_SIZE)) + 2;
 
-/** A label broken at spaces into `lines` lines, the widest as narrow as it can be, never mid-word. */
 function wrapLabel(text: string, lines: number): string {
 	const words = text.split(/\s+/u);
 	if (lines <= 1 || words.length < lines) return text;
 	const width = (from: number, to: number) =>
 		estimateTextWidth(words.slice(from, to).join(" "), LABEL_FONT_SIZE);
-	// The narrowest widest line for the words from `from` on, over `count` lines.
 	const memo = new Map<string, { readonly widest: number; readonly breaks: readonly number[] }>();
 	const best = (from: number, count: number): { widest: number; breaks: readonly number[] } => {
 		if (count === 1) return { widest: width(from, words.length), breaks: [] };
@@ -48,19 +44,9 @@ function wrapLabel(text: string, lines: number): string {
 		.join("\n");
 }
 
-/** Room kept between a label and every box, line and other label. */
 const LABEL_CLEARANCE = 3;
-/**
- * A label reads as its own line's only when every other line stands half again
- * as far off as its own, and at least this much further.
- */
 const ATTRIBUTION_RATIO = 1.5;
 const ATTRIBUTION_MARGIN = 8;
-/**
- * A multiplicity or role reads as its own end's only when its middle stands
- * this near the end's tip and, by the rule above, the line's other tip
- * stands clearly further off.
- */
 const END_LABEL_REACH = 110;
 
 interface Rect {
@@ -107,10 +93,6 @@ function rectSegmentDistance(rect: Rect, segment: AxisAlignedSegment): number {
 	);
 }
 
-/**
- * Where a label may go along one run of a line, nearest its start first: on
- * either side of the run, `along` units out from the run's start.
- */
 function* labelSpots(
 	from: Point,
 	to: Point,
@@ -126,12 +108,10 @@ function* labelSpots(
 	for (let along = start; along + extent <= Math.max(length, start + extent); along += 6) {
 		for (const side of sides) {
 			if (Math.abs(dx) > 0.5) {
-				// A horizontal run: the label above (-1) or below (1) it.
 				const left = dx > 0 ? from.x + along : from.x - along - width;
 				const top = side < 0 ? from.y - LABEL_OFFSET + 4 - height : from.y + LABEL_OFFSET - 4;
 				yield { left, top, right: left + width, bottom: top + height };
 			} else {
-				// A vertical run: the label right (1) or left (-1) of it.
 				const top = dy > 0 ? from.y + along : from.y - along - height;
 				const left = side > 0 ? from.x + LABEL_OFFSET : from.x - LABEL_OFFSET - width;
 				yield { left, top, right: left + width, bottom: top + height };
@@ -148,7 +128,6 @@ function rectPointDistance(rect: Rect, point: Point): number {
 	);
 }
 
-/** A route from its start up to halfway along it. */
 function halfway(points: readonly Point[]): Point[] {
 	const lengths = points
 		.slice(1)
@@ -193,14 +172,6 @@ interface LabelSheet {
 
 type Accept = (text: string) => (rect: Rect) => boolean;
 
-/**
- * Place each multiplicity and role beside its end's first run, the two on
- * opposite sides of the line, and each relationship's name beside its
- * longest run, every one clear of the boxes, the lines and the others, and
- * clearly nearer its own line than any other, so none reads as another's;
- * a multiplicity or role also stays beside its own end's tip, clearly nearer
- * it than the line's other tip, so none reads as the other end's.
- */
 export function placeRelationshipLabels(
 	diagram: ClassDiagram,
 	routes: readonly RelationshipRoute[],
@@ -253,7 +224,6 @@ function isFree(sheet: LabelSheet, rect: Rect): boolean {
 	return collisions(sheet, rect) === 0;
 }
 
-// The text as drawn within its room.
 function drawnRect(text: string, rect: Rect): Rect {
 	const inset = {
 		x: (labelWidth(text) - estimateTextWidth(text, LABEL_FONT_SIZE)) / 2,
@@ -267,7 +237,6 @@ function drawnRect(text: string, rect: Rect): Rect {
 	};
 }
 
-// Free, and the text as drawn within its room stands clearly nearer its own line.
 function attributedTo(sheet: LabelSheet, owner: string): Accept {
 	return (text) => (rect) => {
 		if (!isFree(sheet, rect)) return false;
@@ -297,7 +266,6 @@ function addLabel(
 	sheet.labels.push({ id, text, rect, groupId });
 }
 
-// The spots along the route from one end, nearest that end first.
 function routeSpots(
 	points: readonly Point[],
 	width: number,
@@ -347,7 +315,6 @@ function placeEndLabels(
 		relationship[end === "from" ? "fromMultiplicity" : "toMultiplicity"] && "multiplicity",
 		relationship[end === "from" ? "fromRole" : "toRole"] && "role",
 	].filter((key): key is string => typeof key === "string");
-	// The text as drawn stands beside this end's tip, the other tip clearly further off.
 	const beside = (text: string) => (rect: Rect) => {
 		const drawn = drawnRect(text, rect);
 		const [own, other] = [rectPointDistance(drawn, tip), rectPointDistance(drawn, far)];
@@ -360,9 +327,6 @@ function placeEndLabels(
 		const here = beside(text);
 		return (rect) => isFree(sheet, rect) && here(rect);
 	};
-	// On the end's first run, beside the end and clearly its own line's: two labels
-	// on opposite sides, whichever way round fits, else together on one side; one
-	// label on either side, nearest the end first.
 	const line = attributedTo(sheet, relationship.id);
 	const mine: Accept = (text) => {
 		const [ownLine, here] = [line(text), beside(text)];
@@ -377,10 +341,6 @@ function placeEndLabels(
 					() => [-1],
 				]
 			: [() => [1, -1]];
-	// Failing that, each the nearest such spot on either side along the end's
-	// half of the line; then the same beside the end, if nearer another line;
-	// then opposite sides, then each the nearest free spot on either side along
-	// the end's half; then, with none free, its first spot.
 	const orders: (readonly (-1 | 1)[])[] =
 		labels.length === 2
 			? [
@@ -414,9 +374,6 @@ function placeEndLabels(
 		);
 }
 
-// Each name beside its longest run, else anywhere along its line past the end runs;
-// a long name with no room on one line wraps onto up to five lines. A spot clearly
-// its own line's comes first, then any free one.
 function placeName(
 	sheet: LabelSheet,
 	relationship: ClassRelationship,
@@ -455,7 +412,6 @@ function placeName(
 		addLabel(sheet, `relationship:${relationship.id}:name`, found.text, found.rect!, undefined);
 		return;
 	}
-	// No free spot: the one that touches fewest boxes, lines and labels.
 	const fallback = candidates
 		.flatMap((text) => search(text).map((rect) => ({ text, rect, hits: collisions(sheet, rect) })))
 		.reduce((best, candidate) => (candidate.hits < best.hits ? candidate : best));

@@ -65,7 +65,6 @@ const REGION_LABELS = [
 	"Overlap of all three teams",
 ];
 
-/** A seeded random number source: a 32-bit LCG in exact integer arithmetic. */
 function seeded(start: number) {
 	let seed = start >>> 0;
 	const random = () => {
@@ -78,11 +77,6 @@ function seeded(start: number) {
 	};
 }
 
-/**
- * Seeded random Venn diagrams: two or three sets with short, long and non-Latin
- * labels and colors, and regions that are empty, sparse, or packed to the item
- * caps with phrases up to 60 characters, sometimes labeled or counted instead.
- */
 function randomDiagrams(count: number, start: number): VennDiagram[] {
 	const { random, pick } = seeded(start);
 	return Array.from({ length: count }, (_, index) => {
@@ -111,7 +105,6 @@ function randomDiagrams(count: number, start: number): VennDiagram[] {
 				const words = 1 + Math.floor(random() * (random() < 0.2 ? 9 : 3));
 				const suffix = ` ${items.size + total}`;
 				let item = Array.from({ length: words }, () => pick(WORDS)).join(" ");
-				// Trim whole words to the 60-character cap.
 				while (item.length + suffix.length > 60) item = item.slice(0, item.lastIndexOf(" "));
 				items.add(`${item}${suffix}`);
 			}
@@ -153,7 +146,6 @@ describe("Venn fuzz", () => {
 				if (aspect(scene) > 2.45 || 1 / aspect(scene) > 1.4)
 					problems.push(`aspect ${aspect(scene).toFixed(2)}`);
 				if (readout.sets.length !== diagram.sets.length) problems.push("a set is missing");
-				// Every item is drawn once, whole, in exactly its region.
 				for (const region of diagram.regions) {
 					const key = region.sets
 						.map((id) => diagram.sets.findIndex((set) => set.id === id))

@@ -2,15 +2,12 @@ export interface ValueScale {
 	readonly min: number;
 	readonly max: number;
 	readonly step: number;
-	/** Every tick from min to max, rounded to the step's precision. */
 	readonly ticks: readonly number[];
-	/** Fraction digits a tick needs. */
 	readonly decimals: number;
 }
 
 const STEP_MULTIPLIERS = [1, 2, 5] as const;
 
-/** Fraction digits of a 1, 2 or 5 × 10^k step. */
 function stepDecimals(step: number): number {
 	return Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
 }
@@ -20,10 +17,6 @@ function roundTo(value: number, decimals: number): number {
 	return Object.is(rounded, -0) ? 0 : rounded;
 }
 
-/**
- * A scale whose ticks are 1, 2 or 5 × 10^n apart and cover [low, high], with
- * about `targetIntervals` intervals and never more than `maxIntervals`.
- */
 export function niceScale(
 	low: number,
 	high: number,
@@ -65,7 +58,6 @@ export function niceScale(
 	return { min: best.min, max: best.max, step: best.step, ticks, decimals };
 }
 
-/** Grow a scale by one step on either side, keeping its step. */
 export function extendScale(scale: ValueScale, below: boolean, above: boolean): ValueScale {
 	const min = below ? roundTo(scale.min - scale.step, scale.decimals) : scale.min;
 	const max = above ? roundTo(scale.max + scale.step, scale.decimals) : scale.max;
@@ -80,11 +72,6 @@ export function extendScale(scale: ValueScale, below: boolean, above: boolean): 
 	};
 }
 
-/**
- * The value range a chart's axis must show. Bars always keep zero. Lines keep
- * zero unless the data sits in a band narrower than a sixth of its magnitude,
- * where a zero baseline would flatten every change.
- */
 export function valueDomain(
 	values: readonly number[],
 	includeZero: boolean,
@@ -106,7 +93,6 @@ export interface UnitParts {
 const CURRENCY_PREFIX = /^[$€£¥₹₩₽₺₪₦฿]+/u;
 const TIGHT_SUFFIX = /^(?:[%‰°]|(?:[kKMBT]|bn|MM|x)(?!\p{L}))/u;
 
-/** Currency symbols lead the number; %, ° and scale letters follow it tightly; words follow a space. */
 export function unitParts(unit: string | undefined): UnitParts {
 	if (!unit) return { prefix: "", suffix: "" };
 	const currency = CURRENCY_PREFIX.exec(unit)?.[0] ?? "";
@@ -115,16 +101,11 @@ export function unitParts(unit: string | undefined): UnitParts {
 	return { prefix: "", suffix: TIGHT_SUFFIX.test(rest) ? rest : ` ${rest}` };
 }
 
-/**
- * Fraction digits an authored value carries, read from its shortest
- * round-trip form, so 12345.01 keeps its cents and 0.00001 its five places.
- */
 export function valueDecimals(value: number): number {
 	const [mantissa = "", exponent = "0"] = Math.abs(value).toString().split("e");
 	return Math.max(0, (mantissa.split(".")[1]?.length ?? 0) - Number(exponent));
 }
 
-/** Past this many fraction digits a value reads in exponent form (1.5e-9). */
 const MAX_FIXED_DECIMALS = 6;
 
 const groupedFormats = new Map<number, Intl.NumberFormat>();
@@ -156,10 +137,6 @@ function compactable(parts: UnitParts): boolean {
 	return !/^(?:[kKMBT]|bn|MM)/u.test(parts.suffix);
 }
 
-/**
- * A tick label. Ticks from 10,000 up drop to k/M/B/T, keeping the step's
- * precision at that scale.
- */
 export function formatTick(value: number, scale: ValueScale, parts: UnitParts): string {
 	const largest = Math.max(Math.abs(scale.min), Math.abs(scale.max));
 	const negative = value < 0;
@@ -175,11 +152,6 @@ export function formatTick(value: number, scale: ValueScale, parts: UnitParts): 
 	return withUnit(grouped(magnitude, scale.decimals), negative, parts);
 }
 
-/**
- * A value label that keeps every authored digit: thousands separators, k/M/B/T
- * only when the short form loses nothing ($2.5M, never 1.23M for 1,234,567),
- * and exponent form for values finer than a millionth, never a false zero.
- */
 export function formatValue(
 	value: number,
 	parts: UnitParts,
@@ -198,15 +170,11 @@ export function formatValue(
 	return withUnit(grouped(magnitude, decimals), negative, parts);
 }
 
-/** Most fraction digits a pie percentage shows. */
 const PIE_MAX_DECIMALS = 2;
 
 /**
- * Each slice's share, rounded on its own so a label always equals value ÷ total
- * at the precision it shows. Charts with a slice under 10% show one decimal,
- * and a chart takes another (up to two) while slices with different values
- * would share a label or a positive slice would read 0%. Trailing zeros drop,
- * so 92.0% reads 92%; labels may total 99.9–100.1%.
+ * Each slice rounds on its own so its label always equals value ÷ total at the shown
+ * precision; labels may total 99.9–100.1%.
  */
 export function piePercentages(values: readonly number[]): {
 	labels: string[];

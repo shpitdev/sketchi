@@ -7,11 +7,6 @@ function single(cardinality: ErCardinality): boolean {
 	return cardinality === "one" || cardinality === "zero-or-one";
 }
 
-/**
- * One end of a relationship as drawn: its table, the row it attaches to (none
- * for the name band), that row's or band's middle, top and bottom, all from
- * the table's top, the lines a grown row holds, and its head.
- */
 interface End {
 	readonly entity: string;
 	readonly row: Row | undefined;
@@ -22,17 +17,12 @@ interface End {
 	readonly cardinality: ErCardinality;
 }
 
-/** A relationship oriented from its referenced (parent) end to the end holding the key (child). */
 export interface Link {
 	readonly relationship: ErRelationship;
 	readonly parent: End;
 	readonly child: End;
 }
 
-/**
- * Orient a relationship parent first: the one end of a one-to-many, the end
- * whose field is a plain primary key in a one-to-one, otherwise as written.
- */
 export function linkOf(relationship: ErRelationship, tables: ReadonlyMap<string, Table>): Link {
 	const [from, to] = [parseErEnd(relationship.from), parseErEnd(relationship.to)];
 	const field = (end: typeof from) =>
@@ -41,7 +31,6 @@ export function linkOf(relationship: ErRelationship, tables: ReadonlyMap<string,
 			: tables
 					.get(end.entity)!
 					.entity.fields.find((candidate) => erNameKey(candidate.name) === erNameKey(end.field!));
-	// An end without a field, opposite one with a field, attaches at its table's single primary key.
 	const rowOf = (end: typeof from, other: typeof from) => {
 		const table = tables.get(end.entity)!;
 		if (end.field !== undefined) return table.rows.get(erNameKey(end.field))!;
@@ -83,20 +72,13 @@ export interface PinnedEnd {
 	readonly link: Link;
 	readonly end: "parent" | "child";
 	side: GraphAnchor["side"];
-	/** The line of the row or name band the end attaches to, from its table's top. */
 	readonly row: number;
-	/** That row's or band's top and bottom, and the lines a grown row holds. */
 	readonly top: number;
 	readonly bottom: number;
 	readonly lines: number;
-	/** Its port on that row. */
 	y: number;
 }
 
-/**
- * Each end of a placement's links, on the side the placement gives it, at its
- * row's middle.
- */
 export function pinnedEnds(links: readonly Link[], placement: ErPlacement): PinnedEnd[] {
 	const ends: PinnedEnd[] = links.flatMap((link) => {
 		const sides = placement.sides.get(link.relationship.id)!;
@@ -105,7 +87,6 @@ export function pinnedEnds(links: readonly Link[], placement: ErPlacement): Pinn
 			return { link, end, side: sides[end], row: y, top, bottom, lines, y };
 		});
 	});
-	// A loop whose two ends would meet leaves its table's side and returns over its top.
 	for (const link of links) {
 		if (link.parent.entity !== link.child.entity) continue;
 		const [parent, child] = ends.filter((end) => end.link === link);

@@ -40,7 +40,6 @@ const LABELS = [
 
 const UNBREAKABLE_LABELS = ["ValidateCredentialsToken", "Supercalifragilisticexpialidocious"];
 
-/** A seeded random number source: a 32-bit LCG in exact integer arithmetic. */
 function seeded(start: number) {
 	let seed = start >>> 0;
 	const random = () => {
@@ -53,14 +52,6 @@ function seeded(start: number) {
 	};
 }
 
-/**
- * Seeded sequences mixing calls, answered returns, nested and re-entrant
- * activations, self-calls inside and outside a bar, self-returns, runs of
- * consecutive self-messages, and short, wrapping, unbreakable and CJK labels.
- * Every fourth sequence nests 12 to 19 calls into a participant with a
- * neighbour on its right before its self-messages, so their loops start far
- * right of its lifeline and their labels reach toward that neighbour.
- */
 function randomSequences(count: number, start: number): SequenceDiagram[] {
 	const { random, pick } = seeded(start);
 	return Array.from({ length: count }, (_, run) => {
@@ -100,7 +91,6 @@ function randomSequences(count: number, start: number): SequenceDiagram[] {
 	});
 }
 
-/** Calls stacked into one participant, self-messages at the deepest point, then the returns. */
 function deepSequence(
 	run: number,
 	random: () => number,
@@ -119,7 +109,6 @@ function deepSequence(
 		id: `self${index}`,
 		source: deep,
 		target: deep,
-		// The first is one of the widest labels, whole words that do not wrap.
 		label: index === 0 ? pick(UNBREAKABLE_LABELS) : pick(LABELS),
 		...(random() < 0.2 ? { type: "return" as const } : {}),
 	}));
@@ -139,13 +128,6 @@ function deepSequence(
 	}).pipe(Result.getOrThrow);
 }
 
-/**
- * Wide sequences with one participant called again and again before any
- * returns: eight to twelve participants, so a diagram at size tightens its
- * lifelines, and twelve to nineteen calls nested into one participant from
- * callers either side of it, so each later call meets a bar further right of
- * its lifeline and carries its label with it.
- */
 function wideNestedSequences(count: number, start: number): SequenceDiagram[] {
 	const { random, pick } = seeded(start);
 	return Array.from({ length: count }, (_, run) => {
@@ -207,10 +189,6 @@ function labelBox(center: { x: number; y: number }, label: string): Box {
 	};
 }
 
-/**
- * Where a message label paints: a self-message's free label at its own
- * position, any other label bound to its arrow's middle point or segment.
- */
 function paintedLabel(scene: CanvasSpec, arrow: ArrowSceneElement): Box {
 	const free = scene.elements.find((element) => element.id === `${arrow.id}:label`);
 	if (free?.type === "text") return labelBox(free, free.text);
@@ -238,11 +216,6 @@ function segmentBoxes(points: readonly { x: number; y: number }[]): Box[] {
 	});
 }
 
-/**
- * Every way a self-message loop or its label collides with the rest of the
- * scene. A loop's label never touches any line: its own loop's three legs,
- * another message, a lifeline, a bar or a header.
- */
 function selfMessageIssues(diagram: SequenceDiagram, scene: CanvasSpec): string[] {
 	const issues: string[] = [];
 	const arrows = scene.elements.flatMap((element) => (element.type === "arrow" ? [element] : []));
@@ -287,7 +260,6 @@ function selfMessageIssues(diagram: SequenceDiagram, scene: CanvasSpec): string[
 			if (overlaps(label, box, LABEL_CLEARANCE)) {
 				issues.push(`${name} label overlaps ${node.id}`);
 			}
-			// The loop leaves and re-enters its own bars or lifeline at their edges.
 			const owned =
 				node.id === `node:${loop.sourceNodeId}` || node.id === `node:${loop.targetNodeId}`;
 			if (!owned && overlaps(legs[1]!, box)) issues.push(`${name} loop crosses ${node.id}`);
@@ -315,11 +287,6 @@ function selfMessageIssues(diagram: SequenceDiagram, scene: CanvasSpec): string[
 	return issues;
 }
 
-/**
- * Message labels that touch: however tightly a diagram at size spaces its rows
- * and lifelines, each label stands clear of every other, and of every bar,
- * header and lifeline, nested bars included.
- */
 function labelOverlaps(diagram: SequenceDiagram, scene: CanvasSpec, nested = false): string[] {
 	const arrows = scene.elements.flatMap((element) => (element.type === "arrow" ? [element] : []));
 	const nodes = scene.elements.flatMap((element) => (element.type === "node" ? [element] : []));
@@ -356,7 +323,6 @@ describe("sequence self-message fuzz", () => {
 			expect(getCanvasValidationIssues(scene), diagram.id).toEqual([]);
 			expect(selfMessageIssues(diagram, scene), diagram.id).toEqual([]);
 			expect(labelOverlaps(diagram, scene), diagram.id).toEqual([]);
-			// A diagram whose labels would read small on a screen tightens its rows.
 			const rows = scene.elements.flatMap((element) =>
 				element.type === "arrow" && element.points.length !== 4 ? [element.points[0].y] : [],
 			);
@@ -368,7 +334,6 @@ describe("sequence self-message fuzz", () => {
 			nestedLoops += loopArrows.filter(
 				(element) => element.type === "arrow" && element.sourceNodeId.includes(":activation:"),
 			).length;
-			// A loop that starts eight or more nesting steps right of its lifeline.
 			deepLoops += loopArrows.filter((element) => {
 				if (element.type !== "arrow") return false;
 				const end = element.sourceNodeId.indexOf(":lifeline") + ":lifeline".length;
@@ -378,7 +343,6 @@ describe("sequence self-message fuzz", () => {
 				return lifeline?.type === "node" && element.points[0].x - lifeline.x >= 8 * 6;
 			}).length;
 		}
-		// The generator must exercise loops, including ones deep inside active bars.
 		expect(loops).toBeGreaterThan(COUNT);
 		expect(nestedLoops).toBeGreaterThan(0);
 		expect(deepLoops).toBeGreaterThan(0);
@@ -409,7 +373,6 @@ describe("sequence self-message fuzz", () => {
 				.toSorted((a, b) => a - b);
 			if (lifelines[1]! - lifelines[0]! < 320) tightened += 1;
 		}
-		// The generator must exercise lifelines stepping closer than their natural 320.
 		expect(tightened).toBeGreaterThan(0);
 	});
 
@@ -426,7 +389,6 @@ describe("sequence self-message fuzz", () => {
 				if (loop?.type !== "arrow" || !label) throw new Error(`Missing ${message.id}.`);
 				const painted = paintedLabel(rendered, loop);
 				const name = `${diagram.id} ${message.id}`;
-				// Free text grouped with its loop, stored exactly where the scene places it.
 				expect(label.containerId, name).toBeNull();
 				expect(label.groupIds, name).toEqual(loop.groupIds);
 				expect((label.x as number) + (label.width as number) / 2, name).toBeCloseTo(

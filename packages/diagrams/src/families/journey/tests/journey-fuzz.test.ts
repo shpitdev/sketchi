@@ -61,7 +61,6 @@ const NOTES = [
 	"Supercalifragilisticexpialidocious-onboarding-checklist",
 ];
 
-/** A seeded random number source: a 32-bit LCG in exact integer arithmetic. */
 function seeded(start: number) {
 	let seed = start >>> 0;
 	const random = () => {
@@ -74,11 +73,6 @@ function seeded(start: number) {
 	};
 }
 
-/**
- * Seeded random journeys of every shape: one step or forty, one stage or ten,
- * even and uneven stages, short, long, hyphenated and Japanese text, actors,
- * touchpoints and both at once, and full or empty note rows.
- */
 function randomJourneys(count: number, start: number): JourneyDiagram[] {
 	const { random, pick } = seeded(start);
 	return Array.from({ length: count }, (_, index) => {
@@ -125,7 +119,6 @@ function randomJourneys(count: number, start: number): JourneyDiagram[] {
 	});
 }
 
-/** The export's width over its height, as hosted PNGs frame it. */
 const aspect = (scene: CanvasSpec) => (scene.width - 80) / (scene.height - 80);
 
 /** CI draws a small fixed sample; `JOURNEY_FUZZ=full` runs the local proof. */

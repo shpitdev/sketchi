@@ -2,12 +2,10 @@ import { wrapTextToWidth } from "@sketchi/drawing";
 import { measure, type Measured } from "../../measure-text";
 import { CATEGORY_FONT } from "./chart-metrics";
 
-/** Wrap at word boundaries; words stay whole even when wider than the line. */
 export function wrapped(text: string, width: number, fontSize: number): Measured {
 	return measure(wrapTextToWidth(text, Math.max(1, width), fontSize), fontSize);
 }
 
-/** The smallest band (≥ `min`) that wraps every category to `lines` lines with whole words. */
 export function bandForLabels(
 	categories: readonly string[],
 	min: number,

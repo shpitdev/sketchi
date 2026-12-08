@@ -52,7 +52,6 @@ const ENDS = [
 ];
 const GROUPS = ["Us", "Rivals", "Partners", "Startups", " rivals ", "Open  source"];
 
-/** A seeded random number source: a 32-bit LCG in exact integer arithmetic. */
 function seeded(start: number) {
 	let seed = start >>> 0;
 	const random = () => {
@@ -67,13 +66,6 @@ function seeded(start: number) {
 
 const MODES = ["uniform", "clusters", "scores", "near", "edges", "one-quadrant", "same"] as const;
 
-/**
- * Seeded random quadrant charts of every shape: a few points or thirty,
- * spread out, in tight clusters, on round scores (so many sit on a midline or
- * an edge), nearly coinciding, crowded into one quadrant or all at one spot,
- * with long or non-Latin labels, long quadrant names and axis labels, and
- * groups or a single highlighted point.
- */
 function randomChart(index: number): QuadrantDiagram {
 	const { random, pick } = seeded(index * 7919 + 17);
 	const mode = MODES[index % MODES.length]!;
@@ -87,7 +79,6 @@ function randomChart(index: number): QuadrantDiagram {
 					? 9 + Math.floor(random() * 12)
 					: 21 + Math.floor(random() * (QUADRANT_MAX_POINTS - 20));
 	const clamp = (value: number) => Math.min(1, Math.max(0, value));
-	// Up to a dozen points share one cluster.
 	const centers = Array.from(
 		{ length: Math.max(Math.ceil(count / 12), 1 + Math.floor(random() * 3)) },
 		() => ({
@@ -110,7 +101,6 @@ function randomChart(index: number): QuadrantDiagram {
 			case "scores":
 				return { x: Math.round(random() * 10) / 10, y: Math.round(random() * 20) / 20 };
 			case "near": {
-				// Clumps of up to six nearly coinciding points, among scattered ones.
 				const base = centers[Math.floor(at / 6) % centers.length]!;
 				return at % 6 < 2 + (index % 5)
 					? { x: clamp(base.x + random() * 0.01), y: clamp(base.y + random() * 0.01) }
@@ -174,12 +164,6 @@ function randomChart(index: number): QuadrantDiagram {
 const CHARTS =
 	process.env["QUADRANT_FUZZ"] === "full" ? 700 : Number(process.env["QUADRANT_FUZZ"] ?? 14);
 
-/**
- * Every chart keeps each dot at its exact position, every label in the plot,
- * clear of every text and dot and nearest its own dot or on a leader, none
- * level with or over another dot instead of its own, every word whole, both dividers and both axes whole (no label knocks a piece out
- * of one, and none crosses one), and a valid export.
- */
 describe("quadrant chart fuzz", () => {
 	it(`keeps ${CHARTS} random charts readable, exact and exportable`, () => {
 		const defects: string[] = [];
@@ -194,8 +178,6 @@ describe("quadrant chart fuzz", () => {
 			}
 			const scene = rendered.success;
 			const layout = quadrantLayoutIssues(scene, diagram);
-			// Only in a plot too crowded for clean leaders may a leader pass over another dot, or a
-			// label sit level with another dot instead of its own.
 			const crowded = (code: string) => code === "leader-over-dot" || code === "misread-label";
 			const over = layout.filter((issue) => crowded(issue.code));
 			if (over.length)

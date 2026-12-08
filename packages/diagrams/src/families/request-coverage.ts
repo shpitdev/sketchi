@@ -1,15 +1,7 @@
 import { Predicate } from "effect";
-/**
- * What every family's coverage check shares: the issue it reports, the word matching it reads a
- * request with, and the quoted-text check that applies to every family. A check reads only
- * structure the request spells out, without another model call. Each family's own checks live in
- * `families/<family>/coverage.ts`; `generate/coverage.ts` dispatches to them.
- */
 
 export interface CoverageIssue<Code extends string = string> {
-	/** A stable code, such as `class_field_missing`. */
 	readonly code: Code;
-	/** What the request states and the diagram lacks, worded as the fix. */
 	readonly message: string;
 }
 
@@ -19,7 +11,6 @@ export const STOP_WORDS = new Set(
 	),
 );
 
-/** Lowercase words without accents or punctuation. */
 export function words(value: string): string[] {
 	return value
 		.toLowerCase()
@@ -29,7 +20,6 @@ export function words(value: string): string[] {
 		.filter(Boolean);
 }
 
-/** A crude stem, so "validates", "validated" and "validate" compare equal. */
 export function stem(word: string): string {
 	let result = word;
 	if (result.length > 4 && result.endsWith("ies")) result = `${result.slice(0, -3)}y`;
@@ -42,7 +32,6 @@ export function stem(word: string): string {
 	return result;
 }
 
-/** Abbreviations a request and a label use interchangeably: "db subnet" is the "Database subnet". */
 const SPELLED_OUT: Readonly<Record<string, string>> = { db: "database" };
 
 export const stemWord = (word: string) => stem(SPELLED_OUT[word] ?? word);
@@ -55,7 +44,6 @@ export function stems(value: string): string[] {
 
 export const normalized = (value: string) => words(value).join(" ");
 
-/** Whether a set of stems holds a word, as itself or as the start of a longer one ("postgr" in "postgresql"). */
 export function holds(shown: ReadonlySet<string>, word: string): boolean {
 	if (shown.has(word)) return true;
 	return (
@@ -66,7 +54,6 @@ export function holds(shown: ReadonlySet<string>, word: string): boolean {
 	);
 }
 
-/** Every human-readable string in a diagram, without ids, references or enums. */
 export function diagramText(diagram: { readonly type: string }): string {
 	const skip = new Set([
 		"id",
@@ -98,7 +85,6 @@ export function diagramText(diagram: { readonly type: string }): string {
 	return normalized(out.join(" \n "));
 }
 
-/** `a, b and c`. */
 export function listed(values: readonly string[]): string {
 	return values.length < 2
 		? values.join("")
@@ -107,10 +93,6 @@ export function listed(values: readonly string[]): string {
 
 export const quoteList = (values: readonly string[]) => listed(values.map((value) => `"${value}"`));
 
-// ---------------------------------------------------------------------------
-// Whether a repair keeps what the original drew
-
-/** Whether the repair still shows every original entry, matched by label. */
 export function keepsLabels<T>(
 	original: readonly T[],
 	repaired: readonly T[],
@@ -120,7 +102,6 @@ export function keepsLabels<T>(
 	return original.every((entry) => after.has(label(entry)));
 }
 
-/** Whether each original entry's members are all still on the repaired entry of its label. */
 export function keepsMembers<T>(
 	original: readonly T[],
 	repaired: readonly T[],
@@ -140,10 +121,6 @@ export function keepsMembers<T>(
 	);
 }
 
-/**
- * A link by the labels of its two ends, so renumbered ids still match. An end may name
- * `entity.field`; `names` maps each id to its label.
- */
 export function linkLabel(
 	names: ReadonlyMap<string, string>,
 	from: string,
@@ -157,7 +134,6 @@ export function linkLabel(
 	return `${end(from)} → ${end(to)} ${kind}`;
 }
 
-/** Whether the repair keeps every original link but those a fix may remove. */
 export function keepsLinks(
 	original: readonly string[],
 	repaired: readonly string[],
@@ -167,26 +143,18 @@ export function keepsLinks(
 	return original.every((link) => after.has(link) || removable.has(link));
 }
 
-// ---------------------------------------------------------------------------
-// Quoted text
-
-/** Quoted text that starts and ends with a character and holds a letter, so `"1" o-- "*"` quotes nothing. */
+/** Must hold a letter, so `"1" o-- "*"` (class multiplicities) quotes nothing. */
 const QUOTED = /["“]([^"”\s{}();=<>][^"”\n{}();=<>]{0,78}[^"”\s{}();=<>])["”]/gu;
 
-/** A clause that leaves something out: "do not show", "without", "instead of", "remove". */
 const LEAVES_OUT =
 	/\b(?:no|not|never|none|nor|without|avoid|omit|omits|omitted|exclude|excludes|excluding|remove|removes|removed|hide|hides|hidden|drop|drops|except|unless|instead|rather|don't|doesn't|isn't|aren't|won't|shouldn't|mustn't)\b/iu;
 
-/**
- * An edit that replaces quoted text: `rename "A" to "B"`, `change the label from "A" to "B"`,
- * `replace "A" with "B"`, and any further `"C" to "D"` pairs it lists. Group 1 is the text replaced.
- */
+/** Group 1 is the text replaced. */
 const REPLACES =
 	/\b(?:rename|replace|change|swap|relabel)\b(?:\s+[^\s"“”]+){0,8}?\s+["“]([^"”\n]+)["”]\s+(?:to|with|into|for)\s+["“][^"”\n]+["”]/giu;
 const REPLACES_NEXT =
 	/\s*(?:,\s*)?(?:and\s+)?["“]([^"”\n]+)["”]\s+(?:to|with|into|for)\s+["“][^"”\n]+["”]/uy;
 
-/** The quoted texts a clause asks to replace, which the diagram no longer shows. */
 function replacedQuotes(clause: string): Set<string> {
 	const replaced = new Set<string>();
 	for (const match of clause.matchAll(REPLACES)) {
@@ -199,10 +167,6 @@ function replacedQuotes(clause: string): Set<string> {
 	return replaced;
 }
 
-/**
- * Quoted text a clause asks to show; a clause that leaves something out asks for none of it,
- * and an edit that replaces text asks only for the new text.
- */
 function requiredQuotes(request: string): string[] {
 	return request.split(/[.;!?\n]+/u).flatMap((clause) => {
 		const quotes = [...clause.matchAll(QUOTED)].map((match) => match[1]?.trim() ?? "");
@@ -212,7 +176,6 @@ function requiredQuotes(request: string): string[] {
 	});
 }
 
-/** Quoted text the request asks to show that the diagram, of any family, does not. */
 export function quotedTextIssues(
 	request: string,
 	diagram: { readonly type: string },

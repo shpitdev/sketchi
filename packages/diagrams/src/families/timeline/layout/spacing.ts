@@ -12,31 +12,22 @@ import {
 	TEXT_WIDTH,
 } from "./timeline-metrics";
 
-/** A break's duration sits on the axis, with its ticks this far out from the text. */
 const BREAK_LABEL_PAD = 6;
-/** A break keeps at least this far from any marker's center. */
 const BREAK_CLEARANCE = DIAMOND_SIZE / 2 + 7;
-/** Each doubling of the time a break leaves out adds this share of a break. */
 const BREAK_GROWTH = 0.5;
-/** The longest break draws at most this multiple of the shortest. */
 const MAX_BREAK_RATIO = 2;
-/** A gap with this multiple of another's time draws at least VISIBLE_STEP longer. */
 const VISIBLE_RATIO = 1.5;
 const VISIBLE_STEP = 12;
 
 export interface Spacing {
-	/** Each anchor's position on the unwrapped axis. */
 	readonly x: readonly number[];
-	/** Gaps drawn as axis breaks, by the anchor they follow. */
 	readonly breaks: ReadonlySet<number>;
 }
 
-/** A phase keeps its true length, so no break falls inside one unless nothing else fits. */
 export function insideSpan(layout: TimelineLayout, key: number): boolean {
 	return layout.items.some((item) => item.span && item.startKey <= key && item.endKey > key);
 }
 
-/** A break writes its duration on the axis between its two ticks. */
 export function breakLabel(layout: TimelineLayout, key: number): BreakLabel {
 	let label = layout.breakLabels.get(key);
 	if (!label) {
@@ -50,30 +41,25 @@ export function breakLabel(layout: TimelineLayout, key: number): BreakLabel {
 	return label;
 }
 
-/** Free axis a break needs between the markers either side of it. */
 function breakRoom(layout: TimelineLayout, key: number): number {
 	return 2 * (breakLabel(layout, key).half + BREAK_TICK_RUN + BREAK_CLEARANCE);
 }
 
-/** The least distance between two anchors. */
 interface Constraint {
 	readonly from: number;
 	readonly to: number;
 	readonly min: number;
 }
 
-/** A constraint's distance at scale `s`: `fixed + perScale * s`. */
 interface Distance extends Constraint {
 	readonly fixed: number;
 	readonly perScale: number;
 }
 
-/** One dated spacing pass: its breaks grow while the scale settles. */
 interface SpacingState {
 	readonly layout: TimelineLayout;
 	readonly breaks: Set<number>;
 	readonly constraints: readonly Constraint[];
-	/** How far apart simultaneous events fan out. */
 	readonly tieStep: number;
 	readonly comfortable: number;
 	readonly target: number;
@@ -82,9 +68,8 @@ interface SpacingState {
 }
 
 /**
- * Minimum distances: stems on a lane stay apart, bars stay visible. A stem
- * sits farther from the previous one than the next label's inset, so that
- * label always fits flagged rightward without covering an earlier stem.
+ * A stem sits farther from the previous one than the next label's inset, so that label
+ * always fits flagged rightward without covering an earlier stem.
  */
 function spacingConstraints({ tones, items }: TimelineLayout): Constraint[] {
 	return [
@@ -107,16 +92,10 @@ function spacingConstraints({ tones, items }: TimelineLayout): Constraint[] {
 		),
 		...items
 			.filter((item) => item.span)
-			// A marker may touch a bar's end, as a marker inside a bar sits on it.
 			.map((item) => ({ from: item.startKey, to: item.endKey, min: MIN_BAR_WIDTH })),
 	].filter((constraint) => constraint.to > constraint.from);
 }
 
-/**
- * Each anchor's position at `scale`. While the scale settles, every break is
- * one break length past the farthest earlier marker. `lengths` then sets each
- * one's final length, measured from its own moment.
- */
 function placeAnchors(
 	{ layout, breaks, tieStep }: SpacingState,
 	scale: number,
@@ -160,14 +139,6 @@ function scaleDistances(state: SpacingState): Distance[] {
 	});
 }
 
-/**
- * A crowded pair should not set the scale for the whole chronology: raised until
- * one close pair clears, the scale can draw nearly every other gap past a break's
- * length, so nearly every gap breaks. A pair raises the scale only as far as that
- * marks fewer gaps than leaving it crowded, where it takes a break of its own. So
- * the scale stops at the highest that marks the fewest gaps: those it draws past a
- * break's length, which break, and the pairs still too close, which each take one.
- */
 function crowdCap(state: SpacingState): number {
 	const { layout, breaks, comfortable, maxScale, maxGap } = state;
 	const { gaps, breakLength } = layout;
@@ -207,7 +178,6 @@ function crowdCap(state: SpacingState): number {
 	return cap;
 }
 
-/** Raise the scale for crowded neighbors, breaking gaps it would draw too long, until nothing changes. */
 function settleScale(state: SpacingState): number {
 	const { layout, breaks, comfortable, target, maxGap, maxScale } = state;
 	const { gaps, breakLength } = layout;
@@ -230,14 +200,10 @@ function settleScale(state: SpacingState): number {
 			),
 		);
 		scale = Math.min(needed, maxScale);
-		// Once anything breaks, so does every gap a break would shorten by at
-		// least its own length. Breaks then draw longer than any unbroken gap.
 		const longest = breaks.size ? 2 * breakLength : maxGap;
 		const added = gaps.flatMap((gap, key) =>
 			!breaks.has(key) && gap * scale > longest && !insideSpan(layout, key) ? [key] : [],
 		);
-		// A neighbor still too close gets a break on the longest gap between
-		// them instead of a silent stretch.
 		for (const { from, to, min, fixed, perScale } of measured)
 			if (fixed + perScale * scale < min - 1e-6) {
 				const range = gaps
@@ -253,13 +219,6 @@ function settleScale(state: SpacingState): number {
 	return scale;
 }
 
-/**
- * Breaks draw on a log scale from the shortest gap a break compresses,
- * which draws as long as the longest unbroken gap, or one break length.
- * Each doubling of the time left out adds half that, and the longest
- * break draws at most twice the shortest. A break that only makes
- * room for crowded neighbors draws the base length.
- */
 function breakLengths(
 	{ layout, breaks }: SpacingState,
 	scale: number,
@@ -285,14 +244,6 @@ function breakLengths(
 	return { lengths, compressed };
 }
 
-/**
- * Then the gaps between moments are put in elapsed order: a gap with a
- * compressing break grows to the longest gap with less time in it, and
- * draws visibly longer than any with a third less. It shrinks the same
- * way below unbroken gaps with more time, as far as its break has room.
- * A gap stretched for crowded neighbors draws longer than its time at
- * scale, so it stays out of the order and its label says how short it is.
- */
 function orderBrokenGaps(state: SpacingState, scale: number): number[] {
 	const { anchors, gaps, momentKeys } = state.layout;
 	const { breaks } = state;
@@ -340,7 +291,6 @@ function orderBrokenGaps(state: SpacingState, scale: number): number[] {
 	return x;
 }
 
-/** Space the anchors; `forced` gaps break even when the scale could draw them. */
 export function space(layout: TimelineLayout, forced: ReadonlySet<number>): Spacing {
 	const { anchors, gaps, items, unit, dated } = layout;
 	const breaks = new Set(forced);
@@ -351,13 +301,7 @@ export function space(layout: TimelineLayout, forced: ReadonlySet<number>): Spac
 	const maxGap = 10 * unit;
 	const comfortable = total > 0 ? target / total : 0;
 	const constraints = spacingConstraints(layout);
-	// Simultaneous events fan out right of their true position, so the next
-	// moment is still measured from where this one really falls. A break
-	// starts past every earlier marker on any lane, so all of them stay on
-	// its near side.
 	const tieStep = Math.max(MIN_MARKER_GAP, ...constraints.map((constraint) => constraint.min));
-	// A phase cannot break, so its bar stops growing at twice an outsized gap.
-	// Past that, neighbors too close to draw get a break between them.
 	const longestSpan = Math.max(
 		0,
 		...items

@@ -7,14 +7,9 @@ import { DiagramStyle, SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
 
 const stateMachineDiagramType = "state-machine" as const;
 
-/**
- * A named state, a final state (ending in a bullseye) or a choice
- * pseudostate (a diamond whose outgoing transitions carry guards).
- */
 const STATE_MACHINE_STATE_KINDS = ["state", "final", "choice"] as const;
 const STATE_MACHINE_DIRECTIONS = ["TB", "LR"] as const;
 
-/** Larger machines stop reading as one diagram; split them instead. */
 const STATE_MACHINE_MAX_STATES = 30;
 const STATE_MACHINE_MAX_TRANSITIONS = 60;
 const STATE_MACHINE_MAX_COMPOSITES = 6;
@@ -23,29 +18,16 @@ const STATE_MACHINE_MAX_ISSUES = 20;
 const StateMachineStateKindSchema = Schema.Literals(STATE_MACHINE_STATE_KINDS);
 export type StateMachineStateKind = typeof StateMachineStateKindSchema.Type;
 
-/**
- * One state. A state that other states name as `parent` is a composite: it is
- * drawn as a frame around them, and its `initial` names the substate it enters
- * first. Composites hold states but never another composite.
- */
 export const StateMachineState = Schema.Struct({
 	id: Schema.NonEmptyString,
-	/** Omitted labels use the id for regular states and meaningfully named finals. */
 	label: Schema.optionalKey(Schema.NonEmptyString),
 	kind: Schema.optionalKey(StateMachineStateKindSchema),
-	/** The composite state this state belongs to. */
 	parent: Schema.optionalKey(Schema.NonEmptyString),
-	/** For a composite: entry substate; omitted values use the first listed regular child. */
 	initial: Schema.optionalKey(Schema.NonEmptyString),
 }).annotate({ identifier: "StateMachineState" });
 
 export interface StateMachineState extends Schema.Schema.Type<typeof StateMachineState> {}
 
-/**
- * A transition, drawn with one compact label `event [guard] / action`. Every
- * part is optional; a transition without any is a completion transition. A
- * transition may leave or enter a composite, and may return to its own state.
- */
 export const StateMachineTransition = Schema.Struct({
 	id: Schema.NonEmptyString,
 	source: Schema.NonEmptyString,
@@ -63,23 +45,16 @@ const StateMachineLayout = Schema.Struct({
 
 interface StateMachineLayout extends Schema.Schema.Type<typeof StateMachineLayout> {}
 
-/**
- * The canonical state machine: states (some composite), the state the machine
- * starts in, and transitions. Every surface that accepts, generates, renders
- * or evaluates a state machine uses this shape.
- */
 export const StateMachineDiagram = Schema.Struct({
 	id: Schema.NonEmptyString,
 	title: Schema.NonEmptyString,
 	type: Schema.Literal(stateMachineDiagramType),
-	/** The top-level state the initial pseudostate points to. */
 	initial: Schema.NonEmptyString,
 	states: Schema.Array(StateMachineState).pipe(Schema.mutable, Schema.check(Schema.isMinLength(1))),
 	transitions: Schema.Array(StateMachineTransition).pipe(
 		Schema.mutable,
 		Schema.withDecodingDefault(Effect.succeed([])),
 	),
-	/** Omit to let the renderer pick the direction that reads best. */
 	layout: Schema.optionalKey(StateMachineLayout),
 	style: DiagramStyle.pipe(
 		Schema.withDecodingDefault(Effect.succeed({ ...SKETCHI_DIAGRAM_STYLE })),
@@ -88,7 +63,6 @@ export const StateMachineDiagram = Schema.Struct({
 
 export interface StateMachineDiagram extends Schema.Schema.Type<typeof StateMachineDiagram> {}
 
-/** Authored State input shares the canonical fields; only machine/transition ids may be omitted. */
 export const StateMachineDocument = StateMachineDiagram.mapFields(({ type: _type, ...fields }) => ({
 	...fields,
 	id: Schema.optionalKey(StateMachineDiagram.fields.id),
@@ -101,7 +75,6 @@ export const StateMachineDocument = StateMachineDiagram.mapFields(({ type: _type
 })).annotate({ identifier: "StateMachineDocument" });
 export interface StateMachineDocument extends Schema.Schema.Type<typeof StateMachineDocument> {}
 
-/** Normalize authored text once, then materialize composite entries in authored state order. */
 export function normalizeStateMachine(spec: StateMachineDocument): StateMachineDiagram {
 	const title = cleanToolString(spec.title);
 	const optional = (key: string, value: string | undefined) =>
@@ -158,7 +131,6 @@ export const StateMachineValidationIssueCodeSchema = Schema.Literals([
 
 export const StateMachineValidationIssue = Schema.Struct({
 	code: StateMachineValidationIssueCodeSchema,
-	/** Dotted path into the diagram, for example `states.[1].parent`. */
 	path: Schema.NonEmptyString,
 	message: Schema.NonEmptyString,
 	hint: Schema.NonEmptyString,
@@ -168,7 +140,6 @@ export interface StateMachineValidationIssue extends Schema.Schema.Type<
 	typeof StateMachineValidationIssue
 > {}
 
-/** The kind a state draws as; states default to "state". */
 export function stateKind(state: Pick<StateMachineState, "kind">): StateMachineStateKind {
 	return state.kind ?? "state";
 }
@@ -188,7 +159,6 @@ const GENERIC_FINAL_WORDS = new Set([
 	"node",
 ]);
 
-/** The displayed label, matching class/ER names without humanizing ids or rewriting explicit labels. */
 export function stateLabel(
 	state: Pick<StateMachineState, "id" | "label" | "kind">,
 ): string | undefined {
@@ -207,7 +177,6 @@ export function stateLabel(
 	return state.id;
 }
 
-/** Explicit entries win; otherwise use the first regular child in authored state order. */
 export function stateInitial(
 	state: Pick<StateMachineState, "id" | "initial">,
 	states: readonly StateMachineState[],
@@ -218,7 +187,6 @@ export function stateInitial(
 	);
 }
 
-/** Materialize the core entry default without changing authored input or explicit entries. */
 function resolveStateMachineInitials<T extends Pick<StateMachineDiagram, "states">>(diagram: T): T {
 	return {
 		...diagram,
@@ -238,7 +206,6 @@ export const StateMachineDefaultWarningSchema = Schema.Struct({
 });
 export type StateMachineDefaultWarning = typeof StateMachineDefaultWarningSchema.Type;
 
-/** Non-blocking defaults, separate from semantic errors so all consumers can expose them. */
 export function getStateMachineDefaultWarnings(
 	diagram: Pick<StateMachineDiagram, "states">,
 	authored: Pick<StateMachineDocument, "states"> = diagram,
@@ -259,17 +226,14 @@ export function getStateMachineDefaultWarnings(
 	});
 }
 
-/** Ids of the composite states: states some other state names as its parent. */
 export function compositeStateIds(diagram: Pick<StateMachineDiagram, "states">): Set<string> {
 	return new Set(diagram.states.flatMap((state) => (state.parent ? [state.parent] : [])));
 }
 
-/** A guard reads in brackets and an action after a slash; authored ones may carry them already. */
 function bare(text: string, pattern: RegExp): string {
 	return text.replace(pattern, "").trim();
 }
 
-/** One compact label for a transition: `event [guard] / action`, each part optional. */
 export function stateTransitionLabel(
 	transition: Pick<StateMachineTransition, "action" | "event" | "guard">,
 ): string {
@@ -280,12 +244,6 @@ export function stateTransitionLabel(
 		.join(" ");
 }
 
-/**
- * States a run can be in: from the initial state, along transitions. Entering a
- * composite enters its initial substate. Being in a substate is being in its
- * composite, which can then take the composite's own transitions, but that
- * never enters the composite's initial substate.
- */
 function reachableStates(diagram: StateMachineDiagram): Set<string> {
 	const states = new Map(diagram.states.map((state) => [state.id, state]));
 	const reached = new Set<string>();
@@ -600,7 +558,6 @@ export function parseStateMachineDiagram(
 	);
 }
 
-/** An order lifecycle: a guarded payment, a self-loop, a return pair and cancellation. */
 export const stateMachineFixture = parseStateMachineDiagram({
 	id: "order-lifecycle",
 	title: "Order lifecycle",
@@ -631,7 +588,6 @@ export const stateMachineFixture = parseStateMachineDiagram({
 	],
 }).pipe(Result.getOrThrow);
 
-/** A media player whose Active composite starts in Playing and stops from either substate. */
 export const mediaPlayerStateMachine = parseStateMachineDiagram({
 	id: "media-player",
 	title: "Media player",
@@ -653,10 +609,8 @@ export const mediaPlayerStateMachine = parseStateMachineDiagram({
 }).pipe(Result.getOrThrow);
 
 /**
- * A final state with outgoing transitions both ends the machine and continues, so it becomes a
- * regular state with a transition to its own unnamed final state. Ids built only from "end" and
- * digits draw as an anonymous marker, not as a named state. Reads an undecoded diagram or spec, so
- * every surface that accepts a state machine repairs it the same way before validation.
+ * Reads an undecoded diagram, so every surface that accepts a state machine repairs it the
+ * same way before validation.
  */
 export function splitContinuingFinalStates(input: unknown): unknown {
 	if (!Predicate.isObject(input)) return input;
@@ -700,7 +654,6 @@ export function splitContinuingFinalStates(input: unknown): unknown {
 	return { ...input, states: split, transitions: [...transitions, ...added] };
 }
 
-/** Counts and domain nouns shown by generation consumers. */
 export function counts(diagram: StateMachineDiagram) {
 	return {
 		nodeCount: diagram.states.length,

@@ -9,14 +9,6 @@ const build = (input: Record<string, unknown>): ClassDiagram =>
 		Result.getOrThrow,
 	);
 
-/**
- * Class diagrams that stress the layout: a model of twenty classes, a
- * hierarchy wider than any row should run, one five levels deep with an
- * interface several rows above its implementer, a class related to itself
- * twice, two classes in one row with a third between them, two named
- * dependencies running opposite ways between a pair of interfaces, and a
- * library whose roles must each stay at their own end.
- */
 export const classStressFixtures = {
 	library: build({
 		id: "library-model",

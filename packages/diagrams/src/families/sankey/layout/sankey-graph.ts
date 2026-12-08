@@ -19,7 +19,6 @@ const SANKEY_COLORS = [
 	"#e34948",
 ] as const;
 
-/** Bars of nodes nothing flows out of: their flows already carry their sources' colors. */
 const SANKEY_SINK_COLOR = "#8c826f";
 const LABEL_MAX_WIDTH = 170;
 const VALUE_MAX_WIDTH = 140;
@@ -30,7 +29,6 @@ export interface Item {
 	readonly column: number;
 	height: number;
 	y: number;
-	/** How far the item's label reaches past its bar above and below. */
 	overhang: number;
 }
 
@@ -38,12 +36,10 @@ export interface Segment {
 	readonly link: number;
 	readonly from: Item;
 	readonly to: Item;
-	/** The link's value: what a crossing weighs. */
 	readonly value: number;
 	width: number;
 }
 
-/** What the layout knows before any scale: measured text, the items in each column and the segments between them. */
 export interface SankeyGraph {
 	readonly diagram: SankeyDiagram;
 	readonly totals: ReadonlyMap<string, SankeyNodeTotals>;
@@ -52,24 +48,17 @@ export interface SankeyGraph {
 	readonly colorOf: ReadonlyMap<string, string>;
 	readonly labelOf: ReadonlyMap<string, Measured>;
 	readonly flowText: readonly Measured[];
-	/** Each column's items, top to bottom; ordering rewrites the columns in place. */
+	/** Ordering rewrites the columns in place. */
 	readonly items: Item[][];
 	readonly nodeItem: ReadonlyMap<string, Item>;
 	readonly segments: readonly Segment[];
-	/** Each link's segments, from its source through every column it passes to its target. */
 	readonly chains: readonly (readonly Segment[])[];
 	readonly segmentsInto: ReadonlyMap<Item, readonly Segment[]>;
 	readonly segmentsOutOf: ReadonlyMap<Item, readonly Segment[]>;
-	/** The segments leaving each column, by the gap they cross. */
 	readonly gapSegments: readonly (readonly Segment[])[];
-	/** Pair comparisons spent ordering so far. */
 	work: number;
 }
 
-/**
- * Palette colors go to nodes with outflow, column by column, so the sources whose
- * bands meet take distinct colors first; a node nothing leaves draws in neutral gray.
- */
 function nodeColors(diagram: SankeyDiagram, columnOf: ReadonlyMap<string, number>) {
 	const sources = new Set(diagram.links.map((link) => link.source));
 	const colorOf = new Map<string, string>(
@@ -98,12 +87,10 @@ export function sankeyGraph(diagram: SankeyDiagram): SankeyGraph {
 			),
 		]),
 	);
-	// Every flow writes its value (and label), however small its band.
 	const flowText = diagram.links.map((link) =>
 		measure(sankeyFlowText(diagram, link), SANKEY_VALUE_FONT, VALUE_MAX_WIDTH),
 	);
 
-	// Items: every node, plus one pass-through slot in each column a long flow crosses.
 	const items: Item[][] = Array.from({ length: columns }, () => []);
 	const nodeItem = new Map<string, Item>();
 	for (const node of diagram.nodes) {

@@ -18,7 +18,6 @@ const named = (...labels: string[]) =>
 		label,
 	}));
 
-/** Flows of every shape the renderer must draw cleanly: funnels, long links, crowds and slivers. */
 export const sankeyStressFixtures = {
 	cloudBudget: parseSankeyDiagram({
 		id: "cloud-budget-by-department",

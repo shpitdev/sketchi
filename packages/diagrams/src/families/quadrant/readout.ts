@@ -22,7 +22,6 @@ type TextElement = Extract<SceneElement, { type: "text" }>;
 type LineElement = Extract<SceneElement, { type: "line" }>;
 
 export interface QuadrantReadout {
-	/** The square the four quadrant tints cover. */
 	readonly plot: QuadrantBox | undefined;
 	readonly regions: Partial<Record<QuadrantKey, QuadrantBox>>;
 	readonly dots: readonly {
@@ -50,7 +49,6 @@ export interface QuadrantReadout {
 		readonly text: string;
 		readonly box: QuadrantBox;
 	}[];
-	/** Midline pieces and axes. */
 	readonly rules: readonly {
 		readonly id: string;
 		readonly from: ScenePoint;
@@ -78,7 +76,6 @@ function nodeBox(element: NodeElement): QuadrantBox {
 	};
 }
 
-/** Read a rendered quadrant chart's plot, dots, labels, names and leaders back from its scene. */
 export function readQuadrantScene(scene: CanvasSpec): QuadrantReadout {
 	const nodes = scene.elements.filter((element): element is NodeElement => element.type === "node");
 	const texts = scene.elements.filter((element): element is TextElement => element.type === "text");
@@ -164,7 +161,6 @@ export interface QuadrantLayoutIssue {
 }
 
 const near = (a: number, b: number) => Math.abs(a - b) <= 0.5;
-/** Whether a segment's ends reach both ends of a span, in either order. */
 const covers = (a: number, b: number, low: number, high: number) =>
 	Math.min(a, b) <= low + 0.5 && Math.max(a, b) >= high - 0.5;
 
@@ -196,7 +192,6 @@ function contains(outer: QuadrantBox, inner: QuadrantBox, slack = 0.5): boolean 
 	);
 }
 
-/** Whether every Latin word of a label stays whole on one of its drawn lines. */
 function wordsWhole(label: string, drawn: string): boolean {
 	const tokens = new Set(drawn.split(/\s+/u));
 	return label
@@ -205,14 +200,8 @@ function wordsWhole(label: string, drawn: string): boolean {
 		.every((word) => tokens.has(word));
 }
 
-/** The widest a chart may read before it stops fitting a page or a screen. */
 const QUADRANT_MAX_ASPECT = 2.45;
 
-/**
- * Everything that would make a rendered quadrant chart misread: a dot off its
- * exact position, a label outside the plot, over another text or a dot, a
- * leader or rule through text, a broken word, or a name over a dot.
- */
 export function quadrantLayoutIssues(
 	scene: CanvasSpec,
 	diagram: Pick<QuadrantDiagram, "points">,
@@ -302,7 +291,6 @@ function coveredDots(readout: QuadrantReadout): QuadrantLayoutIssue[] {
 	return issues;
 }
 
-// A label without a leader sits nearer its own dot than any other dot elsewhere.
 function detachedLabels(readout: QuadrantReadout): QuadrantLayoutIssue[] {
 	const issues: QuadrantLayoutIssue[] = [];
 	for (const label of readout.labels) {
@@ -325,8 +313,6 @@ function detachedLabels(readout: QuadrantReadout): QuadrantLayoutIssue[] {
 	return issues;
 }
 
-// A label without a leader does not line up with a near dot that is not its own while off its own
-// dot's row and column.
 function misreadLabels(
 	readout: QuadrantReadout,
 	diagram: Pick<QuadrantDiagram, "points">,
@@ -390,7 +376,6 @@ function leaderIssues(readout: QuadrantReadout): QuadrantLayoutIssue[] {
 	return issues;
 }
 
-// Each divider and axis is one whole line: the dividers across the plot, the axes along it.
 function brokenDividers(readout: QuadrantReadout, plot: QuadrantBox): QuadrantLayoutIssue[] {
 	const issues: QuadrantLayoutIssue[] = [];
 	const middle = { x: (plot.left + plot.right) / 2, y: (plot.top + plot.bottom) / 2 };

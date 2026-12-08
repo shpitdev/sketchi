@@ -4,22 +4,16 @@ import { TIMELINE_MARKER_ROLE } from "./render";
 import { TIMELINE_DURATION_UNITS } from "./captions";
 
 interface TimelineMarkerReadout {
-	/** Where the event starts: a point marker's center or a bar's left edge. */
 	readonly start: number;
-	/** A phase bar's right edge. */
 	readonly end?: number;
 }
 
 interface TimelineBreakReadout {
-	/** The middle of the break on the unwrapped axis. */
 	readonly at: number;
-	/** The duration written between its ticks, if any. */
 	readonly label?: string;
-	/** The milliseconds that label states, when it reads as a duration. */
 	readonly duration?: number;
 }
 
-/** Milliseconds a label such as `99 milliseconds`, `5 months` or `4.3 years` states. */
 function statedDuration(label: string): number | undefined {
 	const match = /^(\d+(?:\.\d+)?) ([a-z]+?)s?$/u.exec(label);
 	const unit = match?.[2];
@@ -29,18 +23,11 @@ function statedDuration(label: string): number | undefined {
 }
 
 export interface TimelineLaneReadout {
-	/** Markers by event id, on the lane's axis unwrapped across rows. */
 	readonly markers: ReadonlyMap<string, TimelineMarkerReadout>;
-	/** Axis breaks on the same unwrapped axis. */
 	readonly breaks: readonly TimelineBreakReadout[];
-	/** The Today line on the same unwrapped axis. */
 	readonly today?: number;
 }
 
-/**
- * Read a rendered timeline back as one straight axis per lane: each row's solid
- * axis is laid end to end, so a gap split across a row wrap is measured whole.
- */
 export function readTimelineAxis(scene: CanvasSpec): readonly TimelineLaneReadout[] {
 	const rows = new Map<
 		string,
@@ -113,7 +100,6 @@ export function readTimelineAxis(scene: CanvasSpec): readonly TimelineLaneReadou
 			const marks = new Map<string, number[]>();
 			for (const tick of ticks) marks.set(tick.key, [...(marks.get(tick.key) ?? []), tick.x]);
 			return [...marks].map(([key, xs]): TimelineBreakReadout => {
-				// Every lane breaks at the same moments; the first lane states each one's time.
 				const label =
 					breakLabels.get(key) ?? breakLabels.get(key.replace(/^break:\d+:/u, "break:0:"));
 				const duration = label === undefined ? undefined : statedDuration(label);
@@ -128,7 +114,6 @@ export function readTimelineAxis(scene: CanvasSpec): readonly TimelineLaneReadou
 		const today = todayRow ? at(todayRow, todays.get(todayRow.row)!) : undefined;
 		const owned = new Map<string, TimelineMarkerReadout>();
 		for (const marker of markers) {
-			// A marker belongs to the nearest axis at or above it: bars stack below theirs.
 			const entry = [...rows.values()]
 				.filter((row) => row.y <= marker.y + 0.5)
 				.toSorted((a, b) => b.y - a.y)[0];
@@ -147,21 +132,13 @@ export function readTimelineAxis(scene: CanvasSpec): readonly TimelineLaneReadou
 
 export interface TimelineGapReadout {
 	readonly lane: number;
-	/** Event ids at each end; a phase's end reads as `<id>:end`. */
 	readonly from: string;
 	readonly to: string;
-	/** Elapsed time, in the moments' unit. */
 	readonly elapsed: number;
-	/** Drawn length along the unwrapped axis. */
 	readonly drawn: number;
-	/** An axis break lies inside the gap. */
 	readonly broken: boolean;
 }
 
-/**
- * Consecutive gaps between distinct moments on each lane, given each event's
- * real start and phase end. Simultaneous events read at the leftmost marker.
- */
 export function readTimelineGaps(
 	scene: CanvasSpec,
 	moments: ReadonlyMap<string, { readonly start: number; readonly end?: number }>,
@@ -195,24 +172,14 @@ export function readTimelineGaps(
 }
 
 export interface TimelineMomentGapReadout {
-	/** Event ids at each end; a phase's end reads as `<id>:end`. */
 	readonly from: string;
 	readonly to: string;
-	/** Elapsed time, in the moments' unit. */
 	readonly elapsed: number;
-	/** Drawn length along the unwrapped axis. */
 	readonly drawn: number;
-	/** Breaks inside the gap, read on the first lane: every lane draws the same ones. */
 	readonly breaks: readonly TimelineBreakReadout[];
-	/** The Today line falls inside the gap. */
 	readonly today: boolean;
 }
 
-/**
- * Consecutive gaps between distinct moments across every lane, as a reader
- * compares them on the shared time axis. Simultaneous events read at the
- * leftmost marker.
- */
 export function readTimelineMomentGaps(
 	scene: CanvasSpec,
 	moments: ReadonlyMap<string, { readonly start: number; readonly end?: number }>,

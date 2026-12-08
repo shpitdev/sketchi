@@ -6,7 +6,6 @@ import { placeArrows, placePhases, placeTasks } from "./place-rows";
 import { placeRules } from "./place-rules";
 import { ChartPlacer, placedBounds, round, type PlacedItem } from "./placed-items";
 
-/** Every text, mark, rule and arrow at its place on the canvas, in drawing order, and the canvas size. */
 export interface PlacedGantt {
 	readonly items: readonly PlacedItem[];
 	readonly width: number;
@@ -22,7 +21,6 @@ export function placeGanttChart(
 	placePhases(placer, chart);
 	placeTasks(placer, chart, markBoxes);
 	placeArrows(placer, routes);
-	// The bottom axis, placed only when the budget allows, takes as many items as the top one.
 	const bottomAxisCount = axisCount(placer, chart, "top");
 	const headerTop = placeTodayAndTitle(placer, chart);
 	placeRules(placer, chart, markBoxes, headerTop, bottomAxisCount);

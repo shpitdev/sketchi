@@ -1,7 +1,6 @@
 import { Result } from "effect";
 import { parseErDiagram } from "./document";
 
-/** Employees who report to a manager, the same table, and may lead one department. */
 export const orgChartEr = parseErDiagram({
 	id: "org-schema",
 	title: "Org schema",

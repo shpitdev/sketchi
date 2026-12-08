@@ -16,9 +16,7 @@ interface GanttMarkReadout {
 	readonly right: number;
 	readonly top: number;
 	readonly bottom: number;
-	/** The day the mark starts, read off the axis: a bar's left edge, a diamond's center. */
 	readonly start: number;
-	/** The day after a bar's right edge; equal to `start` for a milestone. */
 	readonly end: number;
 }
 
@@ -28,24 +26,18 @@ interface GanttDependencyReadout {
 	readonly points: readonly ScenePoint[];
 }
 
-/** A rendered Gantt chart read back from its scene alone. */
 export interface GanttReadout {
-	/** Day number of each axis gridline, keyed by x. */
 	readonly gridlines: readonly { readonly day: number; readonly x: number }[];
-	/** Pixels per day, from the outermost gridlines. */
 	readonly pxPerDay: number;
 	readonly marks: ReadonlyMap<string, GanttMarkReadout>;
 	readonly dependencies: readonly GanttDependencyReadout[];
-	/** Phase headers top to bottom, each with the tasks drawn under it. */
 	readonly phases: readonly { readonly name: string; readonly tasks: readonly string[] }[];
 	readonly labels: ReadonlyMap<string, string>;
 	readonly captions: ReadonlyMap<string, string>;
 	readonly texts: readonly TextElement[];
-	/** The day the Today line falls in. */
 	readonly today?: number;
 }
 
-/** Read the dates, rows and dependencies a rendered Gantt chart draws. */
 export function readGanttScene(scene: CanvasSpec): GanttReadout {
 	const gridlines = new Map<number, number>();
 	const texts: TextElement[] = [];

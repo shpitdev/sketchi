@@ -21,17 +21,12 @@ import { ORG_LINE_HEIGHT, textLineCount } from "./cards";
 import { type OrgPoint, type OrgRect, simplifyPolyline } from "./tree";
 
 const DOTTED_LABEL_FONT_SIZE = 13;
-/** Dotted lines keep this far from cards they do not join, and from region frames. */
 const CARD_CLEARANCE = 6;
-/** What a dotted line pays to cross a reporting line, in units of route length. */
 const HIERARCHY_CROSSING_COST = 500;
-/** The clearance a line keeps when no search finds one at CARD_CLEARANCE. */
 const RELAXED_CLEARANCE = 3;
 const FRAME_CLEARANCE = 8;
-/** Horizontal runs of dotted lines prefer these offsets from card edges. */
 const LANE_OFFSETS = [14, 22, 30];
 const DENSE_LANE_OFFSETS = [8, 18, 26, 36];
-/** Search steps dotted lines may spend, per line and in all. */
 const DOTTED_BUDGET_PER_LINE = 48_000;
 const DOTTED_BUDGET = 400_000;
 
@@ -109,7 +104,6 @@ interface DottedRouting {
 	readonly routed: RouteSegment[];
 	readonly budget: { remaining: number };
 	readonly placedLabels: TextRect[];
-	/** Lines that went over the chart, each on a lane of its own. */
 	overs: number;
 	unrouted: number;
 }
@@ -138,12 +132,6 @@ const toRouteBox = (rect: OrgRect, grow = 0) => ({
 	bottom: rect.y + rect.height + grow,
 });
 
-/**
- * Route every dotted-line report clear of the cards it does not join, the
- * regions neither end sits in and every region name, never along a solid line
- * or an earlier dotted one, and with `detours`, around the hierarchy rather than
- * across it where it can; each label beside its line and never over a card.
- */
 export function routeDottedLines(
 	lines: readonly OrgDottedLine[],
 	chart: PlacedChart,
@@ -170,7 +158,6 @@ function dottedRouting(chart: PlacedChart, lineCount: number, detours: boolean):
 		[...rects.values()].flatMap((rect) =>
 			offsets.flatMap((offset) => [rect.y - offset, rect.y + rect.height + offset]),
 		);
-	// The middle of every gap between a card and the next one below it, as in a stack.
 	const cards = [...rects.values()];
 	const gaps = cards.flatMap((upper) => {
 		const below = cards
@@ -184,8 +171,6 @@ function dottedRouting(chart: PlacedChart, lineCount: number, detours: boolean):
 		return below.length === 0 ? [] : [(upper.y + upper.height + Math.min(...below)) / 2];
 	});
 	const names = frames.map((frame) => canvasFrameNameBox(frame));
-	// Above each region's name and below each region, and around the whole chart, so a
-	// line can always go around what it cannot pass.
 	const highest = Math.min(...edgesY, ...names.map((name) => name.y));
 	const lowest = Math.max(...edgesY, ...frames.map((frame) => frame.y + frame.height));
 	const around = [
@@ -249,8 +234,6 @@ function routeDottedLine(routing: DottedRouting, line: OrgDottedLine, index: num
 	);
 	const label = line.label?.trim();
 	let spot = label === undefined ? undefined : labelSpot(routing, label, points);
-	// A label never covers a card. Where no spot beside the route is clear of every card
-	// and region name, the line goes over the chart instead, whose top run always has room.
 	if (
 		label !== undefined &&
 		spot?.covers &&
@@ -265,7 +248,6 @@ function routeDottedLine(routing: DottedRouting, line: OrgDottedLine, index: num
 			spot = overSpot;
 		}
 	}
-	// Past that, it sits above the whole chart, over where its line starts.
 	if (spot?.covers) spot = labelAboveChart(routing, spot, points[0]!.x, points);
 	routing.routed.push(...routeSegments(points));
 	const { taken } = routing;
@@ -320,9 +302,6 @@ function dottedObstacles(
 ): RouteObstacle[] {
 	const { rects, frames } = routing.chart;
 	const { line, endFrames, inside } = ends;
-	// Cards and unrelated regions, then region outlines a line may cross but never run
-	// along, and keep a line between two people of one region inside it. Only a line
-	// no search finds under those keeps closer to cards and may follow an outline.
 	return [
 		...[...rects].map(([id, rect]) => ({
 			box: toRouteBox(rect),
@@ -375,8 +354,6 @@ function searchDotted(
 				top: routing.top,
 				bottom: routing.bottom,
 				reach: routing.reach,
-				// The way around searches the whole chart and pays a reporting line's crossing in full,
-				// whichever way it heads.
 				...(goAround
 					? { wide: true, crossingCost: HIERARCHY_CROSSING_COST, backCrossingFactor: 1 }
 					: {}),
@@ -394,8 +371,6 @@ function searchDotted(
 function routeThrough(routing: DottedRouting, ends: DottedEnds): RoutePoint[] | undefined {
 	const { gaps, around, lanes, denseLanes } = routing;
 	const ports = { sources: ends.sources, targets: ends.targets };
-	// The search keeps to the lanes it is given, so it runs through the open channels
-	// alone and through every lane, and the plainer route wins.
 	return (
 		searchDotted(
 			routing,
@@ -407,8 +382,6 @@ function routeThrough(routing: DottedRouting, ends: DottedEnds): RoutePoint[] | 
 			ports,
 			false,
 		) ??
-		// A line across the whole chart searches a sparser grid: the lanes near its ends,
-		// and those around the regions and the chart.
 		searchDotted(
 			routing,
 			dottedObstacles(routing, ends, CARD_CLEARANCE, true),
@@ -431,9 +404,6 @@ function detourAround(
 	ends: DottedEnds,
 	through: RoutePoint[] | undefined,
 ): RoutePoint[] | undefined {
-	// The searches near its ends find the way through; when that crosses the hierarchy, one
-	// over the whole chart looks for a way around, while the lines still to route keep their
-	// share of the budget.
 	return routing.detours &&
 		through &&
 		routeCrossings(through, routing.routed) > 0 &&
@@ -449,8 +419,6 @@ function detourAround(
 }
 
 function routeOverChart(routing: DottedRouting, ends: DottedEnds): RoutePoint[] | undefined {
-	// Past every search, a line across the chart goes over it: up out of the report's
-	// subtree to a lane above everything, along it, and down into the manager's.
 	// Its run along the lane joins two searches unchecked, so the lane lies above every line.
 	const y = Math.min(
 		routing.highest - 24 - 10 * routing.overs,
@@ -483,11 +451,6 @@ function routeOverChart(routing: DottedRouting, ends: DottedEnds): RoutePoint[] 
 	return up && down ? simplifyPolyline([...up, ...down]) : undefined;
 }
 
-/**
- * Where a dotted line may leave or reach a card: the middle of either side
- * and a quarter in from either end of its top and bottom, skipping any point a
- * solid line already uses.
- */
 function cardPorts(rect: OrgRect, taken: readonly OrgPoint[], entering: boolean): RoutePort[] {
 	const { x, y, width, height } = rect;
 	const candidates: { x: number; y: number; outward: 0 | 1 | 2 | 3; cost: number }[] = [
@@ -508,13 +471,11 @@ function cardPorts(rect: OrgRect, taken: readonly OrgPoint[], entering: boolean)
 		.map((port) => ({
 			x: port.x,
 			y: port.y,
-			// A route enters its target traveling inward, against the side's outward direction.
 			direction: (entering ? (port.outward + 2) % 4 : port.outward) as 0 | 1 | 2 | 3,
 			cost: port.cost,
 		}));
 }
 
-/** How many times a route crosses the lines drawn before it. */
 function routeCrossings(points: readonly RoutePoint[], routed: readonly RouteSegment[]): number {
 	let crossings = 0;
 	for (const run of routeSegments(points)) {
@@ -537,7 +498,6 @@ function routeCrossings(points: readonly RoutePoint[], routed: readonly RouteSeg
 	return crossings;
 }
 
-/** What a reader pays to follow a route: its length, a bend's worth per turn and more per crossing. */
 function routeCost(points: readonly RoutePoint[], routed: readonly RouteSegment[]): number {
 	const runs = routeSegments(points);
 	return (
@@ -550,14 +510,9 @@ function routeCost(points: readonly RoutePoint[], routed: readonly RouteSegment[
 	);
 }
 
-/**
- * A last resort when no search finds a clear route: one straight dashed line
- * from the report's outline to the manager's, drawn under the cards it passes.
- */
 function straightRoute(from: OrgRect, to: OrgRect): RoutePoint[] {
 	const center = (rect: OrgRect) => ({ x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 });
 	const [a, b] = [center(from), center(to)];
-	// Where the line between the centers leaves a card: its nearest crossing of the outline.
 	const exit = (rect: OrgRect, toward: RoutePoint, away: RoutePoint) => {
 		const dx = toward.x - away.x;
 		const dy = toward.y - away.y;
@@ -576,7 +531,6 @@ const rectsMeet = (a: TextRect, b: TextRect, gap: number) =>
 	a.top < b.bottom + gap &&
 	b.top < a.bottom + gap;
 
-/** Whether a run passes within `gap` of a box. */
 function runMeets(from: RoutePoint, to: RoutePoint, box: TextRect, gap: number): boolean {
 	return rectsMeet(
 		{
@@ -590,10 +544,6 @@ function runMeets(from: RoutePoint, to: RoutePoint, box: TextRect, gap: number):
 	);
 }
 
-/**
- * Where a label sits beside its route: by the longest run it fits beside, clear of cards,
- * lines, regions and other labels, on one line or balanced onto two or three to fit.
- */
 function labelSpot(
 	routing: DottedRouting,
 	label: string,
@@ -607,7 +557,6 @@ function labelSpot(
 			(Math.abs(a.to.x - a.from.x) + Math.abs(a.to.y - a.from.y)),
 	);
 	const allRuns = [...routed, ...routeSegments(points)];
-	// Covering a card or a name reads worst, crossing a line least.
 	const collisions = (rect: TextRect) =>
 		100 * cards.filter((card) => rectsMeet(rect, toRouteBox(card), 4)).length +
 		100 * names.filter((name) => rectsMeet(rect, toRouteBox(name), 2)).length +
@@ -632,7 +581,6 @@ function labelSpot(
 		);
 		return { text, width, height: Math.ceil(textLineCount(text) * DOTTED_LABEL_FONT_SIZE * 1.35) };
 	});
-	// Along each run, nearest its middle first, on either side.
 	const candidates = forms.flatMap(({ text, width, height }, form) =>
 		runs.flatMap((run) => {
 			const horizontal = Math.abs(run.to.y - run.from.y) < 0.01;
@@ -660,8 +608,6 @@ function labelSpot(
 			});
 		}),
 	);
-	// The spot touching the fewest cards, lines and labels; of those, the nearest its line,
-	// then on the fewest lines.
 	const spot = candidates.reduce((best, candidate) =>
 		candidate.score < best.score ||
 		(candidate.score === best.score &&
@@ -680,7 +626,6 @@ function labelSpot(
 	};
 }
 
-/** A label's spot above everything drawn so far, centered on `x`. */
 function labelAboveChart(
 	routing: DottedRouting,
 	spot: LabelSpot,

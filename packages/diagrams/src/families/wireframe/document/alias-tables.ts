@@ -2,9 +2,8 @@ import { String as Str, Record as Rec, Predicate } from "effect";
 import { WIREFRAME_CHART_KINDS } from "./wireframe-schemas";
 
 /**
- * The first of `keys` a record sets, removed from `rest`. An empty string or
- * null reads as unset, except where a list belongs (`list`): a null there is
- * kept for the schema to reject with its repair hint, never dropped.
+ * Where a list belongs (`list`), a null is kept for the schema to reject with its repair
+ * hint, never dropped.
  */
 export function take(
 	rest: Record<string, unknown>,
@@ -21,7 +20,6 @@ export function take(
 	return found;
 }
 
-/** A number written where words belong is those words: a KPI of 0 reads "0". */
 export const words = (value: unknown) =>
 	typeof value === "number" && Number.isFinite(value) ? String(value) : value;
 
@@ -31,7 +29,6 @@ export const alias = (table: Readonly<Record<string, string>>, name: string) =>
 
 export const squash = (value: string) => Str.replace(/[\s_-]+/gu, "")(Str.toLowerCase(value));
 
-/** Component type names models write, squashed, and the type each means. */
 export const TYPE_ALIASES: Readonly<Record<string, string>> = {
 	h1: "heading",
 	h2: "heading",
@@ -152,7 +149,6 @@ export const CHILDREN_KEYS = ["children", "components", "elements", "content", "
 
 export const ITEM_KEYS = ["items", "options", "links", "tabs", "entries", "crumbs", "values"];
 
-/** An item written as an object reads as its text; `active: true` marks it the active one. */
 export function itemText(item: unknown): unknown {
 	if (!Predicate.isObject(item)) return words(item);
 	// An object naming none of these stays as written, for the schema to reject.
@@ -161,7 +157,6 @@ export function itemText(item: unknown): unknown {
 	);
 }
 
-/** The chart a kind's common names draw: columns and histograms are bars, a donut is a pie. */
 const CHART_KIND_ALIASES: Readonly<Record<string, (typeof WIREFRAME_CHART_KINDS)[number]>> = {
 	column: "bar",
 	columns: "bar",

@@ -1,6 +1,5 @@
 import type { RuleSource } from "../rule-source";
 
-/** How a request becomes a journey map; see FLOWCHART_RULES. */
 export const JOURNEY_RULES = {
 	stages: (source: RuleSource) =>
 		`Return stages: [{ name, steps: [{ label, score, actor?, touchpoint? }], painPoints?, opportunities? }] in the order ${source} gives them.`,

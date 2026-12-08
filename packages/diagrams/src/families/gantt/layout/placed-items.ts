@@ -132,7 +132,6 @@ export class ChartPlacer {
 	}
 }
 
-/** The pieces each rule breaks into around the boxes, by its id; a rule left whole has none. */
 export function lineBreaks(
 	items: readonly PlacedItem[],
 	boxes: readonly Box[],

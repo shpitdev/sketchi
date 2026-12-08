@@ -196,7 +196,6 @@ export function layoutField(
 	});
 }
 
-/** Tabs and horizontal nav items run in lines that wrap; a sidebar's nav stacks. */
 export function layoutItems(
 	component: WireframeComponent,
 	context: Context,
@@ -209,7 +208,6 @@ export function layoutItems(
 	const height = Math.max(kind === "tabs" ? 38 : 36, context.device.touch);
 	const gap = 4;
 	const placed: PlacedItem[] = [];
-	/** The bottom of each line of items; tabs draw a rule along each. */
 	const bottoms: number[] = [];
 	if (vertical) {
 		for (const item of items) {
@@ -268,7 +266,6 @@ export function layoutImage(
 ): Laid {
 	const ratio = component.aspect === "square" ? 1 : component.aspect === "tall" ? 4 / 3 : 9 / 16;
 	const cap = context.mobile ? 280 : context.device === WIREFRAME_DEVICE_METRICS.tablet ? 360 : 480;
-	// A capped height narrows the box, so a square stays square.
 	const own = Math.max(
 		Math.min(width, longestWord(component.label, LABEL) + 24),
 		Math.min(width, Math.round(cap / ratio)),
@@ -289,7 +286,6 @@ export function layoutChart(component: WireframeComponent, width: number, path: 
 	return leaf(component, path, width, height, { kind: "chart", label, head, plotHeight });
 }
 
-/** Columns share a table's width, each at least its header's longest word. */
 function tableColumns(headers: readonly string[], width: number): number[] | undefined {
 	const mins = headers.map((header) => longestWord(header, LABEL) + 2 * FIELD_PAD);
 	const total = mins.reduce((sum, min) => sum + min, 0);
@@ -323,7 +319,6 @@ export function layoutTable(
 			rowHeight,
 		});
 	}
-	// Too narrow for side-by-side columns: each row stacks its fields, header beside a value line.
 	const headerWidth = Math.min(
 		Math.floor(width / 2),
 		Math.max(...headers.map((header) => lineWidth(header, LABEL))),

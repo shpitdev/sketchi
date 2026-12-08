@@ -6,7 +6,6 @@ export const MUTED_INK = SKETCHI_DIAGRAM_PALETTE.muted;
 export const GRID_COLOR = "#e6dfd2";
 export const BASELINE_COLOR = "#8c826f";
 
-/** Relative luminance, for choosing ink or white text on a fill. */
 function luminance(hex: string): number {
 	const channel = (offset: number) => {
 		const value = Number.parseInt(hex.slice(offset, offset + 2), 16) / 255;
@@ -19,17 +18,14 @@ function contrast(a: number, b: number): number {
 	return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
-/** Ink or white, whichever contrasts more with the fill. */
 export function textOn(fill: string): string {
 	const background = luminance(fill);
 	return contrast(background, luminance(INK)) >= contrast(background, 1) ? INK : "#ffffff";
 }
 
 /**
- * One color per series, or per slice for a pie. Every adjacent pair stays apart for common
- * color-vision deficiencies on the card surface; series also carry a legend, direct labels or
- * marker shapes, so color never works alone. Seven slices skip violet, which sits too close to
- * blue at the seam.
+ * Reordering breaks it: adjacent colors stay apart for common color-vision deficiencies on
+ * the card surface. Seven slices skip violet, which sits too close to blue at the seam.
  */
 export function chartColors(diagram: ChartDiagram): string[] {
 	const pie = diagram.kind === "pie";

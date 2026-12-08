@@ -17,18 +17,12 @@ function strokeWidth(depth: number) {
 	return STROKE_WIDTHS[Math.min(depth, STROKE_WIDTHS.length - 1)]!;
 }
 
-/**
- * Render a mindmap around its central topic: main branches balanced on both
- * sides in clockwise order, each subtree in its own color, joined by curves,
- * with label size stepping down from the center.
- */
 export function renderMindmap(diagram: Mindmap): CanvasSpec {
 	const layout = layoutMindmapDiagram(diagram);
 	const accent = diagram.style.accentColor;
 	const background = diagram.style.backgroundColor;
 	const colorOf = ({ branch }: MindmapTopicLayout) =>
 		branch === undefined ? accent : CHART_SERIES_COLORS[branch.index % CHART_SERIES_COLORS.length]!;
-	// Each main branch moves as one group in Excalidraw.
 	const groupsOf = ({ branch }: MindmapTopicLayout) =>
 		branch === undefined ? {} : { groupIds: [`branch:${branch.id}`] };
 	const nodes = layout.topics.map((topic): NodeSceneElement => {

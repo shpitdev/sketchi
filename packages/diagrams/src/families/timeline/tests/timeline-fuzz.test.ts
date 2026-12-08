@@ -36,7 +36,6 @@ function box(element: CanvasTextElement) {
 	};
 }
 
-/** Rows of a wrapped timeline: every row but the last ends in a continuation on each lane. */
 const rows = (scene: CanvasSpec) =>
 	lines(scene).filter((line) => line.id.startsWith("continue-out:0:")).length + 1;
 /** Aspect of the hosted PNG, which frames the drawing 20px out instead of the scene's 40. */
@@ -47,7 +46,6 @@ const periodOf = (event: TimelineDiagram["events"][number]) => ({
 	end: parseTimelineDate(event.end ?? event.date!)!.end,
 });
 
-/** Whether phases cover the chronology from its first start to its last, leaving no gap to break or cut. */
 function phasesCoverEveryGap(diagram: TimelineDiagram) {
 	const periods = diagram.events.map(periodOf);
 	const last = Math.max(...periods.map((period) => period.start));
@@ -60,10 +58,6 @@ function phasesCoverEveryGap(diagram: TimelineDiagram) {
 	return covered > last;
 }
 
-/**
- * Deterministic pseudo-random timelines that mix clusters, ties, phases, lanes
- * and today, over `horizon` days, or hours as instants.
- */
 function randomTimelines(count: number, horizon = 90, unit: "day" | "hour" = "day") {
 	let seed = 20261017;
 	const random = () => {
@@ -120,7 +114,6 @@ const momentsOf = (diagram: TimelineDiagram) =>
 		}),
 	);
 
-/** Labels never overlap each other, no stem or axis runs through a label, and each date sits by its stem. */
 function readableProblems(scene: CanvasSpec): string[] {
 	const problems: string[] = [];
 	const boxes = texts(scene).map((element) => ({ id: element.id, ...box(element) }));
@@ -145,7 +138,6 @@ function readableProblems(scene: CanvasSpec): string[] {
 			if (crosses) problems.push(`line-crosses-text: ${line.id} crosses ${label.id}`);
 		}
 	}
-	// Each date sits nearer its own stem than any other stem on the same axis.
 	const stems = lines(scene).filter((line) => line.id.startsWith("stem:"));
 	for (const caption of texts(scene).filter((element) => element.id.startsWith("date:"))) {
 		const own = stems.find((stem) => stem.id === `stem:${caption.id.slice("date:".length)}`)!;
@@ -161,7 +153,6 @@ function readableProblems(scene: CanvasSpec): string[] {
 	return problems;
 }
 
-/** Every gap without a break mark is drawn at one shared scale. */
 function scaleProblems(diagram: TimelineDiagram, scene: CanvasSpec): string[] {
 	const moments = new Map(
 		diagram.events.map((event) => [
@@ -181,15 +172,9 @@ function scaleProblems(diagram: TimelineDiagram, scene: CanvasSpec): string[] {
 	);
 }
 
-/**
- * Gaps between moments on any lane are drawn in elapsed order, broken or not,
- * and every break states, rounded, the time of the gap it stands in.
- */
 function gapProblems(diagram: TimelineDiagram, scene: CanvasSpec): string[] {
 	const problems: string[] = [];
 	const gaps = readTimelineMomentGaps(scene, momentsOf(diagram));
-	// A break that makes room for crowded neighbors stretches its gap past the
-	// shared scale instead of compressing it, so it stays out of the order.
 	const rate = Math.max(
 		0,
 		...gaps.filter((gap) => !gap.breaks.length).map((gap) => gap.drawn / gap.elapsed),
@@ -202,7 +187,6 @@ function gapProblems(diagram: TimelineDiagram, scene: CanvasSpec): string[] {
 			if (longer.elapsed > shorter.elapsed) {
 				const name = `${longer.from} → ${longer.to} against ${shorter.from} → ${shorter.to}`;
 				if (longer.drawn < shorter.drawn - 1e-6) problems.push(`gap-order: ${name}`);
-				// Half again the time beside a break draws visibly longer.
 				else if (
 					longer.elapsed >= 1.5 * shorter.elapsed &&
 					(longer.breaks.length || shorter.breaks.length) &&
@@ -224,8 +208,6 @@ function gapProblems(diagram: TimelineDiagram, scene: CanvasSpec): string[] {
 			const ratio = mark.duration / gap.elapsed;
 			const name = `${gap.from} → ${gap.to} labeled "${mark.label}"`;
 			if (ratio >= 1.25) problems.push(`break-label-long: ${name}`);
-			// A Today line, a phase's label stem or a second break splits the gap, so
-			// its label states a part of it.
 			const split =
 				gap.today ||
 				gap.breaks.length > 1 ||
@@ -235,10 +217,6 @@ function gapProblems(diagram: TimelineDiagram, scene: CanvasSpec): string[] {
 	return problems;
 }
 
-/**
- * Breaks stay clear of every point marker, on any lane, and never fall between
- * simultaneous markers. A marker shares a bar only when it is dated inside that phase.
- */
 function markerProblems(diagram: TimelineDiagram, scene: CanvasSpec): string[] {
 	const problems: string[] = [];
 	const lanes = readTimelineAxis(scene);
@@ -274,7 +252,6 @@ function markerProblems(diagram: TimelineDiagram, scene: CanvasSpec): string[] {
 	const axisYs = lines(scene)
 		.filter((line) => line.id.startsWith("axis:"))
 		.map((line) => line.points[0].y);
-	// The axis a marker hangs from: the nearest at or above its center.
 	const axisOf = (node: CanvasShapeElement) =>
 		Math.max(...axisYs.filter((y) => y <= node.y + node.height / 2 + 0.5));
 	const apart = (point: CanvasShapeElement, bar: CanvasShapeElement) =>
@@ -288,7 +265,6 @@ function markerProblems(diagram: TimelineDiagram, scene: CanvasSpec): string[] {
 			const phase = periodOf(events.get(barId)!);
 			return time < phase.start || time >= phase.end;
 		};
-		// When an unrelated marker spans a phase's x-range, every phase on that lane leaves the axis.
 		const crowded = barIds.some((barId) =>
 			pointIds.some(
 				(id) =>
@@ -319,14 +295,12 @@ function markerProblems(diagram: TimelineDiagram, scene: CanvasSpec): string[] {
 	return problems;
 }
 
-/** Every promise a dated timeline's layout makes, read from its scene. Each problem starts with its kind. */
 function timelineProblems(diagram: TimelineDiagram, scene: CanvasSpec): string[] {
 	return [
 		...readableProblems(scene),
 		...scaleProblems(diagram, scene),
 		...markerProblems(diagram, scene),
 		...gapProblems(diagram, scene),
-		// A single row stays within the cap unless phases cover every gap, so nothing may break or wrap.
 		...(rows(scene) === 1 && !phasesCoverEveryGap(diagram) && exportAspect(scene) > 3.5 + 0.02
 			? [`too-wide: ${exportAspect(scene).toFixed(2)} for one row`]
 			: []),

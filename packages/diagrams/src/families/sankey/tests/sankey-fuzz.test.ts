@@ -38,7 +38,6 @@ const LABELS = [
 const UNITS = [undefined, undefined, "$", "$k", "$M", "%", "GWh", "visits", "people"] as const;
 const LINK_LABELS = ["losses", "via referral", "heat", "renewals and expansions"];
 
-/** A seeded random number source: a 32-bit LCG in exact integer arithmetic. */
 function seeded(start: number) {
 	let seed = start >>> 0;
 	const random = () => {
@@ -52,12 +51,6 @@ function seeded(start: number) {
 	};
 }
 
-/**
- * Seeded random flows of every shape: two-column budgets, funnels with
- * drop-offs (shared or per stage), layered flows with links that skip
- * columns, splitting trees and merges, with values across five orders of
- * magnitude, slivers, long and non-Latin labels, units and link labels.
- */
 function randomDiagrams(count: number, start: number): SankeyDiagram[] {
 	const { random, int, pick } = seeded(start);
 	const value = () => {
@@ -137,7 +130,6 @@ function randomDiagrams(count: number, start: number): SankeyDiagram[] {
 					if (!layers[column]!.some((target) => links.has(`${source}>${target}`)))
 						link(source, pick(layers[column]!));
 			}
-			// A few links skip a column.
 			for (let skip = 0; skip < int(0, 4); skip += 1) {
 				const from = int(0, depth - 3);
 				if (from < 0 || !layers[from + 2]) continue;
@@ -177,10 +169,8 @@ function randomDiagrams(count: number, start: number): SankeyDiagram[] {
 	});
 }
 
-/** The export's width over its height, as hosted PNGs frame it. */
 const aspect = (scene: CanvasSpec) => (scene.width - 80) / (scene.height - 80);
 
-/** Bands at the floor aside, every band is as wide as its value at one shared scale. */
 function scaleIssues(diagram: SankeyDiagram, scene: CanvasSpec): string[] {
 	const { bands } = readSankeyScene(scene);
 	const valueOf = new Map(
@@ -217,7 +207,6 @@ describe("Sankey fuzz", () => {
 			for (const diagram of randomDiagrams(COUNT, seed)) {
 				const scene = renderSankeyDiagram(diagram);
 				const exported = convertSceneToExcalidraw(scene);
-				// Crossings weigh the product of the crossing flows' values, as a reader sees them.
 				const valueOf = new Map(
 					diagram.links.map((link) => [`${link.source}>${link.target}`, link.value]),
 				);
@@ -228,9 +217,6 @@ describe("Sankey fuzz", () => {
 				const problems = [
 					...getCanvasValidationIssues(scene).map((issue) => issue.message),
 					...validateExcalidrawScene(exported).issues.map((issue) => issue.message),
-					// Overlaps, plus label-on-band: a label on its own bands has paper behind it,
-					// that paper hides no other band, and a value away from its band's ends keeps
-					// clear of every other band.
 					...sankeyLayoutIssues(scene).map((issue) => issue.message),
 					...scaleIssues(diagram, scene),
 					...(crossings > baseline * (1 + 1e-9)

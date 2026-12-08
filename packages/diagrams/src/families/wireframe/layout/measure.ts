@@ -26,17 +26,12 @@ import {
 import { lineWidth, longestWord } from "./text-metrics";
 
 interface Measure {
-	/** The narrowest width at which nothing overflows. */
 	readonly min: number;
-	/** The width it takes when it hugs its content. */
 	readonly pref: number;
-	/** Whether it fills the width a column or row leaves it. */
 	readonly grow: boolean;
-	/** The widest it stretches down a column; a settings row stays readable. */
 	readonly max?: number;
 }
 
-/** The width a column gives a child: fields fill it unless the column centers or ends them. */
 export function columnWidth(size: Measure, width: number, align: WireframeAlignment): number {
 	const fills = (align === "start" || align === "between") && size.grow;
 	return Math.max(
@@ -156,7 +151,6 @@ function measureControl(component: WireframeComponent, context: Context): Measur
 				max: MEASURE,
 			};
 		case "tabs": {
-			// An item wraps at whole words, so its longest word is all it needs.
 			const items = component.items ?? [];
 			const widths = items.map((item) => lineWidth(item, BODY) + 2 * TAB_PAD);
 			return {
@@ -243,7 +237,6 @@ function measureContainer(component: WireframeComponent, context: Context): Meas
 		return { min: width, pref: width, grow: false };
 	}
 	if (type === "modal") {
-		// A dialog keeps its device's width where it has room; nested in a narrow column it narrows.
 		const min = widestMin + 2 * pad.x;
 		return {
 			min,
@@ -255,7 +248,6 @@ function measureContainer(component: WireframeComponent, context: Context): Meas
 		};
 	}
 	if (ROWS.has(type)) {
-		// A row wraps, so its narrowest is its widest child. Its title leads it as the heading it draws.
 		const items = [
 			...(title ? [measure({ type: "heading", text: title }, inner)] : []),
 			...children,
@@ -296,10 +288,6 @@ export function tableHeaders(component: WireframeComponent): readonly string[] {
 	return Array.isArray(component.columns) ? component.columns : [];
 }
 
-/**
- * Widths at least `mins` that sum to `total`, as even as the mins allow:
- * the widest keep their min and the rest share what is left.
- */
 export function waterFill(mins: readonly number[], total: number): number[] {
 	const result = Array.from({ length: mins.length }, () => 0);
 	const order = mins.map((min, index) => ({ min, index })).toSorted((a, b) => b.min - a.min);

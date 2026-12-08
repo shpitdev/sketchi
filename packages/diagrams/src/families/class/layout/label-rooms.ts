@@ -2,14 +2,8 @@ import { type ClassDiagram } from "../document/class-schemas";
 import { LABEL_HEIGHT, LABEL_OFFSET, endLabels, labelWidth } from "./relationship-labels";
 import { type ClassPlacement } from "./place-classes";
 
-/** Node ids of the room held for labels while routing; never drawn. */
 export const LABEL_ROOM_PREFIX = "label-room:";
 
-/**
- * Room beside each end of a line between neighbors in a row that carries a
- * multiplicity or role: a band above and below the line along its labels'
- * width, so no other line routes through where they will stand.
- */
 export function labelRooms(
 	diagram: ClassDiagram,
 	placement: ClassPlacement,

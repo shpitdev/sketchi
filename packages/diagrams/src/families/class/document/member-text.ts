@@ -21,7 +21,6 @@ const KIND_KEYWORDS: Readonly<Record<ClassKind, string | undefined>> = {
 	enum: "enumeration",
 };
 
-/** The keyword line over a class's name, `«interface»`, or undefined for a plain class. */
 export function classKeywordLine(node: Pick<ClassNode, "kind" | "stereotype">): string | undefined {
 	const words = [KIND_KEYWORDS[classNodeKind(node)], node.stereotype?.trim()].filter(
 		(word): word is string => typeof word === "string" && word.length > 0,
@@ -33,14 +32,12 @@ function visibilityPrefix(visibility: ClassVisibility | undefined): string {
 	return visibility ? `${CLASS_VISIBILITY_SYMBOLS[visibility]} ` : "";
 }
 
-/** An attribute as drawn: `- radius: double`, `+ count: int {static}`. */
 export function classAttributeText(attribute: ClassAttribute): string {
 	return `${visibilityPrefix(attribute.visibility)}${attribute.name.trim()}${
 		attribute.type ? `: ${attribute.type.trim()}` : ""
 	}${attribute.static ? " {static}" : ""}`;
 }
 
-/** A method as drawn: `+ area(): double {abstract}`, `+ of(x: int, y: int): Point {static}`. */
 export function classMethodText(method: ClassMethod): string {
 	const params = method.params
 		.map((param) => `${param.name.trim()}${param.type ? `: ${param.type.trim()}` : ""}`)

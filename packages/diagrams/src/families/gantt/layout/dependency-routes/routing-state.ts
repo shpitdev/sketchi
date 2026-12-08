@@ -18,14 +18,11 @@ import { COLUMN_GAP, type Box, type Chart } from "../chart-plan";
 import { HEAD_CLEARANCE, HEAD_KEEP_OUT, conflictHead } from "./route-conflicts";
 import { JOIN_BUDGET, JOIN_BUDGET_PER_ROUTE } from "./task-ports";
 
-/** Search steps the repair passes may spend, on top of the chart's budget. */
 export const REPAIR_BUDGET = 48_000;
 
-/** Lanes in a gutter: its middle, then either side; when those fill, closer ones between. */
 const LANE_OFFSETS = [0, -6, 6];
 const DENSE_LANE_OFFSETS = [-3, 3];
 
-/** A dependency, in the order routes are placed. */
 export interface Dependency {
 	readonly from: string;
 	readonly to: string;
@@ -39,11 +36,6 @@ export interface DependencyRoute {
 	readonly points: RoutePoint[];
 }
 
-/**
- * Each arrowhead, and a longer stretch behind a side entry's, that other routes keep out of, by
- * the predecessor whose route it ends: that predecessor's other routes keep out of the
- * arrowhead alone while they share its trunk.
- */
 interface HeadKeepOut {
 	readonly from: string;
 	readonly trunk: RouteSegment;
@@ -51,7 +43,6 @@ interface HeadKeepOut {
 	readonly arrowhead: RouteObstacle;
 }
 
-/** A layout's dependencies: the routes placed so far, what later routes avoid, and the work spent. */
 export interface Routing {
 	readonly chart: Chart;
 	readonly markBoxes: ReadonlyMap<string, Box>;
@@ -61,30 +52,22 @@ export interface Routing {
 	readonly lanes: readonly number[];
 	readonly denseLanes: readonly number[];
 	readonly dependencies: readonly Dependency[];
-	/** Dependencies stay in the plot. */
 	readonly obstacles: readonly RouteObstacle[];
 	/** Today's line counts as a route, so no dependency runs along it; crossing it is fine. */
 	readonly todayRoute: readonly RouteSegment[];
-	/** Every placed route, by its index in `dependencies`; what later routes avoid derives from them. */
 	readonly placed: (RoutePoint[] | undefined)[];
 	readonly routed: RouteSegment[];
 	readonly entries: Map<string, RoutePoint[]>;
-	/** Routes out of one predecessor, or into one successor, may run beside each other. */
 	readonly leaving: Map<string, RouteSegment[]>;
 	readonly arriving: Map<string, RouteSegment[]>;
 	readonly heads: HeadKeepOut[];
 	readonly keepOuts: HeadKeepOut[];
 	readonly lastRuns: Set<RouteSegment>;
 	readonly firstRuns: Set<RouteSegment>;
-	/** Each task's left entry stays free for its own dependencies until they are all routed. */
 	readonly pending: Map<string, number>;
-	/** Milestones whose arrivals take the entries above and below their left vertex first. */
 	readonly split: Set<string>;
-	/** Which way each task's own dependencies leave it: down to successors below, up to those above. */
 	readonly exitSides: ReadonlyMap<string, ReadonlySet<RouteDirection>>;
-	/** Routes the search found no way for, drawn down the corridor instead. */
 	readonly fallbacks: WeakSet<RoutePoint[]>;
-	// Routing work is bounded per route and per chart; past either, routes take the corridor.
 	readonly chartBudget: number;
 	readonly budget: { remaining: number };
 	readonly kinkChartBudget: number;
@@ -96,7 +79,6 @@ export interface Routing {
 	placements: number;
 	corridors: number;
 	reroutes: number;
-	/** How often each route has been replaced by a repair. */
 	readonly versions: number[];
 }
 
@@ -105,7 +87,6 @@ export function startRouting(chart: Chart, markBoxes: ReadonlyMap<string, Box>):
 	const rowOf = new Map(
 		rows.flatMap((row, index) => (row.task ? [[row.task.task.id, index] as const] : [])),
 	);
-	// Dependencies: elbow arrows from each predecessor's end into its successor's start.
 	const dependencies = chart.diagram.tasks
 		.flatMap((task, taskIndex) =>
 			(task.dependsOn ?? []).map((from, order) => ({ from, to: task.id, taskIndex, order })),
@@ -225,7 +206,6 @@ export function addRoute(routing: Routing, dependency: Dependency, points: Route
 	entries.set(dependency.to, [...(entries.get(dependency.to) ?? []), points.at(-1)!]);
 }
 
-/** Derive what routes avoid from the placed routes alone. */
 export function rebuildRoutes(routing: Routing): void {
 	const { dependencies, pending } = routing;
 	routing.routed.splice(0, routing.routed.length, ...routing.todayRoute);
@@ -242,7 +222,6 @@ export function rebuildRoutes(routing: Routing): void {
 	});
 }
 
-/** One dependency being placed, and what its search reads about its two ends. */
 export interface Placement {
 	readonly routing: Routing;
 	readonly dependency: Dependency;
@@ -250,15 +229,11 @@ export interface Placement {
 	readonly target: Box;
 	readonly sourceMilestone: boolean;
 	readonly targetMilestone: boolean;
-	/** Whether the successor's row lies below the predecessor's. */
 	readonly below: boolean;
-	/** Where earlier arrivals enter the successor. */
 	readonly taken: readonly RoutePoint[];
-	/** How far left the route can leave its predecessor. */
 	readonly leaves: number;
 }
 
-/** Whether a task's row lies strictly between the predecessor's and the successor's. */
 export function between({ routing: { rowOf }, dependency }: Placement, id: string): boolean {
 	return (
 		(rowOf.get(id)! - rowOf.get(dependency.from)!) * (rowOf.get(dependency.to)! - rowOf.get(id)!) >

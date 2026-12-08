@@ -22,19 +22,16 @@ const CARD_PAD_X = 12;
 const CARD_PAD_TOP = 9;
 const CARD_PAD_BOTTOM = 5;
 const NAME_GAP = 3;
-/** Cards of a level share one width within these bounds; longer names and titles wrap. */
 const CARD_MIN_WIDTH = 148;
 const CARD_MAX_WIDTH = 232;
 /** An avatar placeholder: a circle wide enough for Excalidraw's 16 px initials. */
 const AVATAR_SIZE = 44;
 const AVATAR_GAP = 5;
 
-/** A person's card before placement: its text, size and colors. */
 interface Card {
 	readonly person: OrgPerson;
 	readonly depth: number;
 	readonly name: string;
-	/** Title and department lines, bound to the card at its bottom. */
 	readonly details: string | undefined;
 	readonly color: string;
 	readonly avatar: boolean;
@@ -71,11 +68,6 @@ export const textLineCount = (text: string | undefined) =>
 const textHeight = (text: string | undefined, fontSize: number) =>
 	Math.ceil(textLineCount(text) * fontSize * ORG_LINE_HEIGHT);
 
-/**
- * Department regions: below the top, a person with reports whose department
- * differs from their manager's starts one around their whole subtree, unless
- * they already sit in one. Regions never nest.
- */
 export function regionRoots(diagram: OrgChartDiagram): Map<string, string> {
 	const roots = new Map<string, string>();
 	if (diagram.groupByDepartment !== true) return roots;
@@ -109,8 +101,6 @@ export function measureCards(
 function cardColor(diagram: OrgChartDiagram): (person: OrgPerson) => string {
 	const reports = orgChartReports(diagram);
 	const departments = [...new Set(diagram.people.flatMap((person) => person.department ?? []))];
-	// People of one department share a color. A chart that names no department
-	// colors each branch below the top instead, so its teams still read apart.
 	const byId = new Map(diagram.people.map((person) => [person.id, person]));
 	const branchOf = (person: OrgPerson): OrgPerson | undefined => {
 		let current = person;
@@ -131,7 +121,6 @@ function cardColor(diagram: OrgChartDiagram): (person: OrgPerson) => string {
 			return person.department === undefined
 				? diagram.style.accentColor
 				: series(departments.indexOf(person.department));
-		// The top person and their assistants keep the accent.
 		const branch = branchOf(person);
 		const index = branch === undefined ? -1 : branches.indexOf(branch);
 		return index < 0 ? diagram.style.accentColor : series(index);
@@ -145,7 +134,6 @@ function wrapCardText(
 	const reports = orgChartReports(diagram);
 	const byId = new Map(diagram.people.map((person) => [person.id, person]));
 	const colorOf = cardColor(diagram);
-	// A card in a region of its own department leaves the department to the region's name.
 	const regionOf = new Map<string, string>();
 	const depthOf = new Map<string, number>();
 	const visit = (person: OrgPerson, depth: number, region: string | undefined) => {
@@ -158,9 +146,6 @@ function wrapCardText(
 	const textWidth = CARD_MAX_WIDTH - 2 * CARD_PAD_X;
 	const cards = new Map<string, Card>();
 	for (const person of diagram.people) {
-		// A department shows where it starts: on a top person, or below a manager of
-		// another department, and never inside a region of its own name. Below that,
-		// the card's color carries it.
 		const manager = person.manager === undefined ? undefined : byId.get(person.manager);
 		const department =
 			person.department !== undefined &&
@@ -186,7 +171,6 @@ function wrapCardText(
 }
 
 function shareLevelWidths(cards: ReadonlyMap<string, Card>): void {
-	// One width per level, so a rank of cards reads as one.
 	const levels = new Map<number, Card[]>();
 	for (const card of cards.values()) {
 		const list = levels.get(card.depth) ?? [];
@@ -211,8 +195,6 @@ function shareLevelWidths(cards: ReadonlyMap<string, Card>): void {
 }
 
 function shareTeamHeights(cards: ReadonlyMap<string, Card>): void {
-	// One height per set of reports of one manager, so a row or stack of them lines up
-	// without cards of other teams making them taller.
 	const natural = (card: Card) =>
 		CARD_PAD_TOP +
 		(card.avatar ? AVATAR_SIZE + AVATAR_GAP : 0) +

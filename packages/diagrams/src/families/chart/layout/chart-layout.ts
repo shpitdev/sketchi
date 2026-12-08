@@ -31,7 +31,6 @@ function placeChart(sheet: MarkSheet, diagram: ChartDiagram): void {
 	}
 }
 
-/** Gridlines, baselines and axes break wherever they would run behind text. */
 function rulesClearOfText(marks: readonly ChartMark[], textBoxes: readonly Box[]): ChartMark[] {
 	return marks.flatMap((mark): ChartMark[] => {
 		if (!isRule(mark)) return [mark];
@@ -59,7 +58,6 @@ function shiftMark(mark: ChartMark, dx: number, dy: number): ChartMark {
 	};
 }
 
-/** Lay out a chart deterministically: axes, marks, labels and legend. */
 export function layoutChart(diagram: ChartDiagram): ChartLayout {
 	const sheet = new MarkSheet();
 	placeChart(sheet, diagram);

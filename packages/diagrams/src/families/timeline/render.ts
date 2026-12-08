@@ -33,10 +33,6 @@ export const TIMELINE_MARKER_ROLE = "timeline-marker";
 
 const PADDING = 40;
 const HEADER_FONT_SIZE = 14;
-/**
- * A single row wider than this lengthens its stems, moving every label out
- * from the axis, until it reads this wide or its labels stand this far out.
- */
 const STEM_ASPECT = 2.3;
 const MAX_LABEL_BASE = 140;
 const LABEL_BASE_STEP = 6;
@@ -46,7 +42,6 @@ const HEADER_GAP = 18;
 const TODAY_LABEL_GAP = 6;
 const TARGET_ASPECT = 2;
 const ROW_PENALTY = 0.3;
-/** A single row wider than this breaks its widest gaps, or wraps. */
 const MAX_ASPECT = 3.5;
 /** Hosted PNGs frame the drawing this tightly, so the cap is measured there. */
 const EXPORT_PADDING = 20;
@@ -56,7 +51,6 @@ const TODAY_COLOR = "#c0392b";
 
 type Layer = "back" | "middle" | "front";
 
-/** Elements in drawing order, and the layer each draws in. */
 interface Scene {
 	readonly elements: SceneElement[];
 	readonly layers: Record<Layer, string[]>;
@@ -97,22 +91,14 @@ function textElement(
 	};
 }
 
-/** One lane of one row, where it draws. */
 interface LaneRow {
 	readonly rowLayout: RowLayout;
 	readonly rowIndex: number;
 	readonly laneIndex: number;
 	readonly axisY: number;
-	/** The row continues on the next one. */
 	readonly continued: boolean;
 }
 
-/**
- * Axis segments between breaks, then break ticks around each break's
- * duration, and row continuations. A row that ends in a break draws all
- * of it before the continuation. Every lane leaves the same gap, so a
- * break's ticks line up across lanes under its one duration.
- */
 function composeAxis(
 	layout: TimelineLayout,
 	scene: Scene,
@@ -166,7 +152,6 @@ function composeAxis(
 					stroke,
 				),
 			);
-		// Every lane breaks at the same moment, so the first lane states its time once.
 		if (laneIndex === 0)
 			add(
 				scene,
@@ -223,7 +208,6 @@ function composeAxis(
 		);
 }
 
-/** One event: its marker or bar, its stem and its label lines. */
 function composeEvent(
 	layout: TimelineLayout,
 	scene: Scene,
@@ -289,8 +273,6 @@ function composeEvent(
 	);
 	const blockLeft = left + placement.left;
 	let cursor = placement.side < 0 ? nearY - item.height : nearY;
-	// Each line centers over the stem as far as its block allows, which
-	// keeps the date over its own marker in a dense cluster.
 	for (const part of item.parts) {
 		const partWidth = boundLabelWidth(part.text, part.fontSize, TEXT_WIDTH);
 		const centerX = Math.min(
@@ -435,11 +417,9 @@ interface Arrangement {
 	readonly composed: Composed;
 	readonly box: Bounds;
 	readonly score: number;
-	/** Lane sides holding a label, each of which a longer stem moves out. */
 	readonly labeled: number;
 }
 
-/** The plan drawn in `count` rows, unless it has fewer cuts than that needs. */
 function arrange(
 	layout: TimelineLayout,
 	plan: AxisPlan,
@@ -476,7 +456,6 @@ function exportAspect({ box }: Arrangement): number {
 	return (box.maxX - box.minX + EXPORT_PADDING * 2) / (box.maxY - box.minY + EXPORT_PADDING * 2);
 }
 
-/** The widest gap on the axis that a break would shorten by at least its own length. */
 function compressible(layout: TimelineLayout, { x, breaks, reachBefore }: AxisPlan) {
 	return layout.gaps
 		.map((gap, key) => ({ gap, key, free: x[key + 1]! - reachBefore[key]! }))
@@ -487,11 +466,6 @@ function compressible(layout: TimelineLayout, { x, breaks, reachBefore }: AxisPl
 		.toSorted((a, b) => b.free - a.free || a.key - b.key)[0];
 }
 
-/**
- * Wrap into the row count whose aspect is closest to the target. A single row
- * past the cap breaks its widest gaps first, one at a time, so each continuous
- * stretch stays to scale. If that can't fit, it wraps.
- */
 function chooseArrangement(layout: TimelineLayout): Arrangement {
 	const maxRows = Math.max(1, Math.min(12, Math.ceil(layout.items.length / 2)));
 	const natural = axisPlan(layout, space(layout, new Set()));
@@ -515,7 +489,6 @@ function chooseArrangement(layout: TimelineLayout): Arrangement {
 			plan = axisPlan(layout, space(layout, forced));
 			single = arrange(layout, plan, 1)!;
 		}
-		// With no wrap to fall back on, the broken row is still the narrowest.
 		best = exportAspect(single) <= MAX_ASPECT ? single : (closest(arrangements.slice(1)) ?? single);
 		if (best !== single) plan = natural;
 	}
@@ -524,13 +497,6 @@ function chooseArrangement(layout: TimelineLayout): Arrangement {
 		: best;
 }
 
-/**
- * A single row still too wide stands its labels farther out on longer stems:
- * the fewest LABEL_BASE_STEP steps, up to MAX_LABEL_BASE, that bring it within
- * STEM_ASPECT, or all of them. Each step moves every label out by the step,
- * so the row grows by the step on each labeled lane side: that predicts the
- * count, and its neighbor confirms it, without laying out every step.
- */
 function lengthenStems(layout: TimelineLayout, plan: AxisPlan, best: Arrangement): Arrangement {
 	const steps = Math.floor((MAX_LABEL_BASE - LABEL_BASE) / LABEL_BASE_STEP);
 	const stepped = new Map<number, Arrangement>([[0, best]]);
@@ -552,7 +518,6 @@ function lengthenStems(layout: TimelineLayout, plan: AxisPlan, best: Arrangement
 	return at(step);
 }
 
-/** Rendered timelines: a time-scaled axis per lane with labels on both sides. */
 export function renderTimelineDiagram(input: TimelineDiagram): CanvasSpec {
 	const { composed, box } = chooseArrangement(timelineLayout(input));
 	const dx = PADDING - box.minX;
@@ -585,7 +550,6 @@ export function renderTimelineDiagram(input: TimelineDiagram): CanvasSpec {
 	};
 }
 
-/** A marker keeps its role only while it still reads as one: a thin shape on its event id. */
 export function isStructurallyValidTimelineMarker(element: {
 	readonly id: string;
 	readonly nodeId: string;

@@ -15,18 +15,10 @@ import type { DottedRoute, PlacedFrame, PlacedLink } from "./layout/dotted-route
 import { layoutOrgChartDiagram } from "./layout/placed-chart";
 import type { OrgPoint } from "./layout/tree";
 
-/** Solid reporting lines; dotted-line reports in their own color, dashed, with a head at the second manager. */
 const LINE_COLOR = "#857b6f";
 const DOTTED_COLOR = "#6250d6";
 const DETAIL_COLOR = "#5f574c";
 
-/**
- * Render an org chart top-down: one card per person with their name, title
- * and department, managers above the reports their bus line feeds, many leaf
- * reports stacked in one or two columns, assistants beside their manager,
- * dotted-line reports dashed with a head at the second manager, and, when
- * grouping, each department below the top in a region of its own.
- */
 export function renderOrgChartDiagram(diagram: OrgChartDiagram): CanvasSpec {
 	const placed = layoutOrgChartDiagram(diagram);
 	const background = diagram.style.backgroundColor;
@@ -118,7 +110,6 @@ function dottedLabelElements({ line, label }: DottedRoute): TextSceneElement[] {
 	];
 }
 
-/** A card's outline, its name and details, and its avatar, grouped so they move as one. */
 function cardElements(
 	card: PlacedCard,
 	background: string,

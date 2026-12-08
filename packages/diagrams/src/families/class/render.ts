@@ -46,24 +46,14 @@ import {
 	placeRelationshipLabels,
 } from "./layout/relationship-labels";
 
-/** Past this, a layout's export reads poorly; a candidate pays for any excess. */
 const READABLE_ASPECT = 2.5;
 const NAME_FILL = "#efe6ec";
 const KEYWORD_COLOR = "#6a4e5c";
 /** The PNG export's padding per side, in place of the scene's. */
 const EXPORT_PADDING = 20;
-/**
- * An export longer than this for its breadth reads too wide or too tall: a
- * placement within it that routes no worse takes its place.
- */
 const LONG_EXPORT = 2.4;
-/**
- * A placement keeping room for labels that reads longer than that may still
- * take over, when it reads at most this much longer than the one it replaces.
- */
 const LABEL_ROOM_STRETCH = 1.05;
 
-/** Each kind's line: dashed or solid, and the heads at its `from` and `to` ends. */
 const LINE_STYLES: Readonly<
 	Record<
 		ClassRelationshipKind,
@@ -82,7 +72,6 @@ const LINE_STYLES: Readonly<
 	dependency: { stroke: "dashed", from: null, to: "arrow" },
 };
 
-/** The heads a relationship draws: a navigable association, composition or aggregation adds an open arrow at `to`. */
 export function classRelationshipHeads(
 	relationship: Pick<ClassRelationship, "kind" | "navigable">,
 ): {
@@ -96,7 +85,6 @@ export function classRelationshipHeads(
 		: style;
 }
 
-/** Route one placement's relationships between their pinned ends. */
 function routedScene(
 	diagram: ClassDiagram,
 	boxes: ReadonlyMap<string, ClassBox>,
@@ -144,32 +132,19 @@ function routedScene(
 	});
 }
 
-/**
- * Placements to try, each routed in full: wholes above their parts, the rows
- * that ignore it, the same aiming nearer square, and one that keeps related
- * classes side by side. Larger models try the first two.
- */
 const PLACEMENTS: readonly ClassPlacementOptions[] = [
 	{ wholeBelow: 1.5 },
 	{},
 	{ aspect: 1.1 },
 	{ between: 1 },
 ];
-/**
- * Tried only while the best placement's export reads too long: whole
- * hierarchies may step down a row, so one stands beside another's subclasses
- * instead of beside it.
- */
 const SQUARER: ClassPlacementOptions = { aspect: 1.1, hierarchies: true };
 const LARGE_MODEL = 20;
 const PLACEMENT_MARGIN = 0.75;
 
-/** What a routed placement draws that trips a reader. */
 interface RoutedCounts {
 	readonly crossings: number;
-	/** Reader-scale findings at the scene's export size. */
 	readonly findings: number;
-	/** How far lines run past their way between ends, summed (detour). */
 	readonly detours: number;
 	readonly hugging: number;
 }
@@ -192,7 +167,6 @@ function routedCounts(scene: CanvasSpec): RoutedCounts {
 	};
 }
 
-/** Crossings plus reader-scale findings at the scene's export size, any too-long side, and detours. */
 function routedCost(scene: CanvasSpec, counts: RoutedCounts): number {
 	const aspect = Math.max(scene.width / scene.height, scene.height / scene.width);
 	return (
@@ -204,7 +178,6 @@ function routedCost(scene: CanvasSpec, counts: RoutedCounts): number {
 	);
 }
 
-/** Width over height, either way up, of the scene as the PNG export pads it. */
 function exportAspect(scene: CanvasSpec): number {
 	const [width, height] = [scene.width, scene.height].map(
 		(side) => side - 2 * CANVAS_PADDING + 2 * EXPORT_PADDING,
@@ -212,12 +185,10 @@ function exportAspect(scene: CanvasSpec): number {
 	return Math.max(width / height, height / width);
 }
 
-/** Two lines running side by side this close read as one. */
 const HUGGING_CLEARANCE = 10;
 /** A pair that hugs costs more than a crossing: a reader cannot follow either line. */
 const HUGGING = 3;
 
-/** Pairs of runs of different lines, parallel, overlapping and nearer than the clearance. */
 function huggingRuns(arrows: readonly ArrowSceneElement[]): number {
 	const runs = arrows.flatMap((arrow) =>
 		segmentsFromPoints(arrow.points).map((segment) => ({ arrow: arrow.id, segment })),
@@ -237,7 +208,6 @@ function huggingRuns(arrows: readonly ArrowSceneElement[]): number {
 	return pairs;
 }
 
-/** A routed scene's class boxes, without the room it held for labels. */
 function classBoxes(scene: CanvasSpec): NodeSceneElement[] {
 	return scene.elements.filter(
 		(element): element is NodeSceneElement =>
@@ -245,7 +215,6 @@ function classBoxes(scene: CanvasSpec): NodeSceneElement[] {
 	);
 }
 
-/** Route each distinct candidate placement, keep the one that reads best, and place its labels. */
 function bestScene(
 	diagram: ClassDiagram,
 	boxes: ReadonlyMap<string, ClassBox>,
@@ -258,9 +227,6 @@ function bestScene(
 	let best: Routed | undefined;
 	const long = ({ scene }: Routed) => exportAspect(scene) > LONG_EXPORT;
 	const longSide = ({ scene }: Routed) => Math.max(scene.width, scene.height);
-	// Where the best export reads too long, one within the aspect takes its place
-	// when it draws no more of anything a reader trips on, and no longer a side, so
-	// no text shrinks to fit.
 	const squarer = (candidate: Routed, current: Routed) =>
 		long(current) &&
 		!long(candidate) &&
@@ -277,8 +243,6 @@ function bestScene(
 		const scene = routedScene(diagram, boxes, placement);
 		const counts = routedCounts(scene);
 		const routed = { cost: routedCost(scene, counts), counts, scene };
-		// Another placement must beat the default rows clearly, not by a fraction; the
-		// squarer one only reading within the aspect.
 		if (
 			!best ||
 			(option !== SQUARER && routed.cost < best.cost - PLACEMENT_MARGIN) ||
@@ -287,11 +251,6 @@ function bestScene(
 			best = routed;
 		if (routed.cost === 0 && !long(best)) break;
 	}
-	// While a label stands clearly its own line's nowhere, the placements run again
-	// keeping room for labels; one takes its place when it leaves fewer such labels,
-	// draws no more crossings, detours or hugging runs, reads hardly longer, and draws
-	// no more crossings and findings together than one more for each label it clears:
-	// a label read as another line's misleads a reader more than a jog does.
 	const labelled = (routed: Routed) => ({
 		...routed,
 		labels: placeRelationshipLabels(
@@ -338,7 +297,6 @@ function relationshipRoutes(arrows: readonly ArrowSceneElement[]): RelationshipR
 	}));
 }
 
-/** A class's elements: its outline, its name band, its methods compartment and their texts. */
 function boxElements(
 	box: ClassBox,
 	placed: PlacedClassBox,
@@ -419,13 +377,6 @@ function labelElements(labels: readonly PlacedLabelText[]): TextSceneElement[] {
 	}));
 }
 
-/**
- * Render a UML class diagram: each class a box of three compartments (its
- * name under any keyword, its attributes, its methods), superclasses and
- * interfaces above the classes that extend or implement them, and each
- * relationship an orthogonal line with its kind's heads and dashes, its
- * multiplicities and roles beside its ends.
- */
 export function renderClassDiagram(diagram: ClassDiagram): Result.Result<CanvasSpec> {
 	const boxes = new Map(diagram.classes.map((node) => [node.id, measureClassBox(node)]));
 	const { scene, labels } = bestScene(diagram, boxes);
@@ -467,7 +418,6 @@ export function renderClassDiagram(diagram: ClassDiagram): Result.Result<CanvasS
 	});
 }
 
-/** A class box's outline, name band or methods compartment keeps its role while it is still a plain rectangle. */
 export function isStructurallyValidClassBox(element: {
 	readonly icon?: unknown;
 	readonly id: string;

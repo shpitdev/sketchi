@@ -80,11 +80,6 @@ export function isStructurallyValidSequenceLifeline(
 	);
 }
 
-/**
- * An activation bar keeps its renderer role only while it still reads as one:
- * a bar of the renderer's width on its own lifeline, offset by whole nesting
- * steps and by no more steps than that lifeline has bars.
- */
 export function isStructurallyValidSequenceActivation(
 	scene: SequenceLifelineStructureScene,
 	element: SequenceLifelineStructureNode,
@@ -242,11 +237,6 @@ function selfLabelElement(
 }
 
 export interface SequenceRenderOptions {
-	/**
-	 * Whether a diagram whose labels would read small on a screen tightens its
-	 * spacing (spacing); off, it draws at its natural spacing, which a check
-	 * compares the tightened drawing with.
-	 */
 	readonly tighten?: boolean;
 }
 

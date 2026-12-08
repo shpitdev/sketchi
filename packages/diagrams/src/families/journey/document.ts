@@ -17,50 +17,37 @@ import { DiagramStyle, SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
 
 export const journeyDiagramType = "journey" as const;
 
-/** Sentiment is a whole number from 1 (very negative) to 5 (very positive); 3 is neutral. */
 export const JOURNEY_MIN_SCORE = 1;
 export const JOURNEY_MAX_SCORE = 5;
 export const JOURNEY_NEUTRAL_SCORE = 3;
-/** Longer journeys stop reading as one map; split them into journeys of their own. */
 export const JOURNEY_MAX_STAGES = 10;
 export const JOURNEY_MAX_STEPS = 40;
 export const JOURNEY_MAX_STAGE_STEPS = 8;
-/** Pain points, and opportunities, per stage. */
 const JOURNEY_MAX_NOTES = 4;
 const JOURNEY_MAX_ACTORS = 8;
 const JOURNEY_MAX_LABEL_LENGTH = 90;
 const JOURNEY_MAX_STAGE_LENGTH = 40;
 const JOURNEY_MAX_NOTE_LENGTH = 100;
-/** An actor's or touchpoint's name. */
 const JOURNEY_MAX_NAME_LENGTH = 32;
 const JOURNEY_MAX_PERSONA_LENGTH = 80;
 const JOURNEY_MAX_ISSUES = 20;
 
 const SENTIMENTS = ["Very negative", "Negative", "Neutral", "Positive", "Very positive"] as const;
 
-/** What a score means: 1 very negative, 3 neutral, 5 very positive. */
 export function journeySentiment(score: number): (typeof SENTIMENTS)[number] {
 	const index = Math.round(score) - JOURNEY_MIN_SCORE;
 	return SENTIMENTS[Math.min(SENTIMENTS.length - 1, Math.max(0, index))]!;
 }
 
-/**
- * One thing the persona does or experiences, drawn as a card under its stage,
- * with a face on the experience curve at its score. Never coordinates.
- */
 const JourneyStep = Schema.Struct({
 	label: Schema.NonEmptyString,
-	/** A whole number from 1 (very negative) to 5 (very positive); 3 is neutral. */
 	score: Schema.Finite,
-	/** Who acts, when the journey has more than its persona. */
 	actor: Schema.optionalKey(Schema.NonEmptyString),
-	/** Where it happens: the channel or touchpoint, such as Website, Email or Phone. */
 	touchpoint: Schema.optionalKey(Schema.NonEmptyString),
 }).annotate({ identifier: "JourneyStep" });
 
 interface JourneyStep extends Schema.Schema.Type<typeof JourneyStep> {}
 
-/** A column of the map: its steps in order, and the pain points and opportunities found there. */
 const JourneyStage = Schema.Struct({
 	name: Schema.NonEmptyString,
 	steps: Schema.Array(JourneyStep).pipe(Schema.mutable),
@@ -70,18 +57,10 @@ const JourneyStage = Schema.Struct({
 
 interface JourneyStage extends Schema.Schema.Type<typeof JourneyStage> {}
 
-/**
- * The canonical user journey map: ordered stages of ordered steps, each scored
- * for sentiment, with optional pain points and opportunities per stage. The
- * renderer owns every coordinate. Every surface that accepts, generates,
- * renders or evaluates a journey map uses this shape.
- */
 export const JourneyDocument = Schema.Struct({
 	id: Schema.optionalKey(Schema.NonEmptyString),
 	title: Schema.NonEmptyString,
-	/** Whose journey it is, such as "Maya, a first-time buyer". */
 	persona: Schema.optionalKey(Schema.NonEmptyString),
-	/** The people and systems that act, in the order a legend lists them. */
 	actors: Schema.optionalKey(Schema.Array(Schema.NonEmptyString).pipe(Schema.mutable)),
 	stages: Schema.Array(JourneyStage).pipe(Schema.mutable, Schema.check(Schema.isMinLength(1))),
 	style: DiagramStyle.pipe(
@@ -98,7 +77,6 @@ export const JourneyDiagram = JourneyDocument.mapFields((fields) => ({
 
 export interface JourneyDiagram extends Schema.Schema.Type<typeof JourneyDiagram> {}
 
-/** Clean authored text without reordering stages, steps, actors or notes. */
 export function normalizeJourney(document: JourneyDocument): JourneyDiagram {
 	const title = cleanToolString(document.title);
 	const optional = (value: string | undefined) =>
@@ -150,7 +128,6 @@ type JourneyValidationIssueCode = typeof JourneyValidationIssueCodeSchema.Type;
 
 export const JourneyValidationIssue = Schema.Struct({
 	code: JourneyValidationIssueCodeSchema,
-	/** Dotted path into the diagram, for example `stages.[1].steps.[0].score`. */
 	path: Schema.NonEmptyString,
 	message: Schema.NonEmptyString,
 	hint: Schema.NonEmptyString,
@@ -160,11 +137,7 @@ export interface JourneyValidationIssue extends Schema.Schema.Type<typeof Journe
 
 const sameName = (name: string) => Str.toLocaleLowerCase()(Str.trim(name));
 
-/** The actors a journey names: its declared list, or every step's actor in first-use order. */
-/**
- * The actors of one step: a step several actors share names them all,
- * "Customer, Agent". A declared actor whose own name holds a comma stays whole.
- */
+/** A declared actor whose own name holds a comma stays whole. */
 export function journeyStepActors(actor: string, declared: readonly string[] = []): string[] {
 	const parts = Str.split(actor, ",");
 	const actors: string[] = [];
@@ -189,7 +162,6 @@ export function journeyStepActors(actor: string, declared: readonly string[] = [
 	return actors;
 }
 
-/** The stage a pain point or opportunity written apart from every stage, and naming none, lands in. */
 const JOURNEY_UNPLACED_STAGE = "(no stage)";
 
 interface ValidationSheet {
@@ -303,7 +275,6 @@ function stageIssues(sheet: ValidationSheet, stage: JourneyStage, path: string):
 		", ",
 	);
 	if (name === JOURNEY_UNPLACED_STAGE)
-		// Steps or notes written apart from the stages that name none.
 		addIssue(
 			sheet,
 			"unplaced_journey_entry",
@@ -483,20 +454,17 @@ const PAIN_KEYS = ["painPoints", "pain_points", "painpoints", "pains", "pain"];
 const OPPORTUNITY_KEYS = ["opportunities", "opportunity", "ideas", "improvements"];
 const NOTE_TEXT_KEYS = ["text", "label", "name", "title", "description"];
 
-/** A name written as text or as `{ name }`. */
 function nameOf(value: unknown): unknown {
 	if (!Predicate.isObject(value)) return value;
 	return value["name"] ?? value["label"] ?? value["title"] ?? value;
 }
 
-/** A score written as a numeric string reads as its number. */
 function scoreOf(value: unknown): unknown {
 	if (typeof value !== "string") return value;
 	const number = Number(Str.trim(value));
 	return Str.trim(value) !== "" && Number.isFinite(number) ? number : value;
 }
 
-/** Notes written as one string, a list of strings, or `{ text }` entries. */
 function notesOf(value: unknown): unknown {
 	const list = typeof value === "string" ? [value] : value;
 	if (!Arr.isArray(list)) return list;
@@ -507,7 +475,6 @@ function notesOf(value: unknown): unknown {
 	});
 }
 
-/** Mermaid's `Task: 5: Actor` written as one string. */
 function stepFromText(text: string): unknown {
 	const match = /^(.+?):\s*(-?\d+(?:\.\d+)?)\s*(?::\s*(.+))?$/u.exec(Str.trim(text));
 	if (!match) return text;
@@ -519,7 +486,6 @@ function stepFromText(text: string): unknown {
 	return {
 		label: Str.trim(match[1]!),
 		score: Number(match[2]),
-		// Actors who share a step stay together, "Customer, Agent".
 		...(actors.length > 0 ? { actor: Arr.join(actors, ", ") } : {}),
 	};
 }
@@ -533,7 +499,6 @@ function resolveStep(step: unknown): unknown {
 	const score = take(rest, SCORE_KEYS);
 	const touchpoint = take(rest, TOUCHPOINT_KEYS);
 	const listed = rest["actors"];
-	// A list of actors is the step's actor, or the several who share it: "Customer, Agent".
 	if (Arr.isArray(listed)) {
 		const names = Arr.map(listed, nameOf);
 		if (rest["actor"] === undefined && names.length > 0)
@@ -572,15 +537,6 @@ function resolveStage(stage: unknown): unknown {
 	};
 }
 
-/**
- * Read the ways people write a journey into the canonical shape: Mermaid's
- * `sections` of `tasks` (also `Task: 5: Actor` strings), `title` for a stage's
- * name, `task` for a step's label, `sentiment` or `emotion` for its score
- * (numeric strings too), `channel` for its touchpoint, a list of one actor,
- * `pains` and `ideas` for a stage's notes, a persona written as `{ name,
- * description }`, actors written as `{ name }`, and flat `steps` (and notes)
- * that each name their `stage`, grouped in first-use order.
- */
 export function resolveJourneyShorthand(input: unknown): unknown {
 	if (!Predicate.isObject(input)) return input;
 	const rest: Record<string, unknown> = { ...input };
@@ -694,7 +650,6 @@ export const journeyFixture = parseJourneyDiagram({
 	],
 }).pipe(Result.getOrThrow);
 
-/** Counts and domain nouns shown by generation consumers. */
 export function counts(diagram: JourneyDiagram) {
 	return {
 		nodeCount: Arr.reduce(diagram.stages, 0, (total, stage) => total + stage.steps.length),

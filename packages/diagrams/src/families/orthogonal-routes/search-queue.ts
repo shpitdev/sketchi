@@ -1,6 +1,6 @@
 /**
- * A binary min-heap keyed by cost, then insertion order, so ties resolve deterministically. It
- * keeps its entries in parallel typed arrays, so queueing allocates nothing.
+ * Ties resolve by insertion order, so routes stay deterministic. Parallel typed arrays keep
+ * queueing allocation-free.
  */
 export class Queue {
 	private costs = new Float64Array(1024);
@@ -9,7 +9,6 @@ export class Queue {
 	private states = new Int32Array(1024);
 	private length = 0;
 	private order = 0;
-	/** The cost and reached cost of the state last popped. */
 	cost = 0;
 	reached = 0;
 
@@ -17,7 +16,6 @@ export class Queue {
 		return this.length;
 	}
 
-	/** Queue a state by its estimated total cost, noting the cost it was reached at. */
 	push(cost: number, reached: number, state: number): void {
 		if (this.length === this.costs.length) this.grow();
 		const order = this.order++;
@@ -31,7 +29,6 @@ export class Queue {
 		this.place(index, cost, reached, order, state);
 	}
 
-	/** The state with the lowest cost; its costs are left in `cost` and `reached`. */
 	pop(): number {
 		const state = this.states[0]!;
 		this.cost = this.costs[0]!;
@@ -89,7 +86,6 @@ export class Queue {
 	}
 }
 
-/** Whether an entry comes out of the queue before another: lower cost, then queued earlier. */
 function before(cost: number, order: number, otherCost: number, otherOrder: number): boolean {
 	return cost < otherCost - 1e-9 || (Math.abs(cost - otherCost) <= 1e-9 && order < otherOrder);
 }

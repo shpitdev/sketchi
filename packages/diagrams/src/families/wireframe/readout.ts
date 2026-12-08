@@ -84,16 +84,8 @@ const apart = (a: Bounds, b: Bounds, tolerance = TOLERANCE) =>
 	a.bottom <= b.top + tolerance ||
 	b.bottom <= a.top + tolerance;
 
-/** A component's own group: the first group of each of its elements. */
 const ownGroup = (element: SceneElement) => element.groupIds?.[0];
 
-/**
- * Layout defects a drawn wireframe shows, read from its scene alone: an
- * element outside its screen's frame, overlapping frames, two shapes that
- * overlap without one holding the other, text crossing a shape's border or
- * another text, and a component's text outside its own outline. A modal's
- * backdrop and everything over it are drawn over the screen on purpose.
- */
 export function wireframeLayoutIssues(scene: CanvasSpec): WireframeLayoutIssue[] {
 	const reading = readScene(scene);
 	return [
@@ -117,7 +109,6 @@ function readScene(scene: CanvasSpec): SceneReading {
 	const bounds = new Map(
 		scene.elements.map((element) => [element.id, elementBounds(element, byId)]),
 	);
-	// Everything a modal's backdrop covers sits under the overlay; only the rest is compared.
 	const layers = new Map<string, number>();
 	let layer = 0;
 	for (const element of scene.elements) {
@@ -200,7 +191,6 @@ function textIssues(reading: SceneReading): WireframeLayoutIssue[] {
 					elementIds: [text.id, other.id],
 					message: `Texts "${text.text.replace(/\n/gu, " ")}" and "${other.text.replace(/\n/gu, " ")}" overlap.`,
 				});
-		// A component whose outline is its own box keeps its words inside it.
 		const outline = byId.get(`${text.id.slice(0, text.id.lastIndexOf(":"))}:box`);
 		if (
 			outline?.type === "node" &&
@@ -237,7 +227,6 @@ function segmentCrosses(
 	);
 }
 
-// A navigation arrow crosses nothing but the containers around its control on the way out.
 function arrowIssues({ scene, bounds, layers }: SceneReading): WireframeLayoutIssue[] {
 	const issues: WireframeLayoutIssue[] = [];
 	for (const arrow of scene.elements) {
@@ -250,7 +239,6 @@ function arrowIssues({ scene, bounds, layers }: SceneReading): WireframeLayoutIs
 			if (element.type !== "node" && element.type !== "text") continue;
 			if (element === source || (source && element.groupIds?.[0] === source.groupIds?.[0]))
 				continue;
-			// What a modal's backdrop dims lies under an arrow from the modal.
 			if (
 				source &&
 				element.frameId === source.frameId &&
@@ -291,16 +279,8 @@ export interface WireframeBoxIssue {
 	readonly message: string;
 }
 
-/** The least height of a target a finger hits on a phone. */
 const WIREFRAME_TOUCH_TARGET = 44;
 
-/**
- * Defects in the boxes a wireframe lays out: a child outside its parent or a
- * component outside its screen, siblings that overlap, a gap between
- * siblings off the spacing scale or unlike the gap its container sets, a
- * control on a phone shorter than a touch target, and a screen wider than
- * its device.
- */
 export function wireframeBoxIssues(layout: WireframeLayout): WireframeBoxIssue[] {
 	const issues: WireframeBoxIssue[] = [];
 	for (const screen of layout.screens) {
@@ -421,7 +401,6 @@ function spacingIssues(
 		for (const [index, next] of ordered.slice(1).entries()) {
 			const previous = ordered[index]!;
 			const gap = next.box.x - (previous.box.x + previous.box.width);
-			// A grid's cells are even; a widget that hugs its text leaves its cell's rest empty.
 			if (flow.axis === "grid" ? gap < flow.gap - TOLERANCE : Math.abs(gap - flow.gap) > TOLERANCE)
 				push(
 					"uneven-gap",
@@ -444,7 +423,6 @@ function spacingIssues(
 	}
 }
 
-// Siblings on one line: a column holds one per line; rows and grids share a line where their boxes share height.
 function siblingLines(
 	flow: NonNullable<WireframeLayoutComponent["flow"]>,
 	siblings: readonly WireframeLayoutComponent[],

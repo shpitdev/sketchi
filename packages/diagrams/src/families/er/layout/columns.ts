@@ -1,55 +1,31 @@
 import { compactRanks, isotonic } from "../../rank-sequences";
 
-/** A table to place: its size. */
 export interface ErLayoutTable {
 	readonly id: string;
 	readonly width: number;
 	readonly height: number;
 }
 
-/**
- * A relationship to place tables for, from its referenced (parent) table to the
- * one that holds the foreign key (child), with the height of the row each end
- * attaches to, from its table's top.
- */
 export interface ErLayoutLink {
 	readonly id: string;
 	readonly parent: string;
 	readonly child: string;
 	readonly parentY: number;
 	readonly childY: number;
-	/**
-	 * Where the line meets each end's row, from its table's top, where that is
-	 * not the row's middle: rows align on these, so the line runs level.
-	 */
 	readonly parentPort?: number;
 	readonly childPort?: number;
-	/** Width of the label beside the parent's end; 0 without one. */
 	readonly labelWidth: number;
 }
 
 type ErSide = "left" | "right";
 
-/**
- * Choices behind one candidate placement. The renderer routes a few and keeps
- * the one that reads best: columns from a layered start or from one centered
- * on the most linked table, its links spread to both sides, each aiming at a
- * shape, and one that lets linked tables share a column freely.
- */
 export interface ErPlacementOptions {
 	readonly start?: "layered" | "hub";
-	/** Cost of a link between two tables in one column, in units of one ideal link. */
 	readonly sameColumn?: number;
-	/** Width over height to aim for; 1.6 when omitted. */
 	readonly aspect?: number;
-	/**
-	 * Columns and the order within them, kept as an earlier placement of these
-	 * tables and links arranged them; only rows realign, for changed heights.
-	 */
 	readonly arrangement?: ErArrangement;
 }
 
-/** Where a placement put each table: its column, and every item's order within each column. */
 interface ErArrangement {
 	readonly column: readonly number[];
 	readonly stacks: readonly (readonly number[])[];
@@ -60,45 +36,25 @@ export interface ErPlacement {
 		string,
 		{ readonly x: number; readonly y: number; readonly width: number; readonly height: number }
 	>;
-	/** The side each link leaves its parent and reaches its child by. */
 	readonly sides: ReadonlyMap<string, { readonly parent: ErSide; readonly child: ErSide }>;
 	readonly arrangement: ErArrangement;
 }
 
-/** Room between stacked tables, wide enough for a line to pass between them. */
 const ER_STACK_GAP = 56;
-/** The narrowest gap between columns: two end runs and a lane each side. */
 const MIN_COLUMN_GAP = 132;
-/** Room each further line through a gap takes beside the others. */
 const LANE = 20;
-/** Width over height the whole layout aims for. */
 const TARGET_ASPECT = 1.6;
-/** Costs, in units of one ideal link: a link drawn right to left, within a column, or across columns. */
 const FLIPPED = 0.4;
 const SAME_COLUMN = 2.5;
 const PER_SKIPPED_COLUMN = 2.5;
-/**
- * Cost of a column one table taller than the target, or of a layout one column
- * wider, growing with the square of the excess.
- */
 const OVERFLOW = 1.5;
-/**
- * Cost of each pair of links that leave one side of a table together: a hub
- * spreads its links over both sides instead of fanning them all from one.
- */
 const FAN = 0.4;
-/** Cost of each end past the second on one side of one row, where their marks would bunch. */
 const CROWD = 1;
-/** Cost of each crossing the order within columns leaves. */
 const CROSSING = 1;
-/** How much wider than its target a layout may run before its width costs anything. */
 const WIDTH_ALLOWANCE = 1.25;
-/** A gap between columns as the column search estimates it. */
 const ESTIMATED_GAP = 150;
-/** How much further each line turning the same way out of one row runs before it turns, so none share a vertical run. */
 export const ER_FAN_STEP = 32;
 const MAX_ROUNDS = 40;
-/** Rounds of the column search that counts crossings, each ordering every candidate's columns. */
 const CROSSING_ROUNDS = 8;
 const ORDER_SWEEPS = 8;
 const ALIGN_SWEEPS = 12;
@@ -107,7 +63,6 @@ interface Graph {
 	readonly tables: readonly ErLayoutTable[];
 	readonly index: ReadonlyMap<string, number>;
 	readonly links: readonly ErLayoutLink[];
-	/** Links between two different tables, by table index. */
 	readonly pairs: readonly {
 		readonly parent: number;
 		readonly child: number;
@@ -129,12 +84,10 @@ function graphOf(tables: readonly ErLayoutTable[], links: readonly ErLayoutLink[
 	};
 }
 
-/** First guess: each table one column right of the tables it references, sources pulled toward their children. */
 function initialColumns(graph: Graph): number[] {
 	const n = graph.tables.length;
 	const children = Array.from({ length: n }, () => [] as number[]);
 	for (const { parent, child } of graph.pairs) children[parent]!.push(child);
-	// Break cycles where a depth-first walk meets a table it is still inside.
 	const state = Array.from<0 | 1 | 2>({ length: n }).fill(0);
 	const forward = Array.from({ length: n }, () => [] as number[]);
 	const visit = (node: number) => {
@@ -163,7 +116,6 @@ function initialColumns(graph: Graph): number[] {
 			if (indegree[child] === 0) queue.push(child);
 		}
 	}
-	// A referenced table with no parents of its own sits just left of its nearest child.
 	for (const node of [...order].reverse())
 		if (parents[node]!.length === 0 && forward[node]!.length > 0)
 			column[node] = Math.min(...forward[node]!.map((child) => column[child]!)) - 1;
@@ -171,11 +123,8 @@ function initialColumns(graph: Graph): number[] {
 }
 
 interface Target {
-	/** Column height the layout aims for. */
 	readonly height: number;
-	/** Height of an average table and the gap below it: one table's worth of overflow. */
 	readonly unit: number;
-	/** Width the layout aims for, and an average column's width with its gap. */
 	readonly width: number;
 	readonly column: number;
 }
@@ -209,7 +158,6 @@ function layoutCost(
 	sameColumn: number,
 ): number {
 	let cost = 0;
-	// Links leaving each side of each table: right toward later columns, left toward earlier.
 	const sides = new Map<number, number>();
 	const rows = new Map<number, number>();
 	const leave = (node: number, toward: number, y: number) => {
@@ -253,11 +201,6 @@ function neighborSets(graph: Graph): Set<number>[] {
 	return neighbors;
 }
 
-/**
- * A start centered on each component's most linked table: its neighbors split
- * between the columns either side of it, the side with less height so far
- * taking the next, and each further table one column beyond its way in.
- */
 function hubColumns(graph: Graph): number[] {
 	const neighbors = neighborSets(graph);
 	const column: (number | undefined)[] = graph.tables.map(() => undefined);
@@ -291,11 +234,6 @@ function hubColumns(graph: Graph): number[] {
 	return column.map((value) => value ?? 0);
 }
 
-/**
- * Move one table at a time to the column that lowers `cost` most, until none
- * does or the rounds run out: each table tries the columns near its own and
- * its neighbors', an unlinked table any column.
- */
 function descend(
 	graph: Graph,
 	column: number[],
@@ -329,11 +267,6 @@ function descend(
 	}
 }
 
-/**
- * Columns for each table: the cheapest by the links' spans, sides and the
- * layout's shape, then the cheapest once the crossings left after ordering
- * each candidate's columns count too.
- */
 function assignColumns(graph: Graph, options: ErPlacementOptions): number[] {
 	const target = targetFor(graph, options.aspect);
 	const sameColumn = options.sameColumn ?? SAME_COLUMN;
@@ -353,17 +286,10 @@ function assignColumns(graph: Graph, options: ErPlacementOptions): number[] {
 	return compactRanks(column);
 }
 
-/**
- * What stands in the columns: the tables and, for each link that skips a
- * column, a corridor in every column it passes, held at its parent's row so the
- * line runs straight through between the tables there.
- */
 interface Layers {
 	readonly column: readonly number[];
 	readonly height: readonly number[];
-	/** For a corridor, the absolute row height it holds to follow: its link and parent. */
 	readonly corridor: readonly ({ readonly parent: number; readonly y: number } | undefined)[];
-	/** Neighboring items joined by a link or a stretch of one, with where each end attaches. */
 	readonly segments: readonly {
 		readonly a: number;
 		readonly b: number;
@@ -372,7 +298,6 @@ interface Layers {
 	}[];
 }
 
-/** A corridor's height, the room beside it and between two corridors side by side. */
 const CORRIDOR_HEIGHT = 4;
 const CORRIDOR_GAP = 26;
 
@@ -408,7 +333,6 @@ function stackGap(layers: Layers, above: number, below: number): number {
 	return corridors === 2 ? LANE : corridors === 1 ? CORRIDOR_GAP : ER_STACK_GAP;
 }
 
-/** Offsets of each item from its column's top when stacked in order, gap apart. */
 function stackOffsets(layers: Layers, items: readonly number[]): number[] {
 	const offsets: number[] = [];
 	let offset = 0;
@@ -420,28 +344,20 @@ function stackOffsets(layers: Layers, items: readonly number[]): number[] {
 	return offsets;
 }
 
-/** Stack each column's items in order, gap apart, centered on 0. */
 function stacked(layers: Layers, columns: readonly number[][]): number[] {
 	const top = layers.column.map(() => 0);
 	for (const items of columns) restack(layers, top, items);
 	return top;
 }
 
-/** Stack one column's items in order, gap apart, centered on 0. */
 function restack(layers: Layers, top: number[], items: readonly number[]): void {
 	const offsets = stackOffsets(layers, items);
 	const height = items.length > 0 ? offsets.at(-1)! + layers.height[items.at(-1)!]! : 0;
 	for (const [index, item] of items.entries()) top[item] = offsets[index]! - height / 2;
 }
 
-/**
- * Segments crossing between neighboring columns, each drawn straight from end
- * to end, and the lines each link within a column crosses: those leaving the
- * column between its two rows, on the side with fewer of them.
- */
 function orderCrossings(layers: Layers, top: readonly number[]): number {
 	const runs = new Map<number, number[]>();
-	// Where segments leave each column, by side: column * 2 toward the column before, + 1 after.
 	const ends = new Map<number, number[]>();
 	const loops: number[] = [];
 	const leave = (column: number, after: boolean, y: number) => {
@@ -483,7 +399,6 @@ function orderCrossings(layers: Layers, top: readonly number[]): number {
 	return crossings;
 }
 
-/** Each item's neighbors: the other end of each segment, with both attachment heights. */
 function neighborsOf(layers: Layers) {
 	const around = layers.column.map(() => [] as { other: number; ownY: number; otherY: number }[]);
 	for (const { a, b, aY, bY } of layers.segments) {
@@ -499,11 +414,6 @@ interface Stack {
 	readonly crossings: number;
 }
 
-/**
- * Order each column by where its items' neighbors sit, keeping the order with
- * the fewest crossings, then, with `swaps`, swap neighbors while that removes
- * more; the column search leaves the swaps out to stay quick.
- */
 function orderColumns(layers: Layers, swaps = true): Stack {
 	const count = Math.max(...layers.column) + 1;
 	let columns = Array.from({ length: count }, () => [] as number[]);
@@ -539,7 +449,6 @@ function orderColumns(layers: Layers, swaps = true): Stack {
 			best = { columns: columns.map((items) => [...items]), crossings };
 	}
 	columns = best.columns;
-	// Then swap neighbors in a column while that removes crossings.
 	top = stacked(layers, columns);
 	let crossings = orderCrossings(layers, top);
 	for (let improved = swaps && crossings > 0; improved;) {
@@ -557,14 +466,8 @@ function orderColumns(layers: Layers, swaps = true): Stack {
 	return { columns, top: stacked(layers, columns), crossings };
 }
 
-/** How strongly a corridor holds to its parent's row against the tables beside it. */
 const CORRIDOR_WEIGHT = 4;
 
-/**
- * Slide items within their columns, keeping their order and gaps, so each
- * link's rows come as level as the others allow and each corridor stays level
- * with the row its line leaves.
- */
 function alignRows(layers: Layers, stack: Stack): number[] {
 	const top = [...stack.top];
 	const around = neighborsOf(layers);
@@ -590,7 +493,6 @@ function alignRows(layers: Layers, stack: Stack): number[] {
 					sum += top[other]! + otherY - ownY;
 					weight += 1;
 				}
-				// An unlinked table holds still, lightly.
 				desired.push(weight > 0 ? sum / weight : top[item]!);
 				weights.push(weight > 0 ? weight : 0.05);
 			}
@@ -609,15 +511,8 @@ function alignRows(layers: Layers, stack: Stack): number[] {
 	);
 }
 
-/** A link this close to level reads as a jog; it moves its table to run level instead. */
 const SNAP = 40;
 
-/**
- * Bring nearly level links exactly level: a table moves by a link's small step,
- * pushing the tables packed against it on that side along with it, when its
- * column still holds them all in order with their gaps and more of the moved
- * tables' links end level than before.
- */
 function snapRows(layers: Layers, stack: Stack, top: number[]): number[] {
 	const around = neighborsOf(layers);
 	const level = (items: readonly number[]) =>
@@ -646,7 +541,6 @@ function snapRows(layers: Layers, stack: Stack, top: number[]): number[] {
 						: [];
 				});
 				for (const step of steps) {
-					// The block: this table and the tables packed against it the way it moves.
 					const block = [item];
 					const direction = step > 0 ? 1 : -1;
 					for (let at = index; ; at += direction) {
@@ -679,13 +573,6 @@ function snapRows(layers: Layers, stack: Stack, top: number[]): number[] {
 	return top;
 }
 
-/**
- * Which side each link leaves and reaches its tables by: the side facing the
- * other table, or, within a column or to its own table, the side where fewer
- * other lines leave the column between its two rows, since its loop crosses
- * each of them. A tie takes the column's outer side at the layout's edges,
- * otherwise the right.
- */
 function linkSides(
 	graph: Graph,
 	column: readonly number[],
@@ -724,10 +611,6 @@ function linkSides(
 	return sides;
 }
 
-/**
- * Each gap between columns, wide enough for the end runs (longer where lines
- * fan out of one row), a lane per line through it and any label beside it.
- */
 function columnGaps(
 	graph: Graph,
 	column: readonly number[],
@@ -737,7 +620,6 @@ function columnGaps(
 ): number[] {
 	const lanes = Array.from({ length: Math.max(0, columns - 1) }, () => 0);
 	const labels = Array.from({ length: Math.max(0, columns - 1) }, () => 0);
-	// Lines out of each port, by the gap the port opens into and its side of the gap.
 	const ports = new Map<string, { gap: number; low: boolean; count: number }>();
 	const port = (node: number, side: ErSide, y: number) => {
 		const gap = side === "right" ? column[node]! : column[node]! - 1;
@@ -772,7 +654,6 @@ function columnGaps(
 		if (low) fan.low = Math.max(fan.low, run);
 		else fan.high = Math.max(fan.high, run);
 	}
-	// A loop within a column keeps room past both its tables and any fan beside them.
 	for (const link of graph.links) {
 		const [parent, child] = [graph.index.get(link.parent)!, graph.index.get(link.child)!];
 		if (column[parent] !== column[child]) continue;
@@ -795,7 +676,6 @@ function columnGaps(
 	);
 }
 
-/** Place every table: columns, order within them, rows aligned, and room between columns for the lines. */
 export function placeErTables(
 	tables: readonly ErLayoutTable[],
 	links: readonly ErLayoutLink[],
@@ -817,7 +697,6 @@ export function placeErTables(
 			...stack.columns[at]!.flatMap((item) => (item < tables.length ? [tables[item]!.width] : [])),
 		),
 	);
-	// A loop on the outer side of the first or last column needs room outside it.
 	const outer = links.some((link) => {
 		const at = column[graph.index.get(link.parent)!]!;
 		return at === column[graph.index.get(link.child)!]! && (at === 0 || at === columns - 1);
@@ -848,7 +727,6 @@ export function placeErTables(
 	return { boxes, sides, arrangement: { column, stacks: stack.columns } };
 }
 
-/** The stack an earlier placement ordered, each column's items stacked afresh. */
 function arranged(layers: Layers, arrangement: ErArrangement): Stack {
 	const columns = arrangement.stacks.map((items) => [...items]);
 	return {

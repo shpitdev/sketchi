@@ -25,7 +25,6 @@ export interface SankeyText {
 	readonly box: SankeyBox;
 }
 
-/** A node's label as drawn, before wrapping: its name over its total, in the diagram's unit. */
 export function sankeyNodeText(
 	diagram: Pick<SankeyDiagram, "unit">,
 	label: string,
@@ -34,12 +33,6 @@ export function sankeyNodeText(
 	return `${label}\n${formatValue(total, unitParts(diagram.unit))}`;
 }
 
-/**
- * A flow's text as drawn, before wrapping: its value under its label when it
- * has one. A word unit ("visits") reads once on each total, so flow values
- * stay bare beside them; symbols and scale letters stay ($310k, 12%). A label
- * that only restates the value ("300", "$310k") draws once, as the value.
- */
 export function sankeyFlowText(
 	diagram: Pick<SankeyDiagram, "unit">,
 	link: Pick<SankeyDiagram["links"][number], "label" | "value">,

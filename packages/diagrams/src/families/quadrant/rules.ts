@@ -1,7 +1,6 @@
 import type { RuleSource } from "../rule-source";
 import { QUADRANT_MAX_POINTS } from "./document";
 
-/** How a request becomes a quadrant chart; see FLOWCHART_RULES. */
 export const QUADRANT_RULES = {
 	axisEnds: (source: RuleSource) =>
 		`Return xAxis and yAxis: { title, low, high }, where low and high label the axis ends (left or bottom, then right or top) as ${source} words them.`,
@@ -18,8 +17,8 @@ export const QUADRANT_RULES = {
 	copy: (source: RuleSource) =>
 		`Copy every item, axis label and quadrant name ${source} states; invent none.`,
 	/**
-	 * The execute code parameter's one-line form of axisEnds, names and points. That parameter has
-	 * a length budget; every other surface states the full sentences.
+	 * The execute code parameter has a length budget; every other surface states the full
+	 * sentences.
 	 */
 	placementCompact:
 		"low and high are the axis end labels as stated (x left to right, y bottom up); name each quadrant by the corner its conditions describe; x and y run 0 (low end) to 1 (high end), so a score out of 100 is score / 100.",

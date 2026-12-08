@@ -291,7 +291,6 @@ export function paintItems(
 	placed.forEach((placedItem, index) => {
 		const { item } = placedItem;
 		const at = tabItemBox(look, box, placedItem);
-		// Of repeated items, the first is the active one.
 		const active = component.active === item && items.indexOf(item) === index;
 		if (active && kind === "nav")
 			elements.push(

@@ -38,7 +38,6 @@ import {
 
 const JOURNEY_MARK_ROLE = "journey-mark";
 
-/** A journey mark keeps its role only while it still reads as one: an unlabeled face part on its journey id. */
 export function isStructurallyValidJourneyMark(element: {
 	readonly id: string;
 	readonly nodeId: string;
@@ -56,7 +55,6 @@ const MUTED_INK = SKETCHI_DIAGRAM_PALETTE.muted;
 const DETAIL_COLOR = "#5f574c";
 const RULE_COLOR = "#d6cdbd";
 const BASELINE_COLOR = "#a89d89";
-/** The faint rules at scores 1, 2, 4 and 5; the dashed baseline marks 3. */
 const LEVEL_COLOR = "#e9e2d5";
 const CURVE_COLOR = SKETCHI_DIAGRAM_PALETTE.muted;
 const PAIN_COLOR = "#e34948";
@@ -65,7 +63,6 @@ const PAIN_INK = "#b3261e";
 const OPPORTUNITY_INK = "#0b6e4b";
 /** Stages cycle through cool hues, so none reads as a pain point, an opportunity or a mood. */
 const STAGE_COLORS = [CHART_SERIES_COLORS[0], CHART_SERIES_COLORS[6], CHART_SERIES_COLORS[4]];
-/** A face's color by score, red through gray to green; its mouth says the same without color. */
 const FACE_COLORS = ["#e34948", "#eb6834", "#a39a8a", "#1baf7a", "#008300"] as const;
 
 interface JourneyScene {
@@ -291,7 +288,6 @@ function paintStep(
 		);
 	const face = faceElements(id, step.face, score, scene.background);
 	scene.marks.push(...face.nodes, face.mouth);
-	// The score itself, just above its face and grouped with it, so a 4 reads apart from a 5.
 	scene.texts.push(
 		freeText(`text:journey:score:${id}`, step.score, SCORE_FONT, INK, {
 			groupIds: [`journey:face:${id}`],
@@ -328,7 +324,6 @@ function paintNotes(
 
 function paintColumn(scene: JourneyScene, column: JourneyColumnLayout, detailed: boolean): void {
 	const color = STAGE_COLORS[column.stage % STAGE_COLORS.length]!;
-	// A stage that runs on from the band above repeats its header, marked as continued.
 	const headerId =
 		column.from === 0
 			? `journey:stage:${column.stage}`
@@ -372,14 +367,6 @@ function paintCurve(scene: JourneyScene, band: JourneyBandLayout, bandIndex: num
 	if (band.curveOut) line(`line:journey:curve-out:${bandIndex}`, [...band.curveOut], true);
 }
 
-/**
- * Render a user journey map: stages as colored headers across the top, each
- * step's card under its stage in reading order, an experience curve through a
- * face per step at its score (5 at the top, 1 at the bottom) over a dashed
- * neutral baseline, and each stage's pain points and opportunities in rows
- * beneath it. A journey too wide to read at JOURNEY_MAX_ASPECT narrows its
- * cards, then wraps into bands of whole stages, one under another.
- */
 export function renderJourneyDiagram(diagram: JourneyDiagram): CanvasSpec {
 	const layout = layoutJourneyDiagram(diagram);
 	const background = diagram.style.backgroundColor;

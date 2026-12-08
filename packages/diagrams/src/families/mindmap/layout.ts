@@ -10,53 +10,35 @@ import {
 	type CanvasPoint as ScenePoint,
 } from "@sketchi/drawing";
 
-/**
- * Label size and padding by depth: the central topic, the main branches, then
- * every topic below them.
- */
 const LEVELS = [
 	{ fontSize: 20, textWidth: 160, padX: 0, padY: 0 },
 	{ fontSize: 16, textWidth: 180, padX: 16, padY: 11 },
 	{ fontSize: 14, textWidth: 150, padX: 12, padY: 9 },
 ] as const;
 const LINE_HEIGHT = 1.35;
-/** Room around the central topic's label inside its ellipse. */
 const ROOT_INSET = { x: 18, y: 10 };
-/** Horizontal room for a curve from the central topic, and between deeper levels. */
 const ROOT_GAP = 72;
 const CHILD_GAP = 44;
-/** A tall fan of curves gets this share of its height as extra run, up to FAN_RUN. */
 const FAN_SLOPE = 0.08;
 const FAN_RUN = 40;
-/** Vertical clearance between main branches, between subtrees below them, and between leaves. */
 const BRANCH_MARGIN = 28;
 const SUBTREE_MARGIN = 14;
 const SIBLING_MARGIN = 8;
 /** Boxes this close side by side still count as stacked, so diagonal neighbors keep clear too. */
 const SIDE_SLACK = 8;
-/** A folded topic lists its children below itself: curves leave its bottom edge this far in. */
 const FOLD_PORT = 20;
 const FOLD_RUN = 28;
 const FOLD_GAP = 12;
 const PADDING = 40;
 /** Hosted PNGs frame the drawing this tightly, so aspect is measured there. */
 const EXPORT_PADDING = 20;
-/** A map wider than this spreads its main branches apart vertically, up to MAX_SPREAD each. */
 const TARGET_ASPECT = 1.8;
 const MAX_SPREAD = 120;
-/** A map still wider than this folds its deepest topics into lists below them. */
 const MAX_ASPECT = 2.4;
-/**
- * Main branches sit on an arc: the farthest from the center comes this share
- * of its distance closer, or of ROOT_GAP while level with the central topic.
- */
 const ARC_PULL = 0.6;
-/** Share of a curve's run its control points reach along the run. */
 const CURVE_REACH = 0.5;
-/** A curve from the central topic heads straight for its branch for this share of the way. */
 const ROOT_REACH = 0.4;
 
-/** A topic and its measured label, children in authored order. */
 interface Topic {
 	readonly id: string;
 	readonly depth: number;
@@ -69,47 +51,32 @@ interface Topic {
 
 type Box = EdgeBox;
 
-/** Where a topic sits in its block: its inner edge (toward the center) and its center line. */
 interface Place {
 	readonly x: number;
 	readonly y: number;
 }
 
-/**
- * A subtree laid out growing outward (positive x), its topic's inner edge at
- * x 0 and its center line at y 0. Boxes hold every node and every fan of
- * curves from a parent to its children, so packing blocks apart keeps curves
- * clear too.
- */
 interface Block {
 	readonly boxes: readonly Box[];
 	readonly places: ReadonlyMap<string, Place>;
-	/** Topics that list their children below themselves. */
 	readonly folded: ReadonlySet<string>;
 	readonly top: number;
 	readonly bottom: number;
 	readonly outer: number;
 }
 
-/** A main branch's block placed on one side of the center. */
 interface Band {
 	readonly block: Block;
-	/** +1 grows right of the center, -1 left. */
 	readonly side: 1 | -1;
-	/** Center line of the main topic. */
 	readonly y: number;
-	/** Distance from the center to the main topic's inner edge. */
 	readonly inner: number;
 }
 
-/** A topic's box with its center at the origin, before the scene is framed. */
 interface PlacedTopic {
 	readonly topic: Topic;
 	readonly parent: PlacedTopic | undefined;
-	/** Index of its main branch; -1 for the central topic. */
 	readonly branch: number;
 	readonly side: 1 | -1;
-	/** Its parent lists it below itself rather than beside. */
 	readonly folded: boolean;
 	readonly x: number;
 	readonly y: number;
@@ -175,12 +142,6 @@ function finish(
 	};
 }
 
-/**
- * Lay a subtree out growing outward. Children stack in order, each packed as
- * close under the one before as their shapes allow: beside their parent, one
- * curve's run beyond it and with the parent centered on them, or, for a topic
- * at `foldDepth` or deeper, listed below it.
- */
 function layoutBlock(topic: Topic, foldDepth: number): Block {
 	const node: Box = { x0: 0, x1: topic.width, y0: -topic.height / 2, y1: topic.height / 2 };
 	if (topic.children.length === 0)
@@ -188,7 +149,6 @@ function layoutBlock(topic: Topic, foldDepth: number): Block {
 	const fold = topic.depth >= foldDepth;
 	const margin = topic.depth <= 1 ? SUBTREE_MARGIN : SIBLING_MARGIN;
 	const blocks = topic.children.map((child) => layoutBlock(child, foldDepth));
-	// Stack the children, as if they started at x 0, below the parent when folded.
 	const childX = fold ? FOLD_PORT + FOLD_RUN : 0;
 	const placed: Box[] = fold ? [node] : [];
 	const offsets: number[] = [];
@@ -210,7 +170,6 @@ function layoutBlock(topic: Topic, foldDepth: number): Block {
 	const last = offsets.at(-1)!;
 	const folded = new Set(blocks.flatMap((block) => [...block.folded]));
 	if (fold) folded.add(topic.id);
-	// Beside its parent, a fan of curves runs farther the taller it is.
 	const run = fold ? 0 : topic.width + CHILD_GAP + Math.min(FAN_RUN, FAN_SLOPE * (last - first));
 	const middle = fold ? 0 : (first + last) / 2;
 	const places = new Map<string, Place>([[topic.id, { x: 0, y: 0 }]]);
@@ -225,7 +184,6 @@ function layoutBlock(topic: Topic, foldDepth: number): Block {
 	return finish([node, fan, ...children], places, folded);
 }
 
-/** Vertical gap between two neighboring main branches; lone topics sit closer. */
 function bandGap(above: Block, below: Block): number {
 	return above.places.size === 1 && below.places.size === 1 ? SUBTREE_MARGIN : BRANCH_MARGIN;
 }
@@ -240,11 +198,6 @@ function stackHeight(blocks: readonly Block[], spread = 0): number {
 	);
 }
 
-/**
- * Split the main branches into a right and a left side whose stacks are as
- * close in height as possible, keeping the authored order clockwise: the first
- * branches down the right from the top, the rest up the left.
- */
 function splitSides(blocks: readonly Block[]): number {
 	let best = blocks.length;
 	let bestDifference = Infinity;
@@ -265,7 +218,6 @@ function splitSides(blocks: readonly Block[]): number {
 	return best;
 }
 
-/** Center lines of one side's blocks stacked top to bottom around `middle`. */
 function stackSide(blocks: readonly Block[], spread: number, middle: number): number[] {
 	const centers: number[] = [];
 	let top = middle - stackHeight(blocks, spread) / 2;
@@ -277,12 +229,6 @@ function stackSide(blocks: readonly Block[], spread: number, middle: number): nu
 	return centers;
 }
 
-/**
- * How far to offset a lone right branch up and a lone left one down, so the
- * drawing grows to `wanted` tall: no farther than until each clears the
- * central topic, past which only empty space grows. A missing side is
- * `undefined`.
- */
 function staggerFor(
 	right: number | undefined,
 	left: number | undefined,
@@ -309,12 +255,6 @@ function staggerFor(
 	return high;
 }
 
-/**
- * Place the main branches around the central topic: balanced sides in
- * clockwise order; spread apart, or staggered when each side holds one, while
- * the map reads wider than TARGET_ASPECT; and pulled toward the center the
- * farther they sit above or below it, so the map reads round.
- */
 function arrangeBands(root: Topic, foldDepth: number, mirrored: boolean): Band[] {
 	const blocks = root.children.map((topic) => layoutBlock(topic, foldDepth));
 	const split = splitSides(blocks);
@@ -333,14 +273,11 @@ function arrangeBands(root: Topic, foldDepth: number, mirrored: boolean): Band[]
 	const wanted = (width + 2 * EXPORT_PADDING) / TARGET_ASPECT - 2 * EXPORT_PADDING;
 	const short = Math.max(0, wanted - natural);
 	const readable = (width + 2 * EXPORT_PADDING) / MAX_ASPECT - 2 * EXPORT_PADDING;
-	// With at most one branch a side there is nothing to spread. While the map would read
-	// wider than MAX_ASPECT, offset them up and down instead.
 	const span = (side: readonly Block[]) => (side[0] ? side[0].bottom - side[0].top : undefined);
 	const stagger =
 		right.length <= 1 && left.length <= 1
 			? staggerFor(span(right), span(left), readable, root.height)
 			: 0;
-	// Spread toward TARGET_ASPECT up to MAX_SPREAD a gap, and as far as MAX_ASPECT needs.
 	const placeSide = (side: readonly Block[], sign: 1 | -1, middle: number): Band[] => {
 		const gap = (height: number) => Math.max(0, height - stackHeight(side)) / (side.length - 1);
 		const spread = side.length > 1 ? Math.max(Math.min(MAX_SPREAD, gap(wanted)), gap(readable)) : 0;
@@ -352,7 +289,6 @@ function arrangeBands(root: Topic, foldDepth: number, mirrored: boolean): Band[]
 			inner: base,
 		}));
 	};
-	// By branch, in authored order.
 	const bands: Band[] = [];
 	placeSide(right, 1, -stagger).forEach((band, index) => (bands[rightIndexes[index]!] = band));
 	placeSide(left, -1, stagger).forEach((band, index) => (bands[leftIndexes[index]!] = band));
@@ -360,8 +296,6 @@ function arrangeBands(root: Topic, foldDepth: number, mirrored: boolean): Band[]
 	return bands.map((band) => {
 		if (farthest === 0) return band;
 		const arc = ARC_PULL * (band.y / farthest) ** 2;
-		// A band level with the central topic keeps clear of it; one above or below it may come
-		// in over it.
 		const beside =
 			band.y + band.block.bottom > -halfHeight - BRANCH_MARGIN &&
 			band.y + band.block.top < halfHeight + BRANCH_MARGIN;
@@ -404,7 +338,6 @@ function placeTopics(root: Topic, bands: readonly Band[]): PlacedTopic[] {
 	return placed;
 }
 
-/** The export's width over its height. */
 function exportAspect(placed: readonly PlacedTopic[]): number {
 	const xs = placed.flatMap((entry) => [entry.x, entry.x + entry.topic.width]);
 	const ys = placed.flatMap((entry) => [entry.y, entry.y + entry.topic.height]);
@@ -418,11 +351,6 @@ function depthOf(topic: Topic): number {
 	return Math.max(topic.depth, ...topic.children.map(depthOf));
 }
 
-/**
- * Lay the map out unfolded or, while it reads wider than MAX_ASPECT, with
- * topics from ever shallower depths folding their children into lists below
- * them; the least folding that reads keeps the map most like a mindmap.
- */
 function placeWithLeastFolding(root: Topic, mirrored: boolean): PlacedTopic[] {
 	const place = (foldDepth: number) => placeTopics(root, arrangeBands(root, foldDepth, mirrored));
 	let best = place(Infinity);
@@ -480,7 +408,6 @@ interface MindmapLayout {
 	readonly height: number;
 }
 
-/** Sample a curve; a level run stays one straight segment. */
 function curvePoints(
 	controls: readonly [ScenePoint, ScenePoint, ScenePoint, ScenePoint],
 ): ConnectorPoints {
@@ -497,12 +424,6 @@ function innerEdge(box: TopicBox, side: 1 | -1): ScenePoint {
 	return { x: side === 1 ? box.x : box.x + box.width, y: box.y + box.height / 2 };
 }
 
-/**
- * Where each main branch's curve leaves the central topic's ellipse, as an
- * angle around it: halfway between where the line to the branch crosses the
- * ellipse and an even spacing of that side's curves, so many branches leave
- * apart instead of bunching where the lines converge.
- */
 function rootPorts(
 	center: TopicBox,
 	branches: readonly { readonly id: string; readonly box: TopicBox; readonly side: 1 | -1 }[],
@@ -515,7 +436,6 @@ function rootPorts(
 			.filter((branch) => branch.side === side)
 			.map((branch) => {
 				const end = innerEdge(branch.box, side);
-				// Angles run from the top of the side to its bottom, on either side.
 				const angle = Math.atan2((end.y - center.y - b) / b, (side * (end.x - center.x - a)) / a);
 				return { id: branch.id, angle };
 			})
@@ -531,12 +451,6 @@ function rootPorts(
 	return ports;
 }
 
-/**
- * The curve from a parent to a child: from the central topic's ellipse at
- * the child's port, heading for the child; from a folded parent's bottom
- * edge, down; otherwise from the parent's outer edge. Each arrives level at
- * the child's inner edge.
- */
 function connector(
 	child: TopicBox,
 	parent: TopicBox,

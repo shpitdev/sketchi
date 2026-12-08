@@ -1,10 +1,8 @@
 import { estimateTextWidth } from "@sketchi/drawing";
 import { type ErEntity, erEntityName, erFieldKeys, erNameKey } from "../document";
 
-/** The band at a table's top that carries its name. */
 export const HEADER_HEIGHT = 40;
 const NAME_FONT_SIZE = 16;
-/** Field rows: one line of 14 px text each, a line height of 2 apart. */
 const FIELD_FONT_SIZE = 14;
 export const ROW_HEIGHT = 28;
 export const BODY_PADDING = 6;
@@ -18,7 +16,6 @@ const MIN_TABLE_WIDTH = 160;
  */
 const KEY_BAND_INSET = 2;
 
-/** A field's row: its place among the fields, and its top, height and middle from the table's top. */
 export interface Row {
 	readonly index: number;
 	readonly top: number;
@@ -26,16 +23,11 @@ export interface Row {
 	readonly middle: number;
 }
 
-/**
- * Room a table makes for the ends on its rows: extra height for each row,
- * by its place among the fields, and room below the last row.
- */
 export interface Growth {
 	readonly rows: readonly number[];
 	readonly foot: number;
 }
 
-/** A table's size and the text of its three columns: keys, field names and types. */
 export interface Table {
 	readonly entity: ErEntity;
 	readonly name: string;
@@ -47,7 +39,6 @@ export interface Table {
 	readonly keyWidth: number;
 	readonly nameWidth: number;
 	readonly typeWidth: number;
-	/** Each field's row, by its name's key. */
 	readonly rows: ReadonlyMap<string, Row>;
 	readonly growth: Growth;
 }
@@ -60,7 +51,6 @@ const NO_GROWTH: Growth = { rows: [], foot: 0 };
 export function measureTable(entity: ErEntity, growth: Growth = NO_GROWTH): Table {
 	const name = erEntityName(entity);
 	const keys = entity.fields.map((field) => erFieldKeys(field).join(" "));
-	// A nullable field reads `type?`, or `name?` when it has no type.
 	const names = entity.fields.map(
 		(field) => `${field.name.trim()}${field.nullable && !field.type ? "?" : ""}`,
 	);
@@ -214,11 +204,6 @@ function tableCells(table: Table, at: { readonly x: number; readonly y: number }
 	];
 }
 
-/**
- * A grown row reads as one key row, tinted across the table behind its text
- * and every end it holds. The tint meets its neighbors: the name band's rule
- * above a first row, the outline below a last, the rows beside any other.
- */
 function keyRowBands(table: Table, at: { readonly x: number; readonly y: number }): KeyRowBand[] {
 	return [...table.rows.values()].flatMap((row): KeyRowBand[] => {
 		if ((table.growth.rows[row.index] ?? 0) === 0) return [];

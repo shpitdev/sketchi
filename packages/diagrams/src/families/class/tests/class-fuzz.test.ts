@@ -41,10 +41,6 @@ const LABELS = ["places", "owns", "is reviewed by the assigned team lead"];
 const MULTIPLICITIES = ["1", "0..1", "*", "1..*", "0..*", "2..4"];
 const ROLES = ["items", "owner", "reviewers", "parent"];
 
-/**
- * A seeded random number source, so every run draws the same models: a 32-bit
- * LCG in exact integer arithmetic, which never falls into a short cycle.
- */
 function seeded(start: number) {
 	let seed = start >>> 0;
 	const random = () => {
@@ -57,12 +53,6 @@ function seeded(start: number) {
 	};
 }
 
-/**
- * Seeded random models as people draw them: a few interfaces, hierarchies
- * where each class may extend an earlier one or implement an interface,
- * associations with multiplicities, roles and names, compositions,
- * aggregations, dependencies, and the odd relationship to itself.
- */
 function randomModels(count: number, start: number): ClassDiagram[] {
 	const { random, pick } = seeded(start);
 	return Array.from({ length: count }, (_, index) => {
@@ -163,7 +153,6 @@ function randomModels(count: number, start: number): ClassDiagram[] {
 	});
 }
 
-/** Interior crossings between arrows, counted on corners only, and reader-scale findings. */
 function routingCounts(scene: CanvasSpec) {
 	const arrows = scene.elements.flatMap((e) => (e.type === "arrow" ? [e] : []));
 	const routes = arrows.map((a) => ({
@@ -197,20 +186,12 @@ function routingCounts(scene: CanvasSpec) {
 	};
 }
 
-/** Neighboring ports on one side of a box stand at least this far apart. */
 const PORT_CLEARANCE = 24;
-/** Parallel runs of two lines closer than this read as one line. */
 const PARALLEL_CLEARANCE = 10;
-/**
- * A label reads as its own line's only when every other line stands half again
- * as far off, and at least this much further.
- */
 const ATTRIBUTION_RATIO = 1.5;
 const ATTRIBUTION_MARGIN = 8;
-/** A multiplicity or role sits beside its end when its middle stands this near the end's tip. */
 const END_LABEL_REACH = 110;
 
-/** Every layout promise a class diagram makes, read from its scene alone. Each problem starts with its kind. */
 function classProblems(scene: CanvasSpec): string[] {
 	const exported = convertSceneToExcalidraw(scene);
 	const boxes = scene.elements.flatMap((element) =>
@@ -239,7 +220,6 @@ function classProblems(scene: CanvasSpec): string[] {
 			? [`diagonal: ${arrow.id}`]
 			: [],
 	);
-	// Every end has a port of its own.
 	const ports = arrows.flatMap((arrow) => [
 		`${arrow.sourceNodeId}@${arrow.points[0].x},${arrow.points[0].y}`,
 		`${arrow.targetNodeId}@${arrow.points.at(-1)!.x},${arrow.points.at(-1)!.y}`,
@@ -247,7 +227,6 @@ function classProblems(scene: CanvasSpec): string[] {
 	const shared = ports
 		.filter((port, index) => ports.indexOf(port) !== index)
 		.map((port) => `port-shared: ${port}`);
-	// No side packs its ports closer than a port step's worth: crowded boxes grow instead.
 	const sides = new Map<string, number[]>();
 	for (const arrow of arrows)
 		for (const [node, point] of [
@@ -266,7 +245,6 @@ function classProblems(scene: CanvasSpec): string[] {
 			? [`ports-packed: ${side}`]
 			: [];
 	});
-	// Class text never wraps: each compartment holds its widest member, the band its name.
 	const unwrapped = exported.elements.flatMap((element) =>
 		element.type === "text" &&
 		/^(?:text:|label:[^:]+:name$)/u.test(element.id) &&
@@ -274,7 +252,6 @@ function classProblems(scene: CanvasSpec): string[] {
 			? [`text-wraps: ${element.id}`]
 			: [],
 	);
-	// Every free label stands clear of boxes, lines and other labels.
 	const labels = scene.elements.flatMap((element) => {
 		if (
 			element.type !== "text" ||
@@ -329,7 +306,6 @@ function classProblems(scene: CanvasSpec): string[] {
 			)
 			.map((other) => `label-on-label: ${label.id} on ${other.id}`),
 	]);
-	// Every free label reads as its own line's: every other line stands clearly further off.
 	const routes = new Map(arrows.map((arrow) => [arrow.edgeId, segmentsFromPoints(arrow.points)]));
 	const gap = (label: (typeof labels)[number], run: AxisAlignedSegment) => {
 		const [x0, x1, y0, y1] =
@@ -354,8 +330,6 @@ function classProblems(scene: CanvasSpec): string[] {
 				]
 			: [];
 	});
-	// Every multiplicity and role reads as its own end's: beside that end's tip, and the
-	// line's other tip clearly further off.
 	const tips = new Map(arrows.map((arrow) => [arrow.edgeId, arrow.points]));
 	const reach = (label: (typeof labels)[number], tip: { x: number; y: number }) =>
 		Math.hypot(
@@ -379,7 +353,6 @@ function classProblems(scene: CanvasSpec): string[] {
 				]
 			: [];
 	});
-	// No two lines run side by side closer than a reader can tell apart.
 	const runs = arrows.flatMap((arrow) =>
 		segmentsFromPoints(arrow.points).map((segment) => ({ arrow: arrow.id, segment })),
 	);
@@ -464,7 +437,6 @@ describe("class diagram routing fuzz", () => {
 	});
 });
 
-/** Text-fit fuzz: member counts up to the limit and signatures up to the longest allowed. */
 describe("class diagram text fit fuzz", () => {
 	it("fits every compartment's text in its box at any member count and signature length", () => {
 		const { random, pick } = seeded(Number(process.env["CLASS_FUZZ_SEED"] ?? 7));

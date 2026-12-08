@@ -3,7 +3,6 @@ import { type Measured } from "../../measure-text";
 import { type QuadrantDiagram, type QuadrantKey } from "../document";
 import { LABEL_FONT, LABEL_WIDTH, wrapped } from "./text-metrics";
 
-/** A dot's diameter, its surface ring included. */
 const QUADRANT_DOT_SIZE = 12;
 
 export interface QuadrantBox {
@@ -81,7 +80,6 @@ export function quadrantSegmentsCross(
 	return orient(a, b, c) * orient(a, b, d) < 0 && orient(c, d, a) * orient(c, d, b) < 0;
 }
 
-/** Each quadrant's box within a plot of this size, its origin at the plot's top-left. */
 export function quadrantBoxes(size: number): Record<QuadrantKey, QuadrantBox> {
 	const half = size / 2;
 	return {
@@ -92,7 +90,6 @@ export function quadrantBoxes(size: number): Record<QuadrantKey, QuadrantBox> {
 	};
 }
 
-/** Where a point sits in a plot of this size. */
 export function quadrantPointPosition(
 	point: { readonly x: number; readonly y: number },
 	plot: QuadrantBox,
@@ -101,14 +98,8 @@ export function quadrantPointPosition(
 	return { x: plot.left + point.x * size, y: plot.top + (1 - point.y) * size };
 }
 
-/** Dots closer than this, rim to rim, read as one clump. */
 const CLUMP_GAP = 6;
 
-/**
- * Each dot's clump: dots chained rim to rim within a few pixels, which a reader
- * cannot tell apart. A leader may leave its clump across its neighbors' dots,
- * but crosses no other dot.
- */
 export function quadrantDotClumps(
 	centers: readonly ScenePoint[],
 	gap: number = CLUMP_GAP,
@@ -138,14 +129,12 @@ export function dotBox(center: ScenePoint): QuadrantBox {
 	};
 }
 
-/** How far a point lies from a box; 0 inside it. */
 export function quadrantBoxDistance(box: QuadrantBox, point: ScenePoint): number {
 	const dx = Math.max(box.left - point.x, 0, point.x - box.right);
 	const dy = Math.max(box.top - point.y, 0, point.y - box.bottom);
 	return Math.hypot(dx, dy);
 }
 
-/** The point on a box's outline nearest a point outside it. */
 function nearestOnBox(box: QuadrantBox, point: ScenePoint): ScenePoint {
 	return {
 		x: Math.min(box.right, Math.max(box.left, point.x)),
@@ -163,7 +152,6 @@ function pointSegmentDistance(point: ScenePoint, from: ScenePoint, to: ScenePoin
 	return Math.hypot(point.x - from.x - t * dx, point.y - from.y - t * dy);
 }
 
-/** The shortest distance between two segments. */
 function segmentDistance(a: ScenePoint, b: ScenePoint, c: ScenePoint, d: ScenePoint): number {
 	if (quadrantSegmentsCross(a, b, c, d)) return 0;
 	return Math.min(
@@ -174,32 +162,24 @@ function segmentDistance(a: ScenePoint, b: ScenePoint, c: ScenePoint, d: ScenePo
 	);
 }
 
-/** Clear space between two texts, and between a text and a dot. */
 export const TEXT_GAP = 3;
 
 export const DOT_GAP = 2;
 
-/** Labels keep this far from either divider, which always runs whole. */
 export const DIVIDER_GAP = 3;
 
-/** Leaders keep their far halves this far apart, so each reads as its own line. */
 const LEADER_SPACING = 5;
 
-/** In a plot too crowded for clean leaders, a leader may pass over a dot at this cost. */
 export const LEADER_OVER_DOT_COST = 120;
 
-/** Leaders reach at most this far; a label farther away no longer reads as its dot's. */
 const LEADER_REACH = 300;
 
-/** Spots beside a dot cost their rank; a clump's column, then a leader, cost more. */
 export const COLUMN_COST = 20;
 
 const LEADER_COST = 30;
 
-/** A spot beside a dot that reads as another dot's waits behind every leader straight away in reach. */
 const MISREAD_COST = LEADER_COST + LEADER_REACH;
 
-/** Label spots beside a dot, in order of preference: right, left, above, below, then corners. */
 export function besideDot(center: ScenePoint, text: Measured): QuadrantBox[] {
 	const half = QUADRANT_DOT_SIZE / 2;
 	const gap = half + 4;
@@ -218,17 +198,10 @@ export function besideDot(center: ScenePoint, text: Measured): QuadrantBox[] {
 	];
 }
 
-/** A label beside its dot keeps every other dot at least this much farther away. */
 export const QUADRANT_NEAREST_MARGIN = 2;
 
-/** How near a dot level with a label, or in line with it, reads as the label's own. */
 const QUADRANT_PAIRING_REACH = 48;
 
-/**
- * The other dot a label beside its own would read as. A reader pairs a label with a dot
- * level with its lines or in line under or over it, so a label off its own dot's row and
- * column misreads when another dot near it sits in one. A slack makes the test more lenient.
- */
 export function quadrantMisreadDot(
 	box: QuadrantBox,
 	index: number,
@@ -243,8 +216,6 @@ export function quadrantMisreadDot(
 		(own.x + radius > box.left - slack && own.x - radius < box.right + slack)
 	)
 		return undefined;
-	// Another dot reads as the label's when its center sits within the label's lines, or under
-	// or over the label clear of its ends, which may run past the text a reader sees.
 	const level = (point: ScenePoint) => point.y > box.top + slack && point.y < box.bottom - slack;
 	const inLine = (point: ScenePoint) =>
 		point.x > box.left + radius + slack && point.x < box.right - radius - slack;
@@ -260,14 +231,11 @@ export function quadrantMisreadDot(
 	return misread === -1 ? undefined : misread;
 }
 
-/** A spot a label may take: beside its dot, or away from it on a leader. */
 export interface LabelSpot {
 	readonly box: QuadrantBox;
 	readonly leader?: readonly [ScenePoint, ScenePoint];
 	readonly cost: number;
-	/** Other clumps' dots its leader passes over, in a plot too crowded for clean leaders. */
 	readonly over: number;
-	/** The box and its leader together, for a quick test that two spots are far apart. */
 	readonly extent: QuadrantBox;
 }
 
@@ -306,8 +274,6 @@ export function spotsConflict(a: LabelSpot, b: LabelSpot): boolean {
 	if (b.leader && quadrantSegmentHitsBox(b.leader[0], b.leader[1], padded(a.box))) return true;
 	if (!a.leader || !b.leader) return false;
 	if (quadrantSegmentsCross(a.leader[0], a.leader[1], b.leader[0], b.leader[1])) return true;
-	// Leaders that run alongside each other read as one line. Two may start close together,
-	// fanning out of one clump, but their far halves keep apart.
 	const trimmed = (leader: readonly [ScenePoint, ScenePoint]) => {
 		const [from, to] = leader;
 		return [{ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }, to] as const;
@@ -324,42 +290,31 @@ export function spotsConflict(a: LabelSpot, b: LabelSpot): boolean {
 	return segmentDistance(p, q, r, t) < LEADER_SPACING;
 }
 
-/** Labels and names keep this far inside the plot's edge. */
 const INSET = 6;
 
-/** Leader lines start this far out from the dot, in rings this far apart. */
 const LEADER_FIRST = 22;
 
 const LEADER_STEP = 12;
 
 const LEADER_ANGLES = 24;
 
-/** A leader spot this many steps of 15° off the way out costs as much as one 9 px farther. */
 const LEADER_TURN_COST = 9;
 
-/** Displacements allowed per point while repairing a crowded placement, among its cheapest spots. */
 const REPAIR_STEPS_PER_POINT = 6;
 
 const REPAIR_SPOTS = 240;
 
-/** Spots tried for a swap: this label takes one, and the one label it displaces moves. */
 const SWAP_SPOTS = 48;
 
-/** A chart still blocked after every tier repairs with this many times the budget. */
 const THOROUGH_SCALE = 4;
 
-/** The grid a last-resort label search steps over the plot on. */
 const GRID_STEP = 8;
 
 export interface PlanOptions {
-	/** Points whose labels found no room last time; names keep farther from their dots. */
 	readonly crowded?: ReadonlySet<number>;
-	/** Leaders may pass over other dots and reach across the plot. */
 	readonly relaxed?: boolean;
 	readonly labelFont?: number;
-	/** Search longer for a crowded chart's last few labels. */
 	readonly thorough?: boolean;
-	/** The spot checks spent so far, shared across plans; a plan past the limit stops searching. */
 	readonly work?: Work;
 }
 
@@ -437,7 +392,6 @@ function exhausted(search: LabelSearch): boolean {
 	return search.work.spent > search.work.limit;
 }
 
-// The dividers run whole through the plot, so no label may sit across one.
 function crossesDivider(search: LabelSearch, box: QuadrantBox): boolean {
 	const half = search.size / 2;
 	return (
@@ -446,7 +400,6 @@ function crossesDivider(search: LabelSearch, box: QuadrantBox): boolean {
 	);
 }
 
-/** Clear of the plot's edge, both dividers, every dot and every quadrant name. */
 export function open(search: LabelSearch, box: QuadrantBox): boolean {
 	search.work.spent += 1;
 	return (
@@ -457,10 +410,6 @@ export function open(search: LabelSearch, box: QuadrantBox): boolean {
 	);
 }
 
-/**
- * A leader from a dot's rim to a point, and how many other clumps' dots it passes over:
- * none, unless the plot is too crowded for clean leaders. It never crosses a name.
- */
 export function leaderTo(
 	search: LabelSearch,
 	index: number,
@@ -488,7 +437,6 @@ export function leaderTo(
 	return over && !search.relaxed ? undefined : { leader: [from, end], over };
 }
 
-// A label beside its dot must sit nearer that dot than any other, or it reads as the other's.
 function nearestOwn(search: LabelSearch, index: number, box: QuadrantBox): boolean {
 	const { centers } = search;
 	const own = quadrantBoxDistance(box, centers[index]!);
@@ -500,7 +448,6 @@ function nearestOwn(search: LabelSearch, index: number, box: QuadrantBox): boole
 	);
 }
 
-/** The direction away from the dots crowding a point, nearest ones weighing most. */
 function away(search: LabelSearch, index: number): number {
 	const center = search.centers[index]!;
 	let x = 0;
@@ -514,10 +461,6 @@ function away(search: LabelSearch, index: number): number {
 	return x === 0 && y === 0 ? -Math.PI / 2 : Math.atan2(y, x);
 }
 
-// Every spot each label may take, cheapest first, none across a divider: beside its dot
-// (rightward first), then on a leader, nearest first and straight away from the crowd.
-// A spot beside the dot that reads as another dot's waits behind the short leaders.
-// Leader spots are found only for a label that needs one.
 export function listSpots(search: LabelSearch, columns: ReadonlyMap<number, LabelSpot>): void {
 	const besides = search.diagram.points.map((_, index) =>
 		besideDot(search.centers[index]!, search.texts[index]!).flatMap((box, rank) =>
@@ -534,8 +477,6 @@ export function listSpots(search: LabelSearch, columns: ReadonlyMap<number, Labe
 	);
 	search.beside.push(...besides.map((spots) => spots.filter((spot) => spot.cost < MISREAD_COST)));
 	search.misread.push(...besides.map((spots) => spots.filter((spot) => spot.cost >= MISREAD_COST)));
-	// A clump of dots a reader cannot tell apart offers a tidier spot for each label: a column
-	// on each side (or one side) of the clump, in the dots' top-to-bottom order, on leaders.
 	search.near.push(...search.beside.map((list) => [...list]));
 	for (const [index, spot] of columns) search.near[index] = [spot, ...search.near[index]!];
 }
@@ -556,8 +497,6 @@ function farSpots(search: LabelSearch, index: number): LabelSpot[] {
 			const cos = Math.cos(angle);
 			const sin = Math.sin(angle);
 			const anchor = { x: center.x + radius * cos, y: center.y + radius * sin };
-			// The box meets the anchor with the side facing the dot, centered on it or flush
-			// with one end, so a label can still slip into a narrow band along an edge.
 			const lefts =
 				cos > 0.38
 					? [anchor.x]
@@ -621,7 +560,6 @@ function firstClear(search: LabelSearch, index: number): LabelSpot | undefined {
 	);
 }
 
-// Most constrained label first: the one with the fewest clear spots beside its dot.
 export function assignMostConstrained(search: LabelSearch): void {
 	const waiting = new Set(
 		search.diagram.points.flatMap((_, index) => (search.assigned[index] ? [] : [index])),
@@ -638,9 +576,6 @@ export function assignMostConstrained(search: LabelSearch): void {
 	}
 }
 
-// A label no clear spot holds takes a spot whose one displaced label moves to a clear spot
-// of its own, when one exists. Otherwise it takes the spot that displaces the fewest
-// others, which then find spots of their own; a label displaced again and again weighs more.
 export function repairBlocked(search: LabelSearch): void {
 	const { diagram, thorough } = search;
 	const evictions = diagram.points.map(() => 0);

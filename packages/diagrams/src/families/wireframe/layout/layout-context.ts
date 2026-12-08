@@ -11,7 +11,6 @@ export interface Context {
 	readonly device: DeviceMetrics;
 	readonly mobile: boolean;
 	readonly inSidebar: boolean;
-	/** The level an unleveled heading takes here. */
 	readonly headingLevel: 1 | 2 | 3;
 	readonly textAlign: TextAlign;
 }
@@ -21,12 +20,10 @@ export function headingSize(component: WireframeComponent, context: Context): nu
 	return context.device.headings[level - 1]!;
 }
 
-/** Headings and titles step down to these sizes before a word too long for them would overflow. */
 export const HEADING_FLOOR = 16;
 
 export const TITLE_FLOOR = 13;
 
-/** The largest size from `size` down to `floor` at which every word of `text` fits `width`. */
 export function fitSize(
 	text: string | undefined,
 	size: number,
@@ -69,7 +66,6 @@ export function containerTitleSize(type: WireframeComponentType, context: Contex
 	return CARD_TITLE;
 }
 
-/** The padding inside a container, on each side. */
 export function containerPad(
 	type: WireframeComponentType,
 	context: Context,

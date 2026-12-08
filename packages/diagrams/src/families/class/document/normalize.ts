@@ -11,14 +11,12 @@ import {
 	parseClassParameterShorthand,
 } from "./resolve-shorthand";
 
-/** Clean authored text and reserve explicit relationship ids before filling omissions. */
 export function normalizeClass(spec: ClassDocument): ClassDiagram {
 	const title = cleanToolString(spec.title);
 	const cleaned = (value: string | undefined) => (value && cleanToolString(value)) || undefined;
 	const optional = (key: string, value: string | undefined) =>
 		value && cleanToolString(value) ? { [key]: cleanToolString(value) } : {};
 	const flag = (key: string, value: boolean | undefined) => (value ? { [key]: true } : {});
-	// An omitted id takes the next `relationship-<n>` no relationship claims explicitly.
 	const used = new Set(
 		Arr.flatMap(spec.relationships, (relationship) => {
 			const id = cleaned(relationship.id);

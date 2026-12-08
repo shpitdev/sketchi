@@ -6,35 +6,22 @@ import { DiagramStyle, SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
 import { parseTimelineDate } from "../timeline/document";
 
 const ganttDiagramType = "gantt" as const;
-/** More tasks or phases stop reading as one plan; split the plan instead. */
 export const GANTT_MAX_TASKS = 60;
 export const GANTT_MAX_PHASES = 12;
 const GANTT_MAX_DEPENDENCIES = 120;
-/** A chart spans at most a century, from its first day through its last and Today. */
 const GANTT_MAX_SPAN_DAYS = 36_525;
 
 const DAY = 86_400_000;
 
-/**
- * One scheduled row: a bar from `start` through `end` (or for `duration`
- * calendar days), or a milestone diamond on `start`. Never coordinates.
- */
 export const GanttTask = Schema.Struct({
 	id: Schema.NonEmptyString,
 	label: Schema.NonEmptyString,
-	/** First day, YYYY-MM-DD. */
 	start: Schema.NonEmptyString,
-	/** Last day, inclusive, YYYY-MM-DD. Give `end` or `duration`, not both. */
 	end: Schema.optionalKey(Schema.NonEmptyString),
-	/** Calendar days, counting `start`. 0 makes a milestone. */
 	duration: Schema.optionalKey(Schema.Finite),
-	/** A single day marked by a diamond; it takes no `end` or `duration`. */
 	milestone: Schema.optionalKey(Schema.Boolean),
-	/** Header the row sits under; every task names one when any does. */
 	phase: Schema.optionalKey(Schema.NonEmptyString),
-	/** Finish-to-start predecessors: task ids that finish before this one starts. */
 	dependsOn: Schema.optionalKey(Schema.Array(Schema.NonEmptyString).pipe(Schema.mutable)),
-	/** Percent complete, 0–100. */
 	progress: Schema.optionalKey(Schema.Finite),
 }).annotate({ identifier: "GanttTask" });
 
@@ -44,9 +31,8 @@ export const GanttDocument = Schema.Struct({
 	id: Schema.optionalKey(Schema.NonEmptyString),
 	title: Schema.NonEmptyString,
 	tasks: Schema.Array(GanttTask).pipe(Schema.mutable, Schema.check(Schema.isMinLength(1))),
-	/** Phase order, top to bottom; defaults to first use in task order. */
 	phases: Schema.optionalKey(Schema.Array(Schema.NonEmptyString).pipe(Schema.mutable)),
-	/** Draws a Today line at this date. There is no ambient clock. */
+	/** There is no ambient clock: Today is drawn only from this date. */
 	today: Schema.optionalKey(Schema.NonEmptyString),
 	style: DiagramStyle.pipe(
 		Schema.withDecodingDefaultKey(Effect.succeed({ ...SKETCHI_DIAGRAM_STYLE })),
@@ -54,7 +40,6 @@ export const GanttDocument = Schema.Struct({
 });
 export interface GanttDocument extends Schema.Schema.Type<typeof GanttDocument> {}
 
-/** Authored fields have one owner; rendering adds only the stable id and family tag. */
 export const GanttDiagram = GanttDocument.mapFields((fields) => ({
 	...fields,
 	id: Schema.NonEmptyString,
@@ -63,7 +48,6 @@ export const GanttDiagram = GanttDocument.mapFields((fields) => ({
 
 export interface GanttDiagram extends Schema.Schema.Type<typeof GanttDiagram> {}
 
-/** Normalize authoring once, preserving task, phase and dependency order. */
 export function normalizeGantt(document: GanttDocument): GanttDiagram {
 	const title = cleanToolString(document.title);
 	return {
@@ -88,13 +72,11 @@ export function normalizeGantt(document: GanttDocument): GanttDiagram {
 	};
 }
 
-/** A calendar day as whole days since 1970-01-01 (UTC), or undefined unless `YYYY-MM-DD`. */
 export function parseGanttDay(value: string): number | undefined {
 	const date = parseTimelineDate(value);
 	return date?.granularity === "day" ? Math.round(date.start / DAY) : undefined;
 }
 
-/** The `YYYY-MM-DD` of a day number. */
 export function formatGanttDay(day: number): string {
 	return DateTime.formatIsoDateUtc(DateTime.makeUnsafe(day * DAY));
 }
@@ -110,7 +92,6 @@ export interface GanttSchedule {
 	readonly milestone: boolean;
 }
 
-/** A valid task's days; undefined when its dates do not parse. */
 export function ganttTaskSchedule(task: GanttTask): GanttSchedule | undefined {
 	const start = parseGanttDay(task.start);
 	if (start === undefined) return undefined;
@@ -124,7 +105,6 @@ export function ganttTaskSchedule(task: GanttTask): GanttSchedule | undefined {
 		: { start, end: start + task.duration, milestone: false };
 }
 
-/** The phase order a Gantt renders: explicit `phases`, else first use in task order. */
 export function ganttPhases(diagram: GanttDiagram): string[] {
 	if (diagram.phases) return Arr.copy(diagram.phases);
 	const phases: string[] = [];
@@ -133,7 +113,6 @@ export function ganttPhases(diagram: GanttDiagram): string[] {
 	return phases;
 }
 
-/** Rows top to bottom: each phase's tasks in input order, or every task in input order. */
 export function ganttRows(diagram: GanttDiagram): {
 	readonly phase?: string;
 	readonly tasks: readonly GanttTask[];
@@ -168,7 +147,6 @@ export interface GanttValidationIssue extends Schema.Schema.Type<typeof GanttVal
 
 const DATE_HINT = "Use YYYY-MM-DD, copied from the source.";
 
-/** Task ids on one dependency cycle, in order, or undefined when the graph is acyclic. */
 function dependencyCycle(tasks: readonly GanttTask[]): string[] | undefined {
 	const byId = new Map(Arr.map(tasks, (task) => [task.id, task] as const));
 	const graph = Graph.directed<string, undefined>((mutable) => {
@@ -464,19 +442,16 @@ function chartDateIssues(diagram: GanttDiagram): GanttValidationIssue[] {
 	return issues;
 }
 
-/** A finish-to-start dependency whose successor starts before its predecessor finishes. */
 export interface GanttScheduleConflict {
 	readonly task: string;
 	readonly dependsOn: string;
-	/** The predecessor's last day, YYYY-MM-DD. */
 	readonly finishes: string;
 	readonly path: string;
 }
 
 /**
- * Dependencies whose successor starts before its predecessor finishes. They
- * draw as stated and are reported, so computed dates can be checked. A
- * milestone may fall on its predecessor's last day.
+ * These draw as stated and are reported, so computed dates can be checked. A milestone may
+ * fall on its predecessor's last day.
  */
 export function ganttScheduleConflicts(diagram: GanttDiagram): GanttScheduleConflict[] {
 	const byId = new Map(Arr.map(diagram.tasks, (task) => [task.id, task] as const));
@@ -576,7 +551,6 @@ export const ganttFixture = parseGanttDiagram({
 	],
 }).pipe(Result.getOrThrow);
 
-/** Counts and domain nouns shown by generation consumers. */
 export function counts(diagram: GanttDiagram) {
 	return {
 		nodeCount: diagram.tasks.length,

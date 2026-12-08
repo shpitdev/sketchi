@@ -19,25 +19,20 @@ import {
 
 export const sequenceDiagramType = "sequence" as const;
 
-/** A call ("message") or a response to an earlier call ("return"). */
 const SEQUENCE_MESSAGE_TYPES = ["message", "return"] as const;
 const SEQUENCE_MESSAGE_STYLES = ["solid", "dashed"] as const;
 
-/** Lifelines are addressed as `<participant id>:lifeline` in rendered scenes. */
 export const SEQUENCE_LIFELINE_SUFFIX = ":lifeline";
 
 export function sequenceLifelineId(participantId: string): string {
 	return `${participantId}${SEQUENCE_LIFELINE_SUFFIX}`;
 }
 
-/** Activation bars sit on their participant's lifeline, keyed by the call that opens them. */
 export function sequenceActivationId(participantId: string, callMessageId: string): string {
 	return `${sequenceLifelineId(participantId)}:activation:${callMessageId}`;
 }
 
-/** Wider or longer diagrams stop reading as one sequence; split them instead. */
 export const SEQUENCE_MAX_PARTICIPANTS = 12;
-// Forty request-and-reply exchanges; 80 messages draw in one readable column.
 export const SEQUENCE_MAX_MESSAGES = 80;
 const SEQUENCE_MAX_ISSUES = 20;
 
@@ -49,7 +44,6 @@ const ParticipantDocument = Schema.Struct({
 	id: Schema.NonEmptyString,
 	label: Schema.NonEmptyString,
 	kind: Schema.optionalKey(Schema.NonEmptyString),
-	/** The participant's logo, drawn in its header; shared with flowchart nodes. */
 	icon: Schema.optionalKey(
 		Schema.Struct({
 			slug: Schema.optionalKey(Schema.NonEmptyString.check(Schema.isMaxLength(128))),
@@ -65,10 +59,6 @@ export const SequenceParticipant = ParticipantDocument.mapFields((fields) => ({
 
 export interface SequenceParticipant extends Schema.Schema.Type<typeof SequenceParticipant> {}
 
-/**
- * One message row. Array order is chronological order. A message whose source
- * is its target is a self-message: the participant acting on itself.
- */
 const MessageDocument = Schema.Struct({
 	id: Schema.optionalKey(Schema.NonEmptyString),
 	source: Schema.NonEmptyString,
@@ -85,11 +75,6 @@ const SequenceMessage = MessageDocument.mapFields((fields) => ({
 
 interface SequenceMessage extends Schema.Schema.Type<typeof SequenceMessage> {}
 
-/**
- * The canonical sequence diagram: ordered participants (left to right) and
- * chronologically ordered messages between their lifelines. Every surface that
- * accepts, generates, renders, or evaluates a sequence diagram uses this shape.
- */
 export const SequenceDocument = Schema.Struct({
 	id: Schema.optionalKey(Schema.NonEmptyString),
 	title: Schema.NonEmptyString,
@@ -114,7 +99,7 @@ export const SequenceDiagram = SequenceDocument.mapFields((fields) => ({
 	),
 })).annotate({ identifier: "SequenceDiagram" });
 
-/** Normalize authoring once; catalog resolution belongs to the build's icon capability. */
+/** Catalog resolution belongs to the build's icon capability, not here. */
 export function normalizeSequence(document: SequenceDocument) {
 	const optional = (value: string | undefined) =>
 		value === undefined ? undefined : cleanToolString(value) || undefined;
@@ -155,7 +140,6 @@ export const SequenceValidationIssueCodeSchema = Schema.Literals([
 
 export const SequenceValidationIssue = Schema.Struct({
 	code: SequenceValidationIssueCodeSchema,
-	/** Dotted path into the diagram, for example `participants.[1].id`. */
 	path: Schema.NonEmptyString,
 	message: Schema.NonEmptyString,
 	hint: Schema.NonEmptyString,
@@ -199,7 +183,6 @@ function getSequenceValidationIssues(
 		Set.add(participants, participant.id);
 	});
 
-	// Lifelines and their activation bars are addressed under `<id>:lifeline`.
 	for (const participant of diagram.participants) {
 		const lifelineId = sequenceLifelineId(participant.id);
 		Arr.forEach(diagram.participants, (candidate, collisionIndex) => {
@@ -280,7 +263,6 @@ export function parseSequenceDiagram(
 	);
 }
 
-/** Counts and domain nouns shown by generation consumers. */
 export function counts(diagram: SequenceDiagram) {
 	return {
 		nodeCount: diagram.participants.length,
@@ -290,7 +272,6 @@ export function counts(diagram: SequenceDiagram) {
 	};
 }
 
-/** The document with the participant (node) or message (edge) a scene id names relabelled. */
 export function renameSequenceLabel(
 	document: SequenceDocument,
 	ref: { readonly kind: "node" | "edge"; readonly id: string },

@@ -28,7 +28,6 @@ export const FILL_DARK = "#e9ecef";
 
 export const WHITE = "#ffffff";
 
-/** The one accent: primary actions, links, and what is selected or on. */
 export const WIREFRAME_ACCENT = "#1971c2";
 
 export const ACCENT_TINT = "#e7f5ff";
@@ -39,7 +38,6 @@ export const WIDGET = "wireframe-widget" as const;
 
 export const REGION = "wireframe-region" as const;
 
-/** Where each element of a component goes: its groups and its screen's frame. */
 export interface Scope {
 	readonly groupIds: string[];
 	readonly frameId: string;
@@ -159,7 +157,6 @@ export function boundText(
 	};
 }
 
-/** A stadium (a rectangle with round ends) as polygon points from its top left. */
 export function stadium(
 	width: number,
 	height: number,
@@ -180,7 +177,6 @@ export function stadium(
 	return points as [ScenePoint, ScenePoint, ScenePoint, ...ScenePoint[]];
 }
 
-/** The parts of a segment outside a box: a diagonal broken where a label sits. */
 export function splitAround(
 	from: ScenePoint,
 	to: ScenePoint,

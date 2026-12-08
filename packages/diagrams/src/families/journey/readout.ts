@@ -18,7 +18,6 @@ interface JourneyReadStage {
 	readonly index: number;
 	readonly name: string;
 	readonly box: Box;
-	/** Headers of the stage's later parts, when it runs on into later bands. */
 	readonly continued: readonly Box[];
 }
 
@@ -26,16 +25,13 @@ interface JourneyReadStep {
 	readonly stage: number;
 	readonly index: number;
 	readonly label: string;
-	/** The actor and touchpoint line at the card's foot. */
 	readonly details: string | undefined;
 	readonly box: Box;
-	/** The face's center and the score its label states, or undefined when no face is drawn. */
 	readonly face:
 		| {
 				readonly center: ScenePoint;
 				readonly score: number;
 				readonly mouth: number;
-				/** The score printed above the face, or undefined when none is. */
 				readonly written: number | undefined;
 		  }
 		| undefined;
@@ -49,16 +45,12 @@ interface JourneyReadNote {
 	readonly box: Box;
 }
 
-/** What a journey's scene draws, read back from its elements. */
 export interface JourneyReadout {
 	readonly stages: readonly JourneyReadStage[];
 	readonly steps: readonly JourneyReadStep[];
 	readonly notes: readonly JourneyReadNote[];
-	/** Each band's curve through its faces, in order. */
 	readonly curves: readonly (readonly ScenePoint[])[];
-	/** Each band's neutral baseline. */
 	readonly baselines: readonly number[];
-	/** Each band's level labels, 1 through 5: where each score's faces must sit. */
 	readonly levels: readonly (readonly number[])[];
 }
 
@@ -82,7 +74,6 @@ export interface JourneyLayoutIssue {
 }
 
 const LINE_HEIGHT = 1.25;
-/** Boxes closer than this read as touching. */
 const GAP = 4;
 
 const boxOf = (element: { x: number; y: number; width: number; height: number }): Box => ({
@@ -92,7 +83,6 @@ const boxOf = (element: { x: number; y: number; width: number; height: number })
 	bottom: element.y + element.height,
 });
 
-/** The box a text paints: its stored width and wrapped lines, centered on its position. */
 function textBox(text: TextSceneElement): Box {
 	const width = Math.max(text.maxWidth ?? 0, estimateTextWidth(text.text, text.fontSize));
 	const height = text.text.split("\n").length * text.fontSize * (text.lineHeight ?? LINE_HEIGHT);
@@ -116,7 +106,6 @@ const inside = (inner: Box, outer: Box, margin = 0) =>
 	inner.bottom <= outer.bottom - margin + 0.5;
 const flat = (text: string | undefined) => text?.replace(/\s*\n\s*/gu, " ").trim();
 
-/** Read a journey's stages, step cards, faces, notes, curves and baselines from its scene. */
 export function readJourneyScene(scene: CanvasSpec): JourneyReadout {
 	const byId = new Map(scene.elements.map((element) => [element.id, element]));
 	const text = (id: string) => {
@@ -161,7 +150,6 @@ export function readJourneyScene(scene: CanvasSpec): JourneyReadout {
 						? {
 								center: { x: face.x + face.width / 2, y: face.y + face.height / 2 },
 								score: Number(score),
-								// How far the mouth's middle sits below its corners: positive smiles, negative frowns.
 								mouth:
 									mouth?.type === "line" && mouth.points.length === 3
 										? mouth.points[1].y - (mouth.points[0].y + mouth.points[2]!.y) / 2
@@ -296,7 +284,6 @@ function layoutCheckSheet(scene: CanvasSpec): LayoutCheckSheet {
 	};
 }
 
-/** The header a card stands under: its stage's nearest above it. */
 const headerOf = (sheet: LayoutCheckSheet, step: JourneyReadStep) =>
 	sheet.headers
 		.filter(
@@ -313,7 +300,6 @@ const bandOf = (sheet: LayoutCheckSheet, step: JourneyReadStep) => {
 	return header ? sheet.bandTops.indexOf(header.box.top) : -1;
 };
 
-// Every box and free text stands apart; a card's own texts and a face's own parts sit inside it.
 function overlapIssues(sheet: LayoutCheckSheet): JourneyLayoutIssue[] {
 	const nodes = sheet.scene.elements.filter(
 		(element): element is NodeSceneElement =>
@@ -340,7 +326,6 @@ function overlapIssues(sheet: LayoutCheckSheet): JourneyLayoutIssue[] {
 function textFitIssues(sheet: LayoutCheckSheet): JourneyLayoutIssue[] {
 	const issues: JourneyLayoutIssue[] = [];
 	for (const element of sheet.texts) {
-		// A card's details belong to it as much as its bound label does.
 		const card = /^text:(journey:step:[^:]+):/u.exec(element.id)?.[1];
 		const ownerId = element.containerId ?? (card === undefined ? undefined : `node:${card}`);
 		const owner = ownerId === undefined ? undefined : sheet.byId.get(ownerId);
@@ -384,8 +369,6 @@ function detailsClearIssues(sheet: LayoutCheckSheet): JourneyLayoutIssue[] {
 	return issues;
 }
 
-// Every header, a stage's own and those of its later parts: they read left to right,
-// band by band down the page, each stage first under its own header.
 function stageOrderIssues(sheet: LayoutCheckSheet): JourneyLayoutIssue[] {
 	const { headers } = sheet;
 	return headers.some((header, index) =>
@@ -463,7 +446,6 @@ function stepIssues(sheet: LayoutCheckSheet): JourneyLayoutIssue[] {
 	return issues;
 }
 
-// Within a band, height follows score: the same score one height, the baseline for 3.
 function bandIssues(sheet: LayoutCheckSheet): JourneyLayoutIssue[] {
 	const { read, bandTops, stageOf } = sheet;
 	const issues: JourneyLayoutIssue[] = [];
@@ -514,7 +496,6 @@ function bandIssues(sheet: LayoutCheckSheet): JourneyLayoutIssue[] {
 				`line:journey:curve:${band}`,
 				`Band ${band}'s curve misses its faces.`,
 			);
-		// The curve keeps between its band's cards and notes, clear of both.
 		if (curve && curve.length > 0 && faces.length > 0) {
 			const cardsBottom = Math.max(...faces.map((step) => step.box.bottom));
 			const notesTop = Math.min(
@@ -540,8 +521,6 @@ function bandIssues(sheet: LayoutCheckSheet): JourneyLayoutIssue[] {
 	return issues;
 }
 
-// No line runs through a text: not the curve, its dashed continuations, a level rule,
-// the baseline or a divider.
 function lineThroughTextIssues(sheet: LayoutCheckSheet): JourneyLayoutIssue[] {
 	const textBoxes = sheet.free.map((element) => ({ id: element.id, box: textBox(element) }));
 	const through = (point: ScenePoint) =>
@@ -596,14 +575,6 @@ function noteIssues(sheet: LayoutCheckSheet): JourneyLayoutIssue[] {
 	});
 }
 
-/**
- * How a journey's drawing reads: nothing overlaps, every text inside its box,
- * every card and note within its stage's column, stages in reading order,
- * each face centered under its step's card at its score's height (the same
- * height for the same score in a band, the baseline for neutral) with a mouth
- * that smiles, sets flat or frowns as its score says, and each band's curve
- * through its faces in order, inside its row.
- */
 export function journeyLayoutIssues(scene: CanvasSpec): JourneyLayoutIssue[] {
 	const sheet = layoutCheckSheet(scene);
 	return [

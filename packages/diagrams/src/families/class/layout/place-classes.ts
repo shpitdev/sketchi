@@ -18,15 +18,11 @@ import { type End, type Side, endsOf, horizontal, placePorts } from "./ports";
 import { type Jog, assignTracks, straightenCorridors } from "./tracks";
 
 const PORT_STEP = 32;
-/** Height a channel adds above its tracks when a named line crosses it: a name on three lines. */
 const NAME_ROOM = 54;
-/** Lines of two neighboring rows keep this far apart across their channel, so none reads as the other. */
 const LANE_CLEARANCE = 20;
 /** Room past the reader's corridor gap, for the export's padding and labels the estimate leaves out. */
 const LANE_MARGIN = 4;
-/** Times a layout grows crowded boxes and runs again. */
 const MAX_GROWTH = 2;
-/** Run out of a box's side before a loop back to the same box turns. */
 const LOOP_RUN = 40;
 
 export interface ClassPlacement {
@@ -34,9 +30,7 @@ export interface ClassPlacement {
 		string,
 		{ readonly x: number; readonly y: number; readonly width: number; readonly height: number }
 	>;
-	/** Every relationship end, by `<id>:source` (its `from`) or `<id>:target` (its `to`). */
 	readonly anchors: ReadonlyMap<string, GraphAnchor>;
-	/** The row each box stands in, from the top. */
 	readonly rows: ReadonlyMap<string, number>;
 }
 
@@ -51,11 +45,6 @@ interface Arrangement {
 	readonly spacing: Spacing;
 }
 
-/**
- * Place every class: rows, order within them, columns aligned, ports, and
- * channels for the lines. A box with more ends on a side than that side holds
- * a port step apart grows to hold them, and the layout runs again with it.
- */
 export function placeClasses(
 	boxes: readonly ClassLayoutBox[],
 	links: readonly ClassLayoutLink[],
@@ -139,7 +128,6 @@ function widenRoom(room: Map<string, number>, a: number, b: number, need: number
 	room.set(key, Math.max(room.get(key) ?? 0, need));
 }
 
-// Room a line between two neighbors needs for its labels and heads.
 function sameRowRoom(links: readonly ClassLayoutLink[], layers: Layers): Map<string, number> {
 	const room = new Map<string, number>();
 	for (const [index, link] of links.entries()) {
@@ -158,7 +146,6 @@ function sameRowRoom(links: readonly ClassLayoutLink[], layers: Layers): Map<str
 	return room;
 }
 
-// A corridor between two neighbors a line joins stands clear of the labels at both its ends.
 function widenPastCorridors(
 	room: Map<string, number>,
 	links: readonly ClassLayoutLink[],
@@ -187,8 +174,6 @@ function loopRun(link: ClassLayoutLink): number {
 	return Math.max(LOOP_RUN, Math.max(link.fromLabel, link.toLabel) + 24);
 }
 
-// A loop keeps room for its run and labels from the nearest box on each side,
-// past any corridor between them.
 function widenAroundLoops(
 	room: Map<string, number>,
 	links: readonly ClassLayoutLink[],
@@ -212,7 +197,6 @@ function boxSize(boxes: readonly ClassLayoutBox[], item: number): ClassLayoutBox
 	return item < boxes.length ? boxes[item]! : { id: "", width: CORRIDOR_WIDTH, height: 0 };
 }
 
-// Lines stand at least a reader's corridor gap apart at the size the layout will export at.
 function lineSpacing(
 	boxes: readonly ClassLayoutBox[],
 	rows: readonly (readonly number[])[],
@@ -260,7 +244,6 @@ function grownForPorts(
 	return grown.some((box, item) => box !== boxes[item]) ? grown : undefined;
 }
 
-// With room kept for clear labels, a box too short for it grows and the layout runs again.
 function grownForLabels(
 	boxes: readonly ClassLayoutBox[],
 	needs: ReadonlyMap<number, { readonly width: number; readonly height: number }>,
@@ -293,8 +276,6 @@ function corridorTargets(arrangement: Arrangement, link: number): readonly numbe
 		: [portX(arrangement, target), portX(arrangement, source)];
 }
 
-// Rows top-aligned; each channel holds its jogs' tracks between two end runs. Channel
-// `at` lies below row `at`; channel -1, above the first row, holds lines looping over it.
 function finishedPlacement(arrangement: Arrangement): ClassPlacement {
 	const { boxes, layers } = arrangement;
 	const channels = jogChannels(arrangement);
@@ -340,7 +321,6 @@ function jogChannels(arrangement: Arrangement): Map<number, Jog[]> {
 			});
 			continue;
 		}
-		// Down the chain from its upper end: each stretch between neighboring rows.
 		const items = layers.row[chain[0]!]! < layers.row[chain.at(-1)!]! ? chain : chain.toReversed();
 		const [upperEnd, lowerEnd] = items[0] === chain[0] ? [source, target] : [target, source];
 		for (const [at, item] of items.slice(1).entries()) {
@@ -378,7 +358,6 @@ function channelGeometry(
 	const tracks = new Map(
 		[...channels].map(([at, jogs]) => [at, assignTracks(jogs, spacing.track)]),
 	);
-	// Channels a named line crosses, between rows or under or over one, hold room for its name.
 	const named = new Set<number>();
 	for (const [index, link] of links.entries()) {
 		const [source, target] = linkEnds[index]!;
@@ -418,7 +397,6 @@ function endRuns(
 				const edge = end.side === "bottom" ? position.y + position.height : position.y;
 				runs.set(end, Math.abs(trackY(at, jog.track) - edge));
 			}
-	// Loops on one side nest, the later outside the earlier.
 	for (const end of ends) {
 		if (!end.loop) continue;
 		const outer = ends

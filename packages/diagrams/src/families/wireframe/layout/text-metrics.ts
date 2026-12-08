@@ -22,7 +22,6 @@ export function wrap(text: string, maxWidth: number, fontSize: number): Wrapped 
 	};
 }
 
-/** The widest word, which no wrap can break. */
 export function longestWord(text: string | undefined, fontSize: number): number {
 	if (!text) return 0;
 	return Math.ceil(

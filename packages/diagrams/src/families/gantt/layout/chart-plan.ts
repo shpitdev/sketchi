@@ -27,31 +27,20 @@ const MILESTONE_SIZE = 26;
 export const GANTT_MIN_BAR_WIDTH = 2;
 const MIN_BAR_WIDTH = GANTT_MIN_BAR_WIDTH;
 const CAPTION_GAP = 10;
-/** Names end at least this far left of the date column. */
 const NAME_GAP = 20;
-/** Under a phase header, task names sit this far in from its name. */
 const NAME_INDENT = 12;
-/** Marks keep at least this far right of the corridor's last column. */
 const CORRIDOR_MARK_GAP = 2;
-/** Task names wrap at word boundaries past this width, phase names past this one. */
 const NAME_MAX_WIDTH = 260;
 const PHASE_MAX_WIDTH = 220;
 export const HEADER_ROW_HEIGHT = 22;
 export const TITLE_GAP = 14;
 export const TODAY_ROW_HEIGHT = 18;
-/** A short chart's plot narrows, down to this, to keep the chart no wider than this times its height. */
 const MIN_PLOT_WIDTH = 640;
 const MAX_ASPECT = 2.2;
-/** Charts this tall repeat the axis under their rows. */
 export const BOTTOM_AXIS_ROWS = 16;
 
-/** The date column ends this far left of the plot. */
 export const COLUMN_GAP = 16;
 
-/**
- * Laid out clear, the axis starts past the corridor and a bar's side clearance, so routes down it
- * keep clear of every mark; else it starts right after the corridor, as before.
- */
 const PLOT_INSET = CORRIDOR_WIDTH + BAR_SIDE_CLEARANCE;
 
 export interface Box {
@@ -61,7 +50,6 @@ export interface Box {
 	readonly bottom: number;
 }
 
-/** Wrap at word boundaries; words stay whole even when wider than the line. */
 export function wrapped(text: string, width: number, fontSize: number): Measured {
 	const single = measure(text, fontSize);
 	return single.width <= width
@@ -69,7 +57,6 @@ export function wrapped(text: string, width: number, fontSize: number): Measured
 		: measure(wrapTextToWidth(text, Math.max(1, width), fontSize), fontSize);
 }
 
-/** A phase's span: from its first task's start to its last task's end. */
 interface PhaseSpan {
 	readonly index: number;
 	readonly name: string;
@@ -95,17 +82,12 @@ function phaseSpans(
 	});
 }
 
-/** The date text a Gantt chart draws: per task, per phase, and for Today. */
 export interface GanttCaptions {
 	readonly tasks: ReadonlyMap<string, string>;
 	readonly phases: ReadonlyMap<string, string>;
 	readonly today?: string;
 }
 
-/**
- * Date captions in the timeline's style (`Mar 2–6, 2026`, `Mar 30`), one per
- * task and phase, with the year where it first appears and where it changes.
- */
 export function ganttCaptions(diagram: GanttDiagram): GanttCaptions {
 	const schedules = new Map(diagram.tasks.map((task) => [task.id, ganttTaskSchedule(task)!]));
 	const spans = phaseSpans(diagram, schedules);
@@ -171,13 +153,11 @@ export interface Row {
 	readonly phase?: { readonly index: number; readonly name: Measured; readonly caption: Measured };
 }
 
-/** How a layout routes: with the forward choices or as before them, and clear of every mark or as before. */
 export interface Choices {
 	readonly forward: boolean;
 	readonly clear: boolean;
 }
 
-/** A chart's rows, table column and date axis at one row height: what its marks and routes are placed against. */
 export interface Chart {
 	readonly diagram: GanttDiagram;
 	readonly forward: boolean;
@@ -188,17 +168,14 @@ export interface Chart {
 	readonly rowsTop: number;
 	readonly rowsBottom: number;
 	readonly taskRows: number;
-	/** How far task names indent under phase headers. */
 	readonly indent: number;
 	readonly columnLeft: number;
 	readonly axis: GanttAxis;
-	/** Where the axis starts in the plot. */
 	readonly axisLeft: number;
 	readonly plotWidth: number;
 	readonly todayX: number | undefined;
 }
 
-/** Where a day starts on a chart's plot. */
 export function xOf(chart: Chart, day: number): number {
 	return chart.axisLeft + (day - chart.axis.start) * chart.axis.pxPerDay;
 }
@@ -221,7 +198,6 @@ function taskLayout(
 	};
 }
 
-/** Rows top to bottom, under their phase headers, and where the last one ends. */
 function chartRows(
 	diagram: GanttDiagram,
 	rowHeight: number,
@@ -272,11 +248,6 @@ export function planChart(
 	const { rows, bottom: rowsBottom } = chartRows(diagram, rowHeight, schedules, captions);
 	const rowsTop = 0;
 	const taskRows = rows.filter((row) => row.kind === "task").length;
-	/*
-	 * A table left of the plot names every row, so the plot holds only bars, diamonds and the
-	 * dependencies between them: a name column, indented under phase headers, and a date column
-	 * ending just before the plot. A phase's header row names it and states its span.
-	 */
 	const indent = rows.some((row) => row.kind === "phase") ? NAME_INDENT : 0;
 	const namesWidth = Math.max(...rows.map((row) => (row.task ? indent + row.task.label.width : 0)));
 	const datesWidth = Math.max(
@@ -289,7 +260,6 @@ export function planChart(
 		),
 	);
 	const columnLeft = -COLUMN_GAP - columnWidth;
-	// A short chart narrows its plot, so the chart stays no wider than MAX_ASPECT times its height.
 	const height =
 		Math.ceil(diagram.title.length ? TITLE_FONT * LINE_HEIGHT : 0) +
 		TITLE_GAP +
@@ -309,8 +279,6 @@ export function planChart(
 			),
 		),
 	);
-	// The axis starts a corridor's width into the plot, so dependencies can always pass left of every
-	// mark: further still when a milestone in the axis's first days would reach into it.
 	const overhang = Math.max(
 		0,
 		...all.map((schedule) =>
@@ -347,8 +315,6 @@ export function taskMarkBoxes(chart: Chart): Map<string, Box> {
 		if (row.kind !== "task") continue;
 		const { task, schedule } = row.task!;
 		const middle = row.top + row.height / 2;
-		// A milestone marks the middle of its day, like Today. A bar draws at least MIN_BAR_WIDTH
-		// wide, so a one-day task on a multi-year axis stays visible.
 		const left = schedule.milestone
 			? xOf(chart, schedule.start + 0.5) - MILESTONE_SIZE / 2
 			: xOf(chart, schedule.start);

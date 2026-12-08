@@ -1,29 +1,20 @@
 import { type WireframeComponentType, type WireframeDevice } from "../document/wireframe-schemas";
 
-/** Every gap between siblings, and every container's padding, comes from this scale. */
 export const WIREFRAME_SPACING = [4, 8, 12, 16, 24, 32] as const;
 
 export interface DeviceMetrics {
 	readonly width: number;
-	/** A screen grows past this with its content, never below it. */
 	readonly minHeight: number;
-	/** Padding around the content area. */
 	readonly pad: number;
-	/** Between blocks of the content area. */
 	readonly gap: number;
 	readonly rowGap: number;
 	readonly gridGap: number;
-	/** Between the items of a header or footer. */
 	readonly barGap: number;
 	readonly barHeight: number;
-	/** Height of a button, input, select or search bar. */
 	readonly control: number;
-	/** The least height of anything a finger or pointer hits: 44 on a phone. */
 	readonly touch: number;
-	/** A sidebar's width; on a phone a sidebar stacks into the content instead. */
 	readonly sidebar: number;
 	readonly modal: number;
-	/** Heading sizes for levels 1, 2 and 3. */
 	readonly headings: readonly [number, number, number];
 }
 
@@ -91,7 +82,6 @@ export const MODAL_PAD = 24;
 
 export const STACK_GAP = 12;
 
-/** Paragraph lines stop at a readable measure. */
 export const MEASURE = 640;
 
 export const PLACEHOLDER_MEASURE = 560;
@@ -124,10 +114,8 @@ export const SCREEN_GAP_X = 80;
 
 export const SCREEN_GAP_Y = 96;
 
-/** Wider than this, a sheet of screens wraps onto another row. */
 export const MAX_ASPECT = 2.45;
 
-/** Interactive components keep a touch target's height on a phone. */
 const INTERACTIVE: ReadonlySet<string> = new Set([
 	"button",
 	"link",

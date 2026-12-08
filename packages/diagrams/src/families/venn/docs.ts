@@ -10,10 +10,8 @@ export const docs = {
 	catalogOrder: 13,
 	fastPathOrder: 9,
 	studioOrder: 9,
-	/** The names a Studio chat user calls this family by, and when the chat agent uses its tool. */
 	chatNames: ["Venn diagram"],
 	chatUse: `with { spec: VennSpec } for Venn diagrams: what two or three overlapping sets share. Give sets: [{ id, label }] and regions: [{ sets: [ids], items }]. ${[VENN_RULES.regions, VENN_RULES.contents("the user"), VENN_RULES.colorWhenStated("the user"), VENN_RULES.copy("the user")].join(" ")} The host lays out the circles and fits each region's text.`,
-	/** How Studio chat names one in prose: "Drawing your …". */
 	noun: "Venn diagram",
 	toolName: "build_venn_diagram" as const,
 	toolDescription:
