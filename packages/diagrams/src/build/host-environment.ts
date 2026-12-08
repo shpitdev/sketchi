@@ -6,24 +6,13 @@ import { type BuildCommunityIcons, type BuildIconCatalog } from "../icons/node-l
 
 export interface BuildRuntimeOptions {
 	createId?: (prefix: string) => string;
-	/** Node-logo catalog; without one, every node icon is dropped with a warning. */
 	icons?: BuildIconCatalog;
 	communityIcons?: BuildCommunityIcons;
 	pngRenderer?: PngRenderer;
-	/**
-	 * Internal per-call policy for optional default PNGs; explicit exports remain strict.
-	 * A PNG not rendered by the deadline is left out with a `png_unavailable` warning carrying `hint`.
-	 */
 	defaultPng?: {
 		deadlineMillis: number;
 		hint: string;
 	};
-	/**
-	 * Internal per-call policy for MCP builds: in a diagram that draws logos, a
-	 * node without one, or a flowchart group, gets the logo its label
-	 * unmistakably names (see resolveNodeIcons and fillGroupLogos). Generation
-	 * grounds logos in the prompt instead.
-	 */
 	fillNamedLogos?: boolean;
 	artifactUrl?: (input: { artifactId: string; format: ArtifactFormat }) => string;
 }

@@ -4,10 +4,7 @@ import { DIAGRAM_TYPES, type DiagramTypeValue } from "../family-registry";
 import type { DiagramGenerationRequest } from "./generation-request";
 import type { DiagramFamilyNarrowing, FamilyNarrowing } from "./family-narrowing";
 
-/**
- * Words that name a family outright. Bare "chart" and "diagram" name none: an
- * org chart, a Gantt chart and a flowchart are all charts.
- */
+// Bare "chart" and "diagram" name no family: an org chart, a Gantt chart and a flowchart are all charts.
 const FAMILY_NAMES: Readonly<Record<DiagramTypeValue, RegExp>> = {
 	flowchart:
 		/\bflow[- ]?charts?\b|\bswim[- ]?lanes?\b|\b(?:process|work[- ]?flow|decision)[- ](?:flow|diagram|map|tree)s?\b|\b(?:architecture|infrastructure|network|deployment|system)[- ]diagrams?\b/iu,
@@ -81,14 +78,6 @@ export interface NarrowedFamilyRoute {
 	readonly narrowing?: FamilyNarrowing;
 }
 
-/**
- * As withFamilyRoute when `narrowing` is not given. With it, the family is decided in code: a
- * request that names one family gets it, and Jev's answers decide every other one's, among the
- * families it names when it names several, a flowchart-shaped one included, since Jev reads such
- * a request better than the shape words do. The generation model chooses only when Jev finds
- * that no kind fits, with every family's rules, or when Jev fails, as the words alone would
- * route it. What Jev decided comes back with it, for the request's span.
- */
 export const withNarrowedFamilyRoute = Effect.fnUntraced(function* (
 	request: DiagramGenerationRequest,
 	narrowing: DiagramFamilyNarrowing["Service"] | undefined,

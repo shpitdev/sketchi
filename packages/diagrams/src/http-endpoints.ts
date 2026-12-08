@@ -56,13 +56,9 @@ export function failureHttpStatus(status: FailureStatus): number {
 }
 
 export const MAX_BUILD_REQUEST_BYTES = 256 * 1024;
-/** A canvas or patch carries a scene up to the canvas limit, with room for the request around it. */
 export const MAX_CANVAS_REQUEST_BYTES = CANVAS_LIMITS.maxSerializedBytes + 64 * 1024;
 
-/**
- * A refusal as it is failed and decoded in memory: the response body and the HTTP status it is
- * sent with. Only the body travels; the status is the response's.
- */
+// Only the body travels; the status is the response's.
 export interface HttpFailure<A> {
 	readonly httpStatus: number;
 	readonly body: A;

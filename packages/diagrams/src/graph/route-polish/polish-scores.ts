@@ -103,13 +103,6 @@ export function sharedSegmentCount({
 	).length;
 }
 
-/**
- * No more export defects, and no more crossings, reader findings, lines
- * through a head, hooks, detours, dips, crowded labels or lines drawn along
- * one segment, and no newly extreme aspect or longer a drawing. A line moved
- * onto another reads as one line, which a reader cannot follow, even where it
- * trades a finding for the corridor it draws.
- */
 export function drawsNoWorse(
 	candidate: DiagramLayout,
 	current: DiagramLayout,
@@ -183,7 +176,6 @@ export function drawnExtent(settled: DiagramLayout): { width: number; height: nu
 	);
 }
 
-/** The drawing's long side, labels included: a longer one shrinks all its text. */
 export function drawnLongSide(settled: DiagramLayout): number {
 	const { width, height } = drawnExtent(settled);
 	return Math.max(width, height);

@@ -32,13 +32,6 @@ import {
 	repaired,
 } from "./layout-search";
 
-// A line through another line's arrowhead reads as pointing into that head's
-// target. Where one is left, the lines through a head are routed again after
-// all the others, clear of heads first, and, in a graph few enough edges to
-// repair, every line is. Of these, the clearest is kept that draws fewer
-// lines through a head, no more export defects, crossings, reader findings,
-// detours or crowded labels, and no longer a drawing: a narrower one may read
-// past 2.45:1, but a longer one would shrink all its text.
 export function clearHeads(search: LayoutSearch, kept: DiagramLayout): DiagramLayout {
 	const { renderOptions, levels, orthogonal, repairable } = search;
 	const crossers = orthogonal ? headCrossers(kept) : new Set<string>();
@@ -98,21 +91,6 @@ const headClearness = (candidate: DiagramLayout) => [
 	...routed(candidate, true),
 ];
 
-// Two lines that meet anywhere but a clean crossing, one bending or ending on
-// or beside the other (touchingLines), read as one line that forks or merges
-// there: a reader can follow either into the other's target. Where the drawn
-// layout leaves such pairs among at most TOUCH_MOVES lines, those lines are
-// routed again after all the others, bending clear of other lines first:
-// together in either order, and each alone. In a graph few enough edges to
-// repair and not laned, every line is laid out again from scratch too, each
-// gap between neighbors whose facing sides both carry a line spread to a
-// lane each (Arrangement.spreadFacing). Of each kind, the candidates that,
-// finished, touch fewer and fail no more are drawn in full, clearest first,
-// up to TOUCH_DRAWINGS, and the first is kept that, as drawn, touches fewer
-// and draws no more export defects, crossings, reader findings (a touching
-// pair counts as one), lines through a head, hooks, shared segments, lines
-// near nodes, dips, detours, crowded or detached labels, and no longer a
-// drawing; the clearer of the two kinds wins.
 export function clearTouches(
 	search: LayoutSearch,
 	layout: DiagramLayout,
@@ -167,8 +145,6 @@ export function clearTouches(
 		: (again ?? layout);
 }
 
-// Only a candidate that, finished, touches fewer and fails no more is
-// worth polishing and clearing at last to be judged as drawn.
 function clearestOfTouches(
 	search: LayoutSearch,
 	layout: DiagramLayout,

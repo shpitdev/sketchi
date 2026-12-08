@@ -166,7 +166,6 @@ function coverage<N extends { readonly type: string }>(
 			if (!matches(diagram)) throw new Error("Mismatched canonical family");
 			return owner.check(request, diagram);
 		},
-		// A repair drawn as another family keeps nothing of the original.
 		keeps: (request, original, repaired) =>
 			matches(original) && matches(repaired) && owner.keeps(request, original, repaired),
 	};
@@ -301,7 +300,6 @@ const flowchartDescriptor = family({
 	canvasRoles: {
 		swimlane: (_scene, node) => node.shape === "rectangle" && !node.icon,
 		"swimlane-header": (_scene, node) => node.shape === "rectangle" && !node.icon,
-		// A zone's logo sits in its header.
 		zone: (_scene, node) => node.shape === "rectangle",
 	},
 	canonical: canonical(
@@ -324,7 +322,6 @@ const mindmapDescriptor = family({
 	operation: "buildMindmap",
 	path: "/api/v1/mindmaps/build",
 	build: mindmapBuild,
-	// A stored mind map lays out left or right of its root.
 	...canonicalFamily({
 		type: "mindmap",
 		diagram: Mindmap,

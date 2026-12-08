@@ -23,7 +23,6 @@ describe("the coverage repair", () => {
 		["build", "test"],
 		["test", "ship"],
 	]);
-	// Test leads nowhere: the request's test → ship is missing.
 	const missesTestToShip = answer(nodes, [
 		["push", "build"],
 		["build", "test"],

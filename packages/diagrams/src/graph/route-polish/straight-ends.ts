@@ -8,13 +8,9 @@ import {
 } from "@sketchi/drawing";
 import { type GraphRenderOptions } from "../graph-options";
 
-/**
- * A steep straight line at a diamond's side vertex has a tangent focus: the
- * native binding can settle inside the shape. Half a drawing unit along the
- * facing diagonal gives it an interior focus without taking a neighboring
- * port's space. A full port inset can make nearby arrival heads touch.
- * Square departures and explicitly pinned ports keep their chosen point.
- */
+// A steep straight line at a diamond's side vertex has a tangent focus: Excalidraw's binding can
+// settle inside the shape. Half a unit along the facing diagonal gives it an interior focus; a full
+// port inset can make nearby arrival heads touch.
 function straightDiamondPort(
 	node: NodeSceneElement,
 	point: ScenePoint,
@@ -35,8 +31,8 @@ function straightDiamondPort(
 	);
 }
 
-/** Resolve native-stable straight endpoints once after choosing and polishing the layout.
- * Re-ranking on subpixel endpoint clearance changes otherwise unrelated ports and lanes. */
+// Once, after choosing and polishing: re-ranking on subpixel endpoint clearance changes otherwise
+// unrelated ports and lanes.
 export function straightEndsOffVertices(
 	layout: DiagramLayout,
 	options: GraphRenderOptions,

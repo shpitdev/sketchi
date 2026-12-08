@@ -161,11 +161,8 @@ function segmentOverlapLookup(segments: readonly RouteSegment[], gap: number) {
 	};
 }
 
-/**
- * Binary-heap open list for the grid search. It pops the lowest estimate and,
- * among equal estimates, the most recently queued step. Effect TxPriorityQueue
- * is a transactional sorted Chunk; this bounded pure search needs heap updates.
- */
+// Ties pop the most recently queued step. Not Effect's TxPriorityQueue: it is a transactional
+// sorted Chunk, and this bounded pure search needs heap updates.
 function stepQueue<T extends { readonly estimate: number }>() {
 	const heap: { item: T; order: number }[] = [];
 	let queued = 0;
@@ -311,10 +308,8 @@ export function keepsStubs(route: readonly ScenePoint[], moved: readonly ScenePo
 	});
 }
 
-/** A visibility grid is the fallback when one exterior lane cannot clear every obstacle.
- * Neighbors and turn costs are discovered as needed, with an expansion limit.
- * Effect Graph.astar requires a materialized graph and scans all edge costs;
- * it has no lazy-neighbor or expansion-budget hook for this geometry search. */
+// Not Effect's Graph.astar: it needs a materialized graph, scans all edge costs and has no
+// lazy-neighbor or expansion-budget hook.
 function obstacleRoute(
 	start: ScenePoint,
 	end: ScenePoint,
@@ -394,8 +389,6 @@ function obstacleRoute(
 		cost: 0,
 		estimate: remaining(initialX, initialY),
 	};
-	// The shapes each grid line runs through the interior of, found on the line's
-	// first step: a step along a line can cross only those, so it tests no other.
 	const through = (lines: readonly number[], axis: "x" | "y") => {
 		const size = axis === "x" ? "width" : "height";
 		const found: (readonly NodeSceneElement[] | undefined)[] = [];
@@ -956,8 +949,5 @@ const CORRIDOR_SEARCH_STEPS = 5_000;
 /** Grid-search cost of crossing another arrow: a detour this much longer reads better. */
 const CROSSING_COST = 320;
 
-/**
- * Grid-search cost of a turn on another line, or a step past another line's
- * turn or end: the two read as one line that forks there, worse than crossing.
- */
+// Worse than crossing: a turn on another line, or a step past its turn or end, reads as one line that forks.
 const TOUCH_COST = 1000;

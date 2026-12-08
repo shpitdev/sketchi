@@ -29,10 +29,6 @@ interface LabelRef {
 type ReplaceText = Extract<DiagramPatchOperation, { op: "replaceText" }>;
 type SceneText = Extract<CanvasInput["elements"][number], { type: "text" }>;
 
-/**
- * The element whose label a text draws, or undefined when the text is not that label: an org
- * chart draws a card's name apart from its title line, a sequence a loop's label beside it.
- */
 function labelOwnerId(
 	type: CanonicalDiagramDocument["type"],
 	scene: CanvasInput,
@@ -126,12 +122,7 @@ function drawnScene(document: CanonicalDiagramDocument): CanvasInput | undefined
 	}
 }
 
-/**
- * The document a patch of only replaceText operations makes, when each one renames labels its
- * family draws from the document: mindmap topics, org-chart names, sequence participants and
- * messages. Undefined for any other patch, which then changes the scene instead; so is text the
- * build would clean, since the rebuilt drawing must show exactly the requested text.
- */
+// Undefined for text the build would clean: the rebuilt drawing must show exactly the requested text.
 export function renamedDocument(
 	document: CanonicalDiagramDocument,
 	scene: CanvasInput,

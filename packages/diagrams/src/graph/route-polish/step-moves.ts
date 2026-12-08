@@ -15,14 +15,6 @@ import { type GraphRenderOptions } from "../graph-options";
 import { groupBlocks } from "../containers";
 import { drawsNoWorse, nearOutlines } from "./polish-scores";
 
-/**
- * A line's corners with its first sideways step that reads as a port jog
- * (portJogSteps) moved along the runs either side of it: midway between the
- * turns those runs start and end at, else just past the reach of the end it
- * sits within, away from that end, each a port's spacing or more from where
- * it was. Each keeps the line's stubs and jogs less as a whole.
- * A step beside an arrowhead or a port reads as a jog into it.
- */
 function movedSteps(
 	points: readonly ScenePoint[],
 	reach: number,
@@ -72,13 +64,7 @@ function movedSteps(
 	);
 }
 
-/**
- * The first of a layout's variants with one line's step moved clear of its
- * ends (movedSteps), then, when `finished` is given, the layout itself, each
- * finished, that crosses no more lines than `current`, draws no worse and
- * passes no nearer a node. A step moved within a finished layout keeps it
- * finished enough: the last clearance pass follows every polish.
- */
+// A step moved within a finished layout keeps it finished enough: the last clearance pass follows every polish.
 export function withStepMoved(
 	layout: DiagramLayout,
 	index: number,

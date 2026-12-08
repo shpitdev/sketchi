@@ -75,7 +75,6 @@ export const anthropicGatewayChatRoute: GatewayChatRoute = {
 	requestFields: () => ({ thinking: { type: "disabled" } }),
 };
 
-/** The route for a model id, named by its prefix. Unprefixed ids are Google's. */
 export function gatewayChatRouteForModel(model: string): GatewayChatRoute {
 	return model.startsWith("anthropic/") ? anthropicGatewayChatRoute : googleGatewayChatRoute;
 }
@@ -156,7 +155,6 @@ function mapAiError(
 	});
 }
 
-/** OpenTelemetry GenAI message parts for what the model returned. */
 function outputParts(content: ReadonlyArray<AiResponse.AllParts<never>>) {
 	return content.flatMap((part): unknown[] => {
 		if (part.type === "text" || part.type === "reasoning") {
@@ -195,7 +193,7 @@ const runChatAttempt = Effect.fn("diagramGeneration.gatewayChat.attempt")(functi
 	const modelId = route.modelId(request.model);
 	const maxOutputTokens = request.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS;
 	const requestFields = route.requestFields(request);
-	// OpenTelemetry GenAI attributes, recorded before the call so a failed call keeps them.
+	// Recorded before the call, so a failed call keeps them.
 	yield* Effect.annotateCurrentSpan({
 		"gen_ai.input.messages": [{ role: "user", parts: [{ type: "text", content: user }] }],
 		"gen_ai.operation.name": "chat",
@@ -321,7 +319,6 @@ export const CloudflareGatewayChatClientLive = Layer.effect(DiagramGenerationCli
 		const ai = yield* CloudflareAiGatewayBinding;
 		const config = yield* CloudflareGatewayChatConfig;
 		const policy = yield* DiagramGenerationPolicy;
-		// Without it, an untyped request is routed by its words alone.
 		const narrowing = Option.getOrUndefined(yield* Effect.serviceOption(DiagramFamilyNarrowing));
 		const { provider } = config.route;
 		const gateway = yield* Effect.result(

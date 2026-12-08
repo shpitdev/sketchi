@@ -162,7 +162,6 @@ const createCanvasWorkflow = Effect.fn("codeMode.createCanvas.workflow")(functio
 	}).pipe(
 		Effect.mapError((error) =>
 			CreateCanvasFailure.new({
-				// The caller's canvas does not export: theirs to repair, not a server fault.
 				status: error._tag === "ArtifactSceneInvalid" ? "invalid_canvas" : error.status,
 				context: {
 					...exportContext,

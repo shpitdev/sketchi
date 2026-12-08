@@ -84,7 +84,6 @@ function hasCanvasRole(
 export function normalizeCanvasInput(scene: CanvasInput): CanvasSpec | null {
 	const elements: Array<CanvasSpec["elements"][number]> = [];
 	const removed = new Set<string>();
-	// A scene's drawn icons draw only from the recipes it carries, so they travel with it.
 	const drawn = new Map<string, CanvasIconAsset>(
 		Object.entries(scene.icons ?? {}).flatMap(([slug, asset]) =>
 			isDrawnIconSlug(slug) && asset.recipe && isIconRecipe(asset.recipe)

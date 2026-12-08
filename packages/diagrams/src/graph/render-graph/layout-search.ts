@@ -49,7 +49,6 @@ export interface LayoutSearch {
 	best: SettledLayout;
 }
 
-// Export defects come first; inward endpoints only break ties.
 export const defectsOf = (attempt: DiagramLayout) =>
 	[
 		exportRouteDefects(attempt.edgeArrows, attempt.nodeShapes, attempt.groups, attempt.lanes)
@@ -58,9 +57,6 @@ export const defectsOf = (attempt: DiagramLayout) =>
 	] as const;
 export const fewer = (a: readonly [number, number], b: readonly [number, number]) =>
 	a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]);
-// Another arrangement is tried at full polish only, and kept when it has no more
-// defects and routes no worse (or, `fewerCrossings`, with strictly fewer crossings).
-// Crossings, then reader findings, as the layout guards count them.
 export const routed = (layout: DiagramLayout, runs: boolean) => [
 	arrowCrossings(layout.edgeArrows, runs),
 	readerFindingCount(layout.edgeArrows, [
@@ -76,10 +72,6 @@ export const cleaner = (layout: DiagramLayout, current: DiagramLayout, runs: boo
 		counts!.some((count, index) => count < currentCounts![index]!)
 	);
 };
-// A flow too long to read pays for its length, which no crossing or finding
-// outweighs one for one: a layout that brings it within a readable aspect
-// also routes no worse when it draws no more flaws in all, its crossings
-// and reader findings together, than the long one.
 const flawCount = (layout: DiagramLayout) =>
 	routed(layout, false).reduce((sum, count) => sum + count, 0);
 const readsWhole = (search: LayoutSearch, layout: DiagramLayout, current: DiagramLayout) =>
@@ -139,12 +131,6 @@ export const lengthOf = (search: LayoutSearch, layout: DiagramLayout) => {
 };
 export const finished = (search: LayoutSearch, settled: DiagramLayout) =>
 	search.orthogonal ? clearLabels(clearOutlines(settled)) : settled;
-// Returns that wind round to a decision's far side, lines that turn over a
-// corner into a crowded side, dip into their target, cross or wind round
-// another line into one end, jog beside a port, meet a rounded node within
-// its corner's curve, land alone by a side's corner or step sideways beside
-// an end are polished where that draws no worse: last, after every choice.
-// The ends' polish, from the straight runs on:
 export const polished = (search: LayoutSearch, drawn: DiagramLayout, nest = true) => {
 	const diagram = search.layoutGraph.input;
 	const { renderOptions, orthogonal } = search;
@@ -183,9 +169,7 @@ export const polished = (search: LayoutSearch, drawn: DiagramLayout, nest = true
 	);
 	const plain = polishedEnds(arrived);
 	if (!nest) return plain;
-	// Lines merging into one end nest (nestSharedArrivals) where, polished
-	// to the end, that draws no worse than leaving them: a nesting that
-	// removes one crossing must not bar a later polish that removes more.
+	// A nesting that removes one crossing must not bar a later polish that removes more.
 	const nested = nestSharedArrivals(
 		search.layoutGraph,
 		renderOptions,
@@ -202,10 +186,8 @@ export const polished = (search: LayoutSearch, drawn: DiagramLayout, nest = true
 		? candidate
 		: plain;
 };
-// A line the finished layout moved clear of one node it passed too closely,
-// or by one run, moves clear of every other it still passes. Only last,
-// after every choice: a crossing it removes on the way would otherwise bar
-// the rivals that clear lines out of arrowheads.
+// Only last, after every choice: a crossing it removes on the way would otherwise bar the rivals
+// that clear lines out of arrowheads.
 export const clearedLast = (search: LayoutSearch, settled: DiagramLayout) => {
 	const { orthogonal } = search;
 	if (!orthogonal) return settled;

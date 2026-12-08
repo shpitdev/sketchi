@@ -23,27 +23,10 @@ import { withThroughRanks, withSiftedRanks } from "../topology";
 import { unavoidableCrossings } from "../crossing-counts";
 import { type LayoutSearch, defectsOf, fewer, routed } from "./layout-search";
 
-/**
- * How much longer a drawing may grow, its text shrinking as much once fitted,
- * to draw fewer crossings (Arrangement.skipLanes, Arrangement.throughBlocks);
- * one that still fits a screen's FITTED_LONG_SIDE shrinks no text at all.
- */
 const LONGER_FOR_CROSSINGS = 1.15;
 
 const LABEL_ROOM_FOR_CROSSING = 8;
 
-// Where the drawing still crosses, lines that run around into the same side
-// of a node may nest by reach (Arrangement.nestAround), lines that skip
-// ranks may run straight in lanes of their own (Arrangement.skipLanes), and,
-// among zones, a node a zone's members reach from another node outside it
-// may rank after that one (Arrangement.throughBlocks), its line back into
-// the zone running straight back. Each rival is repaired and drawn to the
-// end the same way, and kept where it crosses fewer lines, a crossing
-// removed outweighing a reader finding added, and draws no worse otherwise
-// (straighter).
-// None is tried where the drawing crosses no more than its graph forces, or
-// in lanes, which order and place their steps by lane; a search that fails
-// leaves none.
 export function drawnRivals(
 	search: LayoutSearch,
 	beforeRepairs: SettledLayout,
@@ -115,9 +98,6 @@ function backInto(search: LayoutSearch, entries: ReadonlySet<string>): SideOverr
 	);
 }
 
-// Fewer crossings, each removed outweighing a reader finding added, and
-// otherwise drawn no worse (drawsNoWorse), but for the findings traded and
-// a drawing up to LONGER_FOR_CROSSINGS longer, short of an extreme aspect.
 export function straighter(candidate: DiagramLayout, current: DiagramLayout): boolean {
 	const [crossings, findings] = routed(candidate, true) as [number, number];
 	const [currentCrossings, currentFindings] = routed(current, true) as [number, number];

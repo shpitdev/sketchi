@@ -65,7 +65,6 @@ export function observeCodeModeBoundary<
 	input: unknown,
 	effect: Effect.Effect<A, E, R>,
 	options: {
-		/** Preparation observes rejections; its successful continuation owns the build metrics. */
 		readonly recordSuccess?: boolean;
 	} = {},
 ): Effect.Effect<A, E, R> {

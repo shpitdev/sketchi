@@ -297,7 +297,6 @@ describe("limits", () => {
 		});
 		expectCanvasOk(one);
 		const inline = one.artifact.formats[0]?.inline as { readonly elements: readonly unknown[] };
-		// A labelled cylinder composes several Excalidraw elements.
 		const perCylinder = inline.elements.length;
 		expect(perCylinder).toBeGreaterThan(2);
 		const count = Math.floor(CANVAS_LIMITS.maxExportedElements / perCylinder) + 1;

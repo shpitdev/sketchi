@@ -235,9 +235,6 @@ function arrangedBranchCandidates(
 		own.filter((route, index) => leavesAway(route, order[index]!)).length;
 	const reach = (order: readonly ConnectionEdge[]) =>
 		own.reduce((sum, route, index) => sum + branchReach(route, order[index]!), 0);
-	// Where a crossing repair moved the branches, the arranged layout's own
-	// assignment is one of the others: it lays out as the arranged layout, and
-	// completes to the drawn layout, so it is neither laid out nor completed again.
 	const arrangedSides = own.map(
 		(route) => base.layout.routedEdges.find((other) => other.edge.id === route.edge.id)?.sourceEdge,
 	);

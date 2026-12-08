@@ -3,8 +3,7 @@ import { type LayoutEdge } from "./layout-types";
 import { Graph, Option } from "effect";
 import type { GraphEdge, GraphGroup, GraphNode, GraphInput } from "./graph-input";
 
-/** Native adjacency plus the declared nodes whose labels and kinds are measured.
- * Composite group endpoints may be graph vertices without being placed nodes. */
+// Composite group endpoints may be graph vertices without being placed nodes.
 export interface FlowGraph {
 	readonly nodes: readonly GraphNode[];
 	readonly graph: Graph.DirectedGraph<string, LayoutEdge>;
@@ -44,8 +43,7 @@ export function outgoingEdges(flow: FlowGraph, id: string): LayoutEdge[] {
 			);
 }
 
-/** DFS needs enter/exit states to classify back edges. Graph.dfs exposes only
- * visited vertices, so the narrow walk uses native ordered adjacency directly. */
+// Not Graph.dfs: classifying back edges needs enter and exit states, and it exposes only visited vertices.
 function feedbackEdgeIds(flow: FlowGraph): Set<string> {
 	const states = new Map<string, "visiting" | "visited">();
 	const feedback = new Set<string>();
@@ -65,8 +63,8 @@ function feedbackEdgeIds(flow: FlowGraph): Set<string> {
 	return feedback;
 }
 
-/** Longest-path ranks do not depend on the order among ready vertices. Keep
- * declaration order separately for barycentric ties; use native topo here. */
+// Longest-path ranks do not depend on the order among ready vertices; declaration order is kept
+// separately for barycentric ties.
 function rankNodes(flow: FlowGraph, feedback: ReadonlySet<string>): Map<string, number> {
 	const forward = Graph.mutate(flow.graph, (mutable) => {
 		Graph.removeEdges(
@@ -315,10 +313,6 @@ function reducedRankOrder(
 		if (crossings < best.crossings) best = { crossings, order: real(), full: full() };
 	}
 	if (thorough && best.crossings > 0) {
-		// Sifting: each node or placeholder moves to the place in its rank that
-		// crosses fewest lines with the ranks beside it; then each skipping line
-		// moves whole to either end of every rank it passes, kept where, sifted
-		// again, the ranks cross fewer lines in all.
 		const restore = (from: ReadonlyMap<number, readonly string[]>) => {
 			for (const [rank, ids] of from) order.set(rank, [...ids]);
 			ranks.forEach(place);
@@ -420,8 +414,6 @@ function reduceOrder(flow: RankedFlow, order: RankOrder, thorough: boolean): Ran
 	);
 	return thorough ? { ...order, sifted: reduced } : { ...order, reduced };
 }
-/** The crossing-repair branch requests this once; its plain and reduced orders
- * are then reused by all candidate placements, directions and polish levels. */
 export function withReducedRanks(layout: GraphLayout): GraphLayout {
 	const reduce = (flow: RankedFlow): RankedFlow => ({
 		...flow,
@@ -562,10 +554,6 @@ function groupStructure(
 			chain.push(group);
 		return chain;
 	};
-	// What a node is at a level (a group's, or the top level's when undefined):
-	// itself when it is a direct member, else the block of the nested group that
-	// holds it; undefined when the level does not hold it. A composite is a block
-	// around its group's level, never inside it.
 	const unitAt = (level: string | undefined, id: string) => {
 		const chain = chainOf(id);
 		const index = level === undefined ? chain.length : chain.indexOf(level);
@@ -578,9 +566,8 @@ function groupStructure(
 		kind: "process",
 		shape: "rectangle",
 	});
-	// Inside a group, loops break where the whole flow breaks them, so a group
-	// reads in the same direction as the diagram around it.
-	// A self-loop runs against the flow wherever it is.
+	// Inside a group, loops break where the whole flow breaks them, so a group reads in the same
+	// direction as the diagram around it.
 	const feedback = new Set(
 		sourceEdges.flatMap((edge) => (edge.source === edge.target ? [edge.id] : [])),
 	);

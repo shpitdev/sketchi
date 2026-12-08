@@ -44,7 +44,6 @@ function titleFromId(id: string): string | undefined {
 	return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
-/** Keep model titles bounded; invalid titles fall back without copying prompt text. */
 export function modelTitleOrFallback(
 	title: string | undefined,
 	id: string,

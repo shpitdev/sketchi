@@ -221,7 +221,7 @@ const MARKER_SHAPES: Readonly<Record<string, NodeSceneShape>> = {
 	choice: "diamond",
 };
 
-/** What each marker is, for readers of the scene; markers never draw it. */
+// Markers never draw these names.
 const MARKER_NAMES: Readonly<Record<string, string>> = {
 	initial: "Initial state",
 	final: "Final state",
@@ -229,11 +229,7 @@ const MARKER_NAMES: Readonly<Record<string, string>> = {
 	choice: "Choice",
 };
 
-/**
- * A state marker keeps its role while it still reads as one: a marker kind in
- * its own shape, without an icon. A choice grows with its branches, so its
- * size never decides.
- */
+// A choice grows with its branches, so its size never decides.
 export function isStructurallyValidStateMarker(element: {
 	readonly icon?: unknown;
 	readonly kind?: string;
@@ -278,11 +274,7 @@ export function drawnMarker(shape: NodeSceneElement, accent: string): NodeSceneE
 
 const LANE_HEADER_FILL = "#f6f1e7";
 
-/**
- * Each lane as locked shapes under the diagram: its band, its header strip and
- * the header's name. Locked, they stay put while steps move across them in the
- * editor, and a click on a lane selects nothing.
- */
+// Locked, lanes stay put while steps move across them in the editor, and a click on one selects nothing.
 export function laneElements(lanes: LaneLayout): (NodeSceneElement | TextSceneElement)[] {
 	return lanes.frames.flatMap((frame): (NodeSceneElement | TextSceneElement)[] => {
 		const id = laneElementId(frame);
@@ -404,12 +396,7 @@ export function zoneElements(
 	});
 }
 
-/**
- * Draw each group as an Excalidraw frame named by its label, and make every
- * member a child of it: nodes and their labels always, and a group's own edges
- * with their labels when they lie wholly inside, since a frame clips its
- * children. Moving the frame in the editor then moves the whole group.
- */
+// A frame clips its children, so a group's edges join it only when they lie wholly inside.
 export function withGroupFrames(
 	groups: GroupLayout,
 	drawn: {

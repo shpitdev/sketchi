@@ -42,10 +42,6 @@ export const DiagramGenerationPrompt = Schema.Struct({
 	logos: Schema.optionalKey(Schema.Array(DiagramGenerationLogo)),
 	request: Schema.String,
 	requestedType: Schema.optionalKey(DiagramGenerationTypeSchema),
-	/**
-	 * The family routing decided for an untyped request (see withNarrowedFamilyRoute). Its prompt
-	 * is built as for that type, without requiring it: the model still sets diagram.type.
-	 */
 	routedType: Schema.optionalKey(DiagramGenerationTypeSchema),
 	base: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
 	styling: Schema.optionalKey(Schema.Boolean),
@@ -84,20 +80,13 @@ const commonInstructions = (edits = false) => [
 	...(edits ? [] : [TYPE_INSTRUCTION]),
 ];
 
-/**
- * Rules every family needs that the full prompt states only in some families' sections (the id
- * in mindmap's, rounding in chart's, order in sequence's). A prompt that carries one family's
- * rules gets them here; the full prompt already has them and stays as graded.
- */
+// The full prompt already states these in some families' sections and stays as graded.
 const ONE_FAMILY_INSTRUCTIONS = [
 	"Return diagram.id, a short kebab-case id. Never supply coordinates or sizes: Sketchi lays the diagram out.",
 	"Never round a number the scenario states, and keep its order even where another order seems more natural.",
 ];
 
-/**
- * Generation names the text a diagram comes from "the scenario", as its user message labels it,
- * and "the source" in the families whose rules were graded with that word.
- */
+// Families whose rules were graded with "the source" keep that word.
 const SCENARIO = "the scenario";
 const SOURCE = "the source";
 const typeRule = (value: DiagramTypeValue) => `Use diagram type "${value}".`;
@@ -520,7 +509,6 @@ export function revisesFlowchartWithEdits(prompt: DiagramGenerationPrompt): bool
 	);
 }
 
-/** Colors and shapes, sent only to a request that asks for them, so other requests pay nothing. */
 const STYLING_INSTRUCTIONS = [
 	'When the scenario asks for colors or shapes, also return styles: [{ "targets", "fillColor"?, "strokeColor"?, "textColor"?, "shape"? }] beside diagram, and nothing else when it does not.',
 	'targets lists the ids or labels of the nodes and edges a style applies to; a flowchart edge\'s id is "from->to". Colors are #rrggbb: a colored node takes the color as strokeColor and its pale tint as fillColor, so its label stays readable (red #dc2626 on #fee2e2, orange #ea580c on #ffedd5, yellow #ca8a04 on #fef9c3, green #16a34a on #dcfce7, blue #2563eb on #dbeafe, purple #7c3aed on #ede9fe, gray #6b7280 on #f3f4f6); a colored edge takes strokeColor alone. shape is "rectangle", "diamond", "ellipse" or "circle".',

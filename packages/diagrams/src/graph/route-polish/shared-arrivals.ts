@@ -34,23 +34,6 @@ interface ArrivalNesting {
 	readonly fewer: (a: readonly [number, number], b: readonly [number, number]) => boolean;
 }
 
-/**
- * The drawn layout with the forward lines that merge into one target nested.
- * Where such a line crosses another line into its target, or enters by the
- * side opposite one that faces its source and so winds round the target, it
- * moves into a side that faces its source and departs no line, alone or
- * trading sides with the merging lines already there. The target's merging
- * lines route again, with the lines whose ports shift, around the others as
- * they lie: the moved line first or last, and, where they share its side, in
- * either order along it. Which line runs inside depends on what stands beside
- * the corridor they share, so every order is tried. Of those that cross fewer
- * lines, or as few with fewer far sides and shorter merging lines, the one
- * with the fewest crossings, then far sides, then lines turning over a
- * corner, then the shortest merging lines is kept, where it turns no more
- * lines over a corner unless it crosses fewer, draws no worse, passes no
- * nearer a node and steps no more lines sideways beside a port. A family that places its own boxes keeps its lines, as does a
- * graph too large for the crossing repair.
- */
 export function nestSharedArrivals(
 	layoutGraph: GraphLayout,
 	renderOptions: GraphRenderOptions,
@@ -98,8 +81,7 @@ function merging({ feedback }: ArrivalNesting, route: RoutedEdge): boolean {
 	);
 }
 
-// How far the route's source's middle lies out past a side of its target:
-// positive where the side faces the source.
+// Positive where the side faces the source.
 function beyond(route: RoutedEdge, side: ConnectionEdge): number {
 	const [from, to, normal] = [center(route.source), center(route.target), EDGE_NORMAL[side]];
 	const half = normal.x !== 0 ? route.target.width / 2 : route.target.height / 2;
@@ -270,18 +252,6 @@ function keptNesting(
 	return kept;
 }
 
-/**
- * The drawn layout with each return into a decision that lands farther from
- * its source than a vertex no other line uses moved into the nearest such
- * vertex, leaving its source as it does or by a side that faces the vertex: a
- * return that winds round to the decision's far side, or shares a vertex with
- * a branch, reads as a detour into the wrong face. One line at a time routes
- * again, with the lines whose ports shift, around the others as they lie. Of
- * the sides tried, the shortest line is kept that bends no more and is
- * shorter than before, where the layout crosses no more lines, draws no worse
- * and passes no nearer a node. A family that places its own boxes keeps its
- * lines.
- */
 export function returnsToNearVertices(
 	layoutGraph: GraphLayout,
 	renderOptions: GraphRenderOptions,

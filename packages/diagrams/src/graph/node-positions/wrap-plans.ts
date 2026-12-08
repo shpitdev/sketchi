@@ -26,18 +26,12 @@ import { positionLayout } from "./node-positions";
 
 const WRAP_MIN_RANKS = 5;
 
-/** A flow wraps when it runs at least this many times longer than it is broad... */
 export const WRAP_EXTREME_ASPECT = 4;
 
 export const WRAP_MIN_LENGTH = 1200;
 
 export const FITTED_LONG_SIDE = 2000;
 
-/**
- * A column short of 4:1 whose text fits a screen at 14 px or more wraps only
- * when each new column is at least this much of the longest, so no short
- * column sits beside a long one, reached by a connector across empty space.
- */
 export const WRAP_MIN_COLUMN_TEXT = 14;
 
 export const WRAP_COLUMN_BALANCE = 0.6;
@@ -62,19 +56,6 @@ interface WrapPlanning extends WrapMeasures {
 
 type Partition = { ends: number[]; longest: number; squares: number };
 
-/**
- * Bands for a flow whose single row or column is too long for its breadth,
- * cutting only where exactly one forward edge joins a rank to the next. No loop
- * or skipping edge spans a cut, so each band holds whole branches and the next
- * band starts at a single node. Orthogonal routing only: a straight continuation
- * would cut through the band it skips back across.
- *
- * One level of a zoned flow wraps the same way, its zones whole ranks of it.
- * There a cut may carry several edges, each joining the two ranks it separates,
- * since zoned routes are searched around every zone rather than run in one lane.
- * With `skips`, a cut that one edge joins may also carry forward edges that skip
- * ranks, each across that cut alone.
- */
 export function planWrap(
 	flow: RankedFlow,
 	layout: GraphInput["layout"],
@@ -82,8 +63,7 @@ export function planWrap(
 	balance = 0,
 	zone?: ZoneWrapOptions,
 ): Wrap {
-	// A band cut must not split a group: a grouped flow wraps by level instead
-	// (planZoneWraps).
+	// A straight continuation would cut through the band it skips back across.
 	if (layout.edgeRouting !== "orthogonal") return NO_WRAP;
 	const measures = wrapMeasures(flow, layout.direction, reorder, balance, zone);
 	const { last } = measures;
@@ -95,9 +75,6 @@ export function planWrap(
 		return NO_WRAP;
 
 	const cuts = continuationCuts(measures);
-	// Band ends: a clean cut or the last rank, the first past every unit that
-	// stays in the first band. Each band keeps at least two ranks; a zoned band
-	// hangs under the steps that reach it, so it may hold one.
 	const planning: WrapPlanning = {
 		...measures,
 		...cuts,
@@ -183,9 +160,6 @@ function continuationCuts(measures: WrapMeasures): {
 		const joins = (edge: GraphEdge) =>
 			rankOf(measures, edge.source) === metric.rank &&
 			rankOf(measures, edge.target) === metric.rank + 1;
-		// A cut may also carry a forward edge that skips ranks, as a cached page's
-		// line to a response past the private subnet: its line is searched around
-		// the zones like any other, so long as it crosses no other cut.
 		const edge = spanning.find(joins);
 		if (
 			(zone ? spanning.length >= 1 : spanning.length === 1) &&
@@ -251,8 +225,6 @@ function bandEnds(
 		.sort((a, b) => a - b);
 }
 
-// An even wrap keeps every band at least `balance` of the longest, so no band
-// stands short beside a long one with empty space past its end.
 function evenPartition(planning: WrapPlanning, bands: number): Partition | undefined {
 	const { balance, ends, last, minimum } = planning;
 	let best: Partition | undefined;
@@ -365,11 +337,7 @@ function wrapOfBands(planning: WrapPlanning, chosen: { ends: readonly number[] }
 	};
 }
 
-/**
- * How many ranks of the whole flow each zone's block stands for: the ranks of
- * its own flow, a nested zone counting its own, and never fewer than two, since
- * a zone with its header reads as a block of its own rather than a stray step.
- */
+// Never fewer than two: a zone with its header reads as a block of its own, not a stray step.
 function zoneFlowRanks(structure: GroupStructure): Map<string, number> {
 	const levels = new Map(structure.groups.map((level) => [level.group.id, level]));
 	const weights = new Map<string, number>();
@@ -386,7 +354,6 @@ function zoneFlowRanks(structure: GroupStructure): Map<string, number> {
 	return weights;
 }
 
-/** Single-level zoned wrap plans laid out beside the first, since a plan may route worse. */
 const ZONE_WRAP_ALTERNATIVES = 2;
 
 export const ZONE_WRAP_ROUNDS = 2;
@@ -411,21 +378,6 @@ type ZonePlan = {
 	placed: PositionedLayout;
 };
 
-/**
- * Bands for a grouped flow too long for its breadth, best first. Each level
- * (the top level or one zone's members) wraps as a plain flow does, in the
- * stated direction, its groups whole ranks of it (planWrap). A flat group's
- * members never wrap: its frame stays one block of the top level, which alone
- * wraps, a row or column of groups laid out in rows or columns of them.
- * Levels wrap one at a time:
- * each time the level and band count that bring the whole diagram within
- * WRAP_TARGET_ASPECT with the fewest bands or, if none does, nearest it, while
- * that keeps helping. A row keeps its zones along the flow (see `hangZones`). The
- * single-level plans that come next are alternatives,
- * since a plan may route worse than the layout it replaces. Planning routes
- * nothing: it measures the unrouted layout, scaled by how far the routed one
- * (`drawn`) outgrows it, since routes widen zones for their stubs.
- */
 export function planZoneWraps(
 	layoutGraph: GraphLayout,
 	structure: GroupStructure,
@@ -437,15 +389,6 @@ export function planZoneWraps(
 	const diagram = layoutGraph.input;
 	let wraps = new Map(arrangement.zoneWraps ?? []);
 	const start = unroutedZoneLayout(layoutGraph, arrangement, wraps);
-	// In a row, a cut before a zone hangs that zone under the steps or zone before
-	// it, though the flow passes from one to the next along the row, so every
-	// zone of a level stays in the level's first band and only steps past them
-	// wrap, as a bucket hangs under the VPC beside it. With `hangZones`, a row
-	// plans only the cuts that hang a zone, which a layout keeps only where they
-	// cross fewer lines (layoutDiagram). Flat groups, such as teams, still wrap a
-	// long row into rows of whole groups. A column's cut stands the later group
-	// beside the earlier instead, across a wide export, where keeping both in one
-	// column would wrap the group inside it into a taller one.
 	const planning: ZoneWrapPlanning = {
 		arrangement,
 		balance,
@@ -550,9 +493,8 @@ function levelPlans(
 	const plans: ZonePlan[] = [];
 	for (const [id, level] of planning.levels) {
 		if (wraps.has(id)) continue;
-		// Cuts that carry a line skipping ranks may balance the bands better,
-		// but the line may cross another, so the cuts that carry none are
-		// planned too where they differ.
+		// A cut carrying a skipping line may balance the bands better but cross another line, so the
+		// cuts that carry none are planned too.
 		const byBands = new Map<string, ZonePlan>();
 		for (const skips of [true, false])
 			for (let bands = 2; bands <= MAX_BANDS; bands += 1) {
@@ -584,8 +526,6 @@ function levelPlans(
 	return plans;
 }
 
-// A plan whose cuts carry a skipping line gives way to one without that
-// routes better (layoutDiagram), so one such plan always comes along.
 function alternativePlans(chosen: ZonePlan, helping: readonly ZonePlan[]): Map<string, Wrap>[] {
 	const next = helping.slice(1, 1 + ZONE_WRAP_ALTERNATIVES);
 	const plain =

@@ -44,12 +44,6 @@ export function wrapFlow(search: LayoutSearch): boolean {
 		return tried;
 	};
 	const tried = considerWrap(wrap);
-	// Where continuations through the gap between bands route worse, or still
-	// cross a line or draw a reader finding, those whose source a line reaches
-	// from the gap may leave forward, around the end of their band, and failing
-	// that all may run around the ends of the bands like line breaks. In place of
-	// a kept gap route, either must route no worse and draw strictly fewer
-	// crossings or reader findings.
 	if (tried && !laned(diagram)) {
 		const gap = search.best.arrangement.wrap === wrap;
 		if (!gap || routed(search.best.layout, false).some((count) => count > 0)) {
@@ -68,9 +62,7 @@ export function wrapFlow(search: LayoutSearch): boolean {
 
 export function layGroupsAcrossFlow(search: LayoutSearch, tooLong: boolean): void {
 	const { arranged, orthogonal, repairable } = search;
-	// A long flow of groups first lays each group's members across the flow, when
-	// that routes no worse. Zones never do: across the flow, a zone's members
-	// would contradict the direction the diagram states.
+	// Zones never lay their members across the flow: that would contradict the direction the diagram states.
 	const structure = search.layoutGraph.groups;
 	const groupsAcross =
 		arranged && orthogonal && tooLong && structure !== undefined && !structure.zoned;
