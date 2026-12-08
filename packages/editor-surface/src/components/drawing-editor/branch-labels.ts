@@ -2,9 +2,6 @@ import { type OrderedExcalidrawElement } from "@excalidraw/excalidraw/element/ty
 
 type Position = { x: number; y: number };
 
-/** Owns detached branch-label synchronization at the native editor boundary.
- * Copy coordinates: Excalidraw mutates its elements during pointer gestures.
- */
 export function createBranchLabelSynchronizer() {
 	let previous = new Map<string, Position>();
 	return (elements: readonly OrderedExcalidrawElement[]): readonly OrderedExcalidrawElement[] => {
@@ -29,6 +26,7 @@ export function createBranchLabelSynchronizer() {
 					return position ? { ...e, ...position, version: e.version + 1 } : e;
 				})
 			: elements;
+		// Copy coordinates: Excalidraw mutates its elements during pointer gestures.
 		previous = new Map(next.map((e) => [e.id, { x: e.x, y: e.y }]));
 		return next;
 	};

@@ -78,7 +78,6 @@ export const EditableEmbed: Story = {
 	tags: ["test"],
 };
 
-/** Real GitHub, Docker, Vitest, and Cloudflare marks inside their nodes. */
 export const NodeLogos: Story = {
 	args: {
 		scene: convertSceneToExcalidraw(nodeLogoScene("TB")),
@@ -99,7 +98,6 @@ export const EditableNodeLogosLeftToRight: Story = {
 	tags: ["test"],
 };
 
-/** Excalidraw's dark theme inverts SVG marks with the canvas: black marks turn light, brand colors keep their hue. */
 export const NodeLogosDark: Story = {
 	args: {
 		scene: convertSceneToExcalidraw(nodeLogoScene("TB")),
@@ -122,7 +120,6 @@ export const HandDrawnNodeLogosDark: Story = {
 	tags: ["test"],
 };
 
-/** Catalog marks drawn by hand from their recipes, beside an embedded SVG mark without one. */
 export const HandDrawnNodeLogos: Story = {
 	args: {
 		scene: convertSceneToExcalidraw(handDrawnLogoScene()),
@@ -133,7 +130,6 @@ export const HandDrawnNodeLogos: Story = {
 	tags: ["test"],
 };
 
-/** The Vercel mark before its group's name, among node logos. */
 export const GroupLogo: Story = {
 	args: {
 		scene: convertSceneToExcalidraw(groupLogoScene()),
@@ -144,7 +140,6 @@ export const GroupLogo: Story = {
 	tags: ["test"],
 };
 
-/** The Vercel mark at the start of a cloud zone's header. */
 export const ZoneLogo: Story = {
 	args: {
 		scene: convertSceneToExcalidraw(groupLogoScene(true)),
@@ -155,7 +150,6 @@ export const ZoneLogo: Story = {
 	tags: ["test"],
 };
 
-/** GitHub, Cloudflare, and Docker marks in sequence participant headers. */
 export const SequenceParticipantLogos: Story = {
 	args: {
 		scene: convertSceneToExcalidraw(participantLogoScene()),
@@ -220,7 +214,6 @@ export const NativeEditableElement: Story = {
 	tags: ["test"],
 };
 
-/** Regression examples remain editable so label anchoring can be exercised. */
 export const LabeledHorizontalSkips: Story = {
 	args: {
 		title: "Labeled horizontal paths",

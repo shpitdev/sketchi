@@ -1,15 +1,4 @@
-/* =====================================================================
-   Sketchi v2 — global "Drafting Studio" design system
-   Single source of truth for every app and shared component.
-   Brand pulled from sketchi.app: pencil icon + mauve accent.
-   Imported by each app's app.css and by editor styles.css.
-   ===================================================================== */
-
-/* ---------------------------------------------------------------------
-   Excalifont — the typeface every Sketchi diagram renders in, and now the
-   wordmark too, so the name is written in the same hand the product draws.
-
-   Vendored (unmodified) from @excalidraw/excalidraw under the SIL Open Font
+/* Excalifont is vendored (unmodified) from @excalidraw/excalidraw under the SIL Open Font
    License 1.1; see the LICENSE beside the woff2 files in each surface's
    public/fonts/Excalifont. "Excalifont is a trademark of Excalidraw" — we
    use the letterforms, never the name, as Sketchi branding.
@@ -19,8 +8,7 @@
    back, so all seven ship with their upstream unicode-range. Only Regular
    exists, so weights are pinned to 400 — any bolder wordmark would be a
    synthetic smear of a hand-drawn face. Surfaces that render the wordmark
-   preload the U+20-7e subset so the lockup never reflows through a fallback.
-   --------------------------------------------------------------------- */
+   preload the U+20-7e subset so the lockup never reflows through a fallback. */
 @font-face {
 	font-family: "Excalifont";
 	font-style: normal;
@@ -103,40 +91,33 @@
 	--font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", monospace;
 	--font-script: "Excalifont", cursive;
 
-	/* surfaces */
 	--paper: #f6f1e7;
 	--paper-2: #fbf7ee;
 	--card: #fffdf8;
 	--ink: #1a1712;
 	--ink-2: #4c4639;
 	--ink-3: #8a8270;
-	/* light text for code surfaces */
 	--code-ink: #ece6d8;
 
-	/* dark ink surfaces: footer, selection bar, dark icon previews */
 	--ink-surface: #25211c;
 	--ink-line: #3f3931;
 	--on-ink: #d8d1c2;
 	--on-ink-muted: #8c8474;
 
-	/* lines */
 	--line: #e7ddc9;
 	--line-2: #d8ccb1;
 
-	/* accent — Sketchi brand mauve (from sketchi.app icon) */
 	--accent: #8f707f;
 	--accent-strong: #6f5462;
 	--accent-ink: #6a4e5c;
 	--accent-wash: #efe6ec;
 
-	/* secondary — blueprint (validated / technical) */
 	--blueprint: #1f44c9;
 	--blueprint-ink: #1a39a8;
 	--blueprint-wash: #e6eafb;
 
-	/* semantic status — base for dots/borders/accents; -ink is the darker
-     text tone for small status labels on the matching -wash so they clear
-     WCAG AA 4.5:1 (base tones dip below AA as 10–12px text on wash). */
+	/* Small status labels on a -wash use the -ink tone: the base tones dip below
+     WCAG AA 4.5:1 as 10–12px text on wash. */
 	--ok: #1c7a4d;
 	--ok-ink: #15613c;
 	--ok-wash: #def0e5;
@@ -207,7 +188,6 @@ img {
 	max-width: 100%;
 }
 
-/* ---- motion ---------------------------------------------------------- */
 @media (prefers-reduced-motion: reduce) {
 	*,
 	*::before,
@@ -218,7 +198,6 @@ img {
 	}
 }
 
-/* ---- shared atoms ---------------------------------------------------- */
 .sk-shell {
 	margin: 0 auto;
 	max-width: var(--shell);
@@ -273,7 +252,6 @@ img {
 	box-shadow: 0 0 0 3px var(--danger-wash);
 }
 
-/* ---- section scaffolding -------------------------------------------- */
 .sk-section {
 	border-top: 1px solid var(--line);
 	padding-block: clamp(52px, 7vw, 88px);

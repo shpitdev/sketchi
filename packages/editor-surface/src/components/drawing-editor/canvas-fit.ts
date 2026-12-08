@@ -1,4 +1,3 @@
-/** A rectangle in canvas pixels, measured from the canvas's top-left corner. */
 export interface CanvasRect {
 	readonly bottom: number;
 	readonly left: number;
@@ -6,7 +5,6 @@ export interface CanvasRect {
 	readonly top: number;
 }
 
-/** Space a fit leaves free at each canvas edge, as Excalidraw's `canvasOffsets`. */
 interface CanvasOffsets {
 	readonly bottom: number;
 	readonly left: number;
@@ -14,24 +12,18 @@ interface CanvasOffsets {
 	readonly top: number;
 }
 
-/** How a canvas shows its whole diagram: where it leaves room, and at what zoom. */
 export interface CanvasFit {
 	readonly canvasOffsets: CanvasOffsets;
 	readonly zoom: number;
 }
 
-/** Room a fitted diagram keeps from every edge of its canvas. */
 const EDGE_PADDING = 16;
-/** Room kept between a control and the diagram it would otherwise touch. */
 const CONTROL_GAP = 8;
 /** Excalidraw's zoom range. */
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 30;
 
-/**
- * Excalidraw's controls and the hint below the editable toolbar. The toolbar
- * moves to the bottom in the mobile layout; measure the actual rectangles.
- */
+// The toolbar moves to the bottom in the mobile layout, so measure the actual rectangles.
 const CONTROL_SELECTORS = [
 	".main-menu-trigger",
 	".zoom-actions",
@@ -41,7 +33,6 @@ const CONTROL_SELECTORS = [
 	".help-icon",
 ];
 
-/** The visible controls Excalidraw draws over the canvas at `canvas`. */
 export function measureCanvasControls(
 	root: ParentNode,
 	canvas: { readonly offsetLeft: number; readonly offsetTop: number },
@@ -104,16 +95,6 @@ const padded = (offsets: Partial<CanvasOffsets>): CanvasOffsets => ({
 	top: Math.max(EDGE_PADDING, offsets.top ?? 0),
 });
 
-/**
- * The exact fit of a `content`-sized diagram in a canvas: as large as
- * it can be inside a small padding, centred, with none of `controls` drawn over
- * it. When the controls would cover it, the diagram keeps clear of the bands
- * above and below them or of the side they sit on, whichever leaves it larger.
- * Controls crossing the centre line only reserve vertical space. At the same
- * size the bands win, as they keep the diagram centred across.
- * When no fit can clear them, the plain fit stands. The zoom is exact: Excalidraw's own fit rounds it down to a tenth, which
- * draws a phone diagram up to a fifth smaller than its canvas allows.
- */
 export function canvasFit(
 	viewport: { readonly height: number; readonly width: number },
 	content: { readonly height: number; readonly width: number },
@@ -140,11 +121,11 @@ export function canvasFit(
 	// A centred fit only gets narrower as it insets vertically. Corner controls
 	// outside the plain fit's horizontal span cannot cover it.
 	const centredBands = bandsFor(controls.filter((c) => overlapsHorizontally(plain.rect, c)));
+	// The sort is stable, so at equal zoom the centred bands win and keep the diagram centred across.
 	const [best] = [centredBands, sides, { ...sides, ...bandsFor(controls) }]
 		.map((offsets) => place(viewport, content, padded(offsets)))
 		.filter(clear)
 		.sort((a, b) => b.zoom - a.zoom);
-	// A scene too large to clear them even at Excalidraw's smallest zoom keeps the plain fit.
 	const chosen = best ?? plain;
 	return { canvasOffsets: chosen.canvasOffsets, zoom: chosen.zoom };
 }

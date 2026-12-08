@@ -38,10 +38,8 @@ import wrench from "../../icons/wrench.svg?raw"
 import x from "../../icons/x.svg?raw"
 import xCircle from "../../icons/x-circle.svg?raw"
 
-/**
- * Sketchi's own line icons, hand-drawn in one sketchbook style. Each name is a
- * file in packages/ui/icons: 24 by 24, stroke 1.6, round caps, paths only.
- */
+// Only each file's path `d` attributes are drawn, so an icon in packages/ui/icons
+// must be paths only, on the 24 by 24 grid.
 const sources = {
   "arrow-down": arrowDown,
   "book-open": bookOpen,
@@ -92,7 +90,6 @@ export interface IconProps extends Omit<SVGProps<SVGSVGElement>, "children"> {
   size?: number | string
 }
 
-/** Decorative unless given an `aria-label`. */
 function Icon({ name, size = 24, ...props }: IconProps) {
   return (
     <svg

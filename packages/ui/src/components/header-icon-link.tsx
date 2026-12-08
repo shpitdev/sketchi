@@ -3,12 +3,7 @@ import * as React from "react"
 import { cn } from "../lib/utils"
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip"
 
-/**
- * An icon-only header link with an accessible name and a hover/focus tooltip.
- * The site header and the Icons header share it so their Docs and GitHub
- * marks keep the same size, hit target, and current-page state. Render it
- * inside a `TooltipProvider`.
- */
+// Render it inside a `TooltipProvider`.
 function HeaderIconLink({
   children,
   className,
@@ -18,9 +13,7 @@ function HeaderIconLink({
   ...props
 }: Omit<React.ComponentProps<"a">, "aria-label"> & {
   external?: boolean
-  /** Accessible name, e.g. "Sketchi on GitHub". */
   label: string
-  /** Short visible tooltip, e.g. "GitHub". Defaults to the label. */
   tooltip?: string
 }) {
   return (
@@ -45,7 +38,7 @@ function HeaderIconLink({
   )
 }
 
-/** GitHub's mark, drawn from the same asset as /brand/github.svg. */
+// A copy of /brand/github.svg; change both together.
 function GitHubMark({ className, ...props }: React.ComponentProps<"svg">) {
   return (
     <svg

@@ -31,9 +31,7 @@ function CanvasUnavailable() {
 
 // Excalidraw reads browser globals at import time, so the editor module is only
 // requested once the canvas renders in the browser.
-// The loaded module also measures scene bounds for the initial fit.
 let sceneBounds: typeof import("@excalidraw/excalidraw").getCommonBounds | undefined;
-// And its mutateElement has Excalidraw route an arrow a drag releases.
 let mutateElement: typeof import("@excalidraw/excalidraw").mutateElement | undefined;
 
 const LazyExcalidraw = lazy<ComponentType<ExcalidrawProps>>(() =>
@@ -47,10 +45,6 @@ const LazyExcalidraw = lazy<ComponentType<ExcalidrawProps>>(() =>
 	),
 );
 
-/**
- * The exact fit of a diagram, clear of Excalidraw's menu and zoom
- * controls, or `undefined` before the scene's bounds can be measured.
- */
 function fitScene(
 	root: HTMLElement | null,
 	elements: Parameters<NonNullable<ExcalidrawProps["onChange"]>>[0],
@@ -70,7 +64,6 @@ const subscribeToNothing = () => () => undefined;
 const inBrowser = () => true;
 const onServer = () => false;
 
-/** `false` on the server and during hydration, `true` once in the browser. */
 function useHydrated(): boolean {
 	return useSyncExternalStore(subscribeToNothing, inBrowser, onServer);
 }
@@ -79,7 +72,6 @@ export interface DrawingEditorProps {
 	onSceneChange?: (scene: ExcalidrawScene) => void;
 	revision?: number | string;
 	scene: ExcalidrawScene;
-	/** Excalidraw's dark theme inverts the canvas and the SVG marks on it. */
 	theme?: "dark" | "light";
 	title: string;
 	viewModeEnabled?: boolean;
@@ -105,7 +97,6 @@ function sceneFromExcalidrawChange(
 ): ExcalidrawScene {
 	return {
 		appState: pickExcalidrawAppState(appState),
-		// One adapter owns the native editor -> serializable scene type boundary.
 		elements,
 		files,
 	};
@@ -140,11 +131,9 @@ export function DrawingEditor({
 		}
 		apiRef.current = api;
 	}, []);
-	// Excalidraw reports changes only once a mounted editor has loaded its scene.
-	// The first change from the current editor fits that scene to the viewport;
-	// a discarded or replaced instance never matches the current API's state.
-	// A read-only canvas refits when its viewport resizes, while an editable one
-	// keeps the camera the user chose.
+	// Excalidraw reports changes only once a mounted editor has loaded its scene, and a
+	// discarded or replaced instance never matches the current API's state.
+	// An editable canvas does not refit on resize: it keeps the camera the user chose.
 	const handleChange: NonNullable<ExcalidrawProps["onChange"]> = useCallback(
 		(elements, appState, files) => {
 			const api = apiRef.current;

@@ -1,7 +1,4 @@
-/**
- * The Sketchi tile, a pencil on mauve: the paths of apps/web/public/icon.svg in
- * its 1024-unit drawing space. The first path is the square ground.
- */
+// A copy of the paths in apps/web/public/icon.svg; change both together.
 export const TILE_PATHS: readonly { readonly fill: string; readonly d: string }[] = [
 	{ fill: "#8F707F", d: "M0 0L1024 0L1024 1024L0 1024L0 0Z" },
 	{
