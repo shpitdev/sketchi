@@ -25,7 +25,7 @@ import {
 	quadrantBoxes,
 	quadrantPointPosition,
 	type QuadrantBox,
-} from "./layout/geometry";
+} from "./layout/label-search";
 import { type QuadrantPlan } from "./layout/place-labels";
 import { planQuadrantLayout } from "./layout/quadrant-layout";
 import {

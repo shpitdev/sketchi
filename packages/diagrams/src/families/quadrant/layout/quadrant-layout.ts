@@ -1,6 +1,7 @@
 import { Result } from "effect";
 import { QUADRANT_KEYS, QuadrantValidationError, type QuadrantDiagram } from "../document";
-import { planLayout, type QuadrantPlan, type Work } from "./place-labels";
+import { type Work } from "./label-search";
+import { planLayout, type QuadrantPlan } from "./place-labels";
 import { NAME_PAD } from "./place-names";
 import {
 	CROWDED_LABEL_FONT,

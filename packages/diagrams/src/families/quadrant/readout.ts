@@ -13,8 +13,9 @@ import {
 	quadrantSegmentHitsBox,
 	quadrantSegmentsCross,
 	type QuadrantBox,
-} from "./layout/geometry";
-import { QUADRANT_NEAREST_MARGIN, quadrantMisreadDot } from "./layout/label-spots";
+	QUADRANT_NEAREST_MARGIN,
+	quadrantMisreadDot,
+} from "./layout/label-search";
 
 type NodeElement = Extract<SceneElement, { type: "node" }>;
 type TextElement = Extract<SceneElement, { type: "text" }>;
