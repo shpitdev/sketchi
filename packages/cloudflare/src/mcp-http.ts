@@ -30,19 +30,15 @@ import {
 	HttpServerResponse,
 } from "effect/http";
 
-/** What one inner MCP request carries: the app's request services and the IDs its spans get. */
 interface McpRequestContext<R> {
 	readonly services: Context.Context<R>;
 	readonly correlation: TelemetryCorrelationInput;
 }
 
-/** One app's MCP server. `R` are the services its tools need per request; `context` supplies them. */
 export interface McpHost<R> {
 	readonly name: string;
 	readonly version: string;
-	/** Telemetry resource name. */
 	readonly serviceName: string;
-	/** Name of each MCP request's root span. */
 	readonly spanName: string;
 	/** Record each response's status and body on the root span. */
 	readonly recordResponse: boolean;
@@ -55,7 +51,6 @@ export interface McpHost<R> {
 	readonly context: (request: Request) => McpRequestContext<R>;
 }
 
-/** One native Effect MCP web handler, owned by a single HTTP request. */
 interface McpWebHandler {
 	/** `replay` marks the boundary's own initialize, which must not export telemetry. */
 	readonly fetch: (request: Request, options: { readonly replay: boolean }) => Promise<Response>;
@@ -68,7 +63,6 @@ class McpRequestTelemetry extends Context.Service<
 	{ readonly target: TelemetryExportTarget; readonly correlation: TelemetryCorrelationInput }
 >()("cloudflare/McpRequestTelemetry") {}
 
-/** One request's native server; services, correlation and export come from that request. */
 function requestMcpHandler<R>(host: McpHost<R>, origin: string | null): McpWebHandler {
 	// Closed when the handler is disposed, after the response body, so late spans are sent too.
 	const scope = Scope.makeUnsafe();
@@ -146,11 +140,7 @@ const decodeMethod = Schema.decodeUnknownOption(
 	Schema.fromJsonString(Schema.Struct({ method: Schema.String })),
 );
 
-/**
- * Returns a response without any native session header and releases the
- * request's handler once that body is fully read or cancelled, so streamed
- * tool output is never cut short.
- */
+/** Releasing the handler before the body is fully read or cancelled would cut streamed tool output short. */
 const releaseAfterBody = (response: Response, release: () => void) => {
 	const headers = new Headers(response.headers);
 	headers.delete(SESSION_HEADER);
@@ -177,8 +167,7 @@ const releaseAfterBody = (response: Response, release: () => void) => {
 };
 
 /**
- * Serves one MCP HTTP request without sessions, as production did before
- * Effect MCP: every POST gets a fresh native handler, so nothing a client
+ * Serves one MCP HTTP request without sessions: every POST gets a fresh native handler, so nothing a client
  * relies on lives between requests and no idle gap or eviction can lose it.
  *
  * Effect serves the 2025 revisions only through sessions, so a request
