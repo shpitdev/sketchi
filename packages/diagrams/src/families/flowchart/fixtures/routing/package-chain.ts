@@ -1,7 +1,3 @@
-/**
- * Seven stages in a line with a label on every handoff. A single LR row runs
- * about 22:1 and a TB column about 4:1, so either wraps into bands.
- */
 export default {
 	id: "package-chain",
 	title: "Request to hosted artifact",

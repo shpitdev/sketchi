@@ -1,9 +1,6 @@
 import { type FlowchartDocument, type FlowchartEdgeEnd } from "./document-schemas";
 
-/**
- * The spelling of a reference that case, separators and trailing punctuation do not change.
- * Letters and digits of any script count, so a non-Latin label keeps its key.
- */
+// Letters and digits of any script count, so a non-Latin label keeps its key.
 function flowchartReferenceKey(reference: string): string {
 	return reference
 		.trim()
@@ -12,11 +9,6 @@ function flowchartReferenceKey(reference: string): string {
 		.replace(/[-_\s]+/gu, "-");
 }
 
-/**
- * Resolve a reference to one declared id, trying in turn the id itself, the one label it spells
- * exactly, the one id it spells differently, then the one label it spells differently. An
- * ambiguous or unknown reference resolves to nothing.
- */
 export function resolveFlowchartReference(
 	reference: string,
 	declared: Iterable<readonly [id: string, label?: string]>,
@@ -37,7 +29,6 @@ export function resolveFlowchartReference(
 	return spelledLabel === undefined ? undefined : { id: spelledLabel, by: "label" };
 }
 
-/** Resolve only unique spelling variants of declared ids; exact ids always win. */
 export function resolveFlowchartReferences(document: FlowchartDocument): {
 	readonly document: FlowchartDocument;
 	readonly notes: readonly string[];

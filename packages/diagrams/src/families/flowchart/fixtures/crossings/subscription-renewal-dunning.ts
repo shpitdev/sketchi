@@ -1,4 +1,3 @@
-/** Renewal dunning with two loops: a retried charge back to the top and another reminder back to the update check. From a generated eval sample. */
 export default {
 	id: "subscription-renewal-dunning",
 	title: "Subscription renewal dunning",

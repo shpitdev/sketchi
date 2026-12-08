@@ -1,4 +1,3 @@
-/** A centered spine into a process that a later decision loops back to. */
 export default {
 	id: "renewal-retry",
 	title: "Subscription renewal",

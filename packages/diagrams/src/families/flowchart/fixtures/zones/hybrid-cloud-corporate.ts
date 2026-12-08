@@ -1,9 +1,3 @@
-/**
- * The hybrid setup asked for left to right, whose corporate network holds the
- * data center, and whose cloud a top-level wrap hung under that network, the
- * ERP's line dropping to the VPN gateway. From a generated eval sample (Haiku,
- * the real-voice v2 prompt, 2026-11-08).
- */
 export default {
 	id: "hybrid-order-sync",
 	title: "Hybrid order sync to AWS",

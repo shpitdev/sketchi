@@ -1,8 +1,3 @@
-/**
- * Two checks fail into one rollback from the same side. The nearer failure
- * turns straight down into it, so the farther one must arrive outside it or on
- * the side it approaches from instead of crossing it twice.
- */
 export default {
 	id: "rollout-failures",
 	title: "Feature flag rollout",

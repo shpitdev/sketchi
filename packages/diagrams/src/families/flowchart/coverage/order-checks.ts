@@ -26,11 +26,8 @@ function chainItems(segment: string, position: "first" | "middle" | "last"): str
 	);
 }
 
-/**
- * The arrow chains of a request, one per line or clause. A ";" ends a chain, and so does a
- * parenthesized branch with arrows of its own ("complete? (no → ask; yes → check)"), which states
- * what follows the step before it only through the answer inside.
- */
+// A parenthesized branch with arrows of its own ("complete? (no → ask; yes → check)") ends a
+// chain: it states what follows the step before it only through the answer inside.
 function arrowChains(request: string): string[] {
 	let flattened = request;
 	for (let previous = ""; previous !== flattened;) {
@@ -115,8 +112,6 @@ function arrowChainMisses(
 }
 
 // Prose is checked only when both sides explicitly name one unambiguous node.
-// Read the closest complete label before/after the connective, not incidental
-// mentions elsewhere in the sentence; negated ordering is left to the model.
 function proseNode(
 	nodes: readonly FlowchartNode[],
 	phrase: string,
@@ -156,7 +151,6 @@ function proseOrderMisses(
 	const missing: string[] = [];
 	for (const sentence of request.split(/[.!;\n]/u)) {
 		// Conditional alternatives do not state an order between their outcomes.
-		// Skip uncertain prose rather than spending a repair on a false connection.
 		if (NEGATES_ORDER.test(sentence) || /\bif\b.*\bthen\b|\b(?:otherwise|else)\b/iu.test(sentence))
 			continue;
 		const parts = sentence.split(/\b(?:before|then)\b/iu);

@@ -1,4 +1,3 @@
-/** Vendor approval with a preferred-vendor bypass and a renegotiation loop back into legal review. From a generated eval sample. */
 export default {
 	id: "procurement-vendor-approval",
 	title: "Procurement vendor approval",

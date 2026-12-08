@@ -1,9 +1,3 @@
-/**
- * The hybrid setup whose ERP sends orders past the Oracle database it also
- * stores records in: the line to the VPN gateway runs under the database's
- * foot. From a generated eval sample (Sonnet, round 21, sample 1), where it
- * ran along the foot's outline.
- */
 export default {
 	id: "hybrid-cloud-bypass",
 	title: "Hybrid setup",

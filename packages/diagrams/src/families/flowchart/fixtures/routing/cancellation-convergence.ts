@@ -1,4 +1,3 @@
-/** Two No branches from different decisions converge on one step without sharing an approach. */
 export default {
 	id: "cancellation-convergence",
 	title: "Subscription cancellation",

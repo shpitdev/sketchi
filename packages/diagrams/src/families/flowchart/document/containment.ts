@@ -11,13 +11,9 @@ import {
 	type FlowchartDocumentGroup,
 } from "./document-schemas";
 
-/** A container tree read from what each container lists. */
 interface Containment {
-	/** Node id → innermost group id. */
 	readonly nodeGroup: ReadonlyMap<string, string>;
-	/** Group id → the group it sits in. */
 	readonly groupParent: ReadonlyMap<string, string>;
-	/** Node id → lane id. */
 	readonly nodeLane: ReadonlyMap<string, string>;
 }
 
@@ -105,7 +101,6 @@ function readListings(
 }
 
 // Node pointers contribute membership before any parent is inferred, exactly
-// as another member in the group's contains list would.
 function addNamedMembers(
 	listings: GroupListings,
 	namedGroups: readonly (readonly [string, string])[],
@@ -169,14 +164,12 @@ function holds(nesting: GroupNesting, outer: string, inner: string): boolean {
 	return nesting.insideGroups.get(outer)?.has(inner) === true;
 }
 
-// The innermost of several containers, if they nest; else undefined.
 function innermost(nesting: GroupNesting, candidates: readonly string[]): string | undefined {
 	return candidates.find((candidate) =>
 		candidates.every((other) => other === candidate || holds(nesting, other, candidate)),
 	);
 }
 
-// Ancestors through the parents derived so far.
 function ancestors(groupParent: ReadonlyMap<string, string>, id: string): string[] {
 	const chain: string[] = [];
 	let parent = groupParent.get(id);
@@ -187,7 +180,6 @@ function ancestors(groupParent: ReadonlyMap<string, string>, id: string): string
 	return chain;
 }
 
-// A group listed by several: the innermost of them.
 function listedParents(nesting: GroupNesting): void {
 	for (const [id] of nesting.groups) {
 		const listers = nesting.groupListers.get(id) ?? [];
@@ -207,8 +199,6 @@ function listedParents(nesting: GroupNesting): void {
 	}
 }
 
-// A group nobody lists sits inside the smallest group holding every node it holds, which reads
-// "corp: [staff, erp]" inside "dc: [staff, erp, oracle]"; equal groups nest in the order written.
 function inferredParents(nesting: GroupNesting): void {
 	const { groups, insideNodes, order, groupParent } = nesting;
 	for (const [id] of groups) {
@@ -218,7 +208,6 @@ function inferredParents(nesting: GroupNesting): void {
 		const candidates = groups
 			.map(([other]) => other)
 			.filter((other) => {
-				// Never under a group already inside this one, listed or inferred.
 				if (other === id || holds(nesting, id, other) || ancestors(groupParent, other).includes(id))
 					return false;
 				const outer = insideNodes.get(other) ?? new Set<string>();
@@ -234,8 +223,6 @@ function inferredParents(nesting: GroupNesting): void {
 	}
 }
 
-// Whatever was listed or inferred, the parents form a tree: walks up a group's
-// ancestors always end.
 function parentsFormTree(nesting: GroupNesting): boolean {
 	for (const [id] of nesting.groups) {
 		const seen = new Set([id]);
@@ -306,8 +293,6 @@ function checkGroupLimits(nesting: GroupNesting): void {
 	}
 }
 
-// A node names its innermost group. A contains list may also name it in that
-// group or an ancestor, but must not assign it to a different direct owner.
 function namedNodeGroupsWin(nesting: GroupNesting): void {
 	for (const [id, group] of nesting.namedGroups) {
 		if (!nesting.groupIds.has(group)) continue;
@@ -391,7 +376,6 @@ function groupContainment(
 	return { nodeGroup, groupParent };
 }
 
-/** The group each node sits in and the group each group sits in, as a build derives them. */
 export function flowchartGroupTree(document: FlowchartDocument): {
 	readonly nodeGroup: ReadonlyMap<string, string>;
 	readonly groupParent: ReadonlyMap<string, string>;

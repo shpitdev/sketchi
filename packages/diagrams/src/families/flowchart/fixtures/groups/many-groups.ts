@@ -1,4 +1,3 @@
-/** Stress case: six small groups, fan-out and fan-in between them. */
 export default {
 	id: "many-groups",
 	title: "Release train across teams",

@@ -1,10 +1,3 @@
-/**
- * The hybrid setup whose sync function saves to an archive standing ahead of
- * it, its side facing the sync function across a free corridor: the line left
- * the sync function just above the archive's span, rose over the archive's
- * corner and hooked down into its top. From a generated eval sample (Sol, the
- * #543 A/B, sample 2).
- */
 export default {
 	id: "hybrid-order-processing-on-premises-and-aws",
 	title: "Hybrid order processing — on-premises and AWS",

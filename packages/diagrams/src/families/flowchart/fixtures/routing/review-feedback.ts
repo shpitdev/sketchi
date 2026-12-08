@@ -1,4 +1,3 @@
-/** A rejected review returns to an earlier process beside its forward branch. */
 export default {
 	id: "review-feedback",
 	title: "Review feedback",

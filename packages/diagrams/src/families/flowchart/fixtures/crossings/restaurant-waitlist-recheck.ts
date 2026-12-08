@@ -1,4 +1,3 @@
-/** The waitlist as another sample drew it. From a generated eval sample. */
 export default {
 	id: "restaurant-waitlist",
 	title: "Restaurant waitlist",

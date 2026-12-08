@@ -1,8 +1,3 @@
-/**
- * A row of five team groups and two ungrouped closing steps, fifteen steps
- * long, whose wrap steps two lines sideways beside an end until the ends'
- * polish straightens them. From the #548 delta review.
- */
 export default {
 	id: "five-team-row",
 	title: "Five-team row",

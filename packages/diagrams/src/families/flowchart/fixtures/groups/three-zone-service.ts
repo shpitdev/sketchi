@@ -1,4 +1,3 @@
-/** A request path through three network zones; its fixture reads left to right. */
 export default {
 	id: "three-zone-service",
 	title: "Request path across network zones",

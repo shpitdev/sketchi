@@ -1,4 +1,3 @@
-/** The incident flow as another sample drew it, the bridge reached from severity and from the fix check. From a generated eval sample. */
 export default {
 	id: "incident-escalation-flowchart",
 	title: "Incident escalation flowchart",

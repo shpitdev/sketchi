@@ -1,4 +1,3 @@
-/** Content moderation whose no-violation branch passes the escalation terminal on its way to restore. From a generated eval sample. */
 export default {
 	id: "content-moderation",
 	title: "Content moderation",

@@ -21,13 +21,6 @@ function flowchart(fixture: object, direction: "LR" | "TB" = "LR") {
 	}).pipe(Result.getOrThrow);
 }
 
-/**
- * Architecture flowcharts with nested zones and infrastructure shapes: an AWS
- * three-tier app, a Kubernetes cluster, a hybrid on-prem and cloud setup, and
- * flat zones that only name their kind. Every node must sit in its zone, every
- * zone inside its parent and apart from its siblings, and edges must cross
- * zone outlines without running along them.
- */
 export const zoneFixtures = {
 	"aws-three-tier": flowchart(awsThreeTier),
 	"kubernetes-cluster": flowchart(kubernetesCluster, "TB"),
@@ -36,25 +29,10 @@ export const zoneFixtures = {
 	"hybrid-cloud-labeled": flowchart(hybridCloudLabeled),
 };
 
-/**
- * The AWS three-tier app with short labels and each technology in a node
- * description, which draws as a subtitle under the label; its database carries
- * a logo too.
- */
 export const describedArchitectureFlowchart = flowchart(awsThreeTierDescribed);
 
-/**
- * The hybrid setup asked for left to right, whose cloud a top-level wrap hung
- * under the data center, as a generated sample drew it. Its logo needs an
- * embedded asset to export.
- */
 export const leftToRightHybridFlowchart = flowchart(hybridCloudLeftToRight);
 
-/**
- * A web request asked for left to right across the public internet, a DMZ and
- * a private subnet, as generated samples drew it: a wrap hung one zone under
- * another though the request passes from each to the next along the row.
- */
 export const requestPathFlowcharts = {
 	"three-zone-request-path": flowchart(threeZoneRequestPath),
 	"three-zone-request-path-cached": flowchart(threeZoneRequestPathCached),

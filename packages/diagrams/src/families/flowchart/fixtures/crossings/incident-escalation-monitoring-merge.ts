@@ -1,4 +1,3 @@
-/** Incident escalation whose line from Monitoring wound round outside the fix check's yes branch into Resolve incident's top, crossing it. Round 29 (Sonnet), every sample, as in rounds 27 and 28. */
 export default {
 	id: "incident-escalation",
 	title: "Incident Escalation",

@@ -1,9 +1,3 @@
-/**
- * The hybrid setup with its start node naming the orders staff enter and a
- * described invoice archive, whose ERP line to the VPN gateway also runs under
- * the Oracle database's foot. From a generated eval sample (Sonnet, the exit
- * and entry sides A/B, sample 2), where it ran over the foot's outline.
- */
 export default {
 	id: "hybrid-cloud-bypass-archive",
 	title: "Hybrid on-prem to AWS order flow",

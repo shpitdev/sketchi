@@ -1,4 +1,3 @@
-/** A waitlist whose table-ready check loops back to notifying the party while the available branch skips past it to seating. From a generated eval sample. */
 export default {
 	id: "restaurant-waitlist-table-ready",
 	title: "Restaurant Waitlist Flowchart",

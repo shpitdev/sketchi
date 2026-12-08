@@ -1,4 +1,3 @@
-/** The incident flow with the fix branch and the bridge sharing one resolve step, whose yes branch once ran through the escalation's arrowhead above the bridge. From a generated eval sample (Sonnet, round 19, sample 3). */
 export default {
 	id: "incident-escalation-flowchart",
 	title: "Incident Escalation Flowchart",

@@ -27,15 +27,12 @@ import { deriveFlowchartKinds } from "./node-kinds";
 import { normalizeFlowchartSpec } from "./normalize-spec";
 import { resolveFlowchartReferences } from "./references";
 
-/** A document built into the internal flowchart, or the problems that stop it. */
 export type FlowchartDocumentBuild =
 	| { readonly ok: true; readonly diagram: FlowchartDiagram; readonly notes: readonly string[] }
 	| { readonly ok: false; readonly issues: readonly FlowchartValidationIssue[] };
 
 export interface FlowchartDocumentBuildOptions {
-	/** Node id → the catalog slug of the logo it draws, as the host resolved it. */
 	readonly nodeIcons?: ReadonlyMap<string, string>;
-	/** Group id → the catalog slug of the logo before its label. */
 	readonly groupIcons?: ReadonlyMap<string, string>;
 }
 
@@ -229,11 +226,6 @@ function diagramOf(
 	};
 }
 
-/**
- * Check a document and build the internal flowchart the renderer draws: roles
- * read from the edges, list ends expanded, the container tree read from what each
- * container lists. Every problem comes back at once, each with its repair.
- */
 export function flowchartDiagramFromDocument(
 	input: FlowchartDocument,
 	options: FlowchartDocumentBuildOptions = {},
@@ -251,7 +243,6 @@ export function flowchartDiagramFromDocument(
 	checkNodeCount(nodeEntries.length, issues);
 
 	// List ends multiply, so a short request can name a vast number of edges: count them
-	// before expanding any.
 	const pairCount = flowchartDocumentPairCount(document.edges);
 	if (pairCount > FLOWCHART_MAX_EDGES) {
 		issues.push({
@@ -277,10 +268,6 @@ export function flowchartDiagramFromDocument(
 	return { ok: true, diagram: diagramOf(document, valid, kinds, contained, options), notes };
 }
 
-/**
- * The drawing a curated, non-persisting view renders: a valid document only, each
- * node icon read as the catalog slug it names, without a catalog lookup.
- */
 export function flowchartDiagramFromSpec(spec: FlowchartDocument): FlowchartDiagram {
 	const result = normalizeFlowchartSpec(spec);
 	if (!result.ok) throw new Error(result.issues.map((issue) => issue.message).join("\n"));

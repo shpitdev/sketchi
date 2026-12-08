@@ -1,9 +1,3 @@
-/**
- * A request flow whose second column opens with a decision: a TB column runs
- * about 3:1 and wraps after the cache check, so the flow steps through the gap
- * between columns into the decision, whose two branches must leave by other
- * vertices. A row wraps before the cache check.
- */
 export default {
 	id: "cache-lookup",
 	title: "Answer a question from the cache or the model",

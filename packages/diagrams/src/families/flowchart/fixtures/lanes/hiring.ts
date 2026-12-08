@@ -1,4 +1,3 @@
-/** Hiring across three actors, with a rejection that ends in the candidate's lane and an interview loop. */
 export default {
 	id: "hiring-lanes",
 	title: "Hiring process",

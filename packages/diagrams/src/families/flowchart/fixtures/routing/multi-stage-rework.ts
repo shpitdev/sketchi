@@ -1,4 +1,3 @@
-/** Mixed-label returns need distinct lateral departure capacity. */
 export default {
 	id: "multi-stage-rework",
 	title: "Rework earlier stages",

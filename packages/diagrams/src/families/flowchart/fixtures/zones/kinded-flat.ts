@@ -1,4 +1,3 @@
-/** Flat zones that only name their kind: two availability zones behind one balancer. */
 export default {
 	id: "kinded-flat",
 	title: "Two availability zones",

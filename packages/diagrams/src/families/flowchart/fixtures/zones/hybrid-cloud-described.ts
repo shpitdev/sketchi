@@ -1,9 +1,3 @@
-/**
- * The hybrid setup with node descriptions, an Oracle logo and every line
- * labeled. Its region only wraps clear of crossings when its lines route
- * across as few others as they can; otherwise the data center stacks above the
- * cloud. From a generated eval sample (Sol, Oct 20).
- */
 export default {
 	id: "hybrid-cloud-described",
 	title: "Hybrid order processing — on-premises to AWS",

@@ -1,9 +1,3 @@
-/**
- * The three-zone request path whose cache decision's hit branch goes straight
- * to a response outside every zone, past the private subnet, which hung the
- * DMZ under the public internet. From a generated eval sample (Sonnet, the
- * real-voice v2 prompt, #596).
- */
 export default {
 	id: "web-request-across-network-zones",
 	title: "Web Request Across Network Zones",

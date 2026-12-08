@@ -13,7 +13,6 @@ import {
 } from "./document-schemas";
 import { resolveFlowchartReferences } from "./references";
 
-/** A flowchart document as the build read it: strings cleaned, id and direction filled. */
 export const NormalizedFlowchartSpecSchema = Schema.Struct({
 	...FlowchartDocumentSchema.fields,
 	id: Schema.NonEmptyString,
@@ -84,7 +83,7 @@ const DUPLICATE_ID_CODES = {
 	lane: "duplicate_lane_id",
 } as const;
 
-/** Ids that cleaning makes one ("a" and " a "), which would otherwise keep one entry and drop the other. */
+// Ids that clean to one ("a" and " a ") would otherwise keep one entry and drop the other.
 function collidingIds(
 	kind: keyof typeof DUPLICATE_ID_CODES,
 	entries: Readonly<Record<string, unknown>> | undefined,
@@ -108,11 +107,6 @@ function collidingIds(
 	return issues;
 }
 
-/**
- * The document as a build reads it: every string cleaned of tool-output debris, the id
- * taken from the title when absent, and the direction filled in. Two ids that clean to
- * the same one are refused rather than merged.
- */
 export function normalizeFlowchartSpec(
 	spec: FlowchartDocument,
 ):

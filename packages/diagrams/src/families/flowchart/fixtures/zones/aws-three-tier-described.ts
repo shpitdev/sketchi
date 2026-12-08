@@ -1,7 +1,3 @@
-/**
- * The three-tier AWS app as models describe it: short labels with the
- * technology in a description, which draws as a subtitle under the label.
- */
 export default {
 	id: "aws-three-tier-described",
 	title: "AWS three-tier app",

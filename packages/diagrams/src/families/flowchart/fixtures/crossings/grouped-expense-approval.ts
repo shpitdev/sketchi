@@ -1,4 +1,3 @@
-/** Expense approval in three team groups with a rejection loop back into the employee's group. From a generated eval sample. */
 export default {
 	id: "expense-approval-process",
 	title: "Expense Approval Process",

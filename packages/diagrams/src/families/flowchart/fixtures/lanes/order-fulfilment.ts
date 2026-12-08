@@ -1,4 +1,3 @@
-/** Order fulfilment across four actors: straight handoffs, a stock decision and a payment loop between distant lanes. */
 export default {
 	id: "order-fulfilment-lanes",
 	title: "Order fulfilment",

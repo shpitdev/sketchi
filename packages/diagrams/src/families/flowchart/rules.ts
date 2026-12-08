@@ -8,10 +8,7 @@ import {
 
 const zoneKinds = `${FLOWCHART_ZONE_KINDS.slice(0, -1).join(", ")} or ${FLOWCHART_ZONE_KINDS.at(-1)}`;
 
-/**
- * How a request becomes a flowchart. The generation prompt, the MCP docs and Studio chat each
- * render the rules they use from here; no surface words a flowchart rule of its own.
- */
+// Every surface renders flowchart rules from here; none words a rule of its own.
 export const FLOWCHART_RULES = {
 	separateNodes: (source: RuleSource) =>
 		`Keep every requested step and decision in a separate node, in ${source}'s order; never merge a destination with its next action.`,
@@ -31,7 +28,6 @@ export const FLOWCHART_RULES = {
 		`Use one node per outcome ${source} names: point every branch that reaches the same named outcome at that one node, and do not add end nodes ${source} does not name.`,
 	technologyLabels:
 		"Name technologies in node labels; a note draws as a small subtitle under the label, for detail. A step that names two products, an app on its platform, is two nodes, platform first, so each draws its logo.",
-	/** What a label may say: no more than its source says of that step, and who does it. */
 	labelScope: (source: RuleSource) =>
 		`A step's label adds no condition, timing or reason ${source} does not give that step ("Notify customer", not "Notify customer once approved"), and keeps the doer ${source} names when no lane or group shows who does it.`,
 	zonesOutside: "Anything stated as outside a zone stays outside it.",
@@ -45,7 +41,6 @@ export const FLOWCHART_RULES = {
 		"When a prompt asks how packages or systems interact, group related packages into layers along the main flow.",
 	keepNamed: (source: RuleSource) =>
 		`Keep every package and component ${source} names under its own name; summarizing drops unnamed detail and never renames or generalizes named parts.`,
-	/** The flowchart document's own rules, which every surface that writes one reads. */
 	documentShape:
 		'nodes map an id to its label or { label, … }; an edge is [from, to] or [from, to, "label"], and an end may list ids: [["web", "api"], "rds"] is one edge per id.',
 	documentRoles: (_source: RuleSource) =>
@@ -80,10 +75,6 @@ export const FLOWCHART_RULES = {
 		`Do not add decisions, loops, steps, or edges ${source} does not state; a step that handles "any errors" or acts "if needed" stays one step in sequence.`,
 } as const;
 
-/**
- * How edits change a flowchart document, for every surface that writes them: the MCP's
- * editFlowchart, the CLI's edit and a hosted revision.
- */
 export const FLOWCHART_EDIT_RULES = {
 	ops: 'edits: [{ op: "insert", node: { id: label }, between: [from, to] } | { op: "set", nodes?: { [id]: label | { ...node fields } | null }, groups?: { [id]: { ...group fields } | null }, lanes?: { [id]: label | null }, title?, direction? } | { op: "connect", edges } | { op: "disconnect", edges: [[from, to]] }].',
 	refs: "Name nodes, groups and lanes by id or exact label. insert splits an existing edge. set merges, adds new ids and removes with null, bridging a removed step. connect adds or relabels edges. What edits do not name stays.",

@@ -1,4 +1,3 @@
-/** A direct retry must clear the intermediate stage as well as its bound nodes. */
 export default {
 	id: "feedback-chain",
 	title: "Repeat inspection",

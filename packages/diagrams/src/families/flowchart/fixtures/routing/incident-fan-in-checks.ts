@@ -1,10 +1,3 @@
-/**
- * Incident response whose three stability checks each send a yes branch to
- * Monitor service and a no branch to Escalate incident. Three of three
- * generated samples drew the middle check's no branch and the right check's
- * yes branch turning one unit apart in the gap between the two checks: one
- * bend for two lines of opposite meaning.
- */
 export default {
 	id: "incident-response-escalation",
 	title: "Incident response escalation",

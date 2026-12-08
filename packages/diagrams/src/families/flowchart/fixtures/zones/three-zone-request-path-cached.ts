@@ -1,9 +1,3 @@
-/**
- * The three-zone request path whose cached page goes straight to a response
- * outside every zone, past the private subnet, so the only cut that carried no
- * line skipping ranks hung the DMZ under the public internet. From a generated
- * eval sample (Sonnet, the real-voice v2 prompt, #596).
- */
 export default {
 	id: "web-request-across-network-zones",
 	title: "Web request across network zones",

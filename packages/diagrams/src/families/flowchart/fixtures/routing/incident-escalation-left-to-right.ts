@@ -1,4 +1,3 @@
-/** Incident escalation asked for left to right, whose line from Monitoring once stepped down midway and ran along the fix check's yes branch, one unit from it, into Resolve incident: two lines drawn as one. Round 30 (Sonnet), two of five samples. */
 export default {
 	id: "incident-escalation",
 	title: "Incident Escalation",

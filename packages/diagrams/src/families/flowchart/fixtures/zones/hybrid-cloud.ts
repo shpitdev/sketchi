@@ -1,8 +1,3 @@
-/**
- * A hybrid setup: an on-premises data center with its corporate network,
- * joined by a VPN to a VPC in a cloud region, where orders queue for a sync
- * function that writes them to a cloud database and archives each invoice.
- */
 export default {
 	id: "hybrid-cloud",
 	title: "Hybrid on-prem and cloud",

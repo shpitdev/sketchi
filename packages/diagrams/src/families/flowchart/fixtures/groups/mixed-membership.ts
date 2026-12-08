@@ -1,4 +1,3 @@
-/** Grouped and ungrouped steps side by side, with a branch that skips a group. */
 export default {
 	id: "mixed-membership",
 	title: "Order fulfilment with partial grouping",

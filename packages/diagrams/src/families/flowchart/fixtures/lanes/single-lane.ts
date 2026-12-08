@@ -1,4 +1,3 @@
-/** Every step in one lane: a plain flow in one band. */
 export default {
 	id: "single-lane",
 	title: "Ticket handling",

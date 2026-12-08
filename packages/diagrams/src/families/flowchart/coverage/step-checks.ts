@@ -11,16 +11,9 @@ import type { FlowchartEdge, FlowchartNode } from "../document/diagram-schemas";
 import type { FlowchartCoverageCode } from "./coverage-codes";
 import { ARROW, AUXILIARY, CONDITION, NEGATED_ACTION } from "./request-phrases";
 
-/** A clause that goes back to an earlier step: "checks again", "loops back to", "repeat the review". */
 const RETURNS = /\b(?:again|back\s+to|loops?\s+back|returns?\s+to|repeats?)\b/iu;
-/** The condition that ends a repeat: "until done", "while pending". */
 const LOOP_CONDITION = /\s*\b(?:until|till|unless|while|as long as|if|when|once)\b.*$/iu;
 
-/**
- * Actions a request states on the way back to an earlier step ("not ready keeps waiting and
- * checks again") that no node on a loop shows. Words a decision already shows are the branch's
- * condition, not its action. Arrow chains are left to the connection check.
- */
 function returnActions(
 	request: string,
 	nodes: readonly FlowchartNode[],
@@ -53,6 +46,7 @@ function returnActions(
 	const onLoop = new Set(ids.filter((id) => reaches(id, id)));
 	const missing: string[] = [];
 	for (const line of request.split("\n")) {
+		// Arrow chains are left to the connection check.
 		if (ARROW.test(line)) continue;
 		for (const sentence of line.split(/[.!?;]/u)) {
 			const conjuncts = sentence
@@ -71,7 +65,6 @@ function returnActions(
 				NEGATED_ACTION.test(repeat)
 			)
 				continue;
-			// "repeat Check status until done" repeats Check status; "until done" is when it stops.
 			const repeated = new Set(stems(repeat.replace(LOOP_CONDITION, "")));
 			const repeatedStep = [...repeated].filter(
 				(word) => !AUXILIARY.has(word) && !RETURNS.test(word) && !/^(?:loop|back)$/u.test(word),
@@ -99,30 +92,17 @@ function returnActions(
 	return [...new Set(missing)];
 }
 
-/** A label word that names a check: "Verify", "verification", "Check", "validated". */
 const CHECK_WORD = /^(?:check|verif|validat|inspect|audit)/u;
-/**
- * A verification stated as an action: "verify the badge", "validate the payload". "check the
- * cache" often names only the decision that follows ("On a hit, …"), so only its passive form,
- * "stock is checked", states a step.
- */
+// Not "check": "check the cache" often names only the decision that follows ("On a hit, …"), so
+// only its passive form, "stock is checked", states a step.
 const ACTIVE_CHECK =
 	/\b(?:verify|verifies|verifying|validate|validates|validating|inspect|inspects|inspecting|audit|audits|auditing)\s+([^,.;:!?()\n]+)/giu;
-/** A check stated of its object: "the badge is verified", "stock is checked". */
 const PASSIVE_CHECK =
 	/([^,.;:!?()\n]+?)\s+(?:is|are|gets?|was|were)\s+(?:(?:then|first|also|now)\s+)?(?:checked|verified|validated|inspected|audited)\b([^,.;:!?()\n]*)/giu;
-/** Where a check's object ends: the next clause, step or qualifier. */
 const OBJECT_END =
 	/\s+(?:and|or|then|before|after|to|for|with|if|when|until|so|against|by|while|once|but|on|in|at)\b.*$/iu;
-/** An object that states the result ("the payment is authorized"): the check is that decision alone. */
 const STATES_RESULT = /\b(?:is|are|was|were|has|have|can|will|whether|if|that)\b/iu;
 
-/**
- * Checks a request states as a step of their own ("verify the badge", "stock is checked") that
- * the diagram folds into the decision reading their result ("Verify badge?", "Stock low?"): a
- * decision names the checked thing, and no other node does with a check word or right before it.
- * "check whether X" states only that decision.
- */
 function foldedChecks(
 	request: string,
 	nodes: readonly FlowchartNode[],
@@ -143,8 +123,7 @@ function foldedChecks(
 		}
 		for (const match of sentence.matchAll(PASSIVE_CHECK)) {
 			if (/^\s*(?:for\s+)?(?:whether|if|that)\b/iu.test(match[2] ?? "")) continue;
-			// "an order is placed and the badge is verified": the subject is the last phrase. In
-			// "if the badge is verified, open the door" the check is the condition, not a step.
+			// In "if the badge is verified, open the door" the check is the condition, not a step.
 			const parts = (match[1] ?? "").split(
 				/(,|\b(?:and|then|but|or|once|after|before|when|whenever|if|unless|until|while|whether)\b)/iu,
 			);
@@ -180,7 +159,6 @@ function foldedChecks(
 		const before = new Set(
 			edges.flatMap((edge) => (decisions.has(edge.target) ? [edge.source] : [])),
 		);
-		// The check as a node: a check word on the checked thing, or a step on it right before.
 		const shown = nodes.some(
 			(node, index) =>
 				!decision(index) &&
@@ -192,14 +170,12 @@ function foldedChecks(
 	return [...new Set(folded)];
 }
 
-/** How many leading letters two words share. */
 function sharedPrefix(left: string, right: string): number {
 	let index = 0;
 	while (index < left.length && index < right.length && left[index] === right[index]) index += 1;
 	return index;
 }
 
-/** Branches a request lists as sharing a step: "retry and fallback paths both log the attempt". */
 const SHARED_BY =
 	/^\s*(.+?\s+and\s+.+?)\s+(?:(?:paths?|branches?|routes?|cases?)\s+)?(?:both|each|all)\s+(.+)$/iu;
 
@@ -228,7 +204,6 @@ interface BorrowedStep {
 	readonly step: string;
 	readonly given: string[];
 	readonly borrowers: string[];
-	/** The arrows a fix removes: each borrower's into the step, and on from a copy only it reaches. */
 	readonly arrows: readonly (readonly [string, string])[];
 }
 
@@ -264,7 +239,6 @@ function sharedStep(
 	const given = items.map(matchNode);
 	if (items.length < 2 || given.some((index) => index === undefined)) return undefined;
 	const givenIds = new Set(given.map((index) => ids[index ?? -1] ?? ""));
-	// The step: the nodes the rest names in full, the longest such label, every copy of it.
 	const said = new Set(stems(shared[2] ?? ""));
 	const named = nodes.flatMap((node, index) => {
 		const wanted = stems(node.label);
@@ -282,8 +256,7 @@ function sharedStep(
 	return step.size === 0 ? undefined : { sentence, givenIds, step };
 }
 
-// What the listed branches reach on their way to the step: a sibling that merges into it
-// shares their path rather than borrowing the step.
+// A sibling that merges into the listed branches' path shares it rather than borrowing the step.
 function listedPathOf(graph: StepGraph, shared: SharedStep): Set<string> {
 	const listedPath = new Set<string>(shared.givenIds);
 	for (const queue = [...shared.givenIds]; queue.length > 0;) {
@@ -310,8 +283,6 @@ function borrowingOf(request: string, graph: StepGraph, shared: SharedStep): Bor
 	};
 }
 
-// Another sentence may give the step to a branch too: "production also runs smoke tests"
-// names the step in full and a word of that branch no listed branch has.
 function statedElsewhere(borrowing: Borrowing, id: string): boolean {
 	const { nodes, ids } = borrowing.graph;
 	return borrowing.request
@@ -337,7 +308,6 @@ function isDecision(graph: StepGraph, id: string): boolean {
 }
 
 // A choice drawn as a chain of decisions ("Deploy issue?" no to "Code issue?") offers each
-// later decision's branches beside the earlier ones.
 function branches(borrowing: Borrowing, parent: string, seen: Set<string>): string[] {
 	return (borrowing.graph.targets.get(parent) ?? []).flatMap((child) => {
 		if (seen.has(child)) return [];
@@ -355,7 +325,6 @@ function isPlainStep(borrowing: Borrowing, id: string): boolean {
 }
 
 // A branch may start a few plain steps before a listed one ("Deploy issue" then "Roll back"),
-// and a sibling may run a few plain steps before it reaches the shared step.
 function branchHead(borrowing: Borrowing, id: string): string {
 	const { sources, targets } = borrowing.graph;
 	let head = id;
@@ -373,7 +342,6 @@ function branchHead(borrowing: Borrowing, id: string): string {
 	return head;
 }
 
-/** A sibling's own run of plain steps straight into the step, if it shares none of them. */
 function runInto(borrowing: Borrowing, id: string): string[] | undefined {
 	const run = [id];
 	for (let hops = 0; hops < 4; hops += 1) {
@@ -402,7 +370,6 @@ function borrowersOf(borrowing: Borrowing): Set<string> {
 				)
 					continue;
 				const run = runInto(borrowing, child);
-				// The request may give the step to that branch elsewhere: "Production also runs smoke tests".
 				if (run && !run.some((id) => statedElsewhere(borrowing, id)))
 					borrowers.add(run.at(-1) ?? child);
 			}
@@ -433,12 +400,6 @@ function borrowedStep(borrowing: Borrowing, borrowers: ReadonlySet<string>): Bor
 	};
 }
 
-/**
- * A step the request gives to listed branches ("A and B both check stock") that the diagram also
- * gives a sibling branch the request leaves out: a branch of the same decision, or of a decision
- * chained to it, leads into it through plain steps alone. Each listed branch and the step must
- * name nodes unmistakably.
- */
 export function borrowedSteps(
 	request: string,
 	nodes: readonly FlowchartNode[],
@@ -458,10 +419,6 @@ export function borrowedSteps(
 	return found;
 }
 
-/**
- * A stated step drawn as several nodes of one label where some copies continue and others end
- * there, as when a branch that should rejoin a step gets a dead-end copy of it instead.
- */
 function splitSteps(
 	request: string,
 	nodes: readonly FlowchartNode[],

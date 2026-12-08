@@ -1,4 +1,3 @@
-/** The incident flow with the bridge straight below the fix check, whose escalation once swung left around it into the bridge's side instead of dropping straight in. From a live eval sample (Sonnet, round 20). */
 export default {
 	id: "incident-escalation",
 	title: "Incident Escalation",

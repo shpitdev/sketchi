@@ -27,7 +27,6 @@ import rolloutFailures from "./routing/rollout-failures";
 import cacheLookup from "./routing/cache-lookup";
 import incidentEscalationLeftToRight from "./routing/incident-escalation-left-to-right";
 
-/** Readability regressions from normalized flowchart specs. */
 export const routingFixtures = {
 	"package-chain": parseFlowchartDiagram({
 		...packageChain,
@@ -151,11 +150,6 @@ export const routingFixtures = {
 	}).pipe(Result.getOrThrow),
 };
 
-/**
- * The incident escalation flow asked for left to right, whose yes branch and
- * Monitoring's line both run beneath the queue row into Resolve incident, as a
- * generated sample drew it.
- */
 export const leftToRightIncidentFlowchart = parseFlowchartDiagram({
 	...incidentEscalationLeftToRight,
 	type: "flowchart",

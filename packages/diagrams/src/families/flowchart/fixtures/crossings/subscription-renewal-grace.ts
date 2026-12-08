@@ -1,4 +1,3 @@
-/** Renewal dunning whose grace-period loop returns to the first reminder, nested inside the retry loop. From a generated eval sample. */
 export default {
 	id: "subscription-renewal-dunning",
 	title: "Subscription renewal dunning",

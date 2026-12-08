@@ -1,8 +1,3 @@
-/**
- * The hybrid setup asked for left to right, whose cloud a top-level wrap hung
- * under the data center, the ERP's line running down and back left to the VPN
- * gateway. From a generated eval sample (Sol, the real-voice v2 prompt, #584).
- */
 export default {
 	id: "hybrid-order-processing-aws-eu-west-1",
 	title: "Hybrid order processing — AWS eu-west-1",

@@ -78,7 +78,6 @@ export const pharmaBatchDispositionFlowchart = parseFlowchartDiagram({
 	},
 }).pipe(Result.getOrThrow);
 
-/** A deploy flow whose nodes carry catalog logos, like the marketing hero. */
 export const deployPipelineLogoFlowchart = parseFlowchartDiagram({
 	id: "deploy-pipeline-logos",
 	title: "Deploy pipeline",
@@ -123,10 +122,6 @@ export const deployPipelineLogoFlowchart = parseFlowchartDiagram({
 	},
 }).pipe(Result.getOrThrow);
 
-/**
- * A request flow whose Vercel group draws its platform's logo before its name,
- * among node logos (Frontierclimb r23 ai-app-stack-logos s4).
- */
 export const requestFlowGroupLogoFlowchart = parseFlowchartDiagram({
 	id: "request-flow-group-logo",
 	title: "Request flow",
