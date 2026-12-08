@@ -12,8 +12,9 @@ import { describe, expect, it } from "vitest";
 import { parseChartDiagram, type ChartDiagram } from "../document";
 
 import { readChartMarks } from "../readout";
-import { chartBarOrientation, renderChartDiagram } from "../render";
-import { formatValue, piePercentages, unitParts } from "../scale";
+import { chartBarOrientation } from "../layout/bar-geometry";
+import { formatValue, piePercentages, unitParts } from "../layout/value-scale";
+import { renderChartDiagram } from "../render/render-chart";
 
 interface Box {
 	readonly left: number;

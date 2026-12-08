@@ -11,7 +11,7 @@ import {
 	type CanvasSpec,
 } from "@sketchi/drawing";
 
-import { formatValue, unitParts } from "../chart/scale";
+import { formatValue, unitParts } from "../chart/layout/value-scale";
 import {
 	layoutSankeyDiagram,
 	polygonBounds,

@@ -6,7 +6,7 @@ import {
 	type ChartDiagram,
 	type ChartKind,
 } from "@sketchi/diagrams/families/chart/document";
-import { formatValue, unitParts } from "@sketchi/diagrams/families/chart/scale";
+import { formatValue, unitParts } from "@sketchi/diagrams/families/chart/layout/value-scale";
 import { readChartMarks } from "@sketchi/diagrams/families/chart/readout";
 
 import type { DiagramScenarioDifficulty } from "./diagram-scenarios";

@@ -67,9 +67,9 @@
 			"types": "./dist/families/chart/readout.d.ts",
 			"default": "./dist/families/chart/readout.js"
 		},
-		"./families/chart/scale": {
-			"types": "./dist/families/chart/scale.d.ts",
-			"default": "./dist/families/chart/scale.js"
+		"./families/chart/layout/value-scale": {
+			"types": "./dist/families/chart/layout/value-scale.d.ts",
+			"default": "./dist/families/chart/layout/value-scale.js"
 		},
 		"./families/class/document": {
 			"types": "./dist/families/class/document.d.ts",

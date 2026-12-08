@@ -10,7 +10,7 @@ import {
 	validateChartDiagram,
 	counts,
 } from "./document";
-import { renderChartDiagram } from "./render";
+import { renderChartDiagram } from "./render/render-chart";
 
 export const chartBuild = defineBuild({
 	publishedIssues: PublishedBuildIssue,

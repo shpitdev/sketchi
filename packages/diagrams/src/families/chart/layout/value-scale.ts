@@ -1,5 +1,3 @@
-/** Value scales, tick choice and number formatting for native charts. */
-
 export interface ValueScale {
 	readonly min: number;
 	readonly max: number;
