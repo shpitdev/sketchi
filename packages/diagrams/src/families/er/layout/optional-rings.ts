@@ -20,6 +20,8 @@ export interface OptionalRing {
 	readonly index: number;
 	readonly x: number;
 	readonly y: number;
+	readonly width: number;
+	readonly height: number;
 }
 
 function optional(cardinality: ErCardinality): boolean {
@@ -39,7 +41,14 @@ function ringAt(
 	const length = next ? Math.hypot(next.x - tip.x, next.y - tip.y) : 1;
 	const [dx, dy] = next ? [(next.x - tip.x) / length, (next.y - tip.y) / length] : [1, 0];
 	const center = { x: tip.x + dx * distance, y: tip.y + dy * distance };
-	return { entity, index, x: center.x - RING_SIZE / 2, y: center.y - RING_SIZE / 2 };
+	return {
+		entity,
+		index,
+		x: center.x - RING_SIZE / 2,
+		y: center.y - RING_SIZE / 2,
+		width: RING_SIZE,
+		height: RING_SIZE,
+	};
 }
 
 export function placeOptionalRings(

@@ -15,19 +15,17 @@ import { type GraphAnchor } from "../../graph/graph-options";
 import { arrowCrossings, arrowDetour } from "../../graph/layout-defects";
 import { renderGraphDiagram } from "../../graph/render-graph/render-graph";
 import { type ErPlacementOptions } from "./layout/columns";
-import { type OptionalRing, RING_SIZE, placeOptionalRings } from "./layout/optional-rings";
+import { layoutErDiagram } from "./layout/er-diagram-layout";
+import { type OptionalRing, RING_SIZE } from "./layout/optional-rings";
 import { type Candidate, candidateEnds, placeTables } from "./layout/place-tables";
 import { END_RUN, MARK_REACH, PORT_STEP, endAnchors } from "./layout/ports";
 import { type Link, linkOf } from "./layout/relationship-ends";
 import {
-	FIELD_FONT_SIZE,
-	NAME_FONT_SIZE,
 	type PlacedTable,
 	ROW_HEIGHT,
 	type Table,
 	type TableColumn,
 	measureTable,
-	placeTable,
 } from "./layout/table-boxes";
 import { grownCandidate } from "./layout/table-growth";
 
@@ -420,7 +418,7 @@ function tableElements(
 		x: placed.nameText.x,
 		y: placed.nameText.y,
 		text: table.name,
-		fontSize: NAME_FONT_SIZE,
+		fontSize: placed.nameText.fontSize,
 		maxWidth: placed.nameText.maxWidth,
 		groupIds,
 	};
@@ -443,8 +441,8 @@ function cellElements(placed: PlacedTable, groupIds: string[]): TextSceneElement
 			x: cell.x,
 			y: cell.y,
 			text: cell.text,
-			fontSize: FIELD_FONT_SIZE,
-			lineHeight: ROW_HEIGHT / FIELD_FONT_SIZE,
+			fontSize: cell.fontSize,
+			lineHeight: cell.lineHeight,
 			maxWidth: cell.maxWidth,
 			textAlign: "left",
 			...(textColor ? { textColor } : {}),
@@ -486,8 +484,8 @@ function ringElement(ring: OptionalRing, diagram: ErDiagram): NodeSceneElement {
 		shape: "circle",
 		x: ring.x,
 		y: ring.y,
-		width: RING_SIZE,
-		height: RING_SIZE,
+		width: ring.width,
+		height: ring.height,
 		label: "Optional end",
 		fillColor: diagram.style.backgroundColor,
 		fillStyle: "solid",
@@ -516,14 +514,19 @@ export function renderErDiagram(diagram: ErDiagram): CanvasSpec {
 			element.type === "node" ? [[element.nodeId, element] as const] : [],
 		),
 	);
-	const drawnTables = diagram.entities.map((entity) =>
-		tableElements(placeTable(tables.get(entity.id)!, frames.get(entity.id)!), diagram),
-	);
-	const linkById = new Map(links.map((link) => [link.relationship.id, link]));
 	const routed = scene.elements.filter(
 		(element): element is ArrowSceneElement => element.type === "arrow",
 	);
-	const rings = placeOptionalRings(routed, linkById).map((ring) => ringElement(ring, diagram));
+	const layout = layoutErDiagram(
+		diagram.entities.map((entity) => entity.id),
+		tables,
+		frames,
+		routed,
+		links,
+	);
+	const drawnTables = layout.tables.map((placed) => tableElements(placed, diagram));
+	const rings = layout.rings.map((ring) => ringElement(ring, diagram));
+	const linkById = new Map(links.map((link) => [link.relationship.id, link]));
 	const arrows = routed.map((element): ArrowSceneElement => {
 		const link = linkById.get(element.edgeId)!;
 		return {
