@@ -4,13 +4,12 @@ import { PublishedBuildIssue } from "../../build/build-issue";
 import {
 	ClassDocument,
 	ClassDiagram,
-	ClassValidationError,
 	ClassValidationIssueCodeSchema,
-	normalizeClass,
-	validateClassDiagram,
-	resolveClassShorthand,
-	counts,
-} from "./document";
+} from "./document/class-schemas";
+import { ClassValidationError, validateClassDiagram } from "./document/validation";
+import { normalizeClass } from "./document/normalize";
+import { resolveClassShorthand } from "./document/resolve-shorthand";
+import { counts } from "./document/diagram-counts";
 import { renderClassDiagram } from "./render";
 
 /** Class authoring policy; shared build owns decoding, delivery and the response envelope. */

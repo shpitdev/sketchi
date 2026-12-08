@@ -1,10 +1,7 @@
 // Positive fixtures deliberately unwrap Results: failure here is invalid test/story data, not user input.
-import {
-	type ClassDiagram,
-	type ClassRelationshipKind,
-	parseClassDiagram,
-	resolveClassShorthand,
-} from "../document";
+import { type ClassDiagram, type ClassRelationshipKind } from "../document/class-schemas";
+import { parseClassDiagram } from "../document/validation";
+import { resolveClassShorthand } from "../document/resolve-shorthand";
 import { renderDiagram } from "../../../family-registry";
 import {
 	type AxisAlignedSegment,

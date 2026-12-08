@@ -7,7 +7,7 @@ import { docs as chartFamilyDocs } from "./families/chart/docs";
 import * as chartFamily from "./families/chart/document";
 import { chartBuild } from "./families/chart/build";
 import { docs as classFamilyDocs } from "./families/class/docs";
-import * as classFamily from "./families/class/document";
+import { classFixture } from "./families/class/document/sample-class-diagram";
 import { classBuild } from "./families/class/build";
 import { docs as erFamilyDocs } from "./families/er/docs";
 import * as erFamily from "./families/er/document";
@@ -406,8 +406,8 @@ const classDiagramDescriptor = family({
 	canvasRoles: { "class-box": (_scene, node) => isStructurallyValidClassBox(node) },
 	build: classBuild,
 	...fromBuild(classBuild),
-	coverage: coverage(classFamily.classFixture.type, classCoverage),
-	fixture: classFamily.classFixture,
+	coverage: coverage(classFixture.type, classCoverage),
+	fixture: classFixture,
 	docs: classFamilyDocs,
 	toolLabels: (spec) => spec.classes.map((node) => node.name ?? node.id),
 });

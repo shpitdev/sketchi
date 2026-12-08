@@ -1,9 +1,7 @@
 import { Result } from "effect";
 import {
-	type AxisAlignedSegment,
 	type CanvasArrowhead,
 	type CanvasStrokeStyle,
-	estimateTextWidth,
 	routingQualityFindings,
 	routingQualityScale,
 	segmentsFromPoints,
@@ -15,59 +13,34 @@ import {
 } from "@sketchi/drawing";
 import {
 	type ClassDiagram,
-	type ClassNode,
 	type ClassRelationship,
 	type ClassRelationshipKind,
-	classAttributeText,
-	classKeywordLine,
-	classMethodText,
-	classNodeName,
 	hasClassEnds,
-	isClassGeneralization,
-} from "./document";
+} from "./document/class-schemas";
 import { type GraphInput } from "../../graph/graph-input";
-
-import {
-	CLASS_END_RUN,
-	type ClassLayoutLink,
-	type ClassPlacement,
-	type ClassPlacementOptions,
-	placeClasses,
-} from "./layout";
 import { arrowCrossings, arrowDetour } from "../../graph/layout-defects";
 import { renderGraphDiagram } from "../../graph/render-graph/render-graph";
+import {
+	type ClassBox,
+	MEMBER_FONT_SIZE,
+	MEMBER_ROW,
+	NAME_FONT_SIZE,
+	NAME_LINE,
+	measureClassBox,
+	placeClassBox,
+} from "./layout/class-boxes";
+import { classLayoutBoxes, classLayoutLinks } from "./layout/class-graph";
+import { LABEL_ROOM_PREFIX, labelRooms } from "./layout/label-rooms";
+import { type ClassPlacement, placeClasses } from "./layout/place-classes";
+import { type ClassPlacementOptions } from "./layout/placement-options";
+import { CLASS_END_RUN } from "./layout/placement-spacing";
+import {
+	LABEL_FONT_SIZE,
+	type PlacedLabel,
+	type RelationshipRoute,
+	placeRelationshipLabels,
+} from "./layout/relationship-labels";
 
-/** The name compartment: one 16 px line for the name, another over it for a keyword. */
-const NAME_FONT_SIZE = 16;
-const NAME_LINE = 22;
-const NAME_PADDING = 10;
-/** Member rows: one line of 14 px text each, 22 units apart. */
-const MEMBER_FONT_SIZE = 14;
-const MEMBER_ROW = 22;
-const COMPARTMENT_PADDING = 6;
-/** An empty compartment still shows, as UML draws one. */
-const EMPTY_COMPARTMENT = 14;
-const CELL_PADDING = 12;
-const MIN_BOX_WIDTH = 140;
-/** Multiplicities, roles and relationship names. */
-const LABEL_FONT_SIZE = 13;
-const LABEL_HEIGHT = Math.ceil(LABEL_FONT_SIZE * 1.35);
-/** A label stands this far beside its line, clear of the widest head (an open arrow's wings). */
-const LABEL_OFFSET = 10;
-/** Room kept between a label and every box, line and other label. */
-const LABEL_CLEARANCE = 3;
-/**
- * A label reads as its own line's only when every other line stands half again
- * as far off as its own, and at least this much further.
- */
-const ATTRIBUTION_RATIO = 1.5;
-const ATTRIBUTION_MARGIN = 8;
-/**
- * A multiplicity or role reads as its own end's only when its middle stands
- * this near the end's tip and, by the rule above, the line's other tip
- * stands clearly further off.
- */
-const END_LABEL_REACH = 110;
 /** Past this, a layout's export reads poorly; a candidate pays for any excess. */
 const READABLE_ASPECT = 2.5;
 const NAME_FILL = "#efe6ec";
@@ -119,132 +92,10 @@ export function classRelationshipHeads(
 		: style;
 }
 
-/** A class box's size and the text of its compartments. */
-interface Box {
-	readonly node: ClassNode;
-	readonly name: string;
-	readonly heading: string;
-	readonly width: number;
-	readonly height: number;
-	readonly band: number;
-	readonly attributesHeight: number;
-	readonly methodsHeight: number;
-	readonly attributes: readonly string[];
-	readonly methods: readonly string[];
-}
-
-const compartment = (lines: readonly string[]) =>
-	lines.length > 0 ? 2 * COMPARTMENT_PADDING + lines.length * MEMBER_ROW : EMPTY_COMPARTMENT;
-
-function boxOf(node: ClassNode): Box {
-	const name = classNodeName(node).trim();
-	const keyword = classKeywordLine(node);
-	const attributes = node.attributes.map(classAttributeText);
-	const methods = node.methods.map(classMethodText);
-	const widest = Math.max(
-		estimateTextWidth(name, NAME_FONT_SIZE),
-		keyword ? estimateTextWidth(keyword, NAME_FONT_SIZE) : 0,
-		...[...attributes, ...methods].map((line) => estimateTextWidth(line, MEMBER_FONT_SIZE)),
-	);
-	const band = (keyword ? 2 : 1) * NAME_LINE + 2 * NAME_PADDING;
-	const [attributesHeight, methodsHeight] = [compartment(attributes), compartment(methods)];
-	return {
-		node,
-		name,
-		heading: keyword ? `${keyword}\n${name}` : name,
-		width: Math.max(MIN_BOX_WIDTH, Math.ceil(widest) + 2 * CELL_PADDING),
-		height: band + attributesHeight + methodsHeight,
-		band,
-		attributesHeight,
-		methodsHeight,
-		attributes,
-		methods,
-	};
-}
-
-/** The labels each end of a relationship carries: its multiplicity and its role. */
-function endLabels(relationship: ClassRelationship, end: "from" | "to"): string[] {
-	return [
-		relationship[end === "from" ? "fromMultiplicity" : "toMultiplicity"],
-		relationship[end === "from" ? "fromRole" : "toRole"],
-	].flatMap((text) => (text ? [text.trim()] : []));
-}
-
-const labelWidth = (text: string) => Math.ceil(estimateTextWidth(text, LABEL_FONT_SIZE)) + 2;
-
-/** A label broken at spaces into `lines` lines, the widest as narrow as it can be, never mid-word. */
-function wrapLabel(text: string, lines: number): string {
-	const words = text.split(/\s+/u);
-	if (lines <= 1 || words.length < lines) return text;
-	const width = (from: number, to: number) =>
-		estimateTextWidth(words.slice(from, to).join(" "), LABEL_FONT_SIZE);
-	// The narrowest widest line for the words from `from` on, over `count` lines.
-	const memo = new Map<string, { readonly widest: number; readonly breaks: readonly number[] }>();
-	const best = (from: number, count: number): { widest: number; breaks: readonly number[] } => {
-		if (count === 1) return { widest: width(from, words.length), breaks: [] };
-		const key = `${from}:${count}`;
-		const known = memo.get(key);
-		if (known) return known;
-		let choice = { widest: Infinity, breaks: [] as readonly number[] };
-		for (let to = from + 1; to <= words.length - count + 1; to += 1) {
-			const rest = best(to, count - 1);
-			const widest = Math.max(width(from, to), rest.widest);
-			if (widest < choice.widest) choice = { widest, breaks: [to, ...rest.breaks] };
-		}
-		memo.set(key, choice);
-		return choice;
-	};
-	const breaks = [0, ...best(0, lines).breaks, words.length];
-	return breaks
-		.slice(1)
-		.map((to, index) => words.slice(breaks[index], to).join(" "))
-		.join("\n");
-}
-
-/** Node ids of the room held for labels while routing; never drawn. */
-const LABEL_ROOM_PREFIX = "label-room:";
-
-/**
- * Room beside each end of a line between neighbors in a row that carries a
- * multiplicity or role: a band above and below the line along its labels'
- * width, so no other line routes through where they will stand.
- */
-function labelRooms(
-	diagram: ClassDiagram,
-	placement: ClassPlacement,
-): Map<string, { x: number; y: number; width: number; height: number }> {
-	const rooms = new Map<string, { x: number; y: number; width: number; height: number }>();
-	for (const relationship of diagram.relationships) {
-		for (const end of ["from", "to"] as const) {
-			const anchor = placement.anchors.get(
-				`${relationship.id}:${end === "from" ? "source" : "target"}`,
-			);
-			const box = placement.boxes.get(relationship[end].trim());
-			const labels = endLabels(relationship, end);
-			if (!anchor || !box || labels.length === 0) continue;
-			if (anchor.side !== "left" && anchor.side !== "right") continue;
-			const width = Math.max(...labels.map(labelWidth)) + 8;
-			const y = box.y + box.height / 2 + anchor.offset;
-			const x = anchor.side === "right" ? box.x + box.width + 2 : box.x - 2 - width;
-			for (const [band, top] of [
-				["above", y - LABEL_OFFSET + 4 - LABEL_HEIGHT],
-				["below", y + LABEL_OFFSET - 4],
-			] as const)
-				rooms.set(`${LABEL_ROOM_PREFIX}${relationship.id}:${end}:${band}`, {
-					x,
-					y: top,
-					width,
-					height: LABEL_HEIGHT,
-				});
-		}
-	}
-	return rooms;
-}
-
 /** Route one placement's relationships between their pinned ends. */
 function routedScene(
 	diagram: ClassDiagram,
-	boxes: ReadonlyMap<string, Box>,
+	boxes: ReadonlyMap<string, ClassBox>,
 	placement: ClassPlacement,
 ): CanvasSpec {
 	const rooms = labelRooms(diagram, placement);
@@ -393,27 +244,10 @@ function classBoxes(scene: CanvasSpec): NodeSceneElement[] {
 /** Route each distinct candidate placement, keep the one that reads best, and place its labels. */
 function bestScene(
 	diagram: ClassDiagram,
-	boxes: ReadonlyMap<string, Box>,
-): { readonly scene: CanvasSpec; readonly labels: readonly TextSceneElement[] } {
-	const links: ClassLayoutLink[] = diagram.relationships.map((relationship) => ({
-		id: relationship.id,
-		from: relationship.from.trim(),
-		to: relationship.to.trim(),
-		generalization: isClassGeneralization(relationship.kind),
-		whole: relationship.kind === "composition" || relationship.kind === "aggregation",
-		fromLabel: Math.max(0, ...endLabels(relationship, "from").map(labelWidth)),
-		toLabel: Math.max(0, ...endLabels(relationship, "to").map(labelWidth)),
-		label: relationship.label ? labelWidth(relationship.label.trim()) : 0,
-	}));
-	const layoutBoxes = diagram.classes.map((node) => {
-		const box = boxes.get(node.id)!;
-		return {
-			id: node.id,
-			width: box.width,
-			height: box.height,
-			dividers: [box.band, box.band + box.attributesHeight],
-		};
-	});
+	boxes: ReadonlyMap<string, ClassBox>,
+): { readonly scene: CanvasSpec; readonly labels: readonly PlacedLabel[] } {
+	const links = classLayoutLinks(diagram);
+	const layoutBoxes = classLayoutBoxes(diagram, boxes);
 	const options = diagram.classes.length > LARGE_MODEL ? PLACEMENTS.slice(0, 2) : PLACEMENTS;
 	const tried = new Set<string>();
 	type Routed = { cost: number; counts: RoutedCounts; scene: CanvasSpec };
@@ -456,9 +290,9 @@ function bestScene(
 	// a label read as another line's misleads a reader more than a jog does.
 	const labelled = (routed: Routed) => ({
 		...routed,
-		labels: placeLabels(
+		labels: placeRelationshipLabels(
 			diagram,
-			routed.scene.elements.filter((e): e is ArrowSceneElement => e.type === "arrow"),
+			relationshipRoutes(routed.scene),
 			classBoxes(routed.scene),
 		),
 	});
@@ -484,19 +318,34 @@ function bestScene(
 		)
 			chosen = routed;
 	}
-	return { scene: chosen.scene, labels: chosen.labels.texts };
+	return { scene: chosen.scene, labels: chosen.labels.labels };
+}
+
+function relationshipRoutes(scene: CanvasSpec): RelationshipRoute[] {
+	return scene.elements.flatMap((element) =>
+		element.type === "arrow"
+			? [
+					{
+						id: element.edgeId,
+						points: element.points,
+						fromClass: element.sourceNodeId,
+						toClass: element.targetNodeId,
+					},
+				]
+			: [],
+	);
 }
 
 /** A class's elements: its outline, its name band, its methods compartment and their texts. */
 function boxElements(
-	box: Box,
+	box: ClassBox,
 	at: NodeSceneElement,
 	diagram: ClassDiagram,
 ): { readonly nodes: NodeSceneElement[]; readonly texts: TextSceneElement[] } {
 	const { id } = box.node;
 	const groupIds = [`class:${id}`];
 	// The layout may grow a box past its text to give each line end its port.
-	const [width, height] = [at.width, at.height];
+	const placed = placeClassBox(box, at);
 	const shape = (
 		suffix: string,
 		kind: string,
@@ -510,383 +359,64 @@ function boxElements(
 		kind,
 		rendererRole: "class-box",
 		shape: "rectangle",
-		x: at.x,
+		x: placed.x,
 		y,
-		width,
+		width: placed.width,
 		height: tall,
 		label: box.name,
 		...(fill ? { fillColor: fill, fillStyle: "solid" as const } : {}),
 		groupIds,
 	});
-	const outline = shape("", "class", at.y, height, diagram.style.backgroundColor);
-	const band = shape(":name", "class-name", at.y, box.band, NAME_FILL);
-	const methodsTop = at.y + box.band + box.attributesHeight;
-	const methods = shape(":methods", "class-methods", methodsTop, at.y + height - methodsTop);
+	const outline = shape("", "class", placed.y, placed.height, diagram.style.backgroundColor);
+	const band = shape(":name", "class-name", placed.y, placed.nameBandHeight, NAME_FILL);
+	const methods = shape(":methods", "class-methods", placed.methodsTop, placed.methodsHeight);
 	const texts: TextSceneElement[] = [
 		{
 			type: "text",
 			id: `label:${id}:name`,
 			containerId: band.id,
-			x: at.x + width / 2,
-			y: at.y + box.band / 2,
+			x: placed.name.x,
+			y: placed.name.y,
 			text: box.heading,
 			fontSize: NAME_FONT_SIZE,
 			lineHeight: NAME_LINE / NAME_FONT_SIZE,
-			maxWidth: width - 2 * CELL_PADDING,
+			maxWidth: placed.name.maxWidth,
 			...(box.heading !== box.name ? { textColor: KEYWORD_COLOR } : {}),
 			groupIds,
 		},
 	];
-	// Converted text is centered on its point; each compartment's starts at its left edge.
-	const lines = (suffix: string, rows: readonly string[], top: number) => {
-		if (rows.length === 0) return;
-		const height = rows.length * MEMBER_ROW;
-		const width = Math.ceil(
-			Math.max(...rows.map((row) => estimateTextWidth(row, MEMBER_FONT_SIZE))),
-		);
+	for (const [suffix, rows, spot] of [
+		["attributes", box.attributes, placed.attributesText],
+		["methods", box.methods, placed.methodsText],
+	] as const) {
+		if (spot === undefined) continue;
 		texts.push({
 			type: "text",
 			id: `text:${id}:${suffix}`,
-			x: at.x + CELL_PADDING + width / 2,
-			y: top + COMPARTMENT_PADDING + height / 2,
+			x: spot.x,
+			y: spot.y,
 			text: rows.join("\n"),
 			fontSize: MEMBER_FONT_SIZE,
 			lineHeight: MEMBER_ROW / MEMBER_FONT_SIZE,
-			maxWidth: width,
+			maxWidth: spot.width,
 			textAlign: "left",
 			groupIds,
 		});
-	};
-	lines("attributes", box.attributes, at.y + box.band);
-	lines("methods", box.methods, methodsTop);
+	}
 	return { nodes: [outline, band, methods], texts };
 }
 
-interface Rect {
-	readonly left: number;
-	readonly top: number;
-	readonly right: number;
-	readonly bottom: number;
-}
-
-function rectsOverlap(a: Rect, b: Rect, gap: number): boolean {
-	return (
-		a.left < b.right + gap &&
-		b.left < a.right + gap &&
-		a.top < b.bottom + gap &&
-		b.top < a.bottom + gap
-	);
-}
-
-function rectTouchesSegment(rect: Rect, segment: AxisAlignedSegment, gap: number): boolean {
-	return segment.orientation === "horizontal"
-		? segment.staticCoordinate > rect.top - gap &&
-				segment.staticCoordinate < rect.bottom + gap &&
-				segment.max > rect.left - gap &&
-				segment.min < rect.right + gap
-		: segment.staticCoordinate > rect.left - gap &&
-				segment.staticCoordinate < rect.right + gap &&
-				segment.max > rect.top - gap &&
-				segment.min < rect.bottom + gap;
-}
-
-function rectSegmentDistance(rect: Rect, segment: AxisAlignedSegment): number {
-	const [x0, x1, y0, y1] =
-		segment.orientation === "horizontal"
-			? [segment.min, segment.max, segment.staticCoordinate, segment.staticCoordinate]
-			: [segment.staticCoordinate, segment.staticCoordinate, segment.min, segment.max];
-	return Math.hypot(
-		Math.max(0, rect.left - x1, x0 - rect.right),
-		Math.max(0, rect.top - y1, y0 - rect.bottom),
-	);
-}
-
-/**
- * Where a label may go along one run of a line, nearest its start first: on
- * either side of the run, `along` units out from the run's start.
- */
-function* labelSpots(
-	from: { readonly x: number; readonly y: number },
-	to: { readonly x: number; readonly y: number },
-	width: number,
-	height: number,
-	sides: readonly (-1 | 1)[],
-	start: number,
-): Generator<Rect> {
-	const length = Math.hypot(to.x - from.x, to.y - from.y);
-	if (length < 1) return;
-	const [dx, dy] = [(to.x - from.x) / length, (to.y - from.y) / length];
-	const extent = Math.abs(dx) > 0.5 ? width : height;
-	for (let along = start; along + extent <= Math.max(length, start + extent); along += 6) {
-		for (const side of sides) {
-			if (Math.abs(dx) > 0.5) {
-				// A horizontal run: the label above (-1) or below (1) it.
-				const left = dx > 0 ? from.x + along : from.x - along - width;
-				const top = side < 0 ? from.y - LABEL_OFFSET + 4 - height : from.y + LABEL_OFFSET - 4;
-				yield { left, top, right: left + width, bottom: top + height };
-			} else {
-				// A vertical run: the label right (1) or left (-1) of it.
-				const top = dy > 0 ? from.y + along : from.y - along - height;
-				const left = side > 0 ? from.x + LABEL_OFFSET : from.x - LABEL_OFFSET - width;
-				yield { left, top, right: left + width, bottom: top + height };
-			}
-		}
-		if (along + extent >= length) break;
-	}
-}
-
-function rectPointDistance(rect: Rect, point: { readonly x: number; readonly y: number }): number {
-	return Math.hypot(
-		Math.max(0, rect.left - point.x, point.x - rect.right),
-		Math.max(0, rect.top - point.y, point.y - rect.bottom),
-	);
-}
-
-/** A route from its start up to halfway along it. */
-function halfway(points: readonly { x: number; y: number }[]): { x: number; y: number }[] {
-	const lengths = points
-		.slice(1)
-		.map((point, index) => Math.hypot(point.x - points[index]!.x, point.y - points[index]!.y));
-	let rest = lengths.reduce((sum, length) => sum + length, 0) / 2;
-	const half = [points[0]!];
-	for (const [index, length] of lengths.entries()) {
-		const [from, to] = [points[index]!, points[index + 1]!];
-		if (length >= rest) {
-			const t = length > 0 ? rest / length : 0;
-			half.push({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t });
-			break;
-		}
-		half.push(to);
-		rest -= length;
-	}
-	return half;
-}
-
-/**
- * Place each multiplicity and role beside its end's first run, the two on
- * opposite sides of the line, and each relationship's name beside its
- * longest run, every one clear of the boxes, the lines and the others, and
- * clearly nearer its own line than any other, so none reads as another's;
- * a multiplicity or role also stays beside its own end's tip, clearly nearer
- * it than the line's other tip, so none reads as the other end's.
- */
-function placeLabels(
-	diagram: ClassDiagram,
-	arrows: readonly ArrowSceneElement[],
-	boxes: readonly NodeSceneElement[],
-): { readonly texts: readonly TextSceneElement[]; readonly unclear: number } {
-	const boxRects = boxes.map((box) => ({
-		left: box.x,
-		top: box.y,
-		right: box.x + box.width,
-		bottom: box.y + box.height,
+function labelElements(labels: readonly PlacedLabel[]): TextSceneElement[] {
+	return labels.map(({ id, text, rect, groupId }) => ({
+		type: "text",
+		id,
+		x: (rect.left + rect.right) / 2,
+		y: (rect.top + rect.bottom) / 2,
+		text,
+		fontSize: LABEL_FONT_SIZE,
+		maxWidth: rect.right - rect.left,
+		...(groupId ? { groupIds: [groupId] } : {}),
 	}));
-	const owned = arrows.flatMap((arrow) =>
-		segmentsFromPoints(arrow.points).map((segment) => ({ owner: arrow.edgeId, segment })),
-	);
-	const segments = owned.map((run) => run.segment);
-	const placed: Rect[] = [];
-	const collisions = (rect: Rect) =>
-		boxRects.filter((box) => rectsOverlap(rect, box, LABEL_CLEARANCE)).length +
-		segments.filter((segment) => rectTouchesSegment(rect, segment, LABEL_CLEARANCE)).length +
-		placed.filter((other) => rectsOverlap(rect, other, LABEL_CLEARANCE)).length;
-	const free = (rect: Rect) => collisions(rect) === 0;
-	const anywhere = () => free;
-	// The text as drawn within its room.
-	const drawnRect = (text: string, rect: Rect): Rect => {
-		const inset = {
-			x: (labelWidth(text) - estimateTextWidth(text, LABEL_FONT_SIZE)) / 2,
-			y: (text.split("\n").length * (LABEL_HEIGHT - LABEL_FONT_SIZE * 1.35)) / 2,
-		};
-		return {
-			left: rect.left + inset.x,
-			top: rect.top + inset.y,
-			right: rect.right - inset.x,
-			bottom: rect.bottom - inset.y,
-		};
-	};
-	// Free, and the text as drawn within its room stands clearly nearer its own line.
-	const attributed = (owner: string, text: string) => (rect: Rect) => {
-		if (!free(rect)) return false;
-		const drawn = drawnRect(text, rect);
-		let [own, other] = [Infinity, Infinity];
-		for (const run of owned) {
-			const distance = rectSegmentDistance(drawn, run.segment);
-			if (run.owner === owner) own = Math.min(own, distance);
-			else other = Math.min(other, distance);
-		}
-		return other >= Math.max(ATTRIBUTION_RATIO * own, own + ATTRIBUTION_MARGIN);
-	};
-	const texts: TextSceneElement[] = [];
-	// Labels no spot left clearly their own line's.
-	let unclear = 0;
-	const add = (id: string, text: string, rect: Rect, groupId?: string) => {
-		placed.push(rect);
-		texts.push({
-			type: "text",
-			id,
-			x: (rect.left + rect.right) / 2,
-			y: (rect.top + rect.bottom) / 2,
-			text,
-			fontSize: LABEL_FONT_SIZE,
-			maxWidth: rect.right - rect.left,
-			...(groupId ? { groupIds: [groupId] } : {}),
-		});
-	};
-	const byId = new Map(arrows.map((arrow) => [arrow.edgeId, arrow]));
-	// The spots along the route from one end, nearest that end first.
-	const spots = (
-		points: readonly { x: number; y: number }[],
-		width: number,
-		height: number,
-		sides: readonly (-1 | 1)[],
-		start: number,
-	) =>
-		points
-			.slice(0, -1)
-			.flatMap((point, index) => [
-				...labelSpots(point, points[index + 1]!, width, height, sides, index === 0 ? start : 6),
-			]);
-	for (const relationship of diagram.relationships) {
-		const arrow = byId.get(relationship.id);
-		if (!arrow) continue;
-		for (const end of ["from", "to"] as const) {
-			const labels = endLabels(relationship, end);
-			if (labels.length === 0) continue;
-			const route = end === "from" ? arrow.points : arrow.points.toReversed();
-			const [tip, far] = [route[0]!, route.at(-1)!];
-			const owner = end === "from" ? arrow.sourceNodeId : arrow.targetNodeId;
-			const keys = [
-				relationship[end === "from" ? "fromMultiplicity" : "toMultiplicity"] && "multiplicity",
-				relationship[end === "from" ? "fromRole" : "toRole"] && "role",
-			].filter((key): key is string => typeof key === "string");
-			const place = (
-				points: readonly { x: number; y: number }[],
-				side: (index: number) => readonly (-1 | 1)[],
-				accept: (text: string) => (rect: Rect) => boolean,
-			) => {
-				const rects: Rect[] = [];
-				for (const [index, label] of labels.entries()) {
-					const rect = spots(points, labelWidth(label), LABEL_HEIGHT, side(index), 4).find(
-						accept(label),
-					);
-					if (!rect) break;
-					rects.push(rect);
-					placed.push(rect);
-				}
-				placed.splice(placed.length - rects.length, rects.length);
-				return rects.length === labels.length ? rects : undefined;
-			};
-			// The text as drawn stands beside this end's tip, the other tip clearly further off.
-			const beside = (text: string) => (rect: Rect) => {
-				const drawn = drawnRect(text, rect);
-				const [own, other] = [rectPointDistance(drawn, tip), rectPointDistance(drawn, far)];
-				return (
-					Math.hypot(
-						(drawn.left + drawn.right) / 2 - tip.x,
-						(drawn.top + drawn.bottom) / 2 - tip.y,
-					) <= END_LABEL_REACH &&
-					other >= Math.max(ATTRIBUTION_RATIO * own, own + ATTRIBUTION_MARGIN)
-				);
-			};
-			const near = (text: string) => {
-				const here = beside(text);
-				return (rect: Rect) => free(rect) && here(rect);
-			};
-			// On the end's first run, beside the end and clearly its own line's: two labels
-			// on opposite sides, whichever way round fits, else together on one side; one
-			// label on either side, nearest the end first.
-			const mine = (text: string) => {
-				const [line, here] = [attributed(relationship.id, text), beside(text)];
-				return (rect: Rect) => line(rect) && here(rect);
-			};
-			const sides: ((index: number) => readonly (-1 | 1)[])[] =
-				labels.length === 2
-					? [
-							(index) => [index === 0 ? 1 : -1],
-							(index) => [index === 0 ? -1 : 1],
-							() => [1],
-							() => [-1],
-						]
-					: [() => [1, -1]];
-			// Failing that, each the nearest such spot on either side along the end's
-			// half of the line; then the same beside the end, if nearer another line;
-			// then opposite sides, then each the nearest free spot on either side along
-			// the end's half; then, with none free, its first spot.
-			const orders: (readonly (-1 | 1)[])[] =
-				labels.length === 2
-					? [
-							[1, -1],
-							[-1, 1],
-						]
-					: [[1], [-1]];
-			const half = halfway(route);
-			const nearest = (accept: (text: string) => (rect: Rect) => boolean) =>
-				sides.map((side) => place(route.slice(0, 2), side, accept)).find(Boolean) ??
-				place(half, () => [1, -1], accept);
-			const clear = nearest(mine);
-			if (!clear) unclear += labels.length;
-			const chosen =
-				clear ??
-				nearest(near) ??
-				orders.map((order) => place(half, (index) => [order[index]!], anywhere)).find(Boolean) ??
-				place(half, () => [1, -1], anywhere) ??
-				labels.map((label) => spots(route, labelWidth(label), LABEL_HEIGHT, [1, -1], 4)[0]!);
-			for (const [index, rect] of chosen.entries())
-				add(
-					`relationship:${relationship.id}:${end}:${keys[index]}`,
-					labels[index]!,
-					rect,
-					`class:${owner}`,
-				);
-		}
-	}
-	// Each name beside its longest run, else anywhere along its line past the end runs;
-	// a long name with no room on one line wraps onto up to five lines. A spot clearly
-	// its own line's comes first, then any free one.
-	for (const relationship of diagram.relationships) {
-		const arrow = byId.get(relationship.id);
-		if (!arrow || !relationship.label) continue;
-		const runs = arrow.points
-			.slice(0, -1)
-			.map((point, index) => [point, arrow.points[index + 1]!] as const);
-		const longest = runs.reduce((best, run) =>
-			Math.hypot(run[1].x - run[0].x, run[1].y - run[0].y) >
-			Math.hypot(best[1].x - best[0].x, best[1].y - best[0].y)
-				? run
-				: best,
-		);
-		const middle = {
-			x: (longest[0].x + longest[1].x) / 2,
-			y: (longest[0].y + longest[1].y) / 2,
-		};
-		const candidates = [1, 2, 3, 4, 5].map((lines) => wrapLabel(relationship.label!.trim(), lines));
-		const search = (text: string) => {
-			const [width, height] = [labelWidth(text), text.split("\n").length * LABEL_HEIGHT];
-			return [
-				...spots([middle, longest[1]], width, height, [-1, 1], 0),
-				...spots(arrow.points, width, height, [-1, 1], CLASS_END_RUN),
-				...spots(arrow.points, width, height, [-1, 1], 0),
-			];
-		};
-		const first = (accept: (text: string) => (rect: Rect) => boolean) =>
-			candidates
-				.map((text) => ({ text, rect: search(text).find(accept(text)) }))
-				.find((candidate) => candidate.rect !== undefined);
-		const clear = first((text) => attributed(relationship.id, text));
-		if (!clear) unclear += 1;
-		const found = clear ?? first(anywhere);
-		if (found) {
-			add(`relationship:${relationship.id}:name`, found.text, found.rect!);
-			continue;
-		}
-		// No free spot: the one that touches fewest boxes, lines and labels.
-		const fallback = candidates
-			.flatMap((text) => search(text).map((rect) => ({ text, rect, hits: collisions(rect) })))
-			.reduce((best, candidate) => (candidate.hits < best.hits ? candidate : best));
-		add(`relationship:${relationship.id}:name`, fallback.text, fallback.rect);
-	}
-	return { texts, unclear };
 }
 
 /** Shift every element so nothing sits nearer the origin than the scene's padding. */
@@ -947,7 +477,7 @@ function padded(elements: readonly SceneElement[]): {
  * multiplicities and roles beside its ends.
  */
 export function renderClassDiagram(diagram: ClassDiagram): Result.Result<CanvasSpec> {
-	const boxes = new Map(diagram.classes.map((node) => [node.id, boxOf(node)]));
+	const boxes = new Map(diagram.classes.map((node) => [node.id, measureClassBox(node)]));
 	const { scene, labels } = bestScene(diagram, boxes);
 	const placed = new Map(classBoxes(scene).map((element) => [element.nodeId, element]));
 	const drawn = diagram.classes.map((node) =>
@@ -971,7 +501,7 @@ export function renderClassDiagram(diagram: ClassDiagram): Result.Result<CanvasS
 	const { elements, width, height } = padded([
 		...drawn.flatMap((box) => [...box.nodes, ...box.texts]),
 		...arrows,
-		...labels,
+		...labelElements(labels),
 	]);
 	return Result.succeed({
 		...scene,

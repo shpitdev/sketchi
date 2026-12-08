@@ -1,11 +1,8 @@
 // Maintained fixture literals/factories are trusted: invalid fixture data is a startup defect, not user input.
 import { Result } from "effect";
-import {
-	type ClassDiagram,
-	classDiagramType,
-	parseClassDiagram,
-	resolveClassShorthand,
-} from "./document";
+import { type ClassDiagram, classDiagramType } from "./document/class-schemas";
+import { parseClassDiagram } from "./document/validation";
+import { resolveClassShorthand } from "./document/resolve-shorthand";
 
 const build = (input: Record<string, unknown>): ClassDiagram =>
 	parseClassDiagram(resolveClassShorthand({ type: classDiagramType, ...input })).pipe(
