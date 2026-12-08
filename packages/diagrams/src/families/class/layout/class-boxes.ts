@@ -63,6 +63,7 @@ interface CompartmentText {
 	readonly x: number;
 	readonly y: number;
 	readonly width: number;
+	readonly text: string;
 }
 
 export interface PlacedClassBox {
@@ -95,6 +96,7 @@ export function placeClassBox(
 			x: at.x + CELL_PADDING + rowsWidth / 2,
 			y: top + COMPARTMENT_PADDING + rowsHeight / 2,
 			width: rowsWidth,
+			text: rows.join("\n"),
 		};
 	};
 	return {
