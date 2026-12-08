@@ -58,7 +58,7 @@ export function DiagramToolCard({
 	return (
 		<Tool className="bg-card" onOpenChange={setChosenOpen} open={chosenOpen ?? live}>
 			<ToolHeader
-				badge={false}
+				showStatusBadge={false}
 				state={part.state}
 				stopped={stopped}
 				title={title}

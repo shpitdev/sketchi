@@ -126,7 +126,7 @@ export function IconDetail({
 								<div className="icon-detail__preview" data-preview={preview}>
 									<DrawnIcon
 										className="icon-detail__drawing"
-										label={`${icon.name} hand-drawn`}
+										accessibleName={`${icon.name} hand-drawn`}
 										name={named ? icon.name : undefined}
 										recipe={drawing}
 									/>

@@ -12,11 +12,11 @@ const DARK_FILTER = "invert(93%) hue-rotate(180deg)";
 
 export function RecipePreview({
 	className,
-	label,
+	accessibleName,
 	recipe,
 }: {
 	readonly className?: string;
-	readonly label?: string;
+	readonly accessibleName?: string;
 	readonly recipe: IconRecipe;
 }) {
 	const previewMode = useAtomValue(previewModeAtom);
@@ -24,12 +24,12 @@ export function RecipePreview({
 	const pad = 4;
 	return (
 		<svg
-			aria-hidden={label ? undefined : "true"}
-			aria-label={label}
+			aria-hidden={accessibleName ? undefined : "true"}
+			aria-label={accessibleName}
 			className={className}
 			data-recipe-preview={previewMode}
 			filter={previewMode === "dark" ? DARK_FILTER : undefined}
-			role={label ? "img" : undefined}
+			role={accessibleName ? "img" : undefined}
 			viewBox={`${-pad} ${-pad} ${RECIPE_PREVIEW_SIZE + pad * 2} ${RECIPE_PREVIEW_SIZE + pad * 2}`}
 		>
 			{Array.map(drawing.parts, (part, index) =>
