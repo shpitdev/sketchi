@@ -28,7 +28,7 @@ import { exportScenePng, initializeResvg } from "./excalidraw-export";
 /** Must match the catalog's look-alike render size. */
 const MEASURE_SIZE = 256;
 /** White space around the trimmed mark, as a share of its longer side. */
-const MARGIN = 0.08;
+const MARGIN_OF_LONGER_SIDE = 0.08;
 const PAPER = "#ffffff";
 
 const ROOT_TAG = /<svg\b[^>]*>/u;
@@ -82,7 +82,7 @@ export function prepareSvg(item: IconImagePrepare): PreparedIconImage | undefine
 	const features = markFeatures(pixels);
 	const box = inkBox(pixels);
 	if (!features || !box) return undefined;
-	const square = squareAround(box, MARGIN);
+	const square = squareAround(box, MARGIN_OF_LONGER_SIDE);
 	const unitsPerPixel = viewBox.width / measured.width;
 	const framed = reframeSvg(
 		svg,
