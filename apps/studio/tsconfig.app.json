@@ -32,9 +32,6 @@
     },
     {
       "path": "../../packages/icons/community/tsconfig.lib.json"
-    },
-    {
-      "path": "../../tools/scenarios/tsconfig.lib.json"
     }
   ]
 }

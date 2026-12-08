@@ -2,6 +2,22 @@ import { ORG_CHART_RULES } from "./rules";
 const PROMPT = "the prompt";
 const DELIVERY_OPTIONS = `{ artifactFormats: ["scene", "excalidraw", "png"], inlineArtifacts: [] }`;
 
+const SPEC =
+	"spec: { id?, title, people: [{ id, name, title?, department?, manager?, assistant?, avatar? }], dottedLines?: [{ id?, report, manager, label? }], groupByDepartment?, forest? }";
+const LAYOUT =
+	"The renderer draws each person as a card of name, title and department, managers above the reports their bus line feeds, long lists of reports stacked in one or two columns, and each department in a color of its own.";
+const DOCUMENT_RULES = [
+	[
+		ORG_CHART_RULES.manager(PROMPT),
+		ORG_CHART_RULES.noCycles,
+		ORG_CHART_RULES.assistant,
+		ORG_CHART_RULES.avatar,
+		ORG_CHART_RULES.ids,
+	].join(" "),
+	`${ORG_CHART_RULES.dottedLines(PROMPT)} ${ORG_CHART_RULES.groupByDepartment}`,
+	ORG_CHART_RULES.copy(PROMPT),
+];
+
 export const docs = {
 	choice: { label: "Org chart", hint: "best for people, titles and who reports to whom" },
 	summary: "org charts of people, titles and reporting lines",
@@ -16,6 +32,7 @@ export const docs = {
 	toolName: "build_org_chart" as const,
 	toolDescription:
 		"Build and persist a native org chart: one card per person with their name, title and department, each manager above the reports they lead, long lists of reports stacked in columns, assistants beside their manager, and dotted-line (matrix) reports dashed. Give each person an id, name and manager, with optional title, department, assistant: true and avatar: true; add dottedLines: [{ report, manager }] for secondary reports and groupByDepartment: true for department regions. The host lays out the chart. Repair structured issues, up to three total attempts.",
+	fieldsAndRules: [SPEC, LAYOUT, ...DOCUMENT_RULES],
 
 	entry: (requestType: string) => ({
 		id: "buildOrgChart",
@@ -34,16 +51,8 @@ export const docs = {
 		],
 		snippet: "Create a native org chart from people, their titles and the managers they report to.",
 		content: [
-			"buildOrgChart accepts { spec: { id?, title, people: [{ id, name, title?, department?, manager?, assistant?, avatar? }], dottedLines?: [{ id?, report, manager, label? }], groupByDepartment?, forest? }, options? }. The renderer draws each person as a card of name, title and department, managers above the reports their bus line feeds, long lists of reports stacked in one or two columns, and each department in a color of its own.",
-			[
-				ORG_CHART_RULES.manager(PROMPT),
-				ORG_CHART_RULES.noCycles,
-				ORG_CHART_RULES.assistant,
-				ORG_CHART_RULES.avatar,
-				ORG_CHART_RULES.ids,
-			].join(" "),
-			`${ORG_CHART_RULES.dottedLines(PROMPT)} ${ORG_CHART_RULES.groupByDepartment}`,
-			ORG_CHART_RULES.copy(PROMPT),
+			`buildOrgChart accepts { ${SPEC}, options? }. ${LAYOUT}`,
+			...DOCUMENT_RULES,
 			requestType,
 		].join("\n\n"),
 		examples: [

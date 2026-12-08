@@ -2,12 +2,12 @@ import { NodeServices } from "@effect/platform-node";
 import { assert, describe, it } from "@effect/vitest";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { familyForType } from "@sketchi/diagrams/family-registry";
 import { Cause, Effect, Exit, Fiber, Schema } from "effect";
 import { vi } from "vitest";
 
 import { runGenerator, runScenarioCli, ScenarioCliUsageError, scenarioCliExitCode } from "../cli";
 import { diagramScenarios } from "../lib/diagram-scenarios";
-import { scenarioFlowchartDocument } from "../lib/flowchart-document";
 import { getFlowchartScenario } from "../lib/flowchart-scenarios";
 
 const Report = Schema.fromJsonString(
@@ -82,7 +82,7 @@ const failing = (report: { checks: readonly { id: string; passed: boolean }[] })
 const onboarding = getFlowchartScenario("sketchi-onboarding-decision-flow");
 
 function envelope(diagram = onboarding.expectedDiagram) {
-	const { title, ...document } = scenarioFlowchartDocument(diagram);
+	const { title, ...document } = familyForType("flowchart").toDocument(diagram).spec;
 	return JSON.stringify({ title, diagram: { type: "flowchart", ...document } });
 }
 

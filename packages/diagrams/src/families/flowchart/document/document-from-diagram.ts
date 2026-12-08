@@ -1,7 +1,7 @@
-import type { FlowchartDocument } from "@sketchi/diagrams/families/flowchart/document/document-schemas";
-import type { FlowchartDiagram } from "@sketchi/diagrams/families/flowchart/document/diagram-schemas";
+import type { FlowchartDiagram } from "./diagram-schemas";
+import type { FlowchartDocument } from "./document-schemas";
 
-export function scenarioFlowchartDocument(diagram: FlowchartDiagram): FlowchartDocument {
+export function flowchartDocumentFromDiagram(diagram: FlowchartDiagram): FlowchartDocument {
 	const members = (owner: string) => [
 		...diagram.nodes.filter((node) => node.group === owner).map((node) => node.id),
 		...(diagram.groups ?? []).filter((group) => group.parent === owner).map((group) => group.id),

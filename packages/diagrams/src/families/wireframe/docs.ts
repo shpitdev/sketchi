@@ -2,6 +2,16 @@ import { WIREFRAME_RULES } from "./rules";
 const PROMPT = "the prompt";
 const DELIVERY_OPTIONS = `{ artifactFormats: ["scene", "excalidraw", "png"], inlineArtifacts: [] }`;
 
+const SPEC =
+	'spec: { id?, title, screens: [{ id?, name, device?: "desktop" | "tablet" | "mobile", align?, children }] }';
+const LAYOUT =
+	"Each screen draws as a frame the size of its device. The renderer places everything: a header spans the top, a footer the bottom, a sidebar one side, a modal floats over the rest, and every other component stacks down the content area. No field takes a coordinate or size.";
+const DOCUMENT_RULES = [
+	`${WIREFRAME_RULES.containers(PROMPT)} ${WIREFRAME_RULES.rows} ${WIREFRAME_RULES.sizing}`,
+	`${WIREFRAME_RULES.widgets} ${WIREFRAME_RULES.nav} ${WIREFRAME_RULES.target}`,
+	`${WIREFRAME_RULES.state} ${WIREFRAME_RULES.copy} ${WIREFRAME_RULES.screens}`,
+];
+
 export const docs = {
 	choice: { label: "Wireframe", hint: "best for low-fidelity screens, forms and app layouts" },
 	summary: "UI wireframes and mockups: screens of components",
@@ -16,6 +26,7 @@ export const docs = {
 	toolName: "build_wireframe" as const,
 	toolDescription:
 		'Build and persist a native low-fidelity wireframe: each screen a frame the size of its device, its header across the top, footer along the bottom and sidebars down their sides, and every component laid out and grouped. Give each screen a name, device ("desktop", "tablet" or "mobile") and children: containers (header, footer, sidebar, main, section, card, modal, row, column, grid with columns: n) hold children; widgets are heading, text, link, badge and button (text), input, textarea, select, search, checkbox, radio and toggle (label, placeholder or value), tabs, nav, breadcrumbs and list (items), and avatar, icon, image, chart, table (columns) and divider placeholders. A target (a screen id) on a button or link draws an arrow to the screen it opens. The host lays out every screen. Repair structured issues, up to three total attempts.',
+	fieldsAndRules: [SPEC, LAYOUT, ...DOCUMENT_RULES],
 
 	entry: (requestType: string) => ({
 		id: "buildWireframe",
@@ -26,10 +37,8 @@ export const docs = {
 		snippet:
 			"Create a native low-fidelity wireframe: screens on a device, each a tree of components.",
 		content: [
-			'buildWireframe accepts { spec: { id?, title, screens: [{ id?, name, device?: "desktop" | "tablet" | "mobile", align?, children }] }, options? }. Each screen draws as a frame the size of its device. The renderer places everything: a header spans the top, a footer the bottom, a sidebar one side, a modal floats over the rest, and every other component stacks down the content area. No field takes a coordinate or size.',
-			`${WIREFRAME_RULES.containers(PROMPT)} ${WIREFRAME_RULES.rows} ${WIREFRAME_RULES.sizing}`,
-			`${WIREFRAME_RULES.widgets} ${WIREFRAME_RULES.nav} ${WIREFRAME_RULES.target}`,
-			`${WIREFRAME_RULES.state} ${WIREFRAME_RULES.copy} ${WIREFRAME_RULES.screens}`,
+			`buildWireframe accepts { ${SPEC}, options? }. ${LAYOUT}`,
+			...DOCUMENT_RULES,
 			requestType,
 		].join("\n\n"),
 		examples: [

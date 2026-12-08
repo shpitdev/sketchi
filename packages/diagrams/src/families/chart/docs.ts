@@ -2,6 +2,15 @@ import { CHART_RULES } from "./rules";
 const PROMPT = "the prompt";
 const DELIVERY_OPTIONS = `{ artifactFormats: ["scene", "excalidraw", "png"], inlineArtifacts: [] }`;
 
+const SPEC =
+	"spec: { id?, title, kind, categories, series: [{ name?, values }], unit?, categoryAxisTitle?, valueAxisTitle?, stacked?, donut?, orientation? }";
+const LAYOUT = "The renderer owns layout: nice ticks, value labels, legend and pie leader lines.";
+const DOCUMENT_RULES = [
+	CHART_RULES.kinds,
+	`${CHART_RULES.categories} ${CHART_RULES.limits}`,
+	`${CHART_RULES.copy(PROMPT)} ${CHART_RULES.noRounding} ${CHART_RULES.unit}`,
+];
+
 export const docs = {
 	choice: { label: "Chart", hint: "best for bar, line and pie charts of numbers" },
 	summary: "bar, line or pie charts of numbers across categories",
@@ -16,6 +25,7 @@ export const docs = {
 	toolName: "build_chart" as const,
 	toolDescription:
 		"Build and persist a native bar, line or pie chart from categories and named series of numbers. The host draws axes, ticks, labels and legend. Repair structured issues, up to three total attempts.",
+	fieldsAndRules: [SPEC, LAYOUT, ...DOCUMENT_RULES],
 
 	entry: (requestType: string) => ({
 		id: "buildChart",
@@ -36,10 +46,8 @@ export const docs = {
 		],
 		snippet: "Create a native bar, line or pie chart from categories and series of numbers.",
 		content: [
-			"buildChart accepts { spec: { id?, title, kind, categories, series: [{ name?, values }], unit?, categoryAxisTitle?, valueAxisTitle?, stacked?, donut?, orientation? }, options? }. The renderer owns layout: nice ticks, value labels, legend and pie leader lines.",
-			CHART_RULES.kinds,
-			`${CHART_RULES.categories} ${CHART_RULES.limits}`,
-			`${CHART_RULES.copy(PROMPT)} ${CHART_RULES.noRounding} ${CHART_RULES.unit}`,
+			`buildChart accepts { ${SPEC}, options? }. ${LAYOUT}`,
+			...DOCUMENT_RULES,
 			requestType,
 		].join("\n\n"),
 		examples: [

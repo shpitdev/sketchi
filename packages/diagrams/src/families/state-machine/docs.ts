@@ -2,6 +2,19 @@ import { STATE_MACHINE_RULES } from "./rules";
 const PROMPT = "the prompt";
 const DELIVERY_OPTIONS = `{ artifactFormats: ["scene", "excalidraw", "png"], inlineArtifacts: [] }`;
 
+const SPEC =
+	"spec: { id?, title, initial, states: [{ id, label?, kind?, parent?, initial? }], transitions: [{ id?, source, target, event?, guard?, action? }], layout?: { direction } }";
+const DOCUMENT_RULES = [
+	[
+		STATE_MACHINE_RULES.ids,
+		STATE_MACHINE_RULES.label,
+		STATE_MACHINE_RULES.initial,
+		STATE_MACHINE_RULES.kinds(PROMPT),
+		STATE_MACHINE_RULES.composite,
+	].join(" "),
+	`${STATE_MACHINE_RULES.transitions} ${STATE_MACHINE_RULES.reachable} ${STATE_MACHINE_RULES.endsLifecycle}`,
+];
+
 export const docs = {
 	choice: { label: "State machine", hint: "best for states, events and lifecycles" },
 	summary: "states and the events, guards and actions that move between them",
@@ -16,6 +29,7 @@ export const docs = {
 	toolName: "build_state_machine" as const,
 	toolDescription:
 		'Build and persist a native state machine: states, the initial state, and transitions labeled by event, guard and action. kind "final" ends the machine, kind "choice" branches on guards, and a state named as parent groups its substates into a composite with its own initial. Transitions may enter or leave a composite or return to their own state. The host lays out the machine. Repair structured issues, up to three total attempts.',
+	fieldsAndRules: [SPEC, STATE_MACHINE_RULES.layout, ...DOCUMENT_RULES],
 
 	entry: (requestType: string) => ({
 		id: "buildStateMachine",
@@ -34,15 +48,8 @@ export const docs = {
 		],
 		snippet: "Create a native state machine from states and the transitions between them.",
 		content: [
-			`buildStateMachine accepts { spec: { id?, title, initial, states: [{ id, label?, kind?, parent?, initial? }], transitions: [{ id?, source, target, event?, guard?, action? }], layout?: { direction } }, options? }. ${STATE_MACHINE_RULES.layout}`,
-			[
-				STATE_MACHINE_RULES.ids,
-				STATE_MACHINE_RULES.label,
-				STATE_MACHINE_RULES.initial,
-				STATE_MACHINE_RULES.kinds(PROMPT),
-				STATE_MACHINE_RULES.composite,
-			].join(" "),
-			`${STATE_MACHINE_RULES.transitions} ${STATE_MACHINE_RULES.reachable} ${STATE_MACHINE_RULES.endsLifecycle}`,
+			`buildStateMachine accepts { ${SPEC}, options? }. ${STATE_MACHINE_RULES.layout}`,
+			...DOCUMENT_RULES,
 			requestType,
 		].join("\n\n"),
 		examples: [

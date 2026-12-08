@@ -1,5 +1,9 @@
-import { DIAGRAM_TYPES } from "@sketchi/diagrams/family-registry";
-import { Effect } from "effect";
+import {
+	DIAGRAM_TYPES,
+	familyForType,
+	type DiagramTypeValue,
+} from "@sketchi/diagrams/family-registry";
+import { Effect, Option, Schema } from "effect";
 
 import { DEFAULT_CANVAS_ENDPOINT, SKETCHI_CANVAS_ENDPOINT_ENV } from "../canvas";
 import { DEFAULT_GENERATE_ENDPOINT, SKETCHI_GENERATE_ENDPOINT_ENV } from "../generation";
@@ -9,7 +13,7 @@ import {
 	MAX_RENDER_ELEMENT_DIMENSION,
 	MAX_RENDER_OUTPUT_PIXELS,
 } from "../render/limits";
-import { Command } from "../terminal/effect-cli";
+import { Argument, Command } from "../terminal/effect-cli";
 import { reportSuccess } from "../terminal/output";
 import { rootCommand } from "./root";
 
@@ -24,6 +28,7 @@ Command map:
   Share and pull are explicit network
   boundaries for Excalidraw links. icon draw turns a logo file into a hand-drawn Excalidraw icon.
   Run sketchi COMMAND --help for every flag and example.
+  Run sketchi docs TYPE for a type's fields and example (TYPE: ${DIAGRAM_TYPES.join("|")}).
 
 Manual JSON workflow (strictly offline):
   create a canonical document, edit or patch it, inspect or replace it, list local records, and
@@ -165,11 +170,105 @@ Revision recovery and next steps:
   flowchart also takes {"edits":[...]}. Patch takes every record but a flowchart; a canvas changes
   with patch, or with a new CanvasSpec under a new diagramId.`;
 
-export const docsCommand = Command.make("docs", {}, () =>
-	Effect.gen(function* () {
-		const { output } = yield* rootCommand;
-		yield* reportSuccess("docs", output, { documentation: AGENT_DOCS }, AGENT_DOCS);
-	}),
+const loadSample: {
+	readonly [Type in DiagramTypeValue]: () => Promise<{ readonly type: Type }>;
+} = {
+	flowchart: () =>
+		import("@sketchi/diagrams/families/flowchart/document/sample-flowchart").then(
+			(module) => module.flowchartFixture,
+		),
+	mindmap: () =>
+		import("@sketchi/diagrams/families/mindmap/sample-mindmap").then(
+			(module) => module.mindmapFixture,
+		),
+	sequence: () =>
+		import("@sketchi/diagrams/families/sequence/sample-sequence").then(
+			(module) => module.sequenceFixture,
+		),
+	timeline: () =>
+		import("@sketchi/diagrams/families/timeline/sample-timeline").then(
+			(module) => module.timelineFixture,
+		),
+	chart: () =>
+		import("@sketchi/diagrams/families/chart/sample-chart").then((module) => module.chartFixture),
+	"state-machine": () =>
+		import("@sketchi/diagrams/families/state-machine/sample-state-machine").then(
+			(module) => module.stateMachineFixture,
+		),
+	gantt: () =>
+		import("@sketchi/diagrams/families/gantt/sample-gantt").then((module) => module.ganttFixture),
+	er: () => import("@sketchi/diagrams/families/er/sample-er").then((module) => module.erFixture),
+	class: () =>
+		import("@sketchi/diagrams/families/class/document/sample-class-diagram").then(
+			(module) => module.classFixture,
+		),
+	"org-chart": () =>
+		import("@sketchi/diagrams/families/org-chart/sample-org-chart").then(
+			(module) => module.orgChartFixture,
+		),
+	venn: () =>
+		import("@sketchi/diagrams/families/venn/sample-venn").then((module) => module.vennFixture),
+	journey: () =>
+		import("@sketchi/diagrams/families/journey/sample-journey").then(
+			(module) => module.journeyFixture,
+		),
+	sankey: () =>
+		import("@sketchi/diagrams/families/sankey/sample-sankey").then(
+			(module) => module.sankeyFixture,
+		),
+	wireframe: () =>
+		import("@sketchi/diagrams/families/wireframe/document/sample-wireframe").then(
+			(module) => module.wireframeFixture,
+		),
+	quadrant: () =>
+		import("@sketchi/diagrams/families/quadrant/sample-quadrant").then(
+			(module) => module.quadrantFixture,
+		),
+};
+
+const encodeExample = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
+
+function withoutStyle(document: { readonly type: string; readonly spec: object }) {
+	const { style: _style, ...spec }: { readonly style?: unknown } = document.spec;
+	return { type: document.type, spec };
+}
+
+const familyDocs = Effect.fn("sketchi.cli.docs.family")(function* (type: DiagramTypeValue) {
+	const family = familyForType(type);
+	const sample = yield* Effect.promise((): Promise<{ readonly type: string }> =>
+		loadSample[type](),
+	);
+	const example = withoutStyle(family.toDocument(sample));
+	const exampleJson = yield* encodeExample(example).pipe(Effect.orDie);
+	const documentation = [
+		`${family.docs.choice.label}: ${family.docs.summary}`,
+		...family.docs.fieldsAndRules,
+	].join("\n\n");
+	return {
+		documentation,
+		example,
+		text: `${documentation}\n\nCanonical ${type} example:\n  ${exampleJson}`,
+	};
+});
+
+export const docsCommand = Command.make(
+	"docs",
+	{
+		type: Argument.Literals("type", DIAGRAM_TYPES).pipe(
+			Argument.withDescription("A diagram type: print its fields, rules and a complete example."),
+			Argument.optional,
+		),
+	},
+	({ type }) =>
+		Effect.gen(function* () {
+			const { output } = yield* rootCommand;
+			if (Option.isNone(type)) {
+				yield* reportSuccess("docs", output, { documentation: AGENT_DOCS }, AGENT_DOCS);
+				return;
+			}
+			const { documentation, example, text } = yield* familyDocs(type.value);
+			yield* reportSuccess("docs", output, { documentation, example }, text);
+		}),
 ).pipe(
 	Command.withDescription(
 		"Print the complete CLI contracts for agents, automation, storage, formats, safety limits, and errors.",

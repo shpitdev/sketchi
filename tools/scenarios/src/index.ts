@@ -7,7 +7,6 @@ export {
 	type DiagramScenarioLogo,
 } from "./lib/diagram-scenarios";
 export { erScenarios } from "./lib/er-scenarios";
-export { scenarioFlowchartDocument } from "./lib/flowchart-document";
 export { flowchartScenarios } from "./lib/flowchart-scenarios";
 export { ganttScenarios } from "./lib/gantt-scenarios";
 export { journeyScenarios } from "./lib/journey-scenarios";

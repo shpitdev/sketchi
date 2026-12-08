@@ -23,6 +23,7 @@ import {
 	FlowchartValidationError,
 	validateFlowchartDiagram,
 } from "./families/flowchart/document/diagram-validation";
+import { flowchartDocumentFromDiagram } from "./families/flowchart/document/document-from-diagram";
 import { docs as flowchartFamilyDocs } from "./families/flowchart/docs";
 import { docs as ganttFamilyDocs } from "./families/gantt/docs";
 import * as ganttFamily from "./families/gantt/document";
@@ -308,6 +309,7 @@ const flowchartDescriptor = family({
 		flowchartCounts,
 	),
 	validationError: FlowchartValidationError,
+	toDocument: documentFrom(flowchartDiagramType, flowchartDocumentFromDiagram),
 	coverage: coverage(flowchartDiagramType, flowchartCoverage),
 	build: flowchartBuild,
 	docs: flowchartFamilyDocs,

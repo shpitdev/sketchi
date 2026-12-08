@@ -2,6 +2,17 @@ import { QUADRANT_RULES } from "./rules";
 const PROMPT = "the prompt";
 const DELIVERY_OPTIONS = `{ artifactFormats: ["scene", "excalidraw", "png"], inlineArtifacts: [] }`;
 
+const SPEC =
+	"spec: { id?, title, xAxis: { title, low, high }, yAxis: { title, low, high }, quadrants: { topLeft, topRight, bottomLeft, bottomRight }, points: [{ label, x, y, group? }] }";
+const LAYOUT =
+	"The renderer draws a square plot split into four tinted quadrants with their names in their corners, axis arrows carrying the titles and end labels, and each point as a dot at its exact position with its label beside it, or on a leader line where the plot is crowded.";
+const DOCUMENT_RULES = [
+	`${QUADRANT_RULES.axisEnds(PROMPT)} ${QUADRANT_RULES.names}`,
+	`${QUADRANT_RULES.points} ${QUADRANT_RULES.axes(PROMPT)}`,
+	`${QUADRANT_RULES.groups(PROMPT)} ${QUADRANT_RULES.limits}`,
+	QUADRANT_RULES.copy(PROMPT),
+];
+
 export const docs = {
 	choice: { label: "Quadrant chart", hint: "best for 2×2 matrices of items scored on two axes" },
 	summary: "quadrant charts: 2×2 matrices of items placed by two measures",
@@ -16,6 +27,7 @@ export const docs = {
 	toolName: "build_quadrant_chart" as const,
 	toolDescription:
 		"Build and persist a native quadrant chart: a square plot split into four tinted, named quadrants, axis arrows carrying their end labels, and each item as a dot at its scores with its label beside it. Give xAxis and yAxis { title, low, high }, quadrants { topLeft, topRight, bottomLeft, bottomRight }, and points [{ label, x, y, group? }]. The host places every dot and label. Repair structured issues, up to three total attempts.",
+	fieldsAndRules: [SPEC, LAYOUT, ...DOCUMENT_RULES],
 
 	entry: (requestType: string) => ({
 		id: "buildQuadrantChart",
@@ -34,11 +46,8 @@ export const docs = {
 		snippet:
 			"Create a native quadrant chart of items placed by two measures in four named quadrants.",
 		content: [
-			"buildQuadrantChart accepts { spec: { id?, title, xAxis: { title, low, high }, yAxis: { title, low, high }, quadrants: { topLeft, topRight, bottomLeft, bottomRight }, points: [{ label, x, y, group? }] }, options? }. The renderer draws a square plot split into four tinted quadrants with their names in their corners, axis arrows carrying the titles and end labels, and each point as a dot at its exact position with its label beside it, or on a leader line where the plot is crowded.",
-			`${QUADRANT_RULES.axisEnds(PROMPT)} ${QUADRANT_RULES.names}`,
-			`${QUADRANT_RULES.points} ${QUADRANT_RULES.axes(PROMPT)}`,
-			`${QUADRANT_RULES.groups(PROMPT)} ${QUADRANT_RULES.limits}`,
-			QUADRANT_RULES.copy(PROMPT),
+			`buildQuadrantChart accepts { ${SPEC}, options? }. ${LAYOUT}`,
+			...DOCUMENT_RULES,
 			requestType,
 		].join("\n\n"),
 		examples: [
