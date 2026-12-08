@@ -311,9 +311,9 @@
 			"types": "./dist/graph/crossing-counts.d.ts",
 			"default": "./dist/graph/crossing-counts.js"
 		},
-		"./graph/render-graph": {
-			"types": "./dist/graph/render-graph.d.ts",
-			"default": "./dist/graph/render-graph.js"
+		"./graph/render-graph/render-graph": {
+			"types": "./dist/graph/render-graph/render-graph.d.ts",
+			"default": "./dist/graph/render-graph/render-graph.js"
 		},
 		"./families/class/render": {
 			"types": "./dist/families/class/render.d.ts",

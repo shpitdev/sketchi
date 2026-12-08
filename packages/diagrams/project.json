@@ -10,7 +10,8 @@
 			"testEnvironment",
 			"{projectRoot}/src/families/*/*.ts",
 			"{projectRoot}/src/families/*/fixtures/**/*",
-			"{projectRoot}/src/graph/*.ts"
+			"{projectRoot}/src/graph/**/*.ts",
+			"!{projectRoot}/src/graph/tests/**/*"
 		]
 	},
 	"targets": {
