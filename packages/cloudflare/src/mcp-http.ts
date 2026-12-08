@@ -40,7 +40,7 @@ export interface McpHost<R> {
 	readonly version: string;
 	readonly serviceName: string;
 	readonly spanName: string;
-	readonly recordResponse: boolean;
+	readonly recordResponseOnSpan: boolean;
 	readonly registrations: Layer.Layer<
 		never,
 		never,
@@ -51,7 +51,7 @@ export interface McpHost<R> {
 }
 
 interface McpWebHandler {
-	readonly fetch: (request: Request, options: { readonly replay: boolean }) => Promise<Response>;
+	readonly fetch: (request: Request, options: { readonly priming: boolean }) => Promise<Response>;
 	readonly dispose: () => Promise<void>;
 }
 
@@ -88,7 +88,7 @@ function requestMcpHandler<R>(host: McpHost<R>, origin: string | null): McpWebHa
 				const request = yield* HttpServerRequest.HttpServerRequest;
 				return yield* effect.pipe(
 					Effect.tap((response) =>
-						host.recordResponse
+						host.recordResponseOnSpan
 							? Effect.annotateCurrentSpan({
 									"http.response.status_code": response.status,
 									...(response.body._tag === "Uint8Array"
@@ -114,13 +114,13 @@ function requestMcpHandler<R>(host: McpHost<R>, origin: string | null): McpWebHa
 			Effect.runPromise(
 				Effect.promise(runtime.dispose).pipe(Effect.ensuring(Scope.close(scope, Exit.void))),
 			),
-		fetch(request, { replay }) {
+		fetch(request, { priming }) {
 			const { services, correlation } = host.context(request);
 			const rayId = request.headers.get("cf-ray");
 			return runtime.handler(
 				request,
 				Context.add(services, McpRequestTelemetry, {
-					target: { pipeline: replay ? undefined : host.pipeline, scope },
+					target: { pipeline: priming ? undefined : host.pipeline, scope },
 					correlation: { ...(rayId ? { rayId } : {}), ...correlation },
 				}),
 			);
@@ -204,8 +204,8 @@ export const serveStatelessMcp = Effect.fn("cloudflare.mcp.stateless")(function*
 		released = true;
 		waitUntil(handler.dispose());
 	};
-	const call = (outgoing: Request, replay: boolean) =>
-		Effect.promise(() => handler.fetch(outgoing, { replay }));
+	const call = (outgoing: Request, priming: boolean) =>
+		Effect.promise(() => handler.fetch(outgoing, { priming }));
 	const prime = (message: object, session?: string) => {
 		const origin = request.headers.get("origin");
 		return Effect.flatMap(encodeJson({ jsonrpc: "2.0", ...message }), (body) =>

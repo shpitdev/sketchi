@@ -33,7 +33,7 @@ const studioMcpHost = (env: StudioEnv) => ({
 	version: SKETCHI_CODE_MODE_VERSION,
 	serviceName: "sketchi-studio",
 	spanName: "studio.mcp",
-	recordResponse: true,
+	recordResponseOnSpan: true,
 	registrations: StudioMcpRegistrations,
 	pipeline: env.TELEMETRY_SPANS,
 	context: (request: Request) => {
