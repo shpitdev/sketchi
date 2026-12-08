@@ -32,7 +32,7 @@ and stored with a PNG. It draws flowcharts (with groups, swimlanes and
 architecture zones), mindmaps, sequence diagrams, timelines, bar, line and pie
 charts, state machines, Gantt charts, ER diagrams, UML class diagrams, org
 charts, Venn diagrams, user journey maps, Sankey diagrams, UI wireframes and
-quadrant charts.
+quadrant charts; `sketchi docs TYPE` prints each one's fields and an example.
 
 ## Use it
 
