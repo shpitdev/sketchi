@@ -8,7 +8,7 @@ import {
 	type CanvasSpec,
 } from "@sketchi/drawing";
 import { type Mindmap, parseMindmap } from "../document";
-import { renderMindmap } from "../layout";
+import { renderMindmap } from "../render";
 import { mindmapLayoutIssues } from "../readout";
 
 /** CI draws a handful of seeds; `MINDMAP_FUZZ_SEEDS=2000` runs the full local proof. */

@@ -4,7 +4,7 @@ import { flowchartDiagramFromSpec } from "@sketchi/diagrams/families/flowchart/d
 import { type FlowchartDocument } from "@sketchi/diagrams/families/flowchart/document";
 import { mindmapFixture } from "@sketchi/diagrams/families/mindmap/fixtures";
 import { renderFlowchartDiagram } from "@sketchi/diagrams/families/flowchart/render";
-import { renderMindmap } from "@sketchi/diagrams/families/mindmap/layout";
+import { renderMindmap } from "@sketchi/diagrams/families/mindmap/render";
 
 import { DrawingEditor } from "@sketchi/editor-surface";
 import { createFileRoute, Link } from "@tanstack/react-router";

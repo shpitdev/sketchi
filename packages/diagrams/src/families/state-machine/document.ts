@@ -310,12 +310,14 @@ function reachableStates(diagram: StateMachineDiagram): Set<string> {
 	return reached;
 }
 
-function getStateMachineValidationIssues(
-	diagram: StateMachineDiagram,
-): StateMachineValidationIssue[] {
-	diagram = resolveStateMachineInitials(diagram);
-	const issues: StateMachineValidationIssue[] = [];
-	const composites = compositeStateIds(diagram);
+interface StateMachineValidationSheet {
+	readonly diagram: StateMachineDiagram;
+	readonly states: ReadonlyMap<string, StateMachineState>;
+	readonly composites: ReadonlySet<string>;
+	readonly issues: StateMachineValidationIssue[];
+}
+
+function sizeIssues({ diagram, composites, issues }: StateMachineValidationSheet): void {
 	if (diagram.states.length > STATE_MACHINE_MAX_STATES) {
 		issues.push({
 			code: "state_machine_too_large",
@@ -340,8 +342,10 @@ function getStateMachineValidationIssues(
 			hint: "Flatten minor composite states into their parents.",
 		});
 	}
+}
 
-	const states = new Map<string, StateMachineState>();
+function stateIssues({ diagram, issues }: StateMachineValidationSheet): void {
+	const seen = new Set<string>();
 	diagram.states.forEach((state, index) => {
 		if (state.id.includes(":")) {
 			issues.push({
@@ -351,7 +355,7 @@ function getStateMachineValidationIssues(
 				hint: "Use letters, digits, hyphens or underscores in state ids.",
 			});
 		}
-		if (states.has(state.id)) {
+		if (seen.has(state.id)) {
 			issues.push({
 				code: "duplicate_state_id",
 				path: `states.[${index}].id`,
@@ -359,7 +363,7 @@ function getStateMachineValidationIssues(
 				hint: "Give every state a unique id.",
 			});
 		}
-		states.set(state.id, state);
+		seen.add(state.id);
 		const label = stateLabel(state);
 		if (label !== undefined && !label.trim()) {
 			issues.push({
@@ -370,7 +374,14 @@ function getStateMachineValidationIssues(
 			});
 		}
 	});
+}
 
+function compositeIssues({
+	diagram,
+	states,
+	composites,
+	issues,
+}: StateMachineValidationSheet): void {
 	diagram.states.forEach((state, index) => {
 		if (state.parent !== undefined) {
 			const parent = states.get(state.parent);
@@ -411,7 +422,9 @@ function getStateMachineValidationIssues(
 			}
 		}
 	});
+}
 
+function initialStateIssues({ diagram, states, issues }: StateMachineValidationSheet): void {
 	const initial = states.get(diagram.initial);
 	if (!initial || initial.parent !== undefined || stateKind(initial) === "final") {
 		issues.push({
@@ -421,9 +434,15 @@ function getStateMachineValidationIssues(
 			hint: "Set initial to the id of the top-level state the machine starts in.",
 		});
 	}
+}
 
+function transitionIssues({
+	diagram,
+	states,
+	composites,
+	issues,
+}: StateMachineValidationSheet): void {
 	const transitionIds = new Set<string>();
-	const outgoing = new Map<string, number>();
 	diagram.transitions.forEach((transition, index) => {
 		if (transitionIds.has(transition.id)) {
 			issues.push({
@@ -434,7 +453,6 @@ function getStateMachineValidationIssues(
 			});
 		}
 		transitionIds.add(transition.id);
-		outgoing.set(transition.source, (outgoing.get(transition.source) ?? 0) + 1);
 		const source = states.get(transition.source);
 		const target = states.get(transition.target);
 		if (!source) {
@@ -475,9 +493,13 @@ function getStateMachineValidationIssues(
 			});
 		}
 	});
+}
 
+function choiceIssues({ diagram, issues }: StateMachineValidationSheet): void {
 	diagram.states.forEach((state, index) => {
-		if (stateKind(state) === "choice" && (outgoing.get(state.id) ?? 0) < 2) {
+		if (stateKind(state) !== "choice") return;
+		const branches = diagram.transitions.filter((transition) => transition.source === state.id);
+		if (branches.length < 2) {
 			issues.push({
 				code: "underbranched_choice",
 				path: `states.[${index}]`,
@@ -485,10 +507,9 @@ function getStateMachineValidationIssues(
 				hint: "Give a choice two or more outgoing transitions, each with a guard.",
 			});
 		}
-		if (stateKind(state) !== "choice") return;
-		const guards = diagram.transitions
-			.filter((transition) => transition.source === state.id)
-			.map((transition) => transition.guard?.replace(/^\s*\[|\]\s*$/gu, "").trim() ?? "");
+		const guards = branches.map(
+			(transition) => transition.guard?.replace(/^\s*\[|\]\s*$/gu, "").trim() ?? "",
+		);
 		if (
 			guards.some((guard) => guard === "") ||
 			guards.filter((guard) => guard.toLowerCase() === "else").length > 1
@@ -500,21 +521,41 @@ function getStateMachineValidationIssues(
 				hint: 'Give every branch of a choice a guard; one may be "else".',
 			});
 	});
+}
 
-	if (initial) {
-		const reached = reachableStates(diagram);
-		diagram.states.forEach((state, index) => {
-			if (!reached.has(state.id)) {
-				issues.push({
-					code: "unreachable_state",
-					path: `states.[${index}]`,
-					message: `State "${state.id}" cannot be reached from the initial state.`,
-					hint: "Add a transition into it, or make it its composite's initial substate.",
-				});
-			}
-		});
-	}
-	return issues.slice(0, STATE_MACHINE_MAX_ISSUES);
+function reachabilityIssues({ diagram, states, issues }: StateMachineValidationSheet): void {
+	if (!states.has(diagram.initial)) return;
+	const reached = reachableStates(diagram);
+	diagram.states.forEach((state, index) => {
+		if (!reached.has(state.id)) {
+			issues.push({
+				code: "unreachable_state",
+				path: `states.[${index}]`,
+				message: `State "${state.id}" cannot be reached from the initial state.`,
+				hint: "Add a transition into it, or make it its composite's initial substate.",
+			});
+		}
+	});
+}
+
+function getStateMachineValidationIssues(
+	authored: StateMachineDiagram,
+): StateMachineValidationIssue[] {
+	const diagram = resolveStateMachineInitials(authored);
+	const sheet: StateMachineValidationSheet = {
+		diagram,
+		states: new Map(diagram.states.map((state) => [state.id, state])),
+		composites: compositeStateIds(diagram),
+		issues: [],
+	};
+	sizeIssues(sheet);
+	stateIssues(sheet);
+	compositeIssues(sheet);
+	initialStateIssues(sheet);
+	transitionIssues(sheet);
+	choiceIssues(sheet);
+	reachabilityIssues(sheet);
+	return sheet.issues.slice(0, STATE_MACHINE_MAX_ISSUES);
 }
 
 export class StateMachineValidationError extends Schema.TaggedError<

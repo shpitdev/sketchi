@@ -25,7 +25,7 @@ import {
 	normalizeMindmap,
 	type MindmapTopic,
 } from "./document";
-import { renderMindmap } from "./layout";
+import { renderMindmap } from "./render";
 
 const mindmapContracts = familyBuildContracts({
 	name: "mindmap",

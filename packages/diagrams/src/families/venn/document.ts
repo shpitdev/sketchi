@@ -156,13 +156,24 @@ export function vennRegionKey(
 		Order.Number,
 	);
 }
-function getVennValidationIssues(diagram: VennDiagram): VennValidationIssue[] {
-	const issues: VennValidationIssue[] = [];
-	const push = (code: VennValidationIssueCode, path: string, message: string, hint: string) =>
-		issues.push(VennValidationIssue.make({ code, path, message, hint }));
-	const { sets, regions } = diagram;
+interface VennValidationSheet {
+	readonly diagram: VennDiagram;
+	readonly issues: VennValidationIssue[];
+}
+function addIssue(
+	sheet: VennValidationSheet,
+	code: VennValidationIssueCode,
+	path: string,
+	message: string,
+	hint: string,
+): void {
+	sheet.issues.push(VennValidationIssue.make({ code, path, message, hint }));
+}
+function setIssues(sheet: VennValidationSheet): void {
+	const { sets } = sheet.diagram;
 	if (sets.length < VENN_MIN_SETS || sets.length > VENN_MAX_SETS)
-		push(
+		addIssue(
+			sheet,
 			"venn_set_count",
 			"sets",
 			`A Venn diagram has ${VENN_MIN_SETS} or ${VENN_MAX_SETS} sets, not ${sets.length}.`,
@@ -175,7 +186,8 @@ function getVennValidationIssues(diagram: VennDiagram): VennValidationIssue[] {
 	Arr.forEach(sets, (set, index) => {
 		const path = `sets.[${index}]`;
 		if (ids.has(set.id))
-			push(
+			addIssue(
+				sheet,
 				"duplicate_venn_set",
 				`${path}.id`,
 				`Set id "${set.id}" is used more than once.`,
@@ -183,7 +195,8 @@ function getVennValidationIssues(diagram: VennDiagram): VennValidationIssue[] {
 			);
 		ids.add(set.id);
 		if (labels.has(sameText(set.label)))
-			push(
+			addIssue(
+				sheet,
 				"duplicate_venn_set",
 				`${path}.label`,
 				`Set label "${set.label}" is used more than once.`,
@@ -191,7 +204,8 @@ function getVennValidationIssues(diagram: VennDiagram): VennValidationIssue[] {
 			);
 		labels.add(sameText(set.label));
 		if (Str.trim(set.label).length > VENN_MAX_LABEL_LENGTH)
-			push(
+			addIssue(
+				sheet,
 				"venn_text_too_long",
 				`${path}.label`,
 				`The label of set "${set.id}" is longer than ${VENN_MAX_LABEL_LENGTH} characters.`,
@@ -199,20 +213,27 @@ function getVennValidationIssues(diagram: VennDiagram): VennValidationIssue[] {
 			);
 		const color = set.color === undefined ? undefined : Str.trim(set.color);
 		if (color !== undefined && !HEX_COLOR.test(color) && !isPaletteName(Str.toLowerCase(color)))
-			push(
+			addIssue(
+				sheet,
 				"invalid_venn_color",
 				`${path}.color`,
 				`Set "${set.id}" has an unknown color "${set.color}".`,
 				`Use one of ${Arr.join(VENN_COLOR_NAMES, ", ")} or a #rrggbb hex, or omit color.`,
 			);
 	});
+}
+function regionIssues(sheet: VennValidationSheet): void {
+	const { diagram } = sheet;
+	const { sets, regions } = diagram;
+	const ids = new Set(Arr.map(sets, (set) => set.id));
 	const seenRegions = new Map<string, number>();
 	let total = 0;
 	Arr.forEach(regions, (region, index) => {
 		const path = `regions.[${index}]`;
 		const unknown = Arr.filter(region.sets, (id) => !ids.has(id));
 		for (const id of unknown)
-			push(
+			addIssue(
+				sheet,
 				"unknown_venn_set",
 				`${path}.sets`,
 				`Region ${index + 1} names set "${id}", which is not in sets.`,
@@ -222,7 +243,8 @@ function getVennValidationIssues(diagram: VennDiagram): VennValidationIssue[] {
 				)}.`,
 			);
 		if (new Set(region.sets).size !== region.sets.length)
-			push(
+			addIssue(
+				sheet,
 				"invalid_venn_region",
 				`${path}.sets`,
 				`Region ${index + 1} lists a set more than once.`,
@@ -232,7 +254,8 @@ function getVennValidationIssues(diagram: VennDiagram): VennValidationIssue[] {
 			const key = Arr.join(Arr.map(vennRegionKey(diagram, region), String), "+");
 			const first = seenRegions.get(key);
 			if (first !== undefined)
-				push(
+				addIssue(
+					sheet,
 					"duplicate_venn_region",
 					`${path}.sets`,
 					`Regions ${first + 1} and ${index + 1} are the same overlap (${Arr.join(region.sets, " & ")}).`,
@@ -241,7 +264,8 @@ function getVennValidationIssues(diagram: VennDiagram): VennValidationIssue[] {
 			else seenRegions.set(key, index);
 		}
 		if (region.items !== undefined && region.count !== undefined)
-			push(
+			addIssue(
+				sheet,
 				"invalid_venn_region",
 				path,
 				`Region ${index + 1} has both items and a count.`,
@@ -250,7 +274,8 @@ function getVennValidationIssues(diagram: VennDiagram): VennValidationIssue[] {
 		const items = region.items ?? [];
 		total += items.length;
 		if (items.length > VENN_MAX_REGION_ITEMS)
-			push(
+			addIssue(
+				sheet,
 				"venn_too_large",
 				`${path}.items`,
 				`Region ${index + 1} lists ${items.length} items; a region holds at most ${VENN_MAX_REGION_ITEMS}.`,
@@ -258,7 +283,8 @@ function getVennValidationIssues(diagram: VennDiagram): VennValidationIssue[] {
 			);
 		Arr.forEach(items, (item, itemIndex) => {
 			if (Str.trim(item).length > VENN_MAX_ITEM_LENGTH)
-				push(
+				addIssue(
+					sheet,
 					"venn_text_too_long",
 					`${path}.items.[${itemIndex}]`,
 					`Item "${Str.slice(0, 24)(item)}…" is longer than ${VENN_MAX_ITEM_LENGTH} characters.`,
@@ -266,7 +292,8 @@ function getVennValidationIssues(diagram: VennDiagram): VennValidationIssue[] {
 				);
 		});
 		if (region.label !== undefined && Str.trim(region.label).length > VENN_MAX_LABEL_LENGTH)
-			push(
+			addIssue(
+				sheet,
 				"venn_text_too_long",
 				`${path}.label`,
 				`The label of region ${index + 1} is longer than ${VENN_MAX_LABEL_LENGTH} characters.`,
@@ -274,13 +301,19 @@ function getVennValidationIssues(diagram: VennDiagram): VennValidationIssue[] {
 			);
 	});
 	if (total > VENN_MAX_ITEMS)
-		push(
+		addIssue(
+			sheet,
 			"venn_too_large",
 			"regions",
 			`The diagram lists ${total} items; a Venn diagram holds at most ${VENN_MAX_ITEMS}.`,
 			"Keep the items the request names, or give regions counts instead.",
 		);
-	return Arr.take(issues, VENN_MAX_ISSUES);
+}
+function getVennValidationIssues(diagram: VennDiagram): VennValidationIssue[] {
+	const sheet: VennValidationSheet = { diagram, issues: [] };
+	setIssues(sheet);
+	regionIssues(sheet);
+	return Arr.take(sheet.issues, VENN_MAX_ISSUES);
 }
 export class VennValidationError extends Schema.TaggedError<
 	VennValidationError,

@@ -167,13 +167,13 @@
 			"types": "./dist/families/mindmap/document.d.ts",
 			"default": "./dist/families/mindmap/document.js"
 		},
-		"./families/mindmap/layout": {
-			"types": "./dist/families/mindmap/layout.d.ts",
-			"default": "./dist/families/mindmap/layout.js"
-		},
 		"./families/mindmap/readout": {
 			"types": "./dist/families/mindmap/readout.d.ts",
 			"default": "./dist/families/mindmap/readout.js"
+		},
+		"./families/mindmap/render": {
+			"types": "./dist/families/mindmap/render.d.ts",
+			"default": "./dist/families/mindmap/render.js"
 		},
 		"./families/org-chart/document": {
 			"types": "./dist/families/org-chart/document.d.ts",
