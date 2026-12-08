@@ -192,22 +192,45 @@ export function journeyStepActors(actor: string, declared: readonly string[] = [
 /** The stage a pain point or opportunity written apart from every stage, and naming none, lands in. */
 const JOURNEY_UNPLACED_STAGE = "(no stage)";
 
-function getJourneyValidationIssues(diagram: JourneyDiagram): JourneyValidationIssue[] {
-	const issues: JourneyValidationIssue[] = [];
-	const push = (code: JourneyValidationIssueCode, path: string, message: string, hint: string) =>
-		issues.push({ code, path, message, hint });
-	const long = (path: string, what: string, value: string | undefined, limit: number) => {
-		if (value !== undefined && Str.trim(value).length > limit)
-			push(
-				"journey_text_too_long",
-				path,
-				`${what} is longer than ${limit} characters.`,
-				`Shorten it to at most ${limit} characters; keep the words the source uses.`,
-			);
-	};
-	const { stages } = diagram;
+interface ValidationSheet {
+	readonly diagram: JourneyDiagram;
+	readonly issues: JourneyValidationIssue[];
+	readonly declaredActors: Set.MutableHashSet<string>;
+	readonly seenStageNames: Set.MutableHashSet<string>;
+}
+
+function addIssue(
+	sheet: ValidationSheet,
+	code: JourneyValidationIssueCode,
+	path: string,
+	message: string,
+	hint: string,
+): void {
+	sheet.issues.push({ code, path, message, hint });
+}
+
+function checkLength(
+	sheet: ValidationSheet,
+	path: string,
+	what: string,
+	value: string | undefined,
+	limit: number,
+): void {
+	if (value !== undefined && Str.trim(value).length > limit)
+		addIssue(
+			sheet,
+			"journey_text_too_long",
+			path,
+			`${what} is longer than ${limit} characters.`,
+			`Shorten it to at most ${limit} characters; keep the words the source uses.`,
+		);
+}
+
+function sizeIssues(sheet: ValidationSheet): void {
+	const { stages } = sheet.diagram;
 	if (stages.length > JOURNEY_MAX_STAGES)
-		push(
+		addIssue(
+			sheet,
 			"journey_too_large",
 			"stages",
 			`A journey map holds at most ${JOURNEY_MAX_STAGES} stages; this one has ${stages.length}.`,
@@ -215,153 +238,203 @@ function getJourneyValidationIssues(diagram: JourneyDiagram): JourneyValidationI
 		);
 	const steps = Arr.reduce(stages, 0, (total, stage) => total + stage.steps.length);
 	if (steps > JOURNEY_MAX_STEPS)
-		push(
+		addIssue(
+			sheet,
 			"journey_too_large",
 			"stages",
 			`A journey map holds at most ${JOURNEY_MAX_STEPS} steps; this one has ${steps}.`,
 			"Keep the steps the source states, or split the journey into maps of their own.",
 		);
-	long("persona", "The persona", diagram.persona, JOURNEY_MAX_PERSONA_LENGTH);
-	const actors = diagram.actors;
-	if (actors !== undefined) {
-		if (actors.length > JOURNEY_MAX_ACTORS)
-			push(
-				"journey_too_large",
-				"actors",
-				`A journey map names at most ${JOURNEY_MAX_ACTORS} actors; this one has ${actors.length}.`,
-				"Keep the actors the source names.",
-			);
-		const seen = Set.empty<string>();
-		Arr.forEach(actors, (actor, index) => {
-			if (Set.has(seen, sameName(actor)))
-				push(
-					"duplicate_journey_actor",
-					`actors.[${index}]`,
-					`Actor "${Str.trim(actor)}" is listed more than once.`,
-					"List each actor once.",
-				);
-			Set.add(seen, sameName(actor));
-			long(`actors.[${index}]`, `Actor "${Str.trim(actor)}"`, actor, JOURNEY_MAX_NAME_LENGTH);
-		});
-	}
-	const known = Set.fromIterable(Arr.map(actors ?? [], sameName));
-	const names = Set.empty<string>();
-	Arr.forEach(stages, (stage, stageIndex) => {
-		const path = `stages.[${stageIndex}]`;
-		const name = Str.trim(stage.name);
-		if (Set.has(names, sameName(name)))
-			push(
-				"duplicate_journey_stage",
-				`${path}.name`,
-				`Stage "${name}" appears more than once.`,
-				"Give each stage one entry and put all its steps there, in order.",
-			);
-		Set.add(names, sameName(name));
-		long(`${path}.name`, `Stage "${name}"`, stage.name, JOURNEY_MAX_STAGE_LENGTH);
-		const notes = (stage.painPoints?.length ?? 0) + (stage.opportunities?.length ?? 0);
-		const placed = Arr.join(
-			Arr.map(
-				Arr.filter(
-					stages,
-					(other) => other.steps.length > 0 && other.name !== JOURNEY_UNPLACED_STAGE,
-				),
-				(other) => `"${Str.trim(other.name)}"`,
-			),
-			", ",
+	checkLength(sheet, "persona", "The persona", sheet.diagram.persona, JOURNEY_MAX_PERSONA_LENGTH);
+}
+
+function actorIssues(sheet: ValidationSheet, actors: readonly string[]): void {
+	if (actors.length > JOURNEY_MAX_ACTORS)
+		addIssue(
+			sheet,
+			"journey_too_large",
+			"actors",
+			`A journey map names at most ${JOURNEY_MAX_ACTORS} actors; this one has ${actors.length}.`,
+			"Keep the actors the source names.",
 		);
-		if (name === JOURNEY_UNPLACED_STAGE)
-			// Steps or notes written apart from the stages that name none.
-			push(
-				"unplaced_journey_entry",
-				path,
-				stage.steps.length + notes === 1
-					? "A step or note names no stage."
-					: `${stage.steps.length + notes} steps or notes name no stage.`,
-				placed.length > 0
-					? `Give each its stage, one of ${placed}, or list it under that stage.`
-					: "Give each step its stage, or list the steps under stages: [{ name, steps }].",
+	const seen = Set.empty<string>();
+	Arr.forEach(actors, (actor, index) => {
+		if (Set.has(seen, sameName(actor)))
+			addIssue(
+				sheet,
+				"duplicate_journey_actor",
+				`actors.[${index}]`,
+				`Actor "${Str.trim(actor)}" is listed more than once.`,
+				"List each actor once.",
 			);
-		else if (stage.steps.length === 0)
-			push(
-				"empty_journey_stage",
-				`${path}.steps`,
-				notes > 0
-					? `Stage "${name}" has pain points or opportunities but no steps.`
-					: `Stage "${name}" has no steps.`,
-				notes > 0 && placed.length > 0
-					? `Put each note under the stage it belongs to: ${placed}; or give "${name}" its steps.`
-					: "Give every stage at least one step, or drop the stage.",
-			);
-		if (stage.steps.length > JOURNEY_MAX_STAGE_STEPS)
-			push(
-				"journey_too_large",
-				`${path}.steps`,
-				`Stage "${name}" has ${stage.steps.length} steps; a stage holds at most ${JOURNEY_MAX_STAGE_STEPS}.`,
-				"Split the stage in two, or keep the steps the source states.",
-			);
-		Arr.forEach(stage.steps, (step, stepIndex) => {
-			const stepPath = `${path}.steps.[${stepIndex}]`;
-			const label = Str.trim(step.label);
-			if (
-				!Number.isInteger(step.score) ||
-				step.score < JOURNEY_MIN_SCORE ||
-				step.score > JOURNEY_MAX_SCORE
-			)
-				push(
-					"invalid_journey_score",
-					`${stepPath}.score`,
-					`Step "${label}" has score ${step.score}.`,
-					"Use a whole number from 1 (very negative) to 5 (very positive); 3 is neutral.",
-				);
-			long(
-				`${stepPath}.label`,
-				`Step "${Str.slice(0, 24)(label)}…"`,
-				step.label,
-				JOURNEY_MAX_LABEL_LENGTH,
-			);
-			const stepActors =
-				step.actor === undefined ? [] : journeyStepActors(step.actor, actors ?? []);
-			for (const actor of stepActors)
-				long(`${stepPath}.actor`, `Actor "${actor}" of "${label}"`, actor, JOURNEY_MAX_NAME_LENGTH);
-			long(
-				`${stepPath}.touchpoint`,
-				`The touchpoint of "${label}"`,
-				step.touchpoint,
-				JOURNEY_MAX_NAME_LENGTH,
-			);
-			const unknown = Arr.filter(stepActors, (actor) => !Set.has(known, sameName(actor)));
-			if (actors !== undefined && unknown.length > 0)
-				push(
-					"unknown_journey_actor",
-					`${stepPath}.actor`,
-					`Actor "${unknown[0]}" of step "${label}" is not one of the journey's actors.`,
-					`Use one of ${Arr.join(
-						Arr.map(actors, (actor) => `"${Str.trim(actor)}"`),
-						", ",
-					)}, or add the actor to actors; a step several actors share names them all, "A, B".`,
-				);
-		});
-		for (const kind of ["painPoints", "opportunities"] as const) {
-			const notes = stage[kind] ?? [];
-			const noun = kind === "painPoints" ? "pain points" : "opportunities";
-			if (notes.length > JOURNEY_MAX_NOTES)
-				push(
-					"journey_too_large",
-					`${path}.${kind}`,
-					`Stage "${name}" has ${notes.length} ${noun}; a stage holds at most ${JOURNEY_MAX_NOTES}.`,
-					`Keep the ${noun} the source states, merging the closest ones.`,
-				);
-			Arr.forEach(notes, (note, index) =>
-				long(
-					`${path}.${kind}.[${index}]`,
-					`A ${Str.replace(/s$/u, "")(noun)} of "${name}"`,
-					note,
-					JOURNEY_MAX_NOTE_LENGTH,
-				),
-			);
-		}
+		Set.add(seen, sameName(actor));
+		checkLength(
+			sheet,
+			`actors.[${index}]`,
+			`Actor "${Str.trim(actor)}"`,
+			actor,
+			JOURNEY_MAX_NAME_LENGTH,
+		);
 	});
-	return Arr.take(issues, JOURNEY_MAX_ISSUES);
+}
+
+function stageIssues(sheet: ValidationSheet, stage: JourneyStage, path: string): void {
+	const { stages } = sheet.diagram;
+	const name = Str.trim(stage.name);
+	if (Set.has(sheet.seenStageNames, sameName(name)))
+		addIssue(
+			sheet,
+			"duplicate_journey_stage",
+			`${path}.name`,
+			`Stage "${name}" appears more than once.`,
+			"Give each stage one entry and put all its steps there, in order.",
+		);
+	Set.add(sheet.seenStageNames, sameName(name));
+	checkLength(sheet, `${path}.name`, `Stage "${name}"`, stage.name, JOURNEY_MAX_STAGE_LENGTH);
+	const notes = (stage.painPoints?.length ?? 0) + (stage.opportunities?.length ?? 0);
+	const placed = Arr.join(
+		Arr.map(
+			Arr.filter(
+				stages,
+				(other) => other.steps.length > 0 && other.name !== JOURNEY_UNPLACED_STAGE,
+			),
+			(other) => `"${Str.trim(other.name)}"`,
+		),
+		", ",
+	);
+	if (name === JOURNEY_UNPLACED_STAGE)
+		// Steps or notes written apart from the stages that name none.
+		addIssue(
+			sheet,
+			"unplaced_journey_entry",
+			path,
+			stage.steps.length + notes === 1
+				? "A step or note names no stage."
+				: `${stage.steps.length + notes} steps or notes name no stage.`,
+			placed.length > 0
+				? `Give each its stage, one of ${placed}, or list it under that stage.`
+				: "Give each step its stage, or list the steps under stages: [{ name, steps }].",
+		);
+	else if (stage.steps.length === 0)
+		addIssue(
+			sheet,
+			"empty_journey_stage",
+			`${path}.steps`,
+			notes > 0
+				? `Stage "${name}" has pain points or opportunities but no steps.`
+				: `Stage "${name}" has no steps.`,
+			notes > 0 && placed.length > 0
+				? `Put each note under the stage it belongs to: ${placed}; or give "${name}" its steps.`
+				: "Give every stage at least one step, or drop the stage.",
+		);
+	if (stage.steps.length > JOURNEY_MAX_STAGE_STEPS)
+		addIssue(
+			sheet,
+			"journey_too_large",
+			`${path}.steps`,
+			`Stage "${name}" has ${stage.steps.length} steps; a stage holds at most ${JOURNEY_MAX_STAGE_STEPS}.`,
+			"Split the stage in two, or keep the steps the source states.",
+		);
+}
+
+function stepIssues(sheet: ValidationSheet, step: JourneyStep, stepPath: string): void {
+	const { actors } = sheet.diagram;
+	const label = Str.trim(step.label);
+	if (
+		!Number.isInteger(step.score) ||
+		step.score < JOURNEY_MIN_SCORE ||
+		step.score > JOURNEY_MAX_SCORE
+	)
+		addIssue(
+			sheet,
+			"invalid_journey_score",
+			`${stepPath}.score`,
+			`Step "${label}" has score ${step.score}.`,
+			"Use a whole number from 1 (very negative) to 5 (very positive); 3 is neutral.",
+		);
+	checkLength(
+		sheet,
+		`${stepPath}.label`,
+		`Step "${Str.slice(0, 24)(label)}…"`,
+		step.label,
+		JOURNEY_MAX_LABEL_LENGTH,
+	);
+	const stepActors = step.actor === undefined ? [] : journeyStepActors(step.actor, actors ?? []);
+	for (const actor of stepActors)
+		checkLength(
+			sheet,
+			`${stepPath}.actor`,
+			`Actor "${actor}" of "${label}"`,
+			actor,
+			JOURNEY_MAX_NAME_LENGTH,
+		);
+	checkLength(
+		sheet,
+		`${stepPath}.touchpoint`,
+		`The touchpoint of "${label}"`,
+		step.touchpoint,
+		JOURNEY_MAX_NAME_LENGTH,
+	);
+	const unknown = Arr.filter(
+		stepActors,
+		(actor) => !Set.has(sheet.declaredActors, sameName(actor)),
+	);
+	if (actors !== undefined && unknown.length > 0)
+		addIssue(
+			sheet,
+			"unknown_journey_actor",
+			`${stepPath}.actor`,
+			`Actor "${unknown[0]}" of step "${label}" is not one of the journey's actors.`,
+			`Use one of ${Arr.join(
+				Arr.map(actors, (actor) => `"${Str.trim(actor)}"`),
+				", ",
+			)}, or add the actor to actors; a step several actors share names them all, "A, B".`,
+		);
+}
+
+function noteIssues(sheet: ValidationSheet, stage: JourneyStage, path: string): void {
+	const name = Str.trim(stage.name);
+	for (const kind of ["painPoints", "opportunities"] as const) {
+		const notes = stage[kind] ?? [];
+		const noun = kind === "painPoints" ? "pain points" : "opportunities";
+		if (notes.length > JOURNEY_MAX_NOTES)
+			addIssue(
+				sheet,
+				"journey_too_large",
+				`${path}.${kind}`,
+				`Stage "${name}" has ${notes.length} ${noun}; a stage holds at most ${JOURNEY_MAX_NOTES}.`,
+				`Keep the ${noun} the source states, merging the closest ones.`,
+			);
+		Arr.forEach(notes, (note, index) =>
+			checkLength(
+				sheet,
+				`${path}.${kind}.[${index}]`,
+				`A ${Str.replace(/s$/u, "")(noun)} of "${name}"`,
+				note,
+				JOURNEY_MAX_NOTE_LENGTH,
+			),
+		);
+	}
+}
+
+function getJourneyValidationIssues(diagram: JourneyDiagram): JourneyValidationIssue[] {
+	const sheet: ValidationSheet = {
+		diagram,
+		issues: [],
+		declaredActors: Set.fromIterable(Arr.map(diagram.actors ?? [], sameName)),
+		seenStageNames: Set.empty<string>(),
+	};
+	sizeIssues(sheet);
+	if (diagram.actors !== undefined) actorIssues(sheet, diagram.actors);
+	Arr.forEach(diagram.stages, (stage, stageIndex) => {
+		const path = `stages.[${stageIndex}]`;
+		stageIssues(sheet, stage, path);
+		Arr.forEach(stage.steps, (step, stepIndex) =>
+			stepIssues(sheet, step, `${path}.steps.[${stepIndex}]`),
+		);
+		noteIssues(sheet, stage, path);
+	});
+	return Arr.take(sheet.issues, JOURNEY_MAX_ISSUES);
 }
 
 export class JourneyValidationError extends Schema.TaggedError<
