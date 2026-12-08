@@ -29,8 +29,7 @@ function random(seed) {
 	};
 }
 
-/** Centripetal Catmull-Rom between p1 and p2, n samples (p2 excluded). */
-function catmullRom(p0, p1, p2, p3, n) {
+function centripetalCatmullRom(p0, p1, p2, p3, n) {
 	const knot = (a, b) => Math.max(Math.hypot(b[0] - a[0], b[1] - a[1]) ** 0.5, 1e-4);
 	const t1 = knot(p0, p1);
 	const t2 = t1 + knot(p1, p2);
@@ -69,7 +68,7 @@ function guide(path, step = 0.25) {
 			const p0 = r[i - 1] ?? [2 * p1[0] - p2[0], 2 * p1[1] - p2[1]];
 			const p3 = r[i + 2] ?? [2 * p2[0] - p1[0], 2 * p2[1] - p1[1]];
 			const n = Math.max(2, Math.ceil((Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) * 1.3) / step));
-			points.push(...catmullRom(p0, p1, p2, p3, n));
+			points.push(...centripetalCatmullRom(p0, p1, p2, p3, n));
 		}
 	}
 	points.push(path.at(-1));
@@ -121,8 +120,7 @@ function trajectory(path, options, rand) {
 	return points;
 }
 
-/** A looser second pass: it drifts up to `d` off the first line, crossing it once. */
-function secondPass(points, { d, from, to, phase }, rand) {
+function secondPass(points, { drift, from, to, phase }, rand) {
 	const n = points.length;
 	const a = Math.floor(from * (n - 1));
 	const b = Math.ceil(to * (n - 1));
@@ -137,7 +135,7 @@ function secondPass(points, { d, from, to, phase }, rand) {
 		const m = Math.hypot(dx, dy) || 1;
 		const t = (i - a) / Math.max(1, b - a);
 		const off =
-			d * Math.sin(Math.PI * (t + shift)) * Math.sin(Math.PI * Math.min(1, t * 1.2 + 0.08));
+			drift * Math.sin(Math.PI * (t + shift)) * Math.sin(Math.PI * Math.min(1, t * 1.2 + 0.08));
 		out.push([x - (dy / m) * off, y + (dx / m) * off]);
 	}
 	return out;
@@ -163,7 +161,9 @@ function outlines(strokes) {
 		const points = trajectory(aimed, stroke.pen, rand);
 		const ink = { ...INK, ...stroke.ink };
 		add(points, ink);
-		if (stroke.again) add(secondPass(points, stroke.again, rand), { ...ink, ...stroke.again.ink });
+		if (stroke.secondPass) {
+			add(secondPass(points, stroke.secondPass, rand), { ...ink, ...stroke.secondPass.ink });
+		}
 	}
 	const clipper = new ClipperLib.Clipper();
 	clipper.AddPaths(polygons, ClipperLib.PolyType.ptSubject, true);
@@ -208,8 +208,7 @@ function chordLengths(points) {
 	return u.map((v) => v / (u.at(-1) || 1));
 }
 
-/** Least-squares cubic through `points` with fixed end tangents. */
-function generate(points, u, t1, t2) {
+function leastSquaresCubicWithEndTangents(points, u, t1, t2) {
 	const first = points[0];
 	const last = points.at(-1);
 	let c00 = 0;
@@ -262,7 +261,7 @@ function fitCubic(points, t1, t2, tolerance, out) {
 		return;
 	}
 	let u = chordLengths(points);
-	let curve = generate(points, u, t1, t2);
+	let curve = leastSquaresCubicWithEndTangents(points, u, t1, t2);
 	let [error, split] = worstPoint(points, curve, u);
 	const close = error < tolerance * 4;
 	for (let k = 0; close && error >= tolerance && k < 20; k++) {
@@ -272,7 +271,7 @@ function fitCubic(points, t1, t2, tolerance, out) {
 			const den = dot(d1, d1) + dot(d, bezier2(curve, t));
 			return Math.abs(den) > 1e-12 ? Math.min(1, Math.max(0, t - dot(d, d1) / den)) : t;
 		});
-		curve = generate(points, u, t1, t2);
+		curve = leastSquaresCubicWithEndTangents(points, u, t1, t2);
 		[error, split] = worstPoint(points, curve, u);
 	}
 	if (error < tolerance) {
@@ -335,8 +334,7 @@ function fitOutline(polygon, { step = 0.4, tolerance = 0.06, cornerDegrees = 38 
 	return curves;
 }
 
-/** Tenths of a unit as the shortest SVG number: 5 -> ".5", -15 -> "-1.5". */
-function number(tenths) {
+function shortestSvgNumberFromTenths(tenths) {
 	const abs = Math.abs(tenths);
 	const whole = Math.floor(abs / 10);
 	const frac = abs % 10;
@@ -382,13 +380,16 @@ export function inkWordmark(strokes) {
 		if (curves.length === 0) continue;
 		const first = tenths(curves[0][0]);
 		const move = start ? [first[0] - start[0], first[1] - start[1]] : first;
-		d += `${start ? "m" : "M"}${numbers(move.map(number))}c`;
+		d += `${start ? "m" : "M"}${numbers(move.map(shortestSvgNumberFromTenths))}c`;
 		let pen = first;
 		const values = [];
 		for (const curve of curves) {
 			for (const point of curve.slice(1)) {
 				const [x, y] = tenths(point);
-				values.push(number(x - pen[0]), number(y - pen[1]));
+				values.push(
+					shortestSvgNumberFromTenths(x - pen[0]),
+					shortestSvgNumberFromTenths(y - pen[1]),
+				);
 			}
 			pen = tenths(curve[3]);
 		}
