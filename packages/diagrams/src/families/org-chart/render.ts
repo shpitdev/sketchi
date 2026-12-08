@@ -27,12 +27,14 @@ import {
 import {
 	ROUTE_BUDGET,
 	routeOrthogonal,
-	type RouteObstacle,
-	type RoutePoint,
-	type RoutePort,
-	type RouteSegment,
 	routeSegments,
-} from "../gantt/routing";
+} from "../orthogonal-routes/route-orthogonal";
+import type {
+	RouteObstacle,
+	RoutePoint,
+	RoutePort,
+	RouteSegment,
+} from "../orthogonal-routes/route-types";
 import {
 	layoutOrgChart,
 	type OrgPoint,

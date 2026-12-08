@@ -143,9 +143,9 @@
 			"types": "./dist/families/gantt/readout.d.ts",
 			"default": "./dist/families/gantt/readout.js"
 		},
-		"./families/gantt/render": {
-			"types": "./dist/families/gantt/render.d.ts",
-			"default": "./dist/families/gantt/render.js"
+		"./families/gantt/layout/chart-plan": {
+			"types": "./dist/families/gantt/layout/chart-plan.d.ts",
+			"default": "./dist/families/gantt/layout/chart-plan.js"
 		},
 		"./families/journey/document": {
 			"types": "./dist/families/journey/document.d.ts",

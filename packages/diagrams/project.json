@@ -66,6 +66,7 @@
 				"testEnvironment",
 				"^production",
 				"{projectRoot}/src/families/gantt/**/*",
+				"{projectRoot}/src/families/orthogonal-routes/**/*",
 				"{projectRoot}/src/graph/**/*",
 				"{projectRoot}/src/families/timeline/**/*"
 			],
@@ -151,6 +152,7 @@
 				"testEnvironment",
 				"^production",
 				"{projectRoot}/src/families/gantt/**/*",
+				"{projectRoot}/src/families/orthogonal-routes/**/*",
 				"{projectRoot}/src/graph/**/*",
 				"{projectRoot}/src/families/timeline/**/*"
 			],
@@ -201,7 +203,7 @@
 				"^production",
 				"{projectRoot}/src/families/org-chart/**/*",
 				"{projectRoot}/src/graph/**/*",
-				"{projectRoot}/src/families/gantt/**/*"
+				"{projectRoot}/src/families/orthogonal-routes/**/*"
 			],
 			"dependsOn": ["^build"],
 			"cache": true,
@@ -390,7 +392,7 @@
 				"^production",
 				"{projectRoot}/src/families/org-chart/**/*",
 				"{projectRoot}/src/graph/**/*",
-				"{projectRoot}/src/families/gantt/**/*"
+				"{projectRoot}/src/families/orthogonal-routes/**/*"
 			],
 			"dependsOn": ["^build"],
 			"cache": true,
