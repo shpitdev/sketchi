@@ -223,16 +223,18 @@ export function erNameKey(name: string): string {
 }
 
 function getErValidationIssues(diagram: ErDiagram): ErValidationIssue[] {
-	const entities = new Map(diagram.entities.map((entity) => [entity.id, entity]));
-	return [
-		...sizeIssues(diagram),
-		...entityIssues(diagram),
-		...relationshipIssues(diagram, entities),
-	].slice(0, ER_MAX_ISSUES);
+	const issues: ErValidationIssue[] = [];
+	checkSize(diagram, issues);
+	checkEntities(diagram, issues);
+	checkRelationships(
+		diagram,
+		new Map(diagram.entities.map((entity) => [entity.id, entity])),
+		issues,
+	);
+	return issues.slice(0, ER_MAX_ISSUES);
 }
 
-function sizeIssues(diagram: ErDiagram): ErValidationIssue[] {
-	const issues: ErValidationIssue[] = [];
+function checkSize(diagram: ErDiagram, issues: ErValidationIssue[]): void {
 	const fieldCount = diagram.entities.reduce((sum, entity) => sum + entity.fields.length, 0);
 	if (diagram.entities.length > ER_MAX_ENTITIES) {
 		issues.push({
@@ -258,11 +260,9 @@ function sizeIssues(diagram: ErDiagram): ErValidationIssue[] {
 			hint: "Split the schema into diagrams by area.",
 		});
 	}
-	return issues;
 }
 
-function entityIssues(diagram: ErDiagram): ErValidationIssue[] {
-	const issues: ErValidationIssue[] = [];
+function checkEntities(diagram: ErDiagram, issues: ErValidationIssue[]): void {
 	const ids = new Set<string>();
 	const names = new Map<string, string>();
 	diagram.entities.forEach((entity, index) => {
@@ -311,13 +311,11 @@ function entityIssues(diagram: ErDiagram): ErValidationIssue[] {
 				hint: "Keep the keys and the fields the request names.",
 			});
 		}
-		issues.push(...fieldIssues(entity, path));
+		checkFields(entity, path, issues);
 	});
-	return issues;
 }
 
-function fieldIssues(entity: ErEntity, path: string): ErValidationIssue[] {
-	const issues: ErValidationIssue[] = [];
+function checkFields(entity: ErEntity, path: string, issues: ErValidationIssue[]): void {
 	const fields = new Set<string>();
 	entity.fields.forEach((field, fieldIndex) => {
 		const fieldPath = `${path}.fields.[${fieldIndex}]`;
@@ -353,14 +351,13 @@ function fieldIssues(entity: ErEntity, path: string): ErValidationIssue[] {
 			});
 		}
 	});
-	return issues;
 }
 
-function relationshipIssues(
+function checkRelationships(
 	diagram: ErDiagram,
 	entities: ReadonlyMap<string, ErEntity>,
-): ErValidationIssue[] {
-	const issues: ErValidationIssue[] = [];
+	issues: ErValidationIssue[],
+): void {
 	const relationshipIds = new Set<string>();
 	diagram.relationships.forEach((relationship, index) => {
 		const path = `relationships.[${index}]`;
@@ -414,7 +411,6 @@ function relationshipIssues(
 			});
 		}
 	});
-	return issues;
 }
 
 export class ErValidationError extends Schema.TaggedError<

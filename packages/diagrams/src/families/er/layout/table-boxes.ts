@@ -3,9 +3,9 @@ import { type ErEntity, erEntityName, erFieldKeys, erNameKey } from "../document
 
 /** The band at a table's top that carries its name. */
 export const HEADER_HEIGHT = 40;
-export const NAME_FONT_SIZE = 16;
+const NAME_FONT_SIZE = 16;
 /** Field rows: one line of 14 px text each, a line height of 2 apart. */
-export const FIELD_FONT_SIZE = 14;
+const FIELD_FONT_SIZE = 14;
 export const ROW_HEIGHT = 28;
 export const BODY_PADDING = 6;
 export const CELL_PADDING = 14;
@@ -118,6 +118,8 @@ interface TableCell {
 	readonly x: number;
 	readonly y: number;
 	readonly maxWidth: number;
+	readonly fontSize: number;
+	readonly lineHeight: number;
 }
 
 interface KeyRowBand extends Rect {
@@ -129,7 +131,12 @@ export interface PlacedTable {
 	readonly table: Table;
 	readonly outline: Rect;
 	readonly nameBand: Rect;
-	readonly nameText: { readonly x: number; readonly y: number; readonly maxWidth: number };
+	readonly nameText: {
+		readonly x: number;
+		readonly y: number;
+		readonly maxWidth: number;
+		readonly fontSize: number;
+	};
 	readonly cells: readonly TableCell[];
 	readonly keyRows: readonly KeyRowBand[];
 }
@@ -146,6 +153,7 @@ export function placeTable(
 			x: at.x + table.width / 2,
 			y: at.y + HEADER_HEIGHT / 2,
 			maxWidth: table.width - 2 * CELL_PADDING,
+			fontSize: NAME_FONT_SIZE,
 		},
 		cells: tableCells(table, at),
 		keyRows: keyRowBands(table, at),
@@ -177,6 +185,8 @@ function tableCells(table: Table, at: { readonly x: number; readonly y: number }
 									x: left + width / 2,
 									y: at.y + row.middle,
 									maxWidth: width,
+									fontSize: FIELD_FONT_SIZE,
+									lineHeight: ROW_HEIGHT / FIELD_FONT_SIZE,
 								},
 							]
 						: [],
@@ -189,18 +199,19 @@ function tableCells(table: Table, at: { readonly x: number; readonly y: number }
 						x: left + width / 2,
 						y: top + height / 2,
 						maxWidth: width,
+						fontSize: FIELD_FONT_SIZE,
+						lineHeight: ROW_HEIGHT / FIELD_FONT_SIZE,
 					},
 				];
-	const cells: TableCell[] = [];
-	let left = at.x + CELL_PADDING;
-	if (table.keyWidth > 0) {
-		cells.push(...column("keys", table.keys, left, table.keyWidth));
-		left += table.keyWidth + KEY_GAP;
-	}
-	cells.push(...column("fields", table.names, left, table.nameWidth));
-	if (table.typeWidth > 0)
-		cells.push(...column("types", table.types, left + table.nameWidth + TYPE_GAP, table.typeWidth));
-	return cells;
+	const keysLeft = at.x + CELL_PADDING;
+	const fieldsLeft = table.keyWidth > 0 ? keysLeft + (table.keyWidth + KEY_GAP) : keysLeft;
+	return [
+		...(table.keyWidth > 0 ? column("keys", table.keys, keysLeft, table.keyWidth) : []),
+		...column("fields", table.names, fieldsLeft, table.nameWidth),
+		...(table.typeWidth > 0
+			? column("types", table.types, fieldsLeft + table.nameWidth + TYPE_GAP, table.typeWidth)
+			: []),
+	];
 }
 
 /**

@@ -1,4 +1,3 @@
-// Maintained fixture literals/factories are trusted: invalid fixture data is a startup defect, not user input.
 import { Result } from "effect";
 import { parseErDiagram } from "./document";
 
