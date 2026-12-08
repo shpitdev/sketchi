@@ -5,16 +5,14 @@ import {
 	type CanvasSpec,
 } from "@sketchi/drawing";
 
+import { polygonBounds, type SankeyBox } from "./layout/geometry";
 import {
-	polygonBounds,
-	SANKEY_LINE_HEIGHT,
 	sankeyBoxesOverlap,
 	sankeyBoxMeetsPolygon,
 	sankeyPointInPolygon,
-	SANKEY_LABEL_GAP,
 	segmentMeetsBox,
-	type SankeyBox,
-} from "./layout";
+} from "./layout/value-labels";
+import { SANKEY_LABEL_GAP, SANKEY_LINE_HEIGHT } from "./layout/sankey-metrics";
 
 type Point = { readonly x: number; readonly y: number };
 
@@ -255,17 +253,17 @@ export function sankeyWeightedCrossings(
 	return sankeyCrossingPairs(scene).reduce((sum, pair) => sum + weight(pair.a) * weight(pair.b), 0);
 }
 
-/**
- * How a Sankey drawing reads: at each bar the bands of each side stack inside
- * it without overlapping and the fuller side fills it; every band runs from
- * its source's right edge to its target's left edge over no other bar; text
- * fits its box, and no label overlaps another label, a bar, or a band other
- * than its own (a node's label may ride the leads of its own bands out).
- */
-export function sankeyLayoutIssues(scene: CanvasSpec): SankeyLayoutIssue[] {
-	const issues: SankeyLayoutIssue[] = [];
-	const { nodes, bands, texts } = readSankeyScene(scene);
-	const byId = new Map(nodes.map((node) => [node.id, node]));
+interface SceneCheck {
+	readonly nodes: readonly SankeyReadNode[];
+	readonly bands: readonly SankeyReadBand[];
+	readonly texts: SankeyReadout["texts"];
+	readonly byId: ReadonlyMap<string, SankeyReadNode>;
+	readonly issues: SankeyLayoutIssue[];
+}
+
+type SceneText = SankeyReadout["texts"][number];
+
+function nodeIssues({ nodes, bands, issues }: SceneCheck): void {
 	for (const node of nodes) {
 		const sides = {
 			out: bands.filter((band) => band.source === node.id).map((band) => band.sourceEnd),
@@ -302,6 +300,9 @@ export function sankeyLayoutIssues(scene: CanvasSpec): SankeyLayoutIssue[] {
 				message: `The bands at "${node.id}" sum to ${sums.in.toFixed(2)} in and ${sums.out.toFixed(2)} out on a bar ${height.toFixed(2)} tall.`,
 			});
 	}
+}
+
+function bandIssues({ nodes, bands, texts, byId, issues }: SceneCheck): void {
 	for (const band of bands) {
 		const id = `node:sankey:link:${band.source}:${band.target}`;
 		const source = byId.get(band.source);
@@ -341,107 +342,146 @@ export function sankeyLayoutIssues(scene: CanvasSpec): SankeyLayoutIssue[] {
 					message: `Band "${band.source}" → "${band.target}" runs over "${node.id}".`,
 				});
 	}
-	for (const [index, text] of texts.entries()) {
-		const lines = text.text.split("\n");
-		if (lines.some((line) => estimateTextWidth(line, text.fontSize) > text.maxWidth + 0.5))
+}
+
+function textBoxIssues(
+	{ nodes, bands, texts, issues }: SceneCheck,
+	text: SceneText,
+	index: number,
+	owner: RegExpExecArray | null,
+): void {
+	const lines = text.text.split("\n");
+	if (lines.some((line) => estimateTextWidth(line, text.fontSize) > text.maxWidth + 0.5))
+		issues.push({
+			code: "text-overflow",
+			elementId: text.id,
+			message: `Text "${text.id}" is wider than its box.`,
+		});
+	for (const other of texts.slice(index + 1))
+		if (sankeyBoxesOverlap(text.box, other.box))
 			issues.push({
-				code: "text-overflow",
+				code: "labels-overlap",
 				elementId: text.id,
-				message: `Text "${text.id}" is wider than its box.`,
+				message: `Labels "${text.id}" and "${other.id}" overlap.`,
 			});
-		for (const other of texts.slice(index + 1))
-			if (sankeyBoxesOverlap(text.box, other.box))
-				issues.push({
-					code: "labels-overlap",
-					elementId: text.id,
-					message: `Labels "${text.id}" and "${other.id}" overlap.`,
-				});
-		for (const node of nodes)
-			if (sankeyBoxesOverlap(text.box, node.box))
-				issues.push({
-					code: "label-over-node",
-					elementId: text.id,
-					message: `Label "${text.id}" covers bar "${node.id}".`,
-				});
-		const owner = /^text:sankey:(node|link):([^:]+)(?::([^:]+))?$/u.exec(text.id);
-		for (const band of bands) {
-			const own =
-				owner?.[1] === "link"
-					? owner[2] === band.source && owner[3] === band.target
-					: owner?.[1] === "node" && owner[2] === band.source;
-			if (!own && sankeyBoxMeetsPolygon(text.box, band.points, band.bounds))
-				issues.push({
-					code: "label-over-band",
-					elementId: text.id,
-					message: `Label "${text.id}" covers band "${band.source}" → "${band.target}".`,
-				});
-		}
-		// A node's label sits on its own bands only over paper, which hides no other band.
-		if (owner?.[1] === "node") {
-			const node = byId.get(owner[2]!);
-			const paper = node?.knockout;
-			const covered =
-				paper !== undefined &&
-				paper.left <= text.box.left + 0.5 &&
-				paper.right >= text.box.right - 0.5 &&
-				paper.top <= text.box.top + 0.5 &&
-				paper.bottom >= text.box.bottom - 0.5;
-			if (
-				!covered &&
-				bands.some(
-					(band) =>
-						band.source === owner[2] && sankeyBoxMeetsPolygon(text.box, band.points, band.bounds),
-				)
-			)
+	for (const node of nodes)
+		if (sankeyBoxesOverlap(text.box, node.box))
+			issues.push({
+				code: "label-over-node",
+				elementId: text.id,
+				message: `Label "${text.id}" covers bar "${node.id}".`,
+			});
+	for (const band of bands) {
+		const own =
+			owner?.[1] === "link"
+				? owner[2] === band.source && owner[3] === band.target
+				: owner?.[1] === "node" && owner[2] === band.source;
+		if (!own && sankeyBoxMeetsPolygon(text.box, band.points, band.bounds))
+			issues.push({
+				code: "label-over-band",
+				elementId: text.id,
+				message: `Label "${text.id}" covers band "${band.source}" → "${band.target}".`,
+			});
+	}
+}
+
+function nodeLabelPaperIssues(
+	{ bands, byId, issues }: SceneCheck,
+	text: SceneText,
+	nodeId: string,
+): void {
+	// A node's label sits on its own bands only over paper, which hides no other band.
+	const paper = byId.get(nodeId)?.knockout;
+	const covered =
+		paper !== undefined &&
+		paper.left <= text.box.left + 0.5 &&
+		paper.right >= text.box.right - 0.5 &&
+		paper.top <= text.box.top + 0.5 &&
+		paper.bottom >= text.box.bottom - 0.5;
+	if (
+		!covered &&
+		bands.some(
+			(band) => band.source === nodeId && sankeyBoxMeetsPolygon(text.box, band.points, band.bounds),
+		)
+	)
+		issues.push({
+			code: "label-on-band",
+			elementId: text.id,
+			message: `Label "${text.id}" sits on its own bands with no paper behind it.`,
+		});
+	if (paper)
+		for (const band of bands)
+			if (band.source !== nodeId && sankeyBoxMeetsPolygon(paper, band.points, band.bounds))
 				issues.push({
 					code: "label-on-band",
 					elementId: text.id,
-					message: `Label "${text.id}" sits on its own bands with no paper behind it.`,
+					message: `The paper behind "${text.id}" hides band "${band.source}" → "${band.target}".`,
 				});
-			if (paper)
-				for (const band of bands)
-					if (band.source !== owner[2] && sankeyBoxMeetsPolygon(paper, band.points, band.bounds))
-						issues.push({
-							code: "label-on-band",
-							elementId: text.id,
-							message: `The paper behind "${text.id}" hides band "${band.source}" → "${band.target}".`,
-						});
-		}
-		// A value off its own band, along the curves or on a leader, keeps clear of every
-		// other band; one inside its band, or beside it at either end, keeps to its stack.
-		if (owner?.[1] === "link") {
-			const band = bands.find((entry) => entry.source === owner[2] && entry.target === owner[3]);
-			const source = band && byId.get(band.source);
-			const target = band && byId.get(band.target);
-			const corners = [
-				{ x: text.box.left, y: text.box.top },
-				{ x: text.box.right, y: text.box.top },
-				{ x: text.box.right, y: text.box.bottom },
-				{ x: text.box.left, y: text.box.bottom },
-			];
-			const inside =
-				band !== undefined && corners.every((corner) => sankeyPointInPolygon(corner, band.points));
-			const atEnd =
-				(target !== undefined &&
-					Math.abs(text.box.right - (target.box.left - SANKEY_LABEL_GAP)) <= 1) ||
-				(source !== undefined &&
-					Math.abs(text.box.left - (source.box.right + SANKEY_LABEL_GAP)) <= 1);
-			if (band && !inside && !atEnd) {
-				const reach = {
-					left: text.box.left - VALUE_GUARD,
-					top: text.box.top - VALUE_GUARD,
-					right: text.box.right + VALUE_GUARD,
-					bottom: text.box.bottom + VALUE_GUARD,
-				};
-				for (const other of bands)
-					if (other !== band && sankeyBoxMeetsPolygon(reach, other.points, other.bounds))
-						issues.push({
-							code: "label-on-band",
-							elementId: text.id,
-							message: `Value "${text.id}" sits within ${VALUE_GUARD} px of band "${other.source}" → "${other.target}".`,
-						});
-			}
-		}
+}
+
+function valueClearanceIssues(
+	{ bands, byId, issues }: SceneCheck,
+	text: SceneText,
+	sourceId: string | undefined,
+	targetId: string | undefined,
+): void {
+	// A value off its own band, along the curves or on a leader, keeps clear of every
+	// other band; one inside its band, or beside it at either end, keeps to its stack.
+	const band = bands.find((entry) => entry.source === sourceId && entry.target === targetId);
+	const source = band && byId.get(band.source);
+	const target = band && byId.get(band.target);
+	const corners = [
+		{ x: text.box.left, y: text.box.top },
+		{ x: text.box.right, y: text.box.top },
+		{ x: text.box.right, y: text.box.bottom },
+		{ x: text.box.left, y: text.box.bottom },
+	];
+	const inside =
+		band !== undefined && corners.every((corner) => sankeyPointInPolygon(corner, band.points));
+	const atEnd =
+		(target !== undefined &&
+			Math.abs(text.box.right - (target.box.left - SANKEY_LABEL_GAP)) <= 1) ||
+		(source !== undefined && Math.abs(text.box.left - (source.box.right + SANKEY_LABEL_GAP)) <= 1);
+	if (band && !inside && !atEnd) {
+		const reach = {
+			left: text.box.left - VALUE_GUARD,
+			top: text.box.top - VALUE_GUARD,
+			right: text.box.right + VALUE_GUARD,
+			bottom: text.box.bottom + VALUE_GUARD,
+		};
+		for (const other of bands)
+			if (other !== band && sankeyBoxMeetsPolygon(reach, other.points, other.bounds))
+				issues.push({
+					code: "label-on-band",
+					elementId: text.id,
+					message: `Value "${text.id}" sits within ${VALUE_GUARD} px of band "${other.source}" → "${other.target}".`,
+				});
 	}
-	return issues;
+}
+
+/**
+ * How a Sankey drawing reads: at each bar the bands of each side stack inside
+ * it without overlapping and the fuller side fills it; every band runs from
+ * its source's right edge to its target's left edge over no other bar; text
+ * fits its box, and no label overlaps another label, a bar, or a band other
+ * than its own (a node's label may ride the leads of its own bands out).
+ */
+export function sankeyLayoutIssues(scene: CanvasSpec): SankeyLayoutIssue[] {
+	const { nodes, bands, texts } = readSankeyScene(scene);
+	const check: SceneCheck = {
+		nodes,
+		bands,
+		texts,
+		byId: new Map(nodes.map((node) => [node.id, node])),
+		issues: [],
+	};
+	nodeIssues(check);
+	bandIssues(check);
+	for (const [index, text] of texts.entries()) {
+		const owner = /^text:sankey:(node|link):([^:]+)(?::([^:]+))?$/u.exec(text.id);
+		textBoxIssues(check, text, index, owner);
+		if (owner?.[1] === "node") nodeLabelPaperIssues(check, text, owner[2]!);
+		if (owner?.[1] === "link") valueClearanceIssues(check, text, owner[2], owner[3]);
+	}
+	return check.issues;
 }

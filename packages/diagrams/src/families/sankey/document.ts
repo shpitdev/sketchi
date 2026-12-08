@@ -203,37 +203,54 @@ export function sankeyNodeTotals(
 	);
 }
 
-function getSankeyValidationIssues(diagram: SankeyDiagram): SankeyValidationIssue[] {
-	const issues: SankeyValidationIssue[] = [];
-	const push = (code: SankeyValidationIssueCode, path: string, message: string, hint: string) =>
-		issues.push({ code, path, message, hint });
+function pushIssue(
+	issues: SankeyValidationIssue[],
+	code: SankeyValidationIssueCode,
+	path: string,
+	message: string,
+	hint: string,
+): void {
+	issues.push({ code, path, message, hint });
+}
+
+function checkSize(diagram: SankeyDiagram, issues: SankeyValidationIssue[]): void {
 	const { nodes, links } = diagram;
 	if (nodes.length > SANKEY_MAX_NODES)
-		push(
+		pushIssue(
+			issues,
 			"sankey_too_large",
 			"nodes",
 			`A Sankey diagram holds at most ${SANKEY_MAX_NODES} nodes; this one has ${nodes.length}.`,
 			'Fold the smallest nodes of a stage into one "Other" node, or split the flow into several diagrams.',
 		);
 	if (links.length > SANKEY_MAX_LINKS)
-		push(
+		pushIssue(
+			issues,
 			"sankey_too_large",
 			"links",
 			`A Sankey diagram holds at most ${SANKEY_MAX_LINKS} links; this one has ${links.length}.`,
 			'Fold the smallest flows into an "Other" node, or split the flow into several diagrams.',
 		);
+}
+
+function checkNodes(
+	nodes: SankeyDiagram["nodes"],
+	issues: SankeyValidationIssue[],
+): ReadonlySet<string> {
 	const ids = new Set<string>();
 	Arr.forEach(nodes, (node, index) => {
 		const path = `nodes.[${index}]`;
 		if (Str.includes(":")(node.id))
-			push(
+			pushIssue(
+				issues,
 				"invalid_sankey_node_id",
 				`${path}.id`,
 				`Node id "${node.id}" contains a colon.`,
 				"Use a short id without colons, such as compute or paid-search.",
 			);
 		if (ids.has(node.id))
-			push(
+			pushIssue(
+				issues,
 				"duplicate_sankey_node_id",
 				`${path}.id`,
 				`Node id "${node.id}" is used more than once.`,
@@ -241,20 +258,30 @@ function getSankeyValidationIssues(diagram: SankeyDiagram): SankeyValidationIssu
 			);
 		ids.add(node.id);
 		if (Str.trim(node.label) === "")
-			push(
+			pushIssue(
+				issues,
 				"blank_sankey_label",
 				`${path}.label`,
 				`Node "${node.id}" has a blank label.`,
 				"Give the node the name the source states.",
 			);
 		if (Str.trim(node.label).length > SANKEY_MAX_LABEL_LENGTH)
-			push(
+			pushIssue(
+				issues,
 				"sankey_text_too_long",
 				`${path}.label`,
 				`The label of node "${node.id}" is longer than ${SANKEY_MAX_LABEL_LENGTH} characters.`,
 				`Shorten the label to at most ${SANKEY_MAX_LABEL_LENGTH} characters.`,
 			);
 	});
+	return ids;
+}
+
+function checkLinks(
+	links: SankeyDiagram["links"],
+	ids: ReadonlySet<string>,
+	issues: SankeyValidationIssue[],
+): ReadonlySet<string> {
 	const linked = new Set<string>();
 	const pairs = new Map<string, number>();
 	Arr.forEach(links, (link, index) => {
@@ -262,7 +289,8 @@ function getSankeyValidationIssues(diagram: SankeyDiagram): SankeyValidationIssu
 		for (const end of ["source", "target"] as const) {
 			linked.add(link[end]);
 			if (!ids.has(link[end]))
-				push(
+				pushIssue(
+					issues,
 					"unknown_sankey_node",
 					`${path}.${end}`,
 					`Link ${index + 1} names unknown ${end} "${link[end]}".`,
@@ -270,14 +298,16 @@ function getSankeyValidationIssues(diagram: SankeyDiagram): SankeyValidationIssu
 				);
 		}
 		if (link.source === link.target)
-			push(
+			pushIssue(
+				issues,
 				"sankey_self_link",
 				path,
 				`Link ${index + 1} flows from "${link.source}" into itself.`,
 				"A flow runs from one node to another; drop it, or send it to a node of the next stage.",
 			);
 		if (!(link.value > 0))
-			push(
+			pushIssue(
+				issues,
 				"invalid_sankey_value",
 				`${path}.value`,
 				`Link "${link.source}" → "${link.target}" has value ${link.value}; flows must be positive.`,
@@ -288,7 +318,8 @@ function getSankeyValidationIssues(diagram: SankeyDiagram): SankeyValidationIssu
 		const pair = `${link.source}\u0000${link.target}`;
 		const first = pairs.get(pair);
 		if (first !== undefined)
-			push(
+			pushIssue(
+				issues,
 				"duplicate_sankey_link",
 				path,
 				`Links ${first + 1} and ${index + 1} both flow from "${link.source}" to "${link.target}".`,
@@ -296,29 +327,44 @@ function getSankeyValidationIssues(diagram: SankeyDiagram): SankeyValidationIssu
 			);
 		else pairs.set(pair, index);
 		if (link.label !== undefined && Str.trim(link.label) === "")
-			push(
+			pushIssue(
+				issues,
 				"blank_sankey_label",
 				`${path}.label`,
 				`Link ${index + 1} has a blank label.`,
 				"Give the label the source states, or omit label.",
 			);
 		if (link.label !== undefined && Str.trim(link.label).length > SANKEY_MAX_LINK_LABEL_LENGTH)
-			push(
+			pushIssue(
+				issues,
 				"sankey_text_too_long",
 				`${path}.label`,
 				`The label of link ${index + 1} is longer than ${SANKEY_MAX_LINK_LABEL_LENGTH} characters.`,
 				`Shorten the label to at most ${SANKEY_MAX_LINK_LABEL_LENGTH} characters.`,
 			);
 	});
+	return linked;
+}
+
+function checkUnlinkedNodes(
+	nodes: SankeyDiagram["nodes"],
+	linked: ReadonlySet<string>,
+	issues: SankeyValidationIssue[],
+): void {
 	Arr.forEach(nodes, (node, index) => {
 		if (!linked.has(node.id))
-			push(
+			pushIssue(
+				issues,
 				"unlinked_sankey_node",
 				`nodes.[${index}]`,
 				`Node "${node.id}" has no flow in or out.`,
 				"Link it to the stage it feeds or draws from, or remove it.",
 			);
 	});
+}
+
+function checkFlowDirection(diagram: SankeyDiagram, issues: SankeyValidationIssue[]): void {
+	const { links } = diagram;
 	const cycle = sankeyCycle(links);
 	if (cycle) {
 		const source = cycle[cycle.length - 2],
@@ -327,7 +373,8 @@ function getSankeyValidationIssues(diagram: SankeyDiagram): SankeyValidationIssu
 			Arr.findFirstIndex(links, (link) => link.source === source && link.target === target),
 			() => -1,
 		);
-		push(
+		pushIssue(
+			issues,
 			"sankey_cycle",
 			`links.[${back}]`,
 			`Flows run in a cycle: ${Arr.join(cycle, " → ")}.`,
@@ -336,13 +383,23 @@ function getSankeyValidationIssues(diagram: SankeyDiagram): SankeyValidationIssu
 	} else if (issues.length === 0) {
 		const deepest = Math.max(...sankeyColumns(diagram).values()) + 1;
 		if (deepest > SANKEY_MAX_COLUMNS)
-			push(
+			pushIssue(
+				issues,
 				"sankey_too_large",
 				"links",
 				`The flow runs through ${deepest} stages; a Sankey diagram draws at most ${SANKEY_MAX_COLUMNS} columns.`,
 				"Merge consecutive stages, or split the flow into several diagrams.",
 			);
 	}
+}
+
+function getSankeyValidationIssues(diagram: SankeyDiagram): SankeyValidationIssue[] {
+	const issues: SankeyValidationIssue[] = [];
+	checkSize(diagram, issues);
+	const ids = checkNodes(diagram.nodes, issues);
+	const linked = checkLinks(diagram.links, ids, issues);
+	checkUnlinkedNodes(diagram.nodes, linked, issues);
+	checkFlowDirection(diagram, issues);
 	return Arr.take(issues, SANKEY_MAX_ISSUES);
 }
 

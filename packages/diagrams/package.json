@@ -203,9 +203,17 @@
 			"types": "./dist/families/sankey/fixtures.d.ts",
 			"default": "./dist/families/sankey/fixtures.js"
 		},
-		"./families/sankey/layout": {
-			"types": "./dist/families/sankey/layout.d.ts",
-			"default": "./dist/families/sankey/layout.js"
+		"./families/sankey/layout/label-text": {
+			"types": "./dist/families/sankey/layout/label-text.d.ts",
+			"default": "./dist/families/sankey/layout/label-text.js"
+		},
+		"./families/sankey/layout/sankey-layout": {
+			"types": "./dist/families/sankey/layout/sankey-layout.d.ts",
+			"default": "./dist/families/sankey/layout/sankey-layout.js"
+		},
+		"./families/sankey/layout/sankey-metrics": {
+			"types": "./dist/families/sankey/layout/sankey-metrics.d.ts",
+			"default": "./dist/families/sankey/layout/sankey-metrics.js"
 		},
 		"./families/sankey/readout": {
 			"types": "./dist/families/sankey/readout.d.ts",
