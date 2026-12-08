@@ -1,5 +1,3 @@
-// Server entrypoint for hosts that run builds: the operations they call and the
-// environment, storage and icon services they provide.
 export {
 	ArtifactStorage,
 	ArtifactStorageMemory,

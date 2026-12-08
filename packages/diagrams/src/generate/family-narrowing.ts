@@ -1,9 +1,3 @@
-/**
- * Decides an untyped request's diagram family by asking Jev, so its prompt carries that one
- * family's rules. Jev's answers never reach the generation model: code reads them through the
- * truth table below. Only a request no kind fits, or a Jev error or timeout, is left to the
- * generation model; each is recorded on its span.
- */
 import { workersAiJevLayer, type WorkersAiRunner } from "@sketchi/cloudflare/jev-workers-ai";
 import { recordMetric, SpanContent } from "@sketchi/observability";
 import { Context, Effect, Layer, Metric, Schema } from "effect";
@@ -25,11 +19,6 @@ import {
 
 const { no, sure, yes } = FAMILY_THRESHOLDS;
 
-/**
- * What the truth table decides: one family and the row that decided it, or no family and why.
- * "sure": the re-check's Choice is sure of it. "separated": the separating question picked it
- * over the runner-up. "leading": the separating question settled nothing, so the Choice's pick.
- */
 type FamilyDecision =
 	| {
 			readonly _tag: "Decided";
@@ -38,12 +27,10 @@ type FamilyDecision =
 	  }
 	| { readonly _tag: "Undecided"; readonly reason: string };
 
-/** What narrowing decided, with the options it re-checked, or the error that stopped it. */
 export type FamilyNarrowing =
 	| (FamilyDecision & { readonly shortlist: readonly FamilyOptionName[] })
 	| { readonly _tag: "Failed"; readonly error: string };
 
-/** What the request's span records of a narrowing: its outcome and the options it re-checked. */
 export function familyNarrowingAttributes(narrowing: FamilyNarrowing): Record<string, string> {
 	if (narrowing._tag === "Failed") return { family_narrowing: `failed: ${narrowing.error}` };
 	const outcome = narrowing._tag === "Undecided" ? `undecided: ${narrowing.reason}` : narrowing.by;
@@ -55,10 +42,6 @@ export function familyNarrowingAttributes(narrowing: FamilyNarrowing): Record<st
 export class DiagramFamilyNarrowing extends Context.Service<
 	DiagramFamilyNarrowing,
 	{
-		/**
-		 * Decides `request`'s family among every kind, or among `named`, the several families the
-		 * request names. Never fails: a Jev error is a `Failed` narrowing, recorded on its span.
-		 */
 		readonly narrow: (
 			request: string,
 			named?: readonly DiagramTypeValue[],
@@ -66,12 +49,8 @@ export class DiagramFamilyNarrowing extends Context.Service<
 	}
 >()("@sketchi/diagram-generation/DiagramFamilyNarrowing") {}
 
-// ---------------------------------------------------------------------------------------
-// The truth table
-
 const familyOf = (option: FamilyOptionName) => FAMILY_OPTIONS[option].family;
 
-/** A Choice's probability per family: a flowchart's two options add up. */
 function familyProbabilities(
 	probabilities: Readonly<Record<string, number>>,
 ): Map<DiagramTypeValue, number> {
@@ -91,7 +70,6 @@ function rankedFamilies(choice: Readonly<Record<string, number>>) {
 		.sort((a, b) => b.p - a.p);
 }
 
-/** A family's most likely option in a Choice: the one a separating question asks about. */
 function leadingOption(
 	family: DiagramTypeValue,
 	choice: Readonly<Record<string, number>>,
@@ -105,14 +83,8 @@ function leadingOption(
 	return best;
 }
 
-/** How likely `a`, rather than `b`, is the right kind, by the question separating the two. */
 type Separation = (a: FamilyOptionName, b: FamilyOptionName) => number | undefined;
 
-/**
- * One family from a re-check. A Choice at or above `sure` decides its family. Otherwise the
- * question separating the two most likely families decides: a yes for either one picks it, and
- * an answer between leaves the Choice's pick.
- */
 function decideFamily(
 	choice: Readonly<Record<string, number>>,
 	separation: Separation,
@@ -132,9 +104,6 @@ function decideFamily(
 	return { _tag: "Decided", family: leader.family, by: "leading" };
 }
 
-// ---------------------------------------------------------------------------------------
-// Jev requests, one span each
-
 const narrowings = Metric.counter("sketchi_family_narrowings", {
 	description: "Untyped generate requests whose family Jev decided, by outcome",
 	incremental: true,
@@ -152,7 +121,6 @@ const distributionOf = (answers: Answers, key: string): Readonly<Record<string, 
 	return answer && "probabilities" in answer ? answer.probabilities : {};
 };
 
-/** One Jev request, with its state, every question, every answer, the model and usage. */
 const askJev = Effect.fn("diagramGeneration.familyNarrowing.round")(function* (
 	round: string,
 	request: string,
@@ -182,10 +150,6 @@ const askJev = Effect.fn("diagramGeneration.familyNarrowing.round")(function* (
 	return response.answers;
 });
 
-// ---------------------------------------------------------------------------------------
-// The narrowing
-
-/** The service over a DecisionModel, each Jev request cut off after `timeoutMs`. */
 const makeDiagramFamilyNarrowing = (options: { readonly timeoutMs: number }) =>
 	Effect.gen(function* () {
 		const model = yield* DecisionModel.DecisionModel;
@@ -242,7 +206,6 @@ function withTimeout<A>(
 	);
 }
 
-/** The `shortlist` options a Choice ranks highest, in the order the options are listed. */
 function bestOptions(choice: Readonly<Record<string, number>>): FamilyOptionName[] {
 	const best = [...FAMILY_OPTION_NAMES]
 		.sort((a, b) => (choice[b] ?? 0) - (choice[a] ?? 0))
@@ -250,7 +213,6 @@ function bestOptions(choice: Readonly<Record<string, number>>): FamilyOptionName
 	return FAMILY_OPTION_NAMES.filter((option) => best.includes(option));
 }
 
-/** Every option of the given families, in the order the options are listed. */
 function optionsOf(families: readonly DiagramTypeValue[]): FamilyOptionName[] {
 	return FAMILY_OPTION_NAMES.filter((option) => families.includes(familyOf(option)));
 }

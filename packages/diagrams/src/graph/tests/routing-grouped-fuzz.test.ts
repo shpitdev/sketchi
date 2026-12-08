@@ -21,12 +21,6 @@ import {
 } from "./routing-fuzz-helpers";
 
 describe("grouped routing fuzz", () => {
-	// Full proof: 30 grouped flowcharts x 4 directions, each rendered once. Every export is valid, each group's
-	// frame holds exactly its members and stays apart from the others, no edge
-	// passes through a group it does not belong to or runs along a frame, a
-	// group's own edges stay inside it, and group names stay clear of edges and
-	// labels. Branch labels on these dense random graphs are judged as the label
-	// fuzz judges ungrouped ones; grouped, they draw no more defects in total.
 	const flowcharts = randomGroupedFlowcharts(FULL ? 30 : 8, 20261020);
 	const scenes = new Map<string, CanvasSpec[]>();
 	const rendered = (direction: "TB" | "BT" | "LR" | "RL") => {

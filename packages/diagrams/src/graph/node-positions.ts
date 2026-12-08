@@ -71,17 +71,10 @@ import {
 	WRAP_TARGET_ASPECT,
 } from "./plain-arrangement";
 
-/** Inner padding of a group's frame around its members. */
 const GROUP_PADDING = 40;
 
-/**
- * A zone's inner padding, slimmer than a frame's so nested zones stay compact,
- * and the header strip across its top that holds its label, which sits this
- * far in from the zone's left side.
- */
 const ZONE_PADDING = 24;
 
-/** The logo a group draws before its label. */
 function groupIcon(group: GraphGroup): CanvasNodeIcon | undefined {
 	return group.icon ? { slug: group.icon.slug, size: CANVAS_GROUP_ICON.size } : undefined;
 }
@@ -92,10 +85,6 @@ function groupIcon(group: GraphGroup): CanvasNodeIcon | undefined {
  */
 export const CROSSING_REPAIR_MAX_EDGES = 24;
 
-/**
- * Ranks in flow order, each with its nodes ordered across the rank, its breadth
- * across the flow, its depth along it and the gap that follows it.
- */
 export function rankLayout(
 	flow: RankedFlow,
 	direction: LayoutDirection,
@@ -143,7 +132,6 @@ export function rankLayout(
 		return { breadth, depth, rank, shapes };
 	});
 
-	// Consecutive ranks keep room for the stubs on the sides that face each other.
 	const forwardSide = FORWARD_SIDE[direction];
 	const reachOf = (shapes: readonly NodeSceneElement[], side: ConnectionEdge) =>
 		Math.max(0, ...shapes.map((shape) => stubReach.get(portKey(shape.nodeId, side)) ?? 0));
@@ -191,7 +179,6 @@ export function rankLayout(
 	};
 }
 
-/** Shorter flows never wrap; each band keeps at least two ranks. */
 const WRAP_MIN_RANKS = 5;
 
 /** A flow wraps when it runs at least this many times longer than it is broad... */
@@ -219,10 +206,8 @@ export const COMPACT_ASPECT = 2.3;
  */
 export const COMPACT_GAP = 56;
 
-/** The top level of a zoned flow among its levels' wraps; no group id is empty. */
 export const TOP_LEVEL = "";
 
-/** The direction a group reads in when it lies across the flow. */
 export const ACROSS_DIRECTION: Readonly<Record<LayoutDirection, LayoutDirection>> = {
 	TB: "LR",
 	BT: "LR",
@@ -230,13 +215,10 @@ export const ACROSS_DIRECTION: Readonly<Record<LayoutDirection, LayoutDirection>
 	RL: "TB",
 };
 
-/** Whether reordering ranks for fewer layered crossings changes this diagram's order. */
 export function reordersRanks(layoutGraph: GraphLayout): boolean {
 	const diagram = layoutGraph.input;
-	// A laned diagram orders each lane's cells as it lays them out.
 	if (laned(diagram)) return false;
 	const structure = layoutGraph.groups;
-	// A grouped diagram reorders its top level and each group's own ranks.
 	const layouts = structure
 		? [structure.top, ...structure.groups.map((group) => group.flow)]
 		: layoutGraph.ranks
@@ -250,11 +232,6 @@ export function reordersRanks(layoutGraph: GraphLayout): boolean {
 	});
 }
 
-/**
- * Whether an ungrouped, unlaned flow has a line, a return among them, that
- * skips a rank, one a lane of its own could keep straight, and its sifted
- * layered order crosses fewer than `crossings` (Arrangement.skipLanes).
- */
 export function skipsRanks(layoutGraph: GraphLayout, crossings: number): boolean {
 	const diagram = layoutGraph.input;
 	if (laned(diagram) || layoutGraph.groups) return false;
@@ -300,7 +277,6 @@ export function planWrap(
 		Math.max(...rankMetrics.slice(from, to + 1).map((metric) => metric.breadth));
 	const last = rankMetrics.length - 1;
 	const natural = exportAspect(flowLength(0, last), breadth(0, last));
-	// Ranks of the whole flow from one rank to another: a zone counts those it holds.
 	const weight = (index: number) =>
 		Math.max(...rankMetrics[index]!.shapes.map((shape) => zone?.weights.get(shape.nodeId) ?? 1));
 	const ranks = (from: number, to: number) => {
@@ -340,7 +316,6 @@ export function planWrap(
 			if (!spanning.every(joins)) skippingAfter.add(index);
 		}
 	}
-	// Whether an edge crosses both a cut after rank index `from` and one after `to`.
 	const spansCuts = (from: number, to: number) =>
 		zone?.skips === true &&
 		flowEdges(flow).some(
@@ -349,7 +324,6 @@ export function planWrap(
 				Math.max(rankOf(edge.source), rankOf(edge.target)) > rankMetrics[to]!.rank,
 		);
 
-	// A band also holds the stubs of the continuations into and out of it.
 	const edgesById = new Map(flowEdges(flow).map((edge) => [edge.id, edge]));
 	const bandLength = (from: number, to: number) => {
 		const edge = edgesById.get(continuationAfter.get(to) ?? "");
@@ -412,7 +386,6 @@ export function planWrap(
 		? [zone.bands, Math.min(zone.bands, ends.length)]
 		: [2, Math.min(MAX_BANDS, ends.length)];
 	for (let bands = fewest; bands <= most; bands += 1) {
-		// Balance band lengths: the shortest longest band, then the least sum of squares.
 		type Partition = { ends: number[]; longest: number; squares: number };
 		let partitions = new Map<number, Partition>();
 		for (const end of ends)
@@ -498,7 +471,6 @@ function zoneFlowRanks(structure: GroupStructure): Map<string, number> {
 /** Single-level zoned wrap plans laid out beside the first, since a plan may route worse. */
 const ZONE_WRAP_ALTERNATIVES = 2;
 
-/** Times a zoned flow still too long after a wrap plans again from it. */
 export const ZONE_WRAP_ROUNDS = 2;
 
 /**
@@ -547,7 +519,6 @@ export function planZoneWraps(
 		return { aspect: exportAspect(bounds.width * growX, bounds.height * growY), placed };
 	};
 	type Plan = { aspect: number; bands: number; next: Map<string, Wrap>; placed: PositionedLayout };
-	// Plans within the target first, fewest bands then squarest; then the squarest.
 	const rank = (left: Plan, right: Plan) => {
 		const [inLeft, inRight] = [left, right].map((plan) => plan.aspect <= WRAP_TARGET_ASPECT);
 		if (inLeft !== inRight) return inLeft ? -1 : 1;
@@ -639,14 +610,12 @@ export function planZoneWraps(
 	return row && hangZones ? result.filter(hanging) : result;
 }
 
-/** How far along the flow each band starts, for a wrap whose bands hang under their entries. */
 function bandsUnder(
 	flow: FlowGraph,
 	bands: readonly (readonly { index: number; metric: RankMetric }[])[],
 	gapAfter: readonly number[],
 	bandOf: ReadonlyMap<string, number>,
 ): number[] {
-	// Where each rank ends along the flow, within its band.
 	const end = new Map<string, number>();
 	const lengths = bands.map((band) => {
 		let offset = 0;
@@ -657,7 +626,6 @@ function bandsUnder(
 		return offset - gapAfter[band.at(-1)!.index]!;
 	});
 	const longest = Math.max(...lengths);
-	// A band ends under the last rank that leads into it, within the longest band.
 	const shifts = [0];
 	for (let band = 1; band < bands.length; band += 1) {
 		const entries = flowEdges(flow).flatMap((edge) =>
@@ -670,10 +638,8 @@ function bandsUnder(
 	return shifts;
 }
 
-/** Weight of a passing line's place in a rank against a node's, so long lines run straight. */
 const SKIP_LANE_WEIGHT = 8;
 
-/** Alternating sweeps that settle where each node and passing line sits across the flow. */
 const SKIP_LANE_SWEEPS = 4;
 
 /**
@@ -773,7 +739,6 @@ function skipLaneCenters(
 	const settle = (index: number, neighbors: ReadonlyMap<string, readonly string[]>) => {
 		const ids = ranks[index]!;
 		const wanted = ids.map((id) => {
-			// A forward line's lane runs on in line with the node it leaves.
 			const anchor = anchors.get(id);
 			if (anchor !== undefined && center.has(anchor)) return center.get(anchor)!;
 			const around = pulls(id, neighbors);
@@ -850,7 +815,6 @@ function positionNodes(
 				),
 			)
 		: undefined;
-	// Lanes shift so the nearest node or lane keeps the padding from the edge.
 	const acrossLow = across
 		? Math.min(
 				...rankMetrics.flatMap((metric) =>
@@ -863,7 +827,6 @@ function positionNodes(
 				),
 			)
 		: 0;
-	// Each skipping line's lane, where its places in the ranks it passes average.
 	if (across && skipLaneAt) {
 		const places = new Map<string, number[]>();
 		for (const id of layered!.virtual) {
@@ -925,7 +888,6 @@ function positionNodes(
 				Math.min(compactGaps?.get(index) ?? Infinity, gapAfter[index]!) +
 				(widenGaps?.get(index) ?? 0);
 		}
-		// The next band leaves a lane for the continuation clear of both bands' stubs.
 		const next = bands[bandIndex + 1];
 		if (next)
 			bandOffset +=
@@ -985,7 +947,6 @@ export function positionLayout(
 		: positionPlainNodes(layoutGraph, minimumSizes, stubReach, arrangement);
 }
 
-/** An ungrouped, unlaned flow's nodes and, with Arrangement.skipLanes, its skipping lines' lanes. */
 function positionPlainNodes(
 	layoutGraph: GraphLayout,
 	minimumSizes: ReadonlyMap<string, { width: number; height: number }>,
@@ -1025,15 +986,12 @@ function positionGroupedNodes(
 ): PositionedLayout {
 	const vertical = diagram.layout.direction === "TB" || diagram.layout.direction === "BT";
 	const { zoned } = structure;
-	// A frame's name sits in a band above it; a zone's label in a strip inside it.
 	const band = zoned ? 0 : GROUP_LABEL_BAND;
 	const sizes = new Map(minimumSizes);
 	const reach = new Map(stubReach);
 	const levels = new Map(structure.groups.map((level) => [level.group.id, level]));
 	const blocks = new Map<string, GroupBlock>();
-	// How far each zone block's members sit across the flow from its middle.
 	const centers = new Map<string, number>();
-	// Zones keep the diagram's direction at every level; flat groups may turn.
 	const turned: ReadonlySet<string> =
 		arrangement.groupsAcross && !zoned
 			? new Set(structure.groups.map((level) => level.group.id))
@@ -1056,7 +1014,6 @@ function positionGroupedNodes(
 			centers,
 		);
 		const content = boundsOf(nodes);
-		// How far a member's stubs reach past the content on each side.
 		const inset = (node: NodeSceneElement, side: ConnectionEdge) =>
 			side === "top"
 				? node.y - content.y
@@ -1075,8 +1032,6 @@ function positionGroupedNodes(
 				),
 			) + (slack.get(group.id) ?? 0);
 		const labelWidth = canvasFrameNameWidth(group.label);
-		// Where the name ends, measured from the frame's left side; a frame's logo
-		// sits left of that side, a zone's before its label.
 		const nameEnd = zoned
 			? ZONE_LABEL_INSET +
 				canvasGroupIconRun(groupIcon(group)) +
@@ -1104,7 +1059,6 @@ function positionGroupedNodes(
 			width: Math.max(
 				content.width + padding.left + padding.right,
 				zoned ? nameEnd + ZONE_LABEL_INSET : labelWidth + 2 * CANVAS_FRAME_NAME.clearance + 16,
-				// A composite's own ports on its top sit right of its name.
 				(stubReach.get(portKey(group.id, "top")) ?? 0) > 0 && structure.composites.has(group.id)
 					? labelWidth +
 							2 * CANVAS_FRAME_NAME.clearance +
@@ -1127,7 +1081,6 @@ function positionGroupedNodes(
 					? (block.padding.left - block.padding.right) / 2
 					: (block.padding.top - block.padding.bottom) / 2,
 			);
-		// A member's stub reaches past the block only by what its frame's padding leaves.
 		const spare =
 			(block.width - block.content.width - block.padding.left - block.padding.right) / 2;
 		const margin = (node: NodeSceneElement, side: ConnectionEdge) =>
@@ -1144,7 +1097,6 @@ function positionGroupedNodes(
 							block.padding.right +
 							spare;
 		for (const side of ["top", "right", "bottom", "left"] as const) {
-			// A composite's own stubs start at its frame, under the band for its name.
 			const own = structure.composites.has(group.id)
 				? (stubReach.get(portKey(group.id, side)) ?? 0) - (side === "top" ? band : 0)
 				: 0;
@@ -1166,13 +1118,11 @@ function positionGroupedNodes(
 		{ ...arrangement, wrap: topWrap },
 		centers,
 	);
-	// Each top-level unit: an ungrouped node, or a group's members and frames.
 	const units = new Map<string, PlacedUnit>();
 	for (const shape of top) {
 		if (!shape.nodeId.startsWith(GROUP_UNIT_PREFIX)) units.set(shape.nodeId, { nodes: [shape] });
 	}
 	const boxes = new Map<string, Box>();
-	// Place a block in its unit's box, then each nested block in its own.
 	const place = (groupId: string, unit: Box, placed: NodeSceneElement[]) => {
 		const block = blocks.get(groupId)!;
 		const frame = {
@@ -1182,7 +1132,6 @@ function positionGroupedNodes(
 			height: unit.height - band,
 		};
 		boxes.set(groupId, frame);
-		// A block the level around it widened for ports keeps its padding and centers the rest.
 		const dx =
 			frame.x +
 			block.padding.left +
@@ -1287,7 +1236,6 @@ function alignUnits(
 	}
 	const across = vertical ? "x" : "y";
 	const size = vertical ? "width" : "height";
-	// Each band's reach across the flow, so bands keep the gaps they were laid out with.
 	const bandCount = Math.max(0, ...bandOf.values()) + 1;
 	const boxesOf = (band: number) =>
 		[...units]
@@ -1300,8 +1248,6 @@ function alignUnits(
 			end: Math.max(...boxes.map((box) => box[across] + box[size])),
 		};
 	};
-	// Risen, a band clears only the blocks before it that share its stretch of
-	// the flow: the skyline above it.
 	const skyline = (band: number) => {
 		const [along, length] = vertical ? (["y", "height"] as const) : (["x", "width"] as const);
 		const own = boxesOf(band);
@@ -1326,7 +1272,6 @@ function alignUnits(
 		}, 0);
 	const order = [...ranks.keys()].sort((a, b) => a - b);
 	const anchor = order.reduce((best, rank) => (breadth(rank) > breadth(best) ? rank : best));
-	// An edge ends at a member or, for a composite, at the group's frame.
 	const middle = (id: string) => {
 		const box = structure.composites.has(id)
 			? units.get(groupUnitId(id))!.frame!
@@ -1344,7 +1289,6 @@ function alignUnits(
 	const align = (rank: number, neighbor: number, forward: boolean) => {
 		const [id] = ranks.get(rank) ?? [];
 		if (!id || ranks.get(rank)!.length !== 1) return;
-		// A wrapped rank lines up only with ranks in its own band.
 		if (bandOfRank(rank) !== bandOfRank(neighbor)) return;
 		const edge = flowEdges(top).find(
 			(candidate) =>

@@ -35,7 +35,6 @@ const EditFlowchartFailure = workflowFailure(
 	})),
 );
 
-/** The flowchart document an artifact was built from, or why there is none. */
 const storedFlowchartDocument = Effect.fn("codeMode.editFlowchart.readDocument")(function* (
 	artifactId: string,
 ) {
@@ -72,10 +71,6 @@ const storedFlowchartDocument = Effect.fn("codeMode.editFlowchart.readDocument")
 	});
 });
 
-/**
- * Apply edits to the document a flowchart artifact was built from and build the result as a
- * new artifact. Edits that name what the document lacks change nothing and come back as issues.
- */
 const editFlowchartWorkflow = Effect.fn("codeMode.editFlowchart.workflow")(function* (
 	input: unknown,
 ) {

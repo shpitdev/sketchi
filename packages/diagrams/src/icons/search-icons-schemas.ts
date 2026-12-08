@@ -16,7 +16,6 @@ const minimumIconSearchLimit = 1;
 const maximumIconSearchLimit = 25;
 export const DEFAULT_ICON_SEARCH_LIMIT = 10;
 
-/** Ranked search over the logos a node may carry (a node `icon.slug`). */
 export const SearchIconsRequest = Schema.Struct({
 	q: requiredString(
 		nonEmptyString().check(
@@ -46,7 +45,6 @@ const SearchIconsMatch = Schema.Struct({
 	slug: Schema.String,
 	name: Schema.String,
 	collection: Schema.String,
-	/** exact: the product's own mark; vendor: its vendor's or platform's; weak: fuzzier. */
 	match: literals(["exact", "vendor", "weak"]),
 }).annotate({ identifier: undefined });
 

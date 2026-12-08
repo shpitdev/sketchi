@@ -39,7 +39,6 @@ export function canvasFailureStatus(
 		? "limit_exceeded"
 		: "render_failed";
 }
-/** Each issue's hint comes from the operation that produced the canvas; createCanvas by default. */
 export function canvasValidationIssues(
 	validationIssues: readonly CanvasValidationIssue[],
 	hint: (validationIssue: CanvasValidationIssue) => string = () =>

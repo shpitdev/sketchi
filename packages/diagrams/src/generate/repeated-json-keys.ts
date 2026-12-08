@@ -52,7 +52,7 @@ export function repeatedJsonKeys(text: string): string[] {
 				if (keys.has(key)) repeated.push(keyPath);
 				keys.add(key);
 				skipSpace();
-				at += 1; // the colon
+				at += 1;
 				readValue(keyPath);
 				skipSpace();
 				const separator = text[at];

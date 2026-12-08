@@ -26,7 +26,6 @@ import { center } from "./port-geometry";
  */
 export const WRAP_ASPECT = 2.45;
 
-/** Width over height, either way up, of content this size in a padded export. */
 export function exportAspect(along: number, across: number): number {
 	const [long, short] = along > across ? [along, across] : [across, along];
 	return (long + 2 * EXPORT_PADDING) / (short + 2 * EXPORT_PADDING);
@@ -87,7 +86,6 @@ export function exportRouteDefects(
 	return lanes ? [...grouped, ...laneRouteDefects(arrows, lanes)] : grouped;
 }
 
-/** Endpoints whose first step heads into their own node instead of away from it. */
 export function inwardEndpoints(
 	arrows: readonly ArrowSceneElement[],
 	nodes: readonly NodeSceneElement[],
@@ -130,7 +128,6 @@ export function inwardEndpoints(
 	return inward;
 }
 
-/** Export defects that must not grow, and reader-scale findings to reduce. */
 export function routingDefects(
 	arrows: readonly ArrowSceneElement[],
 	nodes: readonly NodeSceneElement[],
@@ -212,10 +209,6 @@ export function arrowCrossings(arrows: readonly ArrowSceneElement[], runs = true
 	);
 }
 
-/**
- * How much longer than the way between its ends a line runs, past a little
- * slack: the way plus each end's straight run of `endRun` and 200 px.
- */
 export function arrowDetour(arrow: ArrowSceneElement, endRun: number): number {
 	const [start, end] = [arrow.points[0], arrow.points.at(-1)!];
 	let length = 0;
@@ -251,10 +244,6 @@ export function readerFindingCount(
 	);
 }
 
-/**
- * Lines that run more than twice the orthogonal distance between their ends,
- * plus a node and the padding either side of it: a reader takes them for detours.
- */
 export function detouredLines(arrows: readonly ArrowSceneElement[]): number {
 	return arrows.filter((arrow) => {
 		const [start, end] = [arrow.points[0], arrow.points.at(-1)!];
@@ -263,7 +252,6 @@ export function detouredLines(arrows: readonly ArrowSceneElement[]): number {
 	}).length;
 }
 
-/** Edges whose lines pass through or touch another line's arrowhead, judged at the export size. */
 export function headCrossers(layout: DiagramLayout): Set<string> {
 	const nodes = [...layout.nodeShapes, ...groupBlocks(layout.groups), ...laneBlocks(layout.lanes)];
 	const routes = layout.edgeArrows.map((arrow) => ({
@@ -303,7 +291,6 @@ export function routesNoWorse(
 	const [crossings, currentCrossings] = [candidate, current].map((layout) =>
 		arrowCrossings(layout.edgeArrows, runs),
 	);
-	// Lines that touch, where counted, are reader findings too.
 	const findings = (layout: typeof candidate) =>
 		readerFindingCount(
 			layout.edgeArrows,
@@ -331,7 +318,6 @@ export function routesNoWorse(
 	);
 }
 
-/** Pairs of lines that meet anywhere but a clean crossing, at the drawing's export scale. */
 function touchingPairs({
 	edgeArrows,
 	groups,
@@ -358,7 +344,6 @@ export function touchingLineCount(
 	return touchingPairs(layout).length;
 }
 
-/** Edges whose lines touch another line anywhere but a clean crossing. */
 export function touchingEdges(layout: DiagramLayout): Set<string> {
 	return new Set(touchingPairs(layout).flatMap((pair) => pair.arrowIds));
 }

@@ -284,7 +284,6 @@ describe("the generation policy", () => {
 	});
 	const policy = { ...testPolicy, maxRepairAttempts: 2, requestTimeoutMs: 1_000 };
 
-	/** Runs the policy over `answers` in order, recording each call. */
 	const run = (
 		answers: readonly DiagramGenerationCandidate[],
 		config: DiagramGenerationPolicyConfig = policy,

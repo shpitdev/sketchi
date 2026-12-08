@@ -1,4 +1,3 @@
-/** Owns group, zone and lane geometry: bounds, labels, obstacles and boundary defects. */
 import {
 	CANVAS_ZONE_HEADER,
 	CANVAS_FRAME_NAME,
@@ -33,7 +32,6 @@ import { NODE_LABEL_LINE_HEIGHT } from "./measure";
 /** The band above each frame that keeps Excalidraw's frame name clear. */
 export const GROUP_LABEL_BAND = 28;
 
-/** Thickness of the walls that keep a group's own edges inside its frame. */
 const GROUP_WALL = 4;
 
 export const ZONE_HEADER = CANVAS_ZONE_HEADER.height;
@@ -42,19 +40,16 @@ export const ZONE_LABEL_INSET = CANVAS_ZONE_HEADER.labelInset;
 
 export const ZONE_LABEL_FONT_SIZE = CANVAS_FRAME_NAME.fontSize;
 
-/** What routes and labels keep off for a group: its name, and a frame's logo. */
 export function groupKeepOuts(frame: GroupFrame): Box[] {
 	return frame.logoBox ? [frame.labelBox, frame.logoBox] : [frame.labelBox];
 }
 
-/** A group and every group around it, innermost first. */
 export function groupChain(groups: GroupLayout, groupId: string | undefined): string[] {
 	const chain: string[] = [];
 	for (let id = groupId; id !== undefined; id = groups.parentOf.get(id)) chain.push(id);
 	return chain;
 }
 
-/** The innermost group holding both nodes, if any. */
 export function sharedGroup(groups: GroupLayout, left: string, right: string): string | undefined {
 	const outer = new Set(groupChain(groups, groups.groupOf.get(right)));
 	return groupChain(groups, groups.groupOf.get(left)).find((id) => outer.has(id));
@@ -71,7 +66,6 @@ export function boundsOf(shapes: readonly Box[]): Box {
 	};
 }
 
-/** A group and every group around it, innermost first. */
 export function groupRoots(structure: GroupStructure, groupId: string): string[] {
 	const chain: string[] = [];
 	for (let id: string | undefined = groupId; id !== undefined; id = structure.parentOf.get(id))
@@ -79,12 +73,10 @@ export function groupRoots(structure: GroupStructure, groupId: string): string[]
 	return chain;
 }
 
-/** The outermost group around a group. */
 export function groupRoot(structure: GroupStructure, groupId: string): string {
 	return groupRoots(structure, groupId).at(-1)!;
 }
 
-/** Where a zone's label, and the logo before it, are painted in its header strip, padded by its clearance. */
 export function zoneLabelBox(box: Box, label: string, icon: CanvasNodeIcon | undefined): Box {
 	const { clearance, height } = CANVAS_FRAME_NAME;
 	return {
@@ -97,12 +89,10 @@ export function zoneLabelBox(box: Box, label: string, icon: CanvasNodeIcon | und
 
 export const LANE_LABEL_FONT_SIZE = 16;
 
-/** A horizontal lane's header wraps its name at about fourteen average glyphs. */
 const LANE_LABEL_LINE_UNITS = 14 * DEFAULT_GLYPH_UNITS;
 
 export const LANE_HEADER_PADDING = 16;
 
-/** A lane name wrapped for its header, at a width or the header's usual line length. */
 export function measureLaneLabel(
 	label: string,
 	maxWidth?: number,
@@ -122,7 +112,6 @@ export function measureLaneLabel(
 	};
 }
 
-/** A rectangle the router treats like a node it must not cross. */
 export function obstacleBox(id: string, box: Box): NodeSceneElement {
 	return {
 		type: "node",
@@ -137,7 +126,6 @@ export function obstacleBox(id: string, box: Box): NodeSceneElement {
 	};
 }
 
-/** The frames edges start or end at, as shapes routes leave and arrive at. */
 export function compositeShapes(groups: GroupLayout | undefined): NodeSceneElement[] {
 	return (groups?.frames ?? []).flatMap((frame) =>
 		groups!.composites.has(frame.id)
@@ -153,7 +141,6 @@ export function compositeShapes(groups: GroupLayout | undefined): NodeSceneEleme
 	);
 }
 
-/** Each frame with the band above it, or each zone, for sizing what is drawn. */
 export function groupBlocks(groups: GroupLayout | undefined): NodeSceneElement[] {
 	const band = groups?.zoned ? 0 : GROUP_LABEL_BAND;
 	return (groups?.frames ?? []).map((frame) =>
@@ -165,11 +152,6 @@ export function groupBlocks(groups: GroupLayout | undefined): NodeSceneElement[]
 	);
 }
 
-/**
- * What a route must not cross besides nodes and branch labels: every group's
- * name, every group neither end sits in, and, for an edge inside a group, walls
- * around the innermost group holding both ends so the edge stays inside.
- */
 export function groupObstacles(
 	groups: GroupLayout | undefined,
 	route: RoutedEdge,
@@ -260,7 +242,6 @@ export function groupOutlineLines(groups: GroupLayout | undefined): ArrowSceneEl
 	});
 }
 
-/** A frame's outline as four axis-aligned segments. */
 export function frameOutline(box: Box): AxisAlignedSegment[] {
 	return segmentsFromPoints([
 		{ x: box.x, y: box.y },
@@ -280,11 +261,6 @@ export function insideBox(point: ScenePoint, box: Box): boolean {
 	);
 }
 
-/**
- * Routes that misread a group: through a group neither end sits in, along or
- * hard beside a frame's outline, across a group's name, or an edge leaving a
- * group that holds both its ends.
- */
 export function groupRouteDefects(
 	arrows: readonly ArrowSceneElement[],
 	groups: GroupLayout,
@@ -323,7 +299,6 @@ export function groupRouteDefects(
 	return defects;
 }
 
-/** The id a lane's band draws under. */
 export function laneElementId(frame: LaneFrame): string {
 	return frame.elementId;
 }
@@ -353,11 +328,6 @@ export function laneElementBases(
 	return bases;
 }
 
-/**
- * What a route must not cross in a laned diagram: every lane's header, and
- * walls around each pool of lanes, so every line stays inside its pool. Only
- * a continuation passes between pools.
- */
 export function laneObstacles(
 	lanes: LaneLayout | undefined,
 	continuation = false,
@@ -397,11 +367,6 @@ export function laneObstacles(
 	];
 }
 
-/**
- * Every line a laned diagram draws besides its routes: the boundary between
- * each two lanes and the lanes' outline across the flow, and the line between
- * the headers and the lanes' bodies and the outline along it.
- */
 export function laneBoundaries(lanes: LaneLayout): AxisAlignedSegment[] {
 	return lanes.pools.flatMap((pool, index) =>
 		poolBoundaries(
@@ -455,7 +420,6 @@ function poolBoundaries(
 	];
 }
 
-/** Each lane boundary as an unbound, headless line for routes to keep apart from. */
 export function laneOutlineLines(lanes: LaneLayout | undefined): ArrowSceneElement[] {
 	if (!lanes) return [];
 	return laneBoundaries(lanes).map((segment, index) => {
@@ -482,7 +446,6 @@ export function laneOutlineLines(lanes: LaneLayout | undefined): ArrowSceneEleme
 	});
 }
 
-/** Routes that misread lanes: across a lane's header, along or hard beside a lane boundary, or out of the lanes. */
 export function laneRouteDefects(
 	arrows: readonly ArrowSceneElement[],
 	lanes: LaneLayout,
@@ -505,7 +468,6 @@ export function laneRouteDefects(
 	});
 }
 
-/** The lanes as one block, for sizing what is drawn. */
 export function laneBlocks(lanes: LaneLayout | undefined): NodeSceneElement[] {
 	return lanes ? [obstacleBox("lanes", lanes.pool)] : [];
 }

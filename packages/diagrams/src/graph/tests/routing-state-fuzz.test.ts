@@ -20,9 +20,6 @@ import {
 } from "./routing-fuzz-helpers";
 
 describe("state graph fuzz", () => {
-	// Full proof: 40 graphs x 4 directions. Self-loops, paired returns, choices and
-	// transitions into and out of a composite's frame all export valid and bound,
-	// with their groups whole and labels whole and clear.
 	const graphs = randomStateGraphs(FULL ? 40 : 8);
 	describe.each(["TB", "BT", "LR", "RL"] as const)("%s", (direction) => {
 		it("exports every state graph valid, bound, grouped and labeled clear", () => {

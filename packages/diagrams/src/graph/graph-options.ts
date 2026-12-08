@@ -1,4 +1,3 @@
-/** A point on a node's side a line's end is pinned to: its offset from the middle of that side. */
 export interface GraphAnchor {
 	readonly side: "top" | "right" | "bottom" | "left";
 	readonly offset: number;
@@ -9,12 +8,7 @@ export interface GraphAnchor {
 	readonly run?: number;
 }
 
-/** Choices a family's renderer makes for its graph; flowcharts and mindmaps make none. */
 export interface GraphRenderOptions {
-	/**
-	 * Draw an edge and its return between the same two nodes as a parallel pair
-	 * (orthogonal routing), as state machines draw a transition and its return.
-	 */
 	readonly pairedReturns?: boolean;
 	/**
 	 * The family's own placement, each node's box by node id, drawn as given: the
@@ -29,10 +23,6 @@ export interface GraphRenderOptions {
 	 * (orthogonal routing). Ends pinned to the same point share their stub.
 	 */
 	readonly anchors?: ReadonlyMap<string, GraphAnchor>;
-	/**
-	 * Straight run every line keeps at each end before it turns or carries its
-	 * label, so markers drawn at its ends (crow's feet) sit on a straight line.
-	 */
 	readonly endRun?: number;
 	/**
 	 * How near a line may run beside another that shares one of its nodes,

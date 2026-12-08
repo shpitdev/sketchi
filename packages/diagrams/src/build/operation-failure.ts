@@ -10,7 +10,6 @@ export const FailureContextSchema = Schema.Struct({
 	issues: Schema.Array(Schema.toEncoded(BuildIssue)).pipe(Schema.mutable),
 });
 
-/** A workflow's typed failure: the rejected status and the response context it carries. */
 export interface CodeModeWorkflowFailure<Status extends string, C> extends Cause.YieldableError {
 	readonly _tag: string;
 	readonly status: Status;
@@ -40,7 +39,6 @@ export function workflowFailure<
 		context,
 	}) {
 		static new(input: { readonly status: Statuses[number]; readonly context: C }): WorkflowFailure {
-			// Failure context can contain the normalized input that failed validation.
 			return WorkflowFailure.make(
 				{
 					...input,

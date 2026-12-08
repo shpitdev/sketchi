@@ -82,7 +82,6 @@ export interface BuildIssueRef extends Schema.Schema.Type<typeof BuildIssueRef> 
 
 export const BuildIssue = Schema.Struct({
 	code: Schema.String,
-	/** info notes report what a build did for the caller; nothing to fix. */
 	severity: Schema.Literals(["error", "warning", "info"]),
 	stage: BuildIssueStageSchema,
 	ref: Schema.optionalKey(BuildIssueRef),

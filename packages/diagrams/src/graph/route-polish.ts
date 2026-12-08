@@ -75,13 +75,10 @@ import { placedBranchLabels } from "./branch-labels";
  */
 export const LONGER_FOR_CROSSINGS = 1.15;
 
-/** Crossings a rival may draw beyond the arranged layout's, before repairs, and still be repaired. */
 export const RIVAL_CROSSING_SLACK = 2;
 
-/** Room a branch label may lose, in all, for each crossing a rival removes. */
 export const LABEL_ROOM_FOR_CROSSING = 8;
 
-/** Layouts the crossing repair may try beyond the arrangements, each with one side change. */
 const CROSSING_MOVES = 6;
 
 /**
@@ -90,17 +87,10 @@ const CROSSING_MOVES = 6;
  */
 export const CROSSING_REPAIR_MAX_CROSSINGS = 6;
 
-/** Moves tried around the remaining crossings before the repair gives up on them. */
 const ROUND_MOVES = 3;
 
-/** Side changes screened by routing only the edges they touch. */
 const SCREENED_MOVES = 24;
 
-/**
- * Routes that hook around one of their own ends: past its stubs, a run passes
- * close beside the node it leaves or enters, on a side other than the one it
- * leaves or enters by.
- */
 export function hookedRoutes(layout: DiagramLayout): number {
 	return layout.edgeArrows.filter((arrow, index) => {
 		const route = layout.routedEdges[index]!;
@@ -137,7 +127,6 @@ export function hookedRoutes(layout: DiagramLayout): number {
 	}).length;
 }
 
-/** Each crossing between two arrows, by arrow index, with where it lies. */
 function crossingPairs(
 	arrows: readonly ArrowSceneElement[],
 ): { first: number; second: number; at: ScenePoint }[] {
@@ -198,7 +187,6 @@ function crossingMoves(
 		!isSelfLoop(route) && route.pair === undefined && route.pinned === undefined;
 	const sideKey = (endpoint: "source" | "target") =>
 		endpoint === "source" ? ("sourceEdge" as const) : ("targetEdge" as const);
-	// A side along the flow faces the other end; either side across it will do.
 	const natural = (route: RoutedEdge, endpoint: "source" | "target", side: ConnectionEdge) => {
 		if (lateral(side)) return true;
 		const here = center(route[endpoint])[along];
@@ -236,7 +224,6 @@ function crossingMoves(
 			}) && !(laned(diagram) && mixesRoles());
 		if (valid) moves.push(candidate);
 	};
-	// The side of `node` that faces `other`.
 	const facingSide = (node: NodeSceneElement, other: NodeSceneElement): ConnectionEdge => {
 		const [here, there] = [center(node), center(other)];
 		return Math.abs(there.x - here.x) > Math.abs(there.y - here.y)
@@ -247,7 +234,6 @@ function crossingMoves(
 				? "bottom"
 				: "top";
 	};
-	// A loop runs back along one side of the flow or the other, both ends on that side.
 	const sidesAcross: readonly ConnectionEdge[] = vertical ? ["left", "right"] : ["top", "bottom"];
 	for (const route of [first, second].filter(movable)) {
 		if (!feedback.has(route.edge.id)) continue;
@@ -269,8 +255,6 @@ function crossingMoves(
 					]),
 				);
 			}
-	// A decision's branches trade vertices among themselves, and, after every
-	// other move, take its free vertex.
 	const decisionMoves = (free: boolean, loops = false) => {
 		for (const source of new Set([first, second].map((route) => route.source))) {
 			if (!branches(source.kind)) continue;
@@ -278,7 +262,6 @@ function crossingMoves(
 				(route) =>
 					route.source === source && movable(route) && (loops || !feedback.has(route.edge.id)),
 			);
-			// Trades that move a loop come after every other move.
 			if (loops && !own.some((route) => feedback.has(route.edge.id))) continue;
 			if (own.length < 2 || own.length > 3) continue;
 			const current = own.map((route) => route.sourceEdge);
@@ -318,7 +301,6 @@ function crossingMoves(
 		.sort((a, b) => a.distance - b.distance);
 	for (const { endpoint, route } of ends) {
 		const current = route[sideKey(endpoint)];
-		// The side that faces the route's other end first, then its mirror.
 		const facing = facingSide(route[endpoint], route[endpoint === "source" ? "target" : "source"]);
 		for (const side of new Set([
 			facing,
@@ -331,8 +313,6 @@ function crossingMoves(
 			if (side !== current) add(new Map([[route.edge.id, { [sideKey(endpoint)]: side }]]));
 	}
 	if (!laned(diagram)) decisionMoves(true);
-	// Last, a loop trades vertices with its decision's branches, or runs straight
-	// back between the sides its ends face each other by.
 	decisionMoves(false, true);
 	for (const route of [first, second].filter(movable)) {
 		if (!feedback.has(route.edge.id)) continue;
@@ -373,7 +353,6 @@ function screenedCrossings(settled: SettledLayout, move: SideMove, polish: Routi
 				: [],
 		),
 	);
-	// The routes kept as they lie come first; the rerouted ones avoid them in edge order.
 	const reroute = (arrows: readonly ArrowSceneElement[], again: ReadonlySet<string>) => {
 		const fixed = new Map(
 			arrows.flatMap((arrow) => (again.has(arrow.edgeId) ? [] : [[arrow.edgeId, arrow] as const])),
@@ -403,11 +382,6 @@ function screenedCrossings(settled: SettledLayout, move: SideMove, polish: Routi
 	return Math.min(arrowCrossings(first), arrowCrossings(reroute(first, crossed)));
 }
 
-/**
- * Crossings the arrangements leave: try side changes near each crossing and
- * keep one when the layout then routes with strictly fewer crossings and is
- * otherwise no worse, until no crossing is left or the moves run out.
- */
 export function repairCrossings(
 	layoutGraph: GraphLayout,
 	renderOptions: GraphRenderOptions,
@@ -462,13 +436,11 @@ export function repairCrossings(
 	return best;
 }
 
-/** Whether the first score that differs is lower in `left`. */
 export function lowerScore(left: readonly number[], right: readonly number[]): boolean {
 	const index = left.findIndex((value, at) => value !== right[at]);
 	return index >= 0 && left[index]! < right[index]!;
 }
 
-/** The direction a node reads in: across the flow inside a group laid out across it. */
 function nodeFlow(
 	diagram: GraphInput,
 	groups: GroupLayout | undefined,
@@ -480,14 +452,12 @@ function nodeFlow(
 		: diagram.layout.direction;
 }
 
-/** The vertices a decision's forward branches may leave by: across the flow either way, and forward. */
 function branchVertices(direction: LayoutDirection): readonly ConnectionEdge[] {
 	const [low, high]: readonly ConnectionEdge[] =
 		direction === "TB" || direction === "BT" ? ["left", "right"] : ["top", "bottom"];
 	return [low!, FORWARD_SIDE[direction], high!];
 }
 
-/** Whether a line leaving its source by this side starts away from its target. */
 function leavesAway(route: RoutedEdge, side: ConnectionEdge): boolean {
 	const normal = EDGE_NORMAL[side];
 	const [axis, size] = normal.x === 0 ? (["y", "height"] as const) : (["x", "width"] as const);
@@ -497,11 +467,6 @@ function leavesAway(route: RoutedEdge, side: ConnectionEdge): boolean {
 	);
 }
 
-/**
- * Lines that step back out from the side they arrive by just before turning
- * into it: past a run toward the target, a short run away from the side, one
- * along it and the stub, so the line dips beyond the side and hooks back in.
- */
 export function dippedArrivals(arrows: readonly ArrowSceneElement[]): Set<string> {
 	return new Set(
 		arrows.flatMap((arrow) => {
@@ -523,7 +488,6 @@ export function dippedArrivals(arrows: readonly ArrowSceneElement[]): Set<string
 	);
 }
 
-/** Every injective assignment of `count` items to the given sides, in order. */
 function sideAssignments(sides: readonly ConnectionEdge[], count: number): ConnectionEdge[][] {
 	if (count === 0) return [[]];
 	return sides.flatMap((side, index) =>
@@ -533,33 +497,16 @@ function sideAssignments(sides: readonly ConnectionEdge[], count: number): Conne
 	);
 }
 
-/** Branch-side assignments laid out per decision, and of those, completed. */
 const BRANCH_SCREENS = 2;
 
 const BRANCH_COMPLETIONS = 1;
 
-/**
- * How far a branch leaving by this vertex runs at least: its stub, then
- * straight across and along to its target's middle.
- */
 function branchReach(route: RoutedEdge, side: ConnectionEdge): number {
 	const out = pointAwayFromEdge(pointOnEdge(route.source, side), side, ROUTE_STUB_LENGTH);
 	const end = center(route.target);
 	return ROUTE_STUB_LENGTH + Math.abs(end.x - out.x) + Math.abs(end.y - out.y);
 }
 
-/**
- * A decision's forward branches leave by whichever of its lateral and forward
- * vertices route them best together. Where one of them doubles back around
- * its decision, detours or dips into its target as drawn, or two of them
- * cross, the other assignments of the branches to those vertices that double
- * back no more and reach their targets most directly are laid out. The best
- * of those, arranged with no more crossings, detours and dips, is completed
- * like the drawn layout and kept when it has fewer crossings, then fewer
- * detours and dips, then shorter lines (a loop shows in the length it adds),
- * no more export defects, and draws no more reader findings, lines through a
- * head, hooks or crowded labels, and no longer a drawing.
- */
 export function chooseBranchSides(
 	layoutGraph: GraphLayout,
 	renderOptions: GraphRenderOptions,
@@ -594,7 +541,6 @@ export function chooseBranchSides(
 			reads(candidate, current)
 		);
 	};
-	// No longer a drawing, and no longer for its breadth unless shorter.
 	const reads = (candidate: DiagramLayout, current: DiagramLayout) => {
 		const [size, currentSize] = [candidate, current].map(drawnExtent);
 		const [long, currentLong] = [size!, currentSize!].map(({ width, height }) =>
@@ -631,7 +577,6 @@ export function chooseBranchSides(
 		const arrangedScore = score(base.layout);
 		const looping = (order: readonly ConnectionEdge[]) =>
 			own.filter((route, index) => leavesAway(route, order[index]!)).length;
-		// As drawn, or as arranged before a crossing repair moved them.
 		const [loops, flawed] = [best.layout, base.layout]
 			.map((layout) => {
 				const lines = layout.edgeArrows.filter((arrow) => ids.has(arrow.edgeId));
@@ -653,7 +598,6 @@ export function chooseBranchSides(
 		const vertices = branchVertices(nodeFlow(diagram, groups, decision)).filter(
 			(side) => !taken.has(side),
 		);
-		// Only the assignments that reach their targets most directly are laid out.
 		const reach = (order: readonly ConnectionEdge[]) =>
 			own.reduce((sum, route, index) => sum + branchReach(route, order[index]!), 0);
 		// Where a crossing repair moved the branches, the arranged layout's own
@@ -681,7 +625,6 @@ export function chooseBranchSides(
 				const layout = layoutDiagram(layoutGraph, renderOptions, polish, arrangement);
 				return { arrangement, defects: defectsOf(layout), layout, score: score(layout) };
 			})
-			// Before its repairs, it must cross and flaw no more than the arranged layout did.
 			.filter((candidate) => !lowerScore(arrangedScore.slice(0, 2), candidate.score.slice(0, 2)))
 			.sort((a, b) => (lowerScore(a.score, b.score) ? -1 : lowerScore(b.score, a.score) ? 1 : 0))
 			.slice(0, BRANCH_COMPLETIONS);
@@ -754,7 +697,6 @@ export function nestSharedArrivals(
 		const half = normal.x !== 0 ? route.target.width / 2 : route.target.height / 2;
 		return (from.x - to.x) * normal.x + (from.y - to.y) * normal.y - half;
 	};
-	// A line into the side opposite one that faces its source winds round its target.
 	const facesAway = (route: RoutedEdge) => beyond(route, OPPOSITE_EDGE[route.targetEdge]) > 0;
 	const cornered = ({ edgeArrows, routedEdges }: DiagramLayout) => {
 		const ends = sideEnds(routedEdges);
@@ -783,11 +725,8 @@ export function nestSharedArrivals(
 		const departed = new Set(
 			current.routedEdges.flatMap((route) => (route.source === target ? [route.sourceEdge] : [])),
 		);
-		// A side a merging line may take: free of departures, facing its source.
 		const open = (index: number, side: ConnectionEdge) =>
 			!departed.has(side) && beyond(current.routedEdges[index]!, side) > 0;
-		// Crossings, then merging lines into far sides, then lines turning over a
-		// corner, then the merging lines' length.
 		const score = (settled: DiagramLayout) => [
 			arrowCrossings(settled.edgeArrows),
 			[...members].filter((index) => facesAway(settled.routedEdges[index]!)).length,
@@ -800,8 +739,6 @@ export function nestSharedArrivals(
 			(candidateCrossings === crossings &&
 				candidateFar! < far! &&
 				candidateLength! < length! - AXIS_ALIGNED_EPSILON);
-		// Each misplaced line into each open side, alone, or trading sides with
-		// the merging lines already there where its own side is open to them.
 		const moves = misplaced.flatMap((index) =>
 			sides.flatMap((side) => {
 				if (!open(index, side)) return [];
@@ -823,8 +760,6 @@ export function nestSharedArrivals(
 			const offsets = portOffsetsAt(routes, polish, current.byApproach ?? false, false);
 			const [index] = move.keys();
 			const side = move.get(index!)!;
-			// The merging lines that share the moved line's side, in order along it,
-			// and the same ports taken the other way along.
 			const beside = [...members]
 				.filter((at) => routes[at]!.targetEdge === side)
 				.map((at) => connectionKey({ edgeId: routes[at]!.edge.id, endpoint: "target" }))
@@ -850,8 +785,6 @@ export function nestSharedArrivals(
 					[index!, ...others],
 					[...others, index!],
 				]) {
-					// The lines kept as they lie come first, then the merging lines in
-					// this order, then those whose ports shift.
 					const order = [
 						...indices.filter((at) => !again.has(at)),
 						...merge,
@@ -875,7 +808,6 @@ export function nestSharedArrivals(
 						portOffsets: ports,
 						routedEdges: routes,
 					};
-					// A first look as routed, before the clearance passes finish it.
 					if (!improves(score(drafted))) continue;
 					const candidate = finished(drafted);
 					const candidateScore = score(candidate);
@@ -934,7 +866,6 @@ export function returnsToNearVertices(
 		)
 			continue;
 		const line = current.edgeArrows[index]!;
-		// How far a point lies from the source's box.
 		const away = (point: ScenePoint) =>
 			Math.hypot(
 				Math.max(source.x - point.x, 0, point.x - source.x - source.width),
@@ -975,7 +906,6 @@ export function returnsToNearVertices(
 						: [],
 				),
 			);
-			// The lines kept as they lie come first; the others route around them in edge order.
 			const order = routes
 				.map((other, at) => ({ again: again.has(other.edge.id), at }))
 				.sort((a, b) => Number(a.again) - Number(b.again))
@@ -1016,18 +946,6 @@ export function returnsToNearVertices(
 	return current;
 }
 
-/**
- * The drawn layout with its arrivals polished. An arrival that turns over its
- * target's corner, from beyond the target, into a side another line meets it
- * by, or that dips past its side and hooks back in, enters by the side its
- * approach faces instead, where that side is free or flat with only arrivals;
- * and every line between facing sides that jogs beside a port may step across
- * midway. Only those lines, and lines whose ports shift, route again around
- * the others as they lie. Kept when it draws fewer reader findings or dips,
- * or bends those lines less, without lengthening them, and has no more export
- * defects and draws no more crossings, reader findings, lines through a head,
- * hooks, detours, dips or crowded labels, and no longer a drawing.
- */
 export function polishArrivals(
 	layoutGraph: GraphLayout,
 	layout: DiagramLayout,
@@ -1079,11 +997,6 @@ export function polishArrivals(
 		route.targetEdge = side;
 		changed.add(route.edge.id);
 	}
-	// Where a line drops straight into the side of its target facing its own
-	// side, nothing between: in line with where it starts, else from the nearest
-	// port of the two sides' overlap, a port's spacing clear of the other lines
-	// at its source's side and in the same order, its start moved there. Its
-	// ends' offsets, and whether it starts in line.
 	const straightAcross = (route: RoutedEdge, arrow: ArrowSceneElement) => {
 		const side = OPPOSITE_EDGE[route.sourceEdge];
 		const { source, target } = route;
@@ -1095,7 +1008,6 @@ export function polishArrivals(
 			? drawnStart
 			: clamp(drawnStart, low + 2 * PORT_PADDING, low + size - 2 * PORT_PADDING);
 		const from = center(source)[axis];
-		// Where each other line meets the source's side.
 		const besides = routes.flatMap((other, at) =>
 			other !== route &&
 			((other.source === source && other.sourceEdge === route.sourceEdge) ||
@@ -1133,14 +1045,11 @@ export function polishArrivals(
 			: { inLine, source: along - from, target: along - low - size / 2 };
 	};
 	const straightPorts = new Map<string, number>();
-	// Lines that move onto the facing side only by moving their start, by their sides before.
 	const slid = new Map<string, ConnectionEdge>();
 	const runStraight = (route: RoutedEdge, ports: { source: number; target: number }) => {
 		straightPorts.set(connectionKey({ edgeId: route.edge.id, endpoint: "source" }), ports.source);
 		straightPorts.set(connectionKey({ edgeId: route.edge.id, endpoint: "target" }), ports.target);
 	};
-	// A line the dip moves onto the side facing its own side drops straight in
-	// where it can.
 	for (const [index, arrow] of edgeArrows.entries()) {
 		const route = routes[index]!;
 		if (!changed.has(route.edge.id) || route.targetEdge !== OPPOSITE_EDGE[route.sourceEdge])
@@ -1148,9 +1057,6 @@ export function polishArrivals(
 		const ports = straightAcross(route, arrow);
 		if (ports) runStraight(route, ports);
 	}
-	// A line that starts in line with the free side of its target it faces,
-	// nothing between, drops straight into it, and one that starts just past
-	// that side's span from the overlap.
 	for (const [index, arrow] of edgeArrows.entries()) {
 		const route = routes[index]!;
 		const side = OPPOSITE_EDGE[route.sourceEdge];
@@ -1185,8 +1091,6 @@ export function polishArrivals(
 			const route = routes.find((candidate) => candidate.edge.id === finding.arrowIds[0])!;
 			if (route.targetEdge === OPPOSITE_EDGE[route.sourceEdge]) changed.add(route.edge.id);
 		}
-	// The lines that move, and those whose ports shift, route again around the
-	// others as they lie; kept when they read better and draw no worse.
 	const attempt = (
 		moved: RoutedEdge[],
 		lines: ReadonlySet<string>,
@@ -1206,7 +1110,6 @@ export function polishArrivals(
 					: [],
 			),
 		);
-		// The lines kept as they lie come first; the others route around them in edge order.
 		const order = moved
 			.map((route, index) => ({ again: again.has(route.edge.id), index }))
 			.sort((a, b) => Number(a.again) - Number(b.again))
@@ -1251,7 +1154,6 @@ export function polishArrivals(
 			? candidate
 			: undefined;
 	};
-	// Straight in first; failing that, as the moves go without moving any start.
 	return (
 		(straightPorts.size > 0 ? attempt(routes, changed, straightPorts) : undefined) ??
 		attempt(
@@ -1265,10 +1167,6 @@ export function polishArrivals(
 	);
 }
 
-/**
- * Whether a route swings out past the box its two ends span, a stub's length
- * or more each way.
- */
 function swingsOut(points: readonly ScenePoint[]): boolean {
 	const [start, end] = [points[0]!, points.at(-1)!];
 	const direct = Math.abs(end.x - start.x) + Math.abs(end.y - start.y);
@@ -1284,18 +1182,8 @@ function swingsOut(points: readonly ScenePoint[]): boolean {
 	);
 }
 
-/** Arrival ports tried along a side, as fractions of its reach: the middle and either end. */
 const ARRIVAL_PORT_STEPS = [0, -1, 1];
 
-/**
- * The drawn layout with each line between facing sides that bends more than
- * twice, out past its ends, into a flat side it alone arrives by moved along
- * that side to the port from which it routes with the fewest bends, then the
- * shortest line: a port aligned with the line's start that a group's name or
- * another obstacle blocks sends the line around instead. Only that line routes again, around
- * the others as they lie, kept when it bends less without lengthening and
- * the layout draws no worse.
- */
 export function straightenArrivals(
 	layout: DiagramLayout,
 	finished: (layout: DiagramLayout) => DiagramLayout,
@@ -1312,7 +1200,6 @@ export function straightenArrivals(
 			targetEdge !== OPPOSITE_EDGE[route.sourceEdge] ||
 			route.pinned?.target !== undefined ||
 			routeBendCount(line.points) <= 2 ||
-			// Only a line that swings out past its ends goes around its port.
 			!swingsOut(line.points) ||
 			curvedSide(target, targetEdge) ||
 			routedEdges.some(
@@ -1352,7 +1239,6 @@ export function straightenArrivals(
 				? [{ arrows, bends, length, offsets }]
 				: [];
 		});
-		// The straightest port, where it crosses no more lines and draws no worse.
 		const straightest = ports.sort((a, b) => a.bends - b.bends || a.length - b.length)[0];
 		if (!straightest || arrowCrossings(straightest.arrows) > arrowCrossings(current.edgeArrows))
 			continue;
@@ -1385,7 +1271,6 @@ export function endsOffCorners(
 	const { lanes, routeOptions, routedEdges } = layout;
 	if (!layout.portOffsets || !routeOptions || lanes || renderOptions.placement) return layout;
 	let current = layout;
-	// Where each other line meets a node's side, along it from the node's middle.
 	const besides = (node: NodeSceneElement, side: ConnectionEdge, except: string) =>
 		routedEdges.flatMap((other, at) =>
 			(["source", "target"] as const).flatMap((endpoint) => {
@@ -1421,7 +1306,6 @@ export function endsOffCorners(
 		const cornered = ends.filter(
 			(end) => end.curved && Math.abs(end.along) > end.limit + AXIS_ALIGNED_EPSILON,
 		);
-		// An end moves in only as far as it keeps a port's room from the other lines on its side.
 		const roomy = (end: (typeof ends)[number], along: number) =>
 			end.others.every(
 				(other) =>
@@ -1435,7 +1319,6 @@ export function endsOffCorners(
 			continue;
 		const offsets = new Map(current.portOffsets);
 		for (const end of cornered) offsets.set(end.key, Math.sign(end.along) * end.limit);
-		// A straight line moves both its ends, so it stays straight.
 		if (line.points.length === 2 && cornered.length === 1) {
 			const [moved] = cornered;
 			const other = ends.find((end) => end !== moved)!;
@@ -1465,7 +1348,6 @@ export function endsOffCorners(
 	return current;
 }
 
-/** Ports a lone arrival tries nearer its side's middle, nearest the middle first. */
 const CENTERED_PORT_TRIES = 3;
 
 /**
@@ -1518,7 +1400,6 @@ export function centerLoneArrivals(
 		if (Math.abs(along) <= (3 / 4) * half) continue;
 		const radius = target.id.startsWith("node:") ? canvasCornerRadius(target) : 0;
 		const limit = Math.min(half - Math.max(PORT_PADDING, radius), (3 / 4) * half);
-		// Just past each thing that stands across the last run's way into the side.
 		const last = straightRuns(line.points).at(-2)!;
 		const [near, far] = [Math.min(last[across], end[across]), Math.max(last[across], end[across])];
 		const [size, depth] =
@@ -1628,7 +1509,6 @@ function movedSteps(
 			? (["x", "y"] as const)
 			: (["y", "x"] as const);
 	const heading = Math.sign(from[axis] - before[axis]);
-	// Just past the reach of each end it sits within, away from that end.
 	const [start, end] = [corners[0]!, corners.at(-1)!];
 	const past = (point: ScenePoint, turn: ScenePoint, away: number) => {
 		const room = reach ** 2 - (point[across] - turn[across]) ** 2;
@@ -1695,12 +1575,6 @@ function withStepMoved(
 	return undefined;
 }
 
-/**
- * The drawn layout with each line's sideways step that sits within a port
- * jog's reach of either end moved clear of both (withStepMoved), a line at a
- * time, its other runs and every other line as they lie. A family that
- * places its own boxes keeps its lines.
- */
 export function stepsClearOfEnds(
 	renderOptions: GraphRenderOptions,
 	diagram: GraphInput,
@@ -1720,7 +1594,6 @@ export function stepsClearOfEnds(
 	return current;
 }
 
-/** Runs that pass within the clearance of a node neither of their line's ends is. */
 export function nearOutlines({ edgeArrows, nodeShapes }: DiagramLayout): number {
 	return edgeArrows.reduce(
 		(total, arrow) =>
@@ -1734,10 +1607,6 @@ export function nearOutlines({ edgeArrows, nodeShapes }: DiagramLayout): number 
 	);
 }
 
-/**
- * Pairs of lines drawn along one visible segment (sharedSegments), judged at
- * the export size of everything drawn.
- */
 export function sharedSegmentCount({
 	edgeArrows,
 	groups,
@@ -1780,10 +1649,6 @@ export function drawsNoWorse(
 	);
 }
 
-/**
- * No more branch labels touching anything, and no label nearer another line,
- * by more, than it was: each label keeps its own room.
- */
 export function labelsNoWorse(candidate: DiagramLayout, current: DiagramLayout): boolean {
 	const [placed, was] = [candidate, current].map((layout) =>
 		placedBranchLabels(
@@ -1804,7 +1669,6 @@ export function labelsNoWorse(candidate: DiagramLayout, current: DiagramLayout):
 	);
 }
 
-/** Branch labels touching anything, then how far the labels fall short of their room. */
 export function labelCrowding({
 	edgeArrows,
 	groups,
@@ -1823,7 +1687,6 @@ export function labelCrowding({
 	return [touches, shortfalls.reduce((total, label) => total + label.shortfall, 0)];
 }
 
-/** The drawing's width and height, labels included. */
 export function drawnExtent(settled: DiagramLayout): { width: number; height: number } {
 	return drawnSize(
 		[...settled.nodeShapes, ...groupBlocks(settled.groups), ...laneBlocks(settled.lanes)],

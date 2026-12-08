@@ -1,6 +1,5 @@
 import { labelLogos, matchIconMentions } from "@sketchi/icon-catalog";
 
-/** A logo a prompt names: the only slugs a generated node icon may use. */
 export interface OfferedLogo {
 	readonly aliases?: readonly string[];
 	/**
@@ -8,7 +7,6 @@ export interface OfferedLogo {
 	 * with the word names it (see NamedLogo.alwaysNamed).
 	 */
 	readonly alwaysNamed?: true;
-	/** The catalog collection, which marks cloud vendors (see isVendorLogo). */
 	readonly collection?: string;
 	readonly name: string;
 	readonly slug: string;
@@ -20,7 +18,6 @@ interface PlaceableNode {
 	readonly label: string;
 }
 
-/** Whether a label names a logo's technology, by a catalog mention or its name or alias as words. */
 function labelNames(
 	label: string,
 	logo: Parameters<typeof matchIconMentions>[1][number] & { readonly aliases: readonly string[] },
@@ -46,7 +43,6 @@ function labelNames(
 export function placeNodeLogos<Node extends PlaceableNode>(
 	nodes: readonly Node[],
 	logos: readonly OfferedLogo[],
-	/** Sequence diagrams place logos on participants rather than nodes. */
 	noun: "node" | "participant" = "node",
 ): { readonly diagnostics: string[]; readonly nodes: Node[] } {
 	const terms = logos.map((logo) => ({

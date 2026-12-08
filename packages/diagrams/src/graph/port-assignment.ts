@@ -109,11 +109,6 @@ export function assignLaneBranchSides(
 	}
 }
 
-/**
- * In lanes no step takes lines in and sends lines out by one side: a
- * departure sharing a side with an arrival moves forward, or else to a side
- * across the flow, preferring one no other line leaves by.
- */
 export function separateLaneRoles(routes: readonly RoutedEdge[], direction: LayoutDirection): void {
 	const forward = FORWARD_SIDE[direction];
 	const across: readonly ConnectionEdge[] =
@@ -131,10 +126,6 @@ export function separateLaneRoles(routes: readonly RoutedEdge[], direction: Layo
 	}
 }
 
-/**
- * Each continuation of a wrapped laned diagram runs through the gap after its
- * source's pool, the gap's continuations side by side in edge order.
- */
 export function assignLaneContinuations(
 	routes: readonly RoutedEdge[],
 	lanes: LaneLayout,
@@ -158,11 +149,6 @@ export function assignLaneContinuations(
 	}
 }
 
-/**
- * Whether a route hands off straight across a lane boundary: between steps of
- * two lanes that share their extent along the flow, by the sides that face
- * each other across it.
- */
 export function straightHandoff(route: RoutedEdge, lanes: LaneLayout): boolean {
 	const { source, target } = route;
 	const [along, size] = lanes.vertical ? (["y", "height"] as const) : (["x", "width"] as const);
@@ -176,11 +162,6 @@ export function straightHandoff(route: RoutedEdge, lanes: LaneLayout): boolean {
 	);
 }
 
-/**
- * A handoff to a step in the same column of another lane runs straight across
- * the lane boundary: it leaves and arrives by the sides that face each other
- * across the flow.
- */
 export function assignLaneSides(routes: readonly RoutedEdge[], lanes: LaneLayout): void {
 	const [along, size] = lanes.vertical ? (["y", "height"] as const) : (["x", "width"] as const);
 	for (const route of routes) {
@@ -240,7 +221,6 @@ export function portOffsetsForRoutes(
 		const labeled = departures
 			.map((c) => routes.find((r) => r.edge.id === c.edgeId)!)
 			.filter((r) => r.edge.label);
-		// Decision branches usually get a vertex each; two labeled ones sharing a side need room.
 		const pitch =
 			departures.length > 1 &&
 			labeled.length > 0 &&
@@ -368,11 +348,6 @@ function spreadPorts(
 	).map((value, index) => value + before[index]!);
 }
 
-/**
- * Where a port lets its edge leave or arrive without a jog: past the other end's
- * stub for an L-shaped route, or straight across from a facing port. A lone port
- * on a diamond or ellipse keeps its vertex unless it faces another lone one.
- */
 function slotPreference(
 	slot: PortSlot,
 	offsets: ReadonlyMap<string, number>,
@@ -443,13 +418,6 @@ function lineSlotPreference(
 		: FREE_PORT;
 }
 
-/**
- * Side order that avoids crossings: by the far node along the side or, `byApproach`,
- * by where each route leaves the far node past its stub, so a decision branch
- * leaving a vertex beside a node in line with this one lands on the side it
- * approaches from. L-shaped arrivals travelling the same way nest, the farthest
- * cross run outermost.
- */
 function orderedSlots(
 	slots: readonly PortSlot[],
 	preferences: ReadonlyMap<PortSlot, PortPreference>,
@@ -590,17 +558,11 @@ function outerLabelSides(slots: readonly PortSlot[]): void {
 	}
 }
 
-/** The side of its line a route's label sits on: right of a vertical stub, above a horizontal one. */
 function labelSideOf(route: RoutedEdge): -1 | 1 {
 	const horizontal = route.sourceEdge === "left" || route.sourceEdge === "right";
 	return route.labelSide ?? route.pair ?? (horizontal ? -1 : 1);
 }
 
-/**
- * Room a state keeps between two neighboring ports on one side for the labels
- * that sit between them: a departure's label lies right of a vertical stub and
- * above a horizontal one, or on its own side of a pair.
- */
 function stateLabelGap(low: PortSlot, high: PortSlot, side: ConnectionEdge): number {
 	const reach = (slot: PortSlot, toward: -1 | 1) => {
 		const { route } = slot;
@@ -627,7 +589,6 @@ export function routeForEdge(
 		throw new Error(`Cannot render edge "${edge.id}" with unresolved nodes.`);
 	}
 
-	// A continuation leaves forward and arrives forward, like the line break it is.
 	const { sourceEdge, targetEdge } = continuation
 		? { sourceEdge: FORWARD_SIDE[direction], targetEdge: OPPOSITE_EDGE[FORWARD_SIDE[direction]] }
 		: connectionEdges(source, target, direction);
@@ -651,7 +612,6 @@ export function portCapacityForRoutes(
 	for (const route of routes) {
 		for (const endpoint of ["source", "target"] as const) {
 			const node = route[endpoint];
-			// A marker keeps its size; its one transition takes the middle of a side.
 			if (markerSize(node) !== undefined) continue;
 			const side = endpoint === "source" ? route.sourceEdge : route.targetEdge;
 			const dimension = side === "top" || side === "bottom" ? "width" : "height";
@@ -892,11 +852,6 @@ export function assignDirectFeedbackPorts(
 	return { offsets: chosenOffsets, minimumSizes };
 }
 
-/**
- * How far the reserved endpoint stubs reach past each node side's bounding
- * box, and a self-loop's label, or with `labels` every branch label, beside
- * its stub.
- */
 export function stubReachForRoutes(
 	routes: readonly RoutedEdge[],
 	portOffsets: ReadonlyMap<string, number>,
@@ -922,7 +877,6 @@ export function stubReachForRoutes(
 			const key = portKey(node.nodeId, side);
 			reach.set(key, Math.max(reach.get(key) ?? 0, beyond));
 		}
-		// A self-loop's label sits outside its loop.
 		if (route.edge.label && (labels || isSelfLoop(route))) {
 			const node = route.source;
 			const box = labelBox(
@@ -1001,7 +955,6 @@ function endpointClearance(
 	}
 }
 
-/** An arrival's stub: at least `distance`, and the end run its line keeps. */
 export function targetStubLength(route: RoutedEdge, point: ScenePoint, distance: number): number {
 	return endpointClearance(
 		route.target,
@@ -1012,14 +965,12 @@ export function targetStubLength(route: RoutedEdge, point: ScenePoint, distance:
 }
 
 export function sourceStubLength(route: RoutedEdge, point: ScenePoint, distance: number): number {
-	// A self-loop's label sits outside its loop, not beside its stub.
 	const labelSpace =
 		route.edge.label && !isSelfLoop(route)
 			? route.sourceEdge === "left" || route.sourceEdge === "right"
 				? branchLabelMetrics(route.edge, branches(route.source.kind)).width + 16
 				: Math.max(40, branchLabelMetrics(route.edge, branches(route.source.kind)).height + 24)
 			: 0;
-	// A label sits past the end run.
 	return endpointClearance(
 		route.source,
 		point,
@@ -1043,7 +994,6 @@ function choiceStubRoom(route: RoutedEdge, point: ScenePoint): number {
 	const axis = normal.x === 0 ? "y" : "x";
 	const size = axis === "x" ? "width" : "height";
 	const sign = normal[axis];
-	// A line that can run straight into its target never doubles back.
 	const [across, breadth] = axis === "x" ? (["y", "height"] as const) : (["x", "width"] as const);
 	if (
 		point[across] >= route.target[across] &&
@@ -1119,7 +1069,6 @@ export function assignDecisionSides(
 	}
 }
 
-/** Feedback uses a lateral lane, not the forward departure/arrival side. */
 export function assignFeedbackSides(
 	layoutGraph: GraphLayout,
 	routes: RoutedEdge[],
@@ -1173,13 +1122,6 @@ export function assignFeedbackSides(
 	}
 }
 
-/**
- * A self-loop leaves a side across the flow and returns into the side the flow
- * enters by, drawn as a loop around the corner between them: clear of the
- * departures and their labels on the side the flow leaves by. It takes the
- * side across the flow with fewer other ends, and a node's next loop the next
- * free corner.
- */
 export function assignLoopSides(
 	routes: RoutedEdge[],
 	directionOf: (route: RoutedEdge) => LayoutDirection,
@@ -1212,13 +1154,6 @@ export function assignLoopSides(
 	}
 }
 
-/**
- * A return whose transition runs the other way between the same two nodes, with
- * nothing between them, runs back alongside it between the sides they face
- * each other with, so the pair reads as one two-way link. The transition runs
- * on the low side (left or above) and the return on the high side, each label
- * outside the pair.
- */
 export function assignPairedReturns(
 	routes: RoutedEdge[],
 	feedback: ReadonlySet<string>,
@@ -1266,8 +1201,6 @@ export function branchLabelPosition(route: RoutedEdge, start: ScenePoint): Scene
 	);
 	const horizontal = route.sourceEdge === "left" || route.sourceEdge === "right";
 	if (isSelfLoop(route)) {
-		// Outside the loop, beside its outer run: from the stub's tip to the stub
-		// of the side it returns into.
 		const entry = pointAwayFromEdge(
 			pointOnEdge(route.target, route.targetEdge),
 			route.targetEdge,
@@ -1278,9 +1211,6 @@ export function branchLabelPosition(route: RoutedEdge, start: ScenePoint): Scene
 			? { x: stub.x + outward.x * (size.width / 2 + 8), y: (stub.y + entry.y) / 2 }
 			: { x: (stub.x + entry.x) / 2, y: stub.y + outward.y * (size.height / 2 + 5) };
 	}
-	// A label sits above a horizontal stub and right of a vertical one, unless its
-	// line is one of a pair, which keeps its label on its own side. It starts past
-	// the end run, clear of any end marker.
 	const side = labelSideOf(route);
 	const from = pointAwayFromEdge(start, route.sourceEdge, endRunOf(route, "source"));
 	return {

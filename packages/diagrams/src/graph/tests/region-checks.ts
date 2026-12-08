@@ -15,11 +15,6 @@ import {
 	wrapTextToWidth,
 } from "@sketchi/drawing";
 
-/**
- * How a scene's group frames, swimlanes and zones read, for the fuzz suites:
- * members inside their region, routes and labels clear of the others.
- */
-
 interface Box {
 	readonly x: number;
 	readonly y: number;
@@ -70,12 +65,6 @@ export interface GroupRegionIssue {
 	readonly message: string;
 }
 
-/**
- * How a scene's group frames read: every member inside its frame and every
- * other node outside it, frames (with their names) apart, no route through a
- * group neither end belongs to, a group's own routes inside it, no route along
- * an outline, and names clear of routes and free text.
- */
 export function groupRegionIssues(scene: CanvasSpec): GroupRegionIssue[] {
 	const frames = scene.elements.filter(
 		(element): element is CanvasFrameElement => element.type === "frame",
@@ -212,13 +201,6 @@ export interface LaneRegionIssue {
 	readonly message: string;
 }
 
-/**
- * How a scene's swimlanes read against the diagram that declares them: one
- * band per declared lane, in declared order, side by side and all one length;
- * every node inside its own lane's band and clear of its header; no route
- * across a header, along or hard beside a lane's outline, or out of the
- * lanes; and free text clear of headers and boundaries.
- */
 export function laneRegionIssues(
 	scene: CanvasSpec,
 	diagram: {
@@ -234,8 +216,6 @@ export function laneRegionIssues(
 			element.type === "node" ? [[element.id, element] as const] : [],
 		),
 	);
-	// Bands and headers draw in order, pool by pool, each pool's lanes in declared
-	// order; a wrapped diagram draws its lanes again in each further pool.
 	const bands = scene.elements.filter(
 		(element): element is CanvasShapeElement =>
 			element.type === "node" && element.rendererRole === "swimlane",
@@ -258,7 +238,6 @@ export function laneRegionIssues(
 	}));
 	const drawn = pools.flatMap((pool) => pool.bands);
 	const heads = pools.flatMap((pool) => pool.headers);
-	// Rows stack down for a horizontal flow, columns run across for a vertical one.
 	const first = pools[0]!.bands;
 	const rows = first.length < 2 ? first[0]!.width >= first[0]!.height : first[1]!.y > first[0]!.y;
 	const [along, across, length, breadth] = rows
@@ -383,7 +362,6 @@ export interface ZoneRegionIssue {
 	readonly message: string;
 }
 
-/** The groups and memberships a zoned scene was drawn from. */
 export interface ZonedDiagram {
 	readonly groups?:
 		| readonly { readonly id: string; readonly parent?: string | undefined }[]
@@ -391,21 +369,12 @@ export interface ZonedDiagram {
 	readonly nodes: readonly { readonly id: string; readonly group?: string | undefined }[];
 }
 
-/** Where a zone's label is painted: its stored width, one line tall. */
 function labelBox(text: CanvasTextElement): Box {
 	const width = boundLabelWidth(text.text, text.fontSize, text.maxWidth ?? 160);
 	const height = text.fontSize * (text.lineHeight ?? 1.35);
 	return { x: text.x - width / 2, y: text.y - height / 2, width, height };
 }
 
-/**
- * How a scene's zones read against the groups it was drawn from: a zone per
- * group, every member inside its zone and every other node outside it, each
- * zone inside its parent and apart from every zone it is not nested in, labels
- * clear of nodes, zones and free text, no route through a zone neither end
- * sits in, along an outline or across a label, and every route whose ends
- * share a zone inside it.
- */
 export function zoneRegionIssues(scene: CanvasSpec, diagram: ZonedDiagram): ZoneRegionIssue[] {
 	const groups = diagram.groups ?? [];
 	const issues: ZoneRegionIssue[] = [];
@@ -491,7 +460,6 @@ export function zoneRegionIssues(scene: CanvasSpec, diagram: ZonedDiagram): Zone
 					elementId: zone.id,
 					message: `Zone "${zone.id}" overlaps zone "${otherZone.id}".`,
 				});
-			// A nested zone keeps clear of the label in its parent's header strip.
 			for (const [inner, outer] of [
 				[group, other],
 				[other, group],

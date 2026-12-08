@@ -1,4 +1,3 @@
-/** Preserves actionable request diagnostics from native schema issues at the build boundary. */
 import { Schema, SchemaAST, SchemaIssue } from "effect";
 import { type BuildIssue, type BuildIssueCode } from "./build-issue";
 
@@ -90,7 +89,6 @@ function contractIssues(
 				}
 				break;
 			default:
-				// Leaf issues are formatted below.
 				break;
 		}
 		const nodeAst = "ast" in node ? node.ast : ast;

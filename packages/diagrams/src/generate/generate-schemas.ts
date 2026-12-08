@@ -12,7 +12,6 @@ import { PublishedCoverageIssue } from "../families/flowchart/issues";
 export const MAX_GENERATE_REQUEST_BYTES = 64 * 1024;
 export const MAX_GENERATE_PROMPT_LENGTH = 20000;
 
-/** The stored document a revision starts from; its spec is validated before generation. */
 const GenerateBase = Schema.Struct({
 	type: Schema.Literals(DIAGRAM_TYPES),
 	spec: Schema.Unknown,
@@ -32,10 +31,6 @@ const Present = Schema.Unknown.check(Schema.makeFilter((value) => value !== unde
 export const GenerateWarning = Schema.Union([PublishedBuildIssue, PublishedCoverageIssue]);
 export type GenerateWarning = typeof GenerateWarning.Type;
 
-/**
- * One completed generation. The scene and Excalidraw file are carried as built; callers decode
- * them with their drawing owners before storing them.
- */
 export const GenerateAccepted = Schema.Struct({
 	ok: Schema.Literal(true),
 	status: Schema.Literal("generated"),
@@ -44,11 +39,9 @@ export const GenerateAccepted = Schema.Struct({
 		document: Schema.Struct({ type: Schema.Literals(DIAGRAM_TYPES), spec: Present }),
 		scene: Present,
 		excalidraw: Present,
-		/** Colors and shapes the request asked for, as patch operations for the caller to apply. */
 		patch: Schema.optionalKey(
 			Schema.Struct({ operations: ApplyDiagramPatchRequest.fields.operations }),
 		),
-		/** A flowchart revision's edits, which made the document from the base the caller sent. */
 		edits: Schema.optionalKey(Schema.Array(Schema.Unknown)),
 	}),
 	generation: Schema.Struct({

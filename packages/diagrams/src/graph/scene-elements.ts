@@ -46,18 +46,14 @@ function textForNode(shape: NodeSceneElement, described = false): TextSceneEleme
 		text: shape.label,
 		fontSize: NODE_LABEL_FONT_SIZE,
 		maxWidth: Math.max(1, shape.width - NODE_LABEL_HORIZONTAL_PADDING),
-		// The logo sits at the top of the text box; the label stacks beneath it,
-		// or stays centered above a description.
 		...(shape.icon && !described ? { verticalAlign: "bottom" as const } : {}),
 	};
 }
 
-/** Group that moves a described node, its label and its description together. */
 function describedGroupId(shape: NodeSceneElement): string {
 	return `${shape.id}:described`;
 }
 
-/** A node's description, under its centered label and grouped with it. */
 function descriptionForNode(shape: NodeSceneElement, description: string): TextSceneElement {
 	const metrics = measureDescription(description, shape.shape);
 	const labelHeight = Math.ceil(
@@ -77,7 +73,6 @@ function descriptionForNode(shape: NodeSceneElement, description: string): TextS
 	};
 }
 
-/** Labels and descriptions of drawn nodes; a described node joins a group with both. */
 export function nodeTexts(
 	shapes: readonly NodeSceneElement[],
 	descriptions: ReadonlyMap<string, string>,
@@ -87,7 +82,6 @@ export function nodeTexts(
 			? { ...shape, groupIds: [describedGroupId(shape), ...(shape.groupIds ?? [])] }
 			: shape,
 	);
-	// Pseudostates draw no label.
 	const texts = nodes
 		.filter((shape) => shape.label)
 		.flatMap((shape) => {
@@ -99,10 +93,6 @@ export function nodeTexts(
 	return { nodes, texts };
 }
 
-/**
- * Nodes whose description runs past NODE_DESCRIPTION_MAX_LINES at its shape's
- * widest. They draw in full; a build warns so the author can shorten them.
- */
 export function longNodeDescriptions(scene: CanvasSpec): string[] {
 	return scene.elements.flatMap((element) =>
 		element.type === "text" &&
@@ -142,7 +132,6 @@ function scenePoints(elements: readonly SceneElement[]): ScenePoint[] {
 		}
 
 		if (element.type === "text") {
-			// Node labels are centered and contained by their already-counted shape.
 			if (element.containerId) return [];
 			const halfWidth = (element.maxWidth ?? element.text.length) / 2;
 			const halfHeight = (element.text.split("\n").length * element.fontSize * 1.35) / 2;
@@ -225,7 +214,6 @@ export function normalizeSceneOrigin(elements: readonly SceneElement[]): SceneEl
 	return elements.map((element) => translateElement(element, dx, dy));
 }
 
-/** Shapes each marker kind draws as: a final's core is the filled dot inside its ring. */
 const MARKER_SHAPES: Readonly<Record<string, NodeSceneShape>> = {
 	initial: "circle",
 	final: "circle",
@@ -258,14 +246,8 @@ export function isStructurallyValidStateMarker(element: {
 	);
 }
 
-/** A final bullseye's filled core: a fifth of its ring's edge from the ring. */
 const FINAL_CORE_INSET = 6;
 
-/**
- * Draw a pseudostate as a marker: the initial dot filled, the final bullseye a
- * ring with a filled core grouped to it, a choice an empty diamond. A marker
- * draws no label; its name stays on the shape. Other nodes draw as laid out.
- */
 export function drawnMarker(shape: NodeSceneElement, accent: string): NodeSceneElement[] {
 	if (shape.label) return [shape];
 	const marker = {
@@ -294,7 +276,6 @@ export function drawnMarker(shape: NodeSceneElement, accent: string): NodeSceneE
 	];
 }
 
-/** A lane header's fill: the Sketchi paper tone, so the strip reads apart from the lane. */
 const LANE_HEADER_FILL = "#f6f1e7";
 
 /**
@@ -351,21 +332,13 @@ export function laneElements(lanes: LaneLayout): (NodeSceneElement | TextSceneEl
 	});
 }
 
-/** A zone label's ink: quieter than the steps, which read first. */
 const ZONE_LABEL_COLOR = SKETCHI_DIAGRAM_PALETTE.muted;
 
-/** Fills that set a subnet or a namespace apart from the zone around it. */
 const ZONE_FILL: Readonly<Record<string, string | undefined>> = {
 	subnet: "#f6f1e7",
 	namespace: "#efe6ec",
 };
 
-/**
- * How each kind of zone draws: outer boundaries (a cloud or a data center) in
- * dark ink, a network on either side of them in a lighter dark line, a region
- * dashed, an availability zone dotted, a VPC or a cluster in a heavier line,
- * and a subnet or a namespace filled.
- */
 function zoneStyle(
 	kind: string | undefined,
 	accent: string,
@@ -389,11 +362,6 @@ function zoneStyle(
 	};
 }
 
-/**
- * Each zone as locked shapes under the diagram, outermost first: its outline,
- * styled by its kind, and its label at the left of the header strip across its
- * top. Locked, they stay put while steps move across them in the editor.
- */
 export function zoneElements(
 	groups: GroupLayout,
 	accent: string,
@@ -499,7 +467,6 @@ export function withGroupFrames(
 			id: frame.elementId,
 			name: frame.label,
 			...(frame.icon ? { icon: frame.icon } : {}),
-			// Edges into and out of a composite bind to its frame.
 			...(groups.composites.has(frame.id) ? { nodeId: frame.id } : {}),
 			...frame.box,
 		})),

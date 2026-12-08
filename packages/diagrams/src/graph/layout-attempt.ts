@@ -114,12 +114,6 @@ export function polishLevels(edgeRouting: GraphInput["layout"]["edgeRouting"]) {
 		: [{ ...PLAIN, repair: true }, PLAIN];
 }
 
-/**
- * Slide each marker (an initial dot or a final bullseye) across the flow until
- * it lines up with the port its one transition uses at the other end, so the
- * transition runs straight, wherever that spot is clear of every other node
- * and group and inside the marker's own group.
- */
 function alignMarkers(
 	routes: RoutedEdge[],
 	nodes: NodeSceneElement[],
@@ -174,7 +168,6 @@ function alignMarkers(
 	return nodes.map((node) => moved.get(node.nodeId) ?? node);
 }
 
-/** The edges that cross a cut of a wrapped zoned level, by edge id. */
 export function zoneCutEdges(
 	layoutGraph: GraphLayout,
 	zoneWraps: ReadonlyMap<string, Wrap> | undefined,
@@ -209,7 +202,6 @@ function assignGutterSides(
 	wrap: Wrap,
 	direction: LayoutDirection,
 ): void {
-	// Bands follow each other down the page (rows) or across it (columns).
 	const toward = FORWARD_SIDE[ACROSS_DIRECTION[direction]];
 	const back = OPPOSITE_EDGE[toward];
 	const [along, length, across] =
@@ -249,10 +241,6 @@ function assignGutterSides(
 	}
 }
 
-/**
- * Continuations leaving toward the next band from a source that another line
- * reaches from that side: one of its last runs passes beyond the source there.
- */
 export function contendedContinuations(
 	layout: DiagramLayout,
 	wrap: Wrap,
@@ -281,7 +269,6 @@ export function contendedContinuations(
 	return contended;
 }
 
-/** Each continuation runs midway between the bands it joins, along the flow. */
 function assignContinuationLanes(
 	routes: readonly RoutedEdge[],
 	nodes: readonly NodeSceneElement[],
@@ -301,13 +288,6 @@ function assignContinuationLanes(
 	}
 }
 
-/**
- * The line from one band of a wrapped row or column of frames to the next runs
- * across the gap midway between them, clear of both bands' frames and names,
- * as a continuation does (assignContinuationLanes); for a risen band, midway
- * below the blocks it lies under. A gap that more lines cross is left to the
- * router, which spaces them.
- */
 function assignFrameGutterLanes(
 	routes: readonly RoutedEdge[],
 	nodes: readonly NodeSceneElement[],
@@ -343,7 +323,6 @@ function assignFrameGutterLanes(
 			Math.min(...next.map(({ box }) => box[along])),
 			Math.max(...next.map(({ box }) => box[along] + box[length])),
 		];
-		// Risen, the band clears the blocks of every band before it above its stretch.
 		const above = wrap.rise
 			? blocks.filter(
 					({ band: at, box }) => at <= band && box[along] < high && box[along] + box[length] > low,
@@ -359,16 +338,10 @@ function assignFrameGutterLanes(
 	}
 }
 
-/** Extra padding a crowded group gains per repair, and how many repairs it may take. */
 export const GROUP_SLACK = 2 * PORT_SPACING;
 
 const GROUP_SLACK_ROUNDS = 3;
 
-/**
- * Groups too tight for their own edges: an edge with an end inside the group
- * has an export or group defect, or a branch label leaving one of its members
- * touches a frame or a group's name.
- */
 function crowdedGroups(layout: DiagramLayout): Set<string> {
 	const { edgeArrows, groups, nodeShapes, routedEdges } = layout;
 	const crowded = new Set<string>();
@@ -415,11 +388,6 @@ function crowdedGroups(layout: DiagramLayout): Set<string> {
 	return crowded;
 }
 
-/**
- * Zones where a line runs alongside a node they hold, nearer than the corridor
- * gap, and the zone's outline leaves no lane the gap from the node there for
- * clearOutlines to move it to.
- */
 export function zonesWithoutAlongsideRoom(layout: DiagramLayout): Set<string> {
 	const { edgeArrows, groups, nodeShapes } = layout;
 	const roomless = new Set<string>();
@@ -471,7 +439,6 @@ export function compactGaps(
 	const diagram = layoutGraph.input;
 
 	const placed = new Map(layout.nodeShapes.map((shape) => [shape.nodeId, shape]));
-	// Ranks or columns, each as the ids of its steps, in order along the flow.
 	const columns = laned(diagram)
 		? [...laneColumns(layoutGraph, arrangement.throughHandoffs)].reduce<string[][]>(
 				(list, [id, column]) => {
@@ -496,7 +463,6 @@ export function compactGaps(
 			bottom: Math.max(...boxes.map((box) => box[along] + box[size])),
 		};
 	});
-	// Where along the flow lines run across it, and the bands of their ends.
 	const across = vertical ? "x" : "y";
 	const { bandOf } = arrangement.wrap;
 	const bandOfNode = (id: string) => bandOf.get(id) ?? 0;
@@ -519,7 +485,6 @@ export function compactGaps(
 		const band = bandOfNode(columns[index]![0]!);
 		if (bandOfNode(columns[index + 1]![0]!) !== band) continue;
 		const [upper, lower] = [spans[index]!, spans[index + 1]!];
-		// Ranks run down the page in TB and up it in BT, columns right in LR and left in RL.
 		const [from, to] =
 			upper.bottom <= lower.top ? [upper.bottom, lower.top] : [lower.bottom, upper.top];
 		const levels = new Set(
@@ -581,7 +546,6 @@ export function narrowStepGaps(diagram: GraphInput, layout: DiagramLayout): Map<
 	const { direction } = diagram.layout;
 	const vertical = direction === "TB" || direction === "BT";
 	const along = vertical ? "y" : "x";
-	// A rank's steps share their middle along the flow; ranks count from the flow's start.
 	const middles = nodeShapes.map((shape) => center(shape)[along]);
 	const levels = [...new Set(middles.map(Math.round))].sort((a, b) =>
 		direction === "BT" || direction === "RL" ? b - a : a - b,
@@ -597,7 +561,6 @@ export function narrowStepGaps(diagram: GraphInput, layout: DiagramLayout): Map<
 		routingQualityScale(
 			vertical ? { ...size, height: size.height + grown } : { ...size, width: size.width + grown },
 		);
-	// Lines between neighboring ranks that step sideways once, by the gap they cross.
 	const steps = edgeArrows.flatMap((arrow) => {
 		const [from, to] = [rankOf.get(arrow.sourceNodeId), rankOf.get(arrow.targetNodeId)];
 		const corners = straightRuns(arrow.points);
@@ -633,13 +596,11 @@ export function narrowStepGaps(diagram: GraphInput, layout: DiagramLayout): Map<
 		}
 		if (!changed) break;
 	}
-	// Gaps grow only while the drawing stays short of tightening.
 	const grown = [...gaps.values()].reduce((sum, length) => sum + length, 0);
 	const [length, breadth] = vertical ? [size.height, size.width] : [size.width, size.height];
 	return exportAspect(length + grown, breadth) < COMPACT_ASPECT ? gaps : new Map();
 }
 
-/** Sideways steps that read as port jogs (portJogSteps), at the scale the layout reads at. */
 export function portJogCount({ edgeArrows, groups, nodeShapes }: DiagramLayout): number {
 	const scale = routingQualityScale(drawnSize([...nodeShapes, ...groupBlocks(groups)], edgeArrows));
 	const [reach, wide] = [routingJogReach(scale), routingWideBend(scale)];
@@ -653,10 +614,6 @@ export function portJogCount({ edgeArrows, groups, nodeShapes }: DiagramLayout):
 	);
 }
 
-/**
- * Whether another step of the target's rank stands straight across the flow
- * between the source and the target, so a line between them must go around it.
- */
 export function behindRankStep(
 	source: NodeSceneElement,
 	target: NodeSceneElement,
@@ -688,10 +645,6 @@ export function behindRankStep(
 	});
 }
 
-/**
- * Lay out and route, then give each crowded group more room and try again,
- * keeping a retry only when it draws fewer export and group defects.
- */
 export function layoutDiagram(
 	layoutGraph: GraphLayout,
 	renderOptions: GraphRenderOptions,
@@ -719,7 +672,6 @@ export function layoutDiagram(
 	return layout;
 }
 
-/** Each node at the box its family placed it in. */
 function placedNodes(
 	diagram: GraphInput,
 	placement: NonNullable<GraphRenderOptions["placement"]>,
@@ -747,12 +699,10 @@ function pinAnchors(
 		}
 }
 
-/** The port order an arrangement lays its sides out in. */
 export function portOrderOf(arrangement: Arrangement): PortOrder {
 	return arrangement.nestAround ? "nested" : arrangement.crossingRepair;
 }
 
-/** Port offsets at a polish: aligned, ordered by approach where `byApproach`, then pinned. */
 export function portOffsetsAt(
 	routes: readonly RoutedEdge[],
 	polish: RoutingPolish,
@@ -808,10 +758,7 @@ function layoutDiagramOnce(
 	}: PositionedLayout = placement
 		? { nodes: placedNodes(diagram, placement) }
 		: positionLayout(layoutGraph, new Map(), new Map(), arrangement, slack);
-	// Groups laid out across the flow read in their own direction inside.
 	const { direction } = diagram.layout;
-	// A node reads in its group's direction, and an edge in the direction of the
-	// innermost group holding both its ends.
 	const turned = (group: string | undefined) =>
 		group !== undefined && groups !== undefined && groups.across.has(group);
 	const nodeDirection = (nodeId: string) =>
@@ -940,7 +887,6 @@ function layoutDiagramOnce(
 		const vertical = direction === "TB" || direction === "BT";
 		const [along, size] = vertical ? (["y", "height"] as const) : (["x", "width"] as const);
 		const forward = direction === "TB" || direction === "LR" ? 1 : -1;
-		// Midway across the gap beside a node's side facing `toward` along the flow.
 		const gapMid = (node: NodeSceneElement, toward: 1 | -1) => {
 			const side = toward * forward > 0 ? node[along] + node[size] : node[along];
 			const beyond = nodeShapes
@@ -971,7 +917,6 @@ function layoutDiagramOnce(
 	if (orthogonal && groups && frameWrap)
 		assignFrameGutterLanes(routedEdges, nodeShapes, groups, frameWrap, direction);
 
-	// Judge jogs and corridors at the size a reader sees the exported diagram.
 	const drawn = [...nodeShapes, ...groupBlocks(groups), ...laneBlocks(lanes)];
 	const scale = routingQualityScale({
 		width:
@@ -1010,8 +955,6 @@ function layoutDiagramOnce(
 				[edgeArrows, portOffsets] = [retry, offsets];
 			else for (const { route, side } of resided) route.targetEdge = side;
 		}
-		// Then arrivals crossed on their final approach, kept only if crossings drop
-		// and nothing else grows.
 		const crossed = arrangement.crossingRepair
 			? resideArrivals(layoutGraph, routedEdges, edgeArrows, scale, "crossed")
 			: [];

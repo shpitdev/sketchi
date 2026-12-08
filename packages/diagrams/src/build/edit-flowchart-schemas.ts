@@ -12,10 +12,6 @@ import {
 	RequiredNonEmptyString,
 } from "./request-fields";
 
-/**
- * A change to a built flowchart: the artifact it starts from and the edits, by id. The edited
- * document builds as a new artifact.
- */
 export const EditFlowchartRequest = Schema.Struct({
 	requestId: optionalContract(NonEmptyString),
 	artifactId: RequiredNonEmptyString,
@@ -26,18 +22,12 @@ export const EditFlowchartRequest = Schema.Struct({
 
 export interface EditFlowchartRequest extends Schema.Schema.Type<typeof EditFlowchartRequest> {}
 
-/** An edited flowchart, built as a new artifact whose provenance names the one it changed. */
 export const EditFlowchartAccepted = Schema.Struct({
 	...flowchartBuild.accepted.fields,
-	/** The edits as applied. */
 	edits: FlowchartEditsSchema,
 }).annotate({ identifier: undefined });
 
 export interface EditFlowchartAccepted extends Schema.Schema.Type<typeof EditFlowchartAccepted> {}
-/**
- * An edit that stored nothing: no flowchart document to start from, an edit naming what the
- * document lacks, or an edited document that does not build.
- */
 export const EditFlowchartRejected = Schema.Struct({
 	...flowchartBuild.rejected.fields,
 	status: literals([

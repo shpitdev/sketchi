@@ -72,7 +72,6 @@ class ArtifactStorageFailure extends Schema.TaggedError<
 	issues: FailureContextSchema.fields.issues,
 }) {}
 
-/** The delivery options a build, canvas or patch request carries. */
 type DeliveryOptions =
 	| {
 			readonly artifactFormats?: ArtifactFormat[];
@@ -230,7 +229,6 @@ export function exportIssues(
 	});
 }
 
-/** The authored view of a scene: node icon references without derived SVG bytes. */
 export function withoutIconAssets(scene: CanvasSpec): CanvasSpec {
 	const { icons: _icons, ...rest } = scene;
 	return rest;
@@ -254,7 +252,6 @@ function withArtifactUrls(
 	return { ...artifact, formats };
 }
 
-/** The unstored scene of a failed export, with logo slugs but not their SVG bytes. */
 export function scenePartial(scene: CanvasSpec): PartialArtifactBundle {
 	const inline = withoutIconAssets(scene);
 	return {
@@ -277,7 +274,6 @@ export const exportAndStoreScene = Effect.fn("codeMode.artifacts.exportAndStore"
 		inlineFormats: InlineArtifactFormat[];
 		requestId?: string;
 		provenance?: ArtifactBundle["provenance"];
-		/** The document the scene was built from, stored beside it for later edits. */
 		document?: unknown;
 		validationIssues: typeof exportIssues;
 	}) {

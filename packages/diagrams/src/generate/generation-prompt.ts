@@ -20,7 +20,6 @@ import { FLOWCHART_NODE_COLOR_NAMES } from "../families/flowchart/diagram";
 import { CURATED_EXAMPLES } from "./prompt-examples";
 import { DiagramGenerationTypeSchema } from "./answer-envelope";
 
-/** `a or b`, or `a, b, or c`, for a list of alternatives. */
 export function listAlternatives(values: readonly string[]): string {
 	if (values.length < 3) return values.join(" or ");
 	return `${values.slice(0, -1).join(", ")}, or ${values.at(-1)}`;
@@ -28,12 +27,9 @@ export function listAlternatives(values: readonly string[]): string {
 
 const NATIVE_KINDS = DIAGRAM_TYPES.map((type) => `"${type}"`);
 
-/** A catalog logo the prompt names; the only slugs a node icon may use. */
 const DiagramGenerationLogo = Schema.Struct({
 	aliases: Schema.optionalKey(Schema.Array(Schema.String)),
-	/** The product's everyday-word name means it in every label (see NamedLogo.alwaysNamed). */
 	alwaysNamed: Schema.optionalKey(Schema.Literal(true)),
-	/** The catalog collection, which marks cloud vendors. */
 	collection: Schema.optionalKey(Schema.String),
 	name: Schema.String,
 	slug: Schema.String,
@@ -43,7 +39,6 @@ interface DiagramGenerationLogo extends Schema.Schema.Type<typeof DiagramGenerat
 
 export const DiagramGenerationPrompt = Schema.Struct({
 	id: Schema.String,
-	/** Logos for technologies the prompt names, in order of mention. */
 	logos: Schema.optionalKey(Schema.Array(DiagramGenerationLogo)),
 	request: Schema.String,
 	requestedType: Schema.optionalKey(DiagramGenerationTypeSchema),
@@ -52,12 +47,7 @@ export const DiagramGenerationPrompt = Schema.Struct({
 	 * is built as for that type, without requiring it: the model still sets diagram.type.
 	 */
 	routedType: Schema.optionalKey(DiagramGenerationTypeSchema),
-	/**
-	 * The diagram a revision starts from, as canonical diagram JSON ({ type, id, title, ... }).
-	 * The request then says what to change.
-	 */
 	base: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
-	/** The request asks for colors or shapes (see asksForStyling), so the prompt says how to return them. */
 	styling: Schema.optionalKey(Schema.Boolean),
 }).annotate({ identifier: "DiagramGenerationPrompt" });
 
@@ -65,7 +55,6 @@ export interface DiagramGenerationPrompt extends Schema.Schema.Type<
 	typeof DiagramGenerationPrompt
 > {}
 
-/** Provider adapters map these onto their own system and user channels. */
 export const DiagramGenerationMessages = Schema.Struct({
 	system: Schema.String,
 	user: Schema.String,
@@ -160,7 +149,6 @@ const SEQUENCE_IR_INSTRUCTIONS = [
 	`Use ${SEQUENCE_RULES.limits}.`,
 ];
 
-/** Model-facing IR rules for each canonical family, in registry order. */
 const IR_INSTRUCTIONS = {
 	timeline: {
 		title: "Timeline IR rules",
@@ -299,7 +287,6 @@ const IR_INSTRUCTIONS = {
 	},
 } as const satisfies Record<DiagramTypeValue, { title: string; rules: readonly string[] }>;
 
-/** The JSON shape shown for an explicitly requested family that has no curated example. */
 const FAMILY_EXAMPLES: Partial<Readonly<Record<DiagramTypeValue, { readonly diagram: object }>>> = {
 	timeline: {
 		diagram: {
@@ -437,7 +424,6 @@ const FAMILY_EXAMPLES: Partial<Readonly<Record<DiagramTypeValue, { readonly diag
 	},
 };
 
-/** The family a prompt is built for: the caller's type, or the one an untyped request names. */
 function promptFamily(prompt: DiagramGenerationPrompt): DiagramTypeValue | undefined {
 	return prompt.requestedType ?? prompt.routedType;
 }
@@ -480,7 +466,6 @@ function expectedJsonShape(prompt: DiagramGenerationPrompt): string {
 	});
 }
 
-/** Families that draw catalog logos, and which element carries them. */
 const LOGO_TARGETS = {
 	flowchart: {
 		rule: 'In a flowchart, set "logos": true and keep each technology\'s name in the label of the node or group about it; its logo follows the label, so never add a node only to show a logo.',
@@ -510,17 +495,12 @@ function logoSection(prompt: DiagramGenerationPrompt): string[] {
 	];
 }
 
-/** A revision starts from the current diagram; the request says what to change. */
 const REVISION_INSTRUCTIONS = [
 	"The scenario is a revision: the current diagram with the request applied.",
 	"Return the complete revised diagram, not only what changed. Keep diagram.id, and return the current title unless the request changes it.",
 	"Keep every element the request does not change, with its id, label, details and order. Change, add or remove only what the request asks.",
 ];
 
-/**
- * A flowchart revision writes only its changes, as edits to the current document by id, so the
- * answer is as long as the change and everything else stays as it was.
- */
 const FLOWCHART_EDIT_REVISION_INSTRUCTIONS = [
 	"The scenario is a revision of the current flowchart: return only the changes it asks for, as edits applied in order to the current document. Keep diagram ids; the title stays unless the request changes it.",
 	FLOWCHART_EDIT_RULES.ops,
@@ -529,16 +509,11 @@ const FLOWCHART_EDIT_REVISION_INSTRUCTIONS = [
 	FLOWCHART_EDIT_RULES.colors,
 ];
 
-/**
- * Colors and shapes for a flowchart revision: a node's color is an edit, and what edits cannot
- * set comes back as styles beside them.
- */
 const EDIT_STYLING_INSTRUCTIONS = [
 	'Color a node with its color in a set edit. For an edge color, a text color, or a "rectangle", "ellipse" or "circle" shape, also return styles: [{ "targets", "strokeColor"?, "textColor"?, "shape"? }] beside edits; targets are node ids or edges as "from->to", and colors are #rrggbb.',
 	"Style exactly what the request asks for.",
 ];
 
-/** Whether a prompt revises a flowchart into a flowchart, which it answers with edits. */
 export function revisesFlowchartWithEdits(prompt: DiagramGenerationPrompt): boolean {
 	return (
 		prompt.base?.["type"] === "flowchart" && (prompt.requestedType ?? "flowchart") === "flowchart"
@@ -553,7 +528,6 @@ const STYLING_INSTRUCTIONS = [
 	"Style exactly what the scenario asks for; the diagram's content stays as the other rules say.",
 ];
 
-/** The current diagram as the model reads it: its content, without the fixed palette. */
 function baseDiagramJson(base: Readonly<Record<string, unknown>>): string {
 	const { style: _style, ...content } = base;
 	return JSON.stringify(content);
@@ -599,8 +573,6 @@ export function buildDiagramGenerationMessages(
 					),
 				]
 			: []),
-		// A request whose family is known gets only that family's rules; otherwise every
-		// family's, and the model picks.
 		...(family ? [family] : DIAGRAM_TYPES).flatMap((type) => [
 			"",
 			`${IR_INSTRUCTIONS[type].title}:`,

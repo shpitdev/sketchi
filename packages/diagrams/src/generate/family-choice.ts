@@ -30,33 +30,18 @@ const FAMILY_NAMES: Readonly<Record<DiagramTypeValue, RegExp>> = {
 	quadrant: /\bquadrants?\b|\b2\s?[x×]\s?2\b|\beisenhower\b/iu,
 };
 
-/**
- * A request that names no family but describes a process, a pipeline or an
- * architecture: the prompt draws those as a flowchart, with lanes or zone groups.
- */
 const FLOWCHART_SHAPED =
 	/\b(?:flows?|pipelines?|process(?:es)?|workflows?|architecture|infrastructure|setup|topology|zones?|subnets?|VPCs?|clusters?|data ?centers?)\b/iu;
 
 export interface DiagramFamilyRoute {
-	/** The one family whose rules the prompt carries. */
 	readonly family: DiagramTypeValue;
-	/**
-	 * "named": the request names it; "shaped": it describes a flowchart's subject; "jev": Jev's
-	 * answers decided it.
-	 */
 	readonly cue: "named" | "shaped" | "jev";
 }
 
-/** The families an untyped request names outright, in registry order. */
 function namedDiagramFamilies(request: string): DiagramTypeValue[] {
 	return DIAGRAM_TYPES.filter((type) => FAMILY_NAMES[type].test(request));
 }
 
-/**
- * The family an untyped request's own words settle: the one family it names, or a flowchart
- * when it names none and describes a process, a pipeline or an architecture. Undefined when its
- * words name several families, or give no cue.
- */
 function routeDiagramFamily(request: string): DiagramFamilyRoute | undefined {
 	const named = namedDiagramFamilies(request);
 	if (named.length === 1 && named[0]) return { cue: "named", family: named[0] };
@@ -66,13 +51,11 @@ function routeDiagramFamily(request: string): DiagramFamilyRoute | undefined {
 	return undefined;
 }
 
-/** A request the router may route: no type, no routed family, and no diagram to revise. */
 function isRoutable(request: DiagramGenerationRequest): boolean {
 	const { prompt } = request;
 	return !prompt.requestedType && !prompt.routedType && !prompt.base;
 }
 
-/** The request built as `route`'s family's typed prompt, without requiring the type. */
 function routed(
 	request: DiagramGenerationRequest,
 	route: DiagramFamilyRoute,
@@ -83,11 +66,6 @@ function routed(
 	};
 }
 
-/**
- * The request built for the family its words settle, when it names no type and revises no
- * diagram: that family's typed prompt. Otherwise the request as it is, with every family's
- * rules. Repairs keep the same family.
- */
 function withFamilyRoute(request: DiagramGenerationRequest): {
 	readonly request: DiagramGenerationRequest;
 	readonly route?: DiagramFamilyRoute;
@@ -100,7 +78,6 @@ function withFamilyRoute(request: DiagramGenerationRequest): {
 export interface NarrowedFamilyRoute {
 	readonly request: DiagramGenerationRequest;
 	readonly route?: DiagramFamilyRoute;
-	/** What Jev decided, when it was asked. */
 	readonly narrowing?: FamilyNarrowing;
 }
 

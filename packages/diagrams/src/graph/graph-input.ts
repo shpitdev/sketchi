@@ -1,4 +1,3 @@
-/** Trusted geometry supplied by a validated family, with drawing traits already resolved. */
 import type { CanvasShapeElement, CanvasShapeKind, DiagramIconRef } from "@sketchi/drawing";
 
 export interface GraphNode {
@@ -25,7 +24,6 @@ export interface GraphGroup {
 	readonly id: string;
 	readonly label: string;
 	readonly parent?: string | undefined;
-	/** Drawn zone treatment; authored vocabulary belongs to the family. */
 	readonly kind?: string | undefined;
 	readonly icon?: DiagramIconRef | undefined;
 }

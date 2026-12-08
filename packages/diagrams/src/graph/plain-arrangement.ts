@@ -1,4 +1,3 @@
-/** What flow and lane placement share: node sizes before ranking, the plain arrangement and the band limits a wrap keeps to. */
 import { type CanvasShapeElement as NodeSceneElement } from "@sketchi/drawing";
 import {
 	MIN_NODE_WIDTH,
@@ -13,11 +12,6 @@ import { PORT_SPACING, PORT_PADDING, ARRIVAL_SPACING } from "./port-geometry";
 import { type FlowGraph, outgoingEdges, incomingEdges } from "./topology";
 import { type Wrap, type Arrangement } from "./layout-types";
 
-/**
- * Each node's shape, at least its minimum size and wide enough across the flow
- * for a port per connection, sized before ranking so clamping never merges
- * endpoints.
- */
 export function sizedShapes(
 	flow: FlowGraph,
 	minimumSizes: ReadonlyMap<string, { width: number; height: number }>,
@@ -49,7 +43,6 @@ export function sizedShapes(
 							}),
 						)
 					: PORT_SPACING;
-			// A state keeps room beside each labeled departure for its label alone.
 			const labeled = outgoing.filter((e) => e.label);
 			const portBreadth =
 				markerSize(node) !== undefined
@@ -79,7 +72,6 @@ export function sizedShapes(
 
 export const NO_WRAP: Wrap = { bandOf: new Map(), continuations: new Set() };
 
-/** A wrapped flow takes the fewest bands that bring it within this aspect, if any do. */
 export const WRAP_TARGET_ASPECT = 2;
 
 export const MAX_BANDS = 6;

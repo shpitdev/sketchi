@@ -1,4 +1,3 @@
-/** Owns rounding orthogonal routes into curves while preserving outline and label clearance. */
 import {
 	canvasFrameNameBox,
 	canvasOutlineContains,
@@ -21,13 +20,10 @@ import {
  * arrowhead's on the arrival, so a line still leaves and meets a node square.
  */
 const CURVE_RADIUS = 56;
-/** Straight run a departure keeps from its port before it bends. */
 const DEPARTURE_RUN = 18;
 /** Straight run an arrival keeps into its arrowhead (Excalidraw draws heads 25 long). */
 const ARRIVAL_RUN = 32;
-/** Room a curve keeps from every node it passes, as the orthogonal routes do. */
 const CURVE_CLEARANCE = 12;
-/** Each corner's curve is sampled at these points, its ends exact. */
 const SAMPLES = [0.25, 0.5, 0.75] as const;
 /**
  * Longest run between the points a curved line carries. Excalidraw draws a
@@ -36,7 +32,6 @@ const SAMPLES = [0.25, 0.5, 0.75] as const;
  * runs split this finely keep it on the route.
  */
 const POINT_SPACING = 40;
-/** Radii tried for a line, as fractions of the widest its corners allow. */
 const SCALES = [1, 0.5, 0.25, 0.125] as const;
 
 const EPSILON = 0.01;
@@ -49,7 +44,6 @@ function distance(a: ScenePoint, b: ScenePoint): number {
 	return Math.hypot(b.x - a.x, b.y - a.y);
 }
 
-/** The route's corners alone: points that continue a straight run dropped. */
 function corners(points: readonly ScenePoint[]): ScenePoint[] {
 	const kept: ScenePoint[] = [];
 	for (const point of points) {
@@ -69,11 +63,6 @@ function corners(points: readonly ScenePoint[]): ScenePoint[] {
 	return kept;
 }
 
-/**
- * The route with each corner turned through a quadratic curve `scale` of the
- * widest radius it has room for: half of a run between two corners, all of an
- * end's run but its straight part.
- */
 function curvedPoints(route: readonly ScenePoint[], scale = 1): [ScenePoint, ...ScenePoint[]] {
 	const points = corners(route);
 	if (points.length < 3) return points as [ScenePoint, ...ScenePoint[]];
@@ -139,7 +128,6 @@ function segmentsCross(a: ScenePoint, b: ScenePoint, c: ScenePoint, d: ScenePoin
 	return side(c, d, a) * side(c, d, b) < -EPSILON && side(a, b, c) * side(a, b, d) < -EPSILON;
 }
 
-/** The least gap between a line and a node's box. */
 function gapToNode(points: readonly ScenePoint[], node: NodeSceneElement): number {
 	const box = [
 		{ x: node.x, y: node.y },
@@ -177,7 +165,6 @@ interface Box {
 	readonly height: number;
 }
 
-/** A free label's box as Excalidraw wraps and draws it. */
 function labelBox(label: TextSceneElement): Box {
 	const maxWidth = label.maxWidth ?? 160;
 	const text = wrapTextToWidth(label.text, maxWidth, label.fontSize);
@@ -186,7 +173,6 @@ function labelBox(label: TextSceneElement): Box {
 	return { x: label.x - width / 2, y: label.y - height / 2, width, height };
 }
 
-/** The line with its first `start` and last `end` units of length cut off. */
 function trimmed(points: readonly ScenePoint[], start: number, end: number): ScenePoint[] {
 	const cut = (line: readonly ScenePoint[], length: number): ScenePoint[] => {
 		let left = length;
@@ -228,7 +214,6 @@ function insideShape(
 	return dx < within && dy < within;
 }
 
-/** Whether a line, followed every 2 units, runs inside a node's shape. */
 function entersShape(points: readonly ScenePoint[], node: NodeSceneElement): boolean {
 	const outline = isCanvasComposedShape(node.shape)
 		? canvasShapeOutline({ ...node, shape: node.shape })
@@ -252,7 +237,6 @@ function entersShape(points: readonly ScenePoint[], node: NodeSceneElement): boo
 	});
 }
 
-/** How a line meets a region: whether it enters or leaves it, and how often it crosses its outline. */
 function regionPassage(points: readonly ScenePoint[], box: Box) {
 	const outside = (point: ScenePoint) =>
 		point.x < box.x - EPSILON ||
@@ -272,7 +256,6 @@ function regionPassage(points: readonly ScenePoint[], box: Box) {
 	return { enters: entersBox(points, box), leaves: points.some(outside), crossings };
 }
 
-/** Whether a line runs into a box's interior. */
 function entersBox(points: readonly ScenePoint[], box: Box): boolean {
 	const inside = (point: ScenePoint) =>
 		point.x > box.x + EPSILON &&
@@ -295,7 +278,6 @@ function entersBox(points: readonly ScenePoint[], box: Box): boolean {
 	);
 }
 
-/** Crossings and near touches between two lines' segments. */
 function meetings(a: readonly ScenePoint[], b: readonly ScenePoint[], touch: number) {
 	let [crossings, touches] = [0, 0];
 	for (const [i, p] of a.slice(0, -1).entries())
@@ -315,16 +297,6 @@ function meetings(a: readonly ScenePoint[], b: readonly ScenePoint[], touch: num
 	return { crossings, touches };
 }
 
-/**
- * The scene with every line drawn as a curve along its route. A line's
- * corners curve as widely as room allows unless the curve would come nearer a
- * node than its route did (or than CURVE_CLEARANCE), its own ends' nodes
- * included once it leaves their straight runs, or enter its own ends' drawn
- * shapes there, which its route never does; or meet another line more than
- * its route did; or run into a label its route kept clear of; or enter, leave
- * or cross a zone, group or lane its route did not. Then they curve less, and
- * at worst stay square. Labels stay where the routes put them.
- */
 export function curvedScene(scene: CanvasSpec): CanvasSpec {
 	const nodes = scene.elements.flatMap((element) =>
 		element.type === "node" && element.rendererRole === undefined ? [element] : [],
@@ -337,7 +309,6 @@ export function curvedScene(scene: CanvasSpec): CanvasSpec {
 				? [canvasFrameNameBox(element)]
 				: [],
 	);
-	// Zones, group frames and lanes: a curve keeps to the regions its route keeps to.
 	const regions = scene.elements.flatMap((element): Box[] =>
 		element.type === "frame" ||
 		(element.type === "node" &&
@@ -403,7 +374,6 @@ export function curvedScene(scene: CanvasSpec): CanvasSpec {
 			const after = meetingsOf(points);
 			return after.crossings <= before.crossings && after.touches <= before.touches;
 		});
-		// A line no curve suits stays square, its runs evenly spaced like a curve's.
 		drawn.set(arrow.id, curve ?? curvedPoints(route, 0));
 	}
 	return {

@@ -25,21 +25,17 @@ export const DiagramGenerationUsage = Schema.Struct({
 export interface DiagramGenerationUsage extends Schema.Schema.Type<typeof DiagramGenerationUsage> {}
 
 export const DiagramGenerationCandidate = Schema.Struct({
-	/** Model calls the request made, counting retries and repairs. */
 	attempts: Schema.optional(Schema.Number),
 	diagnostics: Schema.Array(Schema.String).pipe(Schema.mutable),
 	warnings: Schema.optionalKey(Schema.Array(StateMachineDefaultWarningSchema).pipe(Schema.mutable)),
 	diagram: Schema.optional(CanonicalDiagramSchema),
-	/** A flowchart's document as the model wrote it, checked; `diagram` is what it draws. */
 	flowchart: Schema.optional(FlowchartDocumentSchema),
-	/** The edits a flowchart revision wrote, which made `flowchart` from the base document. */
 	edits: Schema.optional(FlowchartEditsSchema),
 	durationMs: Schema.optional(Schema.Number),
 	error: Schema.optional(Schema.String),
 	model: Schema.String,
 	provider: DiagramGenerationProviderIdSchema,
 	raw: Schema.optional(Schema.Unknown),
-	/** Colors and shapes the request asked for, for the host to apply after the build. */
 	styles: Schema.optional(Schema.Array(DiagramStyle).pipe(Schema.mutable)),
 	text: Schema.String,
 	usage: Schema.optional(DiagramGenerationUsage),

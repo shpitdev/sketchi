@@ -105,11 +105,6 @@ function arrowForRoute(
 	};
 }
 
-/**
- * The corner each self-loop turns around, from its two ports out past its
- * stubs, as a box every other route keeps out of, so no line runs through the
- * loop or between it and its label.
- */
 function loopObstacles(
 	routes: readonly RoutedEdge[],
 	offsets: ReadonlyMap<string, number>,
@@ -127,11 +122,6 @@ function loopObstacles(
 	});
 }
 
-/**
- * Count, for one grid step, the routed segments it overlaps and those it runs
- * beside closer than `gap`, without scanning every segment: only segments near
- * the step's fixed coordinate qualify.
- */
 function segmentOverlapLookup(segments: readonly RouteSegment[], gap: number) {
 	const byOrientation = new Map<AxisAlignedSegment["orientation"], RouteSegment[]>([
 		["horizontal", []],
@@ -218,10 +208,6 @@ function stepQueue<T extends { readonly estimate: number }>() {
 	};
 }
 
-/**
- * Variants of a route whose middle runs move just clear of a parallel neighbor
- * they would otherwise read as one line with. The endpoint stubs stay fixed.
- */
 function lanesClearOfNeighbors(
 	points: readonly [ScenePoint, ...ScenePoint[]],
 	segments: readonly RouteSegment[],
@@ -255,13 +241,6 @@ function lanesClearOfNeighbors(
 	return variants;
 }
 
-/**
- * Variants of a route whose middle runs that pass too close to a node's
- * outline move just clear of it, to either side of the node; given the
- * corridor gap, those that run alongside a node move out by the gap. A run moves whole,
- * from turn to turn, so the runs beside it stay straight, and a variant that
- * shortens either endpoint stub or turns it back is not offered.
- */
 export function runsClearOfOutlines(
 	points: readonly [ScenePoint, ...ScenePoint[]],
 	shapes: readonly NodeSceneElement[],
@@ -299,7 +278,6 @@ export function runsClearOfOutlines(
 	return variants;
 }
 
-/** Whether every run of a route is axis-aligned. */
 export function orthogonalRoute(points: readonly ScenePoint[]): boolean {
 	return points.every(
 		(point, index) =>
@@ -309,11 +287,6 @@ export function orthogonalRoute(points: readonly ScenePoint[]): boolean {
 	);
 }
 
-/**
- * Whether a moved route stays orthogonal and still leaves and arrives by its
- * stubs: its first and last runs keep their direction and at least the
- * length they had, up to a stub's.
- */
 export function keepsStubs(route: readonly ScenePoint[], moved: readonly ScenePoint[]): boolean {
 	if (moved.length !== route.length || !orthogonalRoute(moved)) return false;
 	const stub = (points: readonly ScenePoint[], from: number, to: number) => ({
@@ -360,8 +333,6 @@ function obstacleRoute(
 	heads?: RoutedSoFar["heads"],
 	touches?: TouchGrid,
 ): [ScenePoint, ...ScenePoint[]] | undefined {
-	// With a corridor gap, also offer lanes far enough from each routed point to read apart,
-	// and with a touch gap, lanes clear of each turn and end.
 	const lanes = (coordinate: number) =>
 		[
 			...new Set([
@@ -428,7 +399,6 @@ function obstacleRoute(
 	const through = (lines: readonly number[], axis: "x" | "y") => {
 		const size = axis === "x" ? "width" : "height";
 		const found: (readonly NodeSceneElement[] | undefined)[] = [];
-		// With borders held, a line on a node's side passes along it too.
 		const margin = borders ? -AXIS_ALIGNED_EPSILON : AXIS_ALIGNED_EPSILON;
 		return (index: number) =>
 			(found[index] ??= shapes.filter(
@@ -441,9 +411,7 @@ function obstacleRoute(
 	const pending = stepQueue<Step>();
 	pending.push(initial);
 	const costs = new Map<number, number>([[key(initial.x, initial.y, initial.axis), 0]]);
-	// Each grid edge's obstacle test and length, computed once however often it is relaxed.
 	const edgeCosts = new Map<number, number | undefined>();
-	// What turning at each grid point costs beyond the turn itself, computed once.
 	const turnCosts = new Map<number, number>();
 	const turnCost = (x: number, y: number, point: ScenePoint) => {
 		if (!touches) return 0;
@@ -497,9 +465,7 @@ function obstacleRoute(
 						(shape) =>
 							segmentCrossesBoundsInterior(segment, shape) ||
 							(borders && shape.id.startsWith("node:") && segmentAlongBorder(segment, shape)),
-					) ||
-						// Neither the departure nor the arrival may double back over its port stub.
-						stubs.some((stub) => segmentsOverlapInterior(segment, stub))
+					) || stubs.some((stub) => segmentsOverlapInterior(segment, stub))
 						? undefined
 						: Math.abs(next.x - point.x) +
 								Math.abs(next.y - point.y) +
@@ -686,10 +652,6 @@ function exteriorLaneRoute(
 					: routeForHorizontalLane(bandLane.at, distance),
 			)
 		: [];
-	// A pinned line, a handoff straight across a lane boundary, or, in the
-	// drawn layout's polish, any line between facing sides may step across
-	// midway, a bend clear of both ports rather than a jog beside one, or on
-	// a lane boundary.
 	const facing =
 		route.targetEdge === OPPOSITE_EDGE[route.sourceEdge] &&
 		(route.pinned !== undefined ||
@@ -715,8 +677,6 @@ function exteriorLaneRoute(
 		),
 	];
 
-	// A skipping line's own lane, preferred wherever it draws as cleanly: in
-	// line with either end first, so it runs straight on from its port.
 	const skipLane = route.skipLane;
 	const laneRoute = (at: number) => {
 		const { vertical, leave, enter } = skipLane!;
@@ -725,8 +685,6 @@ function exteriorLaneRoute(
 		const [startAlong, startAcross, endAlong, endAcross] = vertical
 			? [startStub.y, startStub.x, endStub.y, endStub.x]
 			: [startStub.x, startStub.y, endStub.x, endStub.y];
-		// An end that faces along the flow turns midway across its gap; one on a
-		// side turns at its stub.
 		const leavesAlong = slotAxis(route.sourceEdge) === (vertical ? "x" : "y");
 		const entersAlong = slotAxis(route.targetEdge) === (vertical ? "x" : "y");
 		return compactPoints([
@@ -796,16 +754,11 @@ function exteriorLaneRoute(
 		routeArrowOverlapCount(best, routed.segments, route) ||
 		(routed.heads !== undefined && quality(best).arrowheadsCrossed) ||
 		routeOutlineBesideCount(best, routed.outlines);
-	// A pinned line that runs out past its target, around everything between, may
-	// find a way between the nodes instead.
 	const wanders =
 		route.pinned !== undefined &&
 		routeBacktrackDistance(best) + routeTargetOvershootDistance(best) > 0;
-	// Bending clear of other lines first, a line that touches one searches the
-	// whole grid, for lanes that also read apart.
 	const touching = routeTouchCount(best, route, routed) > 0;
 	if (hard || touching || border || quality(best).corridors || wanders) {
-		// Search lanes that read apart only when a corridor is what remains to fix.
 		const detour = obstacleRoute(
 			start,
 			end,
@@ -816,7 +769,6 @@ function exteriorLaneRoute(
 			existingArrows,
 			routed.segments,
 			routed.outlines,
-			// Bending clear of other lines, lanes that read apart are searched for too.
 			hard && !clearTouches ? 0 : gap,
 			// A corridor or a crossing is polish: search a bounded neighborhood, never the whole grid.
 			hard ? Infinity : CORRIDOR_SEARCH_STEPS,
@@ -832,7 +784,6 @@ function exteriorLaneRoute(
 	return best;
 }
 
-/** Route every edge in order; each avoids earlier routes and every reserved endpoint stub. */
 export function routeAllEdges(
 	routes: readonly RoutedEdge[],
 	edgeRouting: GraphInput["layout"]["edgeRouting"],
@@ -848,7 +799,6 @@ export function routeAllEdges(
 	];
 	const endpointStubs =
 		edgeRouting === "orthogonal" ? endpointStubsForRoutes(routes, portOffsets) : [];
-	// Frame outlines and lane boundaries are lines routes keep apart from, as from each other.
 	const outlines = [...groupOutlineLines(options.groups), ...laneOutlineLines(options.lanes)];
 	const lanes = laneObstacles(options.lanes);
 	const passage = laneObstacles(options.lanes, true);
@@ -883,26 +833,14 @@ export function routeAllEdges(
 	return routes.map((route) => edgeArrows.find((arrow) => arrow.edgeId === route.edge.id)!);
 }
 
-/**
- * Touching lines few enough to route again, together and one at a time, each
- * after all the others; a graph with more is too tangled for that to clear.
- */
 export const TOUCH_MOVES = 6;
 
-/** Rounds of clearing touching lines, each kept only where it touches fewer. */
 export const TOUCH_ROUNDS = 2;
 
-/** Candidates a round of clearing touching lines draws in full, clearest first. */
 export const TOUCH_DRAWINGS = 3;
 
-/** Reroutes allowed after a layout still has an export defect. */
 const MAX_REROUTES = 4;
 
-/**
- * Rip up and reroute: when routes still overlap or cross a node, route the later
- * edge of the first defect before the earlier one (or first, for a node crossing)
- * and keep the order only if the export defects drop.
- */
 export function rerouteDefects(
 	arrows: ArrowSceneElement[],
 	routes: readonly RoutedEdge[],
@@ -934,7 +872,6 @@ export function rerouteDefects(
 	return arrows;
 }
 
-/** How many lines leave or arrive by each side of each node, by port key. */
 export function sideEnds(routes: readonly RoutedEdge[]): Map<string, number> {
 	const ends = new Map<string, number>();
 	for (const route of routes)
@@ -946,10 +883,6 @@ export function sideEnds(routes: readonly RoutedEdge[]): Map<string, number> {
 	return ends;
 }
 
-/**
- * Whether a line turns over its target's corner into a side another line meets
- * the target by: its last run before a short stub starts beyond the target.
- */
 export function turnsCorner(
 	route: RoutedEdge,
 	arrow: ArrowSceneElement,
@@ -968,13 +901,6 @@ export function turnsCorner(
 	return at < low - AXIS_ALIGNED_EPSILON || at > low + size + AXIS_ALIGNED_EPSILON;
 }
 
-/**
- * A forward edge that hooks sideways just before its arrowhead, crosses
- * another arrow on its final approach, or, `cornered`, turns over its target's
- * corner from beyond it into a side another line meets the target by, reads
- * better entering the free side its last run already approaches. Returns the
- * routes it moved with their previous sides.
- */
 export function resideArrivals(
 	layoutGraph: GraphLayout,
 	routes: readonly RoutedEdge[],
@@ -1025,7 +951,6 @@ export function resideArrivals(
 	return resided;
 }
 
-/** Grid-search expansions spent looking for a lane clear of a near-parallel neighbor. */
 const CORRIDOR_SEARCH_STEPS = 5_000;
 
 /** Grid-search cost of crossing another arrow: a detour this much longer reads better. */

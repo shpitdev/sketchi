@@ -10,7 +10,6 @@ import { BuildIconSource, catalogForRequest } from "../icons/node-logos";
 import { type BuildRejection } from "./define-family-build";
 import { BuildRuntimeEnvironment } from "./host-environment";
 
-/** The host supplies one catalog and artifact boundary to both builds and edits. */
 interface HostedBuild<A, E> {
 	readonly run: (
 		input: unknown,
@@ -35,7 +34,6 @@ export function runFamilyBuild<A, E>(
 	});
 }
 
-/** A family's build bound at the host, observed at the Code Mode boundary with typed errors kept. */
 export function buildFamily<F extends DiagramFamily>(family: F) {
 	type Result = F["contracts"]["output"]["Type"];
 	return (input: unknown) =>

@@ -9,7 +9,6 @@ import { Schema, type Effect } from "effect";
 
 import { type BuildIssue } from "./build-issue";
 
-/** The export choices the common artifact workflow actually needs. */
 export const BuildOptions = Schema.Struct({
 	artifactFormats: Schema.optionalKey(
 		Schema.Array(BuildArtifactFormatSchema).pipe(Schema.mutable).check(Schema.isMinLength(1)),
@@ -29,7 +28,6 @@ export interface BuildDelivery {
 	readonly provenance?: ArtifactBundle["provenance"];
 	readonly document?: unknown;
 }
-/** The existing export/store workflow and ID source, supplied by the real host. */
 export interface ArtifactBuildCapabilities<R> {
 	readonly createId: (kind: "build") => string;
 	readonly exportScene: (

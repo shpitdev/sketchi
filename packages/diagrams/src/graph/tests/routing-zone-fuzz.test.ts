@@ -22,10 +22,6 @@ import {
 } from "./routing-fuzz-helpers";
 
 describe("zoned routing fuzz", () => {
-	// Full proof: 30 zoned flowcharts x 4 directions, each rendered once. Every export is valid, every
-	// step sits in its zone and every zone in its parent, zones that do not nest
-	// stay apart, no edge passes through a zone neither end sits in, runs along an
-	// outline or crosses a label, and an edge whose ends share a zone stays inside it.
 	const flowcharts = randomZonedFlowcharts(FULL ? 30 : 4, 20261019);
 	const scenes = new Map<string, CanvasSpec[]>();
 	const parsed = (direction: "TB" | "BT" | "LR" | "RL") =>

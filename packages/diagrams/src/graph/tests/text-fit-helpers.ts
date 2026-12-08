@@ -2,7 +2,6 @@ import type { convertSceneToExcalidraw } from "@sketchi/drawing/excalidraw";
 
 export type ExportedElement = ReturnType<typeof convertSceneToExcalidraw>["elements"][number];
 
-/** Line breaks the export inserted inside a Latin word or identifier of `original`. */
 export function midWordBreaks(original: string, wrapped: string): string[] {
 	const word = /[\p{L}\p{N}]/u;
 	const wide = /[\u1100-\u115f\u2e80-\u303e\u3041-\u33ff\u3400-\u9fff\uac00-\ud7a3\uff00-\uff60]/u;
