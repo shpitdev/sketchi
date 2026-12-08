@@ -47,7 +47,7 @@ export default Alchemy.Stack(
 				: pullRequestNumber(stage)
 					? yield* PreviewData
 					: yield* Data(stage);
-			return yield* Apps({ stage, dev, data, webDomain: yield* optional("SKETCHI_WEB_DOMAIN") });
+			return yield* Apps({ stage, dev, data, webHostnames: yield* optional("SKETCHI_WEB_DOMAIN") });
 		}).pipe(RemovalPolicy.protect(!dev && isProduction(stage)));
 		return {
 			web: apps.web.url,
