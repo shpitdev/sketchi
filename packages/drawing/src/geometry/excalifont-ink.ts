@@ -1,13 +1,20 @@
 import { textLineUnits } from "./text-metrics";
 
 /**
- * Printable ASCII glyphs in thousandths of an em: advance, then the painted
- * ink's left and right edges from the pen position and its top and bottom
- * from the baseline (up is negative). Measured from the Excalifont faces
+ * Thousandths of an em, with up negative. Measured from the Excalifont faces
  * Excalidraw 0.18 ships, drawn by resvg; `tools/icon-batch` holds the check.
  */
 export const EXCALIFONT_GLYPHS: Readonly<
-	Record<string, readonly [number, number, number, number, number]>
+	Record<
+		string,
+		readonly [
+			advance: number,
+			inkLeftFromPen: number,
+			inkRightFromPen: number,
+			inkTopFromBaseline: number,
+			inkBottomFromBaseline: number,
+		]
+	>
 > = {
 	"0": [664, 61, 608, -725, 32],
 	"1": [427, 25, 347, -681, 18],
@@ -106,11 +113,14 @@ export const EXCALIFONT_GLYPHS: Readonly<
 	"~": [669, 30, 642, -411, -184],
 };
 
-const ASCENDER = 0.886;
-const DESCENDER = 0.374;
-const LINE_HEIGHT = 1.25;
+const EXCALIFONT_ASCENDER = 0.886;
+const EXCALIFONT_DESCENDER = 0.374;
+const SINGLE_LINE_HEIGHT = 1.25;
 /** Excalidraw sets the baseline at the ascender plus half the line gap from the top. */
-const BASELINE_BELOW_CENTER = ASCENDER + (LINE_HEIGHT - ASCENDER - DESCENDER) / 2 - LINE_HEIGHT / 2;
+const BASELINE_BELOW_CENTER =
+	EXCALIFONT_ASCENDER +
+	(SINGLE_LINE_HEIGHT - EXCALIFONT_ASCENDER - EXCALIFONT_DESCENDER) / 2 -
+	SINGLE_LINE_HEIGHT / 2;
 
 export interface InkBox {
 	readonly left: number;
@@ -132,8 +142,8 @@ export function excalifontInkBox(text: string, fontSize: number): InkBox {
 			textLineUnits(glyph) * 10,
 			0,
 			textLineUnits(glyph) * 10,
-			-ASCENDER * 1000,
-			DESCENDER * 1000,
+			-EXCALIFONT_ASCENDER * 1000,
+			EXCALIFONT_DESCENDER * 1000,
 		];
 		if (glyph !== " ") {
 			left = Math.min(left, pen + inkLeft);
