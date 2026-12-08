@@ -6,8 +6,6 @@ import { getIconBySlug } from "../src/catalog";
 import { CONCEPT_ICONS } from "../src/concepts";
 import { transcribeLucideIcon, type LucideIconNode } from "../src/lucide-recipes";
 
-// Every hand-drawn recipe keyed by slug: concept icons transcribed from Lucide
-// or drawn under recipes/concepts/, and brand marks drawn under recipes/.
 // Diagram packages own the recipe format and check every entry draws.
 const packageRoot = resolve(import.meta.dirname, "..");
 const recipesRoot = resolve(packageRoot, "recipes");

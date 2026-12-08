@@ -110,7 +110,6 @@ function blends(paint: Paint, against: Surface): boolean {
 	);
 }
 
-/** Calls `visit` with the body index of each body pixel beside body pixel `index`. */
 function eachNeighbor(body: Body, index: number, visit: (neighbor: number) => void): void {
 	const cell = body.cell[index] ?? 0;
 	const x = cell % body.width;

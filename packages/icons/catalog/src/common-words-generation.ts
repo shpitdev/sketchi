@@ -14,7 +14,6 @@ import { termTokens } from "./terms";
 const COMMON_WORD_SIZES = [10, 20, 35, 40, 50] as const;
 const DIALECTS = ["english", "american"] as const;
 
-/** Lowercased common English words from the wordlist-english SCOWL lists. */
 export function loadCommonEnglishWords(): Set<string> {
 	const require = createRequire(import.meta.url);
 	const root = dirname(require.resolve("wordlist-english/package.json"));

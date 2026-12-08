@@ -15,7 +15,6 @@ const COMMUNITY_MODERATION_TIMEOUT_MS = 4_000;
 
 interface CommunityIconModerationInput {
 	readonly name: string;
-	/** The words the recipe writes. */
 	readonly words: readonly string[];
 }
 

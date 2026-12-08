@@ -4,8 +4,6 @@ import { resolve } from "node:path";
 import { getIconSourceFile, nodeLogoIcons, standaloneWordmarkIcons } from "../src/catalog";
 import { nodeLogoSvgForPaper } from "../src/node-logos";
 
-// Node-logo SVGs ready for diagram paper, in two shapes: one file per slug for hosts that
-// serve them as static assets, and one JSON map for hosts that bundle them.
 // Static hosts also serve wordmarks, which standalone icons may draw; the
 // bundled map leaves them out to stay small.
 const packageRoot = resolve(import.meta.dirname, "..");

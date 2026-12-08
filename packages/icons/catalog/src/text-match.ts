@@ -4,7 +4,6 @@ import { isDistinctiveWord, isEnglishWord, isGenericTechWord, termTokens, wordsO
 /** Most catalog terms a prompt can offer one diagram. */
 const MAX_TEXT_ICON_MATCHES = 24;
 
-/** One word of free text, with the context that decides how much it says. */
 interface TextToken {
 	readonly lower: string;
 	readonly raw: string;
@@ -16,7 +15,6 @@ interface TextToken {
 	readonly enclosed: boolean;
 }
 
-/** A catalog icon named in text. */
 export interface IconMention<Icon extends SearchableIcon = SearchableIcon> {
 	readonly icon: Icon;
 	/**
@@ -129,7 +127,6 @@ function phraseKey(words: readonly string[]): string {
 	return words.map((word) => word.replace(/(?<=[a-z0-9]{2})\.(?=[a-z0-9]{2})/gu, "")).join(" ");
 }
 
-/** The catalog's terms as free text is matched against them. */
 interface TermIndex<Icon> {
 	readonly icons: Map<string, Icon[]>;
 	/** Words in the longest term, so a vendor's full product name is one phrase. */
@@ -339,7 +336,6 @@ export function logoNamedByLabel<Icon extends SearchableIcon>(
 	return mention?.distinctive && others.length === 0 ? mention.icon : undefined;
 }
 
-/** The logos a node label names, for a diagram that asks for logos. */
 export interface LabelLogos<Icon extends SearchableIcon = SearchableIcon> {
 	/**
 	 * Every catalog logo the label names: the products it is before the platforms they run on

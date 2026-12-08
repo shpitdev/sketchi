@@ -3,7 +3,6 @@ import { Schema } from "effect";
 
 import { COMMUNITY_ICON_NAME_MAX_LENGTH } from "./recipe";
 
-/** What a judge said about a drawing before it was published. */
 export const CommunityIconVerdict = Schema.Struct({
 	recognizable: Schema.Boolean,
 	score: Schema.optionalKey(Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 1 }))),
@@ -39,12 +38,10 @@ export interface CommunityIcon {
 }
 
 export const COMMUNITY_ICON_LIMITS = Object.freeze({
-	/** The largest publish body the API reads. */
 	maxBodyBytes: 8 * 1024,
 	maxNameLength: COMMUNITY_ICON_NAME_MAX_LENGTH,
 	defaultPageSize: 60,
 	maxPageSize: 100,
-	/** The most community icons one diagram resolves. */
 	maxPerDiagram: 24,
 });
 

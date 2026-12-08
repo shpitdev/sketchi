@@ -7,7 +7,6 @@ export const LOOK_ALIKE_RENDER_SIZE = 256;
 /** Below this distance two marks are the same drawing under different names. */
 const SAME_MARK_DISTANCE = 0.02;
 
-/** Features of every node-logo mark, by slug. */
 export const lookAlikeMarks: Readonly<Record<string, MarkFeatures>> = (
 	lookAlikesJson as unknown as { marks: Record<string, MarkFeatures> }
 ).marks;

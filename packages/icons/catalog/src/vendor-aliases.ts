@@ -1,13 +1,10 @@
 /**
- * Search names for vendor icon sets beyond the names their vendors give.
- *
  * The best-known AWS services are called by either vendor prefix ("AWS S3",
  * "Amazon S3") and by the bare product ("S3", "DynamoDB"). Only bare names that
  * are unmistakably AWS are listed: "IAM", "KMS", "VPC" and "WAF" also name other
  * clouds' products, and English words ("Batch", "Shield") never are.
  */
 
-/** Bare names by AWS service slug. */
 const AWS_BARE_NAMES: Readonly<Record<string, readonly string[]>> = {
 	"amazon-athena": ["Athena"],
 	"amazon-aurora": ["Aurora"],
@@ -82,7 +79,6 @@ const AWS_RESOURCE_NAMES: Readonly<Record<string, readonly string[]>> = {
 	"elastic-load-balancing-network-load-balancer": ["NLB"],
 };
 
-/** Extra search names for a vendor mark, from its collection, slug and name. */
 export function vendorAliases(icon: {
 	readonly collection: string;
 	readonly name: string;

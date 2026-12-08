@@ -284,7 +284,6 @@ function rootViewBox(attributes: Record<string, string>): SvgViewBox | undefined
 	return width && height ? { minX: 0, minY: 0, width, height } : undefined;
 }
 
-/** Sanitize untrusted SVG markup into a self-contained drawing. */
 export function sanitizeSvg(source: string): SanitizeSvgResult {
 	if (new TextEncoder().encode(source).byteLength > SVG_INPUT_MAX_BYTES) {
 		return {

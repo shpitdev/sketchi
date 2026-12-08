@@ -9,7 +9,6 @@ import type { ModelCall } from "../contract";
 import { type IconSource, svgCurveSegments } from "./input";
 import { ICON_JUDGE_MODEL, makeJudgeCall } from "./judge-model";
 
-/** Author models a draw request may name. */
 export const ICON_AUTHOR_MODELS = [
 	"anthropic/claude-sonnet-5-5",
 	"anthropic/claude-opus-5-5",

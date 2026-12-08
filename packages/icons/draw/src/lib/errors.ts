@@ -1,6 +1,5 @@
 import { Schema } from "effect";
 
-/** The caller sent something the service cannot draw from. */
 export class IconInputError extends Schema.TaggedError<
 	IconInputError,
 	{ readonly brand: unique symbol }

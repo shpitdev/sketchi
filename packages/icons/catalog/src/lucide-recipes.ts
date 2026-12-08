@@ -1,15 +1,12 @@
 import { SVGPathData, SVGPathDataTransformer } from "svg-pathdata";
 
 /**
- * Transcribe a Lucide icon into a hand-drawn recipe, primitive by primitive.
- *
  * Lucide draws on a 24-unit grid with 2-unit centerline strokes, which is how
  * a person sketches: a circle becomes an ellipse, a rect a rectangle, and each
  * path subpath one stroke, smooth where it curves and split at sharp corners
  * so smoothing never rounds them. A zero-length stroke is a dot.
  */
 
-/** One `[tag, attributes]` entry of a Lucide icon node. */
 export type LucideIconNode = readonly (readonly [string, Readonly<Record<string, string>>])[];
 
 type Point = readonly [number, number];
@@ -122,7 +119,6 @@ function intersection(a: Point, da: Point, b: Point, db: Point): Point | undefin
 	return [a[0] + t * da[0], a[1] + t * da[1]];
 }
 
-/** Replace each small rounded corner with two lines meeting at its sharp corner. */
 function squareCorners(segments: readonly Segment[]): Segment[] {
 	return segments.flatMap((segment): Segment[] => {
 		if (segment.kind === "line" || distance(segment.from, segment.to) >= CORNER_CHORD) {

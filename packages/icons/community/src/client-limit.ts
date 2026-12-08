@@ -11,7 +11,6 @@ export interface ClientLimitDecision {
 	readonly retryAfterSeconds: number;
 }
 
-/** The storage one client's limit object reads and writes. */
 export interface ClientLimitStorage {
 	get<T>(key: string): Promise<T | undefined>;
 	put<T>(key: string, value: T): Promise<void>;
@@ -56,7 +55,6 @@ export function clientAddress(request: Request): string {
 	return request.headers.get("CF-Connecting-IP") ?? "unknown";
 }
 
-/** Ask the requesting client's own limit object whether it may send this request. */
 export function limitClient(
 	namespace: ClientLimitNamespace,
 	request: Request,
