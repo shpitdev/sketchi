@@ -49,7 +49,7 @@ function base(id: string): { readonly id: string } & Record<string, unknown> {
 }
 
 /** An empty square that fixes an export's bounds, so a narrow mark still exports square. */
-function slot(id: string, x: number, y: number, size: number): ExcalidrawElement {
+function boundsSquare(id: string, x: number, y: number, size: number): ExcalidrawElement {
 	return {
 		...base(id),
 		type: "rectangle",
@@ -131,9 +131,9 @@ export function roundSheet(recipe: IconRecipe, sourcePng: string): IconScene {
 	return scene(
 		[
 			source.element,
-			slot("sheet-large-slot", largeX, 0, LARGE_ICON_SIZE),
+			boundsSquare("sheet-large-slot", largeX, 0, LARGE_ICON_SIZE),
 			...drawnIcon(recipe, { x: largeX, y: 0, size: LARGE_ICON_SIZE }, "sheet-large"),
-			slot("sheet-small-slot", smallX, smallY, NODE_ICON_SIZE),
+			boundsSquare("sheet-small-slot", smallX, smallY, NODE_ICON_SIZE),
 			...drawnIcon(recipe, { x: smallX, y: smallY, size: NODE_ICON_SIZE }, "sheet-small"),
 		],
 		{ [source.file.id]: source.file },
@@ -143,7 +143,7 @@ export function roundSheet(recipe: IconRecipe, sourcePng: string): IconScene {
 /** The recipe alone at one size, on paper. */
 export function previewScene(recipe: IconRecipe, size: number): IconScene {
 	return scene([
-		slot("preview-slot", 0, 0, size),
+		boundsSquare("preview-slot", 0, 0, size),
 		...drawnIcon(recipe, { x: 0, y: 0, size }, "icon"),
 	]);
 }

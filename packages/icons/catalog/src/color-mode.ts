@@ -5,13 +5,13 @@ import type { MarkPixels } from "./mark-features";
 const ICON_SURFACES = Object.freeze({ dark: "#1e1e1e", light: "#ffffff" });
 
 /** Pixels this opaque or more are the mark's body; fainter ones are edges and shadows. */
-const BODY_ALPHA = 128;
+const MIN_BODY_ALPHA = 128;
 /** A pixel whose channels spread less than this is neutral (gray, black, white). */
-const NEUTRAL_CHROMA = 36;
+const MAX_NEUTRAL_CHANNEL_SPREAD = 36;
 /** Below this share of colored body pixels, color is anti-aliasing or a speck. */
 const MAX_COLORED_SHARE = 0.04;
 /** A color this close to a surface (CIE76 Lab distance) blends into it... */
-const BLEND_DISTANCE = 25;
+const MAX_BLEND_LAB_DISTANCE = 25;
 /**
  * ...and so does one with less luminance contrast (WCAG ratio) than this
  * against a dark surface, where deep colors lose their hue: dark navy reads as
@@ -21,13 +21,13 @@ const DARK_BLEND_CONTRAST = 1.75;
 /** A mark needs treatment on a surface when more of what it shows than this blends in. */
 const MAX_BLENDED_SHARE = 0.4;
 /** Colors closer than this (Lab distance) are one paint. */
-const SAME_PAINT = 12;
+const MAX_SAME_PAINT_LAB_DISTANCE = 12;
 /** A backdrop is one paint around at least this share of the outline... */
-const BACKDROP_OUTLINE = 0.85;
+const MIN_BACKDROP_OUTLINE_SHARE = 0.85;
 /** ...filling at least this share of the mark's box (a circle fills 0.79). */
-const BACKDROP_FILL = 0.7;
+const MIN_BACKDROP_BOX_FILL = 0.7;
 /** ...with at least this share of the body in other paint on top of it. */
-const BACKDROP_CONTENT = 0.03;
+const MIN_BACKDROP_CONTENT_SHARE = 0.03;
 
 type Lab = readonly [number, number, number];
 
@@ -67,13 +67,13 @@ interface Surface {
 	readonly lab: Lab;
 	readonly luminance: number;
 	/** Luminance contrast below which a color blends in regardless of hue. */
-	readonly minContrast: number;
+	readonly blendBelowContrast: number;
 }
 
-function surface(color: string, minContrast: number): Surface {
+function surface(color: string, blendBelowContrast: number): Surface {
 	const value = Number.parseInt(color.slice(1, 7), 16);
 	const rgb = [(value >> 16) & 255, (value >> 8) & 255, value & 255] as const;
-	return { lab: srgbLab(...rgb), luminance: luminance(...rgb), minContrast };
+	return { lab: srgbLab(...rgb), luminance: luminance(...rgb), blendBelowContrast };
 }
 
 const SURFACES = {
@@ -92,26 +92,26 @@ interface Body {
 	readonly width: number;
 	readonly height: number;
 	/** Body index of each canvas pixel, -1 off the mark. */
-	readonly at: Int32Array;
+	readonly bodyIndexByCell: Int32Array;
 	/** Canvas index of each body pixel. */
-	readonly cell: Int32Array;
+	readonly cellByBodyIndex: Int32Array;
 	/** Paint index of each body pixel; flat artwork repeats a few colors. */
-	readonly paint: Int32Array;
+	readonly paintIdByBodyIndex: Int32Array;
 	readonly paints: readonly Paint[];
 	/** 1 where a body pixel touches the transparent space around the mark. */
-	readonly outline: Uint8Array;
+	readonly onOutline: Uint8Array;
 	readonly boxArea: number;
 }
 
 function blends(paint: Paint, against: Surface): boolean {
 	return (
-		labDistance(paint.lab, against.lab) < BLEND_DISTANCE ||
-		contrast(paint.luminance, against.luminance) < against.minContrast
+		labDistance(paint.lab, against.lab) < MAX_BLEND_LAB_DISTANCE ||
+		contrast(paint.luminance, against.luminance) < against.blendBelowContrast
 	);
 }
 
 function eachNeighbor(body: Body, index: number, visit: (neighbor: number) => void): void {
-	const cell = body.cell[index] ?? 0;
+	const cell = body.cellByBodyIndex[index] ?? 0;
 	const x = cell % body.width;
 	const cells = [
 		x > 0 ? cell - 1 : -1,
@@ -120,7 +120,10 @@ function eachNeighbor(body: Body, index: number, visit: (neighbor: number) => vo
 		cell + body.width,
 	];
 	for (const neighbor of cells) {
-		const at = neighbor < 0 || neighbor >= body.at.length ? -1 : (body.at[neighbor] ?? -1);
+		const at =
+			neighbor < 0 || neighbor >= body.bodyIndexByCell.length
+				? -1
+				: (body.bodyIndexByCell[neighbor] ?? -1);
 		if (at !== -1) visit(at);
 	}
 }
@@ -128,13 +131,13 @@ function eachNeighbor(body: Body, index: number, visit: (neighbor: number) => vo
 function measureBody(pixels: MarkPixels): Body {
 	const { data, width, height } = pixels;
 	const size = width * height;
-	const opaque = (index: number) => (data[index * 4 + 3] ?? 0) >= BODY_ALPHA;
+	const opaque = (index: number) => (data[index * 4 + 3] ?? 0) >= MIN_BODY_ALPHA;
 	// Transparent space reachable from the canvas edge; holes inside the mark are not outside.
-	const outside = new Uint8Array(size);
+	const outsideFromEdge = new Uint8Array(size);
 	const queue: number[] = [];
 	const visit = (index: number) => {
-		if (outside[index] === 0 && !opaque(index)) {
-			outside[index] = 1;
+		if (outsideFromEdge[index] === 0 && !opaque(index)) {
+			outsideFromEdge[index] = 1;
 			queue.push(index);
 		}
 	};
@@ -154,14 +157,14 @@ function measureBody(pixels: MarkPixels): Body {
 		if (index >= width) visit(index - width);
 		if (index < size - width) visit(index + width);
 	}
-	const at = new Int32Array(size).fill(-1);
+	const bodyIndexByCell = new Int32Array(size).fill(-1);
 	const cells: number[] = [];
 	for (let index = 0; index < size; index += 1) {
-		if (opaque(index)) at[index] = cells.push(index) - 1;
+		if (opaque(index)) bodyIndexByCell[index] = cells.push(index) - 1;
 	}
-	const cell = Int32Array.from(cells);
-	const paint = new Int32Array(cells.length);
-	const outline = new Uint8Array(cells.length);
+	const cellByBodyIndex = Int32Array.from(cells);
+	const paintIdByBodyIndex = new Int32Array(cells.length);
+	const onOutline = new Uint8Array(cells.length);
 	const paints: Paint[] = [];
 	const paintIds = new Map<number, number>();
 	let minX = width;
@@ -179,22 +182,23 @@ function measureBody(pixels: MarkPixels): Body {
 				paints.push({
 					lab: srgbLab(red, green, blue),
 					luminance: luminance(red, green, blue),
-					neutral: Math.max(red, green, blue) - Math.min(red, green, blue) < NEUTRAL_CHROMA,
+					neutral:
+						Math.max(red, green, blue) - Math.min(red, green, blue) < MAX_NEUTRAL_CHANNEL_SPREAD,
 				}) - 1;
 			paintIds.set(key, id);
 		}
-		paint[bodyIndex] = id;
+		paintIdByBodyIndex[bodyIndex] = id;
 		const x = index % width;
 		const y = (index - x) / width;
-		outline[bodyIndex] =
+		onOutline[bodyIndex] =
 			x === 0 ||
 			y === 0 ||
 			x === width - 1 ||
 			y === height - 1 ||
-			outside[index - 1] === 1 ||
-			outside[index + 1] === 1 ||
-			outside[index - width] === 1 ||
-			outside[index + width] === 1
+			outsideFromEdge[index - 1] === 1 ||
+			outsideFromEdge[index + 1] === 1 ||
+			outsideFromEdge[index - width] === 1 ||
+			outsideFromEdge[index + width] === 1
 				? 1
 				: 0;
 		minX = Math.min(minX, x);
@@ -205,11 +209,11 @@ function measureBody(pixels: MarkPixels): Body {
 	return {
 		width,
 		height,
-		at,
-		cell,
-		paint,
+		bodyIndexByCell,
+		cellByBodyIndex,
+		paintIdByBodyIndex,
 		paints,
-		outline,
+		onOutline,
 		boxArea: (maxX - minX + 1) * (maxY - minY + 1),
 	};
 }
@@ -220,28 +224,30 @@ function measureBody(pixels: MarkPixels): Body {
  * it, which is what has to stay visible there.
  */
 function backdropPaints(body: Body): readonly boolean[] | undefined {
-	const total = body.cell.length;
-	if (total < BACKDROP_FILL * body.boxArea) return undefined;
+	const total = body.cellByBodyIndex.length;
+	if (total < MIN_BACKDROP_BOX_FILL * body.boxArea) return undefined;
 	const outlineCounts = Array.from({ length: body.paints.length }, () => 0);
 	let outlineTotal = 0;
-	body.outline.forEach((edge, index) => {
+	body.onOutline.forEach((edge, index) => {
 		if (edge === 0) return;
-		const id = body.paint[index] ?? 0;
+		const id = body.paintIdByBodyIndex[index] ?? 0;
 		outlineCounts[id] = (outlineCounts[id] ?? 0) + 1;
 		outlineTotal += 1;
 	});
 	const commonest = outlineCounts.indexOf(Math.max(...outlineCounts));
 	const main = body.paints[commonest];
 	if (!main) return undefined;
-	const onBackdrop = body.paints.map((paint) => labDistance(paint.lab, main.lab) < SAME_PAINT);
+	const onBackdrop = body.paints.map(
+		(paint) => labDistance(paint.lab, main.lab) < MAX_SAME_PAINT_LAB_DISTANCE,
+	);
 	const outlineOnBackdrop = outlineCounts.reduce(
 		(sum, count, id) => sum + (onBackdrop[id] ? count : 0),
 		0,
 	);
-	if (outlineOnBackdrop < BACKDROP_OUTLINE * outlineTotal) return undefined;
+	if (outlineOnBackdrop < MIN_BACKDROP_OUTLINE_SHARE * outlineTotal) return undefined;
 	let content = 0;
-	for (const id of body.paint) if (!onBackdrop[id]) content += 1;
-	return content >= BACKDROP_CONTENT * total ? onBackdrop : undefined;
+	for (const id of body.paintIdByBodyIndex) if (!onBackdrop[id]) content += 1;
+	return content >= MIN_BACKDROP_CONTENT_SHARE * total ? onBackdrop : undefined;
 }
 
 /**
@@ -256,17 +262,17 @@ function lostShare(body: Body, backdrop: readonly boolean[] | undefined, against
 	// A backdrop that stands out carries everything drawn on it.
 	if (backdrop && backdropId !== -1 && !blendingPaint[backdropId]) return 0;
 	// A backdrop that blends in is part of the surface; what sits on it is the mark.
-	const surfaceLike = (index: number) => backdrop?.[body.paint[index] ?? 0] === true;
+	const surfaceLike = (index: number) => backdrop?.[body.paintIdByBodyIndex[index] ?? 0] === true;
 	const blended = (index: number) =>
-		!surfaceLike(index) && blendingPaint[body.paint[index] ?? 0] === true;
-	const lost = new Uint8Array(body.cell.length);
+		!surfaceLike(index) && blendingPaint[body.paintIdByBodyIndex[index] ?? 0] === true;
+	const lost = new Uint8Array(body.cellByBodyIndex.length);
 	const queue: number[] = [];
 	let shown = 0;
-	for (let index = 0; index < body.cell.length; index += 1) {
+	for (let index = 0; index < body.cellByBodyIndex.length; index += 1) {
 		if (surfaceLike(index)) continue;
 		shown += 1;
 		if (!blended(index)) continue;
-		let edge = body.outline[index] === 1;
+		let edge = body.onOutline[index] === 1;
 		if (!edge && backdrop) {
 			eachNeighbor(body, index, (neighbor) => {
 				if (surfaceLike(neighbor)) edge = true;
@@ -293,11 +299,11 @@ function lostShare(body: Body, backdrop: readonly boolean[] | undefined, against
 /** Classify a mark from its pixels; undefined when it draws nothing opaque. */
 export function iconColor(pixels: MarkPixels): IconColor | undefined {
 	const body = measureBody(pixels);
-	const total = body.cell.length;
+	const total = body.cellByBodyIndex.length;
 	if (total === 0) return undefined;
 	let colored = 0;
 	let darker = 0;
-	for (const id of body.paint) {
+	for (const id of body.paintIdByBodyIndex) {
 		const paint = body.paints[id];
 		if (!paint) continue;
 		if (!paint.neutral) colored += 1;

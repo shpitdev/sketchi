@@ -499,9 +499,9 @@ interface Paint {
 	readonly fill: string | undefined;
 	readonly stroke: string | undefined;
 	/** What `currentColor` means here: the nearest `color`, black when none is set. */
-	readonly color: string | undefined;
+	readonly currentColor: string | undefined;
 	/** The product of the `opacity` of this element and its ancestors. */
-	readonly opacity: number;
+	readonly inheritedOpacity: number;
 	readonly fillOpacity: number;
 	readonly strokeOpacity: number;
 }
@@ -586,27 +586,31 @@ function svgPaintColors(tree: XmlNode): string[] {
 		const paint: Paint = {
 			fill: element["fill"] ?? attributes["fill"] ?? inherited.fill,
 			stroke: element["stroke"] ?? attributes["stroke"] ?? inherited.stroke,
-			color:
+			currentColor:
 				color === undefined || color.trim().toLowerCase() === "currentcolor"
-					? inherited.color
-					: (normalizeCssColor(color) ?? inherited.color),
-			opacity: inherited.opacity * (opacity("opacity") ?? 1),
+					? inherited.currentColor
+					: (normalizeCssColor(color) ?? inherited.currentColor),
+			inheritedOpacity: inherited.inheritedOpacity * (opacity("opacity") ?? 1),
 			fillOpacity: opacity("fill-opacity") ?? inherited.fillOpacity,
 			strokeOpacity: opacity("stroke-opacity") ?? inherited.strokeOpacity,
 		};
 		if (DRAWN_ELEMENTS.has(tag) && tag !== "tspan") {
 			if (tag !== "line" && tag !== "polyline") {
-				count(paint.fill ?? "#000000", paint.color, paint.opacity * paint.fillOpacity);
+				count(
+					paint.fill ?? "#000000",
+					paint.currentColor,
+					paint.inheritedOpacity * paint.fillOpacity,
+				);
 			}
-			count(paint.stroke, paint.color, paint.opacity * paint.strokeOpacity);
+			count(paint.stroke, paint.currentColor, paint.inheritedOpacity * paint.strokeOpacity);
 		}
 		childrenOf(node, tag).forEach((child) => visit(child, paint));
 	};
 	visit(tree, {
 		fill: undefined,
 		stroke: undefined,
-		color: undefined,
-		opacity: 1,
+		currentColor: undefined,
+		inheritedOpacity: 1,
 		fillOpacity: 1,
 		strokeOpacity: 1,
 	});

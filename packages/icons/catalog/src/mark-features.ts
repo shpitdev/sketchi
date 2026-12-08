@@ -18,7 +18,7 @@ export interface MarkBox {
 }
 
 /** A palette color and the share of inked pixels it covers, in percent. */
-export type MarkColor = readonly [color: string, share: number];
+export type MarkColor = readonly [color: string, sharePercent: number];
 
 export interface MarkFeatures {
 	/** Inked width over height. */
@@ -31,19 +31,19 @@ export interface MarkFeatures {
 
 export const MARK_GRID_CELLS = 8;
 /** How far a channel may stray from paper before a pixel counts as ink. */
-const INK_THRESHOLD = 28;
+const INK_MIN_PAPER_DISTANCE = 28;
 /** Colors closer than this (RGB distance) are one palette color. */
 const PALETTE_MERGE_DISTANCE = 48;
 /** Colors covering less of the mark than this, in percent, are edge blends. */
-const PALETTE_MIN_SHARE = 3;
+const PALETTE_MIN_SHARE_PERCENT = 3;
 const MAX_PALETTE = 6;
 const MAX_SAMPLES = 40_000;
 
 function isInk(data: ArrayLike<number>, offset: number): boolean {
 	return (
-		255 - (data[offset] ?? 255) > INK_THRESHOLD ||
-		255 - (data[offset + 1] ?? 255) > INK_THRESHOLD ||
-		255 - (data[offset + 2] ?? 255) > INK_THRESHOLD
+		255 - (data[offset] ?? 255) > INK_MIN_PAPER_DISTANCE ||
+		255 - (data[offset + 1] ?? 255) > INK_MIN_PAPER_DISTANCE ||
+		255 - (data[offset + 2] ?? 255) > INK_MIN_PAPER_DISTANCE
 	);
 }
 
@@ -129,7 +129,7 @@ function markPalette(pixels: MarkPixels, box: MarkBox): MarkColor[] {
 	}
 	return clusters
 		.map(({ color, count }): MarkColor => [color, Math.round((count / total) * 100)])
-		.filter(([, share]) => share >= PALETTE_MIN_SHARE)
+		.filter(([, share]) => share >= PALETTE_MIN_SHARE_PERCENT)
 		.sort((left, right) => right[1] - left[1])
 		.slice(0, MAX_PALETTE);
 }
