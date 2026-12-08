@@ -127,13 +127,15 @@ export function makeStudioFlowchartToolExecutor<E, R>(
 }
 
 export function makeStudioSequenceToolExecutor<E, R>(
-	buildSequenceDiagram: (input: unknown) => Effect.Effect<typeof sequenceBuild.result.Type, E, R>,
+	buildSequenceDiagram: (
+		input: unknown,
+	) => Effect.Effect<typeof sequenceBuild.contracts.result.Type, E, R>,
 	options: { readonly logos?: readonly OfferedLogo[]; readonly turn?: StudioBuildTurn } = {},
 ) {
 	const logos = options.logos ?? [];
 	return makeStudioBuildToolExecutor<
-		typeof sequenceBuild.toolInput.Type,
-		typeof sequenceBuild.result.Type,
+		typeof sequenceBuild.contracts.toolInput.Type,
+		typeof sequenceBuild.contracts.result.Type,
 		E,
 		R
 	>({

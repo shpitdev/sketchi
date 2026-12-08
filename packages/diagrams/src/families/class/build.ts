@@ -1,6 +1,19 @@
-import { Array } from "effect";
-import { defineBuild } from "../../build/define-family-build";
 import { PublishedBuildIssue } from "../../build/build-issue";
+import { familyBuildContracts } from "../../build/family-build-contracts";
+import { familyBuildPipeline } from "../../build/family-build-pipeline";
+import {
+	always,
+	belowQualityThreshold,
+	expandSpecShorthand,
+	fullMarks,
+	keepQuality,
+	normalizeThenCheck,
+	noWarnings,
+	qualityChecksAsIssues,
+	requestSchemaIssues,
+	specPathIssues,
+	toolSchemaWithoutStyle,
+} from "../../build/family-build-steps";
 import {
 	ClassDocument,
 	ClassDiagram,
@@ -12,29 +25,27 @@ import { resolveClassShorthand } from "./document/resolve-shorthand";
 import { counts } from "./document/diagram-counts";
 import { renderClassDiagram } from "./render";
 
-/** Class authoring policy; shared build owns decoding, delivery and the response envelope. */
-export const classBuild = defineBuild({
+const classContracts = familyBuildContracts({
 	name: "class",
 	document: ClassDocument,
 	normalized: ClassDiagram,
-	tool: ClassDocument.mapFields(({ style: _style, ...fields }) => fields),
+	tool: toolSchemaWithoutStyle(ClassDocument),
 	error: ClassValidationError,
 	issueCodes: ClassValidationIssueCodeSchema,
 	publishedIssues: PublishedBuildIssue,
 	invalidStatus: "invalid_class_diagram",
-	shorthand: resolveClassShorthand,
-	normalize: normalizeClass,
-	check: validateClassDiagram,
-	counts,
-	issues: (error) =>
-		Array.map(error.issues, (entry) => ({
-			code: entry.code,
-			severity: "error",
-			stage: "input",
-			ref: { kind: "request", path: `spec.${entry.path}` },
-			message: entry.message,
-			hint: entry.hint,
-		})),
+});
+
+export const classBuild = familyBuildPipeline(classContracts, {
+	prepare: expandSpecShorthand(resolveClassShorthand),
+	toDiagram: normalizeThenCheck(normalizeClass, validateClassDiagram),
+	assess: fullMarks(counts),
 	render: renderClassDiagram,
+	assessScene: keepQuality,
+	warnings: noWarnings,
+	inputIssues: requestSchemaIssues("class"),
+	documentStatus: always("invalid_class_diagram"),
+	documentIssues: specPathIssues,
+	qualityIssues: qualityChecksAsIssues(belowQualityThreshold),
 	renderHint: "Shorten class or member names, or split the model, and retry buildClassDiagram.",
 });

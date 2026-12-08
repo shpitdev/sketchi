@@ -1,40 +1,53 @@
 import { PublishedBuildIssue } from "../../build/build-issue";
-import { Array } from "effect";
-import { defineBuild } from "../../build/define-family-build";
+import { familyBuildContracts } from "../../build/family-build-contracts";
+import { familyBuildPipeline } from "../../build/family-build-pipeline";
+import {
+	always,
+	alwaysRenders,
+	belowQualityThreshold,
+	expandSpecShorthand,
+	fullMarks,
+	keepQuality,
+	normalizeThenCheck,
+	noWarnings,
+	qualityChecksAsIssues,
+	requestSchemaIssues,
+	specPathIssues,
+	toolSchemaWithoutStyle,
+} from "../../build/family-build-steps";
 import {
 	VennDocument,
-	counts,
 	VennDiagram,
 	VennValidationError,
 	VennValidationIssueCodeSchema,
 	normalizeVenn,
 	validateVennDiagram,
+	counts,
 	resolveVennShorthand,
 } from "./document";
 import { renderVennDiagram } from "./render";
 
-export const vennBuild = defineBuild({
-	publishedIssues: PublishedBuildIssue,
+const vennContracts = familyBuildContracts({
 	name: "venn",
 	document: VennDocument,
 	normalized: VennDiagram,
-	tool: VennDocument.mapFields(({ style: _style, ...fields }) => fields),
+	tool: toolSchemaWithoutStyle(VennDocument),
 	error: VennValidationError,
 	issueCodes: VennValidationIssueCodeSchema,
+	publishedIssues: PublishedBuildIssue,
 	invalidStatus: "invalid_venn_diagram",
-	shorthand: resolveVennShorthand,
-	normalize: normalizeVenn,
-	check: validateVennDiagram,
-	issues: (error) =>
-		Array.map(error.issues, (entry) => ({
-			code: entry.code,
-			severity: "error",
-			stage: "input",
-			ref: { kind: "request", path: `spec.${entry.path}` },
-			message: entry.message,
-			hint: entry.hint,
-		})),
-	counts,
-	render: renderVennDiagram,
+});
+
+export const vennBuild = familyBuildPipeline(vennContracts, {
+	prepare: expandSpecShorthand(resolveVennShorthand),
+	toDiagram: normalizeThenCheck(normalizeVenn, validateVennDiagram),
+	assess: fullMarks(counts),
+	render: alwaysRenders(renderVennDiagram),
+	assessScene: keepQuality,
+	warnings: noWarnings,
+	inputIssues: requestSchemaIssues("venn"),
+	documentStatus: always("invalid_venn_diagram"),
+	documentIssues: specPathIssues,
+	qualityIssues: qualityChecksAsIssues(belowQualityThreshold),
 	renderHint: "Repair the sets and regions and retry.",
 });

@@ -1,12 +1,21 @@
 import { type CanvasSpec } from "@sketchi/drawing";
 import { Result } from "effect";
 import { cleanToolString } from "../tool-text";
-import { mindmapBuild } from "../families/mindmap/build";
+import { checkMindmapHasBranches, normalizeStyledMindmap } from "../families/mindmap/build";
 import { renameMindmapTopic } from "../families/mindmap/document";
-import { orgChartBuild } from "../families/org-chart/build";
-import { renameOrgPerson } from "../families/org-chart/document";
-import { sequenceBuild } from "../families/sequence/build";
-import { renameSequenceLabel } from "../families/sequence/document";
+import { renderMindmap } from "../families/mindmap/layout";
+import {
+	normalizeOrgChart,
+	renameOrgPerson,
+	validateOrgChartDiagram,
+} from "../families/org-chart/document";
+import { renderOrgChartDiagram } from "../families/org-chart/render";
+import {
+	normalizeSequence,
+	renameSequenceLabel,
+	validateSequenceDiagram,
+} from "../families/sequence/document";
+import { renderSequenceDiagram } from "../families/sequence/render";
 import { type CanonicalDiagramDocument } from "../family-registry";
 import { type CanvasInput } from "../canvas/canvas-input";
 import { type DiagramPatchOperation } from "./patch-schemas";
@@ -89,22 +98,15 @@ function renameLabel(
 	}
 }
 
-interface Drawing<D, N, C> {
-	readonly normalize: (document: D) => N | Result.Result<N, unknown>;
-	readonly check: (document: N) => Result.Result<C, unknown>;
-	readonly render: (document: C) => CanvasSpec | Result.Result<CanvasSpec, unknown>;
-}
-
-function draw<D, N, C>(build: Drawing<D, N, C>, spec: D): CanvasInput | undefined {
+function draw<D, N, C>(
+	spec: D,
+	normalize: (document: D) => N,
+	check: (diagram: N) => Result.Result<C, unknown>,
+	render: (diagram: C) => CanvasSpec,
+): CanvasInput | undefined {
 	const drawn = Result.try(() => {
-		const normalized = build.normalize(spec);
-		const checked = Result.flatMap(
-			Result.isResult(normalized) ? normalized : Result.succeed(normalized),
-			build.check,
-		);
-		if (Result.isFailure(checked)) return undefined;
-		const rendered = build.render(checked.success);
-		return Result.isResult(rendered) ? Result.getOrUndefined(rendered) : rendered;
+		const checked = check(normalize(spec));
+		return Result.isFailure(checked) ? undefined : render(checked.success);
 	});
 	return Result.getOrUndefined(drawn);
 }
@@ -112,11 +114,13 @@ function draw<D, N, C>(build: Drawing<D, N, C>, spec: D): CanvasInput | undefine
 function drawnScene(document: CanonicalDiagramDocument): CanvasInput | undefined {
 	switch (document.type) {
 		case "mindmap":
-			return draw(mindmapBuild, document.spec);
+			return draw(document.spec, normalizeStyledMindmap, checkMindmapHasBranches, renderMindmap);
 		case "org-chart":
-			return draw(orgChartBuild, document.spec);
+			return draw(document.spec, normalizeOrgChart, validateOrgChartDiagram, renderOrgChartDiagram);
 		case "sequence":
-			return draw(sequenceBuild, document.spec);
+			return draw(document.spec, normalizeSequence, validateSequenceDiagram, (diagram) =>
+				renderSequenceDiagram(diagram),
+			);
 		default:
 			return undefined;
 	}

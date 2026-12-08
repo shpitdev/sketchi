@@ -1,6 +1,20 @@
-import { PublishedBuildIssue } from "../../build/build-issue";
 import { Array } from "effect";
-import { defineBuild } from "../../build/define-family-build";
+import { PublishedBuildIssue } from "../../build/build-issue";
+import { familyBuildContracts } from "../../build/family-build-contracts";
+import { familyBuildPipeline } from "../../build/family-build-pipeline";
+import {
+	always,
+	alwaysRenders,
+	belowQualityThreshold,
+	fullMarks,
+	keepQuality,
+	keepRequest,
+	normalizeThenCheck,
+	qualityChecksAsIssues,
+	requestSchemaIssues,
+	specPathIssues,
+	toolSchemaWithoutStyle,
+} from "../../build/family-build-steps";
 import {
 	GanttDocument,
 	GanttDiagram,
@@ -13,36 +27,38 @@ import {
 } from "./document";
 import { renderGanttDiagram } from "./render";
 
-export const ganttBuild = defineBuild({
-	publishedIssues: PublishedBuildIssue,
+const ganttContracts = familyBuildContracts({
 	name: "gantt",
 	document: GanttDocument,
 	normalized: GanttDiagram,
-	tool: GanttDocument.mapFields(({ style: _style, ...fields }) => fields),
+	tool: toolSchemaWithoutStyle(GanttDocument),
 	error: GanttValidationError,
 	issueCodes: GanttValidationIssueCodeSchema,
+	publishedIssues: PublishedBuildIssue,
 	invalidStatus: "invalid_gantt",
-	normalize: normalizeGantt,
-	check: validateGanttDiagram,
-	counts,
-	issues: (error) =>
-		Array.map(error.issues, (entry) => ({
-			code: entry.code,
-			severity: "error",
-			stage: "input",
-			ref: { kind: "request", path: `spec.${entry.path}` },
-			message: entry.message,
-			hint: entry.hint,
-		})),
-	warnings: (document) =>
-		Array.map(ganttScheduleConflicts(document), (conflict) => ({
-			code: "gantt_schedule_conflict",
-			severity: "warning",
-			stage: "input",
-			ref: { kind: "request", path: `spec.${conflict.path}` },
-			message: `Task "${conflict.task}" starts before "${conflict.dependsOn}" finishes on ${conflict.finishes}.`,
-			hint: `Keep dates the prompt states; otherwise start "${conflict.task}" after ${conflict.finishes}.`,
-		})),
-	render: renderGanttDiagram,
+});
+
+function scheduleConflictWarnings(diagram: GanttDiagram) {
+	return Array.map(ganttScheduleConflicts(diagram), (conflict) => ({
+		code: "gantt_schedule_conflict" as const,
+		severity: "warning" as const,
+		stage: "input" as const,
+		ref: { kind: "request" as const, path: `spec.${conflict.path}` },
+		message: `Task "${conflict.task}" starts before "${conflict.dependsOn}" finishes on ${conflict.finishes}.`,
+		hint: `Keep dates the prompt states; otherwise start "${conflict.task}" after ${conflict.finishes}.`,
+	}));
+}
+
+export const ganttBuild = familyBuildPipeline(ganttContracts, {
+	prepare: keepRequest,
+	toDiagram: normalizeThenCheck(normalizeGantt, validateGanttDiagram),
+	assess: fullMarks(counts),
+	render: alwaysRenders(renderGanttDiagram),
+	assessScene: keepQuality,
+	warnings: scheduleConflictWarnings,
+	inputIssues: requestSchemaIssues("gantt"),
+	documentStatus: always("invalid_gantt"),
+	documentIssues: specPathIssues,
+	qualityIssues: qualityChecksAsIssues(belowQualityThreshold),
 	renderHint: "Use fewer tasks or dependencies and retry buildGantt.",
 });

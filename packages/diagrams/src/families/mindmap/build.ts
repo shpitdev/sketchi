@@ -1,7 +1,19 @@
-import { PublishedBuildIssue } from "../../build/build-issue";
 import { String as Str, Array as Arr, Result } from "effect";
 import { SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
-import { defineBuild } from "../../build/define-family-build";
+import { PublishedBuildIssue } from "../../build/build-issue";
+import { familyBuildContracts } from "../../build/family-build-contracts";
+import { familyBuildPipeline } from "../../build/family-build-pipeline";
+import {
+	always,
+	alwaysRenders,
+	keepQuality,
+	noWarnings,
+	normalizeThenCheck,
+	qualityChecksAsIssues,
+	requestSchemaIssues,
+	toolSchemaWithoutStyle,
+} from "../../build/family-build-steps";
+import { type BuildIssue } from "../../build/build-issue";
 import { type QualityReport } from "../../build/quality-report";
 import {
 	Mindmap,
@@ -14,7 +26,34 @@ import {
 	type MindmapTopic,
 } from "./document";
 import { renderMindmap } from "./layout";
-function assess(document: Mindmap, threshold: number): QualityReport {
+
+const mindmapContracts = familyBuildContracts({
+	name: "mindmap",
+	document: MindmapDocument,
+	normalized: Mindmap,
+	tool: toolSchemaWithoutStyle(MindmapDocument),
+	error: MindmapInputError,
+	issueCodes: MindmapInputError.fields.code,
+	publishedIssues: PublishedBuildIssue,
+	invalidStatus: "invalid_mindmap",
+});
+
+function checkSizeBeforeDecoding(input: unknown) {
+	const spec =
+		typeof input === "object" && input !== null && "spec" in input ? input.spec : undefined;
+	const root = typeof spec === "object" && spec !== null && "root" in spec ? spec.root : undefined;
+	return Result.map(checkMindmapSize(root), () => input);
+}
+
+export function normalizeStyledMindmap(document: MindmapDocument): Mindmap {
+	return normalizeMindmap({ ...document, style: SKETCHI_DIAGRAM_STYLE });
+}
+
+export function checkMindmapHasBranches(diagram: Mindmap) {
+	return Result.map(checkMindmapRoot(diagram.root), () => diagram);
+}
+
+function penalizeGenericTopics(diagram: Mindmap, threshold: number): QualityReport {
 	const generic: {
 		id: string;
 		label: string;
@@ -24,13 +63,13 @@ function assess(document: Mindmap, threshold: number): QualityReport {
 			generic.push({ id: `topic-${Arr.join(Arr.map(path, String), "-")}`, label: topic.label });
 		Arr.forEach(topic.children ?? [], (child, index) => visit(child, [...path, index]));
 	};
-	visit(document.root, [0]);
+	visit(diagram.root, [0]);
 	const score = Math.max(0, 10 - generic.length * 2);
 	return {
 		accepted: score >= threshold,
 		score,
 		threshold,
-		summary: counts(document),
+		summary: counts(diagram),
 		checks: Arr.map(generic, (node) => ({
 			code: "generic_label",
 			passed: false,
@@ -40,25 +79,9 @@ function assess(document: Mindmap, threshold: number): QualityReport {
 		})),
 	};
 }
-export const mindmapBuild = defineBuild({
-	publishedIssues: PublishedBuildIssue,
-	name: "mindmap",
-	document: MindmapDocument,
-	normalized: Mindmap,
-	tool: MindmapDocument.mapFields(({ style: _style, ...fields }) => fields),
-	error: MindmapInputError,
-	issueCodes: MindmapInputError.fields.code,
-	invalidStatus: "invalid_mindmap",
-	prepare: (input: unknown) => {
-		const spec =
-			typeof input === "object" && input !== null && "spec" in input ? input.spec : undefined;
-		const root =
-			typeof spec === "object" && spec !== null && "root" in spec ? spec.root : undefined;
-		return Result.map(checkMindmapSize(root), () => input);
-	},
-	normalize: (document) => normalizeMindmap({ ...document, style: SKETCHI_DIAGRAM_STYLE }),
-	check: (document) => Result.map(checkMindmapRoot(document.root), () => document),
-	issues: (error) => [
+
+function mindmapIssues(error: MindmapInputError): BuildIssue[] {
+	return [
 		{
 			code: error.code,
 			severity: "error",
@@ -66,10 +89,22 @@ export const mindmapBuild = defineBuild({
 			message: error.message,
 			hint: error.hint,
 		},
-	],
-	assess,
-	counts,
-	qualityIssue: { code: "generic_label", hint: "Use specific topic labels from the request." },
-	render: renderMindmap,
+	];
+}
+
+export const mindmapBuild = familyBuildPipeline(mindmapContracts, {
+	prepare: checkSizeBeforeDecoding,
+	toDiagram: normalizeThenCheck(normalizeStyledMindmap, checkMindmapHasBranches),
+	assess: penalizeGenericTopics,
+	render: alwaysRenders(renderMindmap),
+	assessScene: keepQuality,
+	warnings: noWarnings,
+	inputIssues: requestSchemaIssues("mindmap"),
+	documentStatus: always("invalid_mindmap"),
+	documentIssues: mindmapIssues,
+	qualityIssues: qualityChecksAsIssues({
+		code: "generic_label",
+		hint: "Use specific topic labels from the request.",
+	}),
 	renderHint: "Simplify the hierarchy or retry with a smaller mindmap.",
 });

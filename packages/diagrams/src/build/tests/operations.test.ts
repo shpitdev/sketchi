@@ -1,7 +1,7 @@
 import { type BuildFlowchartResult } from "../../families/flowchart/build";
 import { FLOWCHART_MAX_NODES } from "../../families/flowchart/diagram";
 import { getArtifact } from "../../artifacts/get-artifact";
-import { buildResponse, type BuildRejection } from "../define-family-build";
+import { buildResponse, type BuildRejection } from "../family-build-pipeline";
 import { Context, Effect } from "effect";
 import { describe, expect, it } from "vitest";
 

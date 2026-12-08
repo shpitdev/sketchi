@@ -7,7 +7,7 @@ import { type ArtifactStorage } from "../artifacts/artifact-storage";
 import { observeCodeModeBoundary } from "./operation-metrics";
 import { artifactBuildCapabilities } from "../artifacts/store-scene-exports";
 import { BuildIconSource, catalogForRequest } from "../icons/node-logos";
-import { type BuildRejection } from "./define-family-build";
+import { type BuildRejection } from "./family-build-pipeline";
 import { BuildRuntimeEnvironment } from "./host-environment";
 
 interface HostedBuild<A, E> {

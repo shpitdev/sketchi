@@ -1,6 +1,7 @@
 import { flowchartBuild } from "./families/flowchart/build";
 import { sequenceFixture } from "./families/sequence/fixtures";
 import { sequenceBuild } from "./families/sequence/build";
+import * as sequenceFamily from "./families/sequence/document";
 import { vennBuild } from "./families/venn/build";
 import { Effect, Predicate, Result, Schema } from "effect";
 import { docs as chartFamilyDocs } from "./families/chart/docs";
@@ -8,6 +9,9 @@ import * as chartFamily from "./families/chart/document";
 import { chartBuild } from "./families/chart/build";
 import { docs as classFamilyDocs } from "./families/class/docs";
 import { classFixture } from "./families/class/document/sample-class-diagram";
+import { ClassDiagram } from "./families/class/document/class-schemas";
+import { ClassValidationError, validateClassDiagram } from "./families/class/document/validation";
+import { counts as classCounts } from "./families/class/document/diagram-counts";
 import { classBuild } from "./families/class/build";
 import { docs as erFamilyDocs } from "./families/er/docs";
 import * as erFamily from "./families/er/document";
@@ -20,12 +24,15 @@ import { ganttBuild } from "./families/gantt/build";
 import { docs as journeyFamilyDocs } from "./families/journey/docs";
 import * as journeyFamily from "./families/journey/document";
 import { journeyBuild } from "./families/journey/build";
-import { mindmapBuild } from "./families/mindmap/build";
+import { mindmapBuild, checkMindmapHasBranches } from "./families/mindmap/build";
+import { Mindmap, MindmapInputError, counts as mindmapCounts } from "./families/mindmap/document";
+import { renderMindmap } from "./families/mindmap/layout";
 import { docs as mindmapFamilyDocs } from "./families/mindmap/docs";
 import { mindmapFixture } from "./families/mindmap/fixtures";
 
 import { docs as orgChartFamilyDocs } from "./families/org-chart/docs";
 import * as orgChartFamily from "./families/org-chart/document";
+import { renderOrgChartDiagram } from "./families/org-chart/render";
 import { orgChartBuild } from "./families/org-chart/build";
 import { docs as quadrantFamilyDocs } from "./families/quadrant/docs";
 import * as quadrantFamily from "./families/quadrant/document";
@@ -47,24 +54,47 @@ import * as vennFamily from "./families/venn/document";
 
 import { docs as wireframeFamilyDocs } from "./families/wireframe/docs";
 import { wireframeFixture } from "./families/wireframe/document/sample-wireframe";
-import { wireframeBuild } from "./families/wireframe/build";
+import { WireframeDiagram } from "./families/wireframe/document/wireframe-schemas";
+import {
+	WireframeValidationError,
+	validateWireframeDiagram,
+} from "./families/wireframe/document/validation";
+import { counts as wireframeCounts } from "./families/wireframe/document/diagram-counts";
+import { wireframeBuild, wireframeScene } from "./families/wireframe/build";
+import { alwaysRenders } from "./build/family-build-steps";
 import { renderFlowchartDiagram } from "./families/flowchart/render";
 import { flowchartFixture } from "./families/flowchart/fixtures/index";
-import { isStructurallyValidChartMark } from "./families/chart/render/render-chart";
-import { isStructurallyValidClassBox } from "./families/class/render";
-import { isStructurallyValidErOptional, isStructurallyValidErTable } from "./families/er/render";
-import { isStructurallyValidGanttMark } from "./families/gantt/render";
-import { isStructurallyValidJourneyMark } from "./families/journey/render";
-import { isStructurallyValidQuadrantMark } from "./families/quadrant/render";
-import { isStructurallyValidSankeyMark } from "./families/sankey/render";
+import {
+	isStructurallyValidChartMark,
+	renderChartDiagram,
+} from "./families/chart/render/render-chart";
+import { isStructurallyValidClassBox, renderClassDiagram } from "./families/class/render";
+import {
+	isStructurallyValidErOptional,
+	isStructurallyValidErTable,
+	renderErDiagram,
+} from "./families/er/render";
+import { isStructurallyValidGanttMark, renderGanttDiagram } from "./families/gantt/render";
+import { isStructurallyValidJourneyMark, renderJourneyDiagram } from "./families/journey/render";
+import { isStructurallyValidQuadrantMark, renderQuadrantDiagram } from "./families/quadrant/render";
+import { isStructurallyValidSankeyMark, renderSankeyDiagram } from "./families/sankey/render";
 import {
 	isStructurallyValidSequenceActivation,
 	isStructurallyValidSequenceLifeline,
+	renderSequenceDiagram,
 } from "./families/sequence/render";
-import { isStructurallyValidTimelineMarker } from "./families/timeline/render";
-import { isStructurallyValidVennSet } from "./families/venn/render";
+import {
+	isStructurallyValidTimelineMarker,
+	renderTimelineDiagram,
+} from "./families/timeline/render";
+import { isStructurallyValidVennSet, renderVennDiagram } from "./families/venn/render";
 import { isStructurallyValidStateMarker } from "./graph/scene-elements";
 import type { CanvasInput } from "./canvas/canvas-input";
+import type { CanvasSpec } from "@sketchi/drawing";
+import type { BuildIssue } from "./build/build-issue";
+import type { familyBuildPipeline } from "./build/family-build-pipeline";
+import type { DiagramCounts } from "./build/quality-report";
+import type { BuildIconSource } from "./icons/node-logos";
 import { classCoverage } from "./families/class/coverage";
 import { erCoverage } from "./families/er/coverage";
 import { flowchartCoverage } from "./families/flowchart/coverage";
@@ -79,17 +109,13 @@ function canonical<S extends Schema.Top & { readonly Type: { readonly type: stri
 	schema: S,
 	type: S["Type"]["type"],
 	validate: (diagram: S["Type"]) => Result.Result<S["Type"], E>,
-	render: (diagram: S["Type"]) => Result.Result<import("@sketchi/drawing").CanvasSpec, RE>,
-	counts: (diagram: S["Type"]) => import("./build/quality-report").DiagramCounts,
+	render: (diagram: S["Type"]) => Result.Result<CanvasSpec, RE>,
+	counts: (diagram: S["Type"]) => DiagramCounts,
 ): {
 	readonly schema: S;
-	readonly counts: (diagram: {
-		readonly type: string;
-	}) => import("./build/quality-report").DiagramCounts;
+	readonly counts: (diagram: { readonly type: string }) => DiagramCounts;
 	readonly validate: (diagram: { readonly type: string }) => Result.Result<S["Type"], E>;
-	readonly render: (diagram: {
-		readonly type: string;
-	}) => Result.Result<import("@sketchi/drawing").CanvasSpec, RE>;
+	readonly render: (diagram: { readonly type: string }) => Result.Result<CanvasSpec, RE>;
 } {
 	// Only the tag is needed here: callers already carry the canonical schema's union.
 	const matches = (diagram: { readonly type: string }): diagram is S["Type"] =>
@@ -104,9 +130,7 @@ function canonical<S extends Schema.Top & { readonly Type: { readonly type: stri
 			if (!matches(diagram)) throw new Error("Mismatched canonical family");
 			return validate(diagram);
 		},
-		render: (diagram: {
-			readonly type: string;
-		}): Result.Result<import("@sketchi/drawing").CanvasSpec, RE> => {
+		render: (diagram: { readonly type: string }): Result.Result<CanvasSpec, RE> => {
 			if (!matches(diagram)) throw new Error("Mismatched canonical family");
 			return render(diagram);
 		},
@@ -159,30 +183,25 @@ const withoutTag = <N extends { readonly type: string }>({
 	...spec
 }: N): Omit<N, "type"> => spec;
 
-function fromBuild<
-	D,
-	N extends { readonly type: string },
-	E,
-	const S extends string,
-	T extends Schema.Top,
-	R,
->(
-	build: ReturnType<typeof import("./build/define-family-build").defineBuild<D, N, E, S, T, R>>,
-	toSpec?: (diagram: N) => D,
-) {
+function canonicalFamily<N extends { readonly type: string }, D, E>(owner: {
+	readonly type: N["type"];
+	readonly diagram: Schema.Codec<N, unknown>;
+	readonly validate: (diagram: N) => Result.Result<unknown, E>;
+	readonly render: (diagram: N) => Result.Result<CanvasSpec, E>;
+	readonly counts: (diagram: N) => DiagramCounts;
+	readonly validationError: Schema.Codec<E, unknown>;
+	readonly toSpec: (diagram: N) => D;
+}) {
 	return {
 		canonical: canonical(
-			build.normalized,
-			build.name,
-			(diagram) => Result.map(build.check(diagram), () => diagram),
-			(diagram) => {
-				const rendered = build.render(diagram);
-				return Result.isResult(rendered) ? rendered : Result.succeed(rendered);
-			},
-			build.counts,
+			owner.diagram,
+			owner.type,
+			(diagram) => Result.map(owner.validate(diagram), () => diagram),
+			owner.render,
+			owner.counts,
 		),
-		validationError: build.error,
-		toDocument: toSpec ? documentFrom(build.name, toSpec) : documentFrom(build.name, withoutTag<N>),
+		validationError: owner.validationError,
+		toDocument: documentFrom(owner.type, owner.toSpec),
 	};
 }
 
@@ -194,17 +213,16 @@ function family<
 	E,
 	const S extends string,
 	T extends Schema.Top & { readonly DecodingServices: never },
-	P extends Schema.Codec<import("./build/build-issue").BuildIssue>,
-	R extends import("./icons/node-logos").BuildIconSource,
+	P extends Schema.Codec<BuildIssue>,
+	const Name extends string,
+	R extends BuildIconSource,
 	const F extends {
 		readonly operation: O;
 		readonly path: string;
 		readonly fixture: { readonly type: string };
 		readonly canonical: {
 			readonly schema: Schema.Top;
-			readonly counts: (diagram: {
-				readonly type: string;
-			}) => import("./build/quality-report").DiagramCounts;
+			readonly counts: (diagram: { readonly type: string }) => DiagramCounts;
 		};
 		readonly validationError: Schema.Top;
 		readonly docs: {
@@ -217,32 +235,31 @@ function family<
 	},
 >(
 	definition: F & {
-		readonly build: ReturnType<
-			typeof import("./build/define-family-build").defineBuild<D, N, E, S, T, R, C, P>
-		>;
+		readonly build: ReturnType<typeof familyBuildPipeline<D, N, C, E, S, T, P, Name, R>>;
 		readonly toolLabels: (spec: T["Type"]) => readonly string[];
 	},
 ) {
 	const build = definition.build;
-	const decodeToolSpec = Schema.decodeUnknownResult(build.tool);
+	const contracts = build.contracts;
+	const decodeToolSpec = Schema.decodeUnknownResult(contracts.tool);
 	const type: F["fixture"]["type"] = definition.fixture.type;
-	const document = Schema.Struct({ type: Schema.Literal(type), spec: build.document });
+	const document = Schema.Struct({ type: Schema.Literal(type), spec: contracts.document });
 	const familyCoverage: FamilyCoverage | undefined = definition.coverage;
 	return {
 		...definition,
 		label: definition.docs.choice.label,
 		type,
-		spec: build.document,
-		request: build.request,
+		spec: contracts.document,
+		request: contracts.request,
 		contracts: {
-			input: build.input,
-			output: build.result,
-			accepted: build.accepted,
-			rejected: build.rejected,
+			input: contracts.input,
+			output: contracts.result,
+			accepted: contracts.accepted,
+			rejected: contracts.rejected,
 		},
 		canvasRoles: definition.canvasRoles ?? NO_CANVAS_ROLES,
 		coverage: familyCoverage,
-		studioInput: build.toolInput,
+		studioInput: contracts.toolInput,
 		toolPart: `tool-${definition.docs.toolName}` as const,
 		toolLabels: (input: unknown): readonly string[] => {
 			const decoded = decodeToolSpec(Predicate.isObject(input) ? input["spec"] : undefined);
@@ -255,7 +272,7 @@ function family<
 		decodeDocument: (input: unknown) =>
 			Effect.fromResult(build.prepare({ spec: input })).pipe(
 				Effect.flatMap((prepared) =>
-					Schema.decodeUnknownEffect(build.document, { errors: "all" })(
+					Schema.decodeUnknownEffect(contracts.document, { errors: "all" })(
 						typeof prepared === "object" && prepared !== null && "spec" in prepared
 							? prepared.spec
 							: undefined,
@@ -301,13 +318,21 @@ const mindmapDescriptor = family({
 	path: "/api/v1/mindmaps/build",
 	build: mindmapBuild,
 	// A stored mind map lays out left or right of its root.
-	...fromBuild(mindmapBuild, (diagram) => ({
-		id: diagram.id,
-		title: diagram.title,
-		root: diagram.root,
-		layout: { direction: diagram.layout.direction === "RL" ? ("RL" as const) : ("LR" as const) },
-		style: diagram.style,
-	})),
+	...canonicalFamily({
+		type: "mindmap",
+		diagram: Mindmap,
+		validate: checkMindmapHasBranches,
+		render: alwaysRenders(renderMindmap),
+		counts: mindmapCounts,
+		validationError: MindmapInputError,
+		toSpec: (diagram) => ({
+			id: diagram.id,
+			title: diagram.title,
+			root: diagram.root,
+			layout: { direction: diagram.layout.direction === "RL" ? ("RL" as const) : ("LR" as const) },
+			style: diagram.style,
+		}),
+	}),
 	fixture: mindmapFixture,
 	docs: mindmapFamilyDocs,
 	toolLabels: (spec) => topicLabels(spec.root),
@@ -321,7 +346,15 @@ const sequenceDiagramDescriptor = family({
 		"sequence-activation": isStructurallyValidSequenceActivation,
 	},
 	build: sequenceBuild,
-	...fromBuild(sequenceBuild),
+	...canonicalFamily({
+		type: "sequence",
+		diagram: sequenceFamily.SequenceDiagram,
+		validate: sequenceFamily.validateSequenceDiagram,
+		render: alwaysRenders(renderSequenceDiagram),
+		counts: sequenceFamily.counts,
+		validationError: sequenceFamily.SequenceValidationError,
+		toSpec: withoutTag,
+	}),
 	coverage: coverage(sequenceFixture.type, sequenceCoverage),
 	fixture: sequenceFixture,
 	docs: sequenceFamilyDocs,
@@ -333,7 +366,15 @@ const timelineDescriptor = family({
 	path: "/api/v1/timelines/build",
 	canvasRoles: { "timeline-marker": (_scene, node) => isStructurallyValidTimelineMarker(node) },
 	build: timelineBuild,
-	...fromBuild(timelineBuild),
+	...canonicalFamily({
+		type: "timeline",
+		diagram: timelineFamily.TimelineDiagram,
+		validate: timelineFamily.validateTimelineDiagram,
+		render: alwaysRenders(renderTimelineDiagram),
+		counts: timelineFamily.counts,
+		validationError: timelineFamily.TimelineValidationError,
+		toSpec: withoutTag,
+	}),
 	fixture: timelineFamily.timelineFixture,
 	docs: timelineFamilyDocs,
 	toolLabels: (spec) => spec.events.map((event) => event.label),
@@ -344,7 +385,15 @@ const chartDescriptor = family({
 	path: "/api/v1/charts/build",
 	canvasRoles: { "chart-mark": (_scene, node) => isStructurallyValidChartMark(node) },
 	build: chartBuild,
-	...fromBuild(chartBuild),
+	...canonicalFamily({
+		type: "chart",
+		diagram: chartFamily.ChartDiagram,
+		validate: chartFamily.validateChartDiagram,
+		render: alwaysRenders(renderChartDiagram),
+		counts: chartFamily.counts,
+		validationError: chartFamily.ChartValidationError,
+		toSpec: withoutTag,
+	}),
 	fixture: chartFamily.chartFixture,
 	docs: chartFamilyDocs,
 	toolLabels: (spec) => spec.categories,
@@ -379,7 +428,15 @@ const ganttDescriptor = family({
 	path: "/api/v1/gantts/build",
 	canvasRoles: { "gantt-mark": (_scene, node) => isStructurallyValidGanttMark(node) },
 	build: ganttBuild,
-	...fromBuild(ganttBuild),
+	...canonicalFamily({
+		type: "gantt",
+		diagram: ganttFamily.GanttDiagram,
+		validate: ganttFamily.validateGanttDiagram,
+		render: alwaysRenders(renderGanttDiagram),
+		counts: ganttFamily.counts,
+		validationError: ganttFamily.GanttValidationError,
+		toSpec: withoutTag,
+	}),
 	fixture: ganttFamily.ganttFixture,
 	docs: ganttFamilyDocs,
 	toolLabels: (spec) => spec.tasks.map((task) => task.label),
@@ -393,7 +450,15 @@ const erDiagramDescriptor = family({
 		"er-optional": (_scene, node) => isStructurallyValidErOptional(node),
 	},
 	build: erBuild,
-	...fromBuild(erBuild),
+	...canonicalFamily({
+		type: "er",
+		diagram: erFamily.ErDiagram,
+		validate: erFamily.validateErDiagram,
+		render: alwaysRenders(renderErDiagram),
+		counts: erFamily.counts,
+		validationError: erFamily.ErValidationError,
+		toSpec: withoutTag,
+	}),
 	coverage: coverage(erFamily.erFixture.type, erCoverage),
 	fixture: erFamily.erFixture,
 	docs: erFamilyDocs,
@@ -405,7 +470,15 @@ const classDiagramDescriptor = family({
 	path: "/api/v1/class-diagrams/build",
 	canvasRoles: { "class-box": (_scene, node) => isStructurallyValidClassBox(node) },
 	build: classBuild,
-	...fromBuild(classBuild),
+	...canonicalFamily({
+		type: "class",
+		diagram: ClassDiagram,
+		validate: validateClassDiagram,
+		render: renderClassDiagram,
+		counts: classCounts,
+		validationError: ClassValidationError,
+		toSpec: withoutTag,
+	}),
 	coverage: coverage(classFixture.type, classCoverage),
 	fixture: classFixture,
 	docs: classFamilyDocs,
@@ -416,7 +489,15 @@ const orgChartDescriptor = family({
 	operation: "buildOrgChart",
 	path: "/api/v1/org-charts/build",
 	build: orgChartBuild,
-	...fromBuild(orgChartBuild),
+	...canonicalFamily({
+		type: "org-chart",
+		diagram: orgChartFamily.OrgChartDiagram,
+		validate: orgChartFamily.validateOrgChartDiagram,
+		render: alwaysRenders(renderOrgChartDiagram),
+		counts: orgChartFamily.counts,
+		validationError: orgChartFamily.OrgChartValidationError,
+		toSpec: withoutTag,
+	}),
 	fixture: orgChartFamily.orgChartFixture,
 	docs: orgChartFamilyDocs,
 	toolLabels: (spec) => spec.people.map((person) => person.name),
@@ -427,7 +508,15 @@ const vennDiagramDescriptor = family({
 	path: "/api/v1/venn-diagrams/build",
 	canvasRoles: { "venn-set": (_scene, node) => isStructurallyValidVennSet(node) },
 	build: vennBuild,
-	...fromBuild(vennBuild),
+	...canonicalFamily({
+		type: "venn",
+		diagram: vennFamily.VennDiagram,
+		validate: vennFamily.validateVennDiagram,
+		render: alwaysRenders(renderVennDiagram),
+		counts: vennFamily.counts,
+		validationError: vennFamily.VennValidationError,
+		toSpec: withoutTag,
+	}),
 	fixture: vennFamily.vennFixture,
 	docs: vennFamilyDocs,
 	toolLabels: (spec) => spec.sets.map((set) => set.label),
@@ -438,7 +527,15 @@ const journeyMapDescriptor = family({
 	path: "/api/v1/journey-maps/build",
 	canvasRoles: { "journey-mark": (_scene, node) => isStructurallyValidJourneyMark(node) },
 	build: journeyBuild,
-	...fromBuild(journeyBuild),
+	...canonicalFamily({
+		type: "journey",
+		diagram: journeyFamily.JourneyDiagram,
+		validate: journeyFamily.validateJourneyDiagram,
+		render: alwaysRenders(renderJourneyDiagram),
+		counts: journeyFamily.counts,
+		validationError: journeyFamily.JourneyValidationError,
+		toSpec: withoutTag,
+	}),
 	fixture: journeyFamily.journeyFixture,
 	docs: journeyFamilyDocs,
 	toolLabels: (spec) => spec.stages.flatMap((stage) => stage.steps.map((step) => step.label)),
@@ -449,7 +546,15 @@ const sankeyDescriptor = family({
 	path: "/api/v1/sankey-diagrams/build",
 	canvasRoles: { "sankey-mark": (_scene, node) => isStructurallyValidSankeyMark(node) },
 	build: sankeyBuild,
-	...fromBuild(sankeyBuild),
+	...canonicalFamily({
+		type: "sankey",
+		diagram: sankeyFamily.SankeyDiagram,
+		validate: sankeyFamily.validateSankeyDiagram,
+		render: alwaysRenders(renderSankeyDiagram),
+		counts: sankeyFamily.counts,
+		validationError: sankeyFamily.SankeyValidationError,
+		toSpec: withoutTag,
+	}),
 	fixture: sankeyFamily.sankeyFixture,
 	docs: sankeyFamilyDocs,
 	toolLabels: (spec) => spec.nodes.map((node) => node.label),
@@ -463,7 +568,15 @@ const wireframeDescriptor = family({
 		"wireframe-region": (_scene, node) => !node.icon,
 	},
 	build: wireframeBuild,
-	...fromBuild(wireframeBuild),
+	...canonicalFamily({
+		type: "wireframe",
+		diagram: WireframeDiagram,
+		validate: validateWireframeDiagram,
+		render: alwaysRenders(wireframeScene),
+		counts: wireframeCounts,
+		validationError: WireframeValidationError,
+		toSpec: withoutTag,
+	}),
 	fixture: wireframeFixture,
 	docs: wireframeFamilyDocs,
 	toolLabels: (spec) => spec.screens.map((screen) => screen.name),
@@ -474,7 +587,15 @@ const quadrantChartDescriptor = family({
 	path: "/api/v1/quadrant-charts/build",
 	canvasRoles: { "quadrant-mark": (_scene, node) => isStructurallyValidQuadrantMark(node) },
 	build: quadrantBuild,
-	...fromBuild(quadrantBuild),
+	...canonicalFamily({
+		type: "quadrant",
+		diagram: quadrantFamily.QuadrantDiagram,
+		validate: quadrantFamily.validateQuadrantDiagram,
+		render: renderQuadrantDiagram,
+		counts: quadrantFamily.counts,
+		validationError: quadrantFamily.QuadrantValidationError,
+		toSpec: withoutTag,
+	}),
 	fixture: quadrantFamily.quadrantFixture,
 	docs: quadrantFamilyDocs,
 	toolLabels: (spec) => spec.points.map((point) => point.label),
@@ -519,9 +640,9 @@ export type DiagramTypeValue = DiagramFamily["type"];
 export type FamilyBuildOperation = DiagramFamily["operation"];
 export type FamilyBuildResult = DiagramFamily["contracts"]["output"]["Type"];
 export const DIAGRAM_TYPES = families.map((family) => family.type);
-export type FamilyInvalidStatus = DiagramFamily["build"]["invalidStatus"];
+export type FamilyInvalidStatus = DiagramFamily["build"]["contracts"]["invalidStatus"];
 export function isFamilyInvalidStatus(status: string): status is FamilyInvalidStatus {
-	return families.some((family) => family.build.invalidStatus === status);
+	return families.some((family) => family.build.contracts.invalidStatus === status);
 }
 export const FAMILY_BUILD_OPERATIONS = families.map((family) => family.operation);
 export const CanonicalDiagramSchema = Schema.Union(
@@ -564,10 +685,7 @@ export function parseCanonicalDiagram(
 }
 export function renderDiagram(
 	diagram: CanonicalDiagram,
-): Result.Result<
-	import("@sketchi/drawing").CanvasSpec,
-	CanonicalValidationError | Schema.SchemaError
-> {
+): Result.Result<CanvasSpec, CanonicalValidationError | Schema.SchemaError> {
 	return familyForType(diagram.type).canonical.render(diagram);
 }
 

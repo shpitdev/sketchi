@@ -1,40 +1,53 @@
 import { PublishedBuildIssue } from "../../build/build-issue";
-import { Array } from "effect";
-import { defineBuild } from "../../build/define-family-build";
+import { familyBuildContracts } from "../../build/family-build-contracts";
+import { familyBuildPipeline } from "../../build/family-build-pipeline";
+import {
+	always,
+	alwaysRenders,
+	belowQualityThreshold,
+	expandSpecShorthand,
+	fullMarks,
+	keepQuality,
+	normalizeThenCheck,
+	noWarnings,
+	qualityChecksAsIssues,
+	requestSchemaIssues,
+	specPathIssues,
+	toolSchemaWithoutStyle,
+} from "../../build/family-build-steps";
 import {
 	OrgChartDocument,
 	OrgChartDiagram,
 	OrgChartValidationError,
 	OrgChartValidationIssueCodeSchema,
 	normalizeOrgChart,
-	resolveOrgChartShorthand,
 	validateOrgChartDiagram,
 	counts,
+	resolveOrgChartShorthand,
 } from "./document";
 import { renderOrgChartDiagram } from "./render";
 
-export const orgChartBuild = defineBuild({
-	publishedIssues: PublishedBuildIssue,
+const orgChartContracts = familyBuildContracts({
 	name: "org-chart",
 	document: OrgChartDocument,
 	normalized: OrgChartDiagram,
-	tool: OrgChartDocument.mapFields(({ style: _style, ...fields }) => fields),
+	tool: toolSchemaWithoutStyle(OrgChartDocument),
 	error: OrgChartValidationError,
 	issueCodes: OrgChartValidationIssueCodeSchema,
+	publishedIssues: PublishedBuildIssue,
 	invalidStatus: "invalid_org_chart",
-	shorthand: resolveOrgChartShorthand,
-	normalize: normalizeOrgChart,
-	check: validateOrgChartDiagram,
-	counts,
-	issues: (error) =>
-		Array.map(error.issues, (entry) => ({
-			code: entry.code,
-			severity: "error",
-			stage: "input",
-			ref: { kind: "request", path: `spec.${entry.path}` },
-			message: entry.message,
-			hint: entry.hint,
-		})),
-	render: renderOrgChartDiagram,
+});
+
+export const orgChartBuild = familyBuildPipeline(orgChartContracts, {
+	prepare: expandSpecShorthand(resolveOrgChartShorthand),
+	toDiagram: normalizeThenCheck(normalizeOrgChart, validateOrgChartDiagram),
+	assess: fullMarks(counts),
+	render: alwaysRenders(renderOrgChartDiagram),
+	assessScene: keepQuality,
+	warnings: noWarnings,
+	inputIssues: requestSchemaIssues("org-chart"),
+	documentStatus: always("invalid_org_chart"),
+	documentIssues: specPathIssues,
+	qualityIssues: qualityChecksAsIssues(belowQualityThreshold),
 	renderHint: "Shorten names or titles, or split the chart by division, and retry buildOrgChart.",
 });

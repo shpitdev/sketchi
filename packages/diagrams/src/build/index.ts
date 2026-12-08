@@ -20,7 +20,7 @@ export {
 	type BuildCommunityIcons,
 	type BuildIconCatalog,
 } from "../icons/node-logos";
-export { buildResponse, type BuildRejection } from "./define-family-build";
+export { buildResponse, type BuildRejection } from "./family-build-pipeline";
 export {
 	BuildRuntimeEnvironment,
 	makeBuildRuntimeEnvironmentLayer,

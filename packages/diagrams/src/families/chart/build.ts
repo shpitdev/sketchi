@@ -1,6 +1,20 @@
 import { PublishedBuildIssue } from "../../build/build-issue";
-import { Array } from "effect";
-import { defineBuild } from "../../build/define-family-build";
+import { familyBuildContracts } from "../../build/family-build-contracts";
+import { familyBuildPipeline } from "../../build/family-build-pipeline";
+import {
+	always,
+	alwaysRenders,
+	belowQualityThreshold,
+	fullMarks,
+	keepQuality,
+	keepRequest,
+	normalizeThenCheck,
+	noWarnings,
+	qualityChecksAsIssues,
+	requestSchemaIssues,
+	specPathIssues,
+	toolSchemaWithoutStyle,
+} from "../../build/family-build-steps";
 import {
 	ChartDocument,
 	ChartDiagram,
@@ -12,27 +26,27 @@ import {
 } from "./document";
 import { renderChartDiagram } from "./render/render-chart";
 
-export const chartBuild = defineBuild({
-	publishedIssues: PublishedBuildIssue,
+const chartContracts = familyBuildContracts({
 	name: "chart",
 	document: ChartDocument,
 	normalized: ChartDiagram,
-	tool: ChartDocument.mapFields(({ style: _style, ...fields }) => fields),
+	tool: toolSchemaWithoutStyle(ChartDocument),
 	error: ChartValidationError,
 	issueCodes: ChartValidationIssueCodeSchema,
+	publishedIssues: PublishedBuildIssue,
 	invalidStatus: "invalid_chart",
-	normalize: normalizeChart,
-	check: validateChartDiagram,
-	counts,
-	issues: (error) =>
-		Array.map(error.issues, (entry) => ({
-			code: entry.code,
-			severity: "error",
-			stage: "input",
-			ref: { kind: "request", path: `spec.${entry.path}` },
-			message: entry.message,
-			hint: entry.hint,
-		})),
-	render: renderChartDiagram,
+});
+
+export const chartBuild = familyBuildPipeline(chartContracts, {
+	prepare: keepRequest,
+	toDiagram: normalizeThenCheck(normalizeChart, validateChartDiagram),
+	assess: fullMarks(counts),
+	render: alwaysRenders(renderChartDiagram),
+	assessScene: keepQuality,
+	warnings: noWarnings,
+	inputIssues: requestSchemaIssues("chart"),
+	documentStatus: always("invalid_chart"),
+	documentIssues: specPathIssues,
+	qualityIssues: qualityChecksAsIssues(belowQualityThreshold),
 	renderHint: "Use fewer categories or series and retry buildChart.",
 });

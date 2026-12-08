@@ -1,6 +1,21 @@
 import { Array } from "effect";
-import { defineBuild } from "../../build/define-family-build";
 import { PublishedBuildIssue } from "../../build/build-issue";
+import { familyBuildContracts } from "../../build/family-build-contracts";
+import { familyBuildPipeline } from "../../build/family-build-pipeline";
+import {
+	always,
+	alwaysRenders,
+	belowQualityThreshold,
+	expandSpecShorthand,
+	fullMarks,
+	keepQuality,
+	normalizeThenCheck,
+	qualityChecksAsIssues,
+	requestSchemaIssues,
+	specPathIssues,
+	toolSchemaWithoutStyle,
+} from "../../build/family-build-steps";
+import { type CanvasSpec } from "@sketchi/drawing";
 import {
 	StateMachineDocument,
 	StateMachineDiagram,
@@ -14,35 +29,40 @@ import {
 } from "./document";
 import { renderStateMachineDiagram } from "./render";
 
-/** State authoring policy; shared build owns decoding, delivery and the response envelope. */
-export const stateMachineBuild = defineBuild({
+const stateMachineContracts = familyBuildContracts({
 	name: "state-machine",
 	document: StateMachineDocument,
 	normalized: StateMachineDiagram,
-	tool: StateMachineDocument.mapFields(({ style: _style, ...fields }) => fields),
+	tool: toolSchemaWithoutStyle(StateMachineDocument),
 	error: StateMachineValidationError,
 	issueCodes: StateMachineValidationIssueCodeSchema,
 	publishedIssues: PublishedBuildIssue,
 	invalidStatus: "invalid_state_machine",
-	shorthand: splitContinuingFinalStates,
-	normalize: normalizeStateMachine,
-	check: validateStateMachineDiagram,
-	counts,
-	issues: (error) =>
-		Array.map(error.issues, (entry) => ({
-			code: entry.code,
-			severity: "error",
-			stage: "input",
-			ref: { kind: "request", path: `spec.${entry.path}` },
-			message: entry.message,
-			hint: entry.hint,
-		})),
-	warnings: (document, _request, _scene, authored) =>
-		Array.map(getStateMachineDefaultWarnings(document, authored), ({ path, ...entry }) => ({
-			...entry,
-			stage: "input",
-			ref: { kind: "request", path: `spec.${path}` },
-		})),
-	render: renderStateMachineDiagram,
+});
+
+function defaultedStateWarnings(
+	diagram: StateMachineDiagram,
+	_request: string | undefined,
+	_scene: CanvasSpec,
+	authored: StateMachineDocument,
+) {
+	return Array.map(getStateMachineDefaultWarnings(diagram, authored), ({ path, ...entry }) => ({
+		...entry,
+		stage: "input" as const,
+		ref: { kind: "request" as const, path: `spec.${path}` },
+	}));
+}
+
+export const stateMachineBuild = familyBuildPipeline(stateMachineContracts, {
+	prepare: expandSpecShorthand(splitContinuingFinalStates),
+	toDiagram: normalizeThenCheck(normalizeStateMachine, validateStateMachineDiagram),
+	assess: fullMarks(counts),
+	render: alwaysRenders(renderStateMachineDiagram),
+	assessScene: keepQuality,
+	warnings: defaultedStateWarnings,
+	inputIssues: requestSchemaIssues("state-machine"),
+	documentStatus: always("invalid_state_machine"),
+	documentIssues: specPathIssues,
+	qualityIssues: qualityChecksAsIssues(belowQualityThreshold),
 	renderHint: "Shorten state labels or split the machine and retry buildStateMachine.",
 });
