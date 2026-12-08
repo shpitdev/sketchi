@@ -9,7 +9,8 @@ import {
 	type JourneyDiagram,
 	parseJourneyDiagram,
 } from "../document";
-import { JOURNEY_MAX_ASPECT, JOURNEY_MAX_ELEMENTS, renderJourneyDiagram } from "../render";
+import { JOURNEY_MAX_ASPECT, JOURNEY_MAX_ELEMENTS } from "../layout/plan-journey";
+import { renderJourneyDiagram } from "../render";
 import { journeyLayoutIssues } from "../readout";
 
 import { convertSceneToExcalidraw, validateExcalidrawScene } from "@sketchi/drawing/excalidraw";

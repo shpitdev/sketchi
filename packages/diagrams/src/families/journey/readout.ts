@@ -245,34 +245,85 @@ function journeyCurveSamples(points: readonly ScenePoint[], steps = 12): ScenePo
 	return samples;
 }
 
-/**
- * How a journey's drawing reads: nothing overlaps, every text inside its box,
- * every card and note within its stage's column, stages in reading order,
- * each face centered under its step's card at its score's height (the same
- * height for the same score in a band, the baseline for neutral) with a mouth
- * that smiles, sets flat or frowns as its score says, and each band's curve
- * through its faces in order, inside its row.
- */
-export function journeyLayoutIssues(scene: CanvasSpec): JourneyLayoutIssue[] {
-	const issues: JourneyLayoutIssue[] = [];
-	const push = (code: JourneyLayoutIssue["code"], elementId: string, message: string) =>
-		issues.push({ code, elementId, message });
+type IssueCode = JourneyLayoutIssue["code"];
+
+const issue = (code: IssueCode, elementId: string, message: string): JourneyLayoutIssue => ({
+	code,
+	elementId,
+	message,
+});
+
+interface StageHeader {
+	readonly stage: number;
+	readonly box: Box;
+	readonly continued: boolean;
+}
+
+interface LayoutCheckSheet {
+	readonly scene: CanvasSpec;
+	readonly read: JourneyReadout;
+	readonly byId: ReadonlyMap<string, CanvasSpec["elements"][number]>;
+	readonly texts: readonly TextSceneElement[];
+	readonly free: readonly TextSceneElement[];
+	readonly stageOf: ReadonlyMap<number, JourneyReadStage>;
+	readonly headers: readonly StageHeader[];
+	readonly bandTops: readonly number[];
+}
+
+function layoutCheckSheet(scene: CanvasSpec): LayoutCheckSheet {
 	const read = readJourneyScene(scene);
-	const nodes = scene.elements.filter(
-		(element): element is NodeSceneElement =>
-			element.type === "node" && element.kind !== "journey-eye",
-	);
 	const texts = scene.elements.filter(
 		(element): element is TextSceneElement => element.type === "text",
 	);
-	// Every box and free text stands apart; a card's own texts and a face's own parts sit inside it.
-	const free = texts.filter(
-		(element) => element.containerId === undefined && !element.id.startsWith("text:journey:step:"),
+	const headers = read.stages
+		.flatMap((stage) => [
+			{ stage: stage.index, box: stage.box, continued: false },
+			...stage.continued.map((box) => ({ stage: stage.index, box, continued: true })),
+		])
+		.toSorted((a, b) => a.box.top - b.box.top || a.box.left - b.box.left);
+	return {
+		scene,
+		read,
+		byId: new Map(scene.elements.map((element) => [element.id, element])),
+		texts,
+		free: texts.filter(
+			(element) =>
+				element.containerId === undefined && !element.id.startsWith("text:journey:step:"),
+		),
+		stageOf: new Map(read.stages.map((stage) => [stage.index, stage])),
+		headers,
+		bandTops: [...new Set(headers.map((header) => header.box.top))].toSorted((a, b) => a - b),
+	};
+}
+
+/** The header a card stands under: its stage's nearest above it. */
+const headerOf = (sheet: LayoutCheckSheet, step: JourneyReadStep) =>
+	sheet.headers
+		.filter(
+			(header) =>
+				header.stage === step.stage &&
+				header.box.bottom <= step.box.top &&
+				step.box.left >= header.box.left - 0.5 &&
+				step.box.right <= header.box.right + 0.5,
+		)
+		.at(-1);
+
+const bandOf = (sheet: LayoutCheckSheet, step: JourneyReadStep) => {
+	const header = headerOf(sheet, step);
+	return header ? sheet.bandTops.indexOf(header.box.top) : -1;
+};
+
+// Every box and free text stands apart; a card's own texts and a face's own parts sit inside it.
+function overlapIssues(sheet: LayoutCheckSheet): JourneyLayoutIssue[] {
+	const nodes = sheet.scene.elements.filter(
+		(element): element is NodeSceneElement =>
+			element.type === "node" && element.kind !== "journey-eye",
 	);
 	const boxes = [
 		...nodes.map((node) => ({ id: node.id, box: boxOf(node) })),
-		...free.map((element) => ({ id: element.id, box: textBox(element) })),
+		...sheet.free.map((element) => ({ id: element.id, box: textBox(element) })),
 	];
+	const issues: JourneyLayoutIssue[] = [];
 	for (const [index, entry] of boxes.entries())
 		for (const other of boxes.slice(index + 1))
 			if (
@@ -282,26 +333,38 @@ export function journeyLayoutIssues(scene: CanvasSpec): JourneyLayoutIssue[] {
 					entry.id.startsWith("text:") || other.id.startsWith("text:") ? 2 : GAP,
 				)
 			)
-				push("boxes-overlap", entry.id, `"${entry.id}" and "${other.id}" overlap.`);
-	const byId = new Map(scene.elements.map((element) => [element.id, element]));
-	for (const element of texts) {
+				issues.push(issue("boxes-overlap", entry.id, `"${entry.id}" and "${other.id}" overlap.`));
+	return issues;
+}
+
+function textFitIssues(sheet: LayoutCheckSheet): JourneyLayoutIssue[] {
+	const issues: JourneyLayoutIssue[] = [];
+	for (const element of sheet.texts) {
 		// A card's details belong to it as much as its bound label does.
 		const card = /^text:(journey:step:[^:]+):/u.exec(element.id)?.[1];
 		const ownerId = element.containerId ?? (card === undefined ? undefined : `node:${card}`);
-		const owner = ownerId === undefined ? undefined : byId.get(ownerId);
+		const owner = ownerId === undefined ? undefined : sheet.byId.get(ownerId);
 		if (owner?.type !== "node") continue;
 		const box = boxOf(owner);
 		const painted = estimateTextWidth(element.text, element.fontSize);
 		const height = Math.ceil(element.text.split("\n").length * element.fontSize * 1.35);
 		if (painted + 24 > owner.width + 0.5 || height + 18 > owner.height + 0.5)
-			push("text-outside-box", element.id, `Text "${element.id}" does not fit "${owner.id}".`);
+			issues.push(
+				issue("text-outside-box", element.id, `Text "${element.id}" does not fit "${owner.id}".`),
+			);
 		if (element.containerId === undefined && !inside(textBox(element), box, 2))
-			push("text-outside-box", element.id, `Text "${element.id}" leaves "${owner.id}".`);
+			issues.push(
+				issue("text-outside-box", element.id, `Text "${element.id}" leaves "${owner.id}".`),
+			);
 	}
-	// A card's details stand clear of its label.
-	for (const step of read.steps) {
-		const label = byId.get(`label:journey:step:${step.stage}-${step.index}`);
-		const details = byId.get(`text:journey:step:${step.stage}-${step.index}:details`);
+	return issues;
+}
+
+function detailsClearIssues(sheet: LayoutCheckSheet): JourneyLayoutIssue[] {
+	const issues: JourneyLayoutIssue[] = [];
+	for (const step of sheet.read.steps) {
+		const label = sheet.byId.get(`label:journey:step:${step.stage}-${step.index}`);
+		const details = sheet.byId.get(`text:journey:step:${step.stage}-${step.index}:details`);
 		if (label?.type !== "text" || details?.type !== "text") continue;
 		const labelTop = label.verticalAlign === "top" ? step.box.top + 5 : textBox(label).top;
 		const labelBox = {
@@ -310,51 +373,41 @@ export function journeyLayoutIssues(scene: CanvasSpec): JourneyLayoutIssue[] {
 			bottom: labelTop + label.text.split("\n").length * label.fontSize * LINE_HEIGHT,
 		};
 		if (meets(labelBox, textBox(details), 0))
-			push(
-				"boxes-overlap",
-				details.id,
-				`The details of step ${step.stage}-${step.index} touch its label.`,
+			issues.push(
+				issue(
+					"boxes-overlap",
+					details.id,
+					`The details of step ${step.stage}-${step.index} touch its label.`,
+				),
 			);
 	}
-	const stageOf = new Map(read.stages.map((stage) => [stage.index, stage]));
-	// Every header, a stage's own and those of its later parts: they read left to right,
-	// band by band down the page, each stage first under its own header.
-	const headers = read.stages
-		.flatMap((stage) => [
-			{ stage: stage.index, box: stage.box, continued: false },
-			...stage.continued.map((box) => ({ stage: stage.index, box, continued: true })),
-		])
-		.toSorted((a, b) => a.box.top - b.box.top || a.box.left - b.box.left);
-	if (
-		headers.some((header, index) =>
-			index === 0
-				? header.stage !== 0 || header.continued
-				: header.continued
-					? header.stage !== headers[index - 1]!.stage ||
-						header.box.top <= headers[index - 1]!.box.top
-					: header.stage !== headers[index - 1]!.stage + 1,
-		)
+	return issues;
+}
+
+// Every header, a stage's own and those of its later parts: they read left to right,
+// band by band down the page, each stage first under its own header.
+function stageOrderIssues(sheet: LayoutCheckSheet): JourneyLayoutIssue[] {
+	const { headers } = sheet;
+	return headers.some((header, index) =>
+		index === 0
+			? header.stage !== 0 || header.continued
+			: header.continued
+				? header.stage !== headers[index - 1]!.stage ||
+					header.box.top <= headers[index - 1]!.box.top
+				: header.stage !== headers[index - 1]!.stage + 1,
 	)
-		push("stages-out-of-order", "journey", "The stages do not read in order.");
-	const bandTops = [...new Set(headers.map((header) => header.box.top))].toSorted((a, b) => a - b);
-	/** The header a card stands under: its stage's nearest above it. */
-	const headerOf = (step: JourneyReadStep) =>
-		headers
-			.filter(
-				(header) =>
-					header.stage === step.stage &&
-					header.box.bottom <= step.box.top &&
-					step.box.left >= header.box.left - 0.5 &&
-					step.box.right <= header.box.right + 0.5,
-			)
-			.at(-1);
-	const bandOf = (step: JourneyReadStep) => {
-		const header = headerOf(step);
-		return header ? bandTops.indexOf(header.box.top) : -1;
-	};
+		? [issue("stages-out-of-order", "journey", "The stages do not read in order.")]
+		: [];
+}
+
+function stepIssues(sheet: LayoutCheckSheet): JourneyLayoutIssue[] {
+	const { read, bandTops } = sheet;
+	const issues: JourneyLayoutIssue[] = [];
+	const push = (code: IssueCode, elementId: string, message: string) =>
+		issues.push(issue(code, elementId, message));
 	for (const step of read.steps) {
 		const id = `node:journey:step:${step.stage}-${step.index}`;
-		const header = headerOf(step);
+		const header = headerOf(sheet, step);
 		const nextBand = bandTops.find((top) => top > (header?.box.top ?? Infinity));
 		if (!header || (nextBand !== undefined && step.box.bottom > nextBand))
 			push(
@@ -367,8 +420,8 @@ export function journeyLayoutIssues(scene: CanvasSpec): JourneyLayoutIssue[] {
 		);
 		if (
 			previous &&
-			(bandOf(previous) > bandOf(step) ||
-				(bandOf(previous) === bandOf(step) && previous.box.right > step.box.left))
+			(bandOf(sheet, previous) > bandOf(sheet, step) ||
+				(bandOf(sheet, previous) === bandOf(sheet, step) && previous.box.right > step.box.left))
 		)
 			push(
 				"card-off-stage",
@@ -392,7 +445,7 @@ export function journeyLayoutIssues(scene: CanvasSpec): JourneyLayoutIssue[] {
 				id,
 				`Step ${step.stage}-${step.index} prints ${step.face.written ?? "no score"} beside a face for ${step.face.score}.`,
 			);
-		const level = read.levels[bandOf(step)]?.[step.face.score - 1];
+		const level = read.levels[bandOf(sheet, step)]?.[step.face.score - 1];
 		if (level === undefined || Math.abs(level - step.face.center.y) > 0.5)
 			push(
 				"face-off-score",
@@ -407,9 +460,17 @@ export function journeyLayoutIssues(scene: CanvasSpec): JourneyLayoutIssue[] {
 				`The face of step ${step.stage}-${step.index} does not read as a score of ${step.face.score}.`,
 			);
 	}
-	// Within a band, height follows score: the same score one height, the baseline for 3.
+	return issues;
+}
+
+// Within a band, height follows score: the same score one height, the baseline for 3.
+function bandIssues(sheet: LayoutCheckSheet): JourneyLayoutIssue[] {
+	const { read, bandTops, stageOf } = sheet;
+	const issues: JourneyLayoutIssue[] = [];
+	const push = (code: IssueCode, elementId: string, message: string) =>
+		issues.push(issue(code, elementId, message));
 	for (const [band, baseline] of read.baselines.entries()) {
-		const faces = read.steps.filter((step) => bandOf(step) === band && step.face);
+		const faces = read.steps.filter((step) => bandOf(sheet, step) === band && step.face);
 		const pitches = new Set<number>();
 		for (const step of faces) {
 			const rise = baseline - step.face!.center.y;
@@ -476,9 +537,13 @@ export function journeyLayoutIssues(scene: CanvasSpec): JourneyLayoutIssue[] {
 				);
 		}
 	}
-	// No line runs through a text: not the curve, its dashed continuations, a level rule,
-	// the baseline or a divider.
-	const textBoxes = free.map((element) => ({ id: element.id, box: textBox(element) }));
+	return issues;
+}
+
+// No line runs through a text: not the curve, its dashed continuations, a level rule,
+// the baseline or a divider.
+function lineThroughTextIssues(sheet: LayoutCheckSheet): JourneyLayoutIssue[] {
+	const textBoxes = sheet.free.map((element) => ({ id: element.id, box: textBox(element) }));
 	const through = (point: ScenePoint) =>
 		textBoxes.find(
 			({ box }) =>
@@ -487,7 +552,8 @@ export function journeyLayoutIssues(scene: CanvasSpec): JourneyLayoutIssue[] {
 				point.y > box.top - 1 &&
 				point.y < box.bottom + 1,
 		);
-	for (const element of scene.elements) {
+	const issues: JourneyLayoutIssue[] = [];
+	for (const element of sheet.scene.elements) {
 		if (element.type !== "line" || !element.id.startsWith("line:journey:")) continue;
 		if (element.id.includes(":face:")) continue;
 		const samples = element.id.startsWith("line:journey:curve:")
@@ -502,22 +568,52 @@ export function journeyLayoutIssues(scene: CanvasSpec): JourneyLayoutIssue[] {
 				});
 		const hit = samples.map(through).find((entry) => entry !== undefined);
 		if (hit)
-			push(
-				/^line:journey:curve(-in|-out)?:/u.test(element.id)
-					? "curve-through-text"
-					: "rule-through-text",
-				element.id,
-				`"${element.id}" runs through "${hit.id}".`,
-			);
-	}
-	for (const note of read.notes) {
-		const stage = stageOf.get(note.stage);
-		if (!stage || note.box.left < stage.box.left - 0.5 || note.box.right > stage.box.right + 0.5)
-			push(
-				"note-off-stage",
-				`node:journey:${note.kind === "pain-point" ? "pain" : "opportunity"}:${note.stage}-${note.index}`,
-				`A ${note.kind} of stage ${note.stage} sits outside its stage's column.`,
+			issues.push(
+				issue(
+					/^line:journey:curve(-in|-out)?:/u.test(element.id)
+						? "curve-through-text"
+						: "rule-through-text",
+					element.id,
+					`"${element.id}" runs through "${hit.id}".`,
+				),
 			);
 	}
 	return issues;
+}
+
+function noteIssues(sheet: LayoutCheckSheet): JourneyLayoutIssue[] {
+	return sheet.read.notes.flatMap((note) => {
+		const stage = sheet.stageOf.get(note.stage);
+		return !stage || note.box.left < stage.box.left - 0.5 || note.box.right > stage.box.right + 0.5
+			? [
+					issue(
+						"note-off-stage",
+						`node:journey:${note.kind === "pain-point" ? "pain" : "opportunity"}:${note.stage}-${note.index}`,
+						`A ${note.kind} of stage ${note.stage} sits outside its stage's column.`,
+					),
+				]
+			: [];
+	});
+}
+
+/**
+ * How a journey's drawing reads: nothing overlaps, every text inside its box,
+ * every card and note within its stage's column, stages in reading order,
+ * each face centered under its step's card at its score's height (the same
+ * height for the same score in a band, the baseline for neutral) with a mouth
+ * that smiles, sets flat or frowns as its score says, and each band's curve
+ * through its faces in order, inside its row.
+ */
+export function journeyLayoutIssues(scene: CanvasSpec): JourneyLayoutIssue[] {
+	const sheet = layoutCheckSheet(scene);
+	return [
+		...overlapIssues(sheet),
+		...textFitIssues(sheet),
+		...detailsClearIssues(sheet),
+		...stageOrderIssues(sheet),
+		...stepIssues(sheet),
+		...bandIssues(sheet),
+		...lineThroughTextIssues(sheet),
+		...noteIssues(sheet),
+	];
 }
