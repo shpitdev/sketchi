@@ -1,4 +1,4 @@
-import type { RuleSource } from "../../rule-source";
+import type { RuleSource } from "../rule-source";
 import { SEQUENCE_MAX_MESSAGES, SEQUENCE_MAX_PARTICIPANTS } from "./document";
 
 /** How a request becomes a sequence diagram; see FLOWCHART_RULES. */

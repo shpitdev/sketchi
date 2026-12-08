@@ -1,4 +1,4 @@
-import { familyForType } from "@sketchi/diagrams/family";
+import { familyForType } from "@sketchi/diagrams/family-registry";
 import { type Meta, type StoryObj } from "@storybook/react-vite";
 
 import { orgChartScenarios } from "@sketchi/diagram-scenarios";

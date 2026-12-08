@@ -7,7 +7,7 @@ import {
 	normalized,
 	quoteList,
 	stems,
-} from "../../request-coverage";
+} from "../request-coverage";
 import type { SequenceDiagram, SequenceParticipant } from "./document";
 
 /** What a sequence diagram can miss of the messages its request lists one per line. */

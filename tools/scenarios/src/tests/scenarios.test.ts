@@ -2,7 +2,7 @@
 // the rewordings real models write. Positive fixtures unwrap Results: failure is bad test data.
 import type { FlowchartDiagram } from "@sketchi/diagrams/families/flowchart/diagram";
 import { parseMindmap, type MindmapTopic } from "@sketchi/diagrams/families/mindmap/document";
-import { renderDiagram } from "@sketchi/diagrams/family";
+import { renderDiagram } from "@sketchi/diagrams/family-registry";
 import type { CanvasSpec } from "@sketchi/drawing";
 import { Result } from "effect";
 import { describe, expect, it } from "vitest";

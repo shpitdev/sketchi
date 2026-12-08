@@ -1,7 +1,7 @@
 # Diagram families
 
 Sketchi supports a fixed set of canonical diagram families: flowchart, mindmap,
-sequence, timeline, chart, state-machine, gantt, er, class, org-chart, venn, journey, sankey, wireframe, and quadrant. `families` in `packages/diagrams/src/family.ts` is the
+sequence, timeline, chart, state-machine, gantt, er, class, org-chart, venn, journey, sankey, wireframe, and quadrant. `families` in `packages/diagrams/src/family-registry.ts` is the
 registry of advertised families; `DIAGRAM_TYPES` derives from it. Each supported family has a complete document-to-export
 path. Swimlanes and architecture diagrams are
 flowchart features. A prompt for anything else generates the closest family, and
@@ -12,14 +12,14 @@ Each [family](../packages/diagrams/src/families/) owns its document, layout and 
 | Stage | Where | Guard |
 | --- | --- | --- |
 | family folder | `packages/diagrams/src/families/<name>/`: `document.ts` (Effect Schema contract and semantic validation; flowchart keeps its canonical diagram in `diagram.ts` and its authored document in `document.ts`), `build.ts` (the `defineBuild` operation: shorthand, normalize, check, render, counts), `docs.ts`, `rules.ts`, and layout, rendering, readout and fixtures as the family needs them. Follow the shared Effect diagnostic policy. | compile, fuzz suite, generated-response pipeline |
-| registry | A descriptor in `families` (`packages/diagrams/src/family.ts`) with the operation, HTTP path, build, fixture, docs, the labels its Studio tool call names, any canvas roles, and any request coverage checks (`families/<name>/coverage.ts`, dispatched by `generate/coverage.ts` after the quoted-text check every family shares); its label is the docs' `choice.label`. `DIAGRAM_TYPES`, `CanonicalDiagramSchema`, `renderDiagram`, document conversion, HTTP statuses and Studio's tool results derive from it, and hosts run a build with `buildFamily(family)`. | compile, offline-build pipeline |
+| registry | A descriptor in `families` (`packages/diagrams/src/family-registry.ts`) with the operation, HTTP path, build, fixture, docs, the labels its Studio tool call names, any canvas roles, and any request coverage checks (`families/<name>/coverage.ts`, dispatched by `generate/check-coverage.ts` after the quoted-text check every family shares); its label is the docs' `choice.label`. `DIAGRAM_TYPES`, `CanonicalDiagramSchema`, `renderDiagram`, document conversion, HTTP statuses and Studio's tool results derive from it, and hosts run a build with `buildFamily(family)`. | compile, offline-build pipeline |
 | family docs | `families/<name>/docs.ts`: the CLI wizard choice, the MCP catalog entry and examples, and the Studio chat tool name, description, noun, the names users call the family by and when the chat agent uses it. MCP docs, the CLI wizard (`GENERATION_TYPE_OPTIONS` in `apps/cli/src/generation-types.ts`) and Studio chat tools loop over it. | compile, MCP tool list |
 | family fuzz suite | `families/<name>/tests/<name>-fuzz.test.ts`; flowchart and state-machine fuzz live in `graph/tests/routing*-fuzz.test.ts` (see the Tests section of `AGENTS.md`). `test-<name>` runs a sample; families with larger fuzz runs have separate targets in `packages/diagrams/project.json`. Timeline fuzz runs in `test-timeline`. | the family's fuzz suite |
 | Excalidraw conversion | `packages/drawing`. Any new renderer role must convert and validate (`src/scene/schema.ts`). | offline-build pipeline |
-| generation prompt | The family's entries in `IR_INSTRUCTIONS` and `FAMILY_EXAMPLES` (`packages/diagrams/src/generate/messages.ts`) and in `FAMILY_OPTIONS` (`family-questions.ts`). | compile, generate tests; generated quality in Frontierclimb |
+| generation prompt | The family's entries in `IR_INSTRUCTIONS` and `FAMILY_EXAMPLES` (`packages/diagrams/src/generate/generation-prompt.ts`) and in `FAMILY_OPTIONS` (`family-narrowing-questions.ts`). | compile, generate tests; generated quality in Frontierclimb |
 | generation output parsing | `generate/candidates.ts` parses a generated diagram with the family's shorthand and canonical checks. Add an `overrides` entry only for generation-specific repair. Diagnostics should carry repair hints. | compile, generated-response pipeline |
 | CLI | `sketchi create`, `generate --type` and the offline builder read the registry. Add a changeset for `@sketchi/cli`. | offline-build pipeline, CLI behavior tests |
-| generate API request | `POST /api/v1/generate` decodes `GenerateRequest` (`packages/diagrams/src/generate/contract.ts`), whose `type` is any of `DIAGRAM_TYPES`, in `apps/studio/src/features/generate/api.server.ts`. | request schema |
+| generate API request | `POST /api/v1/generate` decodes `GenerateRequest` (`packages/diagrams/src/generate/generate-schemas.ts`), whose `type` is any of `DIAGRAM_TYPES`, in `apps/studio/src/features/generate/api.server.ts`. | request schema |
 | maintained scenarios | `tools/scenarios`: scenarios with checks scored on the model's own diagram, registered in `diagramScenarios`. | grader calibration and Frontierclimb |
 | Gallery story | `tools/storybook/families/<name>.stories.tsx`. | Local visual review with `pnpm storybook` |
 

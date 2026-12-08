@@ -9,7 +9,8 @@ import {
 	Result,
 	Predicate,
 } from "effect";
-import { cleanToolString, slug } from "../../clean-text";
+import { cleanToolString } from "../../tool-text";
+import { slug } from "../../ids";
 import { DiagramStyle, SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
 const vennDiagramType = "venn" as const;
 /** Two or three overlapping sets; more stop reading as one symmetric diagram. */

@@ -1,5 +1,5 @@
 import { CanvasSpec } from "@sketchi/drawing";
-import { slug } from "@sketchi/diagrams/clean-text";
+import { slug } from "@sketchi/diagrams/ids";
 
 import { isCanonicalDocumentType } from "@sketchi/diagrams/build";
 import {
@@ -7,7 +7,7 @@ import {
 	familyForType,
 	type CanonicalDiagramDocument,
 	type CanonicalValidationError,
-} from "@sketchi/diagrams/family";
+} from "@sketchi/diagrams/family-registry";
 import { Effect, Predicate, Schema, SchemaIssue } from "effect";
 
 import { CliInputError, CliValidationError } from "./errors";

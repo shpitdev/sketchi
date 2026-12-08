@@ -4,7 +4,7 @@ import {
 	buildCanonicalDocument,
 	BuildRuntimeEnvironment,
 } from "@sketchi/diagrams/build";
-import { type FamilyBuildResult } from "@sketchi/diagrams/family";
+import { type FamilyBuildResult } from "@sketchi/diagrams/family-registry";
 import { Context, Effect, Layer } from "effect";
 
 import { codeModeFailure, decodeInlineArtifacts, withCodeMode } from "./code-mode-artifacts";

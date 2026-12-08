@@ -10,21 +10,16 @@ import {
 	gatewayChatRouteForModel,
 	type GatewayChatRoute,
 } from "@sketchi/diagrams/generate/cloudflare-gateway-chat";
-import {
-	DiagramGenerationClient,
-	DiagramGenerationPolicyLive,
-} from "@sketchi/diagrams/generate/client";
+import { DiagramGenerationClient } from "@sketchi/diagrams/generate/model-client";
+import { DiagramGenerationPolicyLive } from "@sketchi/diagrams/generate/generation-budget";
 import {
 	DiagramGenerationConfigurationError,
 	type DiagramGenerationError,
-} from "@sketchi/diagrams/generate/errors";
-import { type DiagramGenerationCandidate } from "@sketchi/diagrams/generate/candidates";
-import { type DiagramGenerationType } from "@sketchi/diagrams/generate/intent";
-import {
-	isLegacyCliDefaultModel,
-	type SupportedGenerationModel,
-} from "@sketchi/diagrams/generate/models";
-import { asksForStyling } from "@sketchi/diagrams/generate/styling";
+} from "@sketchi/diagrams/generate/generation-errors";
+import { type DiagramGenerationCandidate } from "@sketchi/diagrams/generate/generation-request";
+import { type DiagramGenerationType } from "@sketchi/diagrams/generate/answer-envelope";
+import { isLegacyCliDefaultModel, type SupportedGenerationModel } from "./supported-models";
+import { asksForStyling } from "@sketchi/diagrams/generate/requested-styles";
 import { workersAiFamilyNarrowingLayer } from "@sketchi/diagrams/generate/family-narrowing";
 import { type WorkersAiRunner } from "@sketchi/cloudflare/jev-workers-ai";
 import { Context, Effect, Layer } from "effect";

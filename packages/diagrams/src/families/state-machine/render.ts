@@ -6,7 +6,7 @@ import {
 	stateLabel,
 	stateTransitionLabel,
 } from "./document";
-import { type GraphEdge, type GraphNode, type GraphInput } from "../../graph/input";
+import { type GraphEdge, type GraphNode, type GraphInput } from "../../graph/graph-input";
 import {
 	routingQualityFindings,
 	routingQualityScale,
@@ -14,8 +14,8 @@ import {
 	type CanvasSpec,
 } from "@sketchi/drawing";
 
-import { arrowCrossings } from "../../graph/readability";
-import { renderGraphDiagram } from "../../graph/scene";
+import { arrowCrossings } from "../../graph/layout-defects";
+import { renderGraphDiagram } from "../../graph/render-graph";
 
 /** The machine's own initial pseudostate; state ids never contain ":". */
 const INITIAL_ID = ":initial";

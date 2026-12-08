@@ -1,8 +1,9 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 
-import { candidateFromText, type DiagramGenerationRequest } from "../candidates";
-import { runDiagramGenerationWithPolicy } from "../policy";
+import { candidateFromText } from "../parse-answer";
+import { type DiagramGenerationRequest } from "../generation-request";
+import { runDiagramGenerationWithPolicy } from "../run-generation";
 
 describe("the coverage repair", () => {
 	const request = "flowchart: push code → build image → test → ship to production";

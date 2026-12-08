@@ -251,69 +251,73 @@
 			"types": "./dist/families/wireframe/render.d.ts",
 			"default": "./dist/families/wireframe/render.js"
 		},
-		"./generate/candidates": {
-			"types": "./dist/generate/candidates.d.ts",
-			"default": "./dist/generate/candidates.js"
+		"./generate/generation-request": {
+			"types": "./dist/generate/generation-request.d.ts",
+			"default": "./dist/generate/generation-request.js"
 		},
-		"./generate/client": {
-			"types": "./dist/generate/client.d.ts",
-			"default": "./dist/generate/client.js"
+		"./generate/parse-answer": {
+			"types": "./dist/generate/parse-answer.d.ts",
+			"default": "./dist/generate/parse-answer.js"
+		},
+		"./generate/model-client": {
+			"types": "./dist/generate/model-client.d.ts",
+			"default": "./dist/generate/model-client.js"
+		},
+		"./generate/generation-budget": {
+			"types": "./dist/generate/generation-budget.d.ts",
+			"default": "./dist/generate/generation-budget.js"
 		},
 		"./generate/cloudflare-gateway-chat": {
 			"types": "./dist/generate/cloudflare-gateway-chat.d.ts",
 			"default": "./dist/generate/cloudflare-gateway-chat.js"
 		},
-		"./generate/contract": {
-			"types": "./dist/generate/contract.d.ts",
-			"default": "./dist/generate/contract.js"
+		"./generate/generate-schemas": {
+			"types": "./dist/generate/generate-schemas.d.ts",
+			"default": "./dist/generate/generate-schemas.js"
 		},
-		"./generate/errors": {
-			"types": "./dist/generate/errors.d.ts",
-			"default": "./dist/generate/errors.js"
+		"./generate/generation-errors": {
+			"types": "./dist/generate/generation-errors.d.ts",
+			"default": "./dist/generate/generation-errors.js"
 		},
 		"./generate/family-narrowing": {
 			"types": "./dist/generate/family-narrowing.d.ts",
 			"default": "./dist/generate/family-narrowing.js"
 		},
-		"./generate/intent": {
-			"types": "./dist/generate/intent.d.ts",
-			"default": "./dist/generate/intent.js"
+		"./generate/answer-envelope": {
+			"types": "./dist/generate/answer-envelope.d.ts",
+			"default": "./dist/generate/answer-envelope.js"
 		},
-		"./generate/logo-placement": {
-			"types": "./dist/generate/logo-placement.d.ts",
-			"default": "./dist/generate/logo-placement.js"
+		"./generate/offered-logos": {
+			"types": "./dist/generate/offered-logos.d.ts",
+			"default": "./dist/generate/offered-logos.js"
 		},
-		"./generate/messages": {
-			"types": "./dist/generate/messages.d.ts",
-			"default": "./dist/generate/messages.js"
+		"./generate/generation-prompt": {
+			"types": "./dist/generate/generation-prompt.d.ts",
+			"default": "./dist/generate/generation-prompt.js"
 		},
-		"./generate/models": {
-			"types": "./dist/generate/models.d.ts",
-			"default": "./dist/generate/models.js"
+		"./generate/requested-styles": {
+			"types": "./dist/generate/requested-styles.d.ts",
+			"default": "./dist/generate/requested-styles.js"
 		},
-		"./generate/styling": {
-			"types": "./dist/generate/styling.d.ts",
-			"default": "./dist/generate/styling.js"
+		"./graph/crossing-counts": {
+			"types": "./dist/graph/crossing-counts.d.ts",
+			"default": "./dist/graph/crossing-counts.js"
 		},
-		"./graph/planarity": {
-			"types": "./dist/graph/planarity.d.ts",
-			"default": "./dist/graph/planarity.js"
-		},
-		"./graph/scene": {
-			"types": "./dist/graph/scene.d.ts",
-			"default": "./dist/graph/scene.js"
+		"./graph/render-graph": {
+			"types": "./dist/graph/render-graph.d.ts",
+			"default": "./dist/graph/render-graph.js"
 		},
 		"./families/class/render": {
 			"types": "./dist/families/class/render.d.ts",
 			"default": "./dist/families/class/render.js"
 		},
-		"./family": {
-			"types": "./dist/family.d.ts",
-			"default": "./dist/family.js"
+		"./family-registry": {
+			"types": "./dist/family-registry.d.ts",
+			"default": "./dist/family-registry.js"
 		},
-		"./clean-text": {
-			"types": "./dist/clean-text.d.ts",
-			"default": "./dist/clean-text.js"
+		"./ids": {
+			"types": "./dist/ids.d.ts",
+			"default": "./dist/ids.js"
 		},
 		"./families/sequence/build": {
 			"types": "./dist/families/sequence/build.d.ts",
@@ -335,13 +339,13 @@
 			"types": "./dist/families/flowchart/render.d.ts",
 			"default": "./dist/families/flowchart/render.js"
 		},
-		"./graph/input": {
-			"types": "./dist/graph/input.d.ts",
-			"default": "./dist/graph/input.js"
+		"./graph/graph-input": {
+			"types": "./dist/graph/graph-input.d.ts",
+			"default": "./dist/graph/graph-input.js"
 		},
-		"./http-api": {
-			"types": "./dist/http-api.d.ts",
-			"default": "./dist/http-api.js"
+		"./http-endpoints": {
+			"types": "./dist/http-endpoints.d.ts",
+			"default": "./dist/http-endpoints.js"
 		},
 		"./families/flowchart/build": {
 			"types": "./dist/families/flowchart/build.d.ts",

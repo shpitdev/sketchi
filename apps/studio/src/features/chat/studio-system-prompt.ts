@@ -1,6 +1,6 @@
 import { FLOWCHART_RULES } from "@sketchi/diagrams/families/flowchart/rules";
 import { SEQUENCE_RULES } from "@sketchi/diagrams/families/sequence/rules";
-import { families } from "@sketchi/diagrams/family";
+import { families } from "@sketchi/diagrams/family-registry";
 import { Prompt } from "effect/ai";
 
 import { MAX_DIAGRAM_BUILD_ATTEMPTS } from "./agent-limits";

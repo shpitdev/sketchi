@@ -14,7 +14,7 @@ import {
 	families,
 	FAMILY_BUILD_OPERATIONS,
 	type FamilyBuildResult,
-} from "@sketchi/diagrams/family";
+} from "@sketchi/diagrams/family-registry";
 import "@tanstack/react-start/server-only";
 import {
 	buildFamily,

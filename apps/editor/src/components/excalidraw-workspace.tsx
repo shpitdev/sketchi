@@ -4,7 +4,7 @@ import {
 	familyForType,
 	parseCanonicalDiagram,
 	renderDiagram,
-} from "@sketchi/diagrams/family";
+} from "@sketchi/diagrams/family-registry";
 import {
 	flowchartFixture,
 	pharmaBatchDispositionFlowchart,

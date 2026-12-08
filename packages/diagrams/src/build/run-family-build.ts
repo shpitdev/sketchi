@@ -1,5 +1,5 @@
 import { type ArtifactBuildCapabilities, type BuildDelivery } from "./artifact-delivery";
-import { familyForType, type DiagramFamily } from "../family";
+import { familyForType, type DiagramFamily } from "../family-registry";
 
 import { Effect } from "effect";
 

@@ -1,6 +1,10 @@
 import { CanvasSpec } from "@sketchi/drawing";
 import { convertSceneToExcalidraw } from "@sketchi/drawing/excalidraw";
-import { families, type DiagramFamily, type FamilyBuildResult } from "@sketchi/diagrams/family";
+import {
+	families,
+	type DiagramFamily,
+	type FamilyBuildResult,
+} from "@sketchi/diagrams/family-registry";
 
 import { Result, Schema } from "effect";
 import { type ChatMessage } from "@/features/chat/chat-message";

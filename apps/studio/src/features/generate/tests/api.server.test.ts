@@ -1,5 +1,5 @@
 import { CanvasSpec } from "@sketchi/drawing";
-import { DIAGRAM_TYPES, familyForType } from "@sketchi/diagrams/family";
+import { DIAGRAM_TYPES, familyForType } from "@sketchi/diagrams/family-registry";
 
 import {
 	type CloudflareAiGateway,

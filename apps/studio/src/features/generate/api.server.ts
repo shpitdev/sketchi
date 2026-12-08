@@ -16,16 +16,16 @@ import {
 	isFamilyInvalidStatus,
 	type CanonicalDiagramDocument,
 	type FamilyBuildResult,
-} from "@sketchi/diagrams/family";
+} from "@sketchi/diagrams/family-registry";
 import {
 	extractJsonObject,
 	WRONG_DIAGRAM_TYPE_ERROR,
-	type DiagramGenerationCandidate,
-} from "@sketchi/diagrams/generate/candidates";
-import { type DiagramGenerationError } from "@sketchi/diagrams/generate/errors";
-import { type DiagramGenerationType } from "@sketchi/diagrams/generate/intent";
-import { isSupportedGenerationModel } from "@sketchi/diagrams/generate/models";
-import { type DiagramStyle } from "@sketchi/diagrams/generate/styling";
+} from "@sketchi/diagrams/generate/parse-answer";
+import { type DiagramGenerationCandidate } from "@sketchi/diagrams/generate/generation-request";
+import { type DiagramGenerationError } from "@sketchi/diagrams/generate/generation-errors";
+import { type DiagramGenerationType } from "@sketchi/diagrams/generate/answer-envelope";
+import { isSupportedGenerationModel } from "./supported-models";
+import { type DiagramStyle } from "@sketchi/diagrams/generate/requested-styles";
 import {
 	GenerateRequest,
 	MAX_GENERATE_PROMPT_LENGTH,
@@ -35,8 +35,8 @@ import {
 	GenerateWarning,
 	type GenerateRejected,
 	type GenerateResult,
-} from "@sketchi/diagrams/generate/contract";
-import { listAlternatives } from "@sketchi/diagrams/generate/messages";
+} from "@sketchi/diagrams/generate/generate-schemas";
+import { listAlternatives } from "@sketchi/diagrams/generate/generation-prompt";
 import { type DiagramPatchOperation } from "@sketchi/diagrams/patch/patch-schemas";
 import { withTelemetryCorrelation } from "@sketchi/observability";
 import { applyDiagramPatch } from "@sketchi/diagrams/patch/apply-patch";

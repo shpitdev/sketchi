@@ -7,7 +7,7 @@ import {
 	type CanonicalDiagramDocument,
 	type DiagramTypeValue,
 	type FamilyBuildResult,
-} from "../family";
+} from "../family-registry";
 import { buildFamily } from "./run-family-build";
 import { type BuildRuntimeEnvironment } from "./host-environment";
 

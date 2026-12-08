@@ -7,18 +7,18 @@ import { Cause, Effect, Exit, Fiber, Layer } from "effect";
 import { describe, expect, it } from "@effect/vitest";
 import { TestClock } from "effect/testing";
 
+import { candidateFromText } from "../parse-answer";
 import {
-	candidateFromText,
 	type DiagramGenerationCandidate,
 	type DiagramGenerationRequest,
-} from "../candidates";
+} from "../generation-request";
+import { DiagramGenerationClient } from "../model-client";
 import {
-	DiagramGenerationClient,
 	DiagramGenerationPolicy,
 	type DiagramGenerationPolicyConfig,
 	diagramGenerationPolicyDefaults,
 	MEASURED_OUTPUT_TOKENS_PER_SECOND,
-} from "../client";
+} from "../generation-budget";
 import {
 	anthropicGatewayChatRoute,
 	CloudflareGatewayChatClientLive,
@@ -26,9 +26,9 @@ import {
 	type GatewayChatRoute,
 	googleGatewayChatRoute,
 } from "../cloudflare-gateway-chat";
-import { DiagramGenerationHttpError } from "../errors";
-import { DEFAULT_MAX_OUTPUT_TOKENS } from "../messages";
-import { runDiagramGenerationWithPolicy } from "../policy";
+import { DiagramGenerationHttpError } from "../generation-errors";
+import { DEFAULT_MAX_OUTPUT_TOKENS } from "../generation-prompt";
+import { runDiagramGenerationWithPolicy } from "../run-generation";
 
 type RunArgs = Parameters<CloudflareAiGateway["run"]>;
 type RunFn = (...args: RunArgs) => Promise<Response>;

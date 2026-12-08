@@ -21,11 +21,14 @@ import { parseStateMachineDiagram } from "@sketchi/diagrams/families/state-machi
 import { parseTimelineDiagram } from "@sketchi/diagrams/families/timeline/document";
 import { parseVennDiagram, resolveVennShorthand } from "@sketchi/diagrams/families/venn/document";
 import { parseWireframeDiagram } from "@sketchi/diagrams/families/wireframe/document";
-import { type CanonicalDiagram, type CanonicalValidationError } from "@sketchi/diagrams/family";
-import { lineCrossings, unavoidableCrossings } from "@sketchi/diagrams/graph/planarity";
+import {
+	type CanonicalDiagram,
+	type CanonicalValidationError,
+} from "@sketchi/diagrams/family-registry";
+import { lineCrossings, unavoidableCrossings } from "@sketchi/diagrams/graph/crossing-counts";
 import { Result, type Schema } from "effect";
 
-import { renderDiagram } from "@sketchi/diagrams/family";
+import { renderDiagram } from "@sketchi/diagrams/family-registry";
 
 import {
 	type ExcalidrawScene,

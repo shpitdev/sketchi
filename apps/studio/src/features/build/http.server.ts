@@ -24,11 +24,15 @@ import { applyDiagramPatch } from "@sketchi/diagrams/patch/apply-patch";
 import { type EditFlowchartResult } from "@sketchi/diagrams/build/edit-flowchart-schemas";
 import { type CreateCanvasResult } from "@sketchi/diagrams/canvas/create-canvas-schemas";
 import { type ApplyDiagramPatchResult } from "@sketchi/diagrams/patch/patch-schemas";
-import { families, type DiagramFamily, type FamilyBuildResult } from "@sketchi/diagrams/family";
+import {
+	families,
+	type DiagramFamily,
+	type FamilyBuildResult,
+} from "@sketchi/diagrams/family-registry";
 import {
 	MAX_GENERATE_REQUEST_BYTES,
 	type GenerateResult,
-} from "@sketchi/diagrams/generate/contract";
+} from "@sketchi/diagrams/generate/generate-schemas";
 import {
 	DiagramsHttpApi,
 	failureHttpStatus,
@@ -36,7 +40,7 @@ import {
 	MAX_BUILD_REQUEST_BYTES,
 	MAX_CANVAS_REQUEST_BYTES,
 	type FailureStatus,
-} from "@sketchi/diagrams/http-api";
+} from "@sketchi/diagrams/http-endpoints";
 import { type ArtifactFormat } from "@sketchi/drawing/artifacts";
 import { IconDrawHttpApi } from "@sketchi/icon-draw/http-api";
 import { withTelemetryCorrelation } from "@sketchi/observability";

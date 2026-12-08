@@ -1,4 +1,4 @@
-import type { RuleSource } from "../../rule-source";
+import type { RuleSource } from "../rule-source";
 import { GANTT_MAX_PHASES, GANTT_MAX_TASKS } from "./document";
 
 /** How a request becomes a Gantt chart; see FLOWCHART_RULES. */

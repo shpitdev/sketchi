@@ -4,13 +4,13 @@ import { Clock, Context, Effect, Layer, Option, Result } from "effect";
 import { type AiError, LanguageModel, Prompt, type Response as AiResponse } from "effect/ai";
 import { HttpClient } from "effect/http";
 
+import { candidateFromText, responseErrorDiagnostic } from "./parse-answer";
 import {
-	candidateFromText,
 	type DiagramGenerationProviderId,
 	type DiagramGenerationRequest,
-	responseErrorDiagnostic,
-} from "./candidates";
-import { DiagramGenerationClient, DiagramGenerationPolicy } from "./client";
+} from "./generation-request";
+import { DiagramGenerationClient } from "./model-client";
+import { DiagramGenerationPolicy } from "./generation-budget";
 import {
 	type CloudflareAiGateway,
 	CloudflareAiGatewayBinding,
@@ -26,15 +26,15 @@ import {
 	DiagramGenerationResponseError,
 	DiagramGenerationTransportError,
 	errorMessage,
-} from "./errors";
+} from "./generation-errors";
 import {
 	buildDiagramGenerationMessages,
 	DEFAULT_MAX_OUTPUT_TOKENS,
 	DEFAULT_TEMPERATURE,
-} from "./messages";
+} from "./generation-prompt";
 
 import { DiagramFamilyNarrowing } from "./family-narrowing";
-import { runDiagramGenerationWithPolicy } from "./policy";
+import { runDiagramGenerationWithPolicy } from "./run-generation";
 
 // The gateway client never dials this. Only its path, the gateway endpoint, is sent.
 const GATEWAY_API_URL = "https://sketchi-gateway.invalid";

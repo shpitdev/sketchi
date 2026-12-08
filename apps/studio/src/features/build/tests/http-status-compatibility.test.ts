@@ -1,4 +1,4 @@
-import { MAX_BUILD_REQUEST_BYTES as MAX_CODE_MODE_BUILD_REQUEST_BYTES } from "@sketchi/diagrams/http-api";
+import { MAX_BUILD_REQUEST_BYTES as MAX_CODE_MODE_BUILD_REQUEST_BYTES } from "@sketchi/diagrams/http-endpoints";
 import { Effect } from "effect";
 import { describe, expect, it, vi } from "vitest";
 import { serveDiagramsApi } from "../http.server";

@@ -1,5 +1,5 @@
 import { type CanvasSpec } from "@sketchi/drawing";
-import { DIAGRAM_TYPES } from "@sketchi/diagrams/family";
+import { DIAGRAM_TYPES } from "@sketchi/diagrams/family-registry";
 
 import { type BuildIssue } from "@sketchi/diagrams/build/build-issue";
 import { type ExcalidrawFile } from "@sketchi/drawing/excalidraw";

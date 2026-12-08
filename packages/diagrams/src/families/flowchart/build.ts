@@ -10,8 +10,8 @@ import {
 	fillGroupLogos,
 	embedSceneIcons,
 } from "../../icons/node-logos";
-import { quotedTextIssues } from "../../request-coverage";
-import { longNodeDescriptions } from "../../graph/compose";
+import { quotedTextIssues } from "../request-coverage";
+import { longNodeDescriptions } from "../../graph/scene-elements";
 import { NODE_DESCRIPTION_MAX_LINES } from "../../graph/measure";
 import { flowchartCoverage } from "./coverage";
 import {

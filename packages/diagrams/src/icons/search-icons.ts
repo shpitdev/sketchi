@@ -1,5 +1,5 @@
 import { COMMUNITY_ICON_COLLECTION, COMMUNITY_ICON_SLUG_PREFIX } from "@sketchi/drawing";
-import { cleanToolString } from "../clean-text";
+import { cleanToolString } from "../tool-text";
 
 import { Effect, Result, Schema } from "effect";
 

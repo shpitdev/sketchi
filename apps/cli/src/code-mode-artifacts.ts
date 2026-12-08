@@ -3,7 +3,7 @@ import { formatContractSchemaError } from "@sketchi/diagrams/build/request-issue
 import { type BuildIssue } from "@sketchi/diagrams/build/build-issue";
 
 import { ArtifactStorage, BuildRuntimeEnvironment } from "@sketchi/diagrams/build";
-import { isFamilyInvalidStatus } from "@sketchi/diagrams/family";
+import { isFamilyInvalidStatus } from "@sketchi/diagrams/family-registry";
 import { ExcalidrawFile } from "@sketchi/drawing/excalidraw";
 import { Effect, type Schema } from "effect";
 

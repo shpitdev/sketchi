@@ -2,7 +2,7 @@ import {
 	apiRequestSequence,
 	selfMessageSequence,
 } from "@sketchi/diagrams/families/sequence/fixtures";
-import { familyForType } from "@sketchi/diagrams/family";
+import { familyForType } from "@sketchi/diagrams/family-registry";
 import { type Meta, type StoryObj } from "@storybook/react-vite";
 
 import { GenerationWorkspace } from "./generation-workspace";

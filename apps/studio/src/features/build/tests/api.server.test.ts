@@ -2,7 +2,7 @@ import { Predicate } from "effect";
 import {
 	MAX_BUILD_REQUEST_BYTES as MAX_CODE_MODE_BUILD_REQUEST_BYTES,
 	MAX_CANVAS_REQUEST_BYTES,
-} from "@sketchi/diagrams/http-api";
+} from "@sketchi/diagrams/http-endpoints";
 import { type TelemetrySpanRow } from "@sketchi/observability";
 import { describe, expect, it } from "vitest";
 import { serveDiagramsApi } from "../http.server";

@@ -8,7 +8,7 @@ import { workersAiJevLayer, type WorkersAiRunner } from "@sketchi/cloudflare/jev
 import { recordMetric, SpanContent } from "@sketchi/observability";
 import { Context, Effect, Layer, Metric, Schema } from "effect";
 import { type AiError, Decision, DecisionModel } from "effect/ai";
-import { DIAGRAM_TYPES, type DiagramTypeValue } from "../family";
+import { DIAGRAM_TYPES, type DiagramTypeValue } from "../family-registry";
 
 import {
 	anyKindFitsQuestion,
@@ -21,7 +21,7 @@ import {
 	separatingQuestion,
 	whichKindQuestion,
 	whichOfShortlistQuestion,
-} from "./family-questions";
+} from "./family-narrowing-questions";
 
 const { no, sure, yes } = FAMILY_THRESHOLDS;
 

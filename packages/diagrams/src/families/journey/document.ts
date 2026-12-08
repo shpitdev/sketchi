@@ -10,7 +10,8 @@ import {
 	Predicate,
 } from "effect";
 
-import { cleanToolString, slug, take } from "../../clean-text";
+import { cleanToolString } from "../../tool-text";
+import { slug, take } from "../../ids";
 
 import { DiagramStyle, SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
 

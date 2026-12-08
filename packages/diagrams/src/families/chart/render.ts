@@ -27,7 +27,7 @@ import {
 	type ValueScale,
 } from "./scale";
 
-import { breakRulesUnderText } from "../../graph/scene-rules";
+import { breakRulesUnderText } from "../lines-under-text";
 
 const CHART_MARK_ROLE = "chart-mark";
 

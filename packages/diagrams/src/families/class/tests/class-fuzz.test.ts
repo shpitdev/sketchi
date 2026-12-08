@@ -5,7 +5,7 @@ import {
 	parseClassDiagram,
 	resolveClassShorthand,
 } from "../document";
-import { renderDiagram } from "../../../family";
+import { renderDiagram } from "../../../family-registry";
 import {
 	type AxisAlignedSegment,
 	candidateRouteQuality,

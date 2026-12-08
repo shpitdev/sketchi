@@ -1,4 +1,4 @@
-import { families } from "../family";
+import { families } from "../family-registry";
 
 import {
 	recordMetric,
