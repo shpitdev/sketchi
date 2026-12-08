@@ -46,7 +46,7 @@ import { docs as vennFamilyDocs } from "./families/venn/docs";
 import * as vennFamily from "./families/venn/document";
 
 import { docs as wireframeFamilyDocs } from "./families/wireframe/docs";
-import * as wireframeFamily from "./families/wireframe/document";
+import { wireframeFixture } from "./families/wireframe/fixtures";
 import { wireframeBuild } from "./families/wireframe/build";
 import { renderFlowchartDiagram } from "./families/flowchart/render";
 import { flowchartFixture } from "./families/flowchart/fixtures/index";
@@ -464,7 +464,7 @@ const wireframeDescriptor = family({
 	},
 	build: wireframeBuild,
 	...fromBuild(wireframeBuild),
-	fixture: wireframeFamily.wireframeFixture,
+	fixture: wireframeFixture,
 	docs: wireframeFamilyDocs,
 	toolLabels: (spec) => spec.screens.map((screen) => screen.name),
 });

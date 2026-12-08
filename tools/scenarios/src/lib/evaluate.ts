@@ -20,7 +20,7 @@ import {
 import { parseStateMachineDiagram } from "@sketchi/diagrams/families/state-machine/document";
 import { parseTimelineDiagram } from "@sketchi/diagrams/families/timeline/document";
 import { parseVennDiagram, resolveVennShorthand } from "@sketchi/diagrams/families/venn/document";
-import { parseWireframeDiagram } from "@sketchi/diagrams/families/wireframe/document";
+import { parseWireframeDiagram } from "@sketchi/diagrams/families/wireframe/document/validation";
 import {
 	type CanonicalDiagram,
 	type CanonicalValidationError,

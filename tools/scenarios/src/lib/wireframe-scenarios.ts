@@ -3,17 +3,17 @@ import { type CanvasSpec } from "@sketchi/drawing";
 import { Result } from "effect";
 import {
 	isWireframeContainer,
-	parseWireframeDiagram,
 	type WireframeComponent,
 	type WireframeComponentType,
 	type WireframeDevice,
 	type WireframeDiagram,
 	wireframeComponentWords,
-} from "@sketchi/diagrams/families/wireframe/document";
+} from "@sketchi/diagrams/families/wireframe/document/wireframe-schemas";
+import { parseWireframeDiagram } from "@sketchi/diagrams/families/wireframe/document/validation";
 import {
 	renderWireframeDiagram,
 	wireframeFrameName,
-} from "@sketchi/diagrams/families/wireframe/render";
+} from "@sketchi/diagrams/families/wireframe/render/render-wireframe";
 import { wireframeLayoutIssues } from "@sketchi/diagrams/families/wireframe/readout";
 
 import { type ScenarioCheck } from "./evaluate";

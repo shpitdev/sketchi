@@ -235,9 +235,13 @@
 			"types": "./dist/families/venn/readout.d.ts",
 			"default": "./dist/families/venn/readout.js"
 		},
-		"./families/wireframe/document": {
-			"types": "./dist/families/wireframe/document.d.ts",
-			"default": "./dist/families/wireframe/document.js"
+		"./families/wireframe/document/validation": {
+			"types": "./dist/families/wireframe/document/validation.d.ts",
+			"default": "./dist/families/wireframe/document/validation.js"
+		},
+		"./families/wireframe/document/wireframe-schemas": {
+			"types": "./dist/families/wireframe/document/wireframe-schemas.d.ts",
+			"default": "./dist/families/wireframe/document/wireframe-schemas.js"
 		},
 		"./families/wireframe/fixtures": {
 			"types": "./dist/families/wireframe/fixtures.d.ts",
@@ -247,9 +251,9 @@
 			"types": "./dist/families/wireframe/readout.d.ts",
 			"default": "./dist/families/wireframe/readout.js"
 		},
-		"./families/wireframe/render": {
-			"types": "./dist/families/wireframe/render.d.ts",
-			"default": "./dist/families/wireframe/render.js"
+		"./families/wireframe/render/render-wireframe": {
+			"types": "./dist/families/wireframe/render/render-wireframe.d.ts",
+			"default": "./dist/families/wireframe/render/render-wireframe.js"
 		},
 		"./generate/generation-request": {
 			"types": "./dist/generate/generation-request.d.ts",
