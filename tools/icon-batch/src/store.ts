@@ -57,18 +57,15 @@ export const MarkRecord = Schema.Struct({
 });
 export interface MarkRecord extends Schema.Schema.Type<typeof MarkRecord> {}
 
-/** A mark record as one line of JSON, for recovery output. */
 export const MarkRecordJson = Schema.fromJsonString(MarkRecord);
 const decodeRecord = Schema.decodeUnknownEffect(MarkRecordJson);
 const encodeRecordFile = Schema.encodeEffect(Schema.fromJsonString(MarkRecord, { space: "\t" }));
 
-/** A mark record on disk that is not a whole, valid record. */
 export class MarkRecordError extends Data.TaggedError("MarkRecordError")<{
 	readonly message: string;
 	readonly cause: Schema.SchemaError;
 }> {}
 
-/** Spend of one attempt: the gateway's price when known, else the estimate. */
 export function attemptCost(attempt: StoredAttempt): number {
 	return attempt.costUsd ?? attempt.estimatedCostUsd;
 }

@@ -1,16 +1,6 @@
 import { canvasShapeOutline, isCanvasComposedShape } from "@sketchi/drawing";
 import { createRouteRelease, routeEntersShape, routeReleased } from "@sketchi/drawing/excalidraw";
 
-/**
- * A person's edits of an exported diagram, run through Excalidraw 0.18.1's own
- * code: the restore the editor loads a scene through, the drag and resize a
- * pointer gesture runs, and the update that re-places every arrow bound to a
- * moved shape. Every change runs the canvas's own step after it
- * (`createRouteRelease`), which releases a route a drag folds through its own
- * shape to Excalidraw's elbow routing. The editor tests and the scenario CLI's
- * editability metrics both edit diagrams through this one session.
- */
-
 export type Point = [number, number];
 
 interface EditorBinding {
@@ -20,7 +10,6 @@ interface EditorBinding {
 	readonly gap: number;
 }
 
-/** The fields of an Excalidraw element the session reads. */
 export interface EditorElement {
 	readonly id: string;
 	readonly type: string;
@@ -302,7 +291,6 @@ export const endInside = (end: EndReading) =>
 export const endDetached = (end: EndReading) =>
 	!end.shape || !end.listed || (!end.crowded && end.off > end.reach + OUTLINE_SLACK);
 
-/** Excalidraw's editor, as the canvas runs it, for opening and editing exported scenes. */
 export function createEditSession(editor: ExcalidrawEditor) {
 	// Text measurement only places labels; any monospace stand-in leaves arrows alone.
 	editor.setCustomTextMetricsProvider({
@@ -445,7 +433,6 @@ export function createEditSession(editor: ExcalidrawEditor) {
 		}
 	}
 
-	/** Each bound arrow's ends, by id. */
 	const snapshot = (scene: EditorScene) =>
 		new Map(
 			scene

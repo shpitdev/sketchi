@@ -28,7 +28,6 @@ export interface DiagramScenarioLogo {
 	readonly slug: string;
 }
 
-/** A maintained scenario of any canonical family, discriminated by `diagramType`. */
 export type DiagramScenario =
 	| FlowchartScenario
 	| SequenceScenario

@@ -105,7 +105,6 @@ const imagingError = (stage: "prepare" | "export") => (cause: unknown) =>
 		stage,
 	});
 
-/** `IconImaging` in this process. */
 export const NodeIconImaging = Layer.succeed(IconImaging, {
 	run: Effect.fn("sketchi.iconBatch.imaging")(function* (job: IconImagingJob) {
 		yield* Effect.promise(initializeResvg);

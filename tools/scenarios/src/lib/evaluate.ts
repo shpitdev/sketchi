@@ -342,7 +342,6 @@ function connectedStepOwners(
 	return { owners, exhausted };
 }
 
-/** What logo checks need from a scenario. */
 interface ScenarioLogoExpectations {
 	readonly logos: readonly DiagramScenarioLogo[];
 	/** The prompt, whose product abbreviations also ground their products' logos. */

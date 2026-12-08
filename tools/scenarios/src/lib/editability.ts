@@ -138,7 +138,6 @@ function measureOpened(
 	return { editBoundRoutes: routes.length, editFirstTouchMoves: firstTouchMoves, ...counts };
 }
 
-/** The counts a drag adds to. */
 type DragCounts = {
 	-readonly [
 		Key in Exclude<keyof EditabilityMetrics, "editBoundRoutes" | "editFirstTouchMoves">

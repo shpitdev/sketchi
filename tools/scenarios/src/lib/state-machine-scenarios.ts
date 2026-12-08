@@ -43,7 +43,6 @@ interface StateMachineScenarioTransition {
 
 export interface StateMachineScenario {
 	readonly assertions: {
-		/** The key of the state the machine starts in. */
 		readonly initial: string;
 		readonly states: Readonly<Record<string, StateMachineScenarioState>>;
 		readonly transitions: readonly StateMachineScenarioTransition[];

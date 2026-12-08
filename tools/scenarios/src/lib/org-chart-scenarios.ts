@@ -14,7 +14,6 @@ import { type ScenarioCheck } from "./evaluate";
 import type { DiagramScenarioDifficulty } from "./diagram-scenarios";
 import { key, list, matchesAny, withoutSpaces } from "./text-keys";
 
-/** A person the prompt names: the names and titles they may go by, and whom they report to. */
 interface OrgChartScenarioPerson {
 	readonly names: readonly string[];
 	/** Accepted titles; empty when the prompt states none. */
@@ -26,7 +25,6 @@ interface OrgChartScenarioPerson {
 	readonly assistant: boolean;
 }
 
-/** A dotted-line report the prompt states, between people by key. */
 interface OrgChartScenarioDottedLine {
 	readonly report: string;
 	readonly manager: string;

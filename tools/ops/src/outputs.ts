@@ -2,7 +2,6 @@ import { Config, Effect, Option } from "effect";
 
 import { opsError } from "./process";
 
-/** A trimmed environment value, or none when unset or blank. */
 export function optionalEnv(name: string) {
 	return Config.option(Config.String(name)).pipe(
 		Effect.map((value) =>

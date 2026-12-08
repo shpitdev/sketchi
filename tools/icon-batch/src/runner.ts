@@ -14,7 +14,6 @@ import {
 
 export interface RunOptions {
 	readonly marks: readonly CatalogMark[];
-	/** Draws in flight at once. */
 	readonly concurrency: number;
 	/** No draw starts once spend, with what is in flight, could pass this. */
 	readonly spendCapUsd: number;
@@ -37,7 +36,6 @@ interface RunOutcome {
 	readonly spentUsd: number;
 	/** Marks with a durable reservation but no outcome; their ceiling counts toward spend. */
 	readonly unresolved: readonly string[];
-	/** True when the spend cap left a mark unsettled. */
 	readonly capped: boolean;
 }
 

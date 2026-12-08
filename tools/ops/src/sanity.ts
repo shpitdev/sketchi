@@ -1,12 +1,5 @@
 // Hand-run end-to-end sanity checks against a deployed Studio. Never run by CI:
 // graded evals live in Frontierclimb.
-//
-//   pnpm sanity                                          production
-//   pnpm sanity --endpoint https://pr-<N>-sketchi-studio.dimethyl.workers.dev
-//   pnpm sanity untyped-generate                         one check
-//
-// Every request carries `x-sketchi-client: sketchi-sanity` and one `sanity_` run
-// ID, printed at the end with the DuckDB queries that find it.
 import { Clock, Console, DateTime, Effect, Option, Random, Schema } from "effect";
 import { HttpClient, HttpClientRequest, type HttpClientResponse } from "effect/http";
 

@@ -28,11 +28,8 @@ import {
 	type TelemetrySpan,
 } from "./rows";
 
-/** Attribute names for the content a span carries. */
 export const SpanContent = {
-	/** What an operation was given. */
 	input: "sketchi.input",
-	/** What an operation returned. */
 	output: "sketchi.output",
 	httpRequestBody: "http.request.body",
 	httpResponseBody: "http.response.body",
@@ -42,7 +39,6 @@ export interface TelemetryCorrelationInput {
 	readonly artifactId?: string;
 	readonly attemptId?: string;
 	readonly projectId?: string;
-	/** The Cloudflare ray ID of the request. */
 	readonly rayId?: string;
 	readonly requestId?: string;
 	readonly runId?: string;
@@ -83,7 +79,6 @@ export interface TelemetryMetricAttributes {
 	readonly timeoutKind?: string;
 }
 
-/** Receives every span as it finishes. Tests read spans through one. */
 export interface TelemetrySpanSink {
 	readonly export: (span: TelemetrySpan) => void;
 }
@@ -93,7 +88,6 @@ export interface TelemetryPipeline {
 	send(records: readonly unknown[]): Promise<void>;
 }
 
-/** Where one request's spans go, and when. */
 export interface TelemetryExportTarget {
 	/** The spans stream. Without one, the request's spans are not stored. */
 	readonly pipeline: TelemetryPipeline | undefined;
@@ -104,7 +98,6 @@ export interface TelemetryExportTarget {
 	readonly scope: Scope.Scope;
 }
 
-/** The IDs every row of a request carries. */
 interface RowCorrelation {
 	readonly attempt_id?: string;
 	readonly ray_id?: string;
@@ -179,7 +172,6 @@ export function withTelemetryCorrelation<A, E, R>(
 	});
 }
 
-/** Records `input` on the current span, then what `effect` returns. */
 export function withSpanContent<A, E, R>(
 	input: unknown,
 	effect: Effect.Effect<A, E, R>,
@@ -309,7 +301,6 @@ function exitDetails(exit: Exit.Exit<unknown, unknown>): ExitDetails {
 /** Orders spans that start in the same millisecond within one isolate. */
 export const START_SEQ_ATTRIBUTE = "sketchi.span.start_seq";
 
-/** One request's finished spans, sent together when the request's scope closes. */
 class RequestSpans {
 	readonly #root: Tracer.Span;
 	#spans: TelemetrySpan[] | undefined = [];
@@ -318,7 +309,6 @@ class RequestSpans {
 		this.#root = root;
 	}
 
-	/** The request's ray, run and attempt IDs, as its root span records them. */
 	get correlation(): RowCorrelation {
 		return rowCorrelation(this.#root.attributes);
 	}
@@ -328,7 +318,6 @@ class RequestSpans {
 		else console.error("Span ended after its request's spans were sent", { name: span.name });
 	}
 
-	/** Sends every span once, then waits for the sends. A failed send is logged, never raised. */
 	send(pipeline: TelemetryPipeline): Effect.Effect<void> {
 		return Effect.suspend(() => {
 			const spans = this.#spans ?? [];
@@ -341,7 +330,6 @@ class RequestSpans {
 						spans: spans.length,
 					}),
 				);
-			// A span whose rows cannot be built is logged and skipped; the others are still sent.
 			const rows = spans.flatMap((span) => {
 				try {
 					return spanRows(span);
@@ -377,7 +365,6 @@ class SpanExporter implements TelemetryExporterShape {
 		return this.#sequence;
 	}
 
-	/** Hands a finished span to the sink and its request. A span outside every request is not stored. */
 	finish(span: TelemetrySpan, request: RequestSpans | undefined): void {
 		this.#sink?.export(span);
 		request?.add(span);
@@ -491,7 +478,6 @@ class ExportingSpan extends Tracer.NativeSpan {
 			type: "link",
 		}));
 		return {
-			// A span without its own IDs carries its request's.
 			...this.#request?.correlation,
 			...rowCorrelation(attributes),
 			// The Workers clock only advances on I/O, so many spans share a start time.
@@ -574,11 +560,6 @@ function normalizedResource(resource: TelemetryResource): TelemetryResource {
 	};
 }
 
-/**
- * The tracer, logger and metric exporter for a Worker. Spans of a request rooted
- * with `withTelemetryExport` go to that request's stream; `sink` also receives every
- * span as it finishes.
- */
 export function makeWorkersTelemetryLayer(options: {
 	readonly resource: TelemetryResource;
 	readonly sink?: TelemetrySpanSink;
@@ -600,11 +581,8 @@ export function makeWorkersTelemetryLayer(options: {
 }
 
 export interface TelemetryTestProbe {
-	/** Every log, in the order it was written. */
 	readonly logs: readonly (TelemetryLogEvent & { readonly span: TelemetrySpan })[];
-	/** Every metric update, in the order it was recorded. */
 	readonly metrics: readonly (TelemetryMetricEvent & { readonly span: TelemetrySpan })[];
-	/** Finished spans, in the order they ended. */
 	readonly spans: TelemetrySpan[];
 }
 

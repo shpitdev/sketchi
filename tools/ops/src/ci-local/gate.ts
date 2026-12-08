@@ -1,7 +1,3 @@
-// `pnpm ci:local`: the local CI gate. It runs the checks remote CI does not and, when they pass,
-// posts a `local-ci` commit status on the exact PR head it checked. `--no-signoff` runs the same
-// checks without the status, optionally against a previously verified unit base with `--base`.
-// tools/ops/ci-local.mjs installs frozen dependencies first, then runs this.
 import { hostname } from "node:os";
 
 import { Clock, Config, Console, Effect, FileSystem, Option, Path, Schema } from "effect";
@@ -60,7 +56,6 @@ const PullRequest = Schema.Struct({
 });
 type PullRequest = typeof PullRequest.Type;
 
-/** This branch's open PR, or none. */
 const readPullRequest = Effect.fn("ops.ciLocal.readPullRequest")(function* (cwd: string) {
 	const result = yield* capture("gh", ["pr", "view", "--json", "number,headRefOid,state"], {
 		cwd,

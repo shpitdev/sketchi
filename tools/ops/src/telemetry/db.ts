@@ -1,10 +1,4 @@
-// Opens DuckDB on Sketchi's span and Code Mode usage catalogs.
-//
-//   pnpm db                       production, interactive
-//   pnpm db --preview             preview
-//   pnpm db -c "FROM generations LIMIT 5"
-//
-// It needs R2_DATA_READ_TOKEN, a read-only R2 Data Catalog token. When the variable is unset it
+// `pnpm db` needs R2_DATA_READ_TOKEN, a read-only R2 Data Catalog token. When the variable is unset it
 // runs DuckDB through `infisical run`, which supplies it from Sketchi's prod environment; the
 // token never reaches a file.
 import { Effect, FileSystem, Option, Path } from "effect";
@@ -25,7 +19,6 @@ function attach(accountId: string, bucket: string, alias: string) {
 	return `ATTACH '${id}_${bucket}' AS ${alias} (TYPE ICEBERG, ENDPOINT 'https://catalog.cloudflarestorage.com/${id}/${bucket}', SECRET r2_data_read, READ_ONLY)`;
 }
 
-/** The DuckDB invocation after the catalog credentials are available. */
 function duckdbCommand(args: readonly string[], accountId: string) {
 	const environment = args.includes("--preview") ? "preview" : "production";
 	const duckdbArgs = [

@@ -18,7 +18,6 @@ import { key, list, matchesAny, singleSpaced } from "./text-keys";
 
 type End = "low" | "high";
 
-/** An axis the prompt states: its variable and the words for each of its ends. */
 interface QuadrantScenarioAxis {
 	/** Forms of the variable the axis title names ("Urgency" or "Urgent"). */
 	readonly variable: readonly string[];

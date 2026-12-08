@@ -8,7 +8,6 @@ export interface CatalogMark {
 }
 
 export interface SelectOptions {
-	/** Draw exactly these slugs, in this order. */
 	readonly slugs?: readonly string[];
 	/** A spread across collections: this many marks, taken in turn from each. */
 	readonly sample?: number;

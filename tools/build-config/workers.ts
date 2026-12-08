@@ -37,7 +37,6 @@ export interface WorkerProject {
 	readonly projectId: WorkerProjectId;
 	readonly projectRoot: string;
 	readonly workerName: string;
-	/** The local port `pnpm nx dev` serves the app on. */
 	readonly devPort: number;
 	/** The Worker entry: a path relative to the app, or a package export. */
 	readonly main: string;

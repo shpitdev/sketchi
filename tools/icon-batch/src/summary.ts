@@ -162,7 +162,6 @@ export function ledgerCsv(records: readonly MarkRecord[]): string {
 
 const money = (value: number) => `$${value.toFixed(4)}`;
 
-/** The ledger's totals as Markdown, with the marks that stay out listed. */
 export function summaryMarkdown(
 	records: readonly MarkRecord[],
 	context: { readonly remaining: number },

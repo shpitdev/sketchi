@@ -23,7 +23,6 @@ import { type ScenarioCheck } from "./evaluate";
 import type { DiagramScenarioDifficulty } from "./diagram-scenarios";
 import { key } from "./text-keys";
 
-/** An attribute the prompt states: its name, accepted types and the markers it states. */
 interface ClassScenarioAttribute {
 	readonly name: string;
 	readonly types?: readonly string[];
@@ -31,7 +30,6 @@ interface ClassScenarioAttribute {
 	readonly static: boolean;
 }
 
-/** A method the prompt states: its name, each parameter's accepted types in order, and its return. */
 interface ClassScenarioMethod {
 	readonly name: string;
 	readonly params: readonly (readonly string[])[];
@@ -41,7 +39,6 @@ interface ClassScenarioMethod {
 	readonly abstract: boolean;
 }
 
-/** A class the prompt names: the names it may go by, its kind and its members. */
 interface ClassScenarioClass {
 	readonly names: readonly string[];
 	readonly kind: ClassKind;
@@ -49,7 +46,6 @@ interface ClassScenarioClass {
 	readonly methods: readonly ClassScenarioMethod[];
 }
 
-/** A relationship the prompt states between classes by key, with what it states at each end. */
 interface ClassScenarioRelationship {
 	readonly kind: ClassRelationshipKind;
 	/**

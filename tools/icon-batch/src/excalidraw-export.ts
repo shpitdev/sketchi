@@ -1,8 +1,3 @@
-/**
- * Excalidraw's own SVG export in Node, rasterized by resvg: what the draw
- * service's harness page does with a browser canvas, in the headless DOM the
- * CLI's PNG export uses.
- */
 /* oxlint-disable no-restricted-imports -- The native canvas adapter resolves the installed Excalidraw and resvg packages and loads their local font and WASM assets for offline export. */
 import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -21,7 +16,6 @@ const excalifontDirectory = join(
 );
 
 let fonts: ResvgRenderOptions | undefined;
-/** resvg options that draw text in Excalifont, as Excalidraw does. */
 function excalifontOptions(): ResvgRenderOptions {
 	fonts ??= {
 		font: {
@@ -53,7 +47,6 @@ function loadExcalidraw() {
 	return excalidraw;
 }
 
-/** Rasterize SVG markup to PNG bytes at its own size. */
 export function svgPng(svg: string): Uint8Array {
 	const rasterizer = new Resvg(svg, excalifontOptions());
 	try {
@@ -68,14 +61,12 @@ export function svgPng(svg: string): Uint8Array {
 	}
 }
 
-/** An Excalidraw scene exported on white, as Excalidraw's PNG export frames it. */
 export async function exportScenePng(
 	scene: IconScene,
 	options: {
 		readonly padding: number;
 		readonly scale: number;
 		readonly backgroundColor: string;
-		/** Excalidraw's dark theme, as its canvas and export draw it. */
 		readonly darkMode?: boolean;
 	},
 ): Promise<Uint8Array> {

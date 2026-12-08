@@ -50,7 +50,6 @@ function estimateCallCost(call: ModelCall): number {
 const AUTHOR_FIXED_INPUT_TOKENS = 6_000;
 /** Any image the author or judge sees, rounded up: the largest, a round sheet, is about 240. */
 const IMAGE_INPUT_TOKENS = 1_600;
-/** A turn's request or review text. */
 const TURN_TEXT_TOKENS = 1_000;
 export const REVIEW_NOTE_MAX_BYTES = 1_024;
 /** The note's fixed prompt prefix and delimiter, added alongside its UTF-8 bytes. */
@@ -98,7 +97,6 @@ export function attemptCeilingUsd(author: BatchAuthor, note?: string): number {
 	return (authorUsd + judgeUsd) / 1_000_000;
 }
 
-/** A finished attempt, with the previews the ledger keeps as PNG files. */
 export interface MarkAttempt extends StoredAttempt {
 	readonly previews?: { readonly png28: string; readonly png112: string };
 }
@@ -125,11 +123,9 @@ export interface DrawMarkRequest {
 		slug: string,
 	) => Effect.Effect<string | undefined, PlatformError.PlatformError>;
 	readonly budgetMs?: number;
-	/** A reviewer's note on what an earlier drawing lost. */
 	readonly note?: string;
 }
 
-/** One draw through the service's engine, with its spend read back from the gateway. Never fails. */
 export const drawMark = Effect.fn("sketchi.iconBatch.drawMark")(function* (
 	access: GatewayAccess,
 	request: DrawMarkRequest,

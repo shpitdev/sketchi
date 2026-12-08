@@ -33,7 +33,6 @@ export function excalidrawFontsDirectory() {
 	return join(dirname(editorRequire.resolve("@excalidraw/excalidraw")), "fonts");
 }
 
-/** Font files relative to the fonts directory, e.g. "Xiaolai/Xiaolai-Regular-<hash>.woff2". */
 export function excalidrawFontFiles(directory = excalidrawFontsDirectory()) {
 	return readdirSync(directory, { recursive: true, withFileTypes: true })
 		.filter((entry) => entry.isFile() && entry.name.endsWith(".woff2"))
