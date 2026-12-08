@@ -33,7 +33,7 @@ import {
 } from "./widget-layouts";
 
 /** Lay a component out at `width`, which is never below its min. */
-export function layout(
+export function layoutComponent(
 	component: WireframeComponent,
 	context: Context,
 	width: number,
@@ -97,7 +97,7 @@ function stackColumn(
 	let y = 0;
 	const laid = children.map((child, index) => {
 		const own = columnWidth(measure(child, context), width, align);
-		const placed = layout(child, context, own, paths[index]!);
+		const placed = layoutComponent(child, context, own, paths[index]!);
 		placed.x =
 			align === "center"
 				? Math.floor((width - placed.width) / 2)
@@ -166,7 +166,7 @@ function arrangeRow(
 		}
 		const placed = layoutLine((titleHeight) =>
 			members.map((index) =>
-				layout(children[index]!, context, widths.get(index)!, paths[index]!, titleHeight),
+				layoutComponent(children[index]!, context, widths.get(index)!, paths[index]!, titleHeight),
 			),
 		);
 		const lineHeight = Math.max(0, ...placed.map((item) => item.height));
@@ -212,7 +212,7 @@ function arrangeGrid(
 			children
 				.slice(start, start + columns)
 				.map((child, at) =>
-					layout(
+					layoutComponent(
 						child,
 						context,
 						Math.max(cellWidth, sizes[start + at]!.min),

@@ -10,10 +10,8 @@ import {
 	wireframeComponentWords,
 } from "@sketchi/diagrams/families/wireframe/document/wireframe-schemas";
 import { parseWireframeDiagram } from "@sketchi/diagrams/families/wireframe/document/validation";
-import {
-	renderWireframeDiagram,
-	wireframeFrameName,
-} from "@sketchi/diagrams/families/wireframe/render/render-wireframe";
+import { wireframeFrameName } from "@sketchi/diagrams/families/wireframe/layout/screen-layout";
+import { renderWireframeDiagram } from "@sketchi/diagrams/families/wireframe/render/render-wireframe";
 import { wireframeLayoutIssues } from "@sketchi/diagrams/families/wireframe/readout";
 
 import { type ScenarioCheck } from "./evaluate";

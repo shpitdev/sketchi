@@ -46,7 +46,7 @@ import { docs as vennFamilyDocs } from "./families/venn/docs";
 import * as vennFamily from "./families/venn/document";
 
 import { docs as wireframeFamilyDocs } from "./families/wireframe/docs";
-import { wireframeFixture } from "./families/wireframe/fixtures";
+import { wireframeFixture } from "./families/wireframe/document/sample-wireframe";
 import { wireframeBuild } from "./families/wireframe/build";
 import { renderFlowchartDiagram } from "./families/flowchart/render";
 import { flowchartFixture } from "./families/flowchart/fixtures/index";

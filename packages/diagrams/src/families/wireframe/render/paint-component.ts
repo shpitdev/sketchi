@@ -9,7 +9,6 @@ import {
 	BODY,
 	BULLET,
 	ICON,
-	LABEL,
 	LINE_HEIGHT,
 	PLACEHOLDER_MEASURE,
 	PLACEHOLDER_PITCH,
@@ -17,6 +16,7 @@ import {
 } from "../layout/device-metrics";
 import { type Box, type Laid, type WireframeLook } from "../layout/laid-component";
 import { type TextAlign } from "../layout/layout-context";
+import { listTops, type PlacedText } from "../layout/mark-placement";
 import { type Wrapped } from "../layout/text-metrics";
 import { paintChoice, paintField, paintItems, paintToggle } from "./paint-form-controls";
 import { paintChart, paintColumnTable, paintImage, paintRecordTable } from "./paint-placeholders";
@@ -41,46 +41,52 @@ import {
 	WIREFRAME_ACCENT,
 } from "./scene-shapes";
 
-export function paintComponent(item: Laid, box: Box, scope: Scope, id: string): SceneElement[] {
+export function paintComponent(
+	item: Laid,
+	box: Box,
+	texts: readonly PlacedText[],
+	scope: Scope,
+	id: string,
+): SceneElement[] {
 	const { component, look } = item;
 	switch (look.kind) {
 		case "heading":
-			return [freeText(`${id}:text`, look.text, look.size, box, look.align, INK, scope)];
+			return [freeText(`${id}:text`, texts[0]!, INK, scope)];
 		case "text":
-			return [freeText(`${id}:text`, look.text, BODY, box, look.align, TEXT, scope)];
+			return [freeText(`${id}:text`, texts[0]!, TEXT, scope)];
 		case "text-lines":
 			return paintTextLines(look.lines, look.align, box, scope, id);
 		case "link":
-			return paintLink(component, look.text, look.align, box, scope, id);
+			return paintLink(component, texts[0]!, box, scope, id);
 		case "badge":
-			return paintBadge(component, look.text, box, scope, id);
+			return paintBadge(component, texts[0]!, box, scope, id);
 		case "button":
 			return paintButton(component, look.text, box, scope, id);
 		case "field":
-			return paintField(component, look, box, scope, id);
+			return paintField(component, look, texts, box, scope, id);
 		case "choice":
-			return paintChoice(component, look.text, box, scope, id);
+			return paintChoice(component, texts[0]!, box, scope, id);
 		case "toggle":
-			return paintToggle(component, look.text, box, scope, id);
+			return paintToggle(component, texts[0]!, box, scope, id);
 		case "tabs":
 		case "nav":
-			return paintItems(component, look, box, scope, id);
+			return paintItems(component, look, texts, box, scope, id);
 		case "breadcrumbs":
-			return [freeText(`${id}:text`, look.text, LABEL, box, "left", MUTED, scope)];
+			return [freeText(`${id}:text`, texts[0]!, MUTED, scope)];
 		case "avatar":
 			return paintAvatar(component, look.size, box, scope, id);
 		case "icon":
-			return paintIcon(component, look.hit, look.text, box, scope, id);
+			return paintIcon(component, look.hit, texts[0], box, scope, id);
 		case "image":
-			return paintImage(component, look.label, box, scope, id);
+			return paintImage(component, look.label, texts[0], box, scope, id);
 		case "chart":
-			return paintChart(component, look, box, scope, id);
+			return paintChart(component, look, texts[0], box, scope, id);
 		case "column-table":
-			return paintColumnTable(look, box, scope, id);
+			return paintColumnTable(look, texts, box, scope, id);
 		case "record-table":
-			return paintRecordTable(look, box, scope, id);
+			return paintRecordTable(look, texts, box, scope, id);
 		case "list":
-			return paintList(look.texts, box, scope, id);
+			return paintList(look.texts, texts, box, scope, id);
 		case "divider":
 			return [
 				line(
@@ -95,7 +101,7 @@ export function paintComponent(item: Laid, box: Box, scope: Scope, id: string): 
 				),
 			];
 		case "container":
-			return paintContainer(component, look, box, scope, id);
+			return paintContainer(component, look, texts, box, scope, id);
 	}
 }
 
@@ -129,20 +135,20 @@ function paintTextLines(
 
 function paintLink(
 	component: WireframeComponent,
-	text: Wrapped,
-	align: TextAlign,
+	placed: PlacedText,
 	box: Box,
 	scope: Scope,
 	id: string,
 ): SceneElement[] {
+	const { text, align } = placed;
 	const color = component.disabled ? MUTED : WIREFRAME_ACCENT;
-	const top = box.y + Math.round((box.height - text.height - 3) / 2);
+	const top = placed.box.y;
 	const left = align === "center" ? box.x + (box.width - text.width) / 2 : box.x;
 	const lastLine = text.text.split("\n").at(-1) ?? "";
 	const underline = paintedWidth(lastLine, BODY);
 	const underlineLeft = align === "center" ? box.x + (box.width - underline) / 2 : left;
 	return [
-		freeText(`${id}:text`, text, BODY, { x: box.x, y: top, width: box.width }, align, color, scope),
+		freeText(`${id}:text`, placed, color, scope),
 		line(
 			`${id}:underline`,
 			[
@@ -158,7 +164,7 @@ function paintLink(
 
 function paintBadge(
 	component: WireframeComponent,
-	text: Wrapped,
+	placed: PlacedText,
 	box: Box,
 	scope: Scope,
 	id: string,
@@ -173,15 +179,7 @@ function paintBadge(
 			component.text ?? "",
 			scope,
 		),
-		freeText(
-			`${id}:text`,
-			text,
-			SMALL,
-			{ x: box.x, y: box.y + Math.round((box.height - text.height) / 2), width: box.width },
-			"center",
-			TEXT,
-			scope,
-		),
+		freeText(`${id}:text`, placed, TEXT, scope),
 	];
 }
 
@@ -235,7 +233,7 @@ function paintAvatar(
 function paintIcon(
 	component: WireframeComponent,
 	hit: number,
-	text: Wrapped | undefined,
+	placed: PlacedText | undefined,
 	box: Box,
 	scope: Scope,
 	id: string,
@@ -257,88 +255,47 @@ function paintIcon(
 			scope,
 		),
 	];
-	if (text)
-		elements.push(
-			freeText(
-				`${id}:text`,
-				text,
-				BODY,
-				{
-					x: box.x + hit + 8,
-					y: box.y + Math.round((box.height - text.height) / 2),
-					width: text.width,
-				},
-				"left",
-				TEXT,
-				scope,
-			),
-		);
+	if (placed) elements.push(freeText(`${id}:text`, placed, TEXT, scope));
 	return elements;
 }
 
-function paintList(texts: readonly Wrapped[], box: Box, scope: Scope, id: string): SceneElement[] {
-	let y = box.y;
-	return texts.flatMap((text, index) => {
-		const top = y;
-		y += text.height + 8;
-		return [
-			shape(
-				`${id}:bullet-${index}`,
-				"bullet",
-				{
-					x: box.x + 2,
-					y: top + (BODY * LINE_HEIGHT - BULLET) / 2,
-					width: BULLET,
-					height: BULLET,
-				},
-				WIDGET,
-				{ fill: TEXT, stroke: TEXT, shape: "ellipse" },
-				"•",
-				scope,
-			),
-			freeText(
-				`${id}:item-${index}`,
-				text,
-				BODY,
-				{ x: box.x + BULLET + 12, y: top, width: text.width },
-				"left",
-				TEXT,
-				scope,
-			),
-		];
-	});
-}
-
-function containerTitleText(
-	look: Extract<WireframeLook, { kind: "container" }>,
+function paintList(
+	texts: readonly Wrapped[],
+	placed: readonly PlacedText[],
 	box: Box,
 	scope: Scope,
 	id: string,
 ): SceneElement[] {
-	const { title, titleSize, pad, contentWidth, close, textAlign } = look;
-	return title
-		? [
-				freeText(
-					`${id}:title`,
-					title,
-					titleSize,
-					{ x: box.x + pad.x, y: box.y + pad.y, width: close ? contentWidth - 32 : contentWidth },
-					textAlign,
-					INK,
-					scope,
-				),
-			]
-		: [];
+	const tops = listTops(texts, box);
+	return placed.flatMap((text, index) => [
+		shape(
+			`${id}:bullet-${index}`,
+			"bullet",
+			{
+				x: box.x + 2,
+				y: tops[index]! + (BODY * LINE_HEIGHT - BULLET) / 2,
+				width: BULLET,
+				height: BULLET,
+			},
+			WIDGET,
+			{ fill: TEXT, stroke: TEXT, shape: "ellipse" },
+			"•",
+			scope,
+		),
+		freeText(`${id}:item-${index}`, text, TEXT, scope),
+	]);
 }
 
 function paintContainer(
 	component: WireframeComponent,
 	look: Extract<WireframeLook, { kind: "container" }>,
+	texts: readonly PlacedText[],
 	box: Box,
 	scope: Scope,
 	id: string,
 ): SceneElement[] {
 	const type = component.type;
+	const title = look.title ? [freeText(`${id}:title`, texts[0]!, INK, scope)] : [];
 	switch (type) {
 		case "card":
 			return [
@@ -351,10 +308,9 @@ function paintContainer(
 					component.title ?? "Card",
 					scope,
 				),
-				...containerTitleText(look, box, scope, id),
+				...title,
 			];
-		case "modal": {
-			const mark = look.close!;
+		case "modal":
 			return [
 				shape(
 					`${id}:box`,
@@ -365,22 +321,9 @@ function paintContainer(
 					component.title ?? "Dialog",
 					scope,
 				),
-				...containerTitleText(look, box, scope, id),
-				freeText(
-					`${id}:close`,
-					mark,
-					20,
-					{
-						x: box.x + box.width - look.pad.x - mark.width,
-						y: box.y + look.pad.y,
-						width: mark.width,
-					},
-					"left",
-					MUTED,
-					scope,
-				),
+				...title,
+				freeText(`${id}:close`, texts.at(-1)!, MUTED, scope),
 			];
-		}
 		case "header":
 		case "footer":
 		case "sidebar":
@@ -394,9 +337,9 @@ function paintContainer(
 					component.title ?? type,
 					scope,
 				),
-				...containerTitleText(look, box, scope, id),
+				...title,
 			];
 		default:
-			return containerTitleText(look, box, scope, id);
+			return title;
 	}
 }

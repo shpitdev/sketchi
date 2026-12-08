@@ -11,13 +11,12 @@ import {
 	arrangeScreens,
 	layoutScreen,
 	type PlacedScreen,
+	screenComponents,
 	type WireframeLayout,
+	wireframeFrameName,
 } from "../layout/screen-layout";
-import {
-	navigationArrows,
-	wireframeNavigationId,
-	wireframeScreenNodeId,
-} from "./navigation-arrows";
+import { screenNavigations } from "../layout/screen-navigations";
+import { navigationArrows, wireframeScreenNodeId } from "./navigation-arrows";
 import { paintScreen } from "./paint-screens";
 
 const PADDING = 40;
@@ -52,16 +51,18 @@ export function renderWireframeDiagram(diagram: WireframeDiagram): {
 } {
 	const placed = diagram.screens.map(layoutScreen);
 	const origins = arrangeScreens(placed);
-	const placedFrames = screenFrames(placed, origins);
-	const painted = placed.map((screen, index) => paintScreen(screen, origins[index]!));
-	const navigations = painted.flatMap((screen) => screen.navigations);
+	const walks = placed.map((screen, index) => screenComponents(screen, origins[index]!));
+	const navigations = screenNavigations(placed, origins, walks);
+	const painted = placed.map((screen, index) =>
+		paintScreen(screen, origins[index]!, walks[index]!),
+	);
 	// A screen a control opens carries a node id its arrow binds to.
 	const opened = new Set(navigations.map((navigation) => navigation.target));
-	const frames = placedFrames.map((frame, index) => {
+	const frames = screenFrames(placed, origins).map((frame, index) => {
 		const id = placed[index]!.screen.id;
 		return opened.has(id) ? { ...frame, nodeId: wireframeScreenNodeId(id) } : frame;
 	});
-	const arrows = navigationArrows(navigations, frames, painted);
+	const arrows = navigationArrows(navigations);
 	const nameBoxes = frames.map((frame) => canvasFrameNameBox(frame));
 	const points = arrows.flatMap((arrow) => arrow.points);
 	const left = Math.min(...frames.map((frame) => frame.x), ...points.map((point) => point.x));
@@ -70,9 +71,7 @@ export function renderWireframeDiagram(diagram: WireframeDiagram): {
 	const dy = PADDING - top;
 	const elements: SceneElement[] = [
 		...frames.map((frame) => offsetElement(frame, dx, dy)),
-		...painted.flatMap((screen) =>
-			screen.elements.map((element) => offsetElement(element, dx, dy)),
-		),
+		...painted.flatMap((elements) => elements.map((element) => offsetElement(element, dx, dy))),
 		...arrows.map((arrow) => offsetElement(arrow, dx, dy)),
 	];
 	const right = Math.max(
@@ -98,29 +97,23 @@ export function renderWireframeDiagram(diagram: WireframeDiagram): {
 		zOrder: elements.map((element) => element.id),
 	};
 	const shift = (box: Box): Box => ({ ...box, x: box.x + dx, y: box.y + dy });
-	const routed = new Set(arrows.map((arrow) => arrow.id));
 	const layout: WireframeLayout = {
 		screens: placed.map((screen, index) => ({
 			id: screen.screen.id,
 			device: screen.screen.device,
 			frame: shift(frames[index]!),
 			widened: screen.widened,
-			components: painted[index]!.components.map((component) => ({
-				...component,
-				box: shift(component.box),
+			components: walks[index]!.map(({ readback }) => ({
+				...readback,
+				box: shift(readback.box),
 			})),
 		})),
 		navigations: navigations.map((navigation) => ({
 			screen: navigation.screen,
 			path: navigation.path,
 			target: navigation.target,
-			routed: routed.has(wireframeNavigationId(navigation.screen, navigation.path)),
+			routed: navigation.route !== undefined,
 		})),
 	};
 	return { scene, layout };
-}
-
-/** A frame's name runs on one line, so an authored line break there reads as a space. */
-export function wireframeFrameName(name: string): string {
-	return name.replace(/\s*\n\s*/gu, " ");
 }

@@ -247,6 +247,10 @@
 			"types": "./dist/families/wireframe/fixtures.d.ts",
 			"default": "./dist/families/wireframe/fixtures.js"
 		},
+		"./families/wireframe/layout/screen-layout": {
+			"types": "./dist/families/wireframe/layout/screen-layout.d.ts",
+			"default": "./dist/families/wireframe/layout/screen-layout.js"
+		},
 		"./families/wireframe/readout": {
 			"types": "./dist/families/wireframe/readout.d.ts",
 			"default": "./dist/families/wireframe/readout.js"

@@ -3,19 +3,9 @@ import {
 	type WireframeComponentType,
 } from "../document/wireframe-schemas";
 import { type CanvasElement as SceneElement } from "@sketchi/drawing";
-import {
-	BODY,
-	BOX,
-	FIELD_PAD,
-	KNOB,
-	LABEL,
-	LINE_HEIGHT,
-	TAB_PAD,
-	TRACK_HEIGHT,
-	TRACK_WIDTH,
-} from "../layout/device-metrics";
+import { BODY, BOX, KNOB, LINE_HEIGHT, TRACK_HEIGHT, TRACK_WIDTH } from "../layout/device-metrics";
 import { type Box, type WireframeLook } from "../layout/laid-component";
-import { type Wrapped } from "../layout/text-metrics";
+import { choiceTop, fieldBox, type PlacedText, tabItemBox } from "../layout/mark-placement";
 import {
 	ACCENT_TINT,
 	FILL,
@@ -38,17 +28,18 @@ import {
 export function paintField(
 	component: WireframeComponent,
 	look: Extract<WireframeLook, { kind: "field" }>,
+	texts: readonly PlacedText[],
 	box: Box,
 	scope: Scope,
 	id: string,
 ): SceneElement[] {
-	const { label, text, inside, top, boxHeight } = look;
+	const { label, text, inside } = look;
 	const type = component.type;
 	const filled = component.value !== undefined;
 	const disabled = component.disabled === true;
-	const field: Box = { x: box.x, y: box.y + top, width: box.width, height: boxHeight };
+	const field = fieldBox(look, box);
 	const elements: SceneElement[] = [];
-	if (label) elements.push(freeText(`${id}:label`, label, LABEL, box, "left", TEXT, scope));
+	if (label) elements.push(freeText(`${id}:label`, texts[0]!, TEXT, scope));
 	elements.push(
 		shape(
 			`${id}:box`,
@@ -64,17 +55,7 @@ export function paintField(
 		elements.push(
 			freeText(
 				`${id}:${filled ? "value" : "placeholder"}`,
-				text,
-				BODY,
-				{
-					x: field.x + FIELD_PAD,
-					y:
-						type === "textarea"
-							? field.y + 10
-							: field.y + Math.round((boxHeight - text.height) / 2),
-					width: text.width,
-				},
-				"left",
+				texts.at(-1)!,
 				filled && !disabled ? INK : MUTED,
 				scope,
 			),
@@ -140,12 +121,13 @@ function fieldMarks(
 
 export function paintChoice(
 	component: WireframeComponent,
-	text: Wrapped,
+	placed: PlacedText,
 	box: Box,
 	scope: Scope,
 	id: string,
 ): SceneElement[] {
-	const top = box.y + Math.round((box.height - Math.max(BOX, text.height)) / 2);
+	const { text } = placed;
+	const top = choiceTop(text, box);
 	const boxTop =
 		top +
 		(text.lines > 1
@@ -156,22 +138,7 @@ export function paintChoice(
 		component.type === "checkbox"
 			? paintCheckbox(component, square, scope, id)
 			: paintRadio(component, square, scope, id);
-	return [
-		...marks,
-		freeText(
-			`${id}:text`,
-			text,
-			BODY,
-			{
-				x: box.x + BOX + 8,
-				y: top + Math.round((Math.max(BOX, text.height) - text.height) / 2),
-				width: text.width,
-			},
-			"left",
-			INK,
-			scope,
-		),
-	];
+	return [...marks, freeText(`${id}:text`, placed, INK, scope)];
 }
 
 function paintCheckbox(
@@ -253,7 +220,7 @@ function paintRadio(
 
 export function paintToggle(
 	component: WireframeComponent,
-	text: Wrapped,
+	placed: PlacedText,
 	box: Box,
 	scope: Scope,
 	id: string,
@@ -267,15 +234,7 @@ export function paintToggle(
 	};
 	const knobX = on ? track.x + track.width - 3 - KNOB : track.x + 3;
 	return [
-		freeText(
-			`${id}:text`,
-			text,
-			BODY,
-			{ x: box.x, y: box.y + Math.round((box.height - text.height) / 2), width: text.width },
-			"left",
-			INK,
-			scope,
-		),
+		freeText(`${id}:text`, placed, INK, scope),
 		{
 			...shape(
 				`${id}:track`,
@@ -306,14 +265,14 @@ export function paintToggle(
 export function paintItems(
 	component: WireframeComponent,
 	look: Extract<WireframeLook, { kind: "tabs" | "nav" }>,
+	texts: readonly PlacedText[],
 	box: Box,
 	scope: Scope,
 	id: string,
 ): SceneElement[] {
-	const { kind, placed, bottoms, used, centered } = look;
+	const { kind, placed, bottoms } = look;
 	const items = component.items ?? [];
 	const elements: SceneElement[] = [];
-	const offset = centered && kind === "tabs" ? Math.round((box.width - used) / 2) : 0;
 	if (kind === "tabs")
 		bottoms.forEach((bottom, index) =>
 			elements.push(
@@ -329,13 +288,9 @@ export function paintItems(
 				),
 			),
 		);
-	placed.forEach(({ item, text, box: itemBox }, index) => {
-		const at: Box = {
-			x: box.x + offset + itemBox.x,
-			y: box.y + itemBox.y,
-			width: itemBox.width,
-			height: itemBox.height,
-		};
+	placed.forEach((placedItem, index) => {
+		const { item } = placedItem;
+		const at = tabItemBox(look, box, placedItem);
 		// Of repeated items, the first is the active one.
 		const active = component.active === item && items.indexOf(item) === index;
 		if (active && kind === "nav")
@@ -351,19 +306,7 @@ export function paintItems(
 				),
 			);
 		elements.push(
-			freeText(
-				`${id}:item-${index}`,
-				text,
-				BODY,
-				{
-					x: at.x + TAB_PAD,
-					y: at.y + Math.round((at.height - text.height) / 2),
-					width: at.width - 2 * TAB_PAD,
-				},
-				"left",
-				active ? WIREFRAME_ACCENT : TEXT,
-				scope,
-			),
+			freeText(`${id}:item-${index}`, texts[index]!, active ? WIREFRAME_ACCENT : TEXT, scope),
 		);
 		if (active && kind === "tabs")
 			elements.push(
