@@ -9,7 +9,6 @@ const PIE_RADIUS = 150;
 const DONUT_RATIO = 0.58;
 const PIE_LABEL_WIDTH = 160;
 const PIE_ARC_STEP = (3 * Math.PI) / 180;
-/** Outside labels this close to vertical may move to the other column to balance the sides. */
 const PIE_SWAP_ANGLE = (20 * Math.PI) / 180;
 /** A full slice stops this far (radians) short of closing on its own first point. */
 const FULL_SLICE_GAP = 1e-4;
@@ -43,7 +42,6 @@ function distanceToRay(point: Point, angle: number, length: number): number {
 	return Math.hypot(point.x - along * dx, point.y - along * dy);
 }
 
-/** Whether a box sits inside a slice, at least `margin` from every edge. */
 function boxInSlice(box: Box, slice: Slice, inner: number, outer: number, margin: number): boolean {
 	const span = slice.end - slice.start;
 	const corners = [
@@ -91,8 +89,6 @@ function placeSlices(sheet: MarkSheet, diagram: ChartDiagram, inner: number): Ou
 	const values = diagram.series[0]!.values;
 	const parts = unitParts(diagram.unit);
 	const { labels: percentages, shares } = piePercentages(values);
-	// Percent data reads as its share only when the share states the very value; otherwise
-	// the authored value shows beside it.
 	const percent = diagram.unit?.trim() === "%";
 	const outside: OutsideLabel[] = [];
 	for (const slice of pieSlices(shares)) {
@@ -149,11 +145,6 @@ function placeSlices(sheet: MarkSheet, diagram: ChartDiagram, inner: number): Ou
 	return outside;
 }
 
-/**
- * A label within 20° of straight up or down may take either side, so a run of thin slices
- * near the top or bottom splits across both columns. Only the fuller side gives labels away,
- * nearest the vertical first; their leaders stay farther out than the pie's rim.
- */
 function balanceSides(outside: OutsideLabel[]): void {
 	const count = (side: 1 | -1) => outside.filter((entry) => entry.side === side).length;
 	const nearVertical = (entry: OutsideLabel) => Math.abs(Math.cos(entry.slice.mid));
@@ -164,15 +155,10 @@ function balanceSides(outside: OutsideLabel[]): void {
 			entry.side = entry.side === 1 ? -1 : 1;
 }
 
-/** How far round from its column's level a label's slice sits, past the vertical for swapped ones. */
 function sweep(entry: OutsideLabel): number {
 	return Math.atan2(Math.abs(Math.sin(entry.slice.mid)), entry.side * Math.cos(entry.slice.mid));
 }
 
-/**
- * Labels above the pie's equator stack upward and those below stack downward, in sweep order,
- * so every leader runs outward from its slice: none crosses the pie, another leader or a label.
- */
 function stackColumn(entries: readonly OutsideLabel[]): { entry: OutsideLabel; top: number }[] {
 	const upper = entries
 		.filter((entry) => entry.preferred < 0)

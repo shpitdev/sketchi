@@ -7,11 +7,8 @@ import {
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** Captions at each date's own granularity, with shared context stated once. */
 export interface TimelineCaptions {
-	/** The shared day and/or timezone, shown once above the axis. */
 	readonly header?: string;
-	/** Caption per event id; ordered timelines have none. */
 	readonly events: ReadonlyMap<string, string>;
 	readonly today?: string;
 }
@@ -35,7 +32,6 @@ function zoneName(offsetMinutes: number): string {
 	return `UTC${offsetMinutes < 0 ? "-" : "+"}${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
 }
 
-/** Instants show in their shared offset, or in UTC when offsets differ. */
 function localDate(date: TimelineDate, offsetMinutes: number): LocalDate {
 	if (date.granularity !== "instant") return { granularity: date.granularity, ...date.fields };
 	// @effect-diagnostics-next-line globalDate:off -- The caption formats an explicit calendar timestamp, not the host clock.
@@ -52,10 +48,6 @@ function localDate(date: TimelineDate, offsetMinutes: number): LocalDate {
 	};
 }
 
-/**
- * Human captions: `09:05` under a shared-day header, otherwise `Sep 1` with
- * the year on the first caption and wherever it changes. Never raw ISO.
- */
 export function timelineCaptions(diagram: TimelineDiagram): TimelineCaptions {
 	const parsed = new Map<string, TimelineDate>();
 	for (const value of [
@@ -147,7 +139,6 @@ const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 const YEAR = 365.2425 * DAY;
 
-/** Milliseconds in each unit a break states its time in. */
 export const TIMELINE_DURATION_UNITS = {
 	millisecond: 1,
 	second: SECOND,
@@ -158,11 +149,6 @@ export const TIMELINE_DURATION_UNITS = {
 	year: YEAR,
 } as const;
 
-/**
- * A span of time in the unit a reader would use for it, rounded: `99
- * milliseconds`, `1.5 seconds`, `45 minutes`, `36 hours`, `24 days`,
- * `5 months`, `4.3 years`.
- */
 export function timelineDurationCaption(milliseconds: number): string {
 	const count = (value: number, unit: keyof typeof TIMELINE_DURATION_UNITS) =>
 		`${value} ${unit}${value === 1 ? "" : "s"}`;

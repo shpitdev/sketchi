@@ -62,10 +62,8 @@ function resolveType(rest: Record<string, unknown>): {
 	readonly squashed: string | undefined;
 } {
 	let raw = take(rest, ["type", "component", "widget", "element"]);
-	// A chart kind written as the type is a chart of that kind.
 	if (raw === undefined && typeof rest["kind"] === "string") {
 		const kind = squash(rest["kind"]);
-		// "kind" names the component ("column" is a layout column), or, as "line" alone, a chart.
 		const component =
 			(WIREFRAME_COMPONENT_TYPES as readonly string[]).includes(kind) ||
 			alias(TYPE_ALIASES, kind) !== undefined;
@@ -75,7 +73,6 @@ function resolveType(rest: Record<string, unknown>): {
 			delete rest["kind"];
 		}
 	}
-	// A text styled as a heading ("variant": "heading", "style": "h2") is that heading.
 	if (typeof raw === "string" && squash(raw) === "text") {
 		const key = Option.getOrUndefined(
 			Arr.findFirst(["variant", "style"], (name) => {
@@ -138,7 +135,6 @@ function resolveWords(
 		const children = take(rest, CHILDREN_KEYS, true);
 		const title = take(rest, TITLE_KEYS);
 		if (title !== undefined) resolved["title"] = words(title);
-		// A container's items written as components are its children.
 		const items = rest["items"];
 		const nested = Arr.isArray(items) && Arr.some(items, Predicate.isObject) ? items : undefined;
 		if (nested) delete rest["items"];
@@ -160,7 +156,6 @@ function resolvePlaceholder(
 	resolved: Record<string, unknown>,
 ): void {
 	if (!PLACEHOLDER_TYPES.has(type)) return;
-	// A closed select draws only the option it shows.
 	const value = take(
 		rest,
 		type === "select"
@@ -169,7 +164,6 @@ function resolvePlaceholder(
 	);
 	if (value !== undefined) resolved["value"] = words(value);
 	if (type === "select") take(rest, ["items", "options", "choices"]);
-	// A search bar has no label; whatever it says is its placeholder.
 	const placeholder = take(
 		rest,
 		type === "search"
@@ -254,7 +248,6 @@ function resolveButton(
 }
 
 function titledTable(input: Record<string, unknown>, rest: Record<string, unknown>): unknown {
-	// A table has no title of its own; a titled one sits in a section with that title.
 	const caption = take(rest, ["title", "caption", "heading", "name", "label"]);
 	if (caption === undefined) return undefined;
 	const {
@@ -277,7 +270,6 @@ function resolveTable(rest: Record<string, unknown>, resolved: Record<string, un
 	if (Arr.isArray(headers)) resolved["columns"] = Arr.map(headers, itemText);
 	else if (headers !== undefined) resolved["columns"] = headers;
 	const rows = take(rest, ["rows", "data", "rowCount"], true);
-	// "rows": "3" is three rows; "rows": "placeholder" names no count, so the table draws its default.
 	const count = typeof rows === "string" ? Number(rows) : undefined;
 	resolved["rows"] = Arr.isArray(rows)
 		? Math.max(1, Math.min(WIREFRAME_MAX_ROWS, rows.length))
@@ -329,15 +321,6 @@ function resolveArrangement(
 	} else if (align !== undefined) resolved["align"] = align;
 }
 
-/**
- * Read the ways people write a wireframe into the canonical shape: `pages`
- * or `views` for screens, a lone screen's components at the top, `title` or
- * `label` for a screen's name, `components` or `elements` for children,
- * `phone` or `web` for a device, type names such as `paragraph`, `dialog`,
- * `dropdown` or `switch`, and each widget's words under whichever of `text`,
- * `label` or `title` it names them. A screen without an id takes one from its
- * name.
- */
 function resolveWireframeShorthand(input: unknown): unknown {
 	if (!Predicate.isObject(input)) return input;
 	const chart: Record<string, unknown> = { ...input };

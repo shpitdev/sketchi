@@ -32,7 +32,6 @@ import {
 	layoutToggle,
 } from "./widget-layouts";
 
-/** Lay a component out at `width`, which is never below its min. */
 export function layoutComponent(
 	component: WireframeComponent,
 	context: Context,
@@ -85,7 +84,6 @@ export function layoutComponent(
 	}
 }
 
-/** Children down a column at `width`: fields stretch unless the column centers or ends them. */
 function stackColumn(
 	children: readonly WireframeComponent[],
 	context: Context,
@@ -111,7 +109,6 @@ function stackColumn(
 	return { laid, height: Math.max(0, y - gap) };
 }
 
-/** Children across a row at `width`, wrapping onto new lines rather than overflowing. */
 function arrangeRow(
 	children: readonly WireframeComponent[],
 	context: Context,
@@ -233,7 +230,6 @@ function arrangeGrid(
 	return { laid, height: Math.max(0, y - gap) };
 }
 
-/** A container's title, drawn as a heading-sized line at its top. */
 function containerTitle(
 	component: WireframeComponent,
 	context: Context,
@@ -268,8 +264,6 @@ function layoutContainer(
 	const title = fitted?.text;
 	const titleSize = fitted?.size ?? containerTitleSize(type, context);
 	const close = type === "modal" ? wrap("×", 24, 20) : undefined;
-	// A modal's close mark keeps a row of its own above the content, title or none.
-	// A title shares the height of the tallest beside it, so what follows each lines up.
 	const headHeight = Math.max(
 		title ? Math.max(title.height, titleHeight ?? 0) : 0,
 		close?.height ?? 0,
@@ -280,7 +274,6 @@ function layoutContainer(
 	let flow: WireframeFlow;
 	const paths = children.map((_, index) => `${path}.${index}`);
 	if (ROWS.has(type)) {
-		// A header's or footer's title leads its row as the product name.
 		const items: WireframeComponent[] = component.title
 			? [{ type: "heading", text: component.title }, ...children]
 			: [...children];
@@ -344,10 +337,6 @@ function layoutContainer(
 	};
 }
 
-/**
- * Lay out a line of siblings, then again with every title as tall as the
- * tallest, so the values in a row of cards sit level whatever their titles wrap to.
- */
 function layoutLine(lay: (titleHeight?: number) => Laid[]): Laid[] {
 	const first = lay();
 	const titles = first.flatMap((item) =>

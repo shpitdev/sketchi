@@ -2,9 +2,7 @@
 import { Result } from "effect";
 import { parseVennDiagram, type VennDiagram } from "./document";
 
-/** Venn diagrams that stress the layout: heavy regions, counts, long and non-Latin text. */
 export const vennStressFixtures = {
-	/** Two sets, every region listed, the overlap labeled. */
 	twoSets: parseVennDiagram({
 		id: "ios-android",
 		title: "iOS vs Android",
@@ -26,7 +24,6 @@ export const vennStressFixtures = {
 			},
 		],
 	}).pipe(Result.getOrThrow),
-	/** Twelve items in the middle of three sets. */
 	heavyCenter: parseVennDiagram({
 		id: "heavy-center",
 		title: "Features in every plan",
@@ -57,7 +54,6 @@ export const vennStressFixtures = {
 			},
 		],
 	}).pipe(Result.getOrThrow),
-	/** Twelve items in the overlap of two sets, one in each side. */
 	heavyLens: parseVennDiagram({
 		id: "heavy-lens",
 		title: "Python and JavaScript",
@@ -88,7 +84,6 @@ export const vennStressFixtures = {
 			},
 		],
 	}).pipe(Result.getOrThrow),
-	/** Long items in each set alone, custom colors including a dark one. */
 	heavySingles: parseVennDiagram({
 		id: "heavy-singles",
 		title: "Plan tiers",
@@ -130,7 +125,6 @@ export const vennStressFixtures = {
 			{ sets: ["basic", "pro", "enterprise"], items: ["Mobile apps"] },
 		],
 	}).pipe(Result.getOrThrow),
-	/** Counts instead of items, and set labels at their 40-character limit. */
 	counts: parseVennDiagram({
 		id: "counts",
 		title: "On-call coverage",
@@ -145,7 +139,6 @@ export const vennStressFixtures = {
 			{ sets: ["support", "platform"], label: "Shared on-call rotation", count: 12 },
 		],
 	}).pipe(Result.getOrThrow),
-	/** Three sets and nothing in them. */
 	empty: parseVennDiagram({
 		id: "empty",
 		title: "Pets",
@@ -156,7 +149,6 @@ export const vennStressFixtures = {
 			{ id: "birds", label: "Birds" },
 		],
 	}).pipe(Result.getOrThrow),
-	/** Wide glyphs in every region. */
 	cjk: parseVennDiagram({
 		id: "cjk",
 		title: "East Asian scripts",

@@ -12,7 +12,6 @@ import { type Context } from "./layout-context";
 import { placeTexts, type PlacedText } from "./mark-placement";
 import { columnWidth, measure } from "./measure";
 
-/** Containers drawn with an outline or band, which group everything inside them. */
 const GROUPING: ReadonlySet<string> = new Set([
 	"header",
 	"footer",
@@ -22,15 +21,12 @@ const GROUPING: ReadonlySet<string> = new Set([
 	"modal",
 ]);
 
-/** A component box in screen coordinates, for checks that read a layout back. */
 export interface WireframeLayoutComponent {
 	readonly path: string;
 	readonly type: WireframeComponentType;
 	readonly box: Box;
-	/** The path of the component that holds it; undefined at the top of its screen. */
 	readonly parent: string | undefined;
 	readonly flow?: WireframeFlow;
-	/** Drawn over the rest of its screen: a modal and everything in it. */
 	readonly overlay: boolean;
 	readonly group: string;
 }
@@ -39,12 +35,10 @@ interface WireframeLayoutScreen {
 	readonly id: string;
 	readonly device: WireframeDevice;
 	readonly frame: Box;
-	/** The screen's own frame width grew past its device to fit a word. */
 	readonly widened: boolean;
 	readonly components: readonly WireframeLayoutComponent[];
 }
 
-/** A control that opens another screen, and whether its arrow found a route. */
 interface WireframeLayoutNavigation {
 	readonly screen: string;
 	readonly path: string;
@@ -62,7 +56,6 @@ export interface PlacedScreen {
 	readonly width: number;
 	readonly height: number;
 	readonly widened: boolean;
-	/** Top-level components, positioned relative to the screen. */
 	readonly laid: Laid[];
 	readonly scrim: boolean;
 	readonly modals: ReadonlySet<string>;
@@ -220,7 +213,6 @@ export function layoutScreen(screen: WireframeScreen): PlacedScreen {
 		modalTop += item.height + device.gap;
 	}
 	height = Math.max(height, modalTop - device.gap + device.pad);
-	// Screen order: header, body, sidebars, footer, then modals over all of them.
 	laid.push(...bodyItems, ...sideItems, ...footerItems, ...modalItems);
 	const backdrop = headers.length + footers.length + body.length + sidebars.length > 0;
 	return {
@@ -234,11 +226,6 @@ export function layoutScreen(screen: WireframeScreen): PlacedScreen {
 	};
 }
 
-/**
- * Screens in rows that read left to right, as many to a row as keeps the
- * sheet within MAX_ASPECT, then balanced over those rows: four desktop
- * screens sit two by two rather than three over one.
- */
 export function arrangeScreens(placed: readonly PlacedScreen[]): { x: number; y: number }[] {
 	const arrangement = (perRow: number) => {
 		const origins: { x: number; y: number }[] = [];

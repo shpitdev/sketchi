@@ -142,13 +142,8 @@ function read(scene: CanvasSpec): Readout {
 	};
 }
 
-/** Value-bearing text: bar and point values, data-table cells and pie labels. */
 const VALUE_TEXT = /^chart:(value|table|slice-label):/u;
 
-/**
- * Every authored number, category, series name and axis title is drawn as
- * text, formatted as the renderer formats it: nothing is left to subtraction.
- */
 function drawnDataProblems(diagram: ChartDiagram, scene: CanvasSpec): string[] {
 	const problems: string[] = [];
 	const texts = scene.elements.filter((element): element is TextElement => element.type === "text");
@@ -177,7 +172,6 @@ function drawnDataProblems(diagram: ChartDiagram, scene: CanvasSpec): string[] {
 	return problems;
 }
 
-/** Every layout promise a chart makes, read from its scene alone. Each problem starts with its kind. */
 function chartProblems(diagram: ChartDiagram, scene: CanvasSpec): string[] {
 	const problems = drawnDataProblems(diagram, scene);
 	const readout = read(scene);
@@ -188,7 +182,6 @@ function chartProblems(diagram: ChartDiagram, scene: CanvasSpec): string[] {
 			if (overlaps(box, other.box))
 				problems.push(`text-overlap: ${element.id} overlaps ${other.element.id}`);
 	});
-	// Text sits fully inside a bar or clear of it, and clear of every marker and legend key.
 	for (const { element, box } of readout.texts) {
 		for (const bar of readout.bars) {
 			const barBox = nodeBox(bar.element);
@@ -199,7 +192,6 @@ function chartProblems(diagram: ChartDiagram, scene: CanvasSpec): string[] {
 			if (overlaps(box, nodeBox(mark)))
 				problems.push(`text-covers-mark: ${element.id} covers ${mark.id}`);
 	}
-	// No line runs through text: series lines, leaders, gridlines, the baseline and the axis.
 	for (const line of readout.lines) {
 		if (/^chart:(legend|table-key):/u.test(line.id)) continue;
 		for (const { element, box } of readout.texts)
@@ -217,7 +209,6 @@ function chartProblems(diagram: ChartDiagram, scene: CanvasSpec): string[] {
 	if (diagram.kind === "bar") problems.push(...barProblems(diagram, scene, readout));
 	if (diagram.kind === "pie") problems.push(...pieProblems(diagram, scene, readout));
 	if (diagram.kind === "bar" || diagram.kind === "pie")
-		// Every category is named once, its words whole.
 		diagram.categories.forEach((category, index) => {
 			const id = diagram.kind === "pie" ? `chart:slice-label:${index}` : `chart:category:${index}`;
 			const words = readout.texts
@@ -242,7 +233,6 @@ function barProblems(diagram: ChartDiagram, scene: CanvasSpec, readout: Readout)
 	for (const { rate, length, value } of rates)
 		if (!(Math.abs(rate * value - reference * value) < 0.6))
 			problems.push(`bar-length: bar of ${value} drawn ${length}`);
-	// Unstacked bars all grow from the zero baseline.
 	const baseline = scene.elements.find(
 		(element): element is LineElement => element.id === "chart:baseline",
 	);
@@ -288,14 +278,12 @@ function pieProblems(diagram: ChartDiagram, scene: CanvasSpec, readout: Readout)
 		sum += degrees;
 		const label = readout.texts.find((text) => text.element.id === `chart:slice-label:${index}`);
 		if (!label) continue;
-		// Each label states value ÷ total at the chart's precision.
 		const stated = /(<)?(\d+(?:\.\d+)?)%/u.exec(label.element.text.split("\n").at(-1)!);
 		if (
 			!stated ||
 			(!stated[1] && Math.abs(Number(stated[2]) - expected / 3.6) > 0.5 * 10 ** -decimals + 1e-9)
 		)
 			problems.push(`slice-share: label ${index} "${label.element.text}"`);
-		// Labels inside a slice sit inside its polygon; outside labels stay off the pie.
 		const inside = corners(label.box).every((corner) =>
 			insidePolygon(corner, polygonPoints(element)),
 		);
@@ -304,7 +292,6 @@ function pieProblems(diagram: ChartDiagram, scene: CanvasSpec, readout: Readout)
 		);
 		if (!inside && !outside) problems.push(`label-straddles-pie: label ${index}`);
 	}
-	// Leaders stay off the pie and never cross one another.
 	const leaders = readout.lines.filter((line) => line.id.startsWith("chart:leader:"));
 	const owner = (id: string) => id.split(":")[2];
 	for (const [index, leader] of leaders.entries()) {
@@ -324,7 +311,6 @@ function pieProblems(diagram: ChartDiagram, scene: CanvasSpec, readout: Readout)
 			)
 				problems.push(`leaders-cross: ${leader.id} crosses ${other.id}`);
 	}
-	// Slices too thin to draw are left out, and only those.
 	const visible = (value: number) => (value / total) * 2 * Math.PI > 0.0035;
 	const drawn = values.filter(visible).length;
 	const missing = values.reduce(
@@ -337,7 +323,6 @@ function pieProblems(diagram: ChartDiagram, scene: CanvasSpec, readout: Readout)
 	return problems;
 }
 
-/** Render a chart and require a valid canvas, a valid export and no layout problem. */
 function expectReadableChart(diagram: ChartDiagram): CanvasSpec {
 	const scene = renderChartDiagram(diagram);
 	expect(getCanvasValidationIssues(scene), diagram.id).toEqual([]);

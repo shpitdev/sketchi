@@ -35,7 +35,6 @@ const TITLES = [
 const DEPARTMENTS = ["Engineering", "Product", "Sales", "Customer Success", "Finance", "法務"];
 const LABELS = ["matrix", "clinical systems", "for the platform migration program"];
 
-/** A seeded random number source: a 32-bit LCG in exact integer arithmetic. */
 function seeded(start: number) {
 	let seed = start >>> 0;
 	const random = () => {
@@ -48,11 +47,6 @@ function seeded(start: number) {
 	};
 }
 
-/**
- * Seeded random org charts of every shape: a few people or a hundred, flat,
- * deep, bushy or one wide team, with assistants, dotted lines, departments
- * (sometimes as regions), avatars, long and non-Latin names, and forests.
- */
 function randomCharts(count: number, start: number): OrgChartDiagram[] {
 	const { random, pick } = seeded(start);
 	return Array.from({ length: count }, (_, index) => {
@@ -135,7 +129,6 @@ function randomCharts(count: number, start: number): OrgChartDiagram[] {
 	});
 }
 
-/** The export's width over its height, as hosted PNGs frame it. */
 const aspect = (scene: CanvasSpec) => (scene.width - 40) / (scene.height - 40);
 
 /** CI draws a small fixed sample; `ORG_CHART_FUZZ=full` runs the local proof. */
@@ -146,7 +139,6 @@ const SEEDS = FULL ? [11, 29, 47] : [11];
 describe("org chart fuzz", () => {
 	for (const seed of SEEDS)
 		it(`draws ${CHARTS} random charts of seed ${seed} cleanly`, () => {
-			// Every export is valid, and no card, reporting line or region is ever wrong.
 			const defects: string[] = [];
 			// Dotted lines, their labels and the bounds of a random tree may fall short on
 			// rare shapes no organization has; they stay under two charts in a hundred.
@@ -156,7 +148,6 @@ describe("org chart fuzz", () => {
 				const exported = convertSceneToExcalidraw(scene);
 				const dotted = (id: string) =>
 					id.startsWith("edge:dotted:") || id.startsWith("text:dotted:");
-				// A dotted line's label never covers a card, whatever its route.
 				const short = (issue: { code: string; elementId: string }) =>
 					dotted(issue.elementId) && issue.code !== "label-over-card";
 				const problems = [
@@ -186,7 +177,6 @@ describe("org chart fuzz", () => {
 				const name = `${diagram.id} (${diagram.people.length} people)`;
 				if (problems.length > 0) defects.push(`${name}: ${problems.slice(0, 3).join("; ")}`);
 				if (shortfall.length > 0) shortfalls.push(`${name}: ${shortfall.slice(0, 3).join("; ")}`);
-				// With a label on every dotted line, the export stays valid and no label covers a card.
 				if (diagram.dottedLines.length === 0) continue;
 				const labeled = renderOrgChartDiagram({
 					...diagram,

@@ -4,7 +4,6 @@ import { textBounds } from "./mark-placement";
 import { type NavigationPoint, routeNavigations } from "./navigation-routes";
 import { type PlacedScreen, type ScreenComponent, wireframeFrameName } from "./screen-layout";
 
-/** A control that opens another screen, and the route its arrow takes when one reaches. */
 export interface ScreenNavigation {
 	readonly screen: string;
 	readonly path: string;
@@ -19,7 +18,6 @@ interface NavigationSource {
 	readonly target: string;
 	readonly control: "button" | "link";
 	readonly box: Box;
-	/** The containers around it, which its arrow may cross on the way out. */
 	readonly ancestors: ReadonlySet<string>;
 }
 
@@ -35,17 +33,12 @@ function navigationSources(
 	});
 }
 
-/**
- * Where a screen's control may route: clear of every other screen and name and
- * of everything on its own screen but the containers around it.
- */
 function obstacles(
 	source: NavigationSource,
 	screen: PlacedScreen,
 	entries: readonly ScreenComponent[],
 ): Box[] {
 	const { path, ancestors } = source;
-	// A control on a modal runs over what the modal's backdrop dims.
 	const overlay = entries.find((entry) => entry.item.path === path)?.overlay === true;
 	const scrimAt = screen.scrim ? entries.findIndex((entry) => entry.overlay) : -1;
 	return [
@@ -66,7 +59,6 @@ function obstacles(
 	];
 }
 
-/** One route per control that opens a screen, from its side to the screen's frame. */
 export function screenNavigations(
 	placed: readonly PlacedScreen[],
 	origins: readonly { x: number; y: number }[],

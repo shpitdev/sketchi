@@ -34,19 +34,15 @@ import {
 	sourcePorts,
 } from "./task-ports";
 
-/** A route keeps this far off its own predecessor and successor, but for its runs out of and into them. */
 const OWN_CLEARANCE = 3;
 
-/** Bars, labels and the plot's edge: what a route avoids that never moves as routes land. */
 function fixedObstacles({ routing, dependency }: Placement): RouteObstacle[] {
 	return [
 		...[...routing.markBoxes].flatMap(([id, box]): RouteObstacle[] =>
 			id !== dependency.from && id !== dependency.to
 				? [{ box, clearance: BAR_CLEARANCE, sideClearance: BAR_SIDE_CLEARANCE }]
 				: routing.chart.schedules.get(id)!.milestone
-					? // A diamond: its inner square, a thin cross out to its vertices, and its bounds'
-						// sides, which runs may cross but not follow.
-						[
+					? [
 							{ box: inscribed(box), clearance: OWN_CLEARANCE, own: true },
 							...diamondCross(box).map((arm) => ({ box: arm, clearance: 0.5, own: true })),
 							...boundsSides(box).map((side) => ({
@@ -62,7 +58,6 @@ function fixedObstacles({ routing, dependency }: Placement): RouteObstacle[] {
 	];
 }
 
-/** Where a route may leave its predecessor. */
 function routeSources(
 	placement: Placement,
 	trunkPorts: ReadonlyMap<string, RoutePort>,
@@ -70,10 +65,7 @@ function routeSources(
 	const { routing, dependency, source, target, sourceMilestone, targetMilestone, below } =
 		placement;
 	return [
-		// Where earlier routes leave the predecessor, so this one may share their trunk.
 		...trunkPorts.values(),
-		// Out of a bar's right end with a shorter lead, to turn straight into a successor's top or
-		// bottom entry just past it: a tiny successor starting at the bar's end takes one elbow.
 		...(sourceMilestone || source.right - source.left < RIGHT_EXIT_WIDTH
 			? []
 			: (targetMilestone
@@ -92,33 +84,22 @@ function routeSources(
 						cost: 2,
 						lead: x - source.right,
 					}))),
-		...sourcePorts(
-			source,
-			sourceMilestone,
-			below,
-			targetMilestone ? center(target) : undefined,
-			// Exits from which a route drops straight into the successor's top or bottom entries,
-			// turns once into its side entries, or passes straight down beside another bar.
-			[
-				...(targetMilestone
-					? [target.left - ELBOW_RUN, target.left + (target.right - target.left) / 4 - ELBOW_RUN]
-					: [
-							target.left - ELBOW_RUN,
-							...ENTRY_INSETS.filter((inset) => target.left + inset <= target.right - 3).map(
-								(inset) => target.left + inset,
-							),
-						]),
-				...[...routing.markBoxes].flatMap(([id, box]) =>
-					id === dependency.from || id === dependency.to
-						? []
-						: besideBar(box, routing.chart.forward),
-				),
-			],
-		),
+		...sourcePorts(source, sourceMilestone, below, targetMilestone ? center(target) : undefined, [
+			...(targetMilestone
+				? [target.left - ELBOW_RUN, target.left + (target.right - target.left) / 4 - ELBOW_RUN]
+				: [
+						target.left - ELBOW_RUN,
+						...ENTRY_INSETS.filter((inset) => target.left + inset <= target.right - 3).map(
+							(inset) => target.left + inset,
+						),
+					]),
+			...[...routing.markBoxes].flatMap(([id, box]) =>
+				id === dependency.from || id === dependency.to ? [] : besideBar(box, routing.chart.forward),
+			),
+		]),
 	];
 }
 
-/** Search a route; boxed in, it may pass closer behind other arrowheads and through reserved entries. */
 function searchRoute(
 	{ routing, dependency }: Placement,
 	fixed: readonly RouteObstacle[],
@@ -143,7 +124,6 @@ function searchRoute(
 	);
 }
 
-/** Whether a run down or up column `x` to `to` passes clear of every mark between. */
 function clearDown(
 	{ routing, dependency, source, below }: Placement,
 	x: number,
@@ -161,10 +141,6 @@ function clearDown(
 	);
 }
 
-/**
- * Whether a route can reach a join without doubling back: down or up a column it can leave its
- * predecessor by, or one beside a mark, clear of every mark between, then on into the join.
- */
 function reachable(
 	placement: Placement,
 	columns: readonly number[],
@@ -182,7 +158,6 @@ function reachable(
 			);
 }
 
-/** Whether a join's share of the run lies along no other route: none but those ending where the run does. */
 function alongNone(routing: Routing, port: RoutePort, run: RouteSegment): boolean {
 	return !routing.routed.some(
 		(segment) =>
@@ -195,11 +170,6 @@ function alongNone(routing: Routing, port: RoutePort, run: RouteSegment): boolea
 	);
 }
 
-/**
- * A route that doubles back into its own entry may instead join the last run of an earlier
- * arrival and share its entry, when that costs less and runs forward. A join is worth a search
- * only where a route can reach it without doubling back.
- */
 function joinedRoute(
 	placement: Placement,
 	fixed: readonly RouteObstacle[],
@@ -239,11 +209,6 @@ function joinedRoute(
 	return shared;
 }
 
-/**
- * A hook back into a later top or bottom entry runs on along its gutter to an entry nearer the
- * successor's start where it can, so its last turn keeps clear of its arrowhead: the last
- * arrival only, as an earlier one would take the entry a later one drops straight into.
- */
 function onToStart(
 	{ routing, dependency }: Placement,
 	request: RouteRequest,
@@ -286,7 +251,6 @@ function onToStart(
 	return points;
 }
 
-/** The best route for one dependency around everything placed so far. */
 export function placeRoute(
 	routing: Routing,
 	dependency: Dependency,
@@ -300,9 +264,6 @@ export function placeRoute(
 	const { source, target, below } = placement;
 	const ports = entryPorts(placement);
 	const open = openEntries(placement, ports);
-	// The last runs of earlier routes into the same successor, which this one may join to share
-	// their entry where its own would cost a detour: those heading its way, at or past where it
-	// can leave its predecessor.
 	const joins = (arriving.get(dependency.to) ?? []).filter((segment) => {
 		const direction = routeDirection(segment);
 		return (
@@ -311,7 +272,6 @@ export function placeRoute(
 			(direction % 2 === 0 || (direction === 1) === below)
 		);
 	});
-	// The first runs of earlier routes out of the same predecessor, and where they leave it.
 	const trunks = (leaving.get(dependency.from) ?? []).filter((segment) =>
 		routing.firstRuns.has(segment),
 	);
@@ -325,7 +285,6 @@ export function placeRoute(
 			];
 		}),
 	);
-	// Arrowheads and reserved entries grow as routes land.
 	const fixed = fixedObstacles(placement);
 	const others = (id: string) => id !== dependency.from && id !== dependency.to;
 	const routeRequest: RouteRequest = {
@@ -340,8 +299,6 @@ export function placeRoute(
 					: reservedEntries(routing, id).map((box) => ({ box, clearance: 0 })),
 			),
 		],
-		// Going back starts a short jog behind the predecessor's start, or before an earlier
-		// successor's.
 		behind:
 			Math.min(source.left, target.left - ROUTE_APPROACH - BAR_SIDE_CLEARANCE - ROUTE_SEPARATION) -
 			FORWARD_SLACK,
@@ -391,7 +348,6 @@ function startPlacement(routing: Routing, dependency: Dependency): Placement {
 		targetMilestone: chart.schedules.get(dependency.to)!.milestone,
 		below: rowOf.get(dependency.to)! > rowOf.get(dependency.from)!,
 		taken: routing.entries.get(dependency.to) ?? [],
-		// Where it can leave its predecessor, from which earlier arrivals' last runs are worth joining.
 		leaves: sourceMilestone
 			? center(source) - (source.right - source.left) / 4
 			: Math.max(source.left + 2, source.right - EXIT_INSETS.at(-1)!),
@@ -424,7 +380,6 @@ function corridorFallback(placement: Placement, trunks: readonly RouteSegment[])
 	return fallback;
 }
 
-/** Place every dependency in order, each around the ones before it. */
 export function placeAll(routing: Routing): void {
 	routing.dependencies.forEach((dependency, index) => {
 		const points = placeRoute(routing, dependency);

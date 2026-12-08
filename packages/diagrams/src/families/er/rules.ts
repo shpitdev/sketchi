@@ -1,6 +1,5 @@
 import type { RuleSource } from "../rule-source";
 
-/** How a request becomes an ER diagram; see FLOWCHART_RULES. */
 export const ER_RULES = {
 	fields:
 		'Each field is one string "name type markers": "id uuid PK", "order_id uuid PK FK" (composite), "email text UK", "note text?" (nullable), "parent_id int? FK", with type optional.',

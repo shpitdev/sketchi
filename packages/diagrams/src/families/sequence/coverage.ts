@@ -10,7 +10,6 @@ import {
 } from "../request-coverage";
 import type { SequenceDiagram, SequenceParticipant } from "./document";
 
-/** What a sequence diagram can miss of the messages its request lists one per line. */
 type SequenceCoverageCode = "sequence_message_missing" | "sequence_order_changed";
 
 const MESSAGE_LINE =
@@ -86,7 +85,6 @@ function messageLinks(diagram: SequenceDiagram): string[] {
 	return diagram.messages.map((message) => linkLabel(names, message.source, message.target));
 }
 
-/** Whether a repair keeps every participant and message. */
 function keepsSequenceStructure(
 	_request: string,
 	original: SequenceDiagram,

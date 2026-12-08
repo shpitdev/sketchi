@@ -1,7 +1,6 @@
 import type { RuleSource } from "../rule-source";
 import { GANTT_MAX_PHASES, GANTT_MAX_TASKS } from "./document";
 
-/** How a request becomes a Gantt chart; see FLOWCHART_RULES. */
 export const GANTT_RULES = {
 	tasks:
 		"Return tasks with unique id, label, start (YYYY-MM-DD), and end (last day, inclusive) or duration (calendar days counting start). A milestone is milestone: true with start only. Never supply coordinates.",

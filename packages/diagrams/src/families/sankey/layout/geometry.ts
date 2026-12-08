@@ -21,7 +21,6 @@ export function polygonBounds(points: readonly Point[]): SankeyBox {
 	return { left, top, right, bottom };
 }
 
-/** The point at t along a band edge's curve: horizontal at both ends, as Sankey links are drawn. */
 export function curvePoint(x0: number, y0: number, x1: number, y1: number, t: number): Point {
 	const xm = (x0 + x1) / 2;
 	const u = 1 - t;
@@ -31,7 +30,6 @@ export function curvePoint(x0: number, y0: number, x1: number, y1: number, t: nu
 	};
 }
 
-/** The y of a band edge's curve at `x`, clamped to its straight leads outside it. */
 export function curveYAt(x0: number, y0: number, x1: number, y1: number, x: number): number {
 	if (x <= x0) return y0;
 	if (x >= x1) return y1;

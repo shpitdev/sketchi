@@ -16,7 +16,6 @@ import {
 	type VennLayout,
 } from "./layout";
 const VENN_SET_ROLE = "venn-set";
-/** A set's circle keeps its role only while it still reads as one: an unlabeled ellipse on its set id. */
 export function isStructurallyValidVennSet(element: {
 	readonly id: string;
 	readonly nodeId: string;
@@ -32,11 +31,8 @@ export function isStructurallyValidVennSet(element: {
 }
 const PADDING = 40;
 const INK = SKETCHI_DIAGRAM_PALETTE.ink;
-/** Fills are translucent so each overlap reads as the blend of its sets. */
 const VENN_FILL_OPACITY = 22;
-/** Text on any region's blended fill keeps at least this contrast. */
 const MIN_TEXT_CONTRAST = 7;
-/** The id of a region's group and texts: its set indexes joined by "+". */
 function vennRegionId(key: readonly number[]): string {
 	return `venn:region:${Arr.join(Arr.map(key, String), "+")}`;
 }
@@ -66,7 +62,6 @@ function contrastRatio(a: string, b: string): number {
 	const lb = luminance(rgb(b));
 	return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 }
-/** The color a region shows: each of its sets' fills composited over the surface in order. */
 function vennRegionFill(
 	surface: string,
 	fills: readonly string[],
@@ -77,7 +72,6 @@ function vennRegionFill(
 	for (const index of key) color = mix(color, rgb(fills[index]!), opacity / 100);
 	return hex(color);
 }
-/** Every non-empty combination of `count` sets, as ascending index lists. */
 function allKeys(count: number): number[][] {
 	const keys: number[][] = [];
 	for (let mask = 1; mask < 1 << count; mask += 1)
@@ -89,10 +83,6 @@ function allKeys(count: number): number[][] {
 		);
 	return keys;
 }
-/**
- * Fill tints for the sets: their own colors, lightened toward white only as far
- * as needed for ink to read on every region's blend.
- */
 function vennFills(surface: string, colors: readonly string[]): string[] {
 	const keys = allKeys(colors.length);
 	for (let step = 0; step <= 10; step += 1) {
@@ -107,7 +97,6 @@ function vennFills(surface: string, colors: readonly string[]): string[] {
 	}
 	return Arr.map(colors, () => "#ffffff");
 }
-/** A set's label color: its own hue, darkened until it reads on the surface. */
 function vennLabelColor(surface: string, color: string): string {
 	for (let step = 0; step <= 20; step += 1) {
 		const shade = hex(mix(rgb(color), [0, 0, 0], step / 20));
@@ -184,12 +173,6 @@ function sceneBounds(layout: VennLayout): VennBox {
 		bottom: Math.max(...Arr.map(boxes, (box) => box.bottom)),
 	};
 }
-/**
- * Render a Venn diagram: a translucent circle per set with its label outside,
- * and each region's label, count or items centred inside that region, clear
- * of every outline. Each set (fill, outline, label) and each region's text is
- * one Excalidraw group.
- */
 export function renderVennDiagram(diagram: VennDiagram): CanvasSpec {
 	const surface = diagram.style.backgroundColor;
 	const layout = layoutVennDiagram(diagram);

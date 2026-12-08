@@ -75,25 +75,16 @@ function enters(box: Box, from: { x: number; y: number }, to: { x: number; y: nu
 }
 
 interface GanttChecks {
-	/** Routes keep apart from one another and from their own ends' edges, not only off each other's lines. */
 	readonly distinct?: boolean;
-	/** A successor in the next row that waits on that row alone, and starts once it ends, has a forward route. */
 	readonly forward?: boolean;
 }
 
-/** Every layout promise a Gantt chart makes, read from its scene and routing work. Each problem starts with its kind. */
 function ganttProblems(
 	diagram: GanttDiagram,
 	{ scene, work }: { readonly scene: CanvasSpec; readonly work: GanttRoutingWork },
 	{ distinct = true, forward = false }: GanttChecks = {},
 ): string[] {
 	const problems: string[] = [];
-	// Routing work is bounded however crowded the plan: per layout, each dependency is placed,
-	// tried in at most two more arrival plans, and rerouted at most twice, within the chart's and
-	// the repairs' search budgets (each may overrun by one route's last search) and the budgets for
-	// weighing kinks and joining another route's last run. A chart whose first layout doesn't read
-	// clean is laid out the earlier way too, and once more clear of every mark where that way runs
-	// too close to one; one whose routes still meet is laid out at most twice more.
 	const dependencies = diagram.tasks.reduce((sum, task) => sum + (task.dependsOn?.length ?? 0), 0);
 	if (work.layouts > 5) problems.push(`layouts: ${work.layouts}`);
 	if (work.placements > 5 * dependencies * work.layouts)
@@ -105,7 +96,6 @@ function ganttProblems(
 	)
 		problems.push(`search-steps: ${work.expansions}`);
 	const readout = readGanttScene(scene);
-	// Ticks are nice and cover the plan; bars sit on their dates.
 	const schedules = diagram.tasks.map((task) => ({ task, schedule: ganttTaskSchedule(task)! }));
 	const first = Math.min(...schedules.map(({ schedule }) => schedule.start));
 	const last = Math.max(
@@ -126,13 +116,11 @@ function ganttProblems(
 		}
 		if (mark.milestone !== schedule.milestone) problems.push(`mark-kind: ${task.id}`);
 		if (Math.abs(mark.start - schedule.start) > 0.05) problems.push(`bar-start: ${task.id}`);
-		// Bars narrower than the minimum draw at the minimum.
 		const end = schedule.milestone
 			? schedule.end
 			: Math.max(schedule.end, schedule.start + GANTT_MIN_BAR_WIDTH / readout.pxPerDay);
 		if (Math.abs(mark.end - end) > 0.05) problems.push(`bar-end: ${task.id}`);
 	}
-	// Text is whole, never overlaps other text or a mark, and stays in the scene.
 	const texts = scene.elements.flatMap((element) =>
 		element.type === "text" ? [textBox(element)] : [],
 	);
@@ -153,8 +141,6 @@ function ganttProblems(
 		if (label?.type !== "text" || label.text.replace(/\n/gu, " ") !== task.label)
 			problems.push(`label-text: ${task.id}`);
 	}
-	// Every dependency is drawn: orthogonal, from its predecessor into its successor, clear of
-	// every other mark and every text.
 	const arrows = scene.elements.filter((element) => element.type === "arrow");
 	if (arrows.length !== dependencies)
 		problems.push(`arrow-count: ${arrows.length} of ${dependencies}`);
@@ -168,7 +154,6 @@ function ganttProblems(
 				if (enters(box, from, to)) problems.push(`arrow-crosses: ${arrow.id} crosses ${box.id}`);
 		});
 	}
-	// No rule crosses text.
 	for (const element of scene.elements) {
 		if (element.type !== "line" || !/^gantt:(grid|minor|axis|band-edge|today)/u.test(element.id))
 			continue;
@@ -181,7 +166,6 @@ function ganttProblems(
 	return problems;
 }
 
-/** Lays a plan out and expects every promise it makes kept, the generic canvas and export checks included. */
 function expectReadableGantt(diagram: GanttDiagram, checks: GanttChecks = {}): CanvasSpec {
 	const layout = layoutGanttDiagram(diagram);
 	const scene = drawGanttScene(layout);
@@ -191,15 +175,9 @@ function expectReadableGantt(diagram: GanttDiagram, checks: GanttChecks = {}): C
 	return scene;
 }
 
-/** Runs keep at least this far beside the ends of the bars and diamonds they pass, and this far above and below them. */
 const MARK_SIDE_GAP = 8;
 const MARK_GAP = 4;
 
-/**
- * Runs that come closer to a bar or diamond they pass but don't connect to than its clearance:
- * a vertical run beside its end, over the height they share, or a horizontal run above or below
- * it, over the width they share.
- */
 function clearanceProblems(
 	arrows: readonly Extract<SceneElement, { type: "arrow" }>[],
 	marks: readonly Box[],
@@ -229,16 +207,13 @@ function clearanceProblems(
 	return problems;
 }
 
-/** Arrows keep this far from another arrow's head, and from the end of its last run. */
 const HEAD_GAP = 4;
-/** The part of a last run its arrowhead covers. */
 const HEAD_LENGTH = 12;
 
 type Run = { readonly from: ScenePoint; readonly to: ScenePoint };
 
 const isHorizontal = (run: Run) => Math.abs(run.from.y - run.to.y) < 0.01;
 
-/** How far two parallel runs overlap along their length, when they lie closer than `gap`. */
 function sideBySide(a: Run, b: Run, gap: number): number {
 	if (isHorizontal(a) !== isHorizontal(b)) return 0;
 	const horizontal = isHorizontal(a);
@@ -253,7 +228,6 @@ function sideBySide(a: Run, b: Run, gap: number): number {
 	return Math.min(aHigh!, bHigh!) - Math.max(aLow!, bLow!);
 }
 
-/** Where a route's last straight stretch begins: the index of its first run in line with its last. */
 function stemStart(runs: readonly Run[]): number {
 	let index = runs.length - 1;
 	while (
@@ -267,13 +241,6 @@ function stemStart(runs: readonly Run[]): number {
 	return index;
 }
 
-/**
- * Every dependency reads as its own line: no other route comes near its arrowhead, no two
- * routes run together, and none runs along the edge of its own predecessor or successor.
- * Routes out of one predecessor may share their first run, and routes into one successor their
- * last, as Excalidraw's bound stems allow; one that joined another's last run shares its arrowhead
- * too. Unless `strict`, only lying exactly on another route counts.
- */
 function distinctProblems(scene: CanvasSpec, strict: boolean): string[] {
 	const problems: string[] = [];
 	const arrows = scene.elements.flatMap((element) =>
@@ -309,7 +276,6 @@ function distinctProblems(scene: CanvasSpec, strict: boolean): string[] {
 		for (const { arrow: other, runs: otherRuns } of arrows) {
 			if (other === arrow) continue;
 			const otherEnd = other.points.at(-1)!;
-			// One route joined the other's last run: both end in one arrowhead.
 			const joint =
 				arrow.targetNodeId === other.targetNodeId &&
 				Math.hypot(end.x - otherEnd.x, end.y - otherEnd.y) < 0.01;
@@ -334,7 +300,6 @@ function distinctProblems(scene: CanvasSpec, strict: boolean): string[] {
 				});
 			});
 		}
-		// Past its first run and before its last, a route keeps off its own ends' edges.
 		if (strict)
 			for (const run of runs.slice(1, -1))
 				for (const id of [arrow.sourceNodeId, arrow.targetNodeId]) {
@@ -359,12 +324,6 @@ function distinctProblems(scene: CanvasSpec, strict: boolean): string[] {
 	return problems;
 }
 
-/**
- * A successor in the next row that waits on that row alone, and starts once it ends, always has a
- * forward route, unless that row is a sliver whose other dependencies take the room its exit
- * needs. A route doubles back when some run goes left of both its predecessor's start and the
- * corridor just before its successor's start.
- */
 function backwardProblems(readout: GanttReadout): string[] {
 	const rows = [...readout.marks.values()].toSorted((a, b) => a.top - b.top);
 	return readout.dependencies.flatMap(({ from, to, points }) => {
@@ -396,7 +355,6 @@ function backwardProblems(readout: GanttReadout): string[] {
 const FUZZ_SEEDS = Number(process.env["GANTT_FUZZ_SEEDS"] ?? 4);
 const FUZZ_TIMEOUT = Math.max(60_000, FUZZ_SEEDS * 1_000);
 
-/** Bars narrower than this, with this many dependencies arriving or leaving, have no room for each apart. */
 const SLIVER_WIDTH = 12;
 const SLIVER_ROUTES = 4;
 
@@ -405,8 +363,6 @@ describe("Gantt layout", () => {
 		"keeps every layout invariant across a seeded fuzz of task counts, labels, spans and links",
 		{ timeout: FUZZ_TIMEOUT },
 		() => {
-			// Links here join random tasks in any order, so routes may crowd: they still never lie on
-			// one another or cross a bar or text.
 			for (let seed = 1; seed <= FUZZ_SEEDS; seed += 1)
 				expectReadableGantt(fuzzGantt(seed), { distinct: false });
 		},
@@ -449,7 +405,6 @@ const WORDS = [
 	"sign-off",
 ];
 
-/** A random valid plan: 1–45 tasks over 3 days to 6 years, with phases, milestones and dependencies on earlier tasks. */
 function fuzzGantt(seed: number): GanttDiagram {
 	const next = random(seed);
 	const pick = <T>(values: readonly T[]) => values[Math.floor(next() * values.length)]!;
@@ -499,7 +454,6 @@ function fuzzGantt(seed: number): GanttDiagram {
 	}).pipe(Result.getOrThrow);
 }
 
-/** A plan scheduled like a real one: each task starts once the earlier tasks it depends on end. */
 function scheduledGantt(seed: number): GanttDiagram {
 	const next = random(seed);
 	const pick = <T>(values: readonly T[]) => values[Math.floor(next() * values.length)]!;

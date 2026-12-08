@@ -7,45 +7,30 @@ import { DiagramStyle, SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
 
 const erDiagramType = "er" as const;
 
-/**
- * How many rows of an entity relate to one row of the other entity, drawn at
- * that entity's end of the line: a bar for one, a crow's foot for many, a bar
- * and a foot for one or many, and a ring before the bar or foot when the
- * relationship is optional.
- */
 const ER_CARDINALITIES = ["one", "zero-or-one", "many", "one-or-many", "zero-or-many"] as const;
 const ErCardinalitySchema = Schema.Literals(ER_CARDINALITIES);
 export type ErCardinality = (typeof ER_CARDINALITIES)[number];
 
-/** Larger schemas stop reading as one diagram; split them by area instead. */
 const ER_MAX_ENTITIES = 30;
 const ER_MAX_FIELDS_PER_ENTITY = 40;
 const ER_MAX_FIELDS = 240;
 const ER_MAX_RELATIONSHIPS = 60;
-/** Names and types stay on one line, so their table grows to fit them. */
 const ER_MAX_NAME_LENGTH = 64;
 const ER_MAX_ISSUES = 20;
 
-/** One column of an entity: its name, optional type, and key and null markers. */
 export const ErField = Schema.Struct({
 	name: Schema.NonEmptyString,
 	type: Schema.optionalKey(Schema.NonEmptyString),
-	/** Part of the primary key. */
 	pk: Schema.optionalKey(Schema.Boolean),
-	/** A foreign key: it holds another entity's key. */
 	fk: Schema.optionalKey(Schema.Boolean),
-	/** Unique across the entity's rows. */
 	unique: Schema.optionalKey(Schema.Boolean),
-	/** May be empty; drawn as `?` after the type. */
 	nullable: Schema.optionalKey(Schema.Boolean),
 }).annotate({ identifier: "ErField" });
 
 export interface ErField extends Schema.Schema.Type<typeof ErField> {}
 
-/** One entity, drawn as a table: a band with its name over a row per field. */
 export const ErEntity = Schema.Struct({
 	id: Schema.NonEmptyString,
-	/** The name the table shows; the id when omitted. */
 	name: Schema.optionalKey(Schema.NonEmptyString),
 	fields: Schema.Array(ErField).pipe(
 		Schema.mutable,
@@ -55,12 +40,6 @@ export const ErEntity = Schema.Struct({
 
 export interface ErEntity extends Schema.Schema.Type<typeof ErEntity> {}
 
-/**
- * A relationship between two entities. Each end names an entity id or, when
- * the relationship runs through a column, `entity.field`: the foreign key at
- * one end and the key it references at the other. Each end's cardinality is
- * how many rows of that end's entity relate to one row of the other.
- */
 export const ErRelationship = Schema.Struct({
 	id: Schema.NonEmptyString,
 	from: Schema.NonEmptyString,
@@ -72,12 +51,6 @@ export const ErRelationship = Schema.Struct({
 
 export interface ErRelationship extends Schema.Schema.Type<typeof ErRelationship> {}
 
-/**
- * The canonical entity-relationship diagram: entities with their fields, and
- * the relationships between them. The renderer owns every coordinate. Every
- * surface that accepts, generates, renders or evaluates an ER diagram uses
- * this shape.
- */
 export const ErDiagram = Schema.Struct({
 	id: Schema.NonEmptyString,
 	title: Schema.NonEmptyString,
@@ -94,7 +67,6 @@ export const ErDiagram = Schema.Struct({
 
 export interface ErDiagram extends Schema.Schema.Type<typeof ErDiagram> {}
 
-/** Authored ER input shares the canonical fields, with shorthand rows and optional ids. */
 export const ErDocument = ErDiagram.mapFields(({ type: _type, ...fields }) => ({
 	...fields,
 	id: Schema.optionalKey(ErDiagram.fields.id),
@@ -116,7 +88,6 @@ export const ErDocument = ErDiagram.mapFields(({ type: _type, ...fields }) => ({
 })).annotate({ identifier: "ErDocument" });
 export interface ErDocument extends Schema.Schema.Type<typeof ErDocument> {}
 
-/** Clean authored text and reserve explicit relationship ids before filling omissions. */
 export function normalizeEr(spec: ErDocument): ErDiagram {
 	const title = cleanToolString(spec.title);
 	const cleaned = (value: string | undefined) => (value && cleanToolString(value)) || undefined;
@@ -183,7 +154,6 @@ export const ErValidationIssueCodeSchema = Schema.Literals([
 
 export const ErValidationIssue = Schema.Struct({
 	code: ErValidationIssueCodeSchema,
-	/** Dotted path into the diagram, for example `relationships.[1].to`. */
 	path: Schema.NonEmptyString,
 	message: Schema.NonEmptyString,
 	hint: Schema.NonEmptyString,
@@ -191,12 +161,10 @@ export const ErValidationIssue = Schema.Struct({
 
 export interface ErValidationIssue extends Schema.Schema.Type<typeof ErValidationIssue> {}
 
-/** The name an entity's table shows. */
 export function erEntityName(entity: Pick<ErEntity, "id" | "name">): string {
 	return entity.name ?? entity.id;
 }
 
-/** One end of a relationship: the entity, and the field when it names one. */
 export interface ErEnd {
 	readonly entity: string;
 	readonly field?: string;
@@ -210,14 +178,12 @@ export function parseErEnd(end: string): ErEnd {
 		: { entity: end.slice(0, dot).trim(), field: end.slice(dot + 1).trim() };
 }
 
-/** The key markers a field shows, in reading order: PK, FK, UK. */
 export function erFieldKeys(field: Pick<ErField, "fk" | "pk" | "unique">): string[] {
 	return [field.pk && "PK", field.fk && "FK", field.unique && !field.pk && "UK"].filter(
 		(key): key is string => typeof key === "string",
 	);
 }
 
-/** The key two entity or field names compare by: trimmed, ignoring case. */
 export function erNameKey(name: string): string {
 	return name.trim().toLowerCase();
 }
@@ -444,7 +410,6 @@ export function parseErDiagram(
 	);
 }
 
-/** A small shop: customers place orders of products, line by line. */
 export const erFixture = parseErDiagram({
 	id: "shop-schema",
 	title: "Shop schema",
@@ -521,13 +486,6 @@ const KEY_WORDS: Readonly<Record<string, "pk" | "fk" | "unique" | "nullable">> =
 	"?": "nullable",
 };
 
-/**
- * Read a field written on one line, `name type markers`: `"id uuid PK"`,
- * `"order_id uuid PK FK"`, `"email text UK"`, `"bio text?"` (nullable),
- * `"price numeric(10, 2)"`. Markers (PK, FK, UK or UNIQUE, NULL) close the
- * line, or open it before the name; `NOT NULL` is dropped. The type is
- * whatever lies between, and may be omitted.
- */
 export function parseErFieldShorthand(line: string): {
 	name: string;
 	type?: string;
@@ -603,7 +561,6 @@ const CARDINALITY_ALIASES: Readonly<Record<string, ErCardinality>> = {
 	"many-optional": "zero-or-many",
 };
 
-/** A cardinality as written, read as one of the five, or kept as given when it is none of them. */
 function resolveErCardinality(value: unknown): unknown {
 	if (typeof value !== "string") return value;
 	const key = value
@@ -614,7 +571,6 @@ function resolveErCardinality(value: unknown): unknown {
 	return CARDINALITY_ALIASES[key] ?? value;
 }
 
-/** `"one-to-many"`, `"1:N"`, `"many-to-many"`: both ends, from first. */
 function cardinalityPair(value: unknown): readonly [unknown, unknown] | undefined {
 	if (typeof value !== "string") return undefined;
 	const parts = value
@@ -626,13 +582,7 @@ function cardinalityPair(value: unknown): readonly [unknown, unknown] | undefine
 	return [side(parts[0]!), side(parts[1]!)];
 }
 
-/**
- * Resolve the shapes models write for an ER diagram before it is decoded:
- * fields on one line (`"id uuid PK"`), cardinality aliases (`"1"`, `"0..*"`,
- * `"one or more"`), `source`/`target` for `from`/`to`, and one `cardinality`
- * such as `"one-to-many"` for both ends. Anything else keeps its value, so
- * decoding still reports it.
- */
+/** Anything unrecognised keeps its value, so decoding still reports it. */
 export function resolveErShorthand(input: unknown): unknown {
 	if (!Predicate.isObject(input)) return input;
 	const entities = Array.isArray(input["entities"])
@@ -672,7 +622,6 @@ export function resolveErShorthand(input: unknown): unknown {
 	};
 }
 
-/** Counts and domain nouns shown by generation consumers. */
 export function counts(diagram: ErDiagram) {
 	return {
 		nodeCount: diagram.entities.length,

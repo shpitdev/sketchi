@@ -12,26 +12,20 @@ import {
 } from "./class-schemas";
 import { classAttributeText, classMethodText } from "./member-text";
 
-/** Larger models stop reading as one diagram; split them by package instead. */
 const CLASS_MAX_CLASSES = 30;
 const CLASS_MAX_MEMBERS_PER_CLASS = 30;
 const CLASS_MAX_MEMBERS = 300;
 const CLASS_MAX_RELATIONSHIPS = 60;
-/** Names stay on one line, so their box grows to fit them. */
 const CLASS_MAX_NAME_LENGTH = 64;
-/** A whole member as drawn, such as `+ area(scale: double): double`. */
 const CLASS_MAX_MEMBER_LENGTH = 96;
 const CLASS_MAX_ISSUES = 20;
 
-/** The key two class or member names compare by: trimmed, ignoring case. */
 function classNameKey(name: string): string {
 	return name.trim().toLowerCase();
 }
 
-/** `1`, `0..1`, `*`, `1..*`, `2..4`: a bound, or a range from a lower bound to a higher one. */
 const MULTIPLICITY = /^(\d+|\*)(?:\.\.(\d+|\*))?$/u;
 
-/** Whether a multiplicity reads as UML writes one, its lower bound no higher than its upper. */
 function isClassMultiplicity(value: string): boolean {
 	const match = MULTIPLICITY.exec(value.trim());
 	if (!match) return false;

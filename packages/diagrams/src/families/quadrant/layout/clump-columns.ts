@@ -13,16 +13,11 @@ import {
 	type LabelSpot,
 } from "./label-search";
 
-/**
- * Tops for boxes in one column near their preferred centers, in order: none
- * overlaps another, and all stay within [min, max] while there is room.
- */
 function stackStarts(
 	entries: readonly { readonly preferred: number; readonly size: number }[],
 	min: number,
 	max: number,
 	gap: number,
-	/** A band no box may overlap, such as a divider: a box that would is moved past it. */
 	band?: { readonly low: number; readonly high: number },
 ): number[] {
 	const across = (start: number, size: number) =>
@@ -45,7 +40,6 @@ function stackStarts(
 	return starts;
 }
 
-/** Columns of a clump's labels beside it, each on a leader, or undefined when none fits clear. */
 export function clumpColumns(
 	group: readonly number[],
 	centers: readonly ScenePoint[],
@@ -58,7 +52,6 @@ export function clumpColumns(
 		end: ScenePoint,
 	) => { leader: readonly [ScenePoint, ScenePoint]; over: number } | undefined,
 	taken: readonly LabelSpot[],
-	/** Leaders may pass over other clumps' dots. */
 	overDots = false,
 ): Map<number, LabelSpot> | undefined {
 	const byX = group.toSorted((a, b) => centers[a]!.x - centers[b]!.x || a - b);
@@ -96,7 +89,6 @@ export function clumpColumns(
 					x: side > 0 ? box.left : box.right,
 					y: (box.top + box.bottom) / 2,
 				});
-				// Two leaders that cross swap their labels, which shortens both: repeat until none cross.
 				for (let pass = 0; pass < 4 * ordered.length; pass += 1) {
 					const boxes = slots();
 					const crossing = ordered.flatMap((first, at) =>

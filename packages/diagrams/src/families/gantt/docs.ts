@@ -10,10 +10,8 @@ export const docs = {
 	catalogOrder: 7,
 	fastPathOrder: 5,
 	studioOrder: 5,
-	/** The names a Studio chat user calls this family by, and when the chat agent uses its tool. */
 	chatNames: ["Gantt chart", "project schedule"],
 	chatUse: `with { spec: GanttSpec } for scheduled work: tasks with dates or durations, dependencies and milestones. ${[GANTT_RULES.tasks, GANTT_RULES.duration, GANTT_RULES.optional("the user"), GANTT_RULES.limits, GANTT_RULES.copy("the user")].join(" ")}`,
-	/** How Studio chat names one in prose: "Drawing your …". */
 	noun: "Gantt chart",
 	toolName: "build_gantt" as const,
 	toolDescription:

@@ -1,7 +1,6 @@
 import type { RuleSource } from "../rule-source";
 import { SEQUENCE_MAX_MESSAGES, SEQUENCE_MAX_PARTICIPANTS } from "./document";
 
-/** How a request becomes a sequence diagram; see FLOWCHART_RULES. */
 export const SEQUENCE_RULES = {
 	order: "Participant order is preserved left-to-right. Message order is preserved top-to-bottom.",
 	messageTypes:

@@ -22,7 +22,6 @@ import {
 import { extendScale, type ValueScale } from "./value-scale";
 
 const COLUMN_PLOT_HEIGHT = 300;
-/** A stacked segment's outside label starts this far past its stack's widest part. */
 const LEADER_RUN = 10;
 
 interface ColumnSegment {
@@ -46,10 +45,6 @@ interface ColumnFrame {
 	readonly plotRight: number;
 }
 
-/**
- * Stacked segments in pixels. A value fits inside when its text box does; any other sits
- * beside the stack.
- */
 function columnSegments(plan: BarPlan, group: ColumnGroup, scale: ValueScale): ColumnSegment[][] {
 	const height = COLUMN_PLOT_HEIGHT;
 	const unit = height / (scale.max - scale.min);
@@ -63,7 +58,6 @@ function columnSegments(plan: BarPlan, group: ColumnGroup, scale: ValueScale): C
 			const to = from + value;
 			if (value >= 0) up = to;
 			else down = to;
-			// A sliver too thin to draw keeps half a pixel, anchored where the bar starts.
 			let top = y(Math.max(from, to));
 			let bottom = y(Math.min(from, to));
 			if (bottom - top < 0.5) {
@@ -76,7 +70,6 @@ function columnSegments(plan: BarPlan, group: ColumnGroup, scale: ValueScale): C
 	});
 }
 
-/** The scale grows a step until every label beside a stack has room on its side of zero. */
 function columnScale(plan: BarPlan, group: ColumnGroup): ValueScale {
 	const { diagram, stacked } = plan;
 	const height = COLUMN_PLOT_HEIGHT;
@@ -126,7 +119,6 @@ function columnScale(plan: BarPlan, group: ColumnGroup): ValueScale {
 	return scale;
 }
 
-/** Half the widest of a stack and its totals: outside labels start past it. */
 function stackHalf(plan: BarPlan, group: ColumnGroup, c: number): number {
 	return (
 		Math.max(
@@ -216,7 +208,6 @@ function placeColumnBars(sheet: MarkSheet, frame: ColumnFrame, c: number, groupL
 				{ role: stacked ? "stacked-bar" : "bar", series: s, groupId },
 			);
 		if (stacked) {
-			// Segment values sit inside when they fit; the rest go beside the stack.
 			if (segments[c]![s]!.inside)
 				sheet.text(
 					`chart:value:${c}:${s}`,
@@ -244,11 +235,6 @@ function placeColumnBars(sheet: MarkSheet, frame: ColumnFrame, c: number, groupL
 	});
 }
 
-/**
- * Outside labels stack in a column past the stack and its totals, each on an elbow leader
- * from its segment: none crosses the total or a neighbouring band. Labels keep to their own
- * side of the bold zero baseline.
- */
 function placeOutsideColumnLabels(
 	sheet: MarkSheet,
 	frame: ColumnFrame,

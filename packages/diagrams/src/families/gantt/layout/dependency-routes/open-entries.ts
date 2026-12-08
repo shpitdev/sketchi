@@ -15,17 +15,10 @@ import {
 	targetPorts,
 } from "./task-ports";
 
-/** Arrivals through a bar's top or bottom stay this far from where its own dependencies leave. */
 const EXIT_SPACING = 8;
-/** Entry points into one task stay this far apart, so arrowheads never stack. */
 const ENTRY_SPACING = 11;
-/** Arrow shafts and heads keep this far from the Today line. */
 export const TODAY_CLEARANCE = 5;
 
-/**
- * A task keeps as many of its side entries free as it still awaits dependencies: no other
- * route, its own departing ones included, runs through where those arrowheads will land.
- */
 export function reservedEntries(routing: Routing, id: string): Box[] {
 	const count = routing.pending.get(id) ?? 0;
 	if (count <= 0) return [];
@@ -44,14 +37,12 @@ export function reservedEntries(routing: Routing, id: string): Box[] {
 				y: middle + offset,
 			}));
 	const taken = routing.entries.get(id) ?? [];
-	// With more than one arrival, the entries above and below the middle come first.
 	const [middleSide, ...besides] = sides;
 	return (count + taken.length > 1 ? [...besides, middleSide!] : sides)
 		.filter((side) => taken.every((point) => Math.hypot(point.x - side.x, point.y - side.y) >= 3))
 		.slice(0, count)
 		.map((side) => ({
 			left: side.x - ROUTE_APPROACH - HEAD_CLEARANCE,
-			// Into a diamond too, so its own departures cannot leave through an awaited entry.
 			right: side.x + (milestone ? HEAD_CLEARANCE : 0),
 			top: side.y - HEAD_CLEARANCE,
 			bottom: side.y + HEAD_CLEARANCE,
@@ -71,7 +62,6 @@ function apart(taken: readonly RoutePoint[], port: RoutePort, distance: number):
 	return taken.every((point) => Math.hypot(point.x - port.x, point.y - port.y) >= distance);
 }
 
-/** Whether a new arrowhead keeps clear of every earlier route. */
 function headClear(routed: readonly RouteSegment[], port: RoutePort): boolean {
 	const approach = routeApproach(port.direction);
 	const head = routeHead(
@@ -88,10 +78,7 @@ function headClear(routed: readonly RouteSegment[], port: RoutePort): boolean {
 	return !routed.some((segment) => segmentEnters(segment, head));
 }
 
-/** Whether an arrival leaves room for the successor's first exits through its top or bottom. */
 function clearOfExits(exits: readonly RoutePort[], port: RoutePort): boolean {
-	// A side entry's arrowhead keeps clear of where the successor's exits leave it, which on a
-	// short bar sit close to its start.
 	if (port.direction % 2 === 0) {
 		const head = conflictHead([{ x: port.x - ROUTE_APPROACH, y: port.y }, port]);
 		return exits.every(
@@ -105,14 +92,12 @@ function clearOfExits(exits: readonly RoutePort[], port: RoutePort): boolean {
 				),
 		);
 	}
-	// An exit down through the bottom meets an arrival up into it, and likewise at the top.
 	return exits.every(
 		(exit) =>
 			exit.direction !== (port.direction + 2) % 4 || Math.abs(exit.x - port.x) >= EXIT_SPACING,
 	);
 }
 
-/** Where the successor may be entered, each dependency at its own point clear of the others and of Today. */
 export function entryPorts(placement: Placement): RoutePort[] {
 	const { routing, dependency, source, target, sourceMilestone, targetMilestone, below } =
 		placement;
@@ -120,10 +105,6 @@ export function entryPorts(placement: Placement): RoutePort[] {
 		target,
 		targetMilestone,
 		below,
-		// Straight below or above the predecessor's diamond, or, near the successor's start, below
-		// or above where a route out of its bar's right end turns, so a successor starting at the
-		// bar's end takes one elbow. A diamond is also entered on its edge beside a bar in the rows
-		// between that a route drops past, however near that bar ends to its vertex.
 		targetMilestone
 			? [
 					...(sourceMilestone ? [center(source)] : []),
@@ -144,11 +125,6 @@ export function entryPorts(placement: Placement): RoutePort[] {
 	);
 }
 
-/**
- * The entries a route may take, from the first tier that has any. When every usual entry is
- * taken, a successor is entered anywhere along its outline that keeps clear; then arrowheads may
- * crowd one another, before any lands on a route.
- */
 export function openEntries(
 	placement: Placement,
 	ports: readonly RoutePort[],
@@ -156,7 +132,6 @@ export function openEntries(
 	const { routing, dependency, target, targetMilestone, below, taken } = placement;
 	const { todayX } = routing.chart;
 	const { routed } = routing;
-	// Arrivals through the top or bottom leave room for the successor's first exit there.
 	const exits = [...(routing.exitSides.get(dependency.to) ?? [])].flatMap(
 		(direction) =>
 			sourcePorts(target, targetMilestone, direction === 1).find(

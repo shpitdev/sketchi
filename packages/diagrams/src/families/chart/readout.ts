@@ -3,13 +3,11 @@ import { type CanvasElement as SceneElement, type CanvasSpec } from "@sketchi/dr
 type NodeElement = Extract<SceneElement, { type: "node" }>;
 
 export interface ChartReadout {
-	/** Each drawn bar segment and its length along the value axis, in pixels. */
 	readonly bars: readonly {
 		readonly category: number;
 		readonly series: number;
 		readonly length: number;
 	}[];
-	/** Each drawn slice and the angle it spans, in degrees. */
 	readonly slices: readonly { readonly index: number; readonly degrees: number }[];
 }
 
@@ -20,7 +18,6 @@ function absolutePoints(element: NodeElement): { x: number; y: number }[] {
 	}));
 }
 
-/** Read a rendered chart's data marks back from its scene, for proportion checks. */
 export function readChartMarks(scene: CanvasSpec): ChartReadout {
 	const nodes = scene.elements.filter((element): element is NodeElement => element.type === "node");
 	const baseline = scene.elements.find((element) => element.id === "chart:baseline");

@@ -3,7 +3,6 @@ import { Array, Effect, Option, Result, Schema, String as Str } from "effect";
 import { cleanToolString } from "../../tool-text";
 import { slug } from "../../ids";
 
-/** The document people and models author, and the CLI persists. Children are in reading order. */
 export interface MindmapTopic {
 	readonly label: string;
 	readonly children?: readonly MindmapTopic[] | undefined;
@@ -131,7 +130,6 @@ export function parseMindmap(
 	});
 }
 
-/** Visit authored topics with their stable path identity; parentage is never stored separately. */
 export function mindmapTopics(
 	root: MindmapTopic,
 	path: readonly number[] = [0],
@@ -154,7 +152,6 @@ export function mindmapTopics(
 	];
 }
 
-/** The root needs a branch; child topics may be leaves. */
 export function checkMindmapRoot(root: MindmapTopic): Result.Result<void, MindmapInputError> {
 	return root.children?.length
 		? Result.succeed(undefined)
@@ -167,7 +164,6 @@ export function checkMindmapRoot(root: MindmapTopic): Result.Result<void, Mindma
 			);
 }
 
-/** Counts and domain nouns shown by generation consumers. */
 export function counts(diagram: Mindmap) {
 	return {
 		nodeCount: [...mindmapTopics(diagram.root)].length,
@@ -175,7 +171,6 @@ export function counts(diagram: Mindmap) {
 	};
 }
 
-/** The document with the topic a scene node id (`topic-0-…`) names relabelled; undefined for any other id. */
 export function renameMindmapTopic(
 	document: MindmapDocument,
 	nodeId: string,

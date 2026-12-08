@@ -13,7 +13,6 @@ import type { ChartPlacer } from "./placed-items";
 
 const TODAY_FONT = 12;
 
-/** The date axis above the rows, or below a tall chart when the budget allows. */
 export function placeAxis(placer: ChartPlacer, chart: Chart, side: "top" | "bottom"): void {
 	const { axis, rowsTop, rowsBottom } = chart;
 	const suffix = side === "top" ? "" : "-bottom";
@@ -58,14 +57,12 @@ export function placeAxis(placer: ChartPlacer, chart: Chart, side: "top" | "bott
 	]);
 }
 
-/** Place an axis, and count the items it took. */
 export function axisCount(placer: ChartPlacer, chart: Chart, side: "top" | "bottom"): number {
 	const before = placer.items.length;
 	placeAxis(placer, chart, side);
 	return placer.items.length - before;
 }
 
-/** Today named above the axis, and the title above that. Returns where the header starts. */
 export function placeTodayAndTitle(placer: ChartPlacer, chart: Chart): number {
 	const { axis, todayX, plotWidth, columnLeft } = chart;
 	let headerTop = chart.rowsTop - 2 * HEADER_ROW_HEIGHT;

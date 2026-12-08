@@ -7,32 +7,20 @@ import { BOX_GAP, CLASS_TRACK_STEP, CORRIDOR_WIDTH } from "./placement-spacing";
 const CORRIDOR_GAP = 30;
 const ORDER_SWEEPS = 8;
 const ALIGN_SWEEPS = 12;
-/** Each box between two side-by-side ends costs as much as a crossing. */
 const FLAT_BETWEEN = 1;
-/** How strongly a corridor holds to a straight line. */
 const CORRIDOR_WEIGHT = 4;
-/** How much harder a generalization pulls its two classes into line than another relationship. */
 const GENERALIZATION_WEIGHT = 3;
 
-/**
- * What stands in the rows: the boxes and, for each relationship that skips a
- * row, a corridor in every row it passes, so its line runs straight down
- * between the boxes there.
- */
 export interface Layers {
 	readonly row: readonly number[];
 	readonly width: readonly number[];
 	readonly corridor: readonly boolean[];
-	/** Items joined across neighboring rows by a relationship or a stretch of one. */
 	readonly segments: readonly {
 		readonly upper: number;
 		readonly lower: number;
-		/** A generalization pulls its classes into line harder than other relationships. */
 		readonly weight: number;
 	}[];
-	/** Relationships between two boxes of one row. */
 	readonly flats: readonly { readonly a: number; readonly b: number }[];
-	/** Each relationship's items from its `from` box to its `to` box, by link index. */
 	readonly chains: readonly (readonly number[])[];
 }
 
@@ -79,7 +67,6 @@ export function layersOf(graph: Graph, row: readonly number[]): Layers {
 	return { row: rows, width, corridor, segments, flats, chains };
 }
 
-/** Least room between two neighbors of one row: wide enough for the labels of a line between them. */
 export function gapBetween(
 	layers: Layers,
 	room: ReadonlyMap<string, number>,
@@ -93,10 +80,6 @@ export function gapBetween(
 	return Math.max(BOX_GAP, room.get(a < b ? `${a}:${b}` : `${b}:${a}`) ?? 0);
 }
 
-/**
- * Left edges of each item when its row is packed in order, gap apart, from 0.
- * Two boxes a line joins keep its room between them even with corridors between.
- */
 function packOffsets(
 	layers: Layers,
 	room: ReadonlyMap<string, number>,
@@ -121,7 +104,6 @@ function packOffsets(
 	return offsets;
 }
 
-/** Each item's center when its row is packed in order and centered on 0. */
 function packed(
 	layers: Layers,
 	room: ReadonlyMap<string, number>,
@@ -137,11 +119,6 @@ function packed(
 	return center;
 }
 
-/**
- * Crossings between segments across each channel, each drawn straight from
- * center to center, plus each box standing between two side-by-side ends and
- * each pair of side-by-side links that interleave.
- */
 function orderCrossings(
 	layers: Layers,
 	rows: readonly (readonly number[])[],
@@ -183,7 +160,6 @@ function orderCrossings(
 	return crossings;
 }
 
-/** Order each row by where its items' neighbors sit, keeping the order with the fewest crossings. */
 export function orderRows(layers: Layers, room: ReadonlyMap<string, number>): number[][] {
 	const count = Math.max(...layers.row) + 1;
 	let rows = Array.from({ length: count }, () => [] as number[]);
@@ -225,8 +201,6 @@ export function orderRows(layers: Layers, room: ReadonlyMap<string, number>): nu
 		if (crossings < best.crossings) best = { rows: rows.map((items) => [...items]), crossings };
 	}
 	rows = best.rows;
-	// Corridors from a parent through the row of its other children spread evenly
-	// among them, one to a gap, so each line below drops straight through its own gap.
 	rows = rows.map((items) => {
 		const parentOf = (item: number) =>
 			layers.segments.find((segment) => segment.lower === item)?.upper;
@@ -261,7 +235,6 @@ export function orderRows(layers: Layers, room: ReadonlyMap<string, number>): nu
 		orderCrossings(layers, rows, packed(layers, room, rows))
 	)
 		rows = spreadRows;
-	// Then swap neighbors while that removes crossings.
 	let crossings = orderCrossings(layers, rows, packed(layers, room, rows));
 	for (let improved = crossings > 0, round = 0; improved && round < MAX_ROUNDS; round += 1) {
 		improved = false;
@@ -278,11 +251,6 @@ export function orderRows(layers: Layers, room: ReadonlyMap<string, number>): nu
 	return rows;
 }
 
-/**
- * Slide items along their rows, keeping order and gaps, so each superclass
- * centers over its subclasses, each line between rows comes as near
- * vertical as the others allow, and each corridor runs straight.
- */
 export function alignColumns(
 	layers: Layers,
 	room: ReadonlyMap<string, number>,
@@ -324,8 +292,6 @@ export function alignColumns(
 				center[item] = fitted[index]! + offsets[index]! + layers.width[item]! / 2;
 		}
 	}
-	// Boxes at either end of a row with no line to another row close up on the
-	// nearest box that has one, so a row never trails off past a gap it doesn't need.
 	for (const items of rows) {
 		const offsets = packOffsets(layers, room, items);
 		const slack = (index: number) =>

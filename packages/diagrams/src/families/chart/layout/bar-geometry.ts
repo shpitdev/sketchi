@@ -19,9 +19,7 @@ export interface BarPlan {
 	readonly diagram: ChartDiagram;
 	readonly stacked: boolean;
 	readonly parts: UnitParts;
-	/** Per category, per series: the authored value and its label. */
 	readonly labels: readonly (readonly BarLabel[])[];
-	/** Stacked totals per category: positive and negative sums. */
 	readonly totals: readonly { readonly up?: BarLabel; readonly down?: BarLabel }[];
 	readonly domain: { readonly low: number; readonly high: number };
 }
@@ -64,7 +62,6 @@ export function barPlan(diagram: ChartDiagram): BarPlan {
 	};
 }
 
-/** Columns unless their category names cannot fit under them. */
 export function chartBarOrientation(diagram: ChartDiagram): ChartOrientation {
 	if (diagram.orientation) return diagram.orientation;
 	const plan = barPlan(diagram);
@@ -81,12 +78,10 @@ export interface ColumnGroup {
 	readonly band: number;
 }
 
-/** Bar thickness and band for columns, widening bars until every value label fits. */
 export function columnGroup(plan: BarPlan): ColumnGroup {
 	const bars = plan.stacked ? 1 : plan.diagram.series.length;
 	const n = plan.diagram.categories.length;
 	const spread = Math.min(96, COLUMN_TARGET_WIDTH / n);
-	// Many categories take thinner bars before the chart turns or widens.
 	const base =
 		bars === 1
 			? Math.max(16, Math.min(44, Math.round(spread * 0.6)))

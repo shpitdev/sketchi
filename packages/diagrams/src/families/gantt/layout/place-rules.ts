@@ -11,14 +11,9 @@ import { TODAY_CLEARANCE } from "./dependency-routes/open-entries";
 import { placeAxis } from "./place-axis";
 import { lineBreaks, roundPoint, type ChartPlacer, type PlacedLine } from "./placed-items";
 
-/**
- * A chart with more elements than this, counting every rule piece a label breaks,
- * reads as crowded, so it thins its rules: the repeated bottom axis, then
- * gridlines inside bands. A readability rule, well under the canvas's limit.
- */
+/** A readability limit, well under the canvas's element limit. */
 const RULED_ELEMENT_BUDGET = 600;
 
-/** Which rules a chart draws: gridlines at these days, rules between rows, and the bottom axis. */
 interface RulePlan {
 	readonly grid: readonly number[];
 	readonly bottom: boolean;
@@ -50,7 +45,6 @@ function rulesFor(
 	const gridTop = rowsTop - HEADER_ROW_HEIGHT;
 	const gridBottom = plan.bottom ? rowsBottom + HEADER_ROW_HEIGHT : rowsBottom;
 	return [
-		// Rules between rows, from the table across the plot, so each name reads against its bar.
 		...(plan.rowRules
 			? [...rows.slice(1).map((row) => row.top), rowsBottom].map((y, index): PlacedLine => ({
 					kind: "line",
@@ -78,16 +72,10 @@ function isTodayRule(line: PlacedLine): boolean {
 	return line.role === "today";
 }
 
-/** What Today breaks around: every text, and every bar and diamond too when `aroundMarks`. */
 function todayMasks(placer: ChartPlacer, markMasks: readonly Box[], aroundMarks: boolean): Box[] {
 	return aroundMarks ? [...placer.textBoxes, ...markMasks] : placer.textBoxes;
 }
 
-/*
- * Rules break around every label they pass behind, and a chart past
- * RULED_ELEMENT_BUDGET elements reads as crowded. Take the richest plan within it: every
- * tick's gridline and the bottom axis on a tall chart; then fewer.
- */
 export function placeRules(
 	placer: ChartPlacer,
 	chart: Chart,
@@ -108,7 +96,6 @@ export function placeRules(
 			{ grid: [axis.start, axis.end], bottom: false },
 		].map((plan) => ({ ...plan, rowRules })),
 	);
-	// Today breaks around every bar and diamond too, unless that alone would overflow the scene.
 	const markMasks = [...markBoxes.values()].map((box) => ({
 		left: box.left - TODAY_CLEARANCE,
 		right: box.right + TODAY_CLEARANCE,
@@ -133,6 +120,5 @@ export function placeRules(
 	placer.items.push(...rulesFor(chart, plan, bandEdges, headerTop));
 
 	placer.breakRules((line) => !isTodayRule(line));
-	// Today passes behind every bar and diamond as well as every text, so it never meets a label.
 	placer.breakRules(isTodayRule, todayMasks(placer, markMasks, todayAroundMarks));
 }

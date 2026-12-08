@@ -1,6 +1,5 @@
 import { type MarkSheet } from "./placed-marks";
 
-/** Six marker shapes, so series stay apart without color. */
 export function placeMarker(
 	sheet: MarkSheet,
 	nodeId: string,

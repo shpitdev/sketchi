@@ -5,35 +5,27 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 
 type GanttTickUnit = "day" | "week" | "month" | "quarter" | "year";
 
-/** One tick cell `[start, end)` in days, labeled at its center. */
 export interface GanttAxisCell {
 	readonly start: number;
 	readonly end: number;
 	readonly label: string;
 }
 
-/** A to-scale date axis: tick cells, the context band above them, and days per pixel. */
 export interface GanttAxis {
 	readonly unit: GanttTickUnit;
-	/** Units per tick: 1 for days to quarters; 1, 2, 5, 10, 20, 25 or 50 for years. */
 	readonly step: number;
-	/** Aligned to tick boundaries, so the cells cover the plan's span exactly. */
 	readonly start: number;
 	readonly end: number;
 	readonly pxPerDay: number;
 	readonly cells: readonly GanttAxisCell[];
-	/** Months above day ticks, otherwise years; none above year ticks. */
 	readonly bands: readonly GanttAxisCell[];
 }
 
 export const GANTT_TICK_FONT_SIZE = 12;
 export const GANTT_BAND_FONT_SIZE = 13;
-/** A tick label needs this much room in its cell beyond its own width. */
 const TICK_LABEL_PAD = 8;
-/** Plots spread toward this width unless asked for less, and a day never draws wider than the cap. */
 export const GANTT_PLOT_WIDTH = 960;
 const MAX_PX_PER_DAY = 56;
-/** Past this many cells, ticks coarsen even when labels still fit. */
 const MAX_CELLS = 36;
 
 interface Calendar {
@@ -62,7 +54,6 @@ function dayOf(year: number, month: number, day = 1): number {
 	return Math.round(date.getTime() / 86_400_000);
 }
 
-/** Each candidate tick, from finest to coarsest. */
 const TICKS: readonly { readonly unit: GanttTickUnit; readonly step: number }[] = [
 	{ unit: "day", step: 1 },
 	{ unit: "week", step: 1 },
@@ -77,7 +68,6 @@ const TICKS: readonly { readonly unit: GanttTickUnit; readonly step: number }[] 
 	{ unit: "year", step: 50 },
 ];
 
-/** The tick boundary on or before `day`. */
 function floorTo(day: number, unit: GanttTickUnit, step: number): number {
 	const date = calendar(day);
 	switch (unit) {
@@ -94,7 +84,6 @@ function floorTo(day: number, unit: GanttTickUnit, step: number): number {
 	}
 }
 
-/** The tick boundary after the one at `day`. */
 function next(day: number, unit: GanttTickUnit, step: number): number {
 	const date = calendar(day);
 	switch (unit) {
@@ -127,7 +116,6 @@ function cellLabel(day: number, unit: GanttTickUnit, step: number): string {
 	}
 }
 
-/** The cells covering `[start, end)`, or undefined once there would be more than `limit`. */
 function cellsOf(
 	start: number,
 	end: number,
@@ -146,11 +134,6 @@ function cellsOf(
 	return cells;
 }
 
-/**
- * Choose the finest tick whose every label fits its cell at a scale that
- * spreads the aligned span toward `width`. The span `[start, end)`
- * is in days; the axis starts and ends on tick boundaries around it.
- */
 export function ganttAxis(start: number, end: number, width = GANTT_PLOT_WIDTH): GanttAxis {
 	const last = Math.max(end, start + 1);
 	for (const { unit, step } of TICKS) {
@@ -204,7 +187,6 @@ export function ganttAxis(start: number, end: number, width = GANTT_PLOT_WIDTH):
 	throw new Error("unreachable: half-century ticks always fit");
 }
 
-/** Shorter band labels for a band too narrow for its full label: `Mar` for `Mar 2026`, `’26` for `2026`. */
 export function ganttBandLabels(band: GanttAxisCell): readonly string[] {
 	const month = /^([A-Z][a-z]{2}) \d{4}$/u.exec(band.label);
 	if (month) return [band.label, month[1]!];

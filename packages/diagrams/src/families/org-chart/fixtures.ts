@@ -62,17 +62,10 @@ const TITLES = [
 	"Engineer",
 ];
 
-/** A deterministic name for the n-th person. */
 function nameOf(index: number): string {
 	return `${FIRST[index % FIRST.length]} ${LAST[(index * 7 + Math.floor(index / FIRST.length)) % LAST.length]}`;
 }
 
-/**
- * An org chart grown from report counts: `shape[d]` lists how many reports
- * each person at depth d has, cycling through the list for wider levels. Every
- * person below the top takes the department of the top-level branch they sit
- * in.
- */
 function grown(
 	id: string,
 	title: string,
@@ -109,12 +102,6 @@ function grown(
 	).pipe(Result.getOrThrow);
 }
 
-/**
- * Org charts that stress the layout: eighty people across four levels, a
- * manager with twenty reports, a chain six levels deep, a department of
- * twenty-five with a manager of eight, twelve vice presidents in one row, a
- * forest of three trees, and departments drawn as regions.
- */
 export const orgChartStressFixtures = {
 	eighty: grown("eighty-people", "Eighty people", [
 		[6],

@@ -106,7 +106,6 @@ function placeLegend(
 	return legendTop;
 }
 
-/** Title, then a legend row for multi-series charts, left-aligned above the plot. */
 export function placeHeader(
 	sheet: MarkSheet,
 	diagram: ChartDiagram,
@@ -117,7 +116,6 @@ export function placeHeader(
 	let bottom = content.top - 16;
 	if (legend && diagram.series.length > 1)
 		bottom = placeLegend(sheet, diagram, legend, content, width, bottom) - 12;
-	// A lone series has no legend; its name shows under the title unless a title already says it.
 	const lone = diagram.series.length === 1 ? diagram.series[0]?.name : undefined;
 	const said = (text: string | undefined) =>
 		text?.toLowerCase().includes(lone!.toLowerCase()) === true;

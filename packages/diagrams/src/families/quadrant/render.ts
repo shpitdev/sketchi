@@ -38,7 +38,6 @@ import {
 
 const QUADRANT_MARK_ROLE = "quadrant-mark";
 
-/** A quadrant mark keeps its role only while it still reads as one: an unlabeled shape on its chart id. */
 export function isStructurallyValidQuadrantMark(element: {
 	readonly id: string;
 	readonly nodeId: string;
@@ -60,19 +59,13 @@ const INK = SKETCHI_DIAGRAM_PALETTE.ink;
 const MUTED_INK = SKETCHI_DIAGRAM_PALETTE.muted;
 const MIDLINE_COLOR = "#a99f8c";
 const LEADER_COLOR = "#8c826f";
-/** Dots without a group, beside grouped ones. */
 const UNGROUPED_COLOR = "#8c826f";
 
 const AXIS_LABEL_WIDTH = 130;
-/** The axes run this far outside the plot. */
 const AXIS_OFFSET = 14;
 const AXIS_TEXT_GAP = 8;
 
-/**
- * Washes of four categorical hues over the card surface: they tell the
- * quadrants apart without competing with the dots. Order: topLeft, topRight,
- * bottomLeft, bottomRight.
- */
+/** Order: topLeft, topRight, bottomLeft, bottomRight. */
 const QUADRANT_HUES: Readonly<Record<QuadrantKey, string>> = {
 	topLeft: CHART_SERIES_COLORS[0],
 	topRight: CHART_SERIES_COLORS[2],
@@ -87,7 +80,6 @@ function round(value: number): number {
 	return Math.round(value * 100) / 100;
 }
 
-/** A hue mixed into the card surface. */
 function wash(hex: string, surface: string, amount: number): string {
 	const channel = (color: string, offset: number) =>
 		Number.parseInt(color.slice(offset, offset + 2), 16);
@@ -223,7 +215,6 @@ class SceneBuilder {
 	}
 }
 
-/** The x axis under the plot and the y axis beside it, each an arrow toward its high end. */
 function drawAxes(builder: SceneBuilder, diagram: QuadrantDiagram, size: number): void {
 	const axisStyle = {
 		strokeColor: MUTED_INK,
@@ -244,8 +235,6 @@ function drawAxes(builder: SceneBuilder, diagram: QuadrantDiagram, size: number)
 		{ x: -AXIS_OFFSET, y: 0 },
 		{ ...axisStyle, groupIds: [yGroup] },
 	);
-	// Under the x axis: the low end at the left, the high end at the right (the plot is wide
-	// enough for both), and the title between them or on a row of its own.
 	const row = size + AXIS_OFFSET + AXIS_TEXT_GAP;
 	const low = wrapped(diagram.xAxis.low, END_LABEL_WIDTH, END_FONT);
 	const high = wrapped(diagram.xAxis.high, END_LABEL_WIDTH, END_FONT);
@@ -262,7 +251,6 @@ function drawAxes(builder: SceneBuilder, diagram: QuadrantDiagram, size: number)
 	builder.text(`${xGroup}:low`, low, lowBox, END_FONT, MUTED_INK, "left", xGroup);
 	builder.text(`${xGroup}:high`, high, highBox, END_FONT, MUTED_INK, "right", xGroup);
 	builder.text(`${xGroup}:title`, title, titleBox, AXIS_TITLE_FONT, INK, "center", xGroup);
-	// Left of the y axis: the high end at the top, the low end at the bottom, the title between.
 	const edge = -AXIS_OFFSET - AXIS_TEXT_GAP;
 	const yHigh = wrapped(diagram.yAxis.high, AXIS_LABEL_WIDTH, END_FONT);
 	const yLow = wrapped(diagram.yAxis.low, AXIS_LABEL_WIDTH, END_FONT);
@@ -286,7 +274,6 @@ function drawAxes(builder: SceneBuilder, diagram: QuadrantDiagram, size: number)
 	);
 }
 
-/** Title, then a legend row of groups, left-aligned above everything else. */
 function drawHeader(
 	builder: SceneBuilder,
 	diagram: QuadrantDiagram,
@@ -356,12 +343,6 @@ function drawHeader(
 	);
 }
 
-/**
- * Lay out a quadrant chart deterministically: four tinted quadrants on a
- * square plot with their names in their corners, axis arrows carrying their
- * end labels, and every point's dot at its exact position with its label
- * beside it, or on a leader line where the plot is crowded.
- */
 export function renderQuadrantDiagram(
 	diagram: QuadrantDiagram,
 ): Result.Result<CanvasSpec, QuadrantValidationError> {

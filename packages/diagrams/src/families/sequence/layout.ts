@@ -6,30 +6,15 @@ import {
 } from "@sketchi/drawing";
 import { type SequenceDiagram, sequenceActivationId, sequenceLifelineId } from "./document";
 
-/**
- * A participant's active period: from a call it receives to its return to the
- * caller. Spans are derived from message order, never authored, and stack when
- * the participant is called again before it returns: `depth` is the lowest
- * lane no overlapping span on the same lifeline uses, so overlapping spans
- * never share a depth and nested spans keep their nesting order.
- */
 export interface SequenceActivation {
 	readonly participantId: string;
 	readonly callMessageId: string;
 	readonly returnMessageId: string;
-	/** Index of the call in `messages`. */
 	readonly startIndex: number;
-	/** Index of the matching return in `messages`. */
 	readonly endIndex: number;
 	readonly depth: number;
 }
 
-/**
- * Pair each return with the latest unanswered call from its target to its
- * source. Calls nobody answers (fire-and-forget) and returns without an open
- * call open no span; answering one call leaves every other open call open.
- * Self-messages take no part: they neither open a call nor answer one.
- */
 export function sequenceActivations(diagram: SequenceDiagram): SequenceActivation[] {
 	const open = new Map<string, { caller: string; index: number; messageId: string }[]>();
 	const spans: Omit<SequenceActivation, "depth">[] = [];
@@ -59,10 +44,6 @@ export function sequenceActivations(diagram: SequenceDiagram): SequenceActivatio
 			endIndex: index,
 		});
 	});
-	// Interval lane assignment. In start order, each span takes the lowest depth
-	// that no still-open span on its lifeline holds and that sits above every
-	// span enclosing it, so overlapping spans never share a depth and nested
-	// spans always draw inside their enclosing span.
 	const laid: SequenceActivation[] = [];
 	for (const span of spans.toSorted((left, right) => left.startIndex - right.startIndex)) {
 		const open = laid.filter(
@@ -95,19 +76,14 @@ const LABEL_VERTICAL_PADDING = 18;
 /** Participant logos match the size flowchart rectangles draw. */
 const HEADER_ICON_SIZE = 28;
 export const ACTIVATION_WIDTH = 12;
-/** Each nested activation shifts right by half a bar, as in UML. */
 export const ACTIVATION_NEST_OFFSET = ACTIVATION_WIDTH / 2;
-/** Bars reach past their call and return rows so both arrows land inside them. */
 const ACTIVATION_OVERHANG = 12;
 /** Self-message labels wrap like connector labels. */
 const SELF_LABEL_FONT_SIZE = 13;
 const SELF_LABEL_MAX_WIDTH = 160;
-/** A self-message's loop reaches this far right of its bar or lifeline. */
 const SELF_LOOP_WIDTH = 32;
 const SELF_LOOP_MIN_HEIGHT = 32;
-/** A self-message's label sits this far right of its loop. */
 const SELF_LABEL_GAP = 10;
-/** A self-message's label keeps this far from the next participant's bars. */
 const SELF_LABEL_CLEARANCE = 24;
 /**
  * A message label centered closer than this to a lifeline it passes would sit
@@ -117,21 +93,12 @@ const PASSED_LIFELINE_CLEARANCE = 100;
 /** Message labels, as the Excalidraw adapter draws them: 13 px, wrapped at 160. */
 const MESSAGE_LABEL_FONT_SIZE = 13;
 const MESSAGE_LABEL_MAX_WIDTH = 160;
-/**
- * A diagram fitted to a 2000 px screen whose message labels would read smaller
- * than this tightens its gaps toward the least that keeps every label, bar and
- * header apart, until they read this large or the gaps can tighten no more.
- */
 const FITTED_LONG_SIDE = 2000;
 const EXPORT_PADDING = 20;
 const READABLE_FITTED_LABEL = 10;
-/** How near a label may come to anything else and still read apart from it. */
 const LABEL_TOUCH = 4;
-/** Room a tightened row keeps between the labels of neighboring messages. */
 const ROW_LABEL_CLEARANCE = 12;
-/** The least gap between rows: the bars a row closes and the next opens stand apart. */
 const MIN_MESSAGE_GAP = 4 * ACTIVATION_OVERHANG;
-/** Room a tightened column keeps between headers, and beside a label in its gap. */
 const MIN_HEADER_GAP = 40;
 const COLUMN_LABEL_CLEARANCE = 24;
 
@@ -225,7 +192,6 @@ interface SequencePlacement {
 	readonly selfBars: ReadonlyMap<string, SequenceBarLayout>;
 }
 
-/** A message's label, wrapped as the adapter wraps it and centered on its line; a loop's is beside it. */
 function messageLabelSize(message: {
 	readonly source: string;
 	readonly target: string;
@@ -239,7 +205,6 @@ function messageLabelSize(message: {
 	};
 }
 
-/** Half of each of two stacked labels plus the clearance between them. */
 function labelRoom(above: number, below: number): number {
 	return Math.ceil((above + below) / 2 + ROW_LABEL_CLEARANCE);
 }
@@ -261,10 +226,6 @@ function wrappedHeaderLabels(diagram: SequenceDiagram): Map<string, string> {
 	);
 }
 
-/**
- * Whole words may wrap wider than a header; every header widens to the
- * widest label so columns stay even, and the lifelines re-space with them.
- */
 function headerColumnWidth(headerLabels: ReadonlyMap<string, string>): number {
 	return Math.max(
 		HEADER_WIDTH,
@@ -305,7 +266,6 @@ function loopHeight(sizing: Pick<SequenceSizing, "selfLabels">, messageId: strin
 	return size ? Math.max(SELF_LOOP_MIN_HEIGHT, size.height) : 0;
 }
 
-/** Depth of the innermost bar active on a participant's row, or -1 for none. */
 function activeDepth(
 	spans: readonly SequenceActivation[],
 	participantId: string,
@@ -324,16 +284,10 @@ function activeDepth(
 	);
 }
 
-/** How far right of its lifeline a bar at this depth ends. */
 function barRight(depth: number): number {
 	return depth < 0 ? LIFELINE_WIDTH / 2 : depth * ACTIVATION_NEST_OFFSET + ACTIVATION_WIDTH / 2;
 }
 
-/**
- * Bars nest rightward, so a self-message deep inside them reaches further
- * right: the gap after its participant widens until its label clears the
- * next participant's bars. Diagrams without one keep even columns.
- */
 function selfReach(
 	diagram: SequenceDiagram,
 	selfLabels: ReadonlyMap<string, LabelSize>,
@@ -365,7 +319,6 @@ function sizeSequence(diagram: SequenceDiagram): SequenceSizing {
 	const headerWidth = headerColumnWidth(headerLabels);
 	const headerHeight = headerRowHeight(diagram, headerLabels);
 	const lifelineY = PADDING + headerHeight;
-	// A label taller than its row's room pushes the rows apart instead of drawing over them.
 	const labelHeights = diagram.messages.map((message) => messageLabelSize(message).height);
 	const selfLabels = new Map(
 		diagram.messages.flatMap((message) =>
@@ -446,7 +399,6 @@ function placeParticipants(
 				y: PADDING + headerHeight / 2,
 				fontSize: LABEL_FONT_SIZE,
 				maxWidth: headerWidth - HEADER_LABEL_PADDING,
-				// The logo sits at the top of the header; the label stacks beneath it.
 				verticalAlign: participant.icon ? "bottom" : undefined,
 			},
 			lifeline: {
@@ -483,10 +435,6 @@ function placeBar(
 	};
 }
 
-/**
- * A self-call returns into a short bar one step inside its innermost active
- * bar, as UML nests a participant's call to itself.
- */
 function placeSelfBars(
 	sizing: SequenceSizing,
 	centerX: ReadonlyMap<string, number>,
@@ -514,11 +462,6 @@ function placeSelfBars(
 	);
 }
 
-/**
- * Where a message meets a participant: the bar of the span it opens or
- * closes, otherwise the innermost bar active on its row (overlapping bars
- * never share a depth), otherwise the lifeline.
- */
 function attachment(
 	placement: SequencePlacement,
 	participantId: string,
@@ -608,11 +551,8 @@ function placeMessage(
 }
 
 /**
- * A self-message leaves the right edge of its participant's innermost bar
- * (or lifeline), runs out, down its row's loop height and back into its own
- * bar. Excalidraw centers a bound label on its arrow's line, so the label is
- * a free text beside the loop's outer leg, grouped with the loop, as
- * flowcharts place their branch labels.
+ * Excalidraw centers a bound label on its arrow's line, so a self-message's label is free
+ * text beside the loop's outer leg, grouped with the loop.
  */
 function placeSelfMessage(
 	placement: SequencePlacement,
@@ -646,7 +586,6 @@ function placeSelfMessage(
 	};
 }
 
-/** The scene holds every self-message label beside its loop. */
 function canvasWidth(
 	sizing: SequenceSizing,
 	centers: readonly number[],
@@ -710,14 +649,6 @@ function placeSequence(
 	};
 }
 
-/**
- * The gap between message rows and the step between lifelines. A diagram whose
- * message labels, fitted to a 2000 px screen, would read smaller than
- * READABLE_FITTED_LABEL tightens them, each only as far as its long side
- * takes: rows to the least gap that keeps neighboring labels and bars apart,
- * lifelines to the least step that holds the widest label between two bars
- * and keeps headers apart. Otherwise both keep their natural size.
- */
 function spacing(sizing: SequenceSizing): {
 	readonly messageGap: number;
 	readonly columnStep: number;
@@ -752,7 +683,6 @@ function spacing(sizing: SequenceSizing): {
 		),
 	);
 	const [gapFloor, stepFloor] = [Math.min(leastGap, MESSAGE_GAP), Math.min(leastStep, naturalStep)];
-	// The long side both can reach, or the one that reads READABLE_FITTED_LABEL if longer.
 	const long = Math.max(
 		(MESSAGE_LABEL_FONT_SIZE * FITTED_LONG_SIDE) / READABLE_FITTED_LABEL - 2 * EXPORT_PADDING,
 		height(gapFloor),
@@ -775,13 +705,6 @@ function spacing(sizing: SequenceSizing): {
 	return { messageGap: gap, columnStep: step };
 }
 
-/**
- * The diagram placed at the target spacing, or, where its labels there touch
- * more bars, lifelines or other labels than at the natural spacing, eased back
- * toward it: lifelines first, by the least step at which they touch no more,
- * then rows. A bar nested deep inside another moves a message's end, and so
- * its label, far past its lifeline, which no fixed floor foresees.
- */
 function tightened(
 	sizing: SequenceSizing,
 	natural: SequenceLayout,
@@ -791,7 +714,6 @@ function tightened(
 	const allowed = labelClashes(natural);
 	const clear = (gap: number, step: number) =>
 		labelClashes(placeSequence(sizing, gap, step)) <= allowed;
-	/** The least value from `from` up to `to`, which is clear, at which `clearAt` holds. */
 	const least = (from: number, to: number, clearAt: (value: number) => boolean) => {
 		let [low, high] = [from, to];
 		while (high - low > 1) {
@@ -819,7 +741,6 @@ interface LabelBox {
 	readonly bottom: number;
 }
 
-/** The box a message label paints in: a self-message's free label where it stands, any other bound to its arrow. */
 function messageLabelBoxes(layout: SequenceLayout): LabelBox[] {
 	return layout.messages.flatMap(({ message, points, selfLabel }) => {
 		if (!message.label) return [];
@@ -856,7 +777,6 @@ function boxEdges(box: SequenceBox): LabelBox {
 	return { left: box.x, top: box.y, right: box.x + box.width, bottom: box.y + box.height };
 }
 
-/** Labels that touch a header, lifeline or bar, and pairs of labels that touch, within a hair. */
 function labelClashes(layout: SequenceLayout): number {
 	const labels = messageLabelBoxes(layout);
 	const nodes = [
@@ -877,14 +797,6 @@ function labelClashes(layout: SequenceLayout): number {
 	return clashes;
 }
 
-/**
- * Lay out a canonical sequence diagram: participants become ordered header
- * columns with lifelines, messages become rows in chronological order, and
- * each answered call places an activation bar on the called lifeline. Messages
- * attach to the innermost bar active on their row, otherwise to the lifeline.
- * A self-message loops out of its lifeline and back on its own, taller row,
- * and a self-call returns into a short bar nested inside the active one.
- */
 export function layoutSequenceDiagram(
 	diagram: SequenceDiagram,
 	{ tighten }: { readonly tighten: boolean },

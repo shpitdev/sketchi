@@ -32,7 +32,6 @@ import {
 	type WireframeValidationIssueCode,
 } from "./wireframe-schemas";
 
-/** Where a misplaced field belongs, for its repair hint. */
 const OPTION_HINTS: Readonly<Record<string, string>> = {
 	text: "Put a form control's or placeholder's name in label, and a container's in title.",
 	label:
@@ -49,12 +48,10 @@ const OPTION_HINTS: Readonly<Record<string, string>> = {
 };
 
 /**
- * An upper bound on the scene elements one component draws by itself, not
- * counting its children. The renderer never draws more, so a wireframe within
- * WIREFRAME_MAX_ELEMENTS always fits a scene.
+ * The renderer never draws more, so a wireframe within WIREFRAME_MAX_ELEMENTS always fits a
+ * scene.
  */
 function wireframeElementEstimate(component: WireframeComponent): number {
-	// A control that opens a screen adds its arrow, and a link the box it binds to.
 	return ownElementEstimate(component) + (component.target === undefined ? 0 : 2);
 }
 
@@ -64,7 +61,6 @@ function ownElementEstimate(component: WireframeComponent): number {
 		case "table": {
 			const columns = Arr.isArray(component.columns) ? component.columns.length : 1;
 			const rows = component.rows ?? WIREFRAME_DEFAULT_TABLE_ROWS;
-			// A table too narrow for its columns repeats each header beside its row's value.
 			return 2 + columns + rows * (2 * columns + 1);
 		}
 		case "tabs":

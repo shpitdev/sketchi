@@ -37,7 +37,6 @@ const stageName = (index: number) => `Stage ${index + 1}`;
 const stepLabel = (stage: number, step: number) =>
 	`${VERBS[(stage + step) % VERBS.length]} ${OBJECTS[(stage * 3 + step) % OBJECTS.length]}`;
 
-/** A journey of `stages` stages of `steps` steps each, scored in a fixed wave. */
 function evenJourney(id: string, stages: number, steps: number): JourneyDiagram {
 	return parseJourneyDiagram({
 		id,
@@ -55,22 +54,16 @@ function evenJourney(id: string, stages: number, steps: number): JourneyDiagram 
 	}).pipe(Result.getOrThrow);
 }
 
-/** Journeys at the contract's bounds: the renderer and fuzz hold each to the same rules. */
 export const journeyStressFixtures = {
-	/** The most steps a journey holds: five full stages of eight. */
 	longest: evenJourney("longest-journey", JOURNEY_MAX_STEPS / JOURNEY_MAX_STAGE_STEPS, 8),
-	/** The most stages, with four steps each. */
 	widest: evenJourney("widest-journey", JOURNEY_MAX_STAGES, 4),
-	/** One stage of eight steps: too long for one band, it runs on into a second. */
 	longStage: evenJourney("long-stage-journey", 1, JOURNEY_MAX_STAGE_STEPS),
-	/** One stage of a single step. */
 	single: parseJourneyDiagram({
 		id: "single-step-journey",
 		title: "Sign in",
 		type: journeyDiagramType,
 		stages: [{ name: "Sign in", steps: [{ label: "Enters a password", score: 3 }] }],
 	}).pipe(Result.getOrThrow),
-	/** Every text at its longest, with actors, touchpoints and full note stacks. */
 	wordy: parseJourneyDiagram({
 		id: "wordy-journey",
 		title: "Enterprise procurement journey for a multi-region analytics platform",
@@ -120,7 +113,6 @@ export const journeyStressFixtures = {
 			},
 		],
 	}).pipe(Result.getOrThrow),
-	/** Labels in Japanese, which wrap between ideographs. */
 	cjk: parseJourneyDiagram({
 		id: "cjk-journey",
 		title: "オンライン購入",

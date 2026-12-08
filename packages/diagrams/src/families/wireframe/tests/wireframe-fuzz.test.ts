@@ -42,7 +42,6 @@ const WORDS = [
 	"0",
 ];
 
-/** A seeded random number source: a 32-bit LCG in exact integer arithmetic. */
 function seeded(start: number) {
 	let seed = start >>> 0;
 	const random = () => {
@@ -203,15 +202,9 @@ function component(r: Random, depth: number, budget: { left: number }): Spec {
 	return depth < 4 && budget.left > 4 && r.random() < 0.3 ? container(r, depth, budget) : widget(r);
 }
 
-/**
- * Seeded random wireframes: one to four screens on every device, each with a
- * header, footer, sidebars and modal or none, and a random tree of every
- * component, with long, hyphenated and non-Latin words and every state.
- */
 function randomWireframes(count: number, start: number): WireframeDiagram[] {
 	const r = seeded(start);
 	return Array.from({ length: count }, (_, index) => {
-		// A draw past the contract's size bounds is drawn again.
 		for (;;) {
 			const diagram = randomWireframe(r, `random-${start}-${index}`);
 			if (diagram) return diagram;
@@ -259,7 +252,6 @@ function randomWireframe(r: Random, id: string): WireframeDiagram | undefined {
 				children,
 			};
 		});
-		// Some buttons and links open another screen.
 		if (screens.length > 1) {
 			const ids = screens.map((screen) => screen.id);
 			const open = (component: Spec, screen: string): Spec => {

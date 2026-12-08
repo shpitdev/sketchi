@@ -4,7 +4,6 @@ import { layoutChart } from "../layout/chart-layout";
 import { chartColors } from "./chart-palette";
 import { type Layer, paintMark } from "./paint-marks";
 
-/** A chart mark keeps its role only while it still reads as one: an unlabeled shape on its chart id. */
 export function isStructurallyValidChartMark(element: {
 	readonly id: string;
 	readonly nodeId: string;

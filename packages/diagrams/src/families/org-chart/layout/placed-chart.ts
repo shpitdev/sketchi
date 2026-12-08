@@ -52,7 +52,6 @@ export function layoutOrgChartDiagram(diagram: OrgChartDiagram): PlacedOrgChart 
 		manager: link.manager,
 		report: link.report,
 		points: link.points.map((point) => ({ x: point.x + PADDING, y: point.y + PADDING })),
-		// A line wholly inside a region moves with it.
 		frameId:
 			frameOf.get(link.manager) !== undefined &&
 			frameOf.get(link.manager) === frameOf.get(link.report)
@@ -74,7 +73,6 @@ function chooseDottedRoutes(
 	lines: OrgChartDiagram["dottedLines"],
 	chart: Parameters<typeof routeDottedLines>[1],
 ): DottedRoutes {
-	// A line going around the hierarchy never costs a later one its route.
 	const around = routeDottedLines(lines, chart, true);
 	if (around.unrouted === 0) return around;
 	const through = routeDottedLines(lines, chart, false);

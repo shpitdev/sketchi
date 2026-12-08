@@ -4,11 +4,6 @@ import { Result } from "effect";
 import { classDiagramType } from "./class-schemas";
 import { parseClassDiagram } from "./validation";
 
-/**
- * Shapes on a canvas: an interface every shape implements, an abstract base,
- * three concrete shapes and a square that refines the rectangle, held by a
- * canvas that aggregates them.
- */
 export const classFixture = parseClassDiagram({
 	id: "shapes",
 	title: "Shapes",

@@ -1,6 +1,5 @@
 import type { RuleSource } from "../rule-source";
 
-/** How a request becomes a wireframe; see FLOWCHART_RULES. */
 export const WIREFRAME_RULES = {
 	readingOrder: "Every component sits under a screen's children, in reading order.",
 	containers: (source: RuleSource) =>
@@ -17,7 +16,6 @@ export const WIREFRAME_RULES = {
 		"State: variant primary on the screen's main button, checked: true on what is on or selected, active on the selected tab or nav item, value on a field showing one.",
 	disabled: (source: RuleSource) =>
 		`disabled: true greys out a control ${source} says is unavailable.`,
-	/** The execute code parameter's form of `state`. */
 	stateCompact: 'Set variant "primary", checked and active as stated.',
 	copy: "Copy every screen, component, text and state stated, in order; invent none.",
 	screens:

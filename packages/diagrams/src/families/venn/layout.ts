@@ -6,23 +6,15 @@ const VENN_REGION_LABEL_FONT = 17;
 const VENN_COUNT_FONT = 26;
 export const VENN_SET_LABEL_FONT = 20;
 export const VENN_LINE_HEIGHT = 1.35;
-/** Text keeps at least this far inside its region, clear of every outline. */
 const VENN_TEXT_MARGIN = 10;
-/** A set's label sits this far outside its circle. */
 const VENN_SET_LABEL_GAP = 10;
-/** Items in one region stand this far apart; lines of one item sit flush. */
 const ITEM_GAP = 7;
 const REGION_LABEL_GAP = 4;
-/** Circles never shrink below this, so an empty or sparse diagram still reads. */
 const MIN_RADIUS = { 2: 110, 3: 120 } as const;
 const MAX_RADIUS = 2400;
-/** Centre distance over radius: the canonical arrangement first, then tighter or looser. */
 const SEPARATIONS = [1, 0.9, 1.1, 0.8, 1.2, 0.7, 1.3, 0.6, 1.4] as const;
-/** How much a separation away from the canonical one must save in area to win. */
 const SEPARATION_PENALTY = 0.4;
-/** Item wrap widths tried in each region: natural lines first, then narrower. */
 const WRAP_WIDTHS = [Infinity, 220, 170, 130, 100, 75] as const;
-/** How much larger a region may grow to keep its lines whole rather than wrap them. */
 const WRAP_ALLOWANCE = 0.2;
 interface VennPoint {
 	readonly x: number;
@@ -37,7 +29,6 @@ export interface VennBox {
 	readonly right: number;
 	readonly bottom: number;
 }
-/** One line of a region's text, its top relative to the block's top. */
 interface VennTextLine {
 	readonly text: string;
 	readonly fontSize: number;
@@ -45,7 +36,6 @@ interface VennTextLine {
 	readonly height: number;
 	readonly top: number;
 }
-/** One drawn text of a region: its label, one item (possibly wrapped), or its count. */
 interface VennTextPiece {
 	readonly role: "label" | "item" | "count";
 	readonly index: number;
@@ -63,12 +53,9 @@ interface VennBlock {
 	readonly height: number;
 }
 interface VennRegionPlan {
-	/** Set indexes, ascending. */
 	readonly key: readonly number[];
 	readonly block: VennBlock;
-	/** The block's center. */
 	readonly center: VennPoint;
-	/** The closest any line comes to an outline it must stay clear of. */
 	readonly clearance: number;
 }
 interface VennSetLabelPlan {
@@ -83,7 +70,6 @@ export interface VennLayout {
 	readonly circles: readonly VennCircle[];
 	readonly regions: readonly VennRegionPlan[];
 	readonly labels: readonly VennSetLabelPlan[];
-	/** Placements tried, for the deterministic work guard. */
 	readonly work: number;
 }
 function measureLines(text: string, fontSize: number, top: number): VennTextLine[] {
@@ -96,14 +82,9 @@ function measureLines(text: string, fontSize: number, top: number): VennTextLine
 		top: top + index * height,
 	}));
 }
-/** Whole words only: a word wider than the wrap width keeps its own line. */
 function wrapWhole(text: string, width: number, fontSize: number): string {
 	return wrapLines(text, width, fontSize).text;
 }
-/**
- * Wrap each authored line on its own at word boundaries. `whole` is false when
- * a wrap had to split a Latin word; the natural lines are always whole.
- */
 function wrapLines(
 	text: string,
 	width: number,
@@ -182,7 +163,6 @@ function blockFor(
 	};
 }
 const WIDE_GLYPH = /[\u1100-\u11ff\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]/u;
-/** Whether every line break falls at a space, or beside a wide glyph that breaks on its own. */
 function breaksBetweenWords(original: string, wrapped: string): boolean {
 	const text = Str.trim(original);
 	const lines = Str.split(wrapped, "\n");
@@ -203,11 +183,9 @@ function breaksBetweenWords(original: string, wrapped: string): boolean {
 	}
 	return at === text.length;
 }
-/** The distinct blocks a region's text can take, one per useful wrap width that keeps words whole. */
 function blockOptions(content: RegionContent): VennBlock[] {
 	const options: VennBlock[] = [];
 	const seen = new Set<string>();
-	// The natural lines come first and are always whole, so a region always has a block.
 	for (const width of WRAP_WIDTHS) {
 		const { whole, ...block } = blockFor(content, width);
 		if (!whole) continue;
@@ -221,7 +199,6 @@ function blockOptions(content: RegionContent): VennBlock[] {
 	}
 	return options;
 }
-/** Unit-radius centres of the symmetric arrangement, centroid at the origin. */
 function vennUnitCentres(count: number, separation: number): VennPoint[] {
 	const d = separation;
 	if (count === 2)
@@ -243,19 +220,16 @@ function circlesAt(count: number, separation: number, radius: number): VennCircl
 		r: radius,
 	}));
 }
-/** How far a box's farthest corner sits inside a circle (negative: it pokes out). */
 export function insideClearance(box: VennBox, circle: VennCircle): number {
 	const dx = Math.max(Math.abs(box.left - circle.x), Math.abs(box.right - circle.x));
 	const dy = Math.max(Math.abs(box.top - circle.y), Math.abs(box.bottom - circle.y));
 	return circle.r - Math.hypot(dx, dy);
 }
-/** How far a box stays outside a circle (negative: the circle reaches into it). */
 export function outsideClearance(box: VennBox, circle: VennCircle): number {
 	const dx = Math.max(box.left - circle.x, 0, circle.x - box.right);
 	const dy = Math.max(box.top - circle.y, 0, circle.y - box.bottom);
 	return Math.hypot(dx, dy) - circle.r;
 }
-/** The clearance of a box from a region's outlines: inside its own sets, outside the rest. */
 function regionClearance(
 	box: VennBox,
 	circles: readonly VennCircle[],
@@ -294,7 +268,6 @@ const DIRECTIONS = [
 interface Counter {
 	work: number;
 }
-/** Hill-climb a clearance from a start, halving the step until it settles below half a pixel. */
 function climb(
 	start: VennPoint,
 	initialStep: number,
@@ -323,7 +296,6 @@ function climb(
 	}
 	return { point, clearance: best };
 }
-/** The point of a region farthest inside it: where a block starts its search. */
 function regionPole(
 	circles: readonly VennCircle[],
 	key: readonly number[],
@@ -360,11 +332,6 @@ function regionPole(
 		counter,
 	).point;
 }
-/**
- * Move a point to the middle of the stretch, across and down, where the
- * clearance stays at least `level`: a block with room to spare sits centred in
- * its region instead of wherever the climb stopped on a flat ridge.
- */
 function centreInLevel(
 	start: VennPoint,
 	level: number,
@@ -422,7 +389,6 @@ function placeBlock(
 	const radius = circles[0]!.r;
 	const { point, clearance } = climb(pole, radius / 4, clearanceAt, counter);
 	if (!centre || clearance < VENN_TEXT_MARGIN) return { center: point, clearance };
-	// Anything within a few pixels (or a sixth of the spare room) of the best reads as centred.
 	const level = Math.max(
 		VENN_TEXT_MARGIN,
 		clearance - Math.max(2, (clearance - VENN_TEXT_MARGIN) / 6),
@@ -435,7 +401,6 @@ interface RegionFit {
 	readonly center: VennPoint;
 	readonly clearance: number;
 }
-/** The best-placed block a region can take at one size, or none that clears the margin. */
 function fitRegion(
 	options: readonly VennBlock[],
 	circles: readonly VennCircle[],
@@ -444,7 +409,6 @@ function fitRegion(
 	pole: VennPoint,
 	centre = false,
 ): RegionFit | undefined {
-	// Options run from the widest wrap down: the first that clears the margin keeps lines whole.
 	for (const block of options) {
 		const placed = placeBlock(block, circles, key, pole, counter, centre);
 		if (placed.clearance >= VENN_TEXT_MARGIN) return { block, ...placed };
@@ -455,7 +419,6 @@ interface RegionInput {
 	readonly key: readonly number[];
 	readonly options: readonly VennBlock[];
 }
-/** The smallest radius (to 1 px) at which one block clears its region's outlines. */
 function blockRadius(
 	block: VennBlock,
 	key: readonly number[],
@@ -485,11 +448,6 @@ function blockRadius(
 	}
 	return high;
 }
-/**
- * The radius a region needs: the smallest at which its widest wrap fits, unless
- * a narrower wrap saves more than a fifth of that, so lines stay whole where
- * the circles barely need to grow for them.
- */
 function minimumRadius(
 	region: RegionInput,
 	count: number,
@@ -531,7 +489,6 @@ function unitExtent(
 		? { width: 2 + separation, height: 2 }
 		: { width: 2 + separation, height: 2 + (separation * Math.sqrt(3)) / 2 };
 }
-/** The regions with text to draw. In a diagram of items, a count of 0 is an empty region and draws nothing. */
 function contentFor(diagram: VennDiagram): RegionInput[] {
 	const regions: RegionInput[] = [];
 	// A diagram that lists items and no positive count holds no data in a 0; one of counts does.
@@ -568,8 +525,6 @@ function setLabels(
 			height: lines.length * VENN_SET_LABEL_FONT * VENN_LINE_HEIGHT,
 		};
 	});
-	// The upper two sets label above their circles, a third below its own, each
-	// over the part only it covers, so a label never reads as an overlap's.
 	const top = Math.min(...Arr.map(circles, (circle) => circle.y - circle.r));
 	const centres = Arr.map(measured, (label, index) => {
 		const circle = circles[index]!;
@@ -578,7 +533,6 @@ function setLabels(
 			? { x: own.x, top: circle.y + circle.r + VENN_SET_LABEL_GAP }
 			: { x: own.x, top: top - VENN_SET_LABEL_GAP - label.height };
 	});
-	// Labels above keep apart: each stays on its own side of the middle when they would meet.
 	const [first, second] = measured;
 	if (first && second) {
 		const gap = 16;
@@ -600,11 +554,6 @@ function setLabels(
 		};
 	});
 }
-/**
- * Lay out a Venn diagram: the canonical symmetric arrangement, at the smallest
- * radius and the separation that let every region's text sit inside its
- * region, clear of every outline, at a readable size.
- */
 export function layoutVennDiagram(diagram: VennDiagram): VennLayout {
 	const count = diagram.sets.length;
 	const floor: number = count === 2 ? MIN_RADIUS[2] : MIN_RADIUS[3];
@@ -615,7 +564,6 @@ export function layoutVennDiagram(diagram: VennDiagram): VennLayout {
 		let radius = floor;
 		for (const region of regions)
 			radius = Math.max(radius, minimumRadius(region, count, separation, radius, counter));
-		// The diagram's width (its larger side), with a cost for leaving the canonical arrangement.
 		const score =
 			radius *
 			unitExtent(count, separation).width *

@@ -1,14 +1,3 @@
-/**
- * Navigation arrows between wireframe screens: the cheapest orthogonal route
- * from a control's side to an outside edge of the screen it opens, clear of
- * every other screen, every screen's name, and everything on the control's
- * own screen but the containers around it. The search runs on a sparse grid
- * through every obstacle's edges and the middle of every channel between
- * them, so a route finds any gap a line fits through. Each bend costs, so
- * routes stay short and straight; earlier routes cost to run along, so arrows
- * keep apart.
- */
-
 export interface NavigationBox {
 	readonly x: number;
 	readonly y: number;
@@ -22,30 +11,19 @@ export interface NavigationPoint {
 }
 
 export interface NavigationRequest {
-	/** The control's box; the route leaves through its left or right side. */
 	readonly source: NavigationBox;
-	/** The screen's frame the route ends on. */
 	readonly target: NavigationBox;
-	/** Boxes the route keeps clear of. */
 	readonly obstacles: readonly NavigationBox[];
 }
 
-/** How far a route keeps from an obstacle. */
 const CLEARANCE = 4;
-/** What a bend costs, in pixels of length. */
 const BEND = 48;
-/** Running along an earlier route costs this much per pixel more; crossing one, a little. */
 const ALONG = 60;
 const ACROSS = 16;
-/** Two routes this close run along each other. */
 const NEAR = 6;
-/** Where an arrow may meet a frame: away from its corners. */
 const EDGE_MARGIN = 24;
-/** How far a route runs straight before it meets its frame, so its head has room. */
 const APPROACH = 28;
-/** Grid lines through wide empty space, so a route need not hug an obstacle. */
 const SPACING = 96;
-/** Grid states one route may expand before it gives up. */
 const BUDGET = 400_000;
 
 const MOVES = [
@@ -62,7 +40,6 @@ interface Rect {
 	readonly bottom: number;
 }
 
-/** A binary min-heap of grid states by cost. */
 class Heap {
 	private readonly items: { cost: number; state: number }[] = [];
 	get size(): number {
@@ -101,7 +78,6 @@ class Heap {
 	}
 }
 
-/** Drop repeated points and the middle of every three collinear ones. */
 function simplify(points: readonly NavigationPoint[]): NavigationPoint[] {
 	const kept: NavigationPoint[] = [];
 	for (const point of points) {
@@ -126,7 +102,6 @@ const holds = (outer: NavigationBox, inner: NavigationBox) =>
 	inner.x + inner.width <= outer.x + outer.width &&
 	inner.y + inner.height <= outer.y + outer.height;
 
-/** Boxes not inside another: the rest add nothing to block. */
 function outermost(boxes: readonly NavigationBox[]): NavigationBox[] {
 	return boxes.filter(
 		(box, index) =>
@@ -138,7 +113,6 @@ function outermost(boxes: readonly NavigationBox[]): NavigationBox[] {
 
 const round = (value: number) => Math.round(value * 100) / 100;
 
-/** Sorted coordinates within `low`–`high`, with lines added through the middle of every gap. */
 function lines(values: readonly number[], low: number, high: number): number[] {
 	const sorted = [...new Set(values.map(round))]
 		.filter((value) => value >= low && value <= high)
@@ -157,10 +131,6 @@ function lines(values: readonly number[], low: number, high: number): number[] {
 	return filled;
 }
 
-/**
- * What a step costs beside earlier routes: running along one within NEAR
- * costs per pixel of overlap, and crossing one a little.
- */
 function crowding(
 	from: NavigationPoint,
 	to: NavigationPoint,
@@ -189,10 +159,6 @@ function crowding(
 	return cost;
 }
 
-/**
- * Route every request in order, each clear of the ones before it. A request
- * no search can place comes back undefined.
- */
 export function routeNavigations(
 	requests: readonly NavigationRequest[],
 	area: NavigationBox,
@@ -303,7 +269,6 @@ function onGoal(goal: Rect, x: number, y: number): boolean {
 	);
 }
 
-// Neighboring grid lines leave no obstacle edge between them, so a step's middle decides.
 function stepClear(grid: SearchGrid, x0: number, y0: number, x1: number, y1: number): boolean {
 	return !blocked(grid, (x0 + x1) / 2, (y0 + y1) / 2);
 }
@@ -322,7 +287,6 @@ function meetsFrame(
 	straight: number,
 ): boolean {
 	const { goal } = grid;
-	// The route meets the frame here: square to its edge, away from its corners, after a straight run.
 	const square =
 		(move.dx !== 0 && (nx === goal.left || nx === goal.right)) ||
 		(move.dy !== 0 && (ny === goal.top || ny === goal.bottom));
@@ -343,7 +307,6 @@ function searchRoute(
 	const at = (i: number, j: number) => j * columns + i;
 	const best = new Float64Array(columns * rows * 4).fill(Number.POSITIVE_INFINITY);
 	const previous = new Int32Array(columns * rows * 4).fill(-1);
-	// How far each state has run straight, for the approach into the frame.
 	const run = new Float64Array(columns * rows * 4);
 	const heap = new Heap();
 	const sj = ys.indexOf(middle);

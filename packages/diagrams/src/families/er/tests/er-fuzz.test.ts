@@ -45,11 +45,6 @@ const PAIRS: readonly (readonly [ErCardinality, ErCardinality])[] = [
 	["one", "one"],
 ];
 
-/**
- * Seeded random schemas as models write them: tables keyed by id, child tables
- * holding foreign keys to earlier tables, join tables with composite keys,
- * self-references, relationships between whole entities, and long names.
- */
 function randomSchemas(count: number, start: number): ErDiagram[] {
 	let seed = start;
 	const random = () => {
@@ -141,7 +136,6 @@ function randomSchemas(count: number, start: number): ErDiagram[] {
 	});
 }
 
-/** Interior crossings between arrows, counted on corners only, and reader-scale findings. */
 function routingCounts(scene: CanvasSpec) {
 	const arrows = scene.elements.flatMap((e) => (e.type === "arrow" ? [e] : []));
 	const routes = arrows.map((a) => ({
@@ -275,11 +269,6 @@ function bunchedEnds(scene: CanvasSpec): number {
 	return bunched;
 }
 
-/**
- * Runs that lie along a table they don't join, on its outline or nearer than
- * this, past a corner's length: the line reads as the table's border or as
- * running along its name band.
- */
 const BESIDE_TABLE = 24;
 const CORNER = 16;
 
@@ -314,7 +303,6 @@ function runsBesideTables(scene: CanvasSpec): string[] {
 	);
 }
 
-/** Everything the export validator, the canvas validator or the layout guards would flag. */
 function defects(diagram: ErDiagram): string[] {
 	const scene = renderDiagram(diagram).pipe(Result.getOrThrow);
 	const exported = convertSceneToExcalidraw(scene);
@@ -346,7 +334,6 @@ function defects(diagram: ErDiagram): string[] {
 			? [`${element.id} runs diagonally`]
 			: [],
 	);
-	// Table text never wraps: each column holds its widest line, the band its name.
 	const unwrapped = exported.elements.flatMap((element) =>
 		element.type === "text" &&
 		/^(?:text:|label:.*:header$)/u.test(element.id) &&

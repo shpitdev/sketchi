@@ -5,10 +5,8 @@ import {
 import { type ScreenNavigation } from "../layout/screen-navigations";
 import { STROKE } from "./scene-shapes";
 
-/** The node id a screen's frame binds the arrows of the controls that open it with. */
 export const wireframeScreenNodeId = (screen: string) => `screen:${screen}`;
 
-/** The id of the arrow from the control at `path` on `screen`. */
 const wireframeNavigationId = (screen: string, path: string) => `nav:${screen}:${path}`;
 
 export function navigationArrows(navigations: readonly ScreenNavigation[]): ArrowSceneElement[] {

@@ -9,46 +9,23 @@ import type { Box } from "../chart-plan";
 import { BAR_SIDE_CLEARANCE } from "./corridor-route";
 import { HEAD_CLEARANCE, routeDirection } from "./route-conflicts";
 
-/** A bar's further side entries sit this far above and below its middle, and cost this much. */
 export const SIDE_ENTRY_OFFSET = 7;
 const SIDE_ENTRY_COST = 24;
-/** Spacing of the fallback entries along a crowded successor's outline. */
 const OUTLINE_STEP = 3;
 
-/** How far into a bar its top and bottom entries sit. */
 export const ENTRY_INSETS = [7, 19, 31];
-/** How far back from a bar's end its bottom and top exits sit. */
 export const EXIT_INSETS = [6, 16, 26];
-/** A route out of a bar's right end may turn this soon to drop straight into a successor just past it. */
 export const SHORT_LEAD = 3;
-/** Bars narrower than this keep their right end closed: it sits beside their arrivals' arrowheads. */
 export const RIGHT_EXIT_WIDTH = 8;
-/** Exits in line with a successor's entries sit this close to the bar's end, at this cost. */
 const ELBOW_EXIT_REACH = 32;
 const ELBOW_EXIT_COST = 3;
-/**
- * A route that turns once into a side entry runs this far into it: past the arrowhead's kept
- * clearance, so routes out of the same predecessor may pass its turn on their shared trunk.
- */
 export const ELBOW_RUN = 19;
-/** Ports cost more where they point away from the other end, so routes leave and enter facing it. */
 export const AWAY_COST = 40;
-/** Entering a bar through its top or bottom rather than at its start from the left. */
 const TOP_ENTRY_COST = 20;
-/**
- * Entering a diamond on its upper or lower edge beside the vertex, in line with a bar it passed:
- * as dear as a bend, so a route takes a vertex wherever one is in reach.
- */
 const EDGE_ENTRY_COST = 24;
-/** Edge entries keep this far in from a diamond's side vertices, where dependencies leave and arrive. */
 const EDGE_ENTRY_INSET = 4;
-/** A route may jog this far behind its predecessor's start and still count as going forward. */
 export const FORWARD_SLACK = 16;
 
-/**
- * Columns where a route passes straight beside a bar: as close as it may and, laid out `forward`,
- * well clear of its end.
- */
 export function besideBar(box: Box, forward: boolean): number[] {
 	const close = [box.left - BAR_SIDE_CLEARANCE, box.right + BAR_SIDE_CLEARANCE];
 	return forward ? [box.left - SIDE_DISTANCE, ...close, box.right + SIDE_DISTANCE] : close;
@@ -58,13 +35,6 @@ export function center(box: Box): number {
 	return (box.left + box.right) / 2;
 }
 
-/**
- * Where a dependency may leave its predecessor: the bottom or top near the
- * bar's end, its right end, or a milestone's vertices. `align` adds a port
- * straight above or below the successor's milestone, and `aside` ports near
- * the bar's end in line with the successor's entries, from which a route drops
- * straight into its top or bottom, or turns once into its side.
- */
 export function sourcePorts(
 	box: Box,
 	milestone: boolean,
@@ -77,12 +47,10 @@ export function sourcePorts(
 	if (milestone) {
 		const center = (box.left + box.right) / 2;
 		const quarter = (box.right - box.left) / 4;
-		// Vertices first, then the middles of the edges beside them.
 		return [
 			{ x: box.right, y: middle, direction: 0, cost: 2 },
 			{ x: center, y: box.bottom, direction: 1, cost: away(1) },
 			{ x: center, y: box.top, direction: 3, cost: away(3) },
-			// The right half first: the left half is where dependencies arrive.
 			...[-1, 1].map((side): RoutePort => ({
 				x: box.right - quarter,
 				y: middle + side * quarter,
@@ -91,10 +59,8 @@ export function sourcePorts(
 			})),
 			{ x: center + quarter, y: box.bottom - quarter, direction: 1, cost: 6 + away(1) },
 			{ x: center + quarter, y: box.top + quarter, direction: 3, cost: 6 + away(3) },
-			// The left half, where dependencies arrive, only when the rest is taken.
 			{ x: center - quarter, y: box.bottom - quarter, direction: 1, cost: 16 + away(1) },
 			{ x: center - quarter, y: box.top + quarter, direction: 3, cost: 16 + away(3) },
-			// Points on the lower and upper edges in line with the successor or a bar beside the way.
 			...aside
 				.filter((x) => x > box.left + 2 && x < box.right - 2)
 				.flatMap((x): RoutePort[] => {
@@ -107,8 +73,6 @@ export function sourcePorts(
 				}),
 		];
 	}
-	// Exits sit apart near the bar's end, so routes leaving one bar never share a run; a short bar
-	// packs them closer.
 	const insets = EXIT_INSETS.filter((inset) => box.right - inset >= box.left + 3);
 	const packed = Array.from({ length: 6 }, (_, index) => box.right - 6 - 2.5 * index).filter(
 		(x) => x >= box.left + 2,
@@ -142,7 +106,6 @@ export function sourcePorts(
 			{ x, y: box.bottom, direction: 1, cost: away(1) + ELBOW_EXIT_COST },
 			{ x, y: box.top, direction: 3, cost: away(3) + ELBOW_EXIT_COST },
 		]),
-		// Out of its right end, unless the bar is a sliver whose arrivals land right beside it.
 		...(box.right - box.left >= RIGHT_EXIT_WIDTH
 			? [{ x: box.right, y: middle, direction: 0, cost: 2 } satisfies RoutePort]
 			: []),
@@ -155,15 +118,6 @@ export function sourcePorts(
 	];
 }
 
-/**
- * Where a dependency may enter its successor: the left end, or the top or
- * bottom near the bar's start, or a milestone's vertices. `align` adds ports
- * straight below or above where the predecessor's route turns, and on a diamond's
- * upper and lower edges beside its vertices, where a route passing a bar drops
- * onto it. A successor that awaits more dependencies (`crowded`) is entered from
- * the left above and below its middle, so another arrival fits beside, the upper
- * one first from above.
- */
 export function targetPorts(
 	box: Box,
 	milestone: boolean,
@@ -172,14 +126,11 @@ export function targetPorts(
 	crowded = false,
 ): RoutePort[] {
 	const middle = (box.top + box.bottom) / 2;
-	// Entering downward through the top suits a predecessor above.
 	const away = (direction: 1 | 3) => ((direction === 1) === below ? 0 : AWAY_COST);
-	/** Beside the middle: the side nearer the predecessor first. */
 	const beside = (side: -1 | 1) => ((side === -1) === below ? 0 : 4);
 	if (milestone) {
 		const center = (box.left + box.right) / 2;
 		const quarter = (box.right - box.left) / 4;
-		// Along the upper and lower edges, clear of the side vertices; dearer past their middles.
 		const rise = (x: number) =>
 			((box.bottom - box.top) / 2) * (1 - Math.abs(x - center) / (2 * quarter));
 		const edges = align.filter(
@@ -190,7 +141,6 @@ export function targetPorts(
 			{ x: box.left, y: middle, direction: 0, cost: crowded ? 16 : 0 },
 			{ x: center, y: box.top, direction: 1, cost: 2 + away(1) },
 			{ x: center, y: box.bottom, direction: 3, cost: 2 + away(3) },
-			// The left half only: the right half is where dependencies leave.
 			...([-1, 1] as const).map((side): RoutePort => ({
 				x: box.left + quarter,
 				y: middle + side * quarter,
@@ -205,13 +155,11 @@ export function targetPorts(
 			]),
 		];
 	}
-	// Entries sit an arrowhead's width apart, so several can arrive at once.
 	const insets = ENTRY_INSETS.filter((inset) => box.left + inset <= box.right - 3);
 	const xs = insets.length ? insets.map((inset) => box.left + inset) : [(box.left + box.right) / 2];
 	const aligned = align.filter((x) => x > box.left + 1 && x < box.right - 1);
 	return [
 		{ x: box.left, y: middle, direction: 0, cost: crowded ? SIDE_ENTRY_COST : 0 },
-		// Further arrivals from the left land above and below the middle.
 		...([-1, 1] as const).map((side): RoutePort => ({
 			x: box.left,
 			y: middle + side * SIDE_ENTRY_OFFSET,
@@ -222,8 +170,6 @@ export function targetPorts(
 			{ x, y: box.top, direction: 1, cost: away(1) },
 			{ x, y: box.bottom, direction: 3, cost: away(3) },
 		]),
-		// A successor is entered at its start from the left; the top and bottom near the start serve
-		// further predecessors.
 		...xs.map((x, index): RoutePort => ({
 			x,
 			y: box.top,
@@ -239,7 +185,6 @@ export function targetPorts(
 	];
 }
 
-/** Every few pixels along a successor's outline, for when its usual entries are all taken. */
 export function outlinePorts(box: Box, milestone: boolean, below: boolean): RoutePort[] {
 	const middle = (box.top + box.bottom) / 2;
 	const center = (box.left + box.right) / 2;
@@ -250,8 +195,6 @@ export function outlinePorts(box: Box, milestone: boolean, below: boolean): Rout
 			(_, index) => from + index * OUTLINE_STEP,
 		);
 	if (milestone) {
-		// Points on the diamond's edges: the left ones entered from the left, the upper and lower
-		// ones from above and below.
 		const halfWidth = (box.right - box.left) / 2;
 		const halfHeight = (box.bottom - box.top) / 2;
 		const edgeX = (y: number) => center - halfWidth * (1 - Math.abs(y - middle) / halfHeight);
@@ -284,24 +227,12 @@ export function outlinePorts(box: Box, milestone: boolean, below: boolean): Rout
 	];
 }
 
-/** A route sharing another's last run into their successor pays this on top of the run it shares. */
 const JOIN_COST = 48;
-/**
- * Search steps a chart may spend, per dependency and at most, apart from its routing budget, on
- * routes that join another's last run or hooks run on to their successor's start; one such search
- * may take JOIN_SEARCH.
- */
 export const JOIN_BUDGET_PER_ROUTE = 1_000;
 export const JOIN_BUDGET = 24_000;
 export const JOIN_SEARCH = 1_000;
-/** A route joins another's last run from the side this far at least before its end, clear of its arrowhead. */
 const JOIN_HEAD_GAP = ROUTE_VERTICAL_APPROACH + HEAD_CLEARANCE + ROUTE_SEPARATION;
 
-/**
- * Where a route may join an earlier route's last run into the same successor and share its
- * entry: in line with that run at its start, or from either side where a vertical one crosses a
- * gutter, short of its arrowhead. Each costs JOIN_COST and the length left to share.
- */
 export function joinPorts(run: RouteSegment, gutters: readonly number[]): RoutePort[] {
 	const direction = routeDirection(run);
 	const shared = (point: RoutePoint) => Math.abs(run.to.x - point.x) + Math.abs(run.to.y - point.y);
@@ -321,7 +252,6 @@ export function joinPorts(run: RouteSegment, gutters: readonly number[]): RouteP
 	return ports;
 }
 
-/** A route ending where it joins another's last run, carried on along that run into its entry. */
 export function joined(points: RoutePoint[], joins: readonly RouteSegment[]): RoutePoint[] {
 	const end = points.at(-1)!;
 	const within = (value: number, from: number, to: number) =>
@@ -333,13 +263,11 @@ export function joined(points: RoutePoint[], joins: readonly RouteSegment[]): Ro
 			within(end.y, from.y, to.y),
 	);
 	if (!run) return points;
-	// In line with the run, the route's last run carries on; from the side, it turns into it.
 	return collinear(points.at(-2)!, end, run)
 		? [...points.slice(0, -1), run.to]
 		: [...points, run.to];
 }
 
-/** Two thin boxes through a diamond's middle, out to its vertices, so no run cuts a corner. */
 export function diamondCross(box: Box): Box[] {
 	const middle = (box.top + box.bottom) / 2;
 	const center = (box.left + box.right) / 2;
@@ -351,7 +279,6 @@ export function diamondCross(box: Box): Box[] {
 	];
 }
 
-/** The four sides of a mark's bounds, as lines: runs keep off them lengthwise. */
 export function boundsSides(box: Box): Box[] {
 	return [
 		{ ...box, bottom: box.top },
@@ -361,10 +288,6 @@ export function boundsSides(box: Box): Box[] {
 	];
 }
 
-/**
- * The square inside a milestone's diamond. Its corners are the middles of the
- * diamond's edges, so routes may run to those ports without entering the diamond.
- */
 export function inscribed(box: Box): Box {
 	const quarterWidth = (box.right - box.left) / 4;
 	const quarterHeight = (box.bottom - box.top) / 4;

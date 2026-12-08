@@ -2,10 +2,8 @@ import { type Layers, gapBetween } from "./row-order";
 import { type End } from "./ports";
 import { type Spacing } from "./placement-spacing";
 
-/** A line's sideways run in a channel between two rows: from its verticals above to those below. */
 export interface Jog {
 	readonly ends: readonly End[];
-	/** Verticals reaching the run from above and leaving it below. */
 	readonly upper: readonly number[];
 	readonly lower: readonly number[];
 	readonly min: number;
@@ -13,7 +11,6 @@ export interface Jog {
 	track: number;
 }
 
-/** Crossings drawn when `a` runs on a track above `b`. */
 function crossingsAbove(a: Jog, b: Jog): number {
 	const within = (x: number, jog: Jog) => x > jog.min + 0.5 && x < jog.max - 0.5;
 	// A vertical at the same place as another's would run along it: never let them meet.
@@ -25,11 +22,6 @@ function crossingsAbove(a: Jog, b: Jog): number {
 	return cost;
 }
 
-/**
- * Give each jog in a channel its track: in the order that crosses least
- * (each next the one whose run above all the rest crosses least), each
- * track below every overlapping one before it.
- */
 export function assignTracks(jogs: Jog[], step: number): number {
 	const remaining = [...jogs];
 	const order: Jog[] = [];
@@ -60,10 +52,6 @@ export function assignTracks(jogs: Jog[], step: number): number {
 	return tracks;
 }
 
-/**
- * Stand each long relationship's corridors on the line of one of its ports
- * when the rows it passes leave room there, so it runs straight from that end.
- */
 export function straightenCorridors(
 	layers: Layers,
 	room: ReadonlyMap<string, number>,
@@ -95,7 +83,6 @@ export function straightenCorridors(
 		const target = ports(link).find((x) => corridors.every((item) => fits(item, x)));
 		if (target !== undefined) for (const item of corridors) center[item] = target;
 	}
-	// A corridor near another line's port in the row above or below steps aside within its gap.
 	for (const [link, chain] of layers.chains.entries())
 		for (const item of chain.slice(1, -1)) {
 			const row = layers.row[item]!;

@@ -49,11 +49,9 @@ export const docs = {
 	catalogOrder: 17,
 	fastPathOrder: 2,
 	studioOrder: 14,
-	/** The names a Studio chat user calls this family by, and when the chat agent uses its tool. */
 	chatNames: ["sequence diagram"],
 	chatUse:
 		"with { spec: SequenceDiagramSpec } for time-ordered interactions between people or systems: requests and responses, handshakes, API calls, and protocols.",
-	/** How Studio chat names one in prose: "Drawing your …". */
 	noun: "sequence diagram",
 	toolName: "build_sequence_diagram" as const,
 	toolDescription:

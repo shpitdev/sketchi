@@ -12,27 +12,21 @@ export interface OrgRect {
 	readonly height: number;
 }
 
-/** A person as the layout reads them: their card's size, their reports and their assistants. */
 export interface OrgTreeNode {
 	readonly id: string;
 	readonly width: number;
 	readonly height: number;
-	/** Direct reports other than assistants, in authored order. */
 	readonly reports: readonly OrgTreeNode[];
-	/** Assistants: leaves drawn beside the manager on their stem. */
 	readonly assistants: readonly OrgTreeNode[];
-	/** The department this person starts below a manager of another department, drawn as a region when grouping. */
 	readonly region?: { readonly label: string; readonly nameWidth: number };
 }
 
-/** A solid reporting line from a manager's card to a report's, corner by corner. */
 interface OrgLink {
 	readonly manager: string;
 	readonly report: string;
 	readonly points: readonly OrgPoint[];
 }
 
-/** A department region: a frame around a department root's whole subtree. */
 interface OrgRegion {
 	readonly root: string;
 	readonly label: string;
@@ -40,11 +34,9 @@ interface OrgRegion {
 	readonly members: readonly string[];
 }
 
-/** How a manager's row of reports was laid out, for the search that wraps wide rows. */
 interface RowInfo {
 	readonly width: number;
 	readonly widestItem: number;
-	/** The manager at the top of the widest item, unless it is a stack of leaves. */
 	readonly widest: string | undefined;
 	readonly items: number;
 	readonly rows: number;
@@ -56,84 +48,56 @@ export interface OrgTreeLayout {
 	readonly regions: readonly OrgRegion[];
 	readonly width: number;
 	readonly height: number;
-	/** Placements tried, this one included. */
 	readonly attempts: number;
 }
 
-/**
- * Choices the search makes: how few leaf reports stack, which managers list
- * their small teams in columns along their stem, and how many rows each
- * manager's reports take.
- */
 interface Policy {
 	readonly stackMin: number;
-	/** Stacks of this many leaves or more take two columns. */
 	readonly twoColumns: number;
-	/** Managers who list their reports along their stem, in one column or two. */
 	readonly outline: ReadonlyMap<string, 1 | 2>;
 	readonly rows: ReadonlyMap<string, number>;
 }
 
-/** Vertical room between a manager (or their assistants) and the cards their bus feeds; the bus runs halfway. */
 const ORG_LEVEL_GAP = 56;
-/** Horizontal clearance between neighboring subtrees, connectors included. */
 const SIBLING_GAP = 24;
-/** Boxes this close above or below each other still count as sharing a row. */
 const ROW_SLACK = 8;
-/** Gap between cards stacked in a column, and from a stem to the first stacked card. */
 const STACK_GAP = 14;
 const STACK_TOP = 18;
-/** A stacked card's connector leaves the spine this far before reaching its side. */
 const ORG_STUB = 18;
-/** A one-column stack's spine stands this far in from its manager's left edge. */
 const INDENT = 20;
-/** An assistant hangs this far below their manager, this far off the stem. */
 const ASSIST_GAP = 16;
 const ASSIST_STUB = 22;
-/** Separate trees of a forest stand this far apart. */
 const ROOT_GAP = 64;
-/** A region's frame keeps this far outside its members, and its name this far from the line into it. */
 const REGION_PAD = 20;
-/** Beside a region, packing keeps this much more room, so a dotted line passes between two. */
 const REGION_SIDE_ROOM = 10;
 const REGION_NAME_HEIGHT = 21;
 const REGION_NAME_CLEARANCE = 4;
 const REGION_LINE_CLEARANCE = 10;
-/** Leaf reports always stack from this many; the search may stack from as few as MIN_STACK. */
 const HARD_STACK_MIN = 5;
 const MIN_STACK = 2;
-/** A stack of this many leaves takes two columns either side of the spine; a too-wide chart takes more in one. */
 const TWO_COLUMNS = 5;
 const ONE_COLUMN_MOST = 8;
-/** A stack holds at most this many leaves, ten rows of two; more split into stacks side by side. */
 const MAX_STACK = 20;
 /** Hosted PNGs frame the drawing this tightly, so aspect is measured there. */
 const EXPORT_PADDING = 20;
-/** The search wraps and stacks until the export reads no wider than this, nor taller than its inverse. */
 const ORG_MAX_ASPECT = 2.4;
 const MIN_ASPECT = 0.45;
 /** The export must stay inside the CLI's PNG ceiling (6.29M square units) with room to spare. */
 const AREA_BUDGET = 5_600_000;
 const PNG_PADDING = 40;
 const TITLE_BAND = 64;
-/** A row one subtree takes most of narrows little when wrapped; its widest item must be under this share. */
 const DOMINANT = 0.6;
-/** Search steps, each trying up to WRAP_CANDIDATES placements. */
 const MAX_STEPS = 30;
 const WRAP_CANDIDATES = 3;
 
-/** A placed subtree in its own coordinates: its root's card centered on x 0, its top at y 0. */
 interface Block {
 	boxes: EdgeBox[];
 	cards: Map<string, OrgRect>;
 	links: OrgLink[];
 	regions: OrgRegion[];
 	rows: Map<string, RowInfo>;
-	/** Where the line from the manager above drops in: the root's top center, or a stack's spine. */
 	attach: number;
-	/** The line from above continues down to each of these points: one per report the block carries. */
 	tails: { report: string; points: OrgPoint[] }[];
-	/** Topmost extent, a region's name included; 0 unless the block is a region. */
 	top: number;
 }
 
@@ -159,7 +123,6 @@ const rectBox = (rect: OrgRect): EdgeBox => ({
 	y1: rect.y + rect.height,
 });
 
-/** Drop repeated points and the middle of straight runs, so every corner is a turn. */
 export function simplifyPolyline(points: readonly OrgPoint[]): OrgPoint[] {
 	const distinct = points.filter(
 		(point, index) =>
@@ -177,7 +140,6 @@ export function simplifyPolyline(points: readonly OrgPoint[]): OrgPoint[] {
 	});
 }
 
-/** Boxes around each run of a polyline, so packing keeps other subtrees off the line. */
 function lineBoxes(points: readonly OrgPoint[]): EdgeBox[] {
 	return points.slice(1).map((point, index) => {
 		const from = points[index]!;
@@ -214,7 +176,6 @@ function addLink(block: Block, manager: string, report: string, points: readonly
 	block.boxes.push(...lineBoxes(simple));
 }
 
-/** Copy `from` into `into`, moved by dx, dy. */
 function merge(into: Block, from: Block, dx: number, dy: number): void {
 	for (const [id, rect] of from.cards) into.cards.set(id, shiftRect(rect, dx, dy));
 	into.boxes.push(...from.boxes.map((box) => shiftBox(box, dx, dy)));
@@ -240,24 +201,14 @@ function extent(boxes: readonly EdgeBox[]): EdgeBox {
 }
 
 const isLeaf = (node: OrgTreeNode) => node.reports.length === 0 && node.assistants.length === 0;
-/** A manager of leaves alone, without assistants. */
 const leadsLeaves = (node: OrgTreeNode) =>
 	node.assistants.length === 0 && node.reports.length > 0 && node.reports.every(isLeaf);
-/**
- * A manager whose reports are leaves or lead leaves may list them in columns
- * along their stem, each report's team indented under them, instead of a row:
- * the lowest two levels read as an outline.
- */
 const canOutline = (node: OrgTreeNode) =>
 	node.reports.length >= 2 &&
 	node.reports.some(leadsLeaves) &&
 	node.reports.every((report) => isLeaf(report) || leadsLeaves(report)) &&
 	node.reports.every((report) => report.region === undefined);
 
-/**
- * Leaves stacked along a spine at x 0, the first card's top at y 0: one
- * column to the spine's right, or two either side of it in reading order.
- */
 function stackBlock(
 	leaves: readonly OrgTreeNode[],
 	column?: 1 | -1,
@@ -280,13 +231,11 @@ function stackBlock(
 		});
 		if (!twoColumns || side === 1 || index === leaves.length - 1) y += leaf.height + STACK_GAP;
 	});
-	// The spine, from the bus above down to the last card, keeps neighbors off it too.
 	const lastMiddle = Math.max(...block.tails.map((tail) => tail.points[0]!.y));
 	block.boxes.push({ x0: -1, x1: 1, y0: -ORG_LEVEL_GAP / 2, y1: lastMiddle });
 	return block;
 }
 
-/** Hang a block's tails from a point: the manager's stem, through `via`, to each report. */
 function hang(
 	into: Block,
 	manager: string,
@@ -304,18 +253,12 @@ function hang(
 		]);
 }
 
-/** Width of consecutive items packed side by side, gaps included. */
 function span(widths: readonly number[], from: number, to: number): number {
 	let sum = 0;
 	for (let index = from; index < to; index += 1) sum += widths[index]!;
 	return sum + SIBLING_GAP * Math.max(0, to - from - 1);
 }
 
-/**
- * Where a row the trunk runs down through splits into the items left of it
- * and those right of it: as even as the items allow, so the row reaches no
- * farther either side than it must. A single item hangs right.
- */
 function splitAtTrunk(widths: readonly number[], from: number, to: number) {
 	let best = { split: from, half: span(widths, from, to), imbalance: span(widths, from, to) };
 	for (let split = from + 1; split < to; split += 1) {
@@ -329,11 +272,6 @@ function splitAtTrunk(widths: readonly number[], from: number, to: number) {
 	return best;
 }
 
-/**
- * Split items into `count` consecutive rows hung from a trunk: every row but
- * the last splits either side of it, the last centers under it. The rows
- * reach as little as they can either side of the trunk, then as evenly.
- */
 function partition<T>(items: readonly T[], widths: readonly number[], count: number): T[][] {
 	const n = items.length;
 	type Cost = { half: number; imbalance: number; cut: number };
@@ -381,14 +319,9 @@ function partition<T>(items: readonly T[], widths: readonly number[], count: num
 interface Item {
 	readonly block: Block;
 	readonly width: number;
-	/** The report at the top of a subtree; none for a stack of leaves. */
 	readonly root?: string;
 }
 
-/**
- * Pack a row of items left to right in local coordinates, each as close to
- * the one before as their shapes allow, and return each item's x offset.
- */
 function packRow(items: readonly Item[], placed: EdgeBox[] = []): number[] {
 	const offsets: number[] = [];
 	for (const item of items) {
@@ -403,7 +336,6 @@ function packRow(items: readonly Item[], placed: EdgeBox[] = []): number[] {
 	return offsets;
 }
 
-/** Pack items leftward from `placed`, the last item nearest it, and return each item's x offset. */
 function packLeft(items: readonly Item[], placed: EdgeBox[]): number[] {
 	const offsets: number[] = Array.from({ length: items.length }, () => 0);
 	for (let index = items.length - 1; index >= 0; index -= 1) {
@@ -418,12 +350,10 @@ function packLeft(items: readonly Item[], placed: EdgeBox[]): number[] {
 	return offsets;
 }
 
-/** Draw a region around a department root's subtree, its frame clear of the line into it. */
 function wrapRegion(block: Block, node: OrgTreeNode): Block {
 	if (!node.region) return block;
 	const inner = extent(block.boxes);
 	const frame: EdgeBox = {
-		// The name, painted above the frame's left corner, ends short of the line that drops in.
 		x0: Math.min(
 			inner.x0 - REGION_PAD,
 			block.attach - REGION_LINE_CLEARANCE - node.region.nameWidth - 2 * REGION_NAME_CLEARANCE,
@@ -456,11 +386,6 @@ function wrapRegion(block: Block, node: OrgTreeNode): Block {
 	};
 }
 
-/**
- * Lay out a subtree with its root's card centered on x 0 and its top at y 0.
- * `column` marks a report listed beside its manager's stem, on that side: its
- * own leaves stack in one column, hanging away from the stem.
- */
 function layoutNode(node: OrgTreeNode, policy: Policy, inRegion: boolean, column?: 1 | -1): Block {
 	const block = emptyBlock();
 	const { width, height } = node;
@@ -487,8 +412,6 @@ function hangAssistants(block: Block, node: OrgTreeNode, rightOnly: boolean): nu
 	const { height } = node;
 	const stem: OrgPoint = { x: 0, y: height };
 	let base = height;
-	// Assistants hang off the stem, alternating right and left, or all right of the
-	// spine of a one-column stack or list near the manager's left edge.
 	node.assistants.forEach((assistant, index) => {
 		const side = rightOnly || index % 2 === 0 ? 1 : -1;
 		const row = rightOnly ? index : Math.floor(index / 2);
@@ -513,8 +436,6 @@ function hangStack(
 	base: number,
 	oneColumn: 1 | -1 | undefined,
 ): void {
-	// The stack hangs straight from the manager: from the stem, or for one column
-	// from a spine near the manager's left edge.
 	const stack = stackBlock(node.reports, oneColumn, policy.twoColumns);
 	const spine = oneColumn === undefined ? 0 : oneColumn * (-node.width / 2 + INDENT);
 	const top = base + STACK_TOP;
@@ -530,11 +451,8 @@ function listAlongStem(
 	outline: 1 | 2,
 	regions: boolean,
 ): void {
-	// Reports listed along the stem in reading order, left then right, each with its
-	// team indented under it.
 	const twoColumns = outline === 2 && node.reports.length >= 3;
 	const spine = twoColumns ? 0 : -node.width / 2 + INDENT;
-	// Each column fills on its own, so a short team never leaves a hole beside a long one.
 	const next = new Map<1 | -1, number>([
 		[1, base + STACK_TOP],
 		[-1, base + STACK_TOP],
@@ -587,10 +505,8 @@ function hangRows(
 }
 
 function rowItems(node: OrgTreeNode, policy: Policy, regions: boolean): Item[] {
-	// A row of reports below a bus; a mixed row stacks its leaves as one item.
 	const leaves = node.reports.filter(isLeaf);
 	const groupLeaves = leaves.length >= policy.stackMin;
-	// Too many leaves for one stack split evenly into stacks side by side.
 	const stacks = Math.ceil(leaves.length / MAX_STACK);
 	const items: Item[] = [];
 	for (const report of node.reports) {
@@ -624,7 +540,6 @@ function placeRow(
 	busTop: number,
 ): EdgeBox {
 	const offsets = last ? centeredRowOffsets(row) : trunkRowOffsets(row);
-	// Every report of a row tops out level; a region's name rises above its root.
 	const overhang = Math.max(0, ...row.map((item) => -item.block.top));
 	const bus = busTop + ORG_LEVEL_GAP / 2;
 	const rootTop = busTop + ORG_LEVEL_GAP + overhang;
@@ -658,7 +573,6 @@ function centeredRowOffsets(row: readonly Item[]): number[] {
 }
 
 function trunkRowOffsets(row: readonly Item[]): number[] {
-	// The trunk carries on down between this row's left and right halves.
 	const widths = row.map((item) => item.width);
 	const { split } = splitAtTrunk(widths, 0, row.length);
 	const trunk: EdgeBox = { x0: -1, x1: 1, y0: -1e6, y1: 1e6 };
@@ -670,7 +584,6 @@ function widthOf(block: Block): number {
 	return box.x1 - box.x0;
 }
 
-/** Lay out every tree side by side, then move the drawing so its top-left corner is at the origin. */
 function place(roots: readonly OrgTreeNode[], policy: Policy): Block {
 	const blocks = roots.map((root) => layoutNode(root, policy, false));
 	const forest = emptyBlock();
@@ -687,7 +600,6 @@ function place(roots: readonly OrgTreeNode[], policy: Policy): Block {
 	return moved;
 }
 
-/** Everything the export frames: cards, connectors, and region frames with their names. */
 function drawnBoxes(block: Block): EdgeBox[] {
 	return [
 		...[...block.cards.values()].map(rectBox),
@@ -704,31 +616,20 @@ function aspectOf(block: Block): number {
 	return (box.x1 - box.x0 + 2 * EXPORT_PADDING) / (box.y1 - box.y0 + 2 * EXPORT_PADDING);
 }
 
-/** How far a placement reads outside the aspect band; 1 or less is inside it. */
 function aspectPenalty(block: Block): number {
 	const aspect = aspectOf(block);
 	return Math.max(aspect / ORG_MAX_ASPECT, MIN_ASPECT / aspect);
 }
 
-/** The exported PNG's area: the drawing, its padding and the title band above it. */
 function areaOf(block: Block): number {
 	const box = extent(drawnBoxes(block));
 	return (box.x1 - box.x0 + 2 * PNG_PADDING) * (box.y1 - box.y0 + 2 * PNG_PADDING + TITLE_BAND);
 }
 
-/** How far a placement reads outside both bounds, aspect and area; 1 when inside both. */
 function excess(block: Block): number {
 	return Math.max(1, aspectPenalty(block)) * Math.max(1, areaOf(block) / AREA_BUDGET);
 }
 
-/**
- * Place an org chart: the most tree-like placement whose export reads no wider
- * than ORG_MAX_ASPECT and fits a PNG. Leaf reports stack from five. A chart
- * that does not fit first stacks every group of two or more leaves, then wraps
- * one row at a time into one more row: of the rows no single subtree dominates,
- * those that would narrow most, keeping the wrap that fits on the narrowest
- * subtrees, or else the one that reads best, until it fits or nothing helps.
- */
 export function layoutOrgTrees(roots: readonly OrgTreeNode[]): OrgTreeLayout {
 	const search = startSearch(roots);
 	for (let step = 0; step < MAX_STEPS && excess(search.best) > 1; step += 1) {
@@ -786,7 +687,6 @@ function startSearch(roots: readonly OrgTreeNode[]): TreeSearch {
 	const outlinable: string[] = [];
 	const visit = (node: OrgTreeNode, depth: number) => {
 		depthOf.set(node.id, depth);
-		// The top two levels keep their row, so the chart's leaders read as ranks.
 		if (depth >= 1 && canOutline(node)) outlinable.push(node.id);
 		for (const report of node.reports) visit(report, depth + 1);
 	};
@@ -815,7 +715,6 @@ function tryPolicies(
 
 function narrowerStacks(search: TreeSearch): PlacedPolicy | undefined {
 	const { policy } = search;
-	// First stack more leaves in one column.
 	return policy.twoColumns <= ONE_COLUMN_MOST
 		? tryPolicies(search, [
 				{ policy: { ...policy, twoColumns: ONE_COLUMN_MOST + 1 }, preference: 0 },
@@ -826,8 +725,6 @@ function narrowerStacks(search: TreeSearch): PlacedPolicy | undefined {
 function outlinedTeams(search: TreeSearch): PlacedPolicy | undefined {
 	const { policy, depthOf } = search;
 	const rows = search.best.rows;
-	// List the widest small teams along their manager's stem, in two columns and then one,
-	// deepest first. Every level above keeps its row, and each report stays beside its manager.
 	const widestFirst = (left: string, right: string) =>
 		(rows.get(right)?.width ?? 0) - (rows.get(left)?.width ?? 0) || left.localeCompare(right);
 	return tryPolicies(search, [
@@ -853,9 +750,6 @@ function outlinedTeams(search: TreeSearch): PlacedPolicy | undefined {
 function wrappedRows(search: TreeSearch): PlacedPolicy | undefined {
 	const { policy, depthOf } = search;
 	const rows = search.best.rows;
-	// Of the rows no single subtree dominates, those that would narrow most, and the rows
-	// down the chain of widest subtrees, whose width the chart's rests on; rows below the
-	// top before the top's own.
 	const open = ([, info]: [string, RowInfo]) => info.items > info.rows;
 	const narrowing = [...rows]
 		.filter((entry) => open(entry) && entry[1].widestItem < DOMINANT * entry[1].width)
@@ -885,7 +779,6 @@ function wrappedRows(search: TreeSearch): PlacedPolicy | undefined {
 			search,
 			entries.map(([id, info]) => ({
 				policy: { ...policy, rows: new Map(policy.rows).set(id, info.rows + 1) },
-				// Of the wraps that fit, the one on the narrowest subtrees keeps the tree whole.
 				preference: info.widestItem,
 			})),
 		);
@@ -896,8 +789,6 @@ function wrappedRows(search: TreeSearch): PlacedPolicy | undefined {
 }
 
 function unwrapRows(search: TreeSearch): void {
-	// A wrap an earlier step needed may be one a later wrap made unnecessary: unwrap
-	// each row, last wrapped first, while the chart still fits as well.
 	for (const id of [...search.policy.rows.keys()].toReversed()) {
 		for (let rows = search.policy.rows.get(id)! - 1; rows >= 1; rows -= 1) {
 			const candidate = { ...search.policy, rows: new Map(search.policy.rows).set(id, rows) };

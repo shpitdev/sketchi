@@ -17,10 +17,8 @@ import { DiagramStyle, SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
 
 export const orgChartDiagramType = "org-chart" as const;
 
-/** Larger organizations stop reading as one chart; draw each division on its own. */
 const ORG_CHART_MAX_PEOPLE = 100;
 const ORG_CHART_MAX_DOTTED_LINES = 24;
-/** Reporting chains deeper than this stop reading top-down. */
 const ORG_CHART_MAX_DEPTH = 12;
 const ORG_CHART_MAX_NAME_LENGTH = 60;
 const ORG_CHART_MAX_TITLE_LENGTH = 80;
@@ -28,33 +26,18 @@ const ORG_CHART_MAX_DEPARTMENT_LENGTH = 40;
 const ORG_CHART_MAX_LABEL_LENGTH = 40;
 const ORG_CHART_MAX_ISSUES = 20;
 
-/**
- * One person or position, drawn as a card: the name, the title under it and
- * the department. `manager` is the person they report to; the chart's top
- * person has none. An assistant sits beside their manager instead of among
- * the manager's reports.
- */
 export const OrgPerson = Schema.Struct({
 	id: Schema.NonEmptyString,
 	name: Schema.NonEmptyString,
-	/** Job title or position, drawn under the name. */
 	title: Schema.optionalKey(Schema.NonEmptyString),
-	/** Team or department; people of one department share a color. */
 	department: Schema.optionalKey(Schema.NonEmptyString),
-	/** Id of the person they report to. */
 	manager: Schema.optionalKey(Schema.NonEmptyString),
-	/** Drawn beside the manager, off the reporting line; an assistant has no reports. */
 	assistant: Schema.optionalKey(Schema.Boolean),
-	/** Draw an initials placeholder for a photo. */
 	avatar: Schema.optionalKey(Schema.Boolean),
 }).annotate({ identifier: "OrgPerson" });
 
 export interface OrgPerson extends Schema.Schema.Type<typeof OrgPerson> {}
 
-/**
- * A secondary, dotted-line or matrix report: `report` also answers to
- * `manager`, outside the solid reporting line.
- */
 const OrgDottedLine = Schema.Struct({
 	id: Schema.optionalKey(Schema.NonEmptyString),
 	report: Schema.NonEmptyString,
@@ -64,12 +47,6 @@ const OrgDottedLine = Schema.Struct({
 
 interface OrgDottedLine extends Schema.Schema.Type<typeof OrgDottedLine> {}
 
-/**
- * An authored org chart: people and the managers they report to, with
- * optional dotted-line reports. The renderer owns every coordinate. Every
- * surface that accepts, generates, renders or evaluates an org chart uses this
- * shape.
- */
 export const OrgChartDocument = Schema.Struct({
 	id: Schema.optionalKey(Schema.NonEmptyString),
 	title: Schema.NonEmptyString,
@@ -78,9 +55,7 @@ export const OrgChartDocument = Schema.Struct({
 		Schema.mutable,
 		Schema.withDecodingDefaultKey(Effect.succeed([])),
 	),
-	/** Draw each department below the top as a labeled region around its people. */
 	groupByDepartment: Schema.optionalKey(Schema.Boolean),
-	/** Several separate trees side by side, each with a top person of its own. */
 	forest: Schema.optionalKey(Schema.Boolean),
 	style: DiagramStyle.pipe(
 		Schema.withDecodingDefaultKey(Effect.succeed({ ...SKETCHI_DIAGRAM_STYLE })),
@@ -88,7 +63,6 @@ export const OrgChartDocument = Schema.Struct({
 });
 export interface OrgChartDocument extends Schema.Schema.Type<typeof OrgChartDocument> {}
 
-/** Authored fields have one owner; rendering adds the stable id and family tag. */
 export const OrgChartDiagram = OrgChartDocument.mapFields((fields) => ({
 	...fields,
 	id: Schema.NonEmptyString,
@@ -105,7 +79,6 @@ export function normalizeOrgChart(spec: OrgChartDocument): OrgChartDiagram {
 	const optional = (key: string, value: string | undefined) =>
 		value && cleanToolString(value) ? { [key]: cleanToolString(value) } : {};
 	const flag = (key: string, value: boolean | undefined) => (value ? { [key]: true } : {});
-	// An omitted id takes the next `dotted-line-<n>` no dotted line claims explicitly.
 	const used = new Set(
 		Arr.flatMap(spec.dottedLines, (line) => {
 			const id = line.id && cleanToolString(line.id);
@@ -144,7 +117,6 @@ export function normalizeOrgChart(spec: OrgChartDocument): OrgChartDiagram {
 	};
 }
 
-/** Resolve authored aliases before the one document decoder. */
 export const OrgChartValidationIssueCodeSchema = Schema.Literals([
 	"org_chart_too_large",
 	"invalid_person_id",
@@ -162,7 +134,6 @@ type OrgChartValidationIssueCode = typeof OrgChartValidationIssueCodeSchema.Type
 
 export const OrgChartValidationIssue = Schema.Struct({
 	code: OrgChartValidationIssueCodeSchema,
-	/** Dotted path into the diagram, for example `people.[3].manager`. */
 	path: Schema.NonEmptyString,
 	message: Schema.NonEmptyString,
 	hint: Schema.NonEmptyString,
@@ -172,12 +143,10 @@ export interface OrgChartValidationIssue extends Schema.Schema.Type<
 	typeof OrgChartValidationIssue
 > {}
 
-/** People with no manager: the top of each tree. */
 export function orgChartRoots(diagram: Pick<OrgChartDiagram, "people">): OrgPerson[] {
 	return Arr.filter(diagram.people, (person) => person.manager === undefined);
 }
 
-/** Each manager's direct reports and assistants, in authored order. */
 export function orgChartReports(
 	diagram: Pick<OrgChartDiagram, "people">,
 ): ReadonlyMap<string, readonly OrgPerson[]> {
@@ -191,7 +160,6 @@ export function orgChartReports(
 	return reports;
 }
 
-/** A person's initials for an avatar placeholder: the first letters of their first and last names. */
 export function orgPersonInitials(name: string): string {
 	const all = Arr.filter(Str.split(Str.trim(name), /\s+/u), (word) => /[\p{L}\p{N}]/u.test(word));
 	// An honorific ahead of a name is no initial: "Dr. Sarah Okafor" is SO.
@@ -516,13 +484,6 @@ const DOTTED_KEYS = [
 	"dottedManagers",
 ];
 
-/**
- * Read the ways people write an org chart into the canonical shape: `reportsTo`
- * (and the like) for `manager`, `role` or `position` for `title`, `team` for
- * `department`, `kind: "assistant"`, explicit `reportingLines: [{ manager,
- * report }]`, and dotted lines written on a person (`dottedLineTo: "cfo"`) or
- * as `{ from, to }` (from reports to to).
- */
 export function resolveOrgChartShorthand(input: unknown): unknown {
 	if (!Predicate.isObject(input)) return input;
 	const { employees, members, reportingLines, reports, edges, ...chart } = input;
@@ -548,7 +509,6 @@ export function resolveOrgChartShorthand(input: unknown): unknown {
 }
 
 function listedManagers(listed: unknown): Map<unknown, unknown> {
-	// A person may list their direct reports by id instead of each report naming them.
 	const managers = new Map<unknown, unknown>();
 	if (Arr.isArray(listed))
 		for (const person of listed)
@@ -597,7 +557,6 @@ function canonicalPerson(
 }
 
 function managersFromLines(people: readonly unknown[], lines: readonly unknown[]): unknown[] {
-	// Explicit reporting lines set each report's manager, unless the person already names one.
 	return Arr.map(people, (person) => {
 		if (!Predicate.isObject(person) || person["manager"] !== undefined) return person;
 		const line = Option.getOrUndefined(
@@ -627,7 +586,6 @@ function dottedLineList(
 			Predicate.isObject(entry) && entry["dotted"] === true,
 	);
 	return [
-		// One dotted line written alone is a list of one, which the decoder checks like any other.
 		...(Arr.isArray(dottedInput)
 			? dottedInput
 			: dottedInput === undefined || dottedInput === null
@@ -723,7 +681,6 @@ export const orgChartFixture = parseOrgChartDiagram({
 	dottedLines: [{ id: "ken-to-radia", report: "ken", manager: "radia" }],
 }).pipe(Result.getOrThrow);
 
-/** Counts and domain nouns shown by generation consumers. */
 export function counts(diagram: OrgChartDiagram) {
 	return {
 		nodeCount: diagram.people.length,
@@ -735,7 +692,6 @@ export function counts(diagram: OrgChartDiagram) {
 	};
 }
 
-/** The document with the person a scene node id names renamed; undefined for any other id. */
 export function renameOrgPerson(
 	document: OrgChartDocument,
 	nodeId: string,

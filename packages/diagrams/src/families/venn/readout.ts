@@ -19,11 +19,9 @@ interface VennSetReadout {
 	readonly fillOpacity?: number;
 }
 interface VennRegionReadout {
-	/** Set indexes, ascending. */
 	readonly key: readonly number[];
 	readonly label?: string;
 	readonly count?: string;
-	/** Each item's text, wrapped lines joined by spaces. */
 	readonly items: readonly string[];
 }
 export interface VennReadout {
@@ -32,7 +30,6 @@ export interface VennReadout {
 }
 const isText = (element: SceneElement): element is TextSceneElement => element.type === "text";
 const unwrap = (text: string) => Arr.join(Str.split(text, "\n"), " ");
-/** Read a rendered Venn diagram back from its scene: circles, set labels and region texts. */
 export function readVennScene(scene: CanvasSpec): VennReadout {
 	const texts = new Map(
 		Arr.map(Arr.filter(scene.elements, isText), (element) => [element.id, element]),
@@ -102,9 +99,7 @@ export interface VennLayoutIssue {
 	readonly elementId: string;
 	readonly message: string;
 }
-/** A line of text closer than this to an outline reads as touching it. */
 const MIN_CLEARANCE = 4;
-/** The box each line of a text element paints, centred as the renderer centres it. */
 export function vennTextLineBoxes(element: TextSceneElement): VennBox[] {
 	const lines = Str.split(element.text, "\n");
 	const height = element.fontSize * (element.lineHeight ?? VENN_LINE_HEIGHT);
@@ -122,11 +117,6 @@ export function vennTextLineBoxes(element: TextSceneElement): VennBox[] {
 function boxesOverlap(a: VennBox, b: VennBox): boolean {
 	return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 }
-/**
- * How a Venn diagram reads: every region's text inside each of its sets and
- * outside every other, clear of each outline; no two texts overlapping; every
- * set label outside every circle; and fills translucent so overlaps show.
- */
 export function vennLayoutIssues(scene: CanvasSpec): VennLayoutIssue[] {
 	const issues: VennLayoutIssue[] = [];
 	const { sets } = readVennScene(scene);

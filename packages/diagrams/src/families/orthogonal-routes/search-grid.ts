@@ -9,47 +9,27 @@ import type {
 	RouteSegment,
 } from "./route-types";
 
-/** A route leaves its source straight for this long, and enters its target straight from its port's approach. */
 export const ROUTE_LEAD = 8;
-/** Side entries run this far; the arrowhead takes half. */
 export const ROUTE_APPROACH = 16;
-/** Top and bottom entries run this far, from the gutter above or below. */
 export const ROUTE_VERTICAL_APPROACH = 12;
 
-/** How far a route runs straight into a port before it. */
 export function routeApproach(direction: RouteDirection): number {
 	return direction % 2 === 0 ? ROUTE_APPROACH : ROUTE_VERTICAL_APPROACH;
 }
-/** Parallel runs of different routes stay at least this far apart. */
 export const ROUTE_SEPARATION = 5;
 const BEND_COST = 24;
-/** Each pixel a route runs back behind its source's start costs this much more. */
 const BEHIND_COST = 4;
-/** Runs within this distance of an unrelated parallel route cost extra per pixel beside it. */
 const BESIDE_DISTANCE = 12;
 const BESIDE_COST = 2;
-/**
- * A turn after a run shorter than this, other than the first, reads as a kink: a step or hook
- * rather than an elbow. It costs extra, so routes take a plain elbow where one exists.
- */
 export const KINK_LENGTH = 28;
 export const KINK_COST = 40;
-/** Runs this close along a bar's top or bottom edge read as tracing it, and cost extra per pixel. */
 const EDGE_DISTANCE = 7;
 const EDGE_COST = 2;
-/**
- * Runs beside a bar's end read as tracing it closer than this, about half a bar height: they cost
- * SIDE_COST per pixel of the bar's height they pass, more than the run a route rounding a bar adds
- * to clear it this far.
- */
 export const SIDE_DISTANCE = 15;
 const SIDE_COST = 1;
-/** Crossing another route while heading back left costs this many times more. */
 const BACK_CROSSING_FACTOR = 8;
-/** Crossing another route's last run, which leads the eye into its arrowhead, counts this many times. */
 const LAST_RUN_CROSSING_FACTOR = 4;
 const FAR_COLUMNS = [0, 6, 12, 18, 24, 30];
-/** Obstacles a run could touch: those near the window, which holds every column and lane but the far ones. */
 const WINDOW_REACH = 8 + FAR_COLUMNS.at(-1)! + 2 * ROUTE_SEPARATION;
 
 export const DX = [1, 0, -1, 0] as const;
@@ -64,7 +44,6 @@ function sortedUnique(values: readonly number[]): number[] {
 	return sorted.filter((value, index) => index === 0 || value - sorted[index - 1]! > 0.01);
 }
 
-/** Whether a run at a fixed height or column enters an obstacle's cleared box. */
 function blocksRun(
 	obstacle: RouteObstacle,
 	low: number,
@@ -81,7 +60,6 @@ function blocksRun(
 		: Math.min(high, box.bottom + clear) - Math.max(low, box.top - clear) > 0.01;
 }
 
-/** Obstacles whose cleared box spans a line strictly: only they can block runs along it. */
 function obstaclesOn(obstacles: readonly RouteObstacle[], at: number, runHorizontal: boolean) {
 	return obstacles.filter(({ box, clearance, sideClearance }) => {
 		const clear = Math.max(0, clearance - 0.01);
@@ -105,7 +83,6 @@ function horizontal(segment: RouteSegment): boolean {
 	return Math.abs(segment.from.y - segment.to.y) < 0.01;
 }
 
-/** Whether a run lies along an earlier route closer than the separation. */
 export function alongside(
 	from: RoutePoint,
 	to: RoutePoint,
@@ -127,7 +104,6 @@ export function alongside(
 	return Math.min(high, otherHigh) - Math.max(low, otherLow) > -separation;
 }
 
-/** Whether a run lies on the same line as a segment. */
 export function collinear(from: RoutePoint, to: RoutePoint, segment?: RouteSegment): boolean {
 	if (!segment) return false;
 	const runHorizontal = Math.abs(from.y - to.y) < 0.01;
@@ -178,14 +154,11 @@ export interface SearchWindow {
 	readonly bottom: number;
 }
 
-/** How a search may route: the gap between parallel runs, where runs may go, and what going back costs. */
 export interface Packing {
 	readonly separation: number;
 	readonly lanes: readonly number[];
-	/** Extra columns between obstacle edges, as fractions of each gap. */
 	readonly splits: readonly number[];
 	readonly crossingCost: number;
-	/** Each pixel of a run left of this x costs BEHIND_COST more. */
 	readonly behind?: number;
 }
 
@@ -205,7 +178,6 @@ const scratch = {
 	gridEpoch: 0,
 };
 
-/** Fresh costs and back-links for one search over a grid's states. */
 function stateScratch(states: number) {
 	if (scratch.stamp.length < states) {
 		scratch.best = new Float64Array(states);
@@ -220,7 +192,6 @@ function stateScratch(states: number) {
 	return scratch;
 }
 
-/** Fresh step costs and estimates for one grid's steps. */
 function gridScratch(steps: number) {
 	if (scratch.stepStamp.length < steps) {
 		scratch.steps = new Float64Array(steps);
@@ -241,14 +212,9 @@ interface SearchLine {
 	readonly obstacles: RouteObstacle[];
 	readonly routed: RouteSegment[];
 	readonly beside: RouteSegment[];
-	/** Bars a line runs close along, or beside the ends of. */
 	readonly edges: RouteBox[];
 }
 
-/**
- * The grid of columns and lanes a route may take within a window, with what blocks or costs
- * each step along it, ready for searches over it. Searches over one grid share its step costs.
- */
 export interface SearchGrid {
 	readonly request: RouteRequest;
 	readonly separation: number;
@@ -279,7 +245,6 @@ export interface SearchGrid {
 	readonly estimateStamp: Int32Array;
 	readonly gridEpoch: number;
 	readonly finishes: Map<number, RoutePort[]>;
-	/** The cheapest finish straight on from each node and heading. */
 	readonly straightFinish: Map<number, number>;
 }
 
@@ -319,7 +284,6 @@ export function prepareSearch(
 		...barsNear(request, window),
 		rowLines: new Map(),
 		columnLines: new Map(),
-		// Each approach also costs its port's preference and its straight run in, which no route avoids.
 		finishCosts: request.targets.map((port) => port.cost + routeApproach(port.direction)),
 		approachXs: Float64Array.from(approaches, (approach) => approach.x),
 		approachYs: Float64Array.from(approaches, (approach) => approach.y),
@@ -362,12 +326,10 @@ function gridColumns(
 				box.left - Math.max(sideClearance ?? clearance, ROUTE_SEPARATION),
 				box.right + Math.max(sideClearance ?? clearance, ROUTE_SEPARATION),
 			]),
-		// And where a route clears the end of a bar it passes by SIDE_DISTANCE.
 		...(request.besides ?? [])
 			.filter((box) => box.bottom >= window.top && box.top <= window.bottom)
 			.flatMap((box) => [box.left - SIDE_DISTANCE, box.right + SIDE_DISTANCE]),
 	].filter((x) => x >= window.left && x <= window.right);
-	// Several columns past everything in the window, so detours around it never queue for one.
 	const portXs = portPoints.map((point) => point.x);
 	const farLeft = Math.max(window.left, Math.min(...portXs, ...edges)) - 8;
 	const farRight = Math.min(window.right, Math.max(...portXs, ...edges)) + 8;
@@ -376,7 +338,6 @@ function gridColumns(
 		...edges,
 		...FAR_COLUMNS.flatMap((offset) => [farLeft - offset, farRight + offset]),
 	]);
-	// Columns between obstacle edges give routes room to pass beside earlier ones.
 	return sortedUnique([
 		...columns,
 		...columns.slice(1).flatMap((x, index) => {
@@ -400,10 +361,6 @@ function gridRows(
 	]).filter((y) => y >= request.top && y <= request.bottom);
 }
 
-/**
- * Only obstacles and earlier routes on a line can block or cross runs along it; each line's
- * share is gathered the first time the search reaches it, from the routes near the window.
- */
 function routesNear(routed: readonly RouteSegment[], window: SearchWindow) {
 	const reachRoutes = WINDOW_REACH + BESIDE_DISTANCE;
 	const nearRoutes = routed.filter(
@@ -493,16 +450,11 @@ function onLine(grid: SearchGrid, at: number, runHorizontal: boolean): SearchLin
 	return found;
 }
 
-/** The line a run lies on. */
 function lineOf(grid: SearchGrid, from: RoutePoint, to: RoutePoint): SearchLine {
 	const runHorizontal = Math.abs(from.y - to.y) < 0.01;
 	return onLine(grid, runHorizontal ? from.y : from.x, runHorizontal);
 }
 
-/**
- * Whether a run is clear of every obstacle and of runs of earlier routes. A run on the route's
- * first, its trunk, may lie along its siblings' trunks and pass the keep-outs past them.
- */
 function runIsFree(
 	grid: SearchGrid,
 	from: RoutePoint,
@@ -532,7 +484,6 @@ function runIsFree(
 	);
 }
 
-/** How far a run lies close along a bar's top or bottom edge, or beside one of its ends. */
 function edgeLength(from: RoutePoint, to: RoutePoint, line: SearchLine): number {
 	if (line.edges.length === 0) return 0;
 	const runHorizontal = Math.abs(from.y - to.y) < 0.01;
@@ -559,7 +510,6 @@ function crossingCount(
 	return count;
 }
 
-/** How far a run lies beside unrelated routes. */
 function besideLength(from: RoutePoint, to: RoutePoint, line: SearchLine): number {
 	if (line.beside.length === 0) return 0;
 	const runHorizontal = Math.abs(from.y - to.y) < 0.01;
@@ -575,7 +525,6 @@ function besideLength(from: RoutePoint, to: RoutePoint, line: SearchLine): numbe
 	return length;
 }
 
-/** Going back behind the source costs extra on top of length. */
 function behindCost(grid: SearchGrid, from: RoutePoint, to: RoutePoint): number {
 	const { behind } = grid;
 	return behind === undefined
@@ -614,7 +563,6 @@ function addFinishes(grid: SearchGrid, approaches: readonly RoutePoint[]): void 
 	});
 }
 
-/** The estimate from a node and heading, worked out once per grid. */
 function estimateAt(grid: SearchGrid, node: number, heading: RouteDirection): number {
 	const { estimates, estimateStamp, gridEpoch, xs, ys } = grid;
 	const at = node * 4 + heading;
@@ -630,10 +578,6 @@ function estimateAt(grid: SearchGrid, node: number, heading: RouteDirection): nu
 	return estimates[at]!;
 }
 
-/**
- * The cost of one step of a run from a node to the next, Infinity where the step is blocked.
- * Off the first run, each step's cost is worked out once per grid.
- */
 function stepCost(
 	grid: SearchGrid,
 	node: number,
@@ -662,7 +606,6 @@ function stepCostOf(
 ): number | undefined {
 	const line = onLine(grid, heading % 2 === 0 ? point.y : point.x, heading % 2 === 0);
 	if (!runIsFree(grid, point, target, false, trunk, line)) return undefined;
-	// A run heading back left across another route reads as a loop through it.
 	const crossingCost =
 		heading === 2
 			? grid.crossingCost * (grid.request.backCrossingFactor ?? BACK_CROSSING_FACTOR)
@@ -677,20 +620,10 @@ function stepCostOf(
 	);
 }
 
-/*
- * A state is a node, a heading and how the route came to be there: still on its first run,
- * which may share a trunk and turn freely; on a later run at least KINK_LENGTH long, which may
- * carry on or turn freely; or at the end of a shorter later run, which must turn there, paying
- * for the kink, or finish. A turn walks the new run node by node: each node short of
- * KINK_LENGTH ends a short run, and the first node past it carries on as a long one. So what a
- * route may do next depends on its state alone, and the search stays exact under kink costs.
- * Where kinks cost nothing, a turn steps one node onto a long run. Routes never reverse in place.
- */
 const FIRST = 0;
 const LONG = 1;
 const SHORT = 2;
 
-/** One A* search over a prepared grid: under kink costs or not, for routes cheaper than `ceiling`. */
 interface SearchRun {
 	readonly grid: SearchGrid;
 	readonly kinks: boolean;
@@ -701,7 +634,6 @@ interface SearchRun {
 	readonly queue: Queue;
 	readonly startOf: Map<number, RoutePort>;
 	found: { state: number; port: RoutePort } | undefined;
-	/** The cheapest route so far, or the bound before one is found. */
 	ceiling: number;
 }
 
@@ -745,16 +677,10 @@ function costOf(run: SearchRun, id: number): number {
 	return run.stamp[id] === run.epoch ? run.best[id]! : Infinity;
 }
 
-/**
- * Whether a state is outdone at its node and heading: a first run may do all a later run may,
- * and a long run all a short one may without its kink, so either reached as cheaply makes it
- * redundant.
- */
 function outdone(run: SearchRun, id: number, cost: number): boolean {
 	const kind = id % 3;
 	if (kind === FIRST) return false;
 	const base = id - kind;
-	// Unless it finishes straight on, a short run pays for its kink wherever it goes next.
 	const kink = kind === SHORT && !run.grid.straightFinish.has(base / 3) ? KINK_COST : 0;
 	return (
 		costOf(run, base + FIRST) <= cost + kink + 1e-9 ||
@@ -780,7 +706,6 @@ function startAtSources(run: SearchRun): void {
 	});
 }
 
-/** Queue a state reached at a cost, unless it was reached as cheaply before. */
 function arrive(
 	run: SearchRun,
 	id: number,
@@ -791,7 +716,6 @@ function arrive(
 ): void {
 	if (cost >= costOf(run, id) - 1e-9 || outdone(run, id, cost)) return;
 	let estimate = estimateAt(run.grid, node, heading);
-	// A short run must turn, paying for its kink, unless it finishes straight on here.
 	if (id % 3 === SHORT)
 		estimate = Math.min(
 			KINK_COST + estimate,
@@ -828,7 +752,6 @@ function expandState(run: SearchRun, current: number, cost: number): void {
 			run.ceiling = total;
 		}
 	}
-	// Straight on, unless a short run ends here.
 	const aheadColumn = column + DX[direction];
 	const aheadRow = row + DY[direction];
 	if (
@@ -846,7 +769,6 @@ function expandState(run: SearchRun, current: number, cost: number): void {
 			if (extra !== Infinity) arrive(run, id, cost + extra, current, ahead, direction);
 		}
 	}
-	// A turn either way starts a later run: walk it to its first node past KINK_LENGTH.
 	for (let turn = 1; turn <= 3; turn += 2) {
 		const heading = ((direction + turn) % 4) as RouteDirection;
 		let total = cost + BEND_COST + kink;
@@ -860,7 +782,6 @@ function expandState(run: SearchRun, current: number, cost: number): void {
 			const step = Math.abs(xs[nextColumn]! - xs[atColumn]!) + Math.abs(ys[nextRow]! - ys[atRow]!);
 			const next = nextRow * width + nextColumn;
 			const base = (next * 4 + heading) * 3;
-			// A run already reached here as cheaply on a first or long run goes no further this way.
 			if (Math.min(costOf(run, base), costOf(run, base + LONG)) <= total + step + 1e-9) break;
 			const extra = stepCost(grid, atRow * width + atColumn, next, heading, false);
 			if (extra === Infinity) break;

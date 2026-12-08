@@ -6,21 +6,9 @@ import { BODY_PADDING, ROW_HEIGHT, type Table, measureTable } from "./table-boxe
 
 type Boxes = Candidate["placement"]["boxes"];
 
-/**
- * A row holding more ends on a side than this grows to a line for each end on
- * its fuller side, its field's text on the first, as a plain row draws it.
- */
 const PLAIN_ROW_ENDS = 2;
-/** Times a placement is made again, its tables grown to fit the ends the last one gave them. */
 const GROWTH_PASSES = 2;
 
-/**
- * Tables with room for the ends a placement gives their rows: a row holding
- * more than two ends on a side grows a line for each end on its fuller side,
- * and a last row makes room below its lowest port, clear of the table's
- * corner. A table keeps any room it already has. Undefined when every table
- * has enough.
- */
 function grownTables(
 	tables: ReadonlyMap<string, Table>,
 	ends: readonly PinnedEnd[],
@@ -47,8 +35,6 @@ function grownTables(
 				most(index) > PLAIN_ROW_ENDS ? (most(index) - 1) * ROW_HEIGHT : 0,
 			),
 		);
-		// The last row's lowest port: on its last line once grown, else half its
-		// ends' spread below its middle.
 		const last = entity.fields.length - 1;
 		const extra = rows[last] ?? 0;
 		const reach = extra > 0 ? extra / 2 : ((Math.max(1, most(last)) - 1) * PORT_STEP) / 2;
@@ -65,10 +51,6 @@ function grownTables(
 	return grown;
 }
 
-/**
- * The candidate placed again, in the columns it chose, with its tables grown
- * to fit the ends each placement gives their rows, until they fit.
- */
 export function grownCandidate(diagram: ErDiagram, start: Candidate): Candidate {
 	let candidate = start;
 	for (let pass = 0; pass < GROWTH_PASSES; pass += 1) {
@@ -83,11 +65,6 @@ export function grownCandidate(diagram: ErDiagram, start: Candidate): Candidate 
 	return candidate;
 }
 
-/**
- * Where each end on a row that will grow meets it, from the row's middle, by
- * `<relationship>:<parent|child>`: on the line its port order gives it, or,
- * `packed`, a port step from the next.
- */
 function crowdedPorts(
 	ends: readonly PinnedEnd[],
 	boxes: Boxes,
@@ -108,7 +85,6 @@ function crowdedPorts(
 		const order = portOrder(row, ends, boxes);
 		const port = (end: PinnedEnd, offset: number) =>
 			ports.set(`${end.link.relationship.id}:${end.end}`, offset);
-		// Packed, two ends stand around the middle as on a plain row, which the row aligns on.
 		if (packed) {
 			if (row.length > PLAIN_ROW_ENDS)
 				[...order.ups, ...order.levels, ...order.downs].forEach((end, slot) =>

@@ -21,7 +21,6 @@ export function widestTick(axis: ValueAxis): number {
 	return Math.max(...axis.labels.map((label) => label.width));
 }
 
-/** Grow the scale a step wherever a value label would leave the plot. */
 export function scaleWithRoom(
 	domain: { low: number; high: number },
 	extentPx: number,

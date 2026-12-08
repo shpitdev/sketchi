@@ -56,7 +56,6 @@ export function renderWireframeDiagram(diagram: WireframeDiagram): {
 	const painted = placed.map((screen, index) =>
 		paintScreen(screen, origins[index]!, walks[index]!),
 	);
-	// A screen a control opens carries a node id its arrow binds to.
 	const opened = new Set(navigations.map((navigation) => navigation.target));
 	const frames = screenFrames(placed, origins).map((frame, index) => {
 		const id = placed[index]!.screen.id;

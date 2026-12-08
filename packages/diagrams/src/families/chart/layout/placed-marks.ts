@@ -107,10 +107,8 @@ export interface ShapeStyle {
 
 export class MarkSheet {
 	readonly marks: ChartMark[] = [];
-	/** Every text box placed, for collision-free placement. */
 	readonly textBoxes: Box[] = [];
 
-	/** Text whose box spans [left, left + width] × [top, top + height]. */
 	text(
 		id: string,
 		value: Measured,

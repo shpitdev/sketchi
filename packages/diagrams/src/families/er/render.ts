@@ -29,10 +29,8 @@ import {
 } from "./layout/table-boxes";
 import { grownCandidate } from "./layout/table-growth";
 
-/** Past this, a layout's export reads as a strip; a candidate pays for any excess. */
 const READABLE_ASPECT = 2;
 const HEADER_FILL = "#efe6ec";
-/** A grown key row's tint, a lighter shade of the name band's. */
 const KEY_BAND_FILL = "#f3ebef";
 const KEY_COLOR = "#6a4e5c";
 const TYPE_COLOR = "#6f6656";
@@ -42,7 +40,6 @@ const COLUMN_COLORS: Readonly<Record<TableColumn, string | undefined>> = {
 	types: TYPE_COLOR,
 };
 
-/** The head each end draws; an optional end adds a ring past it. */
 const ER_ARROWHEADS: Readonly<Record<ErCardinality, CanvasArrowhead>> = {
 	one: "crowfoot_one",
 	"zero-or-one": "crowfoot_one",
@@ -77,17 +74,10 @@ function routedScene(
 		placement: placement.boxes,
 		anchors,
 		endRun: END_RUN,
-		// Lines out of one table stand a row apart, as its rows of text do.
 		besideShared: ROW_HEIGHT,
 	});
 }
 
-/**
- * Placements to try, each routed in full: from a layered start and from one
- * centered on the most linked table, each aiming at a few shapes from wide to
- * tall, and one that stacks linked tables freely, which suits a schema of a
- * few tables. Larger schemas try the first two only.
- */
 const PLACEMENTS: readonly ErPlacementOptions[] = [
 	...(["layered", "hub"] as const).flatMap((start) =>
 		[1.6, 1.1, 0.7, 0.5].map((aspect) => ({ start, aspect, sameColumn: 1 })),
@@ -97,12 +87,6 @@ const PLACEMENTS: readonly ErPlacementOptions[] = [
 const LARGE_SCHEMA = 24;
 const PLACEMENT_MARGIN = 0.75;
 
-/**
- * Crossings plus reader-scale findings, judged at the scene's export size, any
- * too-long side, each bunch of ports closer than a step, and each end that
- * wraps around its own table, about what a reader counts as a flaw each; and
- * a little for each table a line within a column runs past.
- */
 function routedCost(scene: CanvasSpec): number {
 	const arrows = scene.elements.filter((e): e is ArrowSceneElement => e.type === "arrow");
 	const aspect = Math.max(scene.width / scene.height, scene.height / scene.width);
@@ -125,13 +109,8 @@ function routedCost(scene: CanvasSpec): number {
 	);
 }
 
-/** Cost of each table a line within a column runs past beside it. */
 const PASSED_TABLE = 0.25;
 
-/**
- * Tables a line between two tables of one column runs past: those standing
- * between its two in that column, each a stretch the reader follows beside.
- */
 function passedTables(scene: CanvasSpec, arrows: readonly ArrowSceneElement[]): number {
 	const boxes = scene.elements.flatMap((element) => (element.type === "node" ? [element] : []));
 	const byId = new Map(boxes.map((box) => [box.nodeId, box]));
@@ -157,10 +136,6 @@ function passedTables(scene: CanvasSpec, arrows: readonly ArrowSceneElement[]): 
 	return count;
 }
 
-/**
- * Ends that leave their table on the side away from a table in another
- * column, so the line wraps around its own table to get there.
- */
 function wraps(scene: CanvasSpec, arrows: readonly ArrowSceneElement[]): number {
 	const boxes = new Map(
 		scene.elements.flatMap((element) =>
@@ -181,10 +156,6 @@ function wraps(scene: CanvasSpec, arrows: readonly ArrowSceneElement[]): number 
 	return count;
 }
 
-/**
- * Runs of ports on one side of a table nearer than a port step: a reader
- * sees each run as one bunch of marks, a little worse for each further port.
- */
 function bunchedPorts(arrows: readonly ArrowSceneElement[]): number {
 	const sides = new Map<string, number[]>();
 	for (const arrow of arrows)
@@ -218,12 +189,6 @@ function sceneOf(diagram: ErDiagram, candidate: Candidate): CanvasSpec {
 	return routedScene(diagram, candidate.links, candidate.placement, anchors);
 }
 
-/**
- * What a reader counts against a scene, which a placement grown for its ends
- * must not worsen: crossings, reader-scale findings, detours, ends wrapping
- * their own table, tables a line runs past, marks on labels and the drawing's
- * long side.
- */
 function flaws(scene: CanvasSpec) {
 	const arrows = scene.elements.filter((e): e is ArrowSceneElement => e.type === "arrow");
 	return {
@@ -237,7 +202,6 @@ function flaws(scene: CanvasSpec) {
 			})),
 			routingQualityScale({ width: scene.width, height: scene.height }),
 		).length,
-		// A line more than twice the way between its ends, past a little slack, reads as a detour.
 		detours: arrows.filter((arrow) => {
 			const [start, end] = [arrow.points[0], arrow.points.at(-1)!];
 			let length = 0;
@@ -253,10 +217,6 @@ function flaws(scene: CanvasSpec) {
 	};
 }
 
-/**
- * Ends whose bar or foot, past its tip as Excalidraw draws it, overlaps a
- * relationship's label.
- */
 function marksOnLabels(scene: CanvasSpec, arrows: readonly ArrowSceneElement[]): number {
 	const labels = scene.elements.flatMap((element) =>
 		element.type === "text" && element.containerId === undefined
@@ -299,7 +259,6 @@ function marksOnLabels(scene: CanvasSpec, arrows: readonly ArrowSceneElement[]):
 	return count;
 }
 
-/** Whether a scene draws no more of any flaw than another. */
 function drawsNoWorse(after: CanvasSpec, before: CanvasSpec): boolean {
 	const [next, current] = [flaws(after), flaws(before)];
 	return (Object.keys(next) as (keyof typeof next)[]).every(
@@ -307,11 +266,6 @@ function drawsNoWorse(after: CanvasSpec, before: CanvasSpec): boolean {
 	);
 }
 
-/**
- * Route each distinct candidate placement, then give the crowded rows of the
- * few that cross least room for their ends, and keep the one that then costs
- * least: rows that grow change which placement reads best.
- */
 function bestScene(
 	diagram: ErDiagram,
 	tables: ReadonlyMap<string, Table>,
@@ -328,7 +282,6 @@ function bestScene(
 		const candidate = { tables, links, placement, option, packed: false };
 		const scene = sceneOf(diagram, candidate);
 		const cost = routedCost(scene);
-		// Another placement must beat the first, layered one clearly, not by a fraction.
 		placed.push({ scene, candidate, score: placed.length === 0 ? cost - PLACEMENT_MARGIN : cost });
 		if (cost === 0) break;
 	}
@@ -343,7 +296,6 @@ function bestScene(
 		.reduce((kept, next) => (next.score < kept.score ? next : kept));
 }
 
-/** How many of the placements that cross least have their crowded rows grown (bestScene). */
 const FINISHED_PLACEMENTS = 3;
 
 interface Placed {
@@ -351,13 +303,6 @@ interface Placed {
 	readonly candidate: Candidate;
 }
 
-/**
- * A candidate with its crowded rows grown, a line to each end, or, where that
- * draws worse, with their ends packed around each row's middle. Where both
- * draw worse they grow all the same, whichever way costs less: more than two
- * ends on one side of a plain row bunch their marks until a reader can't tell
- * which end belongs to which line.
- */
 function roomyScene(diagram: ErDiagram, start: Placed): Placed {
 	const grown: Placed[] = [];
 	for (const packed of [false, true]) {
@@ -494,11 +439,6 @@ function ringElement(ring: OptionalRing, diagram: ErDiagram): NodeSceneElement {
 	};
 }
 
-/**
- * Render an ER diagram: each entity a table (its name over a row per field,
- * with key markers and types in their own columns), each relationship an
- * orthogonal line from row to row with a crow's-foot end at each table.
- */
 export function renderErDiagram(diagram: ErDiagram): CanvasSpec {
 	const start = new Map(diagram.entities.map((entity) => [entity.id, measureTable(entity)]));
 	const {
@@ -552,7 +492,6 @@ export function renderErDiagram(diagram: ErDiagram): CanvasSpec {
 	};
 }
 
-/** A table's outline or name band keeps its role while it is still a plain rectangle. */
 export function isStructurallyValidErTable(element: {
 	readonly icon?: unknown;
 	readonly id: string;
@@ -566,7 +505,6 @@ export function isStructurallyValidErTable(element: {
 	);
 }
 
-/** An optional-end ring keeps its role while it is still a small round mark. */
 export function isStructurallyValidErOptional(element: {
 	readonly height: number;
 	readonly icon?: unknown;

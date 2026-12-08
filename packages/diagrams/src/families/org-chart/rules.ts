@@ -1,10 +1,8 @@
 import type { RuleSource } from "../rule-source";
 
-/** How a request becomes an org chart; see FLOWCHART_RULES. */
 export const ORG_CHART_RULES = {
 	manager: (source: RuleSource) =>
 		`manager is the id of the person they report to; exactly one person, the top, has none, unless ${source} states separate trees (then set forest: true).`,
-	/** The execute code parameter's form of `manager`. */
 	managerCompact:
 		"manager is the id they report to; only the top person has none (forest: true for several).",
 	ids: "Ids hold no colon.",

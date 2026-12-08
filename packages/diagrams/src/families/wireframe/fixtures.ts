@@ -12,7 +12,6 @@ const kpi = (title: string, value: string, change: string) => ({
 	],
 });
 
-/** Wireframes that exercise every component, device and layout rule; stories and fuzz seeds draw them. */
 export const wireframeStressFixtures: Readonly<Record<string, WireframeDiagram>> = {
 	dashboard: parseWireframeDiagram({
 		id: "saas-dashboard",

@@ -20,18 +20,13 @@ const TIMELINE_EVENT_KINDS = ["event", "milestone"] as const;
 const TimelineEventKindSchema = Schema.Literals(TIMELINE_EVENT_KINDS);
 export type TimelineEventKind = (typeof TIMELINE_EVENT_KINDS)[number];
 
-/** A dated or ordered point, or a dated span when `end` is present. Never a dependency. */
 export const TimelineEvent = Schema.Struct({
 	id: Schema.NonEmptyString,
 	label: Schema.NonEmptyString,
-	/** Year, month, day, or zoned instant, preserved exactly as supplied. */
 	date: Schema.optionalKey(Schema.NonEmptyString),
-	/** Inclusive end of a span (phase) that starts at `date`. */
 	end: Schema.optionalKey(Schema.NonEmptyString),
-	/** Use explicit order only when the source supplies no calendar dates. */
 	order: Schema.optionalKey(Schema.Finite),
 	kind: Schema.optionalKey(TimelineEventKindSchema),
-	/** Track name; every event names one when any does. */
 	lane: Schema.optionalKey(Schema.NonEmptyString),
 	description: Schema.optionalKey(Schema.NonEmptyString),
 }).annotate({ identifier: "TimelineEvent" });
@@ -42,9 +37,8 @@ export const TimelineDocument = Schema.Struct({
 	id: Schema.optionalKey(Schema.NonEmptyString),
 	title: Schema.NonEmptyString,
 	events: Schema.Array(TimelineEvent).pipe(Schema.mutable, Schema.check(Schema.isMinLength(1))),
-	/** Track order, top to bottom; defaults to first chronological appearance. */
 	lanes: Schema.optionalKey(Schema.Array(Schema.NonEmptyString).pipe(Schema.mutable)),
-	/** Draws a Today marker at this date. There is no ambient clock. */
+	/** There is no ambient clock: Today is drawn only from this date. */
 	today: Schema.optionalKey(Schema.NonEmptyString),
 	style: DiagramStyle.pipe(
 		Schema.withDecodingDefaultKey(Effect.succeed({ ...SKETCHI_DIAGRAM_STYLE })),
@@ -52,7 +46,6 @@ export const TimelineDocument = Schema.Struct({
 });
 export interface TimelineDocument extends Schema.Schema.Type<typeof TimelineDocument> {}
 
-/** Rendering adds only its stable id and family tag; authored fields have one owner. */
 export const TimelineDiagram = TimelineDocument.mapFields((fields) => ({
 	...fields,
 	id: Schema.NonEmptyString,
@@ -61,7 +54,6 @@ export const TimelineDiagram = TimelineDocument.mapFields((fields) => ({
 
 export interface TimelineDiagram extends Schema.Schema.Type<typeof TimelineDiagram> {}
 
-/** Normalize authoring once, retaining dates at their supplied precision and stable ties. */
 export function normalizeTimeline(document: TimelineDocument): TimelineDiagram {
 	const title = cleanToolString(document.title);
 	return {
@@ -77,14 +69,10 @@ export function normalizeTimeline(document: TimelineDocument): TimelineDiagram {
 
 type TimelineDateGranularity = "year" | "month" | "day" | "instant";
 
-/** A parsed timeline date: the period it names, in UTC epoch milliseconds. */
 export interface TimelineDate {
 	readonly granularity: TimelineDateGranularity;
-	/** Start of the named period. */
 	readonly start: number;
-	/** Exclusive end of the named period; equal to `start` for instants. */
 	readonly end: number;
-	/** Calendar fields as written, in the instant's own offset. */
 	readonly fields: {
 		readonly year: number;
 		readonly month: number;
@@ -94,7 +82,6 @@ export interface TimelineDate {
 		readonly second: number;
 		readonly millisecond: number;
 	};
-	/** Minutes east of UTC; instants only. */
 	readonly offsetMinutes?: number;
 }
 
@@ -119,11 +106,7 @@ function daysInMonth(year: number, month: number): number {
 	return DateTime.getPartUtc(DateTime.makeUnsafe(utc(year, month + 1, 0)), "day");
 }
 
-/**
- * Parse a year (`2026`), month (`2026-09`), day (`2026-09-01`), or instant with
- * an explicit zone (`2026-09-01T09:05Z`, `2026-09-01T09:05:00-07:00`).
- * Overflow fields and zone-less instants are rejected.
- */
+/** Overflow fields and zone-less instants are rejected. */
 export function parseTimelineDate(value: string): TimelineDate | undefined {
 	const match = TIMELINE_DATE_PATTERN.exec(value);
 	if (!match) return undefined;
@@ -195,7 +178,6 @@ export interface TimelineValidationIssue extends Schema.Schema.Type<
 const DATE_HINT =
 	"Use YYYY, YYYY-MM, YYYY-MM-DD, or YYYY-MM-DDTHH:mm[:ss] with Z or ±HH:MM, copied from the source.";
 
-/** The lane order a timeline renders: explicit `lanes`, else first chronological use. */
 export function timelineLanes(diagram: TimelineDiagram): string[] {
 	if (diagram.lanes) return Arr.copy(diagram.lanes);
 	const lanes: string[] = [];
@@ -335,7 +317,6 @@ export function parseTimelineDiagram(
 		validateTimelineDiagram,
 	);
 }
-/** Sort key: a date's period start, else the explicit order. */
 export function timelineEventTime(event: TimelineEvent): number {
 	return event.date !== undefined
 		? (parseTimelineDate(event.date)?.start ?? Number.NaN)
@@ -364,7 +345,6 @@ export const timelineFixture = parseTimelineDiagram({
 	],
 }).pipe(Result.getOrThrow);
 
-/** Counts and domain nouns shown by generation consumers. */
 export function counts(diagram: TimelineDiagram) {
 	return {
 		nodeCount: diagram.events.length,

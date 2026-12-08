@@ -5,45 +5,26 @@ import { type ClassLayoutBox, type Graph } from "./class-graph";
 import { type Layers } from "./row-order";
 import { CLEAR_LABEL_ROOM, PORT_MARGIN, type Spacing } from "./placement-spacing";
 
-/**
- * Room a port keeps beside it for its labels: past a label's width beside a
- * vertical run (its offset from the line and its clearance), or a label's
- * height above or below a horizontal one.
- */
 const LABEL_ROOM = 14;
 const LABEL_ROW = 26;
 const CLEAR_LABEL_ROW = 40;
-/** No port sits nearer a compartment's divider than this, so no line reads as its continuation. */
 const DIVIDER_CLEARANCE = 8;
-/** A line between rows whose ends lie this close moves one end onto the other's line. */
 const SNAP = 36;
-/** Distance between a loop's two ends: room inside it for a label at each. */
 const LOOP_SPAN = 64;
 
 export type Side = GraphAnchor["side"];
 
-/** One relationship end on its box: its side and its place along that side. */
 export interface End {
 	readonly link: number;
 	readonly end: "source" | "target";
 	readonly box: number;
 	side: Side;
-	/** Along the side: x for the top and bottom, y for the left and right, from the box's corner. */
 	at: number;
-	/** The item this end's line heads to first: the partner box, or the corridor it passes. */
 	readonly toward: number;
 	loop: boolean;
-	/** A loop's place among the loops on its side: each later one nests outside the earlier. */
 	slot: number;
 }
 
-/**
- * Which side each end leaves its box by: down to a lower row and up to a
- * higher one, facing each other side by side in a row, around through the
- * channel above or below (whichever its line crosses fewer lines in) when
- * another box stands between them, and out and back on one side for a
- * relationship to its own class.
- */
 export function endsOf(
 	graph: Graph,
 	layers: Layers,
@@ -59,7 +40,6 @@ export function endsOf(
 	const loops: End[][] = [];
 	const make = (link: number, end: "source" | "target", item: number, toward: number, side: Side) =>
 		({ link, end, box: item, side, at: 0, toward, loop: false, slot: 0 }) satisfies End;
-	// Lines reaching a row's boxes from the channel above or below it, at their centers.
 	const crossed = (at: number, low: number, high: number, above: boolean) =>
 		layers.segments.filter(({ upper, lower }) => {
 			const item = above ? lower : upper;
@@ -103,10 +83,6 @@ export function endsOf(
 			make(index, "target", to, chain.at(-2)!, down ? "top" : "bottom"),
 		);
 	}
-	// A loop goes out and back on a side of its box no other line uses: its right or
-	// left, or over the top of the first row or under the last, where nothing runs.
-	// Without one, it takes the right or left side fewer neighbors' lines use, so it
-	// crosses none of them, and loops on one side nest.
 	const nested = new Map<string, number>();
 	const lastRow = rows.length - 1;
 	for (const pair of loops) {
@@ -152,15 +128,6 @@ interface PortSheet {
 	readonly sides: ReadonlyMap<string, End[]>;
 }
 
-/**
- * Spread the ends on each side of each box, each at a port of its own, in
- * the order of where their lines head, and as near as that allows to the
- * point their line heads for, so lines between rows run straight where they
- * can. A line that would still jog a little runs straight when one end can
- * move onto the other's line, and no port sits on a compartment's divider.
- * Returns the length each box needs across and down to hold every side's
- * ports with all their room.
- */
 export function placePorts(
 	ends: readonly End[],
 	center: readonly number[],
@@ -190,9 +157,6 @@ function sideLength({ box }: PortSheet, end: End): number {
 	return horizontal(end.side) ? box(end.box).width : box(end.box).height;
 }
 
-// Neighboring ports keep a step apart and room between them for the labels
-// beside their lines: an end's multiplicity or role and, on a line between
-// rows, its name wrapped onto two lines. A side too short shares out what it has.
 function labelRoomOf({ labels, spacing }: PortSheet, end: End): number {
 	const { end: label, name } = labels(end);
 	if (!horizontal(end.side))
@@ -207,8 +171,6 @@ function portGap(sheet: PortSheet, a: End, b: End): number {
 	return Math.max(sheet.spacing.port, p > 0 && q > 0 ? p + q : Math.max(p, q));
 }
 
-// A short side gives up label room first and keeps a full step between ports;
-// only when even the steps do not fit does it spread its ports evenly.
 function portOffsets(sheet: PortSheet, ordered: readonly End[]): number[] {
 	const portStep = sheet.spacing.port;
 	const gaps = ordered.slice(1).map((end, index) => portGap(sheet, ordered[index]!, end));
@@ -226,7 +188,6 @@ function portOffsets(sheet: PortSheet, ordered: readonly End[]): number[] {
 	return offsets;
 }
 
-// Heights on a side too near a divider of the end's box or, side by side, its partner's.
 function nearDivider({ ends, box }: PortSheet, end: End, at: number): boolean {
 	if (horizontal(end.side)) return false;
 	const partner = partnerOf(ends, end);
@@ -237,7 +198,6 @@ function nearDivider({ ends, box }: PortSheet, end: End, at: number): boolean {
 	return dividers.some((divider) => Math.abs(divider - at) < DIVIDER_CLEARANCE);
 }
 
-// The middle of the height two boxes side by side share, off their dividers.
 function clearMiddle(sheet: PortSheet, end: End): number {
 	const { ends, box } = sheet;
 	const partner = partnerOf(ends, end);
@@ -250,13 +210,11 @@ function clearMiddle(sheet: PortSheet, end: End): number {
 	return middle;
 }
 
-// Where along a side a port wants to be: level with its partner, or above the corridor it heads for.
 function aimOf(sheet: PortSheet, end: End): number {
 	const { ends, center, box, labels } = sheet;
 	const portStep = sheet.spacing.port;
 	const partner = partnerOf(ends, end);
 	if (horizontal(end.side) && end.loop) {
-		// Over or under its box, a loop's labels stand beside its two verticals, inside it.
 		const span = Math.min(
 			2 * Math.max(labels(end).end, labels(partner).end) +
 				4 * PORT_MARGIN +
@@ -299,7 +257,6 @@ function spreadEnds(sheet: PortSheet): void {
 						list[a]!.link - list[b]!.link ||
 						(list[a]!.end === "source" ? -1 : 1),
 				);
-			// Fit each port near its aim, in order and its room apart, inside the side's margins.
 			const offsets = portOffsets(
 				sheet,
 				order.map((index) => list[index]!),
@@ -320,7 +277,6 @@ function spreadEnds(sheet: PortSheet): void {
 	}
 }
 
-// A port may move while it keeps its order and the room it has from each neighbor.
 function portFits(sheet: PortSheet, end: End, at: number): boolean {
 	const list = sheet.sides.get(`${end.box}:${end.side}`)!;
 	if (at < PORT_MARGIN || at > sideLength(sheet, end) - PORT_MARGIN || nearDivider(sheet, end, at))
@@ -371,7 +327,6 @@ function clearOfFacing(sheet: PortSheet, end: End, at: number): boolean {
 	);
 }
 
-// Move one port aside; failing that, slide every port of its side together.
 function separatePort(sheet: PortSheet, end: End): boolean {
 	const portStep = sheet.spacing.port;
 	for (let shift = 4; shift <= 3 * portStep; shift += 4) {
@@ -399,21 +354,17 @@ function separatePort(sheet: PortSheet, end: End): boolean {
 	return false;
 }
 
-// A port under or near the bottom port of another line, in the row above, would
-// run along that line or hug it across the channel: it steps a clear lane aside.
 function clearFacingPorts(sheet: PortSheet): void {
 	for (const end of sheet.ends) {
 		if (end.loop || end.side !== "top") continue;
 		const near = facingPorts(sheet, end).filter(
 			(other) => Math.abs(portX(sheet, other) - portX(sheet, end)) < sheet.spacing.lane,
 		);
-		// Move this port, or else the ports above it that it hugs.
 		if (near.length > 0 && !separatePort(sheet, end))
 			for (const other of near) separatePort(sheet, other);
 	}
 }
 
-// A port on a divider moves off it, its partner alongside when the two face each other level.
 function moveOffDividers(sheet: PortSheet): void {
 	const { ends } = sheet;
 	for (const end of ends) {

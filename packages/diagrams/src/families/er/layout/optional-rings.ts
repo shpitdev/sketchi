@@ -2,7 +2,6 @@ import { type ErCardinality } from "../document";
 import { type Link } from "./relationship-ends";
 
 export const RING_SIZE = 12;
-/** A ring's center sits this far along its line from the table. */
 const RING_DISTANCE = 32;
 
 interface Point {
@@ -28,7 +27,6 @@ function optional(cardinality: ErCardinality): boolean {
 	return cardinality === "zero-or-one" || cardinality === "zero-or-many";
 }
 
-/** The ring an optional end draws on its line, past its bar or foot. */
 function ringAt(
 	route: RelationshipRoute,
 	at: "start" | "end",
@@ -65,7 +63,6 @@ export function placeOptionalRings(
 			["end", link.child],
 		] as const) {
 			if (!optional(end.cardinality)) continue;
-			// A ring that would touch a neighbor's moves further along its own first run.
 			const [tip, next] =
 				at === "start"
 					? [route.points[0]!, route.points[1]!]

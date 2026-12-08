@@ -10,10 +10,8 @@ export const docs = {
 	catalogOrder: 5,
 	fastPathOrder: 1,
 	studioOrder: 0,
-	/** The names a Studio chat user calls this family by, and when the chat agent uses its tool. */
 	chatNames: ["timeline"],
 	chatUse: `with { spec: TimelineSpec } for dated milestones, phases and event chronologies, or explicitly ordered events without dates. Supply events with unique id, label, date or numeric order, and optional concise description. ${[TIMELINE_RULES.mode, TIMELINE_RULES.precision("the user"), TIMELINE_RULES.optional("the user"), TIMELINE_RULES.noInvention].join(" ")} The host lays out the timeline.`,
-	/** How Studio chat names one in prose: "Drawing your …". */
 	noun: "timeline",
 	toolName: "build_timeline" as const,
 	toolDescription:

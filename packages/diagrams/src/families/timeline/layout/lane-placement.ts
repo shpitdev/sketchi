@@ -11,19 +11,15 @@ import {
 export const BLOCK_GAP_X = 16;
 const BLOCK_GAP_Y = 10;
 export const STEM_CLEARANCE = 6;
-/** A label keeps its stem at least this far inside its own edge. */
 export const STEM_INSET = 10;
-/** How much farther out a stacked bar's label may sit to stay on its own side. */
 const STACKED_LABEL_BIAS = 120;
 
 export interface Placement {
 	readonly item: Item;
 	readonly stemX: number;
 	readonly side: -1 | 1;
-	/** Distance from the axis to the label's near edge. */
 	readonly near: number;
 	readonly left: number;
-	/** Where the stem leaves the marker or bar, measured from the axis. */
 	readonly stemStart: number;
 	readonly track: number;
 }
@@ -43,9 +39,7 @@ interface Block {
 }
 
 interface PlacementStrategy {
-	/** Leave the label two steps left room at the axis. */
 	readonly lookahead: boolean;
-	/** Cost, in pixels of shift, of covering an earlier stem beyond the adjacent one. */
 	readonly coverPenalty: number;
 }
 
@@ -62,7 +56,6 @@ export function markerHalf(item: Item): number {
 		: (item.event.kind === "milestone" ? DIAMOND_SIZE : DOT_SIZE) / 2;
 }
 
-/** The shallowest of a few deterministic greedy placements. */
 export function placeLane(
 	items: readonly Item[],
 	localX: (key: number) => number,
@@ -104,12 +97,6 @@ interface LabelSpot {
 	readonly left: number;
 }
 
-/**
- * Place one lane's labels right to left. A label must contain its stem, never
- * cover a placed stem, and never sit behind another label from the axis. It
- * may cover a stem still to be placed only while the other side stays clear
- * of that stem, so every later label can still succeed by moving farther out.
- */
 function placeLaneWith(
 	items: readonly Item[],
 	localX: (key: number) => number,
@@ -186,8 +173,6 @@ function labelFit(sheet: LaneSheet, item: Item, position: number): LabelFit {
 		item,
 		stemX,
 		pending: sorted.slice(position + 1).map((later) => stemOf(sheet, later)),
-		// The label two steps left will likely share this side: leave it room at
-		// the axis when possible, and prefer to share any shift from center.
 		twoBack: sheet.strategy.lookahead ? sorted[position + 2] : undefined,
 		lowestLeft: stemX - item.width + item.inset,
 		highestLeft: stemX - item.inset,
@@ -266,7 +251,6 @@ function clearSpot(
 						block.near >= far + BLOCK_GAP_Y,
 				) &&
 				placed.every((block) => !covers(block, stemX) || block.near > near) &&
-				// The Today line runs through every tier, so labels keep wider clear of it.
 				placedStems.every(
 					(stem) =>
 						!covers(box, stem.x, stem.reach === Infinity ? 3 * STEM_CLEARANCE : STEM_CLEARANCE) ||
@@ -284,7 +268,6 @@ function chooseSide(
 	fit: LabelFit,
 	preferred: -1 | 1,
 ): { readonly side: -1 | 1; readonly spot: LabelSpot } {
-	// A stacked bar sits below the axis; a label above would read as the upper bar's.
 	const stacked = (sheet.trackOf.get(fit.item) ?? 0) > 0;
 	const favored = stacked ? 1 : preferred;
 	const score = (entry: { side: -1 | 1; spot: { near: number } }) =>

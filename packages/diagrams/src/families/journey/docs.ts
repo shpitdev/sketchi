@@ -10,10 +10,8 @@ export const docs = {
 	catalogOrder: 14,
 	fastPathOrder: 10,
 	studioOrder: 10,
-	/** The names a Studio chat user calls this family by, and when the chat agent uses its tool. */
 	chatNames: ["journey map", "user journey", "customer journey"],
 	chatUse: `with { spec: JourneySpec } for user and customer journey maps: stages of steps with how each feels. ${[JOURNEY_RULES.stages("the user"), JOURNEY_RULES.score, JOURNEY_RULES.actors("the user"), JOURNEY_RULES.notes("the user"), JOURNEY_RULES.copy("the user")].join(" ")} The host draws the stages, cards and emotion curve.`,
-	/** How Studio chat names one in prose: "Drawing your …". */
 	noun: "journey map",
 	toolName: "build_journey_map" as const,
 	toolDescription:

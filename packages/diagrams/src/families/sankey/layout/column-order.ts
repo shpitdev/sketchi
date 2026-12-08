@@ -2,22 +2,14 @@ import { type Item, type SankeyGraph, type Segment } from "./sankey-graph";
 import { NODE_GAP } from "./sankey-metrics";
 
 const ORDER_SWEEPS = 12;
-/** Passes moving each item to its best place in its column, while one helps. */
 const SIFT_PASSES = 8;
-/** Pair comparisons the ordering may spend before it settles on its best order. */
 const ORDER_WORK_BUDGET = 4_000_000;
 
 interface CrossingScore {
 	readonly count: number;
-	/** The sum over crossing pairs of the product of their values: what a reader sees. */
 	readonly weighted: number;
 }
 
-/**
- * Pairs of segments in one gap that cross: their ends sit in opposite orders.
- * Each pair weighs the product of its values, so two wide bands crossing cost
- * far more than two slivers.
- */
 function gapCrossings(segments: readonly Segment[], position: ReadonlyMap<Item, number>) {
 	let count = 0;
 	let weighted = 0;
@@ -36,10 +28,6 @@ function gapCrossings(segments: readonly Segment[], position: ReadonlyMap<Item, 
 	}
 	return { count, weighted, work: (segments.length * (segments.length - 1)) / 2 };
 }
-
-// Ordering: each column is ordered so as little band weight crosses as possible: barycenter
-// sweeps, then moving each item to its best place in its column, keeping the authored order
-// whenever nothing beats it. Crossing count breaks ties.
 
 export function positions(items: readonly (readonly Item[])[]) {
 	const position = new Map<Item, number>();
@@ -117,7 +105,6 @@ function restore(items: Item[][], order: readonly (readonly Item[])[]) {
 	items.splice(0, items.length, ...order.map((column) => [...column]));
 }
 
-/** Barycenter sweeps from the current order; the best order they pass through. */
 function sweeps(graph: SankeyGraph) {
 	let found = snapshot(graph.items);
 	let foundScore = score(graph);
@@ -133,10 +120,6 @@ function sweeps(graph: SankeyGraph) {
 	return found;
 }
 
-/**
- * Move each item to the place in its column where the least weight crosses, while
- * a move helps; an adjacent swap is the smallest such move.
- */
 function sift(graph: SankeyGraph) {
 	for (let pass = 0, improved = true; improved && pass < SIFT_PASSES; pass += 1) {
 		improved = false;
@@ -166,11 +149,6 @@ function sift(graph: SankeyGraph) {
 	return score(graph);
 }
 
-/**
- * Local search finds local optima, so it starts from several orders: the authored
- * one, the barycenter sweeps' best, and the sweeps' best from the reversed authored
- * order. The lightest result wins.
- */
 export function orderColumns(graph: SankeyGraph) {
 	const { items } = graph;
 	let best = snapshot(items);

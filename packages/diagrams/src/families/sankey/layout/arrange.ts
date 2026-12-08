@@ -2,31 +2,20 @@ import { positions } from "./column-order";
 import { type Item, type SankeyGraph, type Segment } from "./sankey-graph";
 import { NODE_GAP, SANKEY_LABEL_GAP, SANKEY_MIN_BAND, SANKEY_NODE_WIDTH } from "./sankey-metrics";
 
-/** Two labels in one column stay this far apart. */
 const LABEL_CLEAR = 4;
-/** Least horizontal run of a band's curve between its straight leads. */
 const CURVE_RUN = 120;
 const CURVE_MAX_RUN = 340;
-/** A curve runs at least this many times as far as its steepest band climbs. */
 const CURVE_SLOPE = 0.7;
-/** Room the title takes above the flow, for the aspect estimate. */
 const HEADER_HEIGHT = 60;
-/** The tallest column's flow spans this much, more when the diagram would read too wide. */
 const BASE_FLOW_HEIGHT = 360;
 const MAX_FLOW_HEIGHT = 1_400;
-/** Widest aspect the layout aims for before growing taller. */
 const TARGET_ASPECT = 2.2;
 const RELAX_ITERATIONS = 24;
 
-/** The horizontal plan and band stacking, fixed once the columns are ordered. */
 export interface SankeyPlan {
-	/** Straight run out of each gap's source column, where a middle column's labels ride. */
 	readonly leadOut: readonly number[];
-	/** Straight run into each gap's target column, where flow values ride. */
 	readonly leadIn: readonly number[];
-	/** Width of everything but the curves. */
 	readonly fixedWidth: number;
-	/** Each item's segments in the order they stack, leaving it and entering it. */
 	readonly outSlots: ReadonlyMap<Item, readonly Segment[]>;
 	readonly inSlots: ReadonlyMap<Item, readonly Segment[]>;
 }
@@ -43,7 +32,6 @@ function columnHeight(column: readonly Item[]) {
 	);
 }
 
-/** Size every band and bar for `scale` pixels per unit of value. */
 export function size(graph: SankeyGraph, scale: number) {
 	for (const segment of graph.segments)
 		segment.width = Math.max(graph.diagram.links[segment.link]!.value * scale, SANKEY_MIN_BAND);
@@ -66,11 +54,6 @@ function nodeLabelWidth(graph: SankeyGraph, column: number) {
 	);
 }
 
-/**
- * Horizontal plan: labels left of the first column and right of the last; a middle
- * column's labels ride its bands' straight leads out; flow values ride the leads in.
- * Bands stack at each item in the order of the items at their other ends.
- */
 export function sankeyPlan(graph: SankeyGraph): SankeyPlan {
 	const { columns, diagram, items } = graph;
 	const leadOut = Array.from({ length: Math.max(0, columns - 1) }, (_, gap) =>
@@ -119,7 +102,6 @@ export function targetTop(plan: SankeyPlan, segment: Segment) {
 	return segment.to.y + offsetIn(plan.inSlots.get(segment.to)!, segment);
 }
 
-/** Keep a column's items in order and apart by their gaps, inside `height`, moving each as little as it can. */
 function place(column: readonly Item[], height: number) {
 	let y = 0;
 	column.forEach((item, index) => {
@@ -135,10 +117,6 @@ function place(column: readonly Item[], height: number) {
 	}
 }
 
-/**
- * Vertical placement: center each column, then relax every item toward the bands it
- * joins, keeping the order and the gaps.
- */
 function arrange(graph: SankeyGraph, plan: SankeyPlan, height: number) {
 	const { items, columns } = graph;
 	for (const column of items) {
@@ -187,7 +165,6 @@ function arrange(graph: SankeyGraph, plan: SankeyPlan, height: number) {
 	straighten(graph, plan, height);
 }
 
-/** A flow passing columns runs as straight as the room between its neighbors allows. */
 function straighten(graph: SankeyGraph, plan: SankeyPlan, height: number) {
 	for (const chain of graph.chains) {
 		if (chain.length < 2) continue;
@@ -209,7 +186,6 @@ function straighten(graph: SankeyGraph, plan: SankeyPlan, height: number) {
 	}
 }
 
-/** Size, place and space everything for `scale`. */
 export function fit(graph: SankeyGraph, plan: SankeyPlan, scale: number, spread = 1) {
 	size(graph, scale);
 	const height = Math.max(...graph.items.map(columnHeight));
@@ -237,11 +213,6 @@ export function fit(graph: SankeyGraph, plan: SankeyPlan, scale: number, spread 
 	return { height, runs, bars };
 }
 
-/**
- * Vertical scale: the tallest column's bars span the base flow height, and grow
- * while the diagram would read wider than the target aspect. Each curve runs at
- * least as far as its steepest band climbs, so no band turns too sharply.
- */
 export function baseScale(graph: SankeyGraph, plan: SankeyPlan) {
 	const { diagram } = graph;
 	const maxColumnValue = Math.max(

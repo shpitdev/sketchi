@@ -20,44 +20,32 @@ const ChartOrientationSchema = Schema.Literals(CHART_ORIENTATIONS);
 export type ChartKind = (typeof CHART_KINDS)[number];
 export type ChartOrientation = (typeof CHART_ORIENTATIONS)[number];
 
-/** More categories, series or slices stop reading as one chart; split or fold them instead. */
 export const CHART_MAX_CATEGORIES = 40;
 export const CHART_MAX_SERIES = 6;
 const CHART_MAX_VALUES = 120;
 export const CHART_MAX_PIE_SLICES = 8;
 
-/** One named run of values, in category order. */
 const ChartSeries = Schema.Struct({
-	/** Required when a chart has more than one series; the legend shows it. */
 	name: Schema.optionalKey(Schema.NonEmptyString),
 	values: Schema.Array(Schema.Finite).pipe(Schema.mutable),
 }).annotate({ identifier: "ChartSeries" });
 
 interface ChartSeries extends Schema.Schema.Type<typeof ChartSeries> {}
 
-/**
- * A bar, line or pie chart from categories and named series. The renderer
- * owns every coordinate, tick and label position.
- */
 export const ChartDocument = Schema.Struct({
 	id: Schema.optionalKey(Schema.NonEmptyString),
 	title: Schema.NonEmptyString,
 	kind: ChartKindSchema,
-	/** Bar and line x-axis categories, or pie slice names, in display order. */
 	categories: Schema.Array(Schema.NonEmptyString).pipe(
 		Schema.mutable,
 		Schema.check(Schema.isMinLength(1)),
 	),
 	series: Schema.Array(ChartSeries).pipe(Schema.mutable, Schema.check(Schema.isMinLength(1))),
-	/** Value unit: currency symbols lead ("$" → $12, "$M" → $12M); anything else follows (%, ms, users). */
 	unit: Schema.optionalKey(Schema.NonEmptyString),
 	categoryAxisTitle: Schema.optionalKey(Schema.NonEmptyString),
 	valueAxisTitle: Schema.optionalKey(Schema.NonEmptyString),
-	/** Bars only: stack series within each category instead of grouping them. */
 	stacked: Schema.optionalKey(Schema.Boolean),
-	/** Pies only: draw a ring. */
 	donut: Schema.optionalKey(Schema.Boolean),
-	/** Bars only. Omitted, bars turn horizontal when category names would not fit under columns. */
 	orientation: Schema.optionalKey(ChartOrientationSchema),
 	style: DiagramStyle.pipe(
 		Schema.withDecodingDefaultKey(Effect.succeed({ ...SKETCHI_DIAGRAM_STYLE })),
@@ -65,7 +53,6 @@ export const ChartDocument = Schema.Struct({
 });
 export interface ChartDocument extends Schema.Schema.Type<typeof ChartDocument> {}
 
-/** Authored fields have one owner; rendering adds its stable id and family tag. */
 export const ChartDiagram = ChartDocument.mapFields((fields) => ({
 	...fields,
 	id: Schema.NonEmptyString,
@@ -74,7 +61,6 @@ export const ChartDiagram = ChartDocument.mapFields((fields) => ({
 
 export interface ChartDiagram extends Schema.Schema.Type<typeof ChartDiagram> {}
 
-/** Clean display text once without changing category/series pairing or numeric values. */
 export function normalizeChart(document: ChartDocument): ChartDiagram {
 	const title = cleanToolString(document.title);
 	const optionalText = (value: string | undefined) =>
@@ -282,7 +268,6 @@ export const chartFixture = parseChartDiagram({
 	valueAxisTitle: "Revenue",
 }).pipe(Result.getOrThrow);
 
-/** Counts and domain nouns shown by generation consumers. */
 export function counts(diagram: ChartDiagram) {
 	return {
 		nodeCount: diagram.categories.length,

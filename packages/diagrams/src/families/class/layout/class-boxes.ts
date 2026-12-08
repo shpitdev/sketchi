@@ -3,11 +3,9 @@ import { estimateTextWidth } from "@sketchi/drawing";
 import { type ClassNode, classNodeName } from "../document/class-schemas";
 import { classAttributeText, classKeywordLine, classMethodText } from "../document/member-text";
 
-/** The name compartment: one 16 px line for the name, another over it for a keyword. */
 export const NAME_FONT_SIZE = 16;
 export const NAME_LINE = 22;
 const NAME_PADDING = 10;
-/** Member rows: one line of 14 px text each, 22 units apart. */
 export const MEMBER_FONT_SIZE = 14;
 export const MEMBER_ROW = 22;
 const COMPARTMENT_PADDING = 6;
@@ -16,7 +14,6 @@ const EMPTY_COMPARTMENT = 14;
 const CELL_PADDING = 12;
 const MIN_BOX_WIDTH = 140;
 
-/** A class box's size and the text of its compartments. */
 export interface ClassBox {
 	readonly node: ClassNode;
 	readonly name: string;

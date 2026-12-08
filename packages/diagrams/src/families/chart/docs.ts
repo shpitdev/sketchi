@@ -10,10 +10,8 @@ export const docs = {
 	catalogOrder: 6,
 	fastPathOrder: 0,
 	studioOrder: 1,
-	/** The names a Studio chat user calls this family by, and when the chat agent uses its tool. */
 	chatNames: ["bar chart", "line chart", "pie chart", "chart"],
 	chatUse: `with { spec: ChartSpec } for numbers compared across categories. ${[CHART_RULES.kinds, CHART_RULES.categories, CHART_RULES.limits, CHART_RULES.copy("the user"), CHART_RULES.noRounding, CHART_RULES.unit].join(" ")} The host draws axes, ticks, labels and legend.`,
-	/** How Studio chat names one in prose: "Drawing your …". */
 	noun: "chart",
 	toolName: "build_chart" as const,
 	toolDescription:

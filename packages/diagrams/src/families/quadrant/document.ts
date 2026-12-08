@@ -16,7 +16,6 @@ import { DiagramStyle, SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
 
 const quadrantDiagramType = "quadrant" as const;
 
-/** More points or groups stop reading as one chart; split them instead. */
 export const QUADRANT_MAX_POINTS = 30;
 const QUADRANT_MAX_GROUPS = 6;
 const QUADRANT_MAX_LABEL_LENGTH = 40;
@@ -26,15 +25,9 @@ const QUADRANT_MAX_END_LABEL_LENGTH = 30;
 const QUADRANT_MAX_GROUP_LENGTH = 30;
 const QUADRANT_MAX_ISSUES = 20;
 
-/**
- * The four quadrants by corner, which fixes their order: `topLeft` is low x
- * and high y, `topRight` high x and high y, `bottomLeft` low x and low y,
- * `bottomRight` high x and low y.
- */
 export const QUADRANT_KEYS = ["topLeft", "topRight", "bottomLeft", "bottomRight"] as const;
 export type QuadrantKey = (typeof QUADRANT_KEYS)[number];
 
-/** An axis: its title, the label at its low end (left or bottom) and at its high end. */
 const QuadrantAxis = Schema.Struct({
 	title: Schema.NonEmptyString,
 	low: Schema.NonEmptyString,
@@ -43,7 +36,6 @@ const QuadrantAxis = Schema.Struct({
 
 interface QuadrantAxis extends Schema.Schema.Type<typeof QuadrantAxis> {}
 
-/** The four quadrant names, by corner. */
 const QuadrantNames = Schema.Struct({
 	topLeft: Schema.NonEmptyString,
 	topRight: Schema.NonEmptyString,
@@ -53,24 +45,15 @@ const QuadrantNames = Schema.Struct({
 
 interface QuadrantNames extends Schema.Schema.Type<typeof QuadrantNames> {}
 
-/**
- * One item placed on the chart. `x` and `y` run from 0 (the low end) to 1 (the
- * high end) of their axes; 0.5 sits on the line between two quadrants.
- */
 const QuadrantPoint = Schema.Struct({
 	label: Schema.NonEmptyString,
 	x: Schema.Finite,
 	y: Schema.Finite,
-	/** Points of one group share a color, and the legend names the group. */
 	group: Schema.optionalKey(Schema.NonEmptyString),
 }).annotate({ identifier: "QuadrantPoint" });
 
 interface QuadrantPoint extends Schema.Schema.Type<typeof QuadrantPoint> {}
 
-/**
- * A quadrant chart: two axes split a square plot into four named quadrants,
- * and each point sits at its `x`, `y`. The renderer owns every position.
- */
 export const QuadrantDocument = Schema.Struct({
 	id: Schema.optionalKey(Schema.NonEmptyString),
 	title: Schema.NonEmptyString,
@@ -92,7 +75,6 @@ export const QuadrantDiagram = QuadrantDocument.mapFields((fields) => ({
 
 export interface QuadrantDiagram extends Schema.Schema.Type<typeof QuadrantDiagram> {}
 
-/** Clean authored text while preserving corner keys, scores and point order. */
 export function normalizeQuadrant(document: QuadrantDocument): QuadrantDiagram {
 	const title = cleanToolString(document.title);
 	const optionalText = (value: string | undefined) =>
@@ -145,12 +127,10 @@ export interface QuadrantValidationIssue extends Schema.Schema.Type<
 
 const sameText = (text: string) => Str.toLowerCase(Str.replace(/\s+/gu, " ")(Str.trim(text)));
 
-/** The key two group names share when they differ only in case or spacing. */
 export function quadrantGroupKey(group: string): string {
 	return sameText(group);
 }
 
-/** The groups a chart's points name, in first-appearance order. */
 export function quadrantGroups(diagram: Pick<QuadrantDiagram, "points">): string[] {
 	const seen = Set.empty<string>();
 	return Arr.filterMap(diagram.points, (point) => {
@@ -284,7 +264,6 @@ export const quadrantFixture = parseQuadrantDiagram({
 	],
 }).pipe(Result.getOrThrow);
 
-/** Counts and domain nouns shown by generation consumers. */
 export function counts(diagram: QuadrantDiagram) {
 	return {
 		nodeCount: diagram.points.length,

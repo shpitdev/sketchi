@@ -19,10 +19,8 @@ type Point = { readonly x: number; readonly y: number };
 interface SankeyReadNode {
 	readonly id: string;
 	readonly box: SankeyBox;
-	/** The node's label text, as drawn. */
 	readonly text?: string;
 	readonly textBox?: SankeyBox;
-	/** The paper behind the label, when it sits on the node's own bands. */
 	readonly knockout?: SankeyBox;
 }
 
@@ -31,14 +29,11 @@ export interface SankeyReadBand {
 	readonly target: string;
 	readonly points: readonly Point[];
 	readonly bounds: SankeyBox;
-	/** Where the band leaves its source and enters its target: the x of that end and its span. */
 	readonly sourceEnd: { readonly x: number; readonly top: number; readonly bottom: number };
 	readonly targetEnd: { readonly x: number; readonly top: number; readonly bottom: number };
-	/** Drawn thickness at its ends. */
 	readonly width: number;
 	readonly text?: string;
 	readonly textBox?: SankeyBox;
-	/** The leader from the band to its value, when the value sits away from it. */
 	readonly leader?: readonly [Point, Point];
 }
 
@@ -54,7 +49,6 @@ export interface SankeyReadout {
 	}[];
 }
 
-/** A value along the curves or on a leader stays at least this far from other bands. */
 const VALUE_GUARD = 4;
 
 export interface SankeyLayoutIssue {
@@ -73,7 +67,6 @@ export interface SankeyLayoutIssue {
 	readonly message: string;
 }
 
-/** A text element's box: its center, stored width and line count. */
 function sankeyTextBox(element: TextSceneElement): SankeyBox {
 	const width = element.maxWidth ?? estimateTextWidth(element.text, element.fontSize);
 	const height =
@@ -86,7 +79,6 @@ function sankeyTextBox(element: TextSceneElement): SankeyBox {
 	};
 }
 
-/** The span of a band's outline at its leftmost or rightmost x. */
 function endAt(points: readonly Point[], side: "left" | "right") {
 	const x =
 		side === "left"
@@ -96,7 +88,6 @@ function endAt(points: readonly Point[], side: "left" | "right") {
 	return { x, top: Math.min(...ys), bottom: Math.max(...ys) };
 }
 
-/** Read a rendered Sankey diagram's bars, bands and labels back from its scene. */
 export function readSankeyScene(scene: CanvasSpec): SankeyReadout {
 	const texts = new Map(
 		scene.elements.flatMap((element) =>
@@ -180,7 +171,6 @@ export function readSankeyScene(scene: CanvasSpec): SankeyReadout {
 	};
 }
 
-/** The y of a band's top edge where it crosses `x`, read off its outline's first half. */
 function topAt(band: SankeyReadBand, x: number): number {
 	const half = band.points.slice(0, Math.ceil(band.points.length / 2));
 	for (let index = 1; index < half.length; index += 1) {
@@ -192,19 +182,12 @@ function topAt(band: SankeyReadBand, x: number): number {
 	return half.at(-1)!.y;
 }
 
-/** Two bands that cross in one gap between adjacent columns. */
 interface SankeyCrossingPair {
 	readonly gap: number;
 	readonly a: SankeyReadBand;
 	readonly b: SankeyReadBand;
 }
 
-/**
- * Pairs of bands that cross between each pair of adjacent columns: their
- * order at one side of the gap is the reverse of their order at the other.
- * Bands leaving one bar or entering one bar never count, since they stack.
- * A long band counts in each gap it crosses.
- */
 function sankeyCrossingPairs(scene: CanvasSpec): SankeyCrossingPair[] {
 	const { nodes, bands } = readSankeyScene(scene);
 	const lefts = [...new Set(nodes.map((node) => Math.round(node.box.left * 100) / 100))].toSorted(
@@ -241,11 +224,6 @@ function sankeyCrossingPairs(scene: CanvasSpec): SankeyCrossingPair[] {
 	return pairs;
 }
 
-/**
- * How much crossing a reader sees: the sum over crossing pairs of the
- * product of their weights, by default their drawn widths. Pass each band's
- * value to compare drawings at different scales.
- */
 export function sankeyWeightedCrossings(
 	scene: CanvasSpec,
 	weight: (band: SankeyReadBand) => number = (band) => band.width,
@@ -390,7 +368,6 @@ function nodeLabelPaperIssues(
 	text: SceneText,
 	nodeId: string,
 ): void {
-	// A node's label sits on its own bands only over paper, which hides no other band.
 	const paper = byId.get(nodeId)?.knockout;
 	const covered =
 		paper !== undefined &&
@@ -425,8 +402,6 @@ function valueClearanceIssues(
 	sourceId: string | undefined,
 	targetId: string | undefined,
 ): void {
-	// A value off its own band, along the curves or on a leader, keeps clear of every
-	// other band; one inside its band, or beside it at either end, keeps to its stack.
 	const band = bands.find((entry) => entry.source === sourceId && entry.target === targetId);
 	const source = band && byId.get(band.source);
 	const target = band && byId.get(band.target);
@@ -459,13 +434,6 @@ function valueClearanceIssues(
 	}
 }
 
-/**
- * How a Sankey drawing reads: at each bar the bands of each side stack inside
- * it without overlapping and the fuller side fills it; every band runs from
- * its source's right edge to its target's left edge over no other bar; text
- * fits its box, and no label overlaps another label, a bar, or a band other
- * than its own (a node's label may ride the leads of its own bands out).
- */
 export function sankeyLayoutIssues(scene: CanvasSpec): SankeyLayoutIssue[] {
 	const { nodes, bands, texts } = readSankeyScene(scene);
 	const check: SceneCheck = {

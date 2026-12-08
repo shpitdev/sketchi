@@ -4,13 +4,9 @@ import { type Graph } from "./class-graph";
 import { type ClassPlacementOptions } from "./placement-options";
 import { BOX_GAP } from "./placement-spacing";
 
-/** Width over height the whole layout aims for. */
 const TARGET_ASPECT = 1.6;
-/** How much wider than its target a layout may run before its width costs anything. */
 const WIDTH_ALLOWANCE = 1.2;
-/** A gap between rows as the row search estimates it. */
 const ESTIMATED_CHANNEL = 130;
-/** Costs, in units of one ideal relationship. */
 const PER_SKIPPED_ROW = 2.5;
 const BETWEEN_ROWS = 0.3;
 const CROWDED_ROW = 1.5;
@@ -20,7 +16,6 @@ export const MAX_ROUNDS = 40;
 interface Target {
 	readonly width: number;
 	readonly height: number;
-	/** An average box's width with its gap, and height with its channel. */
 	readonly column: number;
 	readonly unit: number;
 }
@@ -41,7 +36,6 @@ function targetFor(graph: Graph, aspect = TARGET_ASPECT): Target {
 	};
 }
 
-/** First guess: each class one row below its lowest superclass, superclasses just above their nearest subclass. */
 function initialRows(graph: Graph): number[] {
 	const n = graph.boxes.length;
 	const parents = Array.from({ length: n }, () => [] as number[]);
@@ -66,7 +60,6 @@ function initialRows(graph: Graph): number[] {
 	for (const node of order.toReversed())
 		if (children[node]!.length > 0)
 			row[node] = Math.min(...children[node]!.map((child) => row[child]!)) - 1;
-	// A class outside every hierarchy starts in the row of the class it links to most.
 	const placed = new Set(graph.generalizations.flatMap(({ parent, child }) => [parent, child]));
 	if (placed.size === 0 && graph.others.length > 0) placed.add(graph.others[0]!.a);
 	for (let pass = 0; pass < n && placed.size < n; pass += 1)
@@ -102,8 +95,6 @@ function rowCost(
 		} else cost += between + PER_SKIPPED_ROW * (span - 1);
 		if (whole && row[a]! > row[b]!) cost += wholeBelow;
 	}
-	// A class has two sides for neighbors in its row; a third must reach around one,
-	// and so must one link of a ring of neighbors, which a row lays out only as a line.
 	for (const count of flat) cost += CROWDED_ROW * Math.max(0, count - 2);
 	const joined = graph.boxes.map((_, node) => node);
 	const root = (node: number): number =>
@@ -132,7 +123,6 @@ function rowCost(
 	return cost + OVERFLOW * taller * taller;
 }
 
-/** Move one class at a time to the row that lowers the cost most, until none does. */
 export function assignRows(graph: Graph, options: ClassPlacementOptions): number[] {
 	const target = targetFor(graph, options.aspect);
 	const between = options.between ?? BETWEEN_ROWS;

@@ -35,7 +35,6 @@ const BAR_SHARES = [0.45, 0.7, 0.55, 0.85, 0.65, 0.95];
 
 const LINE_SHARES = [0.3, 0.55, 0.45, 0.7, 0.6, 0.85, 0.75];
 
-/** Free text at the top left of its box, or centered across it, stored by its center. */
 export function textCenter(placed: PlacedText): MarkPoint {
 	const { text, box, align } = placed;
 	return {
@@ -44,7 +43,6 @@ export function textCenter(placed: PlacedText): MarkPoint {
 	};
 }
 
-/** The box a text element is stored with, centered on its point. */
 export function textBounds(placed: PlacedText): Box {
 	const center = textCenter(placed);
 	const width = Math.max(
@@ -130,7 +128,6 @@ function middleOf(
 	};
 }
 
-/** Every free text a component draws, in the order it draws them. */
 export function placeTexts(item: Laid, box: Box): PlacedText[] {
 	const { component, look } = item;
 	switch (look.kind) {

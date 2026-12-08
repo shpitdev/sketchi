@@ -10,10 +10,8 @@ export const docs = {
 	catalogOrder: 16,
 	fastPathOrder: 12,
 	studioOrder: 12,
-	/** The names a Studio chat user calls this family by, and when the chat agent uses its tool. */
 	chatNames: ["wireframe", "mockup", "screen layout", "UI sketch"],
 	chatUse: `with { spec: WireframeSpec } for UI wireframes and mockups: screens and the components on them. Give each screen a name, device ("desktop", "tablet" or "mobile") and children, a tree of components. ${[WIREFRAME_RULES.containers("the user"), WIREFRAME_RULES.rows, WIREFRAME_RULES.widgets, WIREFRAME_RULES.titledTable("the user"), WIREFRAME_RULES.nav, WIREFRAME_RULES.target, WIREFRAME_RULES.state, WIREFRAME_RULES.disabled("the user"), WIREFRAME_RULES.copy, WIREFRAME_RULES.screens].join(" ")} The host lays out every screen.`,
-	/** How Studio chat names one in prose: "Drawing your …". */
 	noun: "wireframe",
 	toolName: "build_wireframe" as const,
 	toolDescription:

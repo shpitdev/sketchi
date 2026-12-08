@@ -20,10 +20,6 @@ import type {
 
 export const GANTT_MARK_ROLE = "gantt-mark";
 
-/**
- * A Gantt mark keeps its role only while it still reads as one: an unlabeled
- * bar, milestone or completed part on its gantt id.
- */
 export function isStructurallyValidGanttMark(element: {
 	readonly id: string;
 	readonly nodeId: string;
@@ -43,7 +39,6 @@ const ROW_RULE_COLOR = "#ebe4d8";
 const BAND_GRID_COLOR = "#cbbfa9";
 const AXIS_COLOR = "#8c826f";
 const TODAY_COLOR = "#c0392b";
-/** The completed part of a bar mixes this much ink into its color. */
 const PROGRESS_SHADE = 0.35;
 const ARROW_COLOR = "#5c5345";
 
@@ -69,7 +64,6 @@ const LINE_COLORS: Record<PlacedLine["role"], string> = {
 
 type Layer = "back" | "middle" | "front";
 
-/** A color mixed toward ink, for the completed part of a bar. */
 function shade(hex: string): string {
 	const channel = (offset: number) => {
 		const value = Number.parseInt(hex.slice(offset, offset + 2), 16);
@@ -81,7 +75,6 @@ function shade(hex: string): string {
 	return `#${channel(1)}${channel(3)}${channel(5)}`;
 }
 
-/** Lay out a Gantt chart deterministically: date axis, rows, bars, labels and dependencies. */
 export function renderGanttDiagram(diagram: GanttDiagram): CanvasSpec {
 	return drawGanttScene(layoutGanttDiagram(diagram));
 }
@@ -136,7 +129,6 @@ function textElement(text: PlacedText): TextSceneElement {
 }
 
 function markElement(mark: PlacedMark): NodeSceneElement {
-	// The completed part of a bar fills a darker shade of its color.
 	const color =
 		mark.part === "milestone" ? INK : mark.part === "progress" ? shade(mark.color) : mark.color;
 	return {
