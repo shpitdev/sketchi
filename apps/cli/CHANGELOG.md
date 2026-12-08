@@ -1,5 +1,11 @@
 # @sketchi/cli
 
+## 0.43.0
+
+### Minor Changes
+
+- [#1001](https://github.com/shpitdev/sketchi/pull/1001) [`1cc5efe`](https://github.com/shpitdev/sketchi/commit/1cc5efe2a18926b5fb646c4e855953398827f2c2) Thanks [@anandpant](https://github.com/anandpant)! - `sketchi docs TYPE` prints one diagram type's fields, rules and a complete example document that `sketchi create` accepts.
+
 ## 0.42.5
 
 ### Patch Changes
