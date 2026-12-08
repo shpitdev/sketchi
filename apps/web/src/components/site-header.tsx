@@ -15,7 +15,6 @@ export interface SiteHeaderProps {
 	surfaceUrls: WebSurfaceUrls;
 }
 
-/** A header icon link to one of this site's pages; the router marks the current one. */
 const HeaderRouteLink = createLink(HeaderIconLink);
 
 export function SiteHeader({

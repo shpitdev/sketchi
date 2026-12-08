@@ -37,7 +37,6 @@ export interface StudioRequestBoundary {
 	readonly platform: StudioPlatformBoundaryShape;
 	readonly request: Request;
 }
-/** Work one request leaves running: recording its response stream. */
 class StudioStreamFibers extends Context.Service<
 	StudioStreamFibers,
 	FiberSet.FiberSet<unknown, unknown>
@@ -60,15 +59,10 @@ type StudioRequestEffect<A, E> = Effect.Effect<
 	| StudioRequestServices
 >;
 const runtime = ManagedRuntime.make(StudioHostLive);
-/**
- * Runs one request in its own span, `playground.request`. A router inside it records the matched
- * route on that span as `http.route`; a request no route serves keeps `/unmatched`.
- */
 export function runStudioEffect<A, E>(
 	effect: StudioRequestEffect<A, E>,
 	boundary: StudioRequestBoundary,
 ): Promise<A>;
-// A recorded stream replaces the handler's Response with one of the same kind.
 export function runStudioEffect<A, E>(
 	effect: StudioRequestEffect<A, E>,
 	boundary: StudioRequestBoundary,
@@ -76,7 +70,6 @@ export function runStudioEffect<A, E>(
 	const rayId = boundary.request.headers.get("cf-ray") ?? undefined;
 	const program = Effect.gen(function* () {
 		const streamFibers = yield* StudioStreamFibers;
-		// One run and attempt per request, so every span of it carries them.
 		const metadata = studioRequestMetadata(boundary.request);
 		const { attemptId, runId, traceId } = metadata;
 		const requestAnnotations = { "request.method": boundary.request.method };
@@ -172,7 +165,6 @@ function recordedHeaders(headers: Headers): Record<string, string> {
 function isEventStream(response: Response): boolean {
 	return Str.startsWith("text/event-stream")(response.headers.get("content-type") ?? "");
 }
-/** Passes a streamed body through unchanged and records the text that passed once it ends. */
 function recordStreamedBody(
 	response: Response,
 	stream: ReadableStream<Uint8Array>,
@@ -246,7 +238,6 @@ function isTextBody(contentType: string): boolean {
 		/\bjson\b|\bxml\b|x-www-form-urlencoded|javascript/.test(contentType)
 	);
 }
-/** Records a copy of a complete response body on the current span; the original stays unread. */
 function recordBody(message: Response, attribute: string): Effect.Effect<void> {
 	if (!message.body) return Effect.void;
 	if (message.bodyUsed) return Effect.annotateCurrentSpan(`${attribute}_error`, "already read");

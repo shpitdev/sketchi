@@ -466,7 +466,6 @@ describe("diagram storage", () => {
 		),
 	);
 
-	// A link swapped in after the store's own checks: only the no-follow open stops it.
 	it.effect.skipIf(process.platform === "win32")(
 		"never reads or writes through a final-component symlink",
 		() =>

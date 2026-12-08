@@ -10,14 +10,12 @@ import { RECIPE_PREVIEW_SIZE, recipePreview } from "../shared/recipe-drawing";
 const PALETTE = { ink: "#1e1e1e", paper: "#ffffff" } as const;
 const DARK_FILTER = "invert(93%) hue-rotate(180deg)";
 
-/** A recipe drawn by hand, in the preview's ink: what it looks like in a diagram. */
 export function RecipePreview({
 	className,
 	label,
 	recipe,
 }: {
 	readonly className?: string;
-	/** Accessible name; omitted, the drawing is decorative. */
 	readonly label?: string;
 	readonly recipe: IconRecipe;
 }) {

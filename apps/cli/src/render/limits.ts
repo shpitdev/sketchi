@@ -1,8 +1,4 @@
 import { Predicate } from "effect";
-/**
- * The raster allocation ceiling. A drawing that would exceed it at full scale
- * renders at a smaller scale, down to PNG_EXPORT_MIN_SCALE.
- */
 export const MAX_RENDER_OUTPUT_PIXELS = 25_165_824;
 /** The longest PNG side, as in Chrome's canvas and the server's PNG export. */
 const MAX_RENDER_OUTPUT_DIMENSION = 16_384;
@@ -15,9 +11,7 @@ export const MAX_RENDER_CANVAS_AREA = MAX_RENDER_OUTPUT_PIXELS;
 const PNG_EXPORT_SCALE = 2;
 const PNG_EXPORT_MIN_SCALE = 1;
 export const PNG_EXPORT_PADDING = 20;
-/** The title banner drawn above a diagram that does not title itself. */
 export const TITLE_HEIGHT = 64;
-/** Embedded image data (node logos, pasted images) decoded into the raster. */
 const MAX_RENDER_FILE_BYTES = 8 * 1024 * 1024;
 
 export interface RenderLimitDiagnostic {
@@ -56,11 +50,6 @@ function isGeometry(value: unknown): value is ElementGeometry {
 	);
 }
 
-/**
- * The exact extent of an element drawn without rotation: its points for lines
- * and arrows, whose routes may leave the start-to-end box, else its box.
- * Undefined for a rotated element.
- */
 function unrotatedExtent(
 	element: ElementGeometry & { readonly angle?: unknown; readonly points?: unknown },
 ): { left: number; top: number; right: number; bottom: number } | undefined {
@@ -181,11 +170,7 @@ export function renderLimitDiagnostic(
 	return undefined;
 }
 
-/**
- * Bound the image data URLs a drawing asks the rasterizer to decode: files
- * referenced by live image elements. Files left behind by deleted or removed
- * images are never decoded, so they don't count.
- */
+/** Files left behind by deleted or removed images are never decoded, so they don't count. */
 export function renderFilesDiagnostic(
 	files: Readonly<Record<string, unknown>>,
 	elements: ReadonlyArray<unknown>,

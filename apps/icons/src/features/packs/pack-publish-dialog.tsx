@@ -20,7 +20,6 @@ import {
 import { findPack, iconCount, packPreviewImagePath, type PackSummary } from "./packs";
 import { AddToExcalidrawLink, PullRequestLink } from "./pack-actions";
 
-/** Shows a pasted or typed profile link as the handle it names. */
 function showHandle(input: HTMLInputElement, value: string): boolean {
 	const parsed = parseXHandle(value);
 	if (!parsed.ok || parsed.handle === input.value) return false;
@@ -36,10 +35,6 @@ function pasteHandle(event: ClipboardEvent<HTMLInputElement>) {
 	}
 }
 
-/**
- * The pack's submission to Excalidraw's library collection, filled in but for
- * its author: the visitor names themselves, and the Worker sends the rest.
- */
 export function PackPublishDialog({
 	onClose,
 	onPublished,

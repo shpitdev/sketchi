@@ -15,7 +15,6 @@ export const EXCALIDRAW_GET_ENDPOINT = "https://json.excalidraw.com/api/v2/";
 export const MAX_SHARE_LINK_LENGTH = 4 * 1024;
 export const MAX_SHARE_BODY_BYTES = 2 * 1024 * 1024;
 const MAX_DECOMPRESSED_BYTES = 16 * 1024 * 1024;
-/** Every canvas Sketchi accepts fits a share link. */
 const MAX_SHARE_ELEMENTS = CANVAS_LIMITS.maxExportedElements;
 const MAX_SHARE_STRUCTURE_DEPTH = 64;
 export const MAX_POST_RESPONSE_BYTES = 64 * 1024;
@@ -122,7 +121,6 @@ function keyBytes(key: string): Uint8Array {
 	return bytes;
 }
 
-/** AES-128-GCM on WebCrypto (128-bit tag, no associated data) and the randomness for keys and IVs. */
 export const ShareCryptoLive = Layer.provideMerge(Aead.layerWebCrypto, SecureRandom.layerWebCrypto);
 
 function shareKey(key: string, failure: () => CliShareError) {

@@ -13,7 +13,6 @@ import {
 import { packVersion } from "../src/features/packs/packs";
 import { makeIconsHttpHandler } from "../src/http.server";
 
-// Native Fetch references keep one transport identity; dispatch stays local to this suite.
 let activeFetch: typeof fetch = async () => {
 	throw new Error("Unexpected upstream call");
 };
@@ -30,7 +29,6 @@ afterAll(async () => {
 const requestHref = (input: RequestInfo | URL | undefined) =>
 	typeof input === "string" ? input : input instanceof URL ? input.href : (input?.url ?? "");
 const cleanup: (() => Promise<void>)[] = [];
-// The tables the deployed databases get from their migration.
 const MIGRATION = new URL(
 	"../../../infra/migrations/community-icons/0002_excalidraw_library.sql",
 	import.meta.url,
@@ -44,7 +42,6 @@ async function nativeDatabase() {
 	return db;
 }
 type Database = NonNullable<ExcalidrawPublishEnv["COMMUNITY_ICONS"]>;
-// Delay settlement only: every statement and result still comes from native D1.
 function delaySettlement(
 	database: Database,
 	sqlPattern: RegExp,
@@ -142,7 +139,6 @@ function publish(
 	);
 }
 
-/** Excalidraw's backend and GitHub's API, as the Worker sees them. */
 function backend(options: { submit?: () => Response; pull?: () => Response } = {}) {
 	const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
 		const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -377,7 +373,6 @@ describe("publishing a pack to Excalidraw", () => {
 		expect(new Headers(pullLookup.headers).get("User-Agent")).toBe("sketchi-icons");
 		expect(pullLookup.signal).toBeInstanceOf(AbortSignal);
 
-		// The same version is never sent twice.
 		expect((await publish(env)).status).toBe(409);
 		expect(fetchMock).toHaveBeenCalledTimes(2);
 		const version = await packVersion(LIBRARY);

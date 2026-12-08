@@ -159,11 +159,8 @@ function closeBrowser<A, E>(browser: Browser, exit: Exit.Exit<A, E>): Effect.Eff
 interface HarnessPage {
 	readonly browser: Browser;
 	readonly page: Page;
-	/** Pool sequence number taken when the page finished opening. */
 	openedAt: number;
-	/** How long the page took to open, launch pacing and retries included. */
 	openMs: number;
-	/** Set when an export hung, so the page is not reused. */
 	abandoned: boolean;
 }
 
@@ -193,7 +190,6 @@ const prepareHarnessPage = Effect.fnUntraced(function* (browser: Browser, harnes
 	return page;
 });
 
-/** One launch attempt; a browser that fails to prepare closes before any retry. */
 const launchHarnessPage = Effect.fnUntraced(function* (
 	binding: CloudflareBrowserRunBinding,
 	harnessUrl: string,
@@ -244,7 +240,6 @@ export interface PngRenderRequest {
 	readonly excalidraw: unknown;
 }
 
-/** The caller's span and request IDs, so the renderer's spans join the caller's trace. */
 export interface PngRenderCaller {
 	readonly attemptId?: string;
 	readonly rayId?: string;
@@ -253,19 +248,14 @@ export interface PngRenderCaller {
 	readonly traceId: string;
 }
 
-/** Where one export spent its time in the pool, in milliseconds. */
 export interface PngRenderTiming {
-	/** Waiting for a free page, and any stale-page retries. */
 	readonly queueMs: number;
-	/** Waiting for the page this export got to open; 0 when one was ready. */
 	readonly openMs: number;
-	/** The browser export and the PNG decode. */
 	readonly exportMs: number;
 }
 
 interface RenderedPng {
 	readonly png: ArrayBuffer;
-	/** True when this export waited for a page to open rather than finding one ready. */
 	readonly coldStart: boolean;
 	readonly timing: PngRenderTiming;
 }
@@ -378,23 +368,11 @@ export interface BrowserRenderPoolShape {
 	readonly renderPng: (
 		request: PngRenderRequest,
 	) => Effect.Effect<RenderedPng, BrowserRenderingFailure>;
-	/** Prepares logos and exports icon scenes in one page call, for the icon draw service. */
 	readonly runIconJob: (
 		request: IconJobRequest,
 	) => Effect.Effect<IconImagingResult, BrowserRenderingFailure>;
-	/**
-	 * Opens one harness page when none is open or opening, so the first export
-	 * of a session finds it ready. It never adds a page to a pool in use.
-	 */
 }
 
-/**
- * Keeps Browser Run pages with the export harness loaded, per harness URL, so
- * an export skips the browser launch and the Excalidraw load. Pages grow on
- * demand up to MAX_HARNESS_PAGES and close after HARNESS_PAGE_IDLE_TTL idle.
- * Launches start no faster than BROWSER_LAUNCHES_PER_SECOND, so a pool growing
- * under a burst does not run into the account's launch limit.
- */
 export class BrowserRenderPool extends Context.Service<BrowserRenderPool, BrowserRenderPoolShape>()(
 	"@sketchi/studio/BrowserRenderPool",
 ) {
@@ -404,7 +382,6 @@ export class BrowserRenderPool extends Context.Service<BrowserRenderPool, Browse
 			Effect.gen(function* () {
 				// Orders page openings against render requests to tell warm from cold.
 				let sequence = 0;
-				// Start times of the latest launches, oldest first.
 				const launchStarts: number[] = [];
 				const launchGate = yield* Semaphore.make(1);
 				const paceLaunch = launchGate.withPermits(1)(
@@ -439,7 +416,6 @@ export class BrowserRenderPool extends Context.Service<BrowserRenderPool, Browse
 					idleTimeToLive: Duration.infinity,
 				});
 
-				/** One piece of work on a warm page; a page Browser Run closed fails as stale. */
 				const onHarnessPage = <A>(
 					harnessUrl: string,
 					work: (harness: HarnessPage) => Effect.Effect<A, BrowserRenderingFailure>,
@@ -500,7 +476,6 @@ export class BrowserRenderPool extends Context.Service<BrowserRenderPool, Browse
 							exportHarnessPng(harness, request),
 						);
 						const finishedAt = yield* Clock.currentTimeMillis;
-						// Queue time is everything else: waiting for a page, and any stale-page retries.
 						const timing: PngRenderTiming = {
 							queueMs: finishedAt - startedAt - openMs - exportMs,
 							openMs,

@@ -73,10 +73,7 @@ function roundedRect(x: number, y: number, width: number, height: number): strin
 	].join(" ");
 }
 
-/**
- * The recipe as hand-drawn SVG paths, the way Excalidraw's pen draws it: the
- * same rough strokes for equal input, so a preview never jitters between renders.
- */
+/** The same rough strokes for equal input, so a preview never jitters between renders. */
 export function recipePreview(recipe: IconRecipe, palette: RecipePalette): RecipePreview {
 	const generator = rough.generator();
 	const parts: (RecipePreviewShape | RecipePreviewText)[] = [];

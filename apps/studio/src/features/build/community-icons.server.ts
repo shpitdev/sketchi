@@ -13,11 +13,7 @@ import {
 import type { BuildCommunityIcons } from "@sketchi/diagrams/build";
 import { Array, Effect, String } from "effect";
 
-/**
- * Community icons read from the store the icons app publishes to. A store
- * that cannot be read draws no community icons; the build reports each slug
- * as unknown rather than failing.
- */
+/** A store that cannot be read draws no community icons; the build reports each slug as unknown rather than failing. */
 export function studioCommunityIcons(
 	database: NonNullable<CommunityEnv["COMMUNITY_ICONS"]>,
 ): BuildCommunityIcons {

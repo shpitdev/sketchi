@@ -13,17 +13,10 @@ export interface IconCardProps {
 	readonly copied: boolean;
 	readonly copying: boolean;
 	readonly icon: SketchiIcon;
-	/** Copies the SVG, or the hand-drawn version for Excalidraw in the drawn view. */
 	readonly onCopy: (icon: SketchiIcon) => void;
 	readonly onToggleSelected: (icon: SketchiIcon) => void;
 }
 
-/**
- * One result. The tile copies the SVG; the corner checkbox adds the icon to
- * the selection and is always visible, so gathering several icons never
- * depends on hover. Memoized: a page of results appended while scrolling leaves
- * the cards already on screen alone.
- */
 export const IconCard = memo(function IconCard({
 	copied,
 	copying,
@@ -63,7 +56,6 @@ export const IconCard = memo(function IconCard({
 						{copying ? "Copying" : copied ? "Copied" : shown ? "Copy" : "Copy SVG"}
 					</span>
 				</span>
-				{/* Named, the tile already writes the name. */}
 				{drawnName ? null : <span className="icon-card__name">{icon.name}</span>}
 				<span className="icon-card__collection" id={`icon-meta-${icon.slug}`}>
 					{formatCollectionLabel(icon.collection)}

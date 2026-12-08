@@ -15,17 +15,12 @@ import { SKETCHI_CODE_MODE_TYPES } from "../mcp-docs.server";
 import { type SketchiWorkerLoader } from "../sandbox.server";
 import { MemoryStudioObjectBucket } from "../../projects/tests/memory-bucket";
 
-/** A fresh module graph, as on a cold isolate: nothing from earlier requests survives. */
 let worker: Promise<typeof import("../mcp.server")> | undefined;
 const coldStart = Effect.sync(() => {
 	vi.resetModules();
 	worker = undefined;
 });
 const sessionHeaders: string[] = [];
-/**
- * Workers load Code Mode's executor module into an isolate; this loads the same module here, so
- * execute, its RPC codec and the sketchi host calls are the production ones.
- */
 const inProcessLoader = {
 	load: ({ modules }: { readonly modules: Readonly<Record<string, string>> }) => {
 		const source = modules["executor.js"]!.replace(
@@ -38,12 +33,10 @@ const inProcessLoader = {
 		return { getEntrypoint: () => new CodeExecutor() };
 	},
 } as unknown as SketchiWorkerLoader;
-/** Browser Run draws PNGs in production; a one-pixel PNG stands in for it. */
 const pixelPng = Buffer.from(
 	"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
 	"base64",
 );
-/** Static assets: the node-logo SVGs the icon catalog's build writes. */
 const assets = {
 	fetch: async (input: URL) =>
 		new Response(await readFile(`${process.cwd()}/packages/icons/catalog/dist${input.pathname}`)),
@@ -108,7 +101,6 @@ const onDemandTypes = [
 	["issues", ["Issue", "IssueRef"]],
 ] as const;
 
-/** Patches a small canvas holding the ids the patch-operations example names, gate and ship. */
 const patchOperationsScript = (operations: unknown) => `async () => {
   const built = await sketchi.createCanvas({ spec: {
     kind: "canvas", version: 1, diagramId: "release-gate", title: "Release gate",
@@ -192,7 +184,6 @@ describe("Code Mode MCP docs", { timeout: 60_000 }, () => {
 			}).pipe(Effect.provide(workerClient)),
 	);
 
-	// Agents copy these examples verbatim; one that fails teaches a call that cannot work.
 	it.effect("runs every docs example through execute and gets what it promises", () =>
 		Effect.gen(function* () {
 			const client = yield* McpClient.McpClient;
@@ -203,9 +194,7 @@ describe("Code Mode MCP docs", { timeout: 60_000 }, () => {
 			);
 			const runs = Arr.flatMap(examples, ({ title, language, code }) => {
 				if (language === "js") return [{ title, code }];
-				// A JSON example is an operations list; it must parse and patch the scene it names.
 				if (language === "json") return [{ title, code: patchOperationsScript(JSON.parse(code)) }];
-				// A TypeScript example is a request fragment that names a built artifact; it does not run alone.
 				return [];
 			});
 			const failed: Array<{
@@ -225,7 +214,6 @@ describe("Code Mode MCP docs", { timeout: 60_000 }, () => {
 							readonly issues?: ReadonlyArray<{ readonly code: string }>;
 					  }
 					| undefined;
-				// The repair example shows a rejected build's diagnostic; every other example delivers a PNG.
 				const why = !response.ok
 					? "threw"
 					: code.includes("repairNeeded")

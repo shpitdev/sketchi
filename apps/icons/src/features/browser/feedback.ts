@@ -10,12 +10,7 @@ export interface CopyFeedback {
 	readonly failed: string;
 }
 
-/**
- * A new notice cancels the preceding expiry; unmount cancels the active sleep.
- * `copy` starts a copy from a click; `copyWithFeedback` is the same copy for an
- * action that already runs as an Effect. A Promise value is handed to the
- * clipboard as is, so it can resolve after the click that started it.
- */
+/** A Promise value is handed to the clipboard as is, so it can resolve after the click that started it. */
 export function useExportFeedback() {
 	const [notice] = useState(() =>
 		Atom.fn(

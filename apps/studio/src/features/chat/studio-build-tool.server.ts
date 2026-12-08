@@ -13,7 +13,6 @@ import { placeNodeLogos, type OfferedLogo } from "@sketchi/diagrams/generate/off
 import { recordMetric } from "@sketchi/observability";
 import { Effect, Metric, Ref, Semaphore } from "effect";
 
-/** Studio renders the inline scene and offers the Excalidraw download. */
 const STUDIO_ARTIFACT_OPTIONS: NonNullable<BuildOptions> = {
 	artifactFormats: ["scene", "excalidraw"],
 	inlineArtifacts: ["scene"],
@@ -36,10 +35,6 @@ export interface StudioBuildToolExecutor<Result, E = never, R = never> {
 
 type StudioBuildOperation = FamilyBuildOperation;
 
-/**
- * One agent turn's build budget, shared by every Studio build tool: one
- * attempt counter, one accepted artifact, and one build at a time.
- */
 export interface StudioBuildTurn {
 	readonly maxAttempts: number;
 	readonly semaphore: Semaphore.Semaphore;
@@ -47,11 +42,9 @@ export interface StudioBuildTurn {
 		readonly accepted?: {
 			readonly operation: StudioBuildOperation;
 			readonly result: StudioBuildResult;
-			/** The accepted build lists fixes its own tool may make in one more build this turn. */
 			readonly open?: boolean;
 		};
 		readonly attempts: number;
-		/** The issues of the turn's last rejected build, which the reply shows when nothing was saved. */
 		readonly rejected?: readonly BuildIssue[];
 	}>;
 }
@@ -105,17 +98,11 @@ const turnAlreadyAcceptedIssue: BuildIssue = {
 };
 
 interface LogoElement {
-	/** Studio's models name logos by slug; an icon without one draws nothing here. */
 	readonly icon?: { readonly slug?: string | undefined } | undefined;
 	readonly id: string;
 	readonly label: string;
 }
 
-/**
- * Place the user's named logos on the flowchart nodes or sequence participants
- * whose labels name them, and drop logos for technologies the user never
- * named, before the build.
- */
 export function groundOfferedLogos<Element extends LogoElement>(
 	elements: readonly Element[],
 	logos: readonly OfferedLogo[],
@@ -161,20 +148,12 @@ export function groundOfferedLogos<Element extends LogoElement>(
 	};
 }
 
-/**
- * Per-agent-turn guard around one canonical Code Mode build. Studio owns only
- * the attempt budget, artifact options, and optional input grounding;
- * validation, quality, rendering, exporting, and persistence remain the shared
- * build vertical. Tools that share a turn share its budget: an accepted result
- * is reused by its own tool and ends building for every other tool.
- */
 export function makeStudioBuildToolExecutor<
 	Input extends object,
 	Result extends StudioBuildResult,
 	E,
 	R,
 >(options: {
-	/** Canonical preparation and validation, inside the turn's budget and outcome. */
 	readonly decode: (input: unknown) => Effect.Effect<Input, BuildRejection<Result>>;
 	readonly build: (input: unknown) => Effect.Effect<Result, E, R>;
 	readonly rejected: (issue: BuildIssue) => Result;
@@ -183,12 +162,6 @@ export function makeStudioBuildToolExecutor<
 		readonly input: Input;
 		readonly issues: readonly BuildIssue[];
 	};
-	/**
-	 * An accepted result that misses what the request states (a flowchart checked against the
-	 * user's message) leaves the turn open for one more build of this tool, which replaces it
-	 * when accepted. Each such result is returned and kept as `open` while that build remains,
-	 * and as `closed` once it is spent, the attempt budget is spent, or the rebuild fails.
-	 */
 	readonly reopen?: {
 		readonly misses: (result: Result) => boolean;
 		readonly open: (result: Result) => Result;

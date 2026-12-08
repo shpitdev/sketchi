@@ -29,7 +29,6 @@ import type { makeLocks } from "./locks";
 import type { makeRecordReader } from "./record";
 import type { StoreContext } from "./service";
 
-/** Staged, atomic record replacement that archives the current state as a revision. */
 export function makeTransactions(
 	{ fs, root, random }: StoreContext,
 	{ withLock }: ReturnType<typeof makeLocks>,

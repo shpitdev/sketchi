@@ -14,7 +14,6 @@ function correlationIdHeader(request: Request, name: string): string | undefined
 	return Result.isSuccess(decoded) ? decoded.success : undefined;
 }
 
-/** The request's metadata, with its trace, run and attempt from the caller's headers or new. */
 export function studioRequestMetadata(request: Request): StudioRequestMetadataShape {
 	const url = new URL(request.url);
 	return {

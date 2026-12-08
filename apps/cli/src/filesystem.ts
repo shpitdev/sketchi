@@ -35,7 +35,6 @@ export class LocalFileSystem extends Context.Service<
 		readonly kind: (path: string) => Effect.Effect<LocalEntryKind | "missing", CliFilesystemError>;
 		readonly realPath: (path: string) => Effect.Effect<string, CliFilesystemError>;
 		readonly readText: (path: string) => Effect.Effect<string, CliFilesystemError>;
-		/** Last modification time in epoch milliseconds, or undefined when unknown. */
 		readonly modifiedAt: (path: string) => Effect.Effect<number | undefined, CliFilesystemError>;
 		readonly readBytes: (path: string) => Effect.Effect<Uint8Array, CliFilesystemError>;
 		readonly writeText: (

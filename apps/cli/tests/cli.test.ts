@@ -16,7 +16,6 @@ afterEach(() => {
 	for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
 });
 
-/** Every network entry point throws, so an offline command that reaches the network fails. */
 const NETWORK_DISABLED = `'use strict';
 const blocked = () => { throw new Error('NETWORK_DISABLED_BY_SKETCHI_TEST'); };
 for (const name of ['node:net','node:tls','node:http','node:https','node:http2','node:dgram']) {

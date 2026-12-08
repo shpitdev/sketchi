@@ -42,7 +42,6 @@ function fakeEnv(calls: Calls, authorReplies: unknown[]): StudioEnv {
 						}),
 					);
 				}
-				// The judge: always the first logo in its lineup.
 				return Promise.resolve(
 					Response.json({
 						id: "chatcmpl_fixture",
@@ -127,7 +126,6 @@ describe("drawing is bounded per client and per day", () => {
 
 	it("refuses a client's seventh request in a minute with Retry-After, before reading its logo", async () => {
 		const calls: Calls = { gateway: [], jobs: [], assets: [] };
-		// The real sliding window, one store per object name, as the Durable Objects keep them.
 		const objects = new Map<string, Map<string, unknown>>();
 		const names: string[] = [];
 		const env: StudioEnv = {
@@ -155,7 +153,6 @@ describe("drawing is bounded per client and per day", () => {
 				},
 			},
 		};
-		// Malformed or not, every request counts against its client.
 		const statuses: number[] = [];
 		for (let request = 0; request < 10; request += 1) {
 			statuses.push((await withRequest(env, { name: "Acme", svg: "<svg" })).status);
@@ -180,7 +177,6 @@ describe("drawing is bounded per client and per day", () => {
 
 	it("refuses every client once the real daily budget is spent, reopens at midnight UTC and never on a clock step back", async () => {
 		const calls: Calls = { gateway: [], jobs: [], assets: [] };
-		// The production budget object over Durable Object-shaped storage.
 		const stored = new Map<string, unknown>();
 		const budget = new IconDrawBudget(
 			{
@@ -208,7 +204,6 @@ describe("drawing is bounded per client and per day", () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
 		try {
 			at("2026-11-09T23:59:00Z");
-			// A request the input checks refuse never counts against the budget.
 			expect((await withRequest(env, { name: "Acme", svg: "<svg" })).status).toBe(400);
 			const drawn = await withRequest(env, { name: "Acme", svg: SVG });
 			expect(drawn.status).toBe(200);
@@ -232,14 +227,12 @@ describe("drawing is bounded per client and per day", () => {
 					]),
 				},
 			});
-			// The judge runs on Gemini through the gateway's Google key, and its pick is read.
 			expect(
 				calls.gateway
 					.filter((call) => call.provider !== "anthropic")
 					.map((call) => [call.provider, call.endpoint, call.query["model"]]),
 			).toEqual([["google-ai-studio", "v1beta/openai/chat/completions", "gemini-3.8-flash"]]);
 			expect(body).toMatchObject({ judge: { picked: expect.any(String) } });
-			// Provider usage completeness is engine bookkeeping, not part of the public response.
 			expect(JSON.stringify(body)).not.toContain('"usageReported"');
 			const refused = await withRequest(env, { name: "Acme", svg: SVG }, "198.51.100.2");
 			expect(refused.status).toBe(429);

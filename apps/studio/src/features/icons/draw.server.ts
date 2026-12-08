@@ -47,14 +47,13 @@ import { CurrentCodeModeUsage, StudioCodeModeUsage } from "../build/usage-events
 import { StudioBindings, StudioRequestMetadata } from "../../server/context.server";
 import { readJsonBody } from "../../server/request-body.server";
 
-/** Draw requests one client address may send a minute, counted by its `ICON_DRAW_CLIENT_LIMIT` object. */
 const ICON_DRAWS_PER_CLIENT_MINUTE = 6;
 
 function failure(status: IconDrawFailure["status"], issue: IconDrawIssue): IconDrawFailure {
 	return { ok: false, status, issues: [issue] };
 }
 
-/** What usage telemetry keeps of a request: never the uploaded file. */
+/** Never the uploaded file. */
 function requestSummary(body: unknown): Record<string, unknown> {
 	if (typeof body !== "object" || body === null) return {};
 	const { name, svg, image, model } = body as Record<string, unknown>;
@@ -66,7 +65,6 @@ function requestSummary(body: unknown): Record<string, unknown> {
 	};
 }
 
-/** What usage telemetry keeps of a response: the recipe and verdict, not the images. */
 function responseSummary(body: IconDrawSuccess | IconDrawFailure): unknown {
 	if (!body.ok) return body;
 	const { previews: _previews, excalidrawlib: _library, ...rest } = body;
@@ -108,7 +106,6 @@ function errorFailure(error: IconDrawError): IconDrawFailure {
 	}
 }
 
-/** Logo decoding and scene export on Browser Rendering's warm harness pages. */
 function browserRunImaging(renderers: CodeModePngRendererNamespace, harnessUrl: string) {
 	return Layer.succeed(IconImaging, {
 		run: (job: IconImagingJob) =>
@@ -165,7 +162,6 @@ function assetCatalogSvgs(assets: StudioAssetsBinding, origin: string) {
 	});
 }
 
-/** The services a draw needs, from this Worker's bindings; undefined when one is missing. */
 function iconDrawLayer(env: StudioEnv, origin: string, surface: IconDrawSurface) {
 	if (!env.AI || !env.CODEMODE_PNG_RENDERER || !env.ASSETS) return undefined;
 	const harnessUrl = browserRunHarnessUrl(rendererOptions(origin));
@@ -188,7 +184,7 @@ function iconDrawLayer(env: StudioEnv, origin: string, surface: IconDrawSurface)
 
 export type IconDrawSurface = "api" | "mcp";
 
-/** Draws a day across every client: the bound on model spend. Unset or invalid allows none. */
+/** Unset or invalid allows none. */
 function dailyIconDraws(env: StudioEnv): number {
 	const cap = Number(env.SKETCHI_ICON_DAILY_DRAWS);
 	return Number.isInteger(cap) && cap >= 0 ? cap : 0;
@@ -206,10 +202,7 @@ interface Refusal {
 	readonly retryAfterSeconds?: number;
 }
 
-/**
- * Whether this client may send another draw request: a few a minute, counted for every request
- * it sends, so a flood of malformed ones is turned away as cheaply as a flood of real ones.
- */
+/** Counted for every request, so a flood of malformed ones is turned away as cheaply as a flood of real ones. */
 const admitClient = Effect.fn("playground.icons.admitClient")(function* (
 	env: StudioEnv,
 	request: Request,
@@ -238,10 +231,7 @@ const admitClient = Effect.fn("playground.icons.admitClient")(function* (
 	} satisfies Refusal;
 });
 
-/**
- * Whether a checked draw may start within the day's budget, which every client shares, so the
- * endpoint's model spend has a ceiling. A draw counts when it is admitted, before any model call.
- */
+/** A draw counts when it is admitted, before any model call. */
 const admitDraw = Effect.fn("playground.icons.admitDraw")(function* (env: StudioEnv) {
 	const now = yield* Clock.currentTimeMillis;
 	const budget = env.ICON_DRAW_BUDGET;
@@ -283,11 +273,6 @@ interface DrawOutcome {
 	readonly retryAfterSeconds?: number;
 }
 
-/**
- * One draw from a decoded request body, for the HTTP route and MCP alike: the author model the
- * body names (or one chosen from the source), the client's rate limit, the input checks, the
- * day's budget, then the draw.
- */
 const drawIconFromBody = Effect.fn("playground.icons.draw")(function* (
 	body: unknown,
 	surface: IconDrawSurface,
@@ -305,7 +290,6 @@ const drawIconFromBody = Effect.fn("playground.icons.draw")(function* (
 		typeof body === "object" && body !== null && "model" in body
 			? (body as { model?: unknown }).model
 			: undefined;
-	// The body's model, else one chosen from the source once it is read.
 	const namedModel: IconAuthorModel | "source" | undefined =
 		requestedModel === undefined
 			? "source"
@@ -351,10 +335,6 @@ const drawIconFromBody = Effect.fn("playground.icons.draw")(function* (
 	return done({ ok: true, status: "drawn", ...drawn });
 });
 
-/**
- * The HTTP draw: reads the body without recording the upload, draws, and records the call as a
- * usage event. The diagrams API adds the usage ids and `Cache-Control` to the response.
- */
 const drawIconRequest = Effect.fn("playground.http.drawIcon")(function* (
 	request: HttpServerRequest.HttpServerRequest,
 ) {
@@ -403,11 +383,7 @@ export const IconDrawLive = HttpApiBuilder.group(IconDrawHttpApi, "icons", (hand
 	handlers.handleRaw("draw", ({ request }) => drawIconRequest(request)),
 );
 
-/**
- * What an agent's Code Mode script gets back from `sketchi.drawIcon`: the recipe, the judge's
- * verdict and the palette. The PNGs and the library stay out of the agent's context; the HTTP
- * API and CLI return them.
- */
+/** The PNGs and the library stay out of the agent's context; the HTTP API and CLI return them. */
 export const drawIconForAgent = Effect.fn("playground.icons.drawForAgent")(function* (
 	request: unknown,
 ) {

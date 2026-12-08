@@ -1,5 +1,4 @@
 @import "../../../../packages/ui/src/styles.css";
-/* Math in chat and reasoning messages (@streamdown/math renders KaTeX). */
 @import "katex/dist/katex.min.css";
 
 @source "../";
@@ -9,7 +8,6 @@
 /* Preserve the shipped utilities without scanning test files for candidates. */
 @source inline("container rounded");
 
-/* Studio follows the system preference, including shared AI Elements utilities. */
 @custom-variant dark {
 	@media (prefers-color-scheme: dark) {
 		@slot;
@@ -37,8 +35,6 @@ body {
 	flex-direction: column;
 	height: 100dvh;
 	width: 100%;
-	/* The empty and chat states sit in the same shell every other Sketchi
-     surface uses, so the playground stops reading as a narrower page. */
 	max-width: var(--shell);
 	margin: 0 auto;
 }
@@ -65,8 +61,7 @@ body {
 	min-width: 0;
 }
 
-/* Build mode: canvas is the primary left area, chat a narrower right rail.
-   DiagramStage renders before the chat, so grid/DOM/focus order all agree. */
+/* DiagramStage renders before the chat, so grid/DOM/focus order all agree. */
 .studio--build .studio__chat {
 	border-left: 1px solid var(--line);
 }
@@ -150,8 +145,6 @@ body {
 	display: block;
 }
 
-/* The sample and starter prompts lead into one persistent composer. Short
-   empty pages scroll naturally; a conversation uses the fixed workspace. */
 .studio--empty {
 	height: auto;
 	min-height: 100dvh;
@@ -167,7 +160,6 @@ body {
 	padding: 0;
 }
 
-/* Keep the input distinct from the sample without competing shadows. */
 .studio--empty .studio__composer [data-slot="input-group"] {
 	background: var(--card);
 	box-shadow: var(--shadow-sm);
@@ -416,8 +408,6 @@ body {
 	animation: studio-ghost-in 0.35s ease;
 }
 
-/* A build call's input as it is written: the newest lines, pinned to the
-   bottom of a capped block so the chat keeps its place. */
 .studio__live-input {
 	background: var(--paper-2);
 	border: 1px solid var(--line);
@@ -430,8 +420,6 @@ body {
 	line-height: 1.5;
 	margin: 0;
 	max-height: calc(1.5em * 10 + 20px);
-	/* Claim the message's full width, so the card keeps its size while the
-	   tail's longest line changes. */
 	max-width: 100%;
 	overflow: hidden;
 	padding: 10px 12px;
@@ -689,8 +677,6 @@ button.studio__artifact-link {
 		padding-inline: 16px;
 	}
 
-	/* A route with actions takes its own second row, links left and actions
-	   right, under the lockup and Docs/GitHub. */
 	.studio-header__route:has(.studio__icon-bar) {
 		flex-basis: 100%;
 		order: 1;
@@ -723,8 +709,6 @@ button.studio__artifact-link {
 	}
 }
 
-/* The brand, a route link, Docs and GitHub share one row down to 320px, and a
-   route link with five actions still fits its own row. */
 @media (max-width: 360px) {
 	.studio-header {
 		gap: 4px;
@@ -741,8 +725,6 @@ button.studio__artifact-link {
 	}
 }
 
-/* On phones, the user chooses a panel; incoming content never pushes the
-   composer down the document or switches the view out from under them. */
 .studio__view-switch {
 	display: none;
 }
@@ -973,8 +955,6 @@ button.studio__artifact-link {
 	}
 }
 
-/* Studio chrome follows the system preference; diagrams retain their authored
-   paper and colors, just as they do in downloaded artifacts. */
 @media (prefers-color-scheme: dark) {
 	/* Outrank the shared diagram stylesheet's light :root defaults in any load order. */
 	html:root {

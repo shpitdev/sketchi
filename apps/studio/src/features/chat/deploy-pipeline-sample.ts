@@ -34,7 +34,6 @@ const DEPLOY_PIPELINE_SPEC = {
 	],
 } satisfies FlowchartDocument;
 
-/** The sample's catalog marks, bundled so the empty state paints offline. */
 const SAMPLE_LOGOS: ReadonlyMap<string, CanvasIconAsset> = new Map([
 	["cloudflare", { name: "Cloudflare", svg: normalizeNodeLogoSvg(cloudflareSvg) }],
 	["docker", { name: "Docker", svg: normalizeNodeLogoSvg(dockerSvg) }],
@@ -60,12 +59,6 @@ const SAMPLE_LABEL_LINES: Readonly<Record<string, string>> = {
 
 const SAMPLE_LABEL_FONT_SIZE = 15;
 
-/**
- * Grow a compacted logo node until Excalidraw's bound-text box holds the
- * sample's two-line label beneath the logo: rightward, so the gap (and edge
- * label) before it survives, and vertically around its center. Arrow endpoints
- * are re-synchronized to the resized nodes afterwards.
- */
 function fitLogoBand(node: CanvasShapeElement, label: string | undefined): CanvasShapeElement {
 	if (!node.icon || !label) return node;
 	const lines = label.split("\n");

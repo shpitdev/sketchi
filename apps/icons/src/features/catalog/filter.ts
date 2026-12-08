@@ -8,8 +8,7 @@ export interface IconFilter {
 }
 
 /**
- * Icons in any of the chosen collections (OR), ranked by the text query. The
- * collection cut happens first, so the catalog's partial-match fallback stays
+ * The collection cut happens first, so the catalog's partial-match fallback stays
  * inside the chosen collections instead of leaking icons from the rest.
  */
 export function filterIcons<Icon extends SketchiIcon>(

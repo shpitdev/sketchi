@@ -152,7 +152,6 @@ export interface StudioProjectsShape {
 	readonly listProjects: (
 		session: StudioOwner,
 	) => Effect.Effect<StudioProjectSummary[], StudioProjectsError>;
-	/** One authoritative atomic R2 drawing replacement; native metadata owns its save time. */
 	readonly saveDrawing: (
 		session: StudioOwner,
 		diagramId: string,

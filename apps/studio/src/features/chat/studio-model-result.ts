@@ -1,6 +1,5 @@
 import { Predicate, Schema } from "effect";
 
-/** Which element an issue is about: "spec.nodes.blank" says which node to fix. */
 const StudioModelRef = Schema.Struct({
 	kind: Schema.optionalKey(Schema.String),
 	id: Schema.optionalKey(Schema.String),
@@ -8,12 +7,6 @@ const StudioModelRef = Schema.Struct({
 });
 interface StudioModelRef extends Schema.Schema.Type<typeof StudioModelRef> {}
 
-/**
- * What the model reads of a build: whether it was accepted, the saved artifact, and what to fix,
- * each issue and failed quality check with the element it names. The scene, its files and the
- * normalized spec stay with the client; the model already has the spec it sent in its own tool
- * call.
- */
 export const StudioModelResult = Schema.Struct({
 	ok: Schema.Boolean,
 	status: Schema.optionalKey(Schema.String),
@@ -29,7 +22,6 @@ export const StudioModelResult = Schema.Struct({
 			hint: Schema.optionalKey(Schema.String),
 		}),
 	),
-	/** The quality gate's verdict and the checks it failed, each with the elements it names. */
 	quality: Schema.optionalKey(
 		Schema.Struct({
 			accepted: Schema.Boolean,
@@ -48,10 +40,6 @@ export const StudioModelResult = Schema.Struct({
 });
 export interface StudioModelResult extends Schema.Schema.Type<typeof StudioModelResult> {}
 
-/**
- * What a chat request carries of an earlier build: what the model reads, and the logos an
- * accepted build drew, which later edits may keep.
- */
 export const StudioRequestResult = Schema.Struct({
 	...StudioModelResult.fields,
 	logos: Schema.optionalKey(Schema.Array(Schema.String)),
@@ -152,11 +140,6 @@ function collectIconSlugs(value: unknown, slugs: Set<string>): void {
 	}
 }
 
-/**
- * A build tool's full result, compacted for a later chat request: what the model reads, and the
- * logos an accepted build's normalized spec places. Each was grounded in what the user named
- * when the build ran.
- */
 export function studioRequestResult(result: unknown): StudioRequestResult {
 	const compact = studioModelResult(result);
 	if (!compact.ok) return compact;

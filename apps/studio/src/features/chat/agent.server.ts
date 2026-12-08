@@ -36,8 +36,6 @@ const handle = Effect.fn("playground.http.chat")(function* (request: Request) {
 		return new Response("Chat messages exceed the conversation limit.", { status: 413 });
 	const model = yield* (yield* StudioAiModel).model;
 	const prompt = AgUi.toPrompt(body);
-	// Earlier results arrive compacted by the client. The model reads them as it reads this
-	// turn's results, without the logos the accepted ones carry.
 	const earlier = yield* Effect.forEach(
 		prompt.content.flatMap((message) =>
 			message.role === "tool"

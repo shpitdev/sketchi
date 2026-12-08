@@ -228,10 +228,6 @@ function inlineArtifact(artifact: BuiltArtifact, format: "scene" | "excalidraw")
 	);
 	return ref?.inline;
 }
-/**
- * The stored document a revision starts from, as the canonical diagram JSON the model reads, or
- * undefined when its spec is not a valid document of its type.
- */
 function baseDiagram(base: NonNullable<GenerateRequest["base"]>):
 	| {
 			readonly diagram: Readonly<Record<string, unknown>>;
@@ -244,7 +240,6 @@ function baseDiagram(base: NonNullable<GenerateRequest["base"]>):
 	}
 	const spec = base.spec as Readonly<Record<string, unknown>>;
 	if (base.type === "flowchart") {
-		// A flowchart revises its document, which must still draw.
 		const document = decodeFlowchartDocument(base.spec);
 		if (Result.isFailure(document)) return undefined;
 		const built = flowchartDiagramFromDocument(document.success);
@@ -286,10 +281,6 @@ export interface GenerateOutcome {
 	readonly result: GenerateResult;
 }
 
-/**
- * Generates one diagram from a read request body. The HTTP host owns transport and usage capture;
- * this owns the request's validation, the model call and the build that draws its answer.
- */
 export const generateDiagram = Effect.fn("playground.generate")(function* (bounded: JsonBody) {
 	const generation = yield* StudioGeneration;
 	const metadata = yield* StudioRequestMetadata;
@@ -381,7 +372,6 @@ export const generateDiagram = Effect.fn("playground.generate")(function* (bound
 			]),
 		);
 	}
-	// A revision keeps its family unless the caller names another.
 	const requestedType = input.type ?? input.base?.type;
 	const generationInput = {
 		prompt,
@@ -408,8 +398,6 @@ export const generateDiagram = Effect.fn("playground.generate")(function* (bound
 	}
 	const malformed = malformedCandidateFailure(candidate);
 	const diagram = candidate.diagram;
-	// A revised diagram keeps the id of the record it replaces. A flowchart builds from the
-	// document the model wrote.
 	const document: CanonicalDiagramDocument | undefined =
 		diagram === undefined
 			? undefined
@@ -501,7 +489,6 @@ export const generateDiagram = Effect.fn("playground.generate")(function* (bound
 					},
 				]
 			: [];
-	// Styles reach the caller only when they apply to the built diagram; otherwise it draws unstyled.
 	const operations = type === "flowchart" ? [] : styleOperations(candidate.styles ?? []);
 	const styled =
 		operations.length === 0

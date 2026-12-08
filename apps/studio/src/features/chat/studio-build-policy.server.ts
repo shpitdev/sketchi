@@ -20,12 +20,6 @@ import {
 
 export type StudioBuildFlowchartInput = BuildFlowchartToolInput;
 
-/**
- * Only the technologies the user named draw: a node icon naming another is
- * dropped before the build. With logos on, each bare node is settled here too,
- * to the named logo its label names or to none, so the build fills no logo the
- * user never named.
- */
 function groundSpecIcons(
 	input: StudioBuildFlowchartInput,
 	logos: readonly OfferedLogo[],
@@ -79,10 +73,8 @@ function groundSpecIcons(
 		: { input, issues };
 }
 
-/** Studio has no editFlowchart: a build that misses what the request states is fixed by one more build. */
 const STUDIO_COVERAGE_HINT =
 	"Call build_flowchart once more with the complete spec, fixing this, before you answer.";
-/** Once that build is spent, the diagram stands as it is. */
 const STUDIO_COVERAGE_FINAL_HINT =
 	"No build is left this turn: answer with this diagram, and tell the user what it still misses.";
 
@@ -96,11 +88,6 @@ const withCoverageHint =
 		issues: result.issues.map((issue) => (issue.stage === "coverage" ? { ...issue, hint } : issue)),
 	});
 
-/**
- * Studio's build_flowchart tool over the shared buildFlowchart vertical. Each build is checked
- * against the user's latest message as its request, so an accepted flowchart that misses what
- * it states may be rebuilt once in the same turn.
- */
 export function makeStudioFlowchartToolExecutor<E, R>(
 	buildFlowchart: (input: unknown) => Effect.Effect<BuildFlowchartResult, E, R>,
 	options: {

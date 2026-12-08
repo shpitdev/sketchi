@@ -8,7 +8,6 @@ export interface PackShelfData {
 	readonly excalidraw: Readonly<Record<string, PackExcalidrawState>>;
 }
 
-/** Every pack's summary, rendered on the server so the drawings paint with the page. */
 export const getPackShelf = createServerFn({ method: "GET" }).handler(
 	async (): Promise<PackShelfData> => {
 		const [{ getRequestUrl }, { loadPackShelf }] = await Promise.all([

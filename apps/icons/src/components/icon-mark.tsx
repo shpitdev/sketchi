@@ -9,11 +9,6 @@ export interface IconMarkProps {
 	readonly lazy?: boolean;
 }
 
-/**
- * A catalog mark on the preview background. A neutral mark that would vanish
- * there is inverted; a multicolor mark is never recolored and sits on a
- * neutral plate instead.
- */
 export function IconMark({ alt = "", icon, lazy = false }: IconMarkProps) {
 	const surface = useAtomValue(previewMode);
 	const treatment = surface === "dark" ? icon.onDark : icon.onLight;

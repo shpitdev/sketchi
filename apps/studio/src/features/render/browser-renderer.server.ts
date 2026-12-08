@@ -50,11 +50,9 @@ class BrowserRenderingTimeout extends Schema.TaggedError<
 	message: Schema.String,
 }) {}
 
-/** The `CODEMODE_PNG_RENDERER` Durable Object namespace, narrowed to what the Worker calls. */
 export interface CodeModePngRendererNamespace {
 	getByName(name: string): {
 		renderPng(request: PngRenderRequest, caller?: PngRenderCaller): Promise<PngRenderResult>;
-		/** The icon draw service's raster work; a stub in tests that do not draw icons may omit it. */
 		runIconJob?(request: IconJobRequest, caller?: PngRenderCaller): Promise<IconJobResult>;
 	};
 }
@@ -73,7 +71,6 @@ export function browserRunHarnessUrl(options: CloudflareBrowserRunRendererOption
 	return new URL(HARNESS_PATH, options.assetOrigin ?? DEFAULT_ASSET_ORIGIN).toString();
 }
 
-/** The caller's span and request IDs, so the renderer's spans join the caller's trace. */
 export const browserRunCaller = Effect.gen(function* () {
 	const span = Option.getOrUndefined(yield* Effect.option(Effect.currentSpan));
 	if (!span) return undefined;
@@ -87,10 +84,6 @@ export const browserRunCaller = Effect.gen(function* () {
 	} satisfies PngRenderCaller;
 });
 
-/**
- * Renders through the `CodeModePngRenderer` Durable Object for the harness
- * URL, which keeps warm Browser Run pages between requests.
- */
 export function createBrowserPngRenderer(
 	renderers: CodeModePngRendererNamespace,
 	options: CloudflareBrowserRunRendererOptions = {},

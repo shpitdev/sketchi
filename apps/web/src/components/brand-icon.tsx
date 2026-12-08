@@ -3,10 +3,9 @@ import type { CSSProperties } from "react";
 export interface BrandIconProps {
 	src: string;
 	label: string;
-	/** Rendered icon size in pixels. */
 	size?: number;
 	tile?: boolean;
-	/** Image loading strategy. Use "eager" for off-screen marquees. */
+	/** Use "eager" for off-screen marquees. */
 	loading?: "eager" | "lazy";
 	className?: string;
 }

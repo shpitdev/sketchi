@@ -129,7 +129,6 @@ export const ShareTransportLive = Layer.effect(
 					if (!response.ok) {
 						const body = response.body;
 						if (body) {
-							// Release the unread body without replacing the status-based error.
 							yield* Effect.tryPromise({
 								try: () => body.cancel(),
 								catch: transportFailure,

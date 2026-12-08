@@ -72,7 +72,6 @@ export interface ExcalidrawPublishEnv {
 	readonly EXCALIDRAW_LIBRARY_SUBMIT?: string;
 	readonly EXCALIDRAW_LIBRARY_BACKEND?: string;
 	readonly EXCALIDRAW_LIBRARY_GITHUB_API?: string;
-	/** Controlled/local deployments can serve the same trusted collection paths locally. */
 	readonly EXCALIDRAW_LIBRARY_RAW_ORIGIN?: string;
 }
 const publishingEnabled = (env: ExcalidrawPublishEnv) =>
@@ -649,7 +648,6 @@ const publish = Effect.fn("Icons.publication.publish")(function* (
 		);
 	}).pipe(Effect.provide(Layer.merge(D1Client.layer({ db: database }), FetchHttpClient.layer)));
 });
-/** Served by the Icons HTTP handler, which supplies `PublicationRequest` per request. */
 export const PackPublicationHttpHandlers = HttpApiBuilder.group(
 	PackPublicationApi,
 	"packs",

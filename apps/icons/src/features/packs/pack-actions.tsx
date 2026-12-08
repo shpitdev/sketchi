@@ -7,11 +7,6 @@ import { ExcalidrawGlyph, GitHubGlyph } from "./brand-glyphs";
 
 const STATE_LABELS = { open: "Open", merged: "Merged", closed: "Closed" } as const;
 
-/**
- * Adds a submitted library to the visitor's Excalidraw, in a new tab.
- * Compact, it reads "Add" beside Excalidraw's mark, so a card keeps its
- * actions on one line.
- */
 export function AddToExcalidrawLink({
 	className,
 	compact = false,
@@ -39,11 +34,6 @@ export function AddToExcalidrawLink({
 	);
 }
 
-/**
- * The pack's pull request on GitHub, with its state once GitHub has been read.
- * Compact, it is the mark alone, named for screen readers and tooltips, with
- * a dot in the state's color.
- */
 export function PullRequestLink({
 	compact = false,
 	describedBy,
@@ -82,11 +72,6 @@ export function PullRequestLink({
 	);
 }
 
-/**
- * Download the pack's library, plain or named; add it to Excalidraw while its
- * library is in reach, follow its pull request once it is submitted, or
- * publish it there while its current version can be.
- */
 export function PackActions({
 	describedBy,
 	excalidraw,
@@ -95,10 +80,8 @@ export function PackActions({
 	pack,
 	size = "compact",
 }: {
-	/** The id of the pack's name, so each action reads with the pack it acts on. */
 	readonly describedBy?: string;
 	readonly excalidraw?: PackExcalidrawState | undefined;
-	/** Download the library with each name written under its drawing. */
 	readonly named?: boolean;
 	readonly onPublish?: () => void;
 	readonly pack: Pick<PackSummary, "id">;

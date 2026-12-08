@@ -24,7 +24,7 @@ import {
 import type { StoreContext } from "./service";
 import { STRAY_PNG_FILE, hasPngStructure } from "./stray-png";
 
-/** Reads and validates one record directory; callers hold its lock. */
+/** Callers hold the record's lock. */
 export function makeRecordReader({ fs, root }: StoreContext) {
 	const assertSafeTree: (
 		path: string,

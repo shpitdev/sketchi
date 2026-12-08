@@ -6,10 +6,6 @@ export function packCardAlt({ id, name }: { id: string; name: string }): string 
 		: `The ${name} pack on Sketchi Icons, with a strip of its hand-drawn icons.`;
 }
 
-/**
- * A pack's description: its count from the build, then the sentence its
- * Excalidraw listing uses, e.g. "93 hand-drawn icons for Palantir's platforms…".
- */
 export function packDescription({ id, count }: { id: string; count: number }): string {
 	const total = count.toLocaleString("en-US");
 	const listing = findPack(id)?.excalidrawListing?.description;

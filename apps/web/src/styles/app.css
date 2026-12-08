@@ -5,20 +5,17 @@
 @source not "../**/*.{spec,test}.{js,jsx,ts,tsx}";
 @source not "../**/*.stories.tsx";
 
-/* Above this width the header shows its links inline instead of a menu. */
 @theme {
 	--breakpoint-nav: 860px;
 }
 
-/* One type scale. Excalifont belongs to the wordmark and the drawings, so page
-   text is the UI sans, and the mono is kept for commands and code. */
 :root {
-	--type-display: clamp(36px, 4.4vw, 54px); /* the page's heading */
-	--type-section: clamp(26px, 3vw, 34px); /* section headings */
-	--type-lead: 18px; /* the paragraph under a heading */
-	--type-body: 16px; /* running text */
-	--type-label: 15px; /* short titles */
-	--type-meta: 13px; /* captions and requirements */
+	--type-display: clamp(36px, 4.4vw, 54px);
+	--type-section: clamp(26px, 3vw, 34px);
+	--type-lead: 18px;
+	--type-body: 16px;
+	--type-label: 15px;
+	--type-meta: 13px;
 }
 
 /* Preflight strips link underlines. Restore the browser default for links in
@@ -145,8 +142,6 @@
 	margin-top: 32px;
 }
 
-/* The board is never wider than the export plus its border, so on a laptop
-   the drawing shows at its own size and its labels stay readable. */
 .home-diagram {
 	background: var(--card);
 	border: 1px solid var(--line-2);
@@ -246,7 +241,6 @@ body > .excalidraw.excalidraw-modal-container {
 	-webkit-mask: url("/brand/npm-wordmark.svg") center / contain no-repeat;
 }
 
-/* Footer link lists set their own type scale, so the mark tracks it. */
 .npm-mark--sm {
 	block-size: 15px;
 	inline-size: 38px;
@@ -285,8 +279,6 @@ body > .excalidraw.excalidraw-modal-container {
 	padding: 6px;
 }
 
-/* Lines stay exactly as written; a long one scrolls instead of breaking a
-   path or URL. Shell commands split with trailing backslashes. */
 .command-block__code {
 	flex: 1;
 	font-family: var(--font-mono);
@@ -307,7 +299,6 @@ body > .excalidraw.excalidraw-modal-container {
 	outline-offset: -2px;
 }
 
-/* Chat prompts are prose: wrap between words, never inside one. */
 .command-block[data-kind="prose"] .command-block__code {
 	white-space: pre-wrap;
 }
@@ -317,8 +308,6 @@ body > .excalidraw.excalidraw-modal-container {
 	background: color-mix(in srgb, var(--card) 55%, transparent);
 }
 
-/* Every column carries the same inline padding, so the list drops the shell's
-   own and the first column's text still lines up with the page edge. */
 .benefit-strip__list {
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -339,7 +328,6 @@ body > .excalidraw.excalidraw-modal-container {
 	border-inline-start: 1px solid var(--line);
 }
 
-/* Every visual sits in the same box so the three titles line up. */
 .benefit__visual {
 	align-items: center;
 	display: inline-flex;
@@ -445,7 +433,6 @@ body > .excalidraw.excalidraw-modal-container {
 	z-index: calc(3 - var(--n));
 }
 
-/* A light overlap keeps the group together without hiding any mark. */
 .agent-action__logo + .agent-action__logo {
 	margin-inline-start: -4px;
 }
@@ -455,7 +442,6 @@ body > .excalidraw.excalidraw-modal-container {
 	inline-size: 100%;
 }
 
-/* On hover or focus the overlapped marks slide apart so each one reads. */
 .agent-action:hover .agent-action__logo,
 .agent-action:focus-visible .agent-action__logo {
 	transform: translateX(calc(var(--n) * 6px));
@@ -506,8 +492,6 @@ body > .excalidraw.excalidraw-modal-container {
 	margin-top: 28px;
 }
 
-/* The npm mark is a solid red tile; round it a touch so it sits in the button
-   like the other brand tiles rather than as a hard square. */
 .cli-band__npm .brand-icon__img {
 	border-radius: 3px;
 	flex: none;
@@ -521,8 +505,6 @@ body > .excalidraw.excalidraw-modal-container {
 	margin-top: 0;
 }
 
-/* The example command is a different kind of line from the installer, so it
-   gets a wider gap rather than a label. */
 .cli-band__example {
 	margin-top: 20px;
 }
@@ -603,8 +585,6 @@ body > .excalidraw.excalidraw-modal-container {
 	position: relative;
 }
 
-/* Fade tiles into the frame edges instead of clipping hard. The gradient
-   matches the tray fill so the border itself stays crisp. */
 .icon-wall__rails::before,
 .icon-wall__rails::after {
 	block-size: auto;
@@ -807,10 +787,6 @@ body > .excalidraw.excalidraw-modal-container {
 	margin: 18px 0;
 }
 
-/* The article column is capped at 72ch, so three side-by-side lanes would be
-   ~200px each — too narrow for the inline commands they carry. Stack them: the
-   lanes stay adjacent and identically shaped, so they still read as a
-   comparison, and each one gets the width its content needs. */
 .docs-paths--three {
 	grid-template-columns: minmax(0, 1fr);
 }
@@ -927,8 +903,6 @@ body > .excalidraw.excalidraw-modal-container {
 	transform: translateY(-2px);
 }
 
-/* Name and badge share a line; on phones the badge sits under the name so
-   the logo keeps its size. */
 .agent-card__label {
 	align-items: center;
 	display: flex;
@@ -1045,8 +1019,6 @@ body > .excalidraw.excalidraw-modal-container {
 	padding-block: 52px;
 }
 
-/* The brand column is a wordmark and a source link; it stacks on its own
-   rather than relying on a paragraph between them to break the line. */
 .site-footer__about {
 	align-items: flex-start;
 	display: flex;

@@ -26,11 +26,6 @@ function collectionSummary(collections: ReadonlySet<string>): string {
 	return `${collections.size} collections`;
 }
 
-/**
- * A checkbox menu over every collection. Ticking several shows icons from any
- * of them; ticking none shows the whole library. The menu stays open while
- * ticking so several collections can be picked in one visit.
- */
 export function CollectionFilter() {
 	const [{ collections }, setCriteria] = useAtom(criteria);
 	const options = useAtomValue(catalog).collectionOptions;

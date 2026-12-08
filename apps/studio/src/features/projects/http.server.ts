@@ -82,8 +82,6 @@ function withFailureHeaders(
 			return HttpApiSchema.withHeaders({ body, headers });
 	}
 }
-// Only the concrete domain-to-public failure policy remains here. HttpApi owns
-// route parameters, payload decoding, response encoding, status and headers.
 const publicFailure = (resource?: "project" | "diagram") => (error: StudioProjectsError) =>
 	CurrentStudioSession.pipe(
 		Effect.flatMap((session) =>

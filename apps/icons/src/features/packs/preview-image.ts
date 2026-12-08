@@ -42,10 +42,7 @@ function packPreviewLayout(count: number) {
 	};
 }
 
-/**
- * One drawn mark as SVG markup in its RECIPE_PREVIEW_SIZE square, the way the
- * pages draw it. Its text needs Excalifont when rasterized.
- */
+/** Its text needs Excalifont when rasterized. */
 export function recipeSvg(recipe: IconRecipe, palette: RecipePalette = PALETTE): string {
 	return recipePreview(recipe, palette)
 		.parts.map((part) =>

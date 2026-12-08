@@ -92,7 +92,6 @@ interface LockEntry {
 	readonly releasedOwnerToken?: string;
 }
 
-/** Per-record cross-process locks: one writer, readers wait briefly for it. */
 export function makeLocks(
 	{ fs, root, random }: StoreContext,
 	{ ensureRoot, recoverStages, recoverRecordTransactions }: ReturnType<typeof makeRecovery>,

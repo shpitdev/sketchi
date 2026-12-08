@@ -5,8 +5,6 @@ import { SITE_DESCRIPTION, siteSocialMeta } from "../lib/site-meta";
 import { getWebSurfaceUrls } from "../lib/surface-urls-rpc";
 import appStyles from "../styles/app.css?url";
 
-// Site-wide fallback copy. Each page overrides title/description (and adds its
-// own og:url + canonical) via `pageMeta`; these values also cover the 404 page.
 const FALLBACK_TITLE = "Sketchi";
 
 export const Route = createRootRoute({

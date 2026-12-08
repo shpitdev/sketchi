@@ -7,7 +7,6 @@ export const DRAWINGS_NAMED_LIBRARY_PATH = "/sketchi-icons-with-names.excalidraw
 
 export type IconDrawings = Readonly<Record<string, IconRecipe>>;
 
-/** The recipes drawn for catalog marks, in manifest order; concept recipes are not marks. */
 export function catalogDrawings(
 	slugs: readonly string[],
 	recipes: Readonly<Record<string, unknown>>,
@@ -20,7 +19,6 @@ export function catalogDrawings(
 	return drawings;
 }
 
-/** The published drawings file; an entry that is not a recipe is dropped, not fatal. */
 export const PublishedDrawings = Schema.Record(Schema.String, Schema.Unknown).pipe(
 	Schema.decodeTo(Schema.Record(Schema.String, IconRecipeSchema), {
 		decode: SchemaGetter.transform(Rec.filter(Schema.is(IconRecipeSchema))),

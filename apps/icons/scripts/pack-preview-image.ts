@@ -22,7 +22,6 @@ function fonts(): Promise<Uint8Array[]> {
 	return ready;
 }
 
-/** The pack's preview JPEG, as Excalidraw's "Publish library" dialog makes one. */
 export async function packPreviewImage(recipes: readonly IconRecipe[]): Promise<Uint8Array> {
 	const rasterizer = new Resvg(packPreviewSvg(recipes), {
 		font: { defaultFontFamily: "Excalifont", fontBuffers: await fonts() },

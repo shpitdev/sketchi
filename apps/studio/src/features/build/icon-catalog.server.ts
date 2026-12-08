@@ -11,18 +11,12 @@ import { CONCEPT_ICONS } from "@sketchi/icon-catalog/concepts";
 import nativeIcons from "@sketchi/icon-catalog/native-icons";
 import { Effect } from "effect";
 
-/** Static-asset path of node-logo SVGs ready for diagram paper (see scripts/sync-node-logos.ts). */
 export const NODE_LOGO_ASSET_PATH = "/node-logos/";
 
-/**
- * Catalog logos for technologies a text names. Generation may only put these
- * on nodes, which keeps every logo grounded in the user's words.
- */
 export function logosNamedIn(text: string): NamedLogo[] {
 	return logosNamedInText(text, nodeLogoIcons);
 }
 
-/** Catalog logos by slug, for logos an earlier accepted build already drew; unknown slugs drop. */
 export function logosWithSlugs(slugs: readonly string[]): NamedLogo[] {
 	const wanted = new Set(slugs);
 	return nodeLogoIcons
@@ -42,9 +36,6 @@ export interface StudioAssetsBinding {
 const catalogs = new WeakMap<StudioAssetsBinding, Map<string, BuildIconCatalog>>();
 
 /**
- * Node-logo catalog backed by the Worker's static assets. The manifest and the
- * small hand-drawn recipes are bundled into the script; SVG bytes stay outside
- * the script size limit.
  * Assets are addressed at the request's own origin: deployed ASSETS ignores the
  * host, and the local Vite dev server rejects hosts it does not serve.
  */

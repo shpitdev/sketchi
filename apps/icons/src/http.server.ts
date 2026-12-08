@@ -40,7 +40,6 @@ class IconsHttpRequest extends Context.Service<
 		readonly requestId: string;
 		readonly runId: string;
 		readonly rayId?: string;
-		/** Pack publishing is same-origin; every other Icons API is public. */
 		readonly crossOrigin: boolean;
 	}
 >()("sketchi/IconsHttpRequest") {}
@@ -82,7 +81,6 @@ const publicApi = HttpApi.make("IconsHttpApi")
 	.addHttpApi(IconCatalogHttpApi);
 const preflight = HttpServerResponse.empty({ status: 204, headers: ICONS_CORS_HEADERS });
 
-/** Pure module-time composition. Bindings and the export target arrive on each request. */
 export function makeIconsHttpHandler(options: { readonly sink?: TelemetrySpanSink } = {}) {
 	const routes = Layer.mergeAll(
 		HttpApiBuilder.layer(CommunityHttpApi).pipe(Layer.provide(CommunityHttpHandlers)),

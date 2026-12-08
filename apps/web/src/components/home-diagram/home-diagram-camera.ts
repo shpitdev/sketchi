@@ -7,7 +7,6 @@ export interface Camera {
 	zoom: number;
 }
 
-/** Space Excalidraw's own toolbars cover along each edge of the canvas, in pixels. */
 export interface Insets {
 	top: number;
 	right: number;
@@ -15,10 +14,8 @@ export interface Insets {
 	left: number;
 }
 
-/** Room left between the drawing and a toolbar or the canvas edge. */
 const GAP = 12;
 
-/** The drawing's bounds in scene units: the export without its padding. */
 const drawing = {
 	x: HOME_DIAGRAM.origin.x + HOME_DIAGRAM.padding,
 	y: HOME_DIAGRAM.origin.y + HOME_DIAGRAM.padding,
@@ -26,7 +23,6 @@ const drawing = {
 	height: HOME_DIAGRAM.height - 2 * HOME_DIAGRAM.padding,
 };
 
-/** The camera that draws the scene exactly where the image of it sat, `width` pixels wide. */
 export function imageCamera(width: number): Camera {
 	return {
 		scrollX: -HOME_DIAGRAM.origin.x,
@@ -35,11 +31,6 @@ export function imageCamera(width: number): Camera {
 	};
 }
 
-/**
- * The camera that shows the whole drawing, centred in the part of a
- * `width` by `height` canvas the toolbars leave free. It never zooms in past
- * the image, so opening the editor only ever settles the drawing a little.
- */
 export function cameraBetweenToolbars(width: number, height: number, insets: Insets): Camera {
 	const left = insets.left + GAP;
 	const top = insets.top + GAP;
@@ -59,10 +50,6 @@ export function cameraBetweenToolbars(width: number, height: number, insets: Ins
 	};
 }
 
-/**
- * A camera part way from `from` to `to`, `progress` from 0 to 1. The drawing's
- * centre moves in a straight line on screen while the zoom changes.
- */
 export function cameraBetween(from: Camera, to: Camera, progress: number): Camera {
 	const centre = { x: drawing.x + drawing.width / 2, y: drawing.y + drawing.height / 2 };
 	const onScreen = (camera: Camera) => ({
@@ -80,9 +67,8 @@ export function cameraBetween(from: Camera, to: Camera, progress: number): Camer
 }
 
 /**
- * What Excalidraw's toolbars cover inside `frame`. In the compact layout a box
- * this size gets, tools run along the top, the menu and undo along the bottom,
- * and a short column of tools down the right edge.
+ * In the compact layout a box this size gets, Excalidraw runs tools along the top, the menu and
+ * undo along the bottom, and a short column of tools down the right edge.
  */
 export function toolbarInsets(frame: HTMLElement): Insets {
 	const box = frame.getBoundingClientRect();

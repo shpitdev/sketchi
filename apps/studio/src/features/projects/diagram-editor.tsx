@@ -29,10 +29,6 @@ const SAVE_LABELS: Record<DrawingSaveStatus, string> = {
 	unsaved: "Save",
 };
 
-/**
- * Every content edit goes to the browser's draft store as it happens; Save sends the
- * current drawing to the diagram and drops the draft it covered.
- */
 function useDrawingSession({
 	diagramId,
 	draft,
@@ -129,7 +125,6 @@ function useDrawingSession({
 	};
 }
 
-/** Ctrl/Cmd+S saves to the diagram, ahead of Excalidraw's save-to-file. */
 function isSaveShortcut(event: KeyboardEvent<HTMLElement>): boolean {
 	return Str.toLowerCase(event.key) === "s" && (event.metaKey || event.ctrlKey) && !event.altKey;
 }

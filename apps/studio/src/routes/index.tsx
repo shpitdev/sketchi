@@ -328,7 +328,6 @@ function StudioRoute() {
 
 										const parts = renderAssistantParts(
 											message,
-											// Only the latest assistant message can still be drawing.
 											busy && message.id === latestMessage?.id,
 											message.id === answerableMessageId ? focusComposer : undefined,
 										);

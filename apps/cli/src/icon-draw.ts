@@ -26,7 +26,6 @@ export const SKETCHI_COMMUNITY_ENDPOINT_ENV = "SKETCHI_COMMUNITY_ENDPOINT";
 
 /** One draw attempt: the service answers within 85 s; this covers that and the upload. */
 const ICON_DRAW_ATTEMPT_TIMEOUT = "120 seconds";
-/** A rate-limited request waits for Retry-After up to this long, at most this many times. */
 const MAX_RETRY_WAIT_SECONDS = 90;
 const MAX_RATE_LIMIT_RETRIES = 3;
 const decodeDraw = HttpApiClient.decodeResponse(IconDrawHttpApi, {
@@ -64,7 +63,6 @@ function iconError(
 	return CliIconError.make({ code, message, hint, details: [...details] });
 }
 
-/** A file's name as a logo name: `google-cloud_run.svg` is `google cloud run`. */
 function nameFromFile(path: string): string {
 	return basename(path, extname(path))
 		.replace(/[-_.]+/gu, " ")
@@ -73,7 +71,6 @@ function nameFromFile(path: string): string {
 		.slice(0, ICON_NAME_MAX_LENGTH);
 }
 
-/** A name as a file stem: `Google Cloud Run` is `google-cloud-run`. */
 function fileStem(name: string): string {
 	return (
 		name
@@ -89,7 +86,6 @@ export interface IconSourceFile {
 	readonly name: string;
 }
 
-/** The logos a path names: one file, or every SVG, PNG, JPEG and WebP directly in a folder. */
 const iconSources = Effect.fn("sketchi.cli.icon.sources")(function* (
 	path: string,
 	name: string | undefined,
@@ -262,7 +258,6 @@ interface DrawnIcon {
 }
 
 interface IconDrawFailureEntry {
-	/** The logo file, or the pack, that did not finish. */
 	readonly source: string;
 	readonly code: CliIconError["code"] | "filesystem_error";
 	readonly message: string;
@@ -271,15 +266,9 @@ interface IconDrawFailureEntry {
 export interface IconDrawRun {
 	readonly icons: readonly DrawnIcon[];
 	readonly failed: readonly IconDrawFailureEntry[];
-	/** One library holding every icon written, when a folder was drawn. */
 	readonly pack?: string;
 }
 
-/**
- * A file stem for each logo and the pack, distinct within the run: the pack keeps the folder's
- * name, and a logo whose stem is taken (acme.svg beside acme.png, or logos/logos.svg beside the
- * logos pack) gets the next free `-2`, `-3`.
- */
 function reserveStems(names: readonly string[], packStem: string | undefined): readonly string[] {
 	const taken = new Set(packStem === undefined ? [] : [packStem]);
 	return names.map((name) => {
@@ -314,12 +303,6 @@ const writeIcon = Effect.fn("sketchi.cli.icon.write")(function* (
 	return Object.values(files);
 });
 
-/**
- * Draw every logo a path names, write each icon beside the others in `dest`, and for a folder
- * one `.excalidrawlib` pack of them all. Every file name is reserved before anything is
- * written, so no logo overwrites another or the pack. One logo that fails to draw or write
- * does not stop the rest; the run fails only when no icon was written.
- */
 export const drawIcons = Effect.fn("sketchi.cli.icon.drawAll")(function* (input: {
 	readonly path: string;
 	readonly name?: string;
@@ -358,7 +341,6 @@ export const drawIcons = Effect.fn("sketchi.cli.icon.drawAll")(function* (input:
 		}).pipe(Effect.result);
 		if (drawn._tag === "Failure") {
 			fail(source.path, drawn.failure);
-			// A spent daily budget refuses every later logo too.
 			if (drawn.failure._tag === "CliIconError" && drawn.failure.code === "daily_limit") break;
 			continue;
 		}

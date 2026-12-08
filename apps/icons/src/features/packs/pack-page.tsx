@@ -31,11 +31,6 @@ export interface PackPageProps {
 	readonly status: LoadStatus;
 }
 
-/**
- * One pack: every drawing in it with its product name, and the pack's actions.
- * "Names" writes each name under its drawing in the tiles, the copies and the
- * download; Excalidraw's collection only has the plain library.
- */
 export function PackPage({
 	errorMessage,
 	excalidraw,
@@ -70,7 +65,6 @@ export function PackPage({
 
 	return (
 		<TooltipProvider>
-			{/* The first pointer or focus on the page fetches the export code, so a copy never waits on it. */}
 			<div
 				className="icons-product"
 				onFocus={preloadExcalidrawExport}
@@ -143,7 +137,6 @@ export function PackPage({
 														{copiedSlug === icon.slug ? "Copied" : "Copy"}
 													</span>
 												</span>
-												{/* Named, the tile already writes the name. */}
 												{named ? null : <span className="icon-card__name">{icon.name}</span>}
 											</button>
 										</article>

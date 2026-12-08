@@ -130,7 +130,6 @@ describe("sketchi icon draw", () => {
 				response.setHeader("retry-after", wait);
 				response.end(JSON.stringify(rateLimit));
 			});
-		// Three retries after the first attempt, and none when the server asks for more than 90 s.
 		for (const [wait, attempts] of [
 			["0", 4],
 			["91", 1],

@@ -1,7 +1,6 @@
 import { Effect, Stream } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientError, HttpClientRequest } from "effect/http";
 
-/** Send each generated JSON body once. The caller's scope owns the whole exchange. */
 export const oneShotJsonClient = (http: HttpClient.HttpClient, endpoint: string) =>
 	http.pipe(
 		HttpClient.mapRequestEffect((request) => {

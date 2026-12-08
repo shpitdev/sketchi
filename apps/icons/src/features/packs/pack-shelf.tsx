@@ -22,8 +22,6 @@ export function PackShelf({
 	const publishing = usePackPublishing(excalidraw);
 	const [expanded, setExpanded] = useState(false);
 	if (!packs.length) return null;
-	// A wide shelf shows the catalog and the vendor packs first; the rest wait behind "More packs".
-	// A narrow one scrolls sideways and shows them all.
 	const more = Arr.filter(packs, (pack) => !SHELF_FIRST_PACK_IDS.has(pack.id)).length;
 	const publishingPack = Opt.getOrElse(
 		Arr.findFirst(packs, (pack) => pack.id === publishing.publishing),

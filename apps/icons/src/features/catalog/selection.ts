@@ -3,7 +3,6 @@ export const SELECTION_LIMIT = 300;
 interface SelectionAddResult {
 	readonly added: number;
 	readonly selected: ReadonlySet<string>;
-	/** How many slugs were left out because the limit was reached. */
 	readonly skipped: number;
 }
 
@@ -34,14 +33,6 @@ export function remainingCapacity(
 	return Math.max(0, limit - current.size);
 }
 
-/**
- * Visible label for the select-results checkbox. It names a number only when
- * the cap will truncate the click, so the common case stays "Select all" and a
- * large result set is never silently cut short.
- *
- * @param pendingCount matching icons that are not selected yet
- * @param remaining how many more icons the selection can hold
- */
 export function selectResultsLabel(pendingCount: number, remaining: number): string {
 	if (pendingCount > 0 && remaining <= 0) return "Selection full";
 	if (pendingCount > remaining) return `Select ${remaining.toLocaleString()}`;

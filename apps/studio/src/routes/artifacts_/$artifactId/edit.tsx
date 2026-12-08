@@ -76,7 +76,6 @@ function ReadyEditor({ artifactId, scene }: { artifactId: string; scene: CanvasS
 		},
 		[baseSignature],
 	);
-	// An unchanged drawing downloads the stored file through the link itself.
 	const onDownload = (event: MouseEvent<HTMLAnchorElement>) => {
 		if (!dirty) return;
 		event.preventDefault();

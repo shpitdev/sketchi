@@ -29,7 +29,6 @@ export const patchCommand = Command.make(
 			const operation = Effect.gen(function* () {
 				const id = yield* resolveDiagramId(diagramId);
 				const input = yield* readPatchInput(source);
-				// A flowchart changes through its document; its drawing is never patched.
 				const stored = yield* store.show(id);
 				if (stored.document.type === "flowchart") {
 					return yield* CliValidationError.make({
@@ -39,12 +38,10 @@ export const patchCommand = Command.make(
 					});
 				}
 				const current = yield* store.readPatchSource(id);
-				// A rename the family draws from its document rebuilds it, so the record stays canonical.
 				const renamed =
 					stored.authority === "canonical" && stored.document.type !== "canvas"
 						? renamedDocument(stored.document, current.scene, input.operations)
 						: undefined;
-				// A rename the family or its layout refuses patches the scene, as before.
 				const built = renamed
 					? yield* builder.build(renamed).pipe(
 							Effect.catchTags({

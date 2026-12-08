@@ -43,7 +43,6 @@ function isLocalOrigin(origin: string): boolean {
 	}
 }
 
-/** Build once in the HTTP request scope. */
 export const StudioBuildRequestLive = Layer.effectContext(
 	Effect.gen(function* () {
 		const env = yield* StudioBindings;

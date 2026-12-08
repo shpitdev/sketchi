@@ -5,7 +5,6 @@ import { Prompt } from "effect/ai";
 
 import { MAX_DIAGRAM_BUILD_ATTEMPTS } from "./agent-limits";
 
-/** Studio chat names the text a diagram comes from "the user". */
 const USER = "the user";
 const rules = (...sentences: readonly string[]) => sentences.join(" ");
 
@@ -58,13 +57,9 @@ ${SEQUENCE_CRAFT.join("\n")}
 VOICE: warm, concise, concrete. Short paragraphs, markdown only where it clarifies. You are a sketchbook companion, not a form.`;
 
 /**
- * Studio's system prompt, plus the logos the user named. The model may only use
- * those slugs; anything else is dropped before the build. The shared prompt ends
- * in a cache breakpoint, so every chat reads the tools and rules from Anthropic's
- * prompt cache; the per-request logo list follows it. The breakpoint keeps the
- * prefix for an hour rather than five minutes: chats often resume after a pause
- * longer than five minutes, and rewriting the whole prefix then costs more than the
- * dearer 1-hour write.
+ * The per-request logo list follows the shared prompt's cache breakpoint. The breakpoint keeps
+ * the prefix for an hour rather than five minutes: chats often resume after a pause longer than
+ * five minutes, and rewriting the whole prefix then costs more than the dearer 1-hour write.
  */
 export function studioSystemPrompt(
 	logos: readonly { readonly name: string; readonly slug: string }[],

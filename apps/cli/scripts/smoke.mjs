@@ -265,8 +265,6 @@ try {
 	cliEnvironment.SKETCHI_CLIPBOARD_COMMAND = "off";
 	const cli = (args, input) => run(binary, args, { cwd: fixtureRoot, env: cliEnvironment, input });
 
-	// Online environment for the loopback generate proof only; every other command
-	// runs with the network disabled.
 	const onlineEnvironment = { ...cliEnvironment };
 	delete onlineEnvironment.NODE_OPTIONS;
 
@@ -294,8 +292,6 @@ try {
 		"Bash completion script did not register the sketchi completer.",
 	);
 
-	// Build a valid loopback API response through the exact packaged CLI, then
-	// remove the seed record so generate must persist and export it itself.
 	const generatedFlowchart = {
 		...flowchart,
 		spec: { ...flowchart.spec, id: "generated-release-flow" },
@@ -383,8 +379,6 @@ try {
 	await rm(generatedRecord, { force: true, recursive: true });
 	await rm(generatedPngPath, { force: true });
 
-	// Network-down: the offline preload blocks fetch, so generate's HTTPS call fails
-	// with the stable provider/network exit and leaves no partial local state.
 	const networkDown = await cli([
 		"generate",
 		"--prompt",

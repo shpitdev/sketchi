@@ -35,7 +35,6 @@ const fontOptions: ResvgRenderOptions = {
 	textRendering: 2,
 };
 
-/** Painted width of one line of Excalifont text, as resvg draws it. */
 function measureTextWidth(value: string, fontSize: number): number {
 	const measurementWidth = Math.max(1, [...value].length * fontSize * 2);
 	const measurement = document.createElementNS(SVG_NAMESPACE, "svg");

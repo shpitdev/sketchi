@@ -36,11 +36,6 @@ async function availablePort(): Promise<number> {
 	return address.port;
 }
 
-/**
- * Serves the built Worker in local workerd, the way Alchemy serves it: the app's Vite config with
- * Alchemy's plugin injected. The bindings are local only; a runtime test never reaches Workers AI
- * or telemetry.
- */
 async function startWorker(): Promise<void> {
 	process.env["ALCHEMY_CLOUDFLARE_VITE_INJECTED"] = "1";
 	worker = await preview({
@@ -172,7 +167,6 @@ describe("built icons Worker", () => {
 					const client = yield* McpClient.McpClient;
 					const tool = (yield* client.listTools()).find((tool) => tool.name === "get_icon");
 					if (!tool) throw new Error("get_icon missing from built Worker");
-					// A cold workerd process: no isolate, object or heap state from initialize survives.
 					yield* Effect.promise(async () => {
 						await stopWorker();
 						await startWorker();

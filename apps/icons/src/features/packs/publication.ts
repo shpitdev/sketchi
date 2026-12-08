@@ -1,16 +1,13 @@
 import { Array, Effect, Schema, SchemaGetter, SchemaIssue, String } from "effect";
 
-/** Where a pull request in Excalidraw's library collection stands, as GitHub last said. */
 export type PullRequestState = "open" | "merged" | "closed";
 
 export interface PackPullRequest {
 	readonly url: string;
-	/** Absent until GitHub has been read. */
 	readonly state?: PullRequestState;
 }
 
 export interface PackExcalidrawState {
-	/** Adds the pack's newest library still in reach to someone's Excalidraw library. */
 	readonly installUrl?: string;
 	readonly pullRequest?: PackPullRequest;
 	readonly publishable: boolean;
@@ -53,11 +50,6 @@ export type XHandleCheck =
 	| { readonly ok: true; readonly handle: string }
 	| { readonly ok: false; readonly message: string };
 
-/**
- * An X handle as people paste it: `jane`, `@jane`, or a profile link such as
- * `https://x.com/jane` or `twitter.com/jane/`, read as the bare handle. Empty
- * input is no handle.
- */
 export function parseXHandle(input: string): XHandleCheck {
 	const value = String.trim(input);
 	if (!value) return { ok: true, handle: "" };
@@ -89,7 +81,7 @@ const XHandle = Schema.String.pipe(
 		encode: SchemaGetter.transform((value) => value),
 	}),
 );
-/** One payload codec for the native handler and generated client. Attribution is unverified. */
+/** Attribution is unverified. */
 export const PublishPayload = Schema.Struct({
 	authorName: Schema.Trim.check(
 		Schema.makeFilter((value: string) =>

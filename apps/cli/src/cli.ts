@@ -102,7 +102,6 @@ const excalidrawShareLayer = Layer.provide(
 	Layer.mergeAll(Layer.provide(ShareTransportLive, FetchHttpClient.layer), ShareCryptoLive),
 );
 
-/** The application with its storage root, clipboard, and output chosen by the caller, for tests. */
 function makeCliApplicationLayer({
 	clipboard,
 	output,

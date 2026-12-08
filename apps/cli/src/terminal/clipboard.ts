@@ -8,9 +8,7 @@ import type { DiagramFormat } from "../contracts";
 
 export type ClipboardOutcome =
 	| { readonly _tag: "Copied" }
-	/** Not attempted: policy said no, or the session has no desktop clipboard. */
 	| { readonly _tag: "Skipped"; readonly reason: string }
-	/** Attempted and failed; the reason says why and how to fix it. */
 	| { readonly _tag: "Failed"; readonly reason: string };
 
 export function clipboardData(outcome: ClipboardOutcome) {
@@ -22,16 +20,10 @@ export function clipboardData(outcome: ClipboardOutcome) {
 export class Clipboard extends Context.Service<
 	Clipboard,
 	{
-		/** Never fails: a clipboard problem is an outcome, not an error. */
 		readonly copyPng: (png: Uint8Array) => Effect.Effect<ClipboardOutcome>;
 	}
 >()("@sketchi/cli/Clipboard") {}
 
-/**
- * How one platform clipboard tool receives a PNG. Stdin tools (wl-copy, xclip) fork a
- * daemon that keeps serving the selection after the CLI exits; file tools (osascript,
- * PowerShell) copy synchronously from a temporary file.
- */
 export type ClipboardTool =
 	| {
 			readonly _tag: "Stdin";

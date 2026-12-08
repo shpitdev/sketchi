@@ -13,10 +13,6 @@ export interface CliBandProps {
 	npmUrl?: string;
 }
 
-/**
- * The terminal is a peer of the playground and the agents, so the install
- * command is the section, ready to copy, not a link to go find it.
- */
 export function CliBand({ npmUrl = CLI_NPM_URL }: CliBandProps) {
 	return (
 		<section className="sk-section" id="cli">

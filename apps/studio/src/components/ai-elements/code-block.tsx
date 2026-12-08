@@ -94,7 +94,6 @@ interface TokenizedCode {
   bg: string;
 }
 
-// Create raw tokens for immediate display while highlighting loads
 const createRawTokens = (code: string): TokenizedCode => ({
   bg: "transparent",
   fg: "inherit",
@@ -228,7 +227,6 @@ export const CodeBlockContent = ({
   const [asyncTokens, setAsyncTokens] = useState<TokenizedCode | null>(null);
   const asyncKeyRef = useRef({ code, language });
 
-  // Invalidate stale async tokens synchronously during render
   if (
     asyncKeyRef.current.code !== code ||
     asyncKeyRef.current.language !== language

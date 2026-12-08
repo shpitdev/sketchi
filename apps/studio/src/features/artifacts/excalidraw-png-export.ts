@@ -41,11 +41,7 @@ function isExportScene(value: unknown): value is ExcalidrawExportScene {
 	return Boolean(value) && typeof value === "object";
 }
 
-/**
- * Rasterize an Excalidraw scene to a base64 PNG with Excalidraw's own export.
- * Files are forwarded so node logos and other images paint; exportToBlob waits
- * for every image to decode before drawing.
- */
+/** Without the files, node logos and other images do not paint. */
 export async function exportExcalidrawPngBase64(
 	exportToBlob: ExportToBlob,
 	scene: unknown,

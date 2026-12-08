@@ -10,7 +10,6 @@ export class IconQueryError extends Schema.TaggedError<
 	cause: Schema.optionalKey(Schema.Unknown),
 }) {}
 
-/** Each Registry owns its transport layer and queries; tests can supply the host Fetch service. */
 export const queryHttpLayer = Atom.make<Layer.Layer<HttpClient.HttpClient>>(FetchHttpClient.layer);
 export const queryRuntime = Atom.runtime((get) => get(queryHttpLayer));
 
@@ -33,8 +32,6 @@ export const loadPublished = Effect.fn("Icons.assets.load")(
 
 export const retryOnce = Schedule.spaced("1 second").pipe(Schedule.upTo({ times: 1 }));
 
-// Community queries revalidate on reconnect, unlike published assets. The stream
-// owns its event subscription and removes it when the last query unmounts.
 const reconnect = Atom.make(() => Stream.fromEventListener(window, "online")).pipe(
 	Atom.withServerValueInitial,
 );

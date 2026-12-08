@@ -13,19 +13,13 @@ import { HOME_DIAGRAM } from "./home-diagram-data";
 
 interface LoadedEditor {
 	Excalidraw: ComponentType<ExcalidrawProps>;
-	/** A fresh release of folded routes, for each editor that mounts. */
 	releaseRoutes: () => ReturnType<typeof createFoldedRouteRelease>;
 	scene: ExcalidrawInitialDataState;
 }
 
 let editorLoad: Promise<LoadedEditor> | undefined;
 
-/**
- * Fetches Excalidraw, its stylesheet and the scene together, once. Excalidraw
- * comes through editor's loader, which serves its fonts from this site;
- * editor itself loads here too, so none of it is on the page before Edit.
- * A failed load is forgotten so a retry starts over.
- */
+/** A failed load is forgotten so a retry starts over. */
 function loadEditor(): Promise<LoadedEditor> {
 	editorLoad ??= Promise.all([
 		import("@sketchi/editor-surface").then(({ loadExcalidraw }) => loadExcalidraw()),
@@ -51,11 +45,6 @@ type EditorState =
 	| { status: "image" | "loading" | "failed" }
 	| ({ status: "editing"; revision: number; width: number } & LoadedEditor);
 
-/**
- * A real Sketchi diagram under the prompt that made it. The page loads only
- * Excalidraw's SVG export; Edit swaps in Excalidraw on the same scene, in
- * place, and Reset puts the original back.
- */
 export function HomeDiagram() {
 	const paperRef = useRef<HTMLDivElement>(null);
 	const [state, setState] = useState<EditorState>({ status: "image" });
@@ -75,7 +64,6 @@ export function HomeDiagram() {
 			setState({ ...state, revision: state.revision + 1, width: paperWidth() });
 		}
 	};
-	// Pointing at Edit starts the download, so the click has less to wait for.
 	const prefetch = () => {
 		loadEditor().catch(() => undefined);
 	};

@@ -8,19 +8,10 @@ import { filterIcons, toggleCollection } from "./filter";
 import { drawingsQuery, manifestQuery } from "./queries";
 import { remainingCapacity } from "./selection";
 
-/**
- * The catalog page's state. One library mounts per page, so these are module
- * atoms its parts read directly. The search, filters, view, scroll depth and
- * selection are kept alive, so a visit to a pack or Community and back finds
- * the catalog as it was; open dialogs and menus are not. Everything derived
- * from the published manifest renders as "loading" on the server.
- */
-
 export type IconView = "drawn" | "svg";
 
-/** Results render a page at a time as the grid nears the viewport; 96 fills whole rows at 2–8 columns. */
+/** 96 fills whole rows at 2–8 columns. */
 export const PAGE_SIZE = 96;
-/** Nothing is highlighted until the user actually navigates with the keyboard. */
 export const NO_ACTIVE_INDEX = -1;
 
 interface Catalog {
@@ -86,7 +77,6 @@ export const filtered = Atom.make((get) => {
 	return Str.trim(query) !== "" || collections.size > 0;
 });
 
-/** The hand-drawn view only exists once drawings have loaded. */
 export const view = Atom.make((get): IconView =>
 	Rec.keys(get(catalog).drawings).length > 0 ? get(criteria).view : "svg",
 ).pipe(Atom.withServerValue((): IconView => "svg"));
@@ -104,7 +94,6 @@ interface Position {
 	readonly visibleCount: number;
 }
 
-/** How far the grid has rendered and which result the keyboard highlights; new criteria start over. */
 export const position: Atom.Writable<Position, Position> = Atom.writable(
 	(get): Position => {
 		get(criteria);
@@ -113,7 +102,6 @@ export const position: Atom.Writable<Position, Position> = Atom.writable(
 	(context, value: Position) => context.setSelf(value),
 ).pipe(Atom.keepAlive);
 
-/** A highlight past the end of the results (for example after the manifest changes) reads as none. */
 export const activeIndex = Atom.make((get) => {
 	const { highlightedIndex } = get(position);
 	return highlightedIndex < get(results).length ? highlightedIndex : NO_ACTIVE_INDEX;
@@ -134,7 +122,6 @@ export const isSelected = Atom.family((slug: string) =>
 	Atom.make((get) => get(selected).has(slug)),
 );
 
-/** The selection against the current results; icons the search hides are never exported by surprise. */
 export const selection = Atom.make((get) => {
 	const slugs = get(selected);
 	const count = Arr.filter(get(catalog).icons, (icon) => slugs.has(icon.slug)).length;
@@ -152,7 +139,6 @@ export const selection = Atom.make((get) => {
 export const paletteOpen = Atom.make(false);
 export const collectionMenuOpen = Atom.make(false);
 
-/** The icon whose details are open, and the element to return focus to on close. */
 export const detail = Atom.make<
 	{ readonly opener: HTMLElement | null; readonly slug: string } | undefined
 >(undefined);

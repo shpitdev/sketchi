@@ -1,7 +1,4 @@
 /**
- * Writes public/media/home-diagram.svg, the diagram the home page shows
- * before a visitor edits it.
- *
  * home-diagram.excalidraw is real Sketchi output, unchanged. `sketchi generate`
  * drew it for the prompt in home-diagram-data.ts; scripts/diagrams/home-diagram.json
  * is the document it drew, so a new export keeps the drawing:
@@ -70,9 +67,6 @@ if (JSON.stringify(exported) !== JSON.stringify(expected)) {
 }
 writeFileSync(resolve(media, "home-diagram.svg"), `${svg.outerHTML}\n`);
 
-/**
- * Excalidraw's headless DOM, with font files from the installed package instead of a CDN.
- */
 function installExportDom(): void {
 	installHeadlessDom("https://sketchi.app/");
 	Object.defineProperty(window, "EXCALIDRAW_ASSET_PATH", {

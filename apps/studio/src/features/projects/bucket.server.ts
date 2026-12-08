@@ -36,7 +36,6 @@ export interface StudioObjectBucketListResult {
 	truncated?: boolean;
 }
 
-/** The minimal Cloudflare R2-compatible runtime binding accepted at the edge. */
 export interface StudioObjectBucket {
 	delete?(key: string): Promise<unknown>;
 	head(key: string): Promise<StudioObjectMetadata | null>;

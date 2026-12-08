@@ -9,16 +9,13 @@
 	--icons-shell: 1360px;
 	--icons-header-height: 64px;
 
-	/* One type scale. Excalifont belongs to the wordmark and the drawings, so
-	   page text is the UI sans, and the mono is kept for code: slugs, URLs,
-	   commands and keys. Counts are sans with tabular figures. */
-	--type-page: 28px; /* a page's title */
-	--type-dialog: 24px; /* an icon's name in its details */
-	--type-section: 20px; /* section headings and empty states */
-	--type-card: 15px; /* a pack card's name */
-	--type-label: 14px; /* icon names, controls, a page title's count */
-	--type-meta: 13px; /* counts, collections, captions */
-	--type-code: 12px; /* slugs, URLs, keys */
+	--type-page: 28px;
+	--type-dialog: 24px;
+	--type-section: 20px;
+	--type-card: 15px;
+	--type-label: 14px;
+	--type-meta: 13px;
+	--type-code: 12px;
 }
 
 button,
@@ -50,7 +47,6 @@ h2 {
 	letter-spacing: -0.02em;
 }
 
-/* The section headings share one size: the shelf's, the grid's and an empty state's. */
 .pack-shelf__title,
 .icons-title,
 .icons-state h2 {
@@ -60,7 +56,6 @@ h2 {
 	margin: 0;
 }
 
-/* Counts read as numbers beside their words, not as code. */
 .icons-results-bar__count,
 .pack-card__count,
 .pack-hero__count {
@@ -200,7 +195,6 @@ kbd {
 	width: 20px;
 }
 
-/* The tooltip names the platform shortcut; the button itself is the glyph. */
 .icons-command-trigger__keys {
 	font: inherit;
 	margin-inline-start: 6px;
@@ -214,8 +208,6 @@ kbd {
 	}
 }
 
-/* The slash hint means nothing without a keyboard and does not fit on the
-   narrowest screens. */
 @media (pointer: coarse), (max-width: 400px) {
 	.icons-search__key {
 		display: none;
@@ -445,7 +437,6 @@ kbd {
 	color: var(--ink);
 }
 
-/* On, it reads as a setting, like a filtered collection, not as another action. */
 .names-toggle[aria-pressed="true"] {
 	background: var(--accent-wash);
 	border-color: var(--accent);
@@ -593,7 +584,6 @@ kbd {
 	color: var(--paper-2);
 }
 
-/* Beside the view switch, Names matches its height. */
 .icons-results-bar__view .names-toggle {
 	font-size: var(--type-meta);
 	height: 38px;
@@ -653,7 +643,6 @@ kbd {
 	padding-bottom: 8px;
 }
 
-/* With nothing to count, the empty state says so and the bar keeps no space. */
 .icons-results-bar[data-empty="true"] {
 	min-height: 0;
 	padding: 0;
@@ -764,7 +753,6 @@ kbd {
 	border-color: var(--ink-line);
 }
 
-/* Recipe tiles use Excalidraw's canvas; source SVG previews retain their own surface. */
 .icon-card__preview:has([data-recipe-preview]),
 .icon-detail__preview:has([data-recipe-preview]) {
 	background: #ffffff;
@@ -780,7 +768,6 @@ kbd {
 	width: 50%;
 }
 
-/* A mark that would vanish on its surface: a neutral one inverts, a multicolor one gets a plate. */
 .icon-mark {
 	align-items: center;
 	border-radius: 18%;
@@ -853,8 +840,6 @@ kbd {
 	white-space: nowrap;
 }
 
-/* The checkbox sits in the tile's corner at all times. Its label is the full
-   40px hit area; the visible box stays small. */
 .icon-card__check {
 	align-items: center;
 	cursor: pointer;
@@ -1492,7 +1477,6 @@ kbd {
 	margin-bottom: 12px;
 }
 
-/* One row that scrolls sideways until all eight fit in two rows of four. */
 .pack-shelf__list {
 	display: grid;
 	gap: 12px;
@@ -1508,7 +1492,6 @@ kbd {
 	scrollbar-width: thin;
 }
 
-/* A narrow shelf scrolls through every pack, so it needs no "More packs". */
 .pack-shelf__more {
 	display: none;
 }
@@ -1522,7 +1505,6 @@ kbd {
 		padding: 0;
 	}
 
-	/* Two rows: the catalog and the vendor packs, then the rest on request. */
 	.pack-shelf[data-expanded="false"] .pack-card[data-more="true"] {
 		display: none;
 	}
@@ -1628,7 +1610,6 @@ kbd {
 	white-space: nowrap;
 }
 
-/* The name's link covers the card; the actions sit above it. */
 .pack-card__name::after {
 	border-radius: var(--r-md);
 	content: "";
@@ -1833,7 +1814,6 @@ kbd {
 		gap: 0 8px;
 	}
 
-	/* The sets move to their own row under the brand. */
 	.icons-sets {
 		margin-inline-end: 0;
 		order: 3;

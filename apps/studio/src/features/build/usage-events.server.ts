@@ -129,10 +129,6 @@ export function codeModeUsageResponseHeaders(
 	};
 }
 
-/**
- * Records one Code Mode call on its span: the usage summary, every issue it
- * reported, and the full request and response.
- */
 const captureCodeModeUsageEvent = Effect.fn("playground.codeModeUsage.capture")(function* (
 	input: CodeModeUsageCaptureInput,
 ) {

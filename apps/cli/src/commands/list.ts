@@ -103,7 +103,6 @@ export const listCommand = Command.make(
 				text: text.join(" "),
 				...Option.match(type, { onNone: () => ({}), onSome: (value) => ({ type: value }) }),
 			};
-			// JSON lists every match unless --limit is explicit; text keeps a screenful.
 			const shown = Option.getOrElse(limit, () =>
 				output === "json" ? Number.POSITIVE_INFINITY : DEFAULT_LIST_LIMIT,
 			);

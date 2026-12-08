@@ -9,7 +9,6 @@ export const API_REQUEST_TIMEOUT = "90 seconds";
 // and returns the diagram; the wait covers both with room to spare.
 export const GENERATE_REQUEST_TIMEOUT = "150 seconds";
 
-/** The stream scope cancels the body on failure, timeout, or interruption. */
 export const readBoundedBody = Effect.fn("sketchi.cli.response.readBoundedBody")(function* <E>(
 	response: Response,
 	limit: number,
@@ -58,10 +57,7 @@ export const readBoundedText = Effect.fn("sketchi.cli.response.readBoundedText")
 	});
 });
 
-/**
- * A client response with its body read under the CLI's byte cap, ready for the generated decoder.
- * FetchHttpClient reads bodies without a cap.
- */
+/** FetchHttpClient reads bodies without a cap. */
 export const boundedResponse = Effect.fn("sketchi.cli.response.bounded")(function* <E>(
 	response: HttpClientResponse.HttpClientResponse,
 	limit: number,

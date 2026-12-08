@@ -24,7 +24,6 @@ const drawingClipboard = (icon: SketchiIcon, drawing: IconRecipe, named: boolean
 	);
 const clipboard = (text: string | Promise<string>) => Effect.tryPromise(() => copyText(text));
 
-/** Each mounted library owns its cache, actions, interruption and progress. */
 export function useIconSources() {
 	const registry = useContext(RegistryContext);
 	const feedback = useExportFeedback();
@@ -199,7 +198,6 @@ export function useIconSources() {
 			? AsyncResult.getOrElse(selectionState, () => undefined)
 			: undefined,
 		selectionProgress: useAtomValue(actions.progress),
-		/** Copies the icon as the grid shows it: its SVG, or in the drawn view its drawing. */
 		copySvg: useCallback(
 			(icon: SketchiIcon) => {
 				if (registry.get(actions.copy).waiting) return;

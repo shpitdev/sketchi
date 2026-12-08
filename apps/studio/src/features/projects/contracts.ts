@@ -87,7 +87,6 @@ const StudioDrawingElement = Schema.Record(Schema.String, Schema.Unknown).check(
 	),
 );
 
-/** A diagram's saved Excalidraw drawing: its live elements, app state and image files. */
 export const StudioDrawing = Schema.Struct({
 	appState: Schema.Record(Schema.String, Schema.Unknown),
 	elements: Schema.Array(StudioDrawingElement),
@@ -163,7 +162,6 @@ export const StudioDiagramSummary = Schema.Struct({
 	id: StudioRecordIdSchema,
 	projectId: StudioRecordIdSchema,
 	reviewUrl: NonEmptyString,
-	/** When the diagram's drawing was last saved; absent until the first Save. */
 	savedAt: Schema.optional(IsoDateStringSchema),
 	source: StudioProjectSource,
 	title: NonEmptyString,

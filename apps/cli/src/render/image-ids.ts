@@ -9,8 +9,7 @@ interface RenderElement {
 /**
  * Excalidraw's SVG export looks each image up as `#image-<element id>`, so an
  * id with selector syntax (such as `node:a:icon` in a hand-edited drawing)
- * makes the export throw. Give those images safe, unique ids for rendering
- * only, and follow every reference to them. Other elements are untouched.
+ * makes the export throw.
  */
 export function withSelectorSafeImageIds<Element extends RenderElement>(
 	elements: readonly Element[],
