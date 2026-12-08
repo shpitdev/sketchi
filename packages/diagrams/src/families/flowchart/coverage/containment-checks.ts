@@ -43,7 +43,7 @@ function zoneAncestors(lookup: ZoneLookup, id: string): Set<string> {
 	return chain;
 }
 
-function zoneGroup(lookup: ZoneLookup, phrase: string): number | undefined {
+function soleZoneGroup(lookup: ZoneLookup, phrase: string): number | undefined {
 	const named = zoneName(phrase);
 	if (!named) return undefined;
 	const hits = lookup.groupStems.flatMap((shown, index) =>
@@ -66,13 +66,13 @@ function resolveItem(lookup: ZoneLookup, item: string): { groups: number[]; node
 			groups: lookup.groupStems.flatMap((shown, index) => (holds(shown, head) ? [index] : [])),
 		};
 	}
-	const group = zoneGroup(lookup, item);
+	const group = soleZoneGroup(lookup, item);
 	if (group !== undefined) return { groups: [group] };
 	const node = lookup.matchNode(item);
 	return node === undefined ? { groups: [] } : { groups: [], node };
 }
 
-function namingTail(lookup: ZoneLookup, phrase: string): string {
+function longestNamingTail(lookup: ZoneLookup, phrase: string): string {
 	const parts = phrase.trim().split(/\s+/u);
 	for (let start = 0; start < parts.length; start += 1) {
 		const tail = parts.slice(start).join(" ");
@@ -90,11 +90,11 @@ function readPlacements(
 	const { groups } = lookup;
 	const outside: string[] = [];
 	const merged: string[] = [];
-	const checked = new Set<string>();
+	const statedFacts = new Set<string>();
 	const zonesOf = new Map<number, { readonly container: number; readonly zone: string }[]>();
 	const withMembers = new Set<number>();
 	for (const { item, zone, node } of stated) {
-		const container = zoneGroup(lookup, zone);
+		const container = soleZoneGroup(lookup, zone);
 		if (container === undefined || stems(item).length === 0) continue;
 		const zoneId = groups[container]?.id ?? "";
 		const resolved = node === undefined ? resolveItem(lookup, item) : { groups: [], node };
@@ -102,16 +102,16 @@ function readPlacements(
 		if (resolved.node !== undefined || resolved.groups.some((index) => index !== container))
 			withMembers.add(container);
 		if (resolved.node !== undefined) {
-			if (checked.has(`node ${resolved.node} ${container}`)) continue;
-			checked.add(`node ${resolved.node} ${container}`);
+			if (statedFacts.has(`node ${resolved.node} ${container}`)) continue;
+			statedFacts.add(`node ${resolved.node} ${container}`);
 			zonesOf.set(resolved.node, [...(zonesOf.get(resolved.node) ?? []), { container, zone }]);
 			if (!zoneAncestors(lookup, nodes[resolved.node]?.group ?? "").has(zoneId))
 				outside.push(statement);
 			continue;
 		}
 		for (const index of resolved.groups) {
-			if (checked.has(`group ${index} ${container}`)) continue;
-			checked.add(`group ${index} ${container}`);
+			if (statedFacts.has(`group ${index} ${container}`)) continue;
+			statedFacts.add(`group ${index} ${container}`);
 			if (index === container) {
 				if (!sameZone(item, zone)) merged.push(statement);
 			} else if (!zoneAncestors(lookup, groups[index]?.parent ?? "").has(zoneId))
@@ -168,7 +168,7 @@ export function checkContainment(
 		parentOf: new Map(groups.map((group) => [group.id, group.parent ?? ""])),
 		matchNode,
 	};
-	const stated = placementStatements(request, nodes, (phrase) => namingTail(lookup, phrase));
+	const stated = placementStatements(request, nodes, (phrase) => longestNamingTail(lookup, phrase));
 	const placements = readPlacements(lookup, nodes, stated);
 	const added = unstatedPlacements(lookup, nodes, placements);
 	const { outside, merged } = placements;
@@ -380,7 +380,7 @@ function sameZone(a: string, b: string): boolean {
 	);
 }
 
-const CONTAINER_HEADS = /^(?:subnet|vpc|vnet|namespac|dmz|data ?cent(?:er|re))$/u;
+const STANDALONE_CONTAINER_HEADS = /^(?:subnet|vpc|vnet|namespac|dmz|data ?cent(?:er|re))$/u;
 const QUALIFIED_HEADS = /^(?:network|zon|region|cluster)$/u;
 const CONTAINER_PHRASE =
 	/\b((?:[\w-]+\s+){0,2}?)(subnets?|vpcs?|vnets?|namespaces?|dmz|data\s?cent(?:er|re)s?|networks?|zones?|regions?|clusters?)\b|\b((?:us|eu|ap|sa|ca|me|af)-(?:north|south|east|west|central|northeast|southeast|northwest|southwest)-\d)\b/giu;
@@ -434,7 +434,7 @@ function namedContainers(
 		const modifiers = words(named.join(" "))
 			.filter((word) => !NOT_A_NAME.has(word))
 			.map(stemWord);
-		const specific = CONTAINER_HEADS.test(joinedHead);
+		const specific = STANDALONE_CONTAINER_HEADS.test(joinedHead);
 		if (!specific && (!QUALIFIED_HEADS.test(joinedHead) || modifiers.length === 0)) return [];
 		const phrase = [...named, head].join(" ");
 		return [{ phrase, heads: headStems, modifiers }];

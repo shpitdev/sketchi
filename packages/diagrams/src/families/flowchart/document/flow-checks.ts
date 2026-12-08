@@ -35,7 +35,7 @@ export function checkFlow(
 				ref: {
 					kind: "edge",
 					id: flowchartEdgeId(exit.source, exit.target),
-					path: `edges[${exit.index}]`,
+					path: `edges[${exit.edgeIndex}]`,
 				},
 				message: `Decision "${node.id}" has an unlabeled branch to "${exit.target}".`,
 				hint: 'Label every branch of a question, such as "yes" and "no".',
@@ -47,15 +47,15 @@ export function checkFlow(
 			const label = exit.label?.toLowerCase();
 			if (label === undefined) continue;
 			const first = seen.get(label);
-			if (first !== undefined && first !== exit.index) {
+			if (first !== undefined && first !== exit.edgeIndex) {
 				issues.push({
 					code: "duplicate_decision_branch_label",
-					ref: { kind: "node", id: node.id, path: `edges[${exit.index}][2]` },
+					ref: { kind: "node", id: node.id, path: `edges[${exit.edgeIndex}][2]` },
 					message: `Decision "${node.id}" repeats the branch label "${exit.label}".`,
 					hint: `Give each branch of the same question its own label; a branch that leads to several steps lists them in one edge: ["${node.id}", ["${exit.target}", "…"], "${exit.label}"].`,
 				});
 			}
-			if (first === undefined) seen.set(label, exit.index);
+			if (first === undefined) seen.set(label, exit.edgeIndex);
 		}
 	}
 

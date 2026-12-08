@@ -8,7 +8,7 @@ export interface FlowchartDocumentPair {
 	readonly source: string;
 	readonly target: string;
 	readonly label?: string;
-	readonly index: number;
+	readonly edgeIndex: number;
 }
 
 export function flowchartDocumentPairCount(edges: readonly FlowchartDocumentEdge[]): number {
@@ -28,7 +28,7 @@ export function flowchartDocumentPairs(
 				source,
 				target,
 				...(trimmed ? { label: trimmed } : {}),
-				index,
+				edgeIndex: index,
 			})),
 		);
 	});

@@ -14,7 +14,7 @@ import { ARROW, AUXILIARY, CONDITION, NEGATED_ACTION } from "./request-phrases";
 const RETURNS = /\b(?:again|back\s+to|loops?\s+back|returns?\s+to|repeats?)\b/iu;
 const LOOP_CONDITION = /\s*\b(?:until|till|unless|while|as long as|if|when|once)\b.*$/iu;
 
-function returnActions(
+function missingReturnActions(
 	request: string,
 	nodes: readonly FlowchartNode[],
 	edges: readonly FlowchartEdge[],
@@ -204,7 +204,7 @@ interface BorrowedStep {
 	readonly step: string;
 	readonly given: string[];
 	readonly borrowers: string[];
-	readonly arrows: readonly (readonly [string, string])[];
+	readonly arrowsToRemove: readonly (readonly [string, string])[];
 }
 
 function stepGraph(nodes: readonly FlowchartNode[], edges: readonly FlowchartEdge[]): StepGraph {
@@ -342,7 +342,7 @@ function branchHead(borrowing: Borrowing, id: string): string {
 	return head;
 }
 
-function runInto(borrowing: Borrowing, id: string): string[] | undefined {
+function siblingRunIntoStep(borrowing: Borrowing, id: string): string[] | undefined {
 	const run = [id];
 	for (let hops = 0; hops < 4; hops += 1) {
 		const current = run.at(-1) ?? "";
@@ -369,7 +369,7 @@ function borrowersOf(borrowing: Borrowing): Set<string> {
 					child === parent
 				)
 					continue;
-				const run = runInto(borrowing, child);
+				const run = siblingRunIntoStep(borrowing, child);
 				if (run && !run.some((id) => statedElsewhere(borrowing, id)))
 					borrowers.add(run.at(-1) ?? child);
 			}
@@ -393,7 +393,7 @@ function borrowedStep(borrowing: Borrowing, borrowers: ReadonlySet<string>): Bor
 		step: labelOf([...borrowing.step][0] ?? ""),
 		given: [...borrowing.givenIds].map(labelOf),
 		borrowers: [...borrowers].map(labelOf),
-		arrows: [
+		arrowsToRemove: [
 			...into,
 			...onlyBorrowed.flatMap((id) => (targets.get(id) ?? []).map((next) => [id, next] as const)),
 		],
@@ -460,7 +460,7 @@ export function checkReturnSteps(
 	edges: readonly FlowchartEdge[],
 	issues: CoverageIssue<FlowchartCoverageCode>[],
 ): void {
-	const unshown = returnActions(request, nodes, edges);
+	const unshown = missingReturnActions(request, nodes, edges);
 	if (unshown.length > 0) {
 		issues.push({
 			code: "flowchart_return_step_missing",

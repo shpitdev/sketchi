@@ -108,8 +108,8 @@ function validPairs(
 			ok = false;
 			issues.push({
 				code,
-				ref: { kind: "edge", id, path: `edges[${pair.index}][${side}]` },
-				message: `edges[${pair.index}] names "${end}", which is no node.`,
+				ref: { kind: "edge", id, path: `edges[${pair.edgeIndex}][${side}]` },
+				message: `edges[${pair.edgeIndex}] names "${end}", which is no node.`,
 				hint: unknownFlowchartIdHint(end, nodeIds, "node"),
 			});
 		}
@@ -117,8 +117,8 @@ function validPairs(
 			ok = false;
 			issues.push({
 				code: "self_loop",
-				ref: { kind: "edge", id, path: `edges[${pair.index}]` },
-				message: `edges[${pair.index}] connects "${pair.source}" to itself.`,
+				ref: { kind: "edge", id, path: `edges[${pair.edgeIndex}]` },
+				message: `edges[${pair.edgeIndex}] connects "${pair.source}" to itself.`,
 				hint: "A repeated step returns to an earlier step instead.",
 			});
 		}
@@ -127,13 +127,13 @@ function validPairs(
 			ok = false;
 			issues.push({
 				code: "duplicate_edge",
-				ref: { kind: "edge", id, path: `edges[${pair.index}]` },
-				message: `edges[${pair.index}] repeats ${pair.source} → ${pair.target} from edges[${first}].`,
+				ref: { kind: "edge", id, path: `edges[${pair.edgeIndex}]` },
+				message: `edges[${pair.edgeIndex}] repeats ${pair.source} → ${pair.target} from edges[${first}].`,
 				hint: "Keep one edge between two nodes; put both words in its label if needed.",
 			});
 		}
 		if (ok) {
-			seen.set(id, pair.index);
+			seen.set(id, pair.edgeIndex);
 			valid.push(pair);
 		}
 	}

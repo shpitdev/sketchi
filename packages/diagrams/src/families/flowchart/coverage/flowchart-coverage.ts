@@ -74,10 +74,10 @@ function keepsFlowchartStructure(
 		original.nodes,
 		original.edges,
 		nodeMatcher(original.nodes),
-	).flatMap(({ arrows }) =>
+	).flatMap(({ arrowsToRemove }) =>
 		edgeLinks(
 			original.nodes,
-			arrows.map(([source, target]) => ({ source, target })),
+			arrowsToRemove.map(([source, target]) => ({ source, target })),
 		),
 	);
 	return (
