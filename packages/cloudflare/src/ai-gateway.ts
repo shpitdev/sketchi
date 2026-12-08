@@ -33,7 +33,6 @@ export class CloudflareAiGatewayBinding extends Context.Service<
 
 export interface GatewayHttpClientOptions {
 	readonly gateway: CloudflareAiGateway;
-	/** The gateway's provider route, such as `openai` or `anthropic`. */
 	readonly provider: string;
 	/** Upstream headers besides the JSON content type. The provider client's own headers are not sent. */
 	readonly headers?: Record<string, string>;
@@ -74,8 +73,7 @@ function withBodyFields(
 }
 
 /**
- * A provider client's `HttpClient` that sends each JSON request through the gateway
- * binding, which holds the provider key. `HttpClient.make` aborts the binding's signal
+ * The gateway binding holds the provider key. `HttpClient.make` aborts the binding's signal
  * when the request is interrupted, including while its body is read.
  */
 export function makeGatewayHttpClient(options: GatewayHttpClientOptions): HttpClient.HttpClient {
@@ -149,12 +147,10 @@ export function isTransientHttpStatus(status: number): boolean {
 	return status === 408 || status === 425 || status === 429 || status >= 500;
 }
 
-/** The bare model id for a Google route, without its gateway routing prefix. */
 export function stripGoogleModelPrefix(model: string): string {
 	return model.replace(/^google-ai-studio\//, "").replace(/^google\//, "");
 }
 
-/** The bare model id for an Anthropic route, without its gateway routing prefix. */
 export function stripAnthropicModelPrefix(model: string): string {
 	return model.replace(/^anthropic\//, "");
 }

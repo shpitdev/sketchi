@@ -1,10 +1,8 @@
-/** Jev through the account's credential-free Workers AI binding. */
 import { TypeSafeClient, TypeSafeDecisionModel } from "@effect/ai-typesafe";
 import { Effect, Layer, Schema } from "effect";
 import { DecisionModel } from "effect/ai";
 import { HttpBody, HttpClient, HttpClientError, HttpClientResponse } from "effect/http";
 
-/** The slice of a Workers AI binding Jev needs. */
 export interface WorkersAiRunner {
 	run(model: string, input: unknown): Promise<unknown>;
 }
@@ -73,7 +71,6 @@ const bindingClient = (ai: WorkersAiRunner) =>
 		}),
 	);
 
-/** A TypeSafe DecisionModel with only its HTTP transport replaced by AI.run. */
 const makeWorkersAiJev = Effect.fn("WorkersAiJev.make")(function* (options: {
 	readonly ai: WorkersAiRunner;
 	/** A Jev version, such as `jev-1.14.0`. */
