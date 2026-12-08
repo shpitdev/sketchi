@@ -26,7 +26,7 @@ import * as journeyFamily from "./families/journey/document";
 import { journeyBuild } from "./families/journey/build";
 import { mindmapBuild, checkMindmapHasBranches } from "./families/mindmap/build";
 import { Mindmap, MindmapInputError, counts as mindmapCounts } from "./families/mindmap/document";
-import { renderMindmap } from "./families/mindmap/layout";
+import { renderMindmap } from "./families/mindmap/render";
 import { docs as mindmapFamilyDocs } from "./families/mindmap/docs";
 import { mindmapFixture } from "./families/mindmap/fixtures";
 

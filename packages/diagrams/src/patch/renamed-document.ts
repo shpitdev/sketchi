@@ -3,7 +3,7 @@ import { Result } from "effect";
 import { cleanToolString } from "../tool-text";
 import { checkMindmapHasBranches, normalizeStyledMindmap } from "../families/mindmap/build";
 import { renameMindmapTopic } from "../families/mindmap/document";
-import { renderMindmap } from "../families/mindmap/layout";
+import { renderMindmap } from "../families/mindmap/render";
 import {
 	normalizeOrgChart,
 	renameOrgPerson,

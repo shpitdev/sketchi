@@ -1,30 +1,23 @@
 import { type Mindmap, type MindmapTopic } from "./document";
 import {
 	boundLabelWidth,
-	CANVAS_SPEC_VERSION,
 	canvasBoundTextBox,
 	clearanceBelow,
 	cubicConnectorPoints,
 	type EdgeBox,
 	estimateTextWidth,
 	balancedWrapToWidth,
-	tint,
-	CHART_SERIES_COLORS,
-	type CanvasConnectorElement as ArrowSceneElement,
-	type CanvasShapeElement as NodeSceneElement,
 	type CanvasPoint as ScenePoint,
-	type CanvasTextElement as TextSceneElement,
-	type CanvasSpec,
 } from "@sketchi/drawing";
 
 /**
- * Label size, padding and stroke by depth: the central topic, the main
- * branches, then every topic below them.
+ * Label size and padding by depth: the central topic, the main branches, then
+ * every topic below them.
  */
 const LEVELS = [
-	{ fontSize: 20, textWidth: 160, padX: 0, padY: 0, strokeWidth: 2 },
-	{ fontSize: 16, textWidth: 180, padX: 16, padY: 11, strokeWidth: 2 },
-	{ fontSize: 14, textWidth: 150, padX: 12, padY: 9, strokeWidth: 1 },
+	{ fontSize: 20, textWidth: 160, padX: 0, padY: 0 },
+	{ fontSize: 16, textWidth: 180, padX: 16, padY: 11 },
+	{ fontSize: 14, textWidth: 150, padX: 12, padY: 9 },
 ] as const;
 const LINE_HEIGHT = 1.35;
 /** Room around the central topic's label inside its ellipse. */
@@ -430,7 +423,7 @@ function depthOf(topic: Topic): number {
  * topics from ever shallower depths folding their children into lists below
  * them; the least folding that reads keeps the map most like a mindmap.
  */
-function layoutMindmap(root: Topic, mirrored: boolean): PlacedTopic[] {
+function placeWithLeastFolding(root: Topic, mirrored: boolean): PlacedTopic[] {
 	const place = (foldDepth: number) => placeTopics(root, arrangeBands(root, foldDepth, mirrored));
 	let best = place(Infinity);
 	for (let foldDepth = depthOf(root) - 1; foldDepth >= 1; foldDepth -= 1) {
@@ -445,10 +438,52 @@ function round(value: number): number {
 	return Math.round(value * 100) / 100;
 }
 
+interface TopicBox {
+	readonly x: number;
+	readonly y: number;
+	readonly width: number;
+	readonly height: number;
+}
+
+type ConnectorPoints = [ScenePoint, ...ScenePoint[]];
+
+interface MindmapLabelLayout {
+	readonly text: string;
+	readonly x: number;
+	readonly y: number;
+	readonly fontSize: number;
+	readonly maxWidth: number;
+}
+
+interface MindmapConnectorLayout {
+	readonly parentId: string;
+	readonly points: ConnectorPoints;
+}
+
+interface MindmapBranch {
+	readonly index: number;
+	readonly id: string;
+}
+
+export interface MindmapTopicLayout extends TopicBox {
+	readonly id: string;
+	readonly depth: number;
+	readonly shape: "ellipse" | "rectangle";
+	readonly branch: MindmapBranch | undefined;
+	readonly label: MindmapLabelLayout;
+	readonly connector: MindmapConnectorLayout | undefined;
+}
+
+interface MindmapLayout {
+	readonly topics: readonly MindmapTopicLayout[];
+	readonly width: number;
+	readonly height: number;
+}
+
 /** Sample a curve; a level run stays one straight segment. */
 function curvePoints(
 	controls: readonly [ScenePoint, ScenePoint, ScenePoint, ScenePoint],
-): [ScenePoint, ...ScenePoint[]] {
+): ConnectorPoints {
 	const [start, , , end] = controls;
 	if (Math.abs(end.y - start.y) < 0.5)
 		return [
@@ -458,8 +493,8 @@ function curvePoints(
 	return cubicConnectorPoints(controls);
 }
 
-function innerEdge(shape: NodeSceneElement, side: 1 | -1): ScenePoint {
-	return { x: side === 1 ? shape.x : shape.x + shape.width, y: shape.y + shape.height / 2 };
+function innerEdge(box: TopicBox, side: 1 | -1): ScenePoint {
+	return { x: side === 1 ? box.x : box.x + box.width, y: box.y + box.height / 2 };
 }
 
 /**
@@ -469,8 +504,8 @@ function innerEdge(shape: NodeSceneElement, side: 1 | -1): ScenePoint {
  * apart instead of bunching where the lines converge.
  */
 function rootPorts(
-	center: NodeSceneElement,
-	branches: readonly { readonly shape: NodeSceneElement; readonly side: 1 | -1 }[],
+	center: TopicBox,
+	branches: readonly { readonly id: string; readonly box: TopicBox; readonly side: 1 | -1 }[],
 ): Map<string, number> {
 	const a = center.width / 2;
 	const b = center.height / 2;
@@ -479,10 +514,10 @@ function rootPorts(
 		const rays = branches
 			.filter((branch) => branch.side === side)
 			.map((branch) => {
-				const end = innerEdge(branch.shape, side);
+				const end = innerEdge(branch.box, side);
 				// Angles run from the top of the side to its bottom, on either side.
 				const angle = Math.atan2((end.y - center.y - b) / b, (side * (end.x - center.x - a)) / a);
-				return { id: branch.shape.nodeId, angle };
+				return { id: branch.id, angle };
 			})
 			.toSorted((left, right) => left.angle - right.angle);
 		const first = rays[0]?.angle ?? 0;
@@ -503,11 +538,11 @@ function rootPorts(
  * the child's inner edge.
  */
 function connector(
-	child: NodeSceneElement,
-	parent: NodeSceneElement,
+	child: TopicBox,
+	parent: TopicBox,
 	entry: PlacedTopic,
 	port: number | undefined,
-) {
+): ConnectorPoints {
 	const side = entry.side;
 	const end = innerEdge(child, side);
 	if (port !== undefined) {
@@ -552,104 +587,62 @@ function connector(
 	]);
 }
 
-/**
- * Render a mindmap around its central topic: main branches balanced on both
- * sides in clockwise order, each subtree in its own color, joined by curves,
- * with label size stepping down from the center.
- */
-export function renderMindmap(diagram: Mindmap): CanvasSpec {
-	const root = measureTopics(diagram);
-	const placed = layoutMindmap(root, diagram.layout.direction === "RL");
+function framedBoxes(placed: readonly PlacedTopic[]): Map<string, TopicBox> {
 	const dx = Math.round(PADDING - Math.min(...placed.map((entry) => entry.x)));
 	const dy = Math.round(PADDING - Math.min(...placed.map((entry) => entry.y)));
-	const accent = diagram.style.accentColor;
-	const background = diagram.style.backgroundColor;
-	const colorOf = (entry: PlacedTopic) =>
-		entry.branch === -1 ? accent : CHART_SERIES_COLORS[entry.branch % CHART_SERIES_COLORS.length]!;
-	// Each main branch moves as one group in Excalidraw.
-	const groupsOf = (entry: PlacedTopic) =>
-		entry.branch === -1 ? {} : { groupIds: [`branch:${root.children[entry.branch]!.id}`] };
-	const nodes = placed.map((entry): NodeSceneElement => {
-		const { topic } = entry;
-		const share = [0.18, 0.16, 0.06][topic.depth];
-		return {
-			type: "node",
-			id: `node:${topic.id}`,
-			nodeId: topic.id,
-			kind: topic.depth === 0 ? "root" : "topic",
-			shape: topic.depth === 0 ? "ellipse" : "rectangle",
-			x: Math.round(entry.x) + dx,
-			y: Math.round(entry.y) + dy,
-			width: topic.width,
-			height: topic.height,
-			label: topic.text,
-			strokeColor: colorOf(entry),
-			strokeWidth: level(topic.depth).strokeWidth,
-			...(share === undefined
-				? {}
-				: { fillColor: tint(colorOf(entry), background, share), fillStyle: "solid" as const }),
-			...groupsOf(entry),
-		};
-	});
-	const labels = placed.map((entry, index): TextSceneElement => ({
-		type: "text",
-		id: `label:${entry.topic.id}`,
-		containerId: nodes[index]!.id,
-		x: nodes[index]!.x + entry.topic.width / 2,
-		y: nodes[index]!.y + entry.topic.height / 2,
-		text: entry.topic.text,
-		fontSize: entry.topic.fontSize,
-		maxWidth: Math.max(1, entry.topic.width - 24),
-		...groupsOf(entry),
-	}));
-	const shapes = new Map(nodes.map((node) => [node.nodeId, node]));
+	return new Map(
+		placed.map((entry) => [
+			entry.topic.id,
+			{
+				x: Math.round(entry.x) + dx,
+				y: Math.round(entry.y) + dy,
+				width: entry.topic.width,
+				height: entry.topic.height,
+			},
+		]),
+	);
+}
+
+export function layoutMindmapDiagram(diagram: Mindmap): MindmapLayout {
+	const root = measureTopics(diagram);
+	const placed = placeWithLeastFolding(root, diagram.layout.direction === "RL");
+	const boxes = framedBoxes(placed);
 	const ports = rootPorts(
-		nodes[0]!,
-		placed.flatMap((entry, index) =>
-			entry.topic.depth === 1 ? [{ shape: nodes[index]!, side: entry.side }] : [],
+		boxes.get(root.id)!,
+		placed.flatMap((entry) =>
+			entry.topic.depth === 1
+				? [{ id: entry.topic.id, box: boxes.get(entry.topic.id)!, side: entry.side }]
+				: [],
 		),
 	);
-	const arrows = placed.flatMap((entry, index): ArrowSceneElement[] => {
-		if (!entry.parent) return [];
-		const { topic } = entry;
-		const edgeId = topic.id.replace(/^topic-/, "branch-");
-		const points = connector(
-			nodes[index]!,
-			shapes.get(entry.parent.topic.id)!,
-			entry,
-			ports.get(topic.id),
-		);
-		return [
-			{
-				type: "arrow",
-				id: `edge:${edgeId}`,
-				edgeId,
-				sourceNodeId: entry.parent.topic.id,
-				targetNodeId: topic.id,
-				points,
-				...(points.length > 2 ? { curved: true } : {}),
-				endArrowhead: null,
-				strokeColor: colorOf(entry),
-				strokeWidth: topic.depth === 1 ? 4 : 2,
-				// A curve from the center belongs to no branch, so moving a branch stretches it.
-				...(entry.parent.branch === -1 ? {} : groupsOf(entry)),
+	const topics = placed.map((entry): MindmapTopicLayout => {
+		const { topic, parent } = entry;
+		const box = boxes.get(topic.id)!;
+		return {
+			...box,
+			id: topic.id,
+			depth: topic.depth,
+			shape: topic.depth === 0 ? "ellipse" : "rectangle",
+			branch:
+				entry.branch === -1
+					? undefined
+					: { index: entry.branch, id: root.children[entry.branch]!.id },
+			label: {
+				text: topic.text,
+				x: box.x + topic.width / 2,
+				y: box.y + topic.height / 2,
+				fontSize: topic.fontSize,
+				maxWidth: Math.max(1, topic.width - 24),
 			},
-		];
+			connector: parent
+				? {
+						parentId: parent.topic.id,
+						points: connector(box, boxes.get(parent.topic.id)!, entry, ports.get(topic.id)),
+					}
+				: undefined,
+		};
 	});
-	const right = Math.max(...nodes.map((node) => node.x + node.width));
-	const bottom = Math.max(...nodes.map((node) => node.y + node.height));
-	return {
-		kind: "canvas",
-		version: CANVAS_SPEC_VERSION,
-		diagramId: diagram.id,
-		title: diagram.title,
-		width: right + PADDING,
-		height: bottom + PADDING,
-		accentColor: accent,
-		backgroundColor: background,
-		elements: [...arrows, ...nodes, ...labels],
-		layers: [],
-		layouts: [],
-		zOrder: [...arrows, ...nodes, ...labels].map((element) => element.id),
-	};
+	const right = Math.max(...topics.map((topic) => topic.x + topic.width));
+	const bottom = Math.max(...topics.map((topic) => topic.y + topic.height));
+	return { topics, width: right + PADDING, height: bottom + PADDING };
 }
