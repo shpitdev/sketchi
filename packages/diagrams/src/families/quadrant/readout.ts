@@ -7,15 +7,14 @@ import {
 import { QUADRANT_KEYS, type QuadrantDiagram, type QuadrantKey } from "./document";
 
 import {
-	QUADRANT_NEAREST_MARGIN,
-	quadrantMisreadDot,
 	quadrantBoxDistance,
 	quadrantDotClumps,
 	quadrantPointPosition,
 	quadrantSegmentHitsBox,
 	quadrantSegmentsCross,
 	type QuadrantBox,
-} from "./render";
+} from "./layout/geometry";
+import { QUADRANT_NEAREST_MARGIN, quadrantMisreadDot } from "./layout/label-spots";
 
 type NodeElement = Extract<SceneElement, { type: "node" }>;
 type TextElement = Extract<SceneElement, { type: "text" }>;
@@ -218,9 +217,28 @@ export function quadrantLayoutIssues(
 	diagram: Pick<QuadrantDiagram, "points">,
 ): QuadrantLayoutIssue[] {
 	const readout = readQuadrantScene(scene);
-	const issues: QuadrantLayoutIssue[] = [];
 	const { plot } = readout;
 	if (!plot) return [{ code: "missing-plot", message: "The chart draws no quadrants." }];
+	return [
+		...pointIssues(readout, diagram, plot),
+		...textOverlaps(readout),
+		...coveredDots(readout),
+		...detachedLabels(readout),
+		...misreadLabels(readout, diagram),
+		...namesOutsideQuadrants(readout),
+		...leaderIssues(readout),
+		...brokenDividers(readout, plot),
+		...rulesThroughText(readout),
+		...aspectIssues(scene),
+	];
+}
+
+function pointIssues(
+	readout: QuadrantReadout,
+	diagram: Pick<QuadrantDiagram, "points">,
+	plot: QuadrantBox,
+): QuadrantLayoutIssue[] {
+	const issues: QuadrantLayoutIssue[] = [];
 	diagram.points.forEach((point, index) => {
 		const dot = readout.dots.find((entry) => entry.index === index);
 		const label = readout.labels.find((entry) => entry.index === index);
@@ -249,7 +267,11 @@ export function quadrantLayoutIssues(
 				message: `The label of "${point.label}" breaks a word: ${JSON.stringify(label.text)}.`,
 			});
 	});
-	const { texts } = readout;
+	return issues;
+}
+
+function textOverlaps({ texts }: QuadrantReadout): QuadrantLayoutIssue[] {
+	const issues: QuadrantLayoutIssue[] = [];
 	for (let first = 0; first < texts.length; first += 1)
 		for (let second = first + 1; second < texts.length; second += 1)
 			if (overlap(texts[first]!.box, texts[second]!.box))
@@ -257,6 +279,11 @@ export function quadrantLayoutIssues(
 					code: "text-overlap",
 					message: `${texts[first]!.id} overlaps ${texts[second]!.id}.`,
 				});
+	return issues;
+}
+
+function coveredDots(readout: QuadrantReadout): QuadrantLayoutIssue[] {
+	const issues: QuadrantLayoutIssue[] = [];
 	for (const dot of readout.dots) {
 		for (const label of readout.labels)
 			if (overlap(label.box, dot.box))
@@ -271,7 +298,12 @@ export function quadrantLayoutIssues(
 					message: `The ${name.key} name covers the dot of point ${dot.index}.`,
 				});
 	}
-	// A label without a leader sits nearer its own dot than any other dot elsewhere.
+	return issues;
+}
+
+// A label without a leader sits nearer its own dot than any other dot elsewhere.
+function detachedLabels(readout: QuadrantReadout): QuadrantLayoutIssue[] {
+	const issues: QuadrantLayoutIssue[] = [];
 	for (const label of readout.labels) {
 		if (readout.leaders.some((leader) => leader.index === label.index)) continue;
 		const own = readout.dots.find((dot) => dot.index === label.index);
@@ -289,7 +321,16 @@ export function quadrantLayoutIssues(
 				message: `The label of point ${label.index} sits as near the dot of point ${nearer.index} as its own.`,
 			});
 	}
-	// Nor does it line up with a near dot that is not its own while off its own dot's row and column.
+	return issues;
+}
+
+// A label without a leader does not line up with a near dot that is not its own while off its own
+// dot's row and column.
+function misreadLabels(
+	readout: QuadrantReadout,
+	diagram: Pick<QuadrantDiagram, "points">,
+): QuadrantLayoutIssue[] {
+	const issues: QuadrantLayoutIssue[] = [];
 	const centers = diagram.points.map(
 		(_, index) => readout.dots.find((dot) => dot.index === index)?.center,
 	);
@@ -302,6 +343,11 @@ export function quadrantLayoutIssues(
 				message: `The label of point ${label.index} lines up with the dot of point ${misread}, not its own.`,
 			});
 	}
+	return issues;
+}
+
+function namesOutsideQuadrants(readout: QuadrantReadout): QuadrantLayoutIssue[] {
+	const issues: QuadrantLayoutIssue[] = [];
 	for (const name of readout.names) {
 		const region = readout.regions[name.key];
 		if (region && !contains(region, name.box))
@@ -310,13 +356,18 @@ export function quadrantLayoutIssues(
 				message: `The ${name.key} name leaves its quadrant.`,
 			});
 	}
+	return issues;
+}
+
+function leaderIssues(readout: QuadrantReadout): QuadrantLayoutIssue[] {
+	const issues: QuadrantLayoutIssue[] = [];
 	const clumps = quadrantDotClumps(
 		readout.dots.toSorted((a, b) => a.index - b.index).map((dot) => dot.center),
 	);
 	readout.leaders.forEach((leader, at) => {
 		const hit = (box: QuadrantBox) =>
 			quadrantSegmentHitsBox(leader.from, leader.to, shrink(box, 0.5));
-		for (const text of texts)
+		for (const text of readout.texts)
 			if (text.id !== `quadrant:label:${leader.index}` && hit(text.box))
 				issues.push({
 					code: "leader-crossing",
@@ -335,7 +386,12 @@ export function quadrantLayoutIssues(
 					message: `The leaders of points ${leader.index} and ${other.index} cross.`,
 				});
 	});
-	// Each divider and axis is one whole line: the dividers across the plot, the axes along it.
+	return issues;
+}
+
+// Each divider and axis is one whole line: the dividers across the plot, the axes along it.
+function brokenDividers(readout: QuadrantReadout, plot: QuadrantBox): QuadrantLayoutIssue[] {
+	const issues: QuadrantLayoutIssue[] = [];
 	const middle = { x: (plot.left + plot.right) / 2, y: (plot.top + plot.bottom) / 2 };
 	const spans: Readonly<Record<string, (from: ScenePoint, to: ScenePoint) => boolean>> = {
 		"quadrant:midline:vertical": (from, to) =>
@@ -353,12 +409,21 @@ export function quadrantLayoutIssues(
 				message: `${id} is drawn in ${pieces.length} piece${pieces.length === 1 ? "" : "s"}, not one whole line.`,
 			});
 	}
+	return issues;
+}
+
+function rulesThroughText(readout: QuadrantReadout): QuadrantLayoutIssue[] {
+	const issues: QuadrantLayoutIssue[] = [];
 	for (const rule of readout.rules)
-		for (const text of texts)
+		for (const text of readout.texts)
 			if (quadrantSegmentHitsBox(rule.from, rule.to, shrink(text.box, 0.5)))
 				issues.push({ code: "rule-crosses-text", message: `${rule.id} crosses ${text.id}.` });
-	const aspect = Math.max(scene.width, scene.height) / Math.min(scene.width, scene.height);
-	if (aspect > QUADRANT_MAX_ASPECT)
-		issues.push({ code: "wide-aspect", message: `The chart reads ${aspect.toFixed(2)} to 1.` });
 	return issues;
+}
+
+function aspectIssues(scene: CanvasSpec): QuadrantLayoutIssue[] {
+	const aspect = Math.max(scene.width, scene.height) / Math.min(scene.width, scene.height);
+	return aspect > QUADRANT_MAX_ASPECT
+		? [{ code: "wide-aspect", message: `The chart reads ${aspect.toFixed(2)} to 1.` }]
+		: [];
 }
