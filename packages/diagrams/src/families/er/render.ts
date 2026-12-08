@@ -19,7 +19,7 @@ import {
 	erNameKey,
 	parseErEnd,
 } from "./document";
-import { type GraphInput } from "../../graph/input";
+import { type GraphInput } from "../../graph/graph-input";
 
 import {
 	ER_FAN_STEP,
@@ -28,9 +28,9 @@ import {
 	type ErPlacementOptions,
 	placeErTables,
 } from "./layout";
-import { arrowCrossings, arrowDetour } from "../../graph/readability";
-import { type GraphAnchor } from "../../graph/options";
-import { renderGraphDiagram } from "../../graph/scene";
+import { arrowCrossings, arrowDetour } from "../../graph/layout-defects";
+import { type GraphAnchor } from "../../graph/graph-options";
+import { renderGraphDiagram } from "../../graph/render-graph";
 
 /** The band at a table's top that carries its name. */
 const HEADER_HEIGHT = 40;

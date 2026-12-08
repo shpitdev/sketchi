@@ -1,5 +1,5 @@
 import { Array as Arr, Option as Opt, String as Str, Order as Ord, Schema } from "effect";
-import { FAMILY_BUILD_OPERATIONS } from "@sketchi/diagrams/family";
+import { FAMILY_BUILD_OPERATIONS } from "@sketchi/diagrams/family-registry";
 import "@tanstack/react-start/server-only";
 import { catalog, type CatalogEntry } from "./mcp-docs/catalog";
 const CodeModeDocsTopicContract = Schema.Literals([

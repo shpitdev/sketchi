@@ -14,7 +14,7 @@ import {
 	candidateFromText,
 	enforceCandidateRequestRequirements,
 	extractJsonObject,
-} from "@sketchi/diagrams/generate/candidates";
+} from "@sketchi/diagrams/generate/parse-answer";
 
 import { parseCliOptions, resolveGeneratorCommand, usage } from "./lib/cli-options";
 import { candidateFromMcpResult } from "./lib/mcp-results";

@@ -1,4 +1,4 @@
-import { familyForType } from "@sketchi/diagrams/family";
+import { familyForType } from "@sketchi/diagrams/family-registry";
 // Positive fixtures deliberately unwrap Results: failure here is invalid test/story data, not user input.
 import { type Meta, type StoryObj } from "@storybook/react-vite";
 import { Result } from "effect";

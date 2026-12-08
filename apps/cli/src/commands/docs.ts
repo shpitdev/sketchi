@@ -1,4 +1,4 @@
-import { DIAGRAM_TYPES } from "@sketchi/diagrams/family";
+import { DIAGRAM_TYPES } from "@sketchi/diagrams/family-registry";
 import { Effect } from "effect";
 
 import { DEFAULT_CANVAS_ENDPOINT, SKETCHI_CANVAS_ENDPOINT_ENV } from "../canvas";

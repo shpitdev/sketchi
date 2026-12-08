@@ -1,6 +1,9 @@
 import { CanvasSpec } from "@sketchi/drawing";
 import { type ApplyDiagramPatchRequest } from "@sketchi/diagrams/patch/patch-schemas";
-import { type CanonicalDiagramDocument, type DIAGRAM_TYPES } from "@sketchi/diagrams/family";
+import {
+	type CanonicalDiagramDocument,
+	type DIAGRAM_TYPES,
+} from "@sketchi/diagrams/family-registry";
 
 import { ExcalidrawFile } from "@sketchi/drawing/excalidraw";
 import { Effect } from "effect";

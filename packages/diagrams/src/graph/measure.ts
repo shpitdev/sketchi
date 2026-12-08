@@ -14,7 +14,7 @@ import {
 	wrapTextToWidth,
 	wrappedLabelWidth,
 } from "@sketchi/drawing";
-import { type GraphNode, type GraphEdge } from "./input";
+import { type GraphNode, type GraphEdge } from "./graph-input";
 import { type LayoutEdge, type LabelMetrics, type DescriptionMetrics } from "./layout-types";
 
 export const MIN_NODE_WIDTH = 184;

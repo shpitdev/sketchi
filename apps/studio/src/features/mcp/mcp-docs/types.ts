@@ -27,7 +27,7 @@ import {
 	DiagramSelector,
 } from "@sketchi/diagrams/patch/patch-schemas";
 import { flowchartBuild } from "@sketchi/diagrams/families/flowchart/build";
-import { families } from "@sketchi/diagrams/family";
+import { families } from "@sketchi/diagrams/family-registry";
 import { DrawnIconSchema, IconRecipeSchema } from "@sketchi/drawing";
 import { Schema } from "effect";
 

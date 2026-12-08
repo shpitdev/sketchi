@@ -35,7 +35,7 @@ import {
 	type CanonicalDiagramDocument,
 	type CanonicalValidationError,
 	type FamilyBuildResult,
-} from "../family";
+} from "../family-registry";
 import { type CanvasInput } from "../canvas/canvas-input";
 import {
 	canvasExportIssues,

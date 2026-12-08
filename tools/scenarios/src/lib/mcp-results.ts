@@ -2,7 +2,7 @@ import {
 	decodeFlowchartDocument,
 	flowchartDiagramFromDocument,
 } from "@sketchi/diagrams/families/flowchart/document";
-import { families, familyForType } from "@sketchi/diagrams/family";
+import { families, familyForType } from "@sketchi/diagrams/family-registry";
 
 import { Option, Result, Schema, Predicate } from "effect";
 

@@ -1,5 +1,6 @@
 /** Owns authored Flowchart documents and their conversion to the canonical diagram. */
-import { slug, cleanToolString } from "../../clean-text";
+import { slug } from "../../ids";
+import { cleanToolString } from "../../tool-text";
 import { Schema } from "effect";
 import { DrawnIconSchema, SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
 import {

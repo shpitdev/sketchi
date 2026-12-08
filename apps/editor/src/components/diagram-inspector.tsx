@@ -1,4 +1,4 @@
-import { type CanonicalDiagram, familyForType } from "@sketchi/diagrams/family";
+import { type CanonicalDiagram, familyForType } from "@sketchi/diagrams/family-registry";
 import { type ExcalidrawScene, validateExcalidrawScene } from "@sketchi/drawing/excalidraw";
 import { useMemo, useState } from "react";
 

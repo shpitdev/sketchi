@@ -6,7 +6,7 @@ import {
 	linkLabel,
 	listed,
 	normalized,
-} from "../../request-coverage";
+} from "../request-coverage";
 import type { ErDiagram, ErEntity, ErRelationship } from "./document";
 
 /** What an ER diagram can miss of the tables its request creates as SQL. */

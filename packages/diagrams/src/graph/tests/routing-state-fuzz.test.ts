@@ -1,4 +1,4 @@
-import { renderGraphDiagram } from "../scene";
+import { renderGraphDiagram } from "../render-graph";
 import { getCanvasValidationIssues } from "@sketchi/drawing";
 import { groupRegionIssues } from "./region-checks";
 import { describe, expect, it } from "vitest";

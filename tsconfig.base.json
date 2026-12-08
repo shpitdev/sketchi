@@ -166,8 +166,8 @@
           },
           {
             "include": [
-              "packages/diagrams/src/graph/input.ts",
-              "packages/diagrams/src/graph/planarity.ts",
+              "packages/diagrams/src/graph/graph-input.ts",
+              "packages/diagrams/src/graph/crossing-counts.ts",
               "packages/diagrams/src/families/mindmap/document.ts",
               "packages/drawing/src/style.ts",
               "packages/drawing/src/recipe-schema.ts",
@@ -317,6 +317,8 @@
               "packages/diagrams/src/families/*/readout.ts",
               "packages/diagrams/src/families/*/readout/**/*.ts",
               "packages/diagrams/src/graph/**/*.ts",
+              "packages/diagrams/src/families/rank-sequences.ts",
+              "packages/diagrams/src/families/lines-under-text.ts",
               "packages/drawing/src/geometry/boxes.ts",
               "packages/drawing/src/geometry/curves.ts",
               "packages/drawing/src/geometry/excalifont-ink.ts",

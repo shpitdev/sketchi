@@ -32,7 +32,7 @@ import {
 } from "@sketchi/icon-catalog";
 import { Context, Effect, Schema } from "effect";
 
-import { cleanToolString } from "../clean-text";
+import { cleanToolString } from "../tool-text";
 import { type PublishedBuildIssue } from "../build/build-issue";
 
 /** One catalog mark that diagrams may draw inside a node. */

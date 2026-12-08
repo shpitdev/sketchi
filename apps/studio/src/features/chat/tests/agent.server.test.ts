@@ -9,7 +9,7 @@ import {
 } from "@sketchi/diagrams/build";
 import { toCodeModeJsonSchema } from "@sketchi/diagrams/build/json-schema-export";
 import { MAX_AGENT_STEPS, MAX_DIAGRAM_BUILD_ATTEMPTS } from "../agent-limits";
-import { families, familyForType } from "@sketchi/diagrams/family";
+import { families, familyForType } from "@sketchi/diagrams/family-registry";
 import { type BuildFlowchartResult } from "@sketchi/diagrams/families/flowchart/build";
 import { makeTelemetryTestSink, makeWorkersTelemetryLayer } from "@sketchi/observability";
 import { Deferred, Duration, Effect, Exit, Layer, Schema, Scope, Stream } from "effect";

@@ -1,4 +1,4 @@
-import { DIAGRAM_TYPES } from "@sketchi/diagrams/family";
+import { DIAGRAM_TYPES } from "@sketchi/diagrams/family-registry";
 import { Clock, Effect, Option } from "effect";
 import stringWidth from "string-width";
 

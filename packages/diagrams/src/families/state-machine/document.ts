@@ -1,6 +1,7 @@
 // Maintained fixture literals/factories are trusted: invalid fixture data is a startup defect, not user input.
 import { Effect, Schema, Array as Arr, Option, Result, Predicate } from "effect";
-import { cleanToolString, slug, uniqueId } from "../../clean-text";
+import { cleanToolString } from "../../tool-text";
+import { slug, uniqueId } from "../../ids";
 
 import { DiagramStyle, SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
 

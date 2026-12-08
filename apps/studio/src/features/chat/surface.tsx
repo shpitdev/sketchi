@@ -1,6 +1,6 @@
 import { convertSceneToExcalidraw } from "@sketchi/drawing/excalidraw";
 import { mindmapTopics } from "@sketchi/diagrams/families/mindmap/document";
-import { isFamilyInvalidStatus } from "@sketchi/diagrams/family";
+import { isFamilyInvalidStatus } from "@sketchi/diagrams/family-registry";
 import { type StudioBuildResult } from "./build-result";
 import { DrawingEditor } from "@sketchi/editor-surface";
 import { useHydrated } from "@tanstack/react-router";

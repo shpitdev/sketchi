@@ -1,4 +1,5 @@
-import { cleanToolString, slug } from "../../clean-text";
+import { cleanToolString } from "../../tool-text";
+import { slug } from "../../ids";
 import {
 	Effect,
 	Schema,

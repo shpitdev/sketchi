@@ -22,7 +22,7 @@ import {
 	type CanvasSpec,
 } from "@sketchi/drawing";
 
-import { breakRulesUnderText, type RuleBox } from "../../graph/scene-rules";
+import { breakRulesUnderText, type RuleBox } from "../lines-under-text";
 
 const JOURNEY_MARK_ROLE = "journey-mark";
 

@@ -32,7 +32,7 @@ import {
 	type CrossingLookup,
 } from "./layout-types";
 import { groupBlocks, GROUP_OUTLINE, LANE_OUTLINE, LANE_OUTLINE_CLEARANCE } from "./containers";
-import { openEnd, ROUTE_STUB_LENGTH, reservedArrivals } from "./geometry";
+import { openEnd, ROUTE_STUB_LENGTH, reservedArrivals } from "./port-geometry";
 import { ARROWHEAD_LENGTH } from "./measure";
 
 export function compactPoints(points: readonly ScenePoint[]): [ScenePoint, ...ScenePoint[]] {

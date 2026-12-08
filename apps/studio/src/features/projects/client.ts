@@ -3,7 +3,7 @@ import { Cause, Effect, Layer, Schema, Stream } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientError, HttpClientRequest } from "effect/http";
 import { AsyncResult, Atom, AtomHttpApi } from "effect/reactivity";
 
-import { DiagramsHttpApi } from "@sketchi/diagrams/http-api";
+import { DiagramsHttpApi } from "@sketchi/diagrams/http-endpoints";
 
 import { StudioHttpApi, StudioHttpFailure } from "./http-api";
 import { StudioRecordIdSchema } from "./contracts";

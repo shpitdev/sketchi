@@ -1,6 +1,6 @@
 import { type BuildIssue } from "../build/build-issue";
-import { cleanToolString } from "../clean-text";
-import { families } from "../family";
+import { cleanToolString } from "../tool-text";
+import { families } from "../family-registry";
 
 import {
 	CANVAS_LIMITS,

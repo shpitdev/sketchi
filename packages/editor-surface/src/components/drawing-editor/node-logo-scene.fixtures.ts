@@ -5,7 +5,7 @@ import {
 	requestFlowGroupLogoFlowchart,
 } from "@sketchi/diagrams/families/flowchart/fixtures";
 
-import { type GraphInput } from "@sketchi/diagrams/graph/input";
+import { type GraphInput } from "@sketchi/diagrams/graph/graph-input";
 import {
 	embedCanvasIcons,
 	isIconRecipe,

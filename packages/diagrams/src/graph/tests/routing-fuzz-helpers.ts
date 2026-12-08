@@ -1,4 +1,4 @@
-import type { GraphEdge, GraphNode } from "../input";
+import type { GraphEdge, GraphNode } from "../graph-input";
 import {
 	candidateRouteQuality,
 	canvasOutlineContains,

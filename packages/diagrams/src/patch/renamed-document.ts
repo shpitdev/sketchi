@@ -1,13 +1,13 @@
 import { type CanvasSpec } from "@sketchi/drawing";
 import { Result } from "effect";
-import { cleanToolString } from "../clean-text";
+import { cleanToolString } from "../tool-text";
 import { mindmapBuild } from "../families/mindmap/build";
 import { renameMindmapTopic } from "../families/mindmap/document";
 import { orgChartBuild } from "../families/org-chart/build";
 import { renameOrgPerson } from "../families/org-chart/document";
 import { sequenceBuild } from "../families/sequence/build";
 import { renameSequenceLabel } from "../families/sequence/document";
-import { type CanonicalDiagramDocument } from "../family";
+import { type CanonicalDiagramDocument } from "../family-registry";
 import { type CanvasInput } from "../canvas/canvas-input";
 import { type DiagramPatchOperation } from "./patch-schemas";
 import { labelsMatch, resolveTargets } from "./patch-operations";

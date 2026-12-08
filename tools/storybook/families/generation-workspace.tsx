@@ -6,7 +6,7 @@ import {
 	renderDiagram,
 	familyForType,
 	validateCanonicalDiagram,
-} from "@sketchi/diagrams/family";
+} from "@sketchi/diagrams/family-registry";
 import { convertSceneToExcalidraw, validateExcalidrawScene } from "@sketchi/drawing/excalidraw";
 
 import { DrawingEditor } from "@sketchi/editor-surface";

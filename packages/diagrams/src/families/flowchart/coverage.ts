@@ -12,7 +12,7 @@ import {
 	stemWord,
 	stems,
 	words,
-} from "../../request-coverage";
+} from "../request-coverage";
 import type { FLOWCHART_COVERAGE_CODES } from "./coverage-codes";
 import type { FlowchartDiagram, FlowchartEdge, FlowchartGroup, FlowchartNode } from "./diagram";
 

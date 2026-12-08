@@ -5,7 +5,7 @@ import {
 	FLOWCHART_MAX_NODES,
 } from "@sketchi/diagrams/families/flowchart/diagram";
 import { FLOWCHART_EDIT_RULES } from "@sketchi/diagrams/families/flowchart/rules";
-import { families, familyForType } from "@sketchi/diagrams/family";
+import { families, familyForType } from "@sketchi/diagrams/family-registry";
 import { CANVAS_ICON_ELEMENT, CANVAS_LIMITS } from "@sketchi/drawing";
 import { Record } from "effect";
 import { type CodeExample, type DocsResult, type SearchHit } from "../mcp-docs.server";

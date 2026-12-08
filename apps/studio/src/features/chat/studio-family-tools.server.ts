@@ -1,7 +1,7 @@
 import { Order as Ord, Array as Arr, Effect, Schema, Context } from "effect";
 import { Tool, Toolkit, Prompt } from "effect/ai";
-import { families, type DiagramFamily } from "@sketchi/diagrams/family";
-import { type OfferedLogo } from "@sketchi/diagrams/generate/logo-placement";
+import { families, type DiagramFamily } from "@sketchi/diagrams/family-registry";
+import { type OfferedLogo } from "@sketchi/diagrams/generate/offered-logos";
 import "@tanstack/react-start/server-only";
 import { buildResponse, buildFamily } from "@sketchi/diagrams/build";
 import { toCodeModeJsonSchema } from "@sketchi/diagrams/build/json-schema-export";

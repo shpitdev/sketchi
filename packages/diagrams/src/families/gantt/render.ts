@@ -53,7 +53,7 @@ import {
 	type Routing,
 } from "./route-placement";
 
-import { breakRulesUnderText } from "../../graph/scene-rules";
+import { breakRulesUnderText } from "../lines-under-text";
 import { timelineCaptions } from "../timeline/captions";
 
 export const GANTT_MARK_ROLE = "gantt-mark";

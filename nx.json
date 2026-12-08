@@ -117,6 +117,7 @@
 			"{workspaceRoot}/packages/diagrams/tsconfig*.json",
 			"{workspaceRoot}/packages/diagrams/project.json",
 			"{workspaceRoot}/packages/diagrams/src/*.ts",
+			"{workspaceRoot}/packages/diagrams/src/families/*.ts",
 			"{workspaceRoot}/packages/diagrams/src/artifacts/**/*",
 			"{workspaceRoot}/packages/diagrams/src/build/**/*",
 			"{workspaceRoot}/packages/diagrams/src/canvas/**/*",

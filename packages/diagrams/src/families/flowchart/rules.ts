@@ -1,4 +1,4 @@
-import type { RuleSource } from "../../rule-source";
+import type { RuleSource } from "../rule-source";
 import {
 	FLOWCHART_MAX_EDGES,
 	FLOWCHART_MAX_NODES,

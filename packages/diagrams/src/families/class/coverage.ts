@@ -8,7 +8,7 @@ import {
 	listed,
 	normalized,
 	stems,
-} from "../../request-coverage";
+} from "../request-coverage";
 import type { ClassDiagram, ClassNode, ClassRelationship } from "./document";
 
 /** What a class diagram can miss of the classes, fields and relationships its request declares. */

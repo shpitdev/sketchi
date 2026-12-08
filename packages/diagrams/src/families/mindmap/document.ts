@@ -1,6 +1,7 @@
 import { DiagramStyle, SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
 import { Array, Effect, Option, Result, Schema, String as Str } from "effect";
-import { cleanToolString, slug } from "../../clean-text";
+import { cleanToolString } from "../../tool-text";
+import { slug } from "../../ids";
 
 /** The document people and models author, and the CLI persists. Children are in reading order. */
 export interface MindmapTopic {

@@ -8,7 +8,7 @@
  * line runs straight.
  */
 
-import { compactRanks, isotonic } from "../../graph/ranks";
+import { compactRanks, isotonic } from "../rank-sequences";
 
 /** A table to place: its size. */
 export interface ErLayoutTable {

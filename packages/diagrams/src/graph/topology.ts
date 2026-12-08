@@ -2,7 +2,7 @@
 import { measureEdges } from "./measure";
 import { type LayoutEdge } from "./layout-types";
 import { Graph, Option } from "effect";
-import type { GraphEdge, GraphGroup, GraphNode, GraphInput } from "./input";
+import type { GraphEdge, GraphGroup, GraphNode, GraphInput } from "./graph-input";
 
 /** Native adjacency plus the declared nodes whose labels and kinds are measured.
  * Composite group endpoints may be graph vertices without being placed nodes. */

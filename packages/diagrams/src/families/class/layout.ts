@@ -8,8 +8,8 @@
  */
 import { routingCorridorGap, routingQualityScale } from "@sketchi/drawing";
 
-import { type GraphAnchor } from "../../graph/options";
-import { compactRanks, isotonic } from "../../graph/ranks";
+import { type GraphAnchor } from "../../graph/graph-options";
+import { compactRanks, isotonic } from "../rank-sequences";
 
 /** A class box to place: its size. */
 export interface ClassLayoutBox {

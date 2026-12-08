@@ -9,7 +9,8 @@ import {
 	Record as Rec,
 	Predicate,
 } from "effect";
-import { cleanToolString, slug, uniqueId } from "../../clean-text";
+import { cleanToolString } from "../../tool-text";
+import { slug, uniqueId } from "../../ids";
 
 import { DiagramStyle, SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
 

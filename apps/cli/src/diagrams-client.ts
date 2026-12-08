@@ -1,4 +1,4 @@
-import { DiagramsHttpApi } from "@sketchi/diagrams/http-api";
+import { DiagramsHttpApi } from "@sketchi/diagrams/http-endpoints";
 import { Effect } from "effect";
 import { HttpClient } from "effect/http";
 import { HttpApiClient } from "effect/http-api";

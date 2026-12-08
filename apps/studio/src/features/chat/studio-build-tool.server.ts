@@ -1,4 +1,4 @@
-import { type FamilyBuildOperation } from "@sketchi/diagrams/family";
+import { type FamilyBuildOperation } from "@sketchi/diagrams/family-registry";
 import "@tanstack/react-start/server-only";
 
 import { type BuildOptions } from "@sketchi/diagrams/build/artifact-delivery";
@@ -9,7 +9,7 @@ import {
 	observeCodeModeBoundary,
 } from "@sketchi/diagrams/build";
 import { MAX_DIAGRAM_BUILD_ATTEMPTS } from "./agent-limits";
-import { placeNodeLogos, type OfferedLogo } from "@sketchi/diagrams/generate/logo-placement";
+import { placeNodeLogos, type OfferedLogo } from "@sketchi/diagrams/generate/offered-logos";
 import { recordMetric } from "@sketchi/observability";
 import { Effect, Metric, Ref, Semaphore } from "effect";
 

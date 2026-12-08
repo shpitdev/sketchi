@@ -10,7 +10,7 @@ import {
 import { convertSceneToExcalidraw, validateExcalidrawScene } from "@sketchi/drawing/excalidraw";
 import { Result } from "effect";
 import { describe, expect, it } from "vitest";
-import { renderDiagram } from "../../../family";
+import { renderDiagram } from "../../../family-registry";
 import { parseTimelineDate, parseTimelineDiagram, type TimelineDiagram } from "../document";
 import { readTimelineAxis, readTimelineGaps, readTimelineMomentGaps } from "../readout";
 
