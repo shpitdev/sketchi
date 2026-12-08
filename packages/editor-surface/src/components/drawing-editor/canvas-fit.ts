@@ -19,9 +19,8 @@ export interface CanvasFit {
 
 const EDGE_PADDING = 16;
 const CONTROL_GAP = 8;
-/** Excalidraw's zoom range. */
-const MIN_ZOOM = 0.1;
-const MAX_ZOOM = 30;
+const EXCALIDRAW_MIN_ZOOM = 0.1;
+const EXCALIDRAW_MAX_ZOOM = 30;
 
 // The toolbar moves to the bottom in the mobile layout, so measure the actual rectangles.
 const CONTROL_SELECTORS = [
@@ -65,8 +64,8 @@ function place(
 	const width = viewport.width - canvasOffsets.left - canvasOffsets.right;
 	const height = viewport.height - canvasOffsets.top - canvasOffsets.bottom;
 	const zoom = Math.min(
-		MAX_ZOOM,
-		Math.max(MIN_ZOOM, Math.min(width / content.width, height / content.height)),
+		EXCALIDRAW_MAX_ZOOM,
+		Math.max(EXCALIDRAW_MIN_ZOOM, Math.min(width / content.width, height / content.height)),
 	);
 	const drawnWidth = content.width * zoom;
 	const drawnHeight = content.height * zoom;
