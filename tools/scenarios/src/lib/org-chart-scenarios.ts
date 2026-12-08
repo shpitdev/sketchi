@@ -1,5 +1,4 @@
 import { type CanvasSpec } from "@sketchi/drawing";
-// Maintained scenario literals are trusted fixture data; invalid construction is a fixture defect.
 import { Result } from "effect";
 import {
 	type OrgChartDiagram,
@@ -16,11 +15,8 @@ import { key, list, matchesAny, withoutSpaces } from "./text-keys";
 
 interface OrgChartScenarioPerson {
 	readonly names: readonly string[];
-	/** Accepted titles; empty when the prompt states none. */
 	readonly titles: readonly string[];
-	/** Accepted departments, when the prompt states one. */
 	readonly departments?: readonly string[];
-	/** The key of their manager; none for the top person. */
 	readonly manager?: string;
 	readonly assistant: boolean;
 }
@@ -28,7 +24,6 @@ interface OrgChartScenarioPerson {
 interface OrgChartScenarioDottedLine {
 	readonly report: string;
 	readonly manager: string;
-	/** The scope or reason the prompt gives for it, which its label carries. */
 	readonly scope?: string;
 }
 
@@ -36,7 +31,6 @@ export interface OrgChartScenario {
 	readonly assertions: {
 		readonly people: Readonly<Record<string, OrgChartScenarioPerson>>;
 		readonly dottedLines: readonly OrgChartScenarioDottedLine[];
-		/** The prompt asks for departments drawn as regions. */
 		readonly groupByDepartment: boolean;
 	};
 	readonly description: string;
@@ -50,12 +44,6 @@ export interface OrgChartScenario {
 	readonly title: string;
 }
 
-/**
- * Org chart checks score what the prompt states, each on its own: every
- * person by name with their title and department, the manager each reports
- * to (none for the top), every assistant and dotted-line report, no person or
- * dotted line the prompt does not state, and department regions when asked.
- */
 export function orgChartScenarioChecks(
 	scenario: OrgChartScenario,
 	diagram: OrgChartDiagram,
@@ -199,12 +187,6 @@ function expectedRegions(diagram: OrgChartDiagram): Map<string, string> {
 	return regions;
 }
 
-/**
- * The drawn scene says what the diagram says: a card for every person showing
- * their name and title, a solid line without heads from each manager to each
- * report, each dotted-line report dashed with a head at its second manager,
- * and, when grouping, a region named for each department below the top.
- */
 export function orgChartDrawnCheck(diagram: OrgChartDiagram, scene: CanvasSpec): ScenarioCheck {
 	const byId = new Map(scene.elements.map((element) => [element.id, element]));
 	const text = (id: string) => {
@@ -262,7 +244,6 @@ export function orgChartDrawnCheck(diagram: OrgChartDiagram, scene: CanvasSpec):
 	};
 }
 
-/** Cards apart, lines orthogonal from card to card and through none, reporting lines never crossing. */
 export function orgChartLayoutCheck(scene: CanvasSpec): ScenarioCheck {
 	const issues = orgChartLayoutIssues(scene);
 	return {
@@ -280,9 +261,7 @@ export function orgChartLayoutCheck(scene: CanvasSpec): ScenarioCheck {
 
 type PersonDefinition = readonly [
 	key: string,
-	/** The name as stated, or every form it may take. */
 	names: string | readonly string[],
-	/** The title as stated, every form it may take, or none. */
 	titles: string | readonly string[] | undefined,
 	manager?: string,
 	extra?: { readonly department?: string | readonly string[]; readonly assistant?: true },
@@ -534,7 +513,6 @@ const WHOLE_COMPANY_PEOPLE: readonly PersonDefinition[] = [
 	["leah", "Leah Cohen", "Support Team Lead", "hana"],
 ];
 
-/** The roster as a pasted CSV: name, title and manager's name, the top row's manager empty. */
 function rosterRows(people: readonly PersonDefinition[]): string[] {
 	const nameOf = (personKey: string) =>
 		list(people.find(([candidate]) => candidate === personKey)?.[1])[0] ?? "";

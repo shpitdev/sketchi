@@ -1,5 +1,4 @@
 import { familyForType } from "@sketchi/diagrams/family-registry";
-// Positive fixtures deliberately unwrap Results: failure here is invalid test/story data, not user input.
 import { type Meta, type StoryObj } from "@storybook/react-vite";
 import { Result } from "effect";
 
@@ -23,24 +22,20 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** Grouped columns from a zero baseline, values on their caps, and a legend. */
 export const GroupedBars: Story = {};
 
 export const StackedBars: Story = {
 	args: { diagram: scenarioDiagram(chartScenarios, "support-tickets-stacked-bar-chart") },
 };
 
-/** Losses hang below the zero baseline. */
 export const NegativeBars: Story = {
 	args: { diagram: scenarioDiagram(chartScenarios, "net-income-bar-chart") },
 };
 
-/** Category names too long for columns turn the bars horizontal and wrap whole words. */
 export const LongCategoryNames: Story = {
 	args: { diagram: scenarioDiagram(chartScenarios, "product-line-revenue-bar-chart") },
 };
 
-/** Each series keeps its own marker shape, so the lines read without color. */
 export const MultiSeriesLine: Story = {
 	args: { diagram: scenarioDiagram(chartScenarios, "weekly-active-users-line-chart") },
 };
@@ -49,7 +44,6 @@ export const LineAcrossZero: Story = {
 	args: { diagram: scenarioDiagram(chartScenarios, "temperature-anomaly-line-chart") },
 };
 
-/** Thin slices move their labels outside on leader lines that never cross. */
 export const PieWithTinySlices: Story = {
 	args: { diagram: scenarioDiagram(chartScenarios, "cloud-spend-pie-chart") },
 };
@@ -58,7 +52,6 @@ export const Donut: Story = {
 	args: { diagram: scenarioDiagram(chartScenarios, "traffic-sources-donut-chart") },
 };
 
-/** Twenty points: category labels thin out rather than overlap. */
 export const DenseLine: Story = {
 	args: {
 		diagram: parseChartDiagram({

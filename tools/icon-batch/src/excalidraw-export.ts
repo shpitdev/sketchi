@@ -32,7 +32,6 @@ function excalifontOptions(): ResvgRenderOptions {
 }
 
 let resvg: Promise<void> | undefined;
-/** Load resvg's WebAssembly once per process. */
 export function initializeResvg(): Promise<void> {
 	resvg ??= initWasm(readFileSync(require.resolve("@resvg/resvg-wasm/index_bg.wasm")));
 	return resvg;

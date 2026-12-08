@@ -1,5 +1,4 @@
 import { type CanvasSpec } from "@sketchi/drawing";
-// Maintained scenario literals are trusted fixture data; invalid construction is a fixture defect.
 import { Result } from "effect";
 import {
 	parseTimelineDate,
@@ -56,7 +55,6 @@ function scenario(
 		readonly today?: string;
 		readonly lanes?: readonly string[];
 		readonly difficulty?: DiagramScenarioDifficulty;
-		/** Event id to other labels that name it, such as the abbreviation a prompt uses. */
 		readonly aliases?: Readonly<Record<string, readonly string[]>>;
 	} = {},
 ): TimelineScenario {
@@ -317,7 +315,6 @@ const normalize = (label: string) =>
 		.replace(/[^\p{L}\p{N}]+/gu, " ")
 		.trim();
 
-/** Keep field matching; inline text must be exactly name + separator + description. */
 function matchesTimelineDescription(
 	event: TimelineEvent,
 	expected: TimelineScenarioEvent,
@@ -335,7 +332,6 @@ function matchesTimelineDescription(
 	return false;
 }
 
-/** Each prompt event's distinct model event, in prompt order, matched by label. */
 function matchTimelineEvents(
 	scenario: TimelineScenario,
 	actual: readonly TimelineEvent[],
@@ -352,7 +348,6 @@ function matchTimelineEvents(
 	});
 }
 
-/** Match each prompt event to a distinct model event, with its actual date/order. */
 export function timelineScenarioChecks(
 	scenario: TimelineScenario,
 	diagram: TimelineDiagram,
@@ -422,10 +417,8 @@ export function timelineScenarioChecks(
 	];
 }
 
-/** Drawn gaps may differ from one shared scale by this fraction. */
 const SPACING_TOLERANCE = 0.05;
 
-/** Each matched model event's moment by the prompt's own dates. */
 function promptMoments(scenario: TimelineScenario, diagram: TimelineDiagram) {
 	const matched = matchTimelineEvents(scenario, orderedTimelineEvents(diagram));
 	return new Map(
@@ -439,10 +432,6 @@ function promptMoments(scenario: TimelineScenario, diagram: TimelineDiagram) {
 	);
 }
 
-/**
- * Dated prompts: every drawn gap between the prompt's events is to one scale,
- * measured against the prompt's own dates, unless an axis break marks that gap.
- */
 export function timelineSpacingCheck(
 	scenario: TimelineScenario,
 	diagram: TimelineDiagram,
@@ -466,14 +455,11 @@ export function timelineSpacingCheck(
 	};
 }
 
-/** A break's stated time may differ from its gap's by this rounding. */
 const BREAK_LABEL_TOLERANCE = 0.25;
 
 /**
- * Dated prompts: gaps between the prompt's events, across lanes, are drawn in
- * the order of their real elapsed time, broken or not, and every axis break
- * states the time it leaves out. A break that stretches a gap past the shared
- * scale, to make room for crowded labels, stays out of the order.
+ * A break that stretches a gap past the shared scale, to make room for crowded labels, stays out of
+ * the order.
  */
 export function timelineGapOrderCheck(
 	scenario: TimelineScenario,

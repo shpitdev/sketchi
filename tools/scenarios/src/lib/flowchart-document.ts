@@ -1,12 +1,6 @@
 import type { FlowchartDocument } from "@sketchi/diagrams/families/flowchart/document/document-schemas";
 import type { FlowchartDiagram } from "@sketchi/diagrams/families/flowchart/document/diagram-schemas";
 
-/**
- * A scenario's expected flowchart written as the document a model returns: nodes keyed by id,
- * edges as [from, to, label?], each group listing its direct members and each node naming its
- * lane. A decision whose label asks no question keeps its diamond; a node logo becomes its
- * icon, with logos on; curved lines stay curved.
- */
 export function scenarioFlowchartDocument(diagram: FlowchartDiagram): FlowchartDocument {
 	const members = (owner: string) => [
 		...diagram.nodes.filter((node) => node.group === owner).map((node) => node.id),

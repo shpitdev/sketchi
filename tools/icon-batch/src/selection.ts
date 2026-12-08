@@ -9,7 +9,6 @@ export interface CatalogMark {
 
 export interface SelectOptions {
 	readonly slugs?: readonly string[];
-	/** A spread across collections: this many marks, taken in turn from each. */
 	readonly sample?: number;
 }
 
@@ -23,9 +22,8 @@ function shuffled(icons: readonly SketchiIcon[]): SketchiIcon[] {
 }
 
 /**
- * The catalog marks that have no hand-drawn recipe yet. `marks` is the
- * catalog's node logos, so wordmarks are already out: diagrams never embed
- * one in a node, and a recipe's text is at most a short word.
+ * Wordmarks are already out of `marks`: diagrams never embed one in a node, and a recipe's text is
+ * at most a short word.
  */
 export function marksToDraw(
 	marks: readonly SketchiIcon[],

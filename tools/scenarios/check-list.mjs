@@ -1,4 +1,3 @@
-// Exercise the built CLI the way Frontierclimb discovers cases, including a symlinked checkout path.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, symlinkSync } from "node:fs";

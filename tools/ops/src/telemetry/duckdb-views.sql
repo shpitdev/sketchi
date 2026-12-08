@@ -91,10 +91,8 @@ FROM span_parts
 GROUP BY trace_id, span_id
 HAVING count(DISTINCT part_index) < any_value(part_count);
 
--- Every span of one trace, indented under its parent and in start order. The Workers
--- clock only advances on I/O, so spans that start in the same millisecond are ordered
--- by sketchi.span.start_seq, which counts span starts within one isolate.
--- FROM span_tree('<trace_id>')
+-- The Workers clock only advances on I/O, so spans that start in the same millisecond are
+-- ordered by sketchi.span.start_seq, which counts span starts within one isolate.
 CREATE OR REPLACE MACRO span_order(start_time, attributes, span_id) AS
 	strftime(start_time, '%Y-%m-%dT%H:%M:%S.%g')
 	|| lpad(coalesce(attributes->>'sketchi.span.start_seq', '0'), 15, '0')
@@ -135,8 +133,7 @@ SELECT
 FROM tree
 ORDER BY path;
 
--- One row per diagram generation: what was asked, what came back, what it cost. outcome is
--- 'invalid' for a run that answered without a diagram.
+-- outcome is 'invalid' for a run that answered without a diagram.
 CREATE OR REPLACE VIEW generations AS
 WITH RECURSIVE
 	runs AS MATERIALIZED (
@@ -172,7 +169,6 @@ WITH RECURSIVE
 				FILTER (s.name = 'diagramGeneration.gatewayChat.attempt') AS first_input_messages,
 			arg_min(s.attributes->'sketchi.output', s.start_time)
 				FILTER (s.name = 'diagramGeneration.coverage.check') AS coverage_issues,
-			-- Jev's requests deciding an untyped request's family, before generation.
 			count(*) FILTER (s.name = 'diagramGeneration.familyNarrowing.round') AS jev_rounds,
 			sum(s.duration_ms) FILTER (s.name = 'diagramGeneration.familyNarrowing.round') AS jev_ms,
 			sum((s.attributes->>'gen_ai.usage.input_tokens')::BIGINT)
@@ -244,10 +240,8 @@ WHERE start_time > (now() AT TIME ZONE 'UTC') - INTERVAL 7 DAY
 GROUP BY ALL
 ORDER BY p95_ms DESC;
 
--- One row per Code Mode call (API build, patch, canvas, generate, MCP execute), from the
--- usage summary its playground.codeModeUsage.capture span records, with the full
--- request and response. Capture spans written before the summary moved onto them have
--- none and are left out; their calls are in codemode_history.
+-- Capture spans written before the usage summary moved onto them have none and are left out;
+-- their calls are in codemode_history.
 CREATE OR REPLACE VIEW usage_events AS
 WITH captures AS (
 	SELECT *, attributes->'sketchi.usage.event' AS event

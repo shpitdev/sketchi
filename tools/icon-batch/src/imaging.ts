@@ -27,14 +27,12 @@ import { exportScenePng, initializeResvg } from "./excalidraw-export";
 
 /** Must match the catalog's look-alike render size. */
 const MEASURE_SIZE = 256;
-/** White space around the trimmed mark, as a share of its longer side. */
 const MARGIN_OF_LONGER_SIDE = 0.08;
 const PAPER = "#ffffff";
 
 const ROOT_TAG = /<svg\b[^>]*>/u;
 const SIZING_ATTRIBUTES = /\s(?:viewBox|width|height|preserveAspectRatio)\s*=\s*(["'])[^"']*\1/gu;
 
-/** The same drawing framed on `box` (in its own units) and drawn `size` px square. */
 function reframeSvg(svg: string, box: SvgViewBox, size: number): string {
 	return svg.replace(ROOT_TAG, (tag) => {
 		const stripped = tag.replace(SIZING_ATTRIBUTES, "");
@@ -66,7 +64,6 @@ function base64(bytes: Uint8Array): string {
 	return Buffer.from(bytes).toString("base64");
 }
 
-/** Measure a logo on paper, then draw it trimmed to its ink and square. Undefined when it draws nothing. */
 export function prepareSvg(item: IconImagePrepare): PreparedIconImage | undefined {
 	if (item.source.kind !== "svg") {
 		throw new Error("The batch draws catalog SVGs only.");

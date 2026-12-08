@@ -2,11 +2,6 @@ import type { Plugin } from "vite";
 
 import { workerProjectConfig } from "./workers";
 
-/**
- * Bundled module ids that are server-only source of the project: anything under `src/server/`,
- * and any `*.server.*` file under `src/features/`. The source root comes from the Worker
- * project's own root, so it follows the app directory.
- */
 export function serverModuleIds(moduleIds: readonly string[], projectId: string) {
 	const sourceRoot = `/${workerProjectConfig(projectId).projectRoot}/src/`;
 	return moduleIds
@@ -19,7 +14,6 @@ export function serverModuleIds(moduleIds: readonly string[], projectId: string)
 		});
 }
 
-/** Fails a client build that bundles any of the project's server-only modules. */
 export function clientServerBoundary(projectId: string): Plugin {
 	return {
 		name: "sketchi:client-server-boundary",

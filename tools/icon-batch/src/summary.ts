@@ -2,19 +2,15 @@ import { type MarkRecord, recordCost } from "./store";
 
 export interface BatchSummary {
 	readonly settled: number;
-	/** Marks with an attempt or reservation that are not settled. */
 	readonly pending: number;
 	readonly unresolved: number;
 	readonly recognized: number;
-	/** Recognized on the service's own author, without a retry. */
 	readonly recognizedFirst: number;
-	/** Recognized only after the retry with the stronger author. */
 	readonly rescued: number;
 	readonly unrecognized: number;
 	readonly failed: number;
 	readonly attempts: number;
 	readonly costUsd: number;
-	/** Of the attempts, how many the gateway's logs priced; the rest count at their estimate. */
 	readonly pricedAttempts: number;
 	readonly perMark: {
 		readonly costUsd: Stats;
@@ -129,7 +125,6 @@ function csvField(value: string | number): string {
 	return /[",\n]/u.test(text) ? `"${text.replace(/"/gu, '""')}"` : text;
 }
 
-/** One row per mark with an attempt or unresolved reservation. */
 export function ledgerCsv(records: readonly MarkRecord[]): string {
 	const rows = records.filter(hasSpend).map((record) => {
 		const chosen = chosenAttempt(record);

@@ -1,5 +1,4 @@
 import { familyForType } from "@sketchi/diagrams/family-registry";
-// Positive fixtures deliberately unwrap Results: failure here is invalid test/story data, not user input.
 import { type Meta, type StoryObj } from "@storybook/react-vite";
 import { Result } from "effect";
 
@@ -30,35 +29,28 @@ function map(title: string, root: MindmapTopic) {
 	);
 }
 
-/** Two branches staggered around the central topic. */
 export const Ready: Story = {};
 
-/** A small brainstorm: four branches, two a side, clockwise from the top right. */
 export const Brainstorm: Story = {
 	args: { diagram: scenarioDiagram(mindmapScenarios, "team-offsite-mindmap-v2") },
 };
 
-/** Study notes three levels deep. */
 export const StudyNotes: Story = {
 	args: { diagram: scenarioDiagram(mindmapScenarios, "photosynthesis-study-mindmap-v2") },
 };
 
-/** Seven main branches spread on an arc around the center. */
 export const ProductPlan: Story = {
 	args: { diagram: scenarioDiagram(mindmapScenarios, "app-launch-planning-mindmap-v2") },
 };
 
-/** 41 topics, three levels. */
 export const LargeRoadmap: Story = {
 	args: { diagram: scenarioDiagram(mindmapScenarios, "ml-roadmap-mindmap-v2") },
 };
 
-/** 42 topics five levels deep under two uneven branches. */
 export const DeepClassification: Story = {
 	args: { diagram: scenarioDiagram(mindmapScenarios, "animal-kingdom-mindmap-v2") },
 };
 
-/** The same brainstorm mirrored: counter-clockwise from the top left. */
 export const RightToLeft: Story = {
 	args: {
 		diagram: {
@@ -68,7 +60,6 @@ export const RightToLeft: Story = {
 	},
 };
 
-/** Two dozen lone topics fan out from the center like spokes. */
 export const ManyBranches: Story = {
 	args: {
 		diagram: map("Flat list", {
@@ -78,7 +69,6 @@ export const ManyBranches: Story = {
 	},
 };
 
-/** A chain too deep for one row folds into a list below its topics. */
 export const DeepChain: Story = {
 	args: {
 		diagram: map("Deep chain", {
@@ -93,7 +83,6 @@ export const DeepChain: Story = {
 	},
 };
 
-/** Long labels wrap to balanced lines; the central topic's ellipse grows to hold its own. */
 export const LongLabels: Story = {
 	args: {
 		diagram: map("Long labels", {

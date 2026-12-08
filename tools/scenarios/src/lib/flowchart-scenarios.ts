@@ -1,4 +1,3 @@
-// Maintained scenario literals are trusted fixture data; invalid construction is a fixture defect.
 import { Result } from "effect";
 import {
 	type FlowchartNodeShape,
@@ -15,54 +14,37 @@ import { flowchartLabelWords } from "./flowchart-labels";
 interface FlowchartScenarioAssertions {
 	minEdgeCount: number;
 	minNodeCount: number;
-	/** Logos the expected diagram draws; generated diagrams must include them. */
 	requiredIconSlugs: string[];
 	requiredBranchLabels: string[];
 	requiredEdges: FlowchartScenarioRequiredEdge[];
 	requiredNodeKinds: FlowchartNodeKind[];
-	/** Components, not a process: the first and last steps may draw as any node but a decision. */
 	architecture: boolean;
 	requiredNodes: FlowchartScenarioRequiredNode[];
 	/** Fixture wording for diagnostic IDs and fixture intent, not label matching. */
 	requiredNodeLabels: string[];
-	/** Groups the prompt states, each with the steps it holds. */
 	requiredGroups: FlowchartScenarioRequiredGroup[];
-	/** Steps the prompt keeps outside every group. */
 	ungroupedSteps: string[];
 	/** Steps excluded only from the stated group and its descendants, not all groups. */
 	outsideGroupSteps: { stepId: string; groupId: string }[];
-	/** Lanes the prompt states, in its order, each with the steps it holds. */
 	requiredLanes: FlowchartScenarioRequiredLane[];
-	/**
-	 * The drawing crosses no lines but those its graph forces: a planar graph's
-	 * none (unavoidableCrossings).
-	 */
 	crossingFree?: boolean;
-	/** The prompt asks for curved lines: the diagram draws its lines curved. */
 	curved?: boolean;
 }
 
 interface FlowchartScenarioRequiredLane {
 	id: string;
 	label: string;
-	/** Prompt-grounded alternatives for the lane's label. */
 	labels: readonly string[];
-	/** Required step ids the lane holds. */
 	members: readonly string[];
 }
 
 interface FlowchartScenarioRequiredGroup {
 	id: string;
 	label: string;
-	/** Prompt-grounded alternatives for the group's label. */
 	labels: readonly string[];
-	/** Required step ids the group holds, directly or in a group nested in it. */
 	members: readonly string[];
-	/** Role/team grouping may be drawn with swimlanes; zones and regions may not. */
 	allowLane?: boolean;
-	/** The stated group this zone sits inside, at any depth. */
 	parent?: string;
-	/** The kinds that read as what the prompt calls this zone. */
 	kinds?: readonly FlowchartZoneKind[];
 }
 
@@ -78,20 +60,14 @@ export interface FlowchartScenarioRequiredNode {
 	kind: FlowchartNodeKind;
 	label: string;
 	labels: readonly string[];
-	/** One entry event drawn together or as adjacent named parts, in either order. */
 	entryParts?: readonly {
 		labels: readonly string[];
 		iconSlug?: string;
 	}[];
-	/** Explicit opt-in: this outcome may be the decision branch into this shared end step. */
 	sharedEndId?: string;
-	/** Explicit equivalent terminal outcome, scoped to one stated predecessor. */
 	equivalentOutcome?: EquivalentOutcome;
-	/** Prompt-grounded alternatives for a yes/no decision asked by its opposite condition. */
 	inverseLabels?: readonly string[];
-	/** The infrastructure shape the prompt makes this step: a database, queue or document. */
 	shape?: FlowchartNodeShape;
-	/** Every shape that reads as what the prompt calls this step, `shape` first. */
 	shapes?: readonly FlowchartNodeShape[];
 }
 
@@ -111,7 +87,6 @@ export interface FlowchartScenario {
 	difficulty: DiagramScenarioDifficulty;
 	expectedDiagram: FlowchartDiagram;
 	id: string;
-	/** Logos offered to generation; generated icons must stay within them. */
 	logos: DiagramScenarioLogo[];
 	prompt: string;
 	tags: string[];
@@ -126,14 +101,11 @@ type FlowchartNodeDefinition = readonly [
 	icon?: string,
 ];
 
-/** A zone's place in the prompt's architecture: the stated group around it and what it is. */
 interface FlowchartZoneDefinition {
 	readonly parent?: string;
-	/** Kinds that read as what the prompt calls the zone; the first is the fixture's. */
 	readonly kinds?: readonly [FlowchartZoneKind, ...FlowchartZoneKind[]];
 }
 
-/** A group, its direct members (none for a zone that holds only zones), and its zone. */
 type FlowchartGroupDefinition = readonly [
 	id: string,
 	label: string,
@@ -161,9 +133,7 @@ interface FlowchartScenarioDefinition {
 	description: string;
 	diagramId?: string;
 	difficulty: DiagramScenarioDifficulty;
-	/** The prompt's stated reading direction; top to bottom by default. */
 	direction?: "LR" | "TB";
-	/** The prompt draws components, not a process: no start or end terminators. */
 	architecture?: boolean;
 	edges: readonly FlowchartEdgeDefinition[];
 	/**
@@ -171,42 +141,25 @@ interface FlowchartScenarioDefinition {
 	 * draw the stated first event across nodes and are not separate steps.
 	 */
 	entry?: readonly string[];
-	/** Groups the prompt states and the fixture nodes each holds. */
 	groups?: readonly FlowchartGroupDefinition[];
-	/** The prompt groups by actor/team rather than architectural containment. */
 	roleGroups?: boolean;
-	/** Lanes the prompt states, in its order, and the fixture nodes each holds. */
 	lanes?: readonly FlowchartLaneDefinition[];
 	id: string;
-	/**
-	 * Yes/no decisions the prompt states only through their branches, opposite
-	 * condition first (`If the receipt is missing` for `Receipt attached?`). A
-	 * model may ask that opposite question; its yes answers the decision's no.
-	 */
 	inverse?: Readonly<Record<string, readonly [string, ...string[]]>>;
 	/** Outcome step id to shared end step id; no other outcome may fold into a branch. */
 	sharedEnds?: Readonly<Record<string, string>>;
-	/** End step id to a finite equivalent outcome on one unlabeled connection. */
 	outcomes?: Readonly<Record<string, EquivalentOutcome>>;
 	logos?: readonly DiagramScenarioLogo[];
 	nodes: readonly FlowchartNodeDefinition[];
-	/**
-	 * The infrastructure shape the prompt makes each such fixture node, or the
-	 * shapes that each read as what it calls the node, the fixture's first.
-	 */
 	shapes?: Readonly<
 		Record<string, FlowchartNodeShape | readonly [FlowchartNodeShape, ...FlowchartNodeShape[]]>
 	>;
 	prompt: string;
 	tags: readonly string[];
 	title: string;
-	/** Fixture nodes the prompt keeps outside every group. */
 	ungrouped?: readonly string[];
-	/** Stated group id to fixture nodes the prompt keeps outside that group. */
 	outsideGroups?: Readonly<Record<string, readonly string[]>>;
-	/** The drawing may cross no lines but those its graph forces (see FlowchartScenarioAssertions). */
 	crossingFree?: boolean;
-	/** The prompt asks for curved lines; the fixture draws them curved. */
 	curved?: boolean;
 }
 
@@ -218,7 +171,6 @@ const FLOWCHART_NODE_KIND_ORDER: readonly FlowchartNodeKind[] = [
 	"end",
 ];
 
-/** The shapes that read as what the prompt calls a fixture node, the fixture's first. */
 function shapesOf(
 	definition: FlowchartScenarioDefinition,
 	id: string,
@@ -300,7 +252,6 @@ function buildAssertions(
 	const requiredNodeKinds = FLOWCHART_NODE_KIND_ORDER.filter((kind) => nodeKinds.has(kind));
 	const nodesById = new Map(diagram.nodes.map((node) => [node.id, node]));
 	const promptWords = new Set(flowchartLabelWords(definition.prompt));
-	// An entry chain is one start step; edges leaving it leave from that step.
 	const entry = new Set(definition.entry ?? []);
 	const startId = diagram.nodes.find((node) => node.kind === "start")!.id;
 	const entryLabel = [startId, ...entry].map((id) => nodesById.get(id)!.label).join(" → ");
@@ -365,7 +316,6 @@ function buildAssertions(
 			},
 		];
 	});
-	// A zone holds its own members and every member of the zones nested in it.
 	const groups = definition.groups ?? [];
 	const heldBy = (groupId: string): string[] => [
 		...(groups.find(([id]) => id === groupId)?.[3] ?? []),

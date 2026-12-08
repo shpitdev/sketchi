@@ -1,6 +1,4 @@
-// Scripts the workflows run inline, executed the way GitHub Actions runs them: the release
-// guard and publish step with `git` and `npm` stubs, and the preview PR resolver with a fixture
-// GitHub API. They run before any checkout or install, so they cannot be ops commands.
+// These scripts run before any checkout or install, so they cannot be ops commands.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -35,7 +33,6 @@ interface Reply {
 	readonly status?: number;
 }
 
-/** Runs a release step from a scratch checkout holding only the CLI manifest. */
 function runStep(script: string, stubs: { git?: Reply; npmView?: Reply; npmPublish?: Reply } = {}) {
 	const directory = scratch("ops-release-");
 	const checkout = join(directory, "checkout");
@@ -98,7 +95,6 @@ const resolverStep = stepRun(
 const resolverScript =
 	resolverStep.match(/node --input-type=module <<'NODE'\n([\s\S]+?)\nNODE/)?.[1] ?? "";
 
-/** Runs the resolver as Actions does, against a local stand-in for the GitHub API. */
 function resolvePr(
 	options: {
 		state?: string;

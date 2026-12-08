@@ -1,5 +1,4 @@
 import { type CanvasSpec } from "@sketchi/drawing";
-// Maintained scenario literals are trusted fixture data; invalid construction is a fixture defect.
 import { Result } from "effect";
 import {
 	type JourneyDiagram,
@@ -14,7 +13,6 @@ import { key, list, withoutSpaces } from "./text-keys";
 
 interface JourneyScenarioStep {
 	readonly key: string;
-	/** Every form the label may take; the first is as stated. */
 	readonly labels: readonly string[];
 	readonly score: number;
 	readonly actor?: string;
@@ -31,10 +29,8 @@ interface JourneyScenarioStage {
 
 export interface JourneyScenario {
 	readonly assertions: {
-		/** Words the persona (or the title naming it) must hold, when the prompt states one. */
 		readonly persona?: readonly string[];
 		readonly stages: readonly JourneyScenarioStage[];
-		/** Every actor the prompt names, when it names actors; no other may appear. */
 		readonly actors?: readonly string[];
 	};
 	readonly description: string;
@@ -48,7 +44,6 @@ export interface JourneyScenario {
 	readonly title: string;
 }
 
-/** A label without a leading article, which neither form needs. */
 const bare = (text: string) => key(text.trim().replace(/^(the|an?)\s+/iu, ""));
 
 /**
@@ -61,7 +56,6 @@ function labelMatches(
 	acceptedLabels: readonly string[],
 	subjects: readonly string[],
 ) {
-	// A label and the same label after its leading subject ("Marco ", "IT team: ").
 	const forms = (label: string) => {
 		const lead = /^([^:]+):\s*/u.exec(label);
 		const stripped = [
@@ -78,12 +72,6 @@ function labelMatches(
 	return forms(found).some((form) => accepted.has(form));
 }
 
-/**
- * Journey checks score what the prompt states, each on its own: the persona,
- * every stage in order, every step under its stage in order with its score
- * and its actor or touchpoint, every pain point and opportunity under its
- * stage, and no step, note or actor the prompt does not state.
- */
 export function journeyScenarioChecks(
 	scenario: JourneyScenario,
 	diagram: JourneyDiagram,
@@ -223,7 +211,6 @@ export function journeyScenarioChecks(
 	return checks;
 }
 
-/** Layout issues that misdraw the diagram rather than crowd it. */
 const MISDRAWN = new Set([
 	"card-off-stage",
 	"note-off-stage",
@@ -235,13 +222,6 @@ const MISDRAWN = new Set([
 	"stages-out-of-order",
 ]);
 
-/**
- * The drawn scene says what the diagram says: every stage's header in order,
- * each step's card under its stage with its label, a face on its score's
- * labeled level inside its step's column, with its score printed above it,
- * that smiles, sets flat or frowns as the score says, the curve through the
- * faces, and each pain point and opportunity in its stage's column.
- */
 export function journeyDrawnCheck(diagram: JourneyDiagram, scene: CanvasSpec): ScenarioCheck {
 	const read = readJourneyScene(scene);
 	const problems: string[] = [];
@@ -287,7 +267,6 @@ export function journeyDrawnCheck(diagram: JourneyDiagram, scene: CanvasSpec): S
 	};
 }
 
-/** Nothing overlaps, every text fits its box, and every card, note and face keeps to its stage. */
 export function journeyLayoutCheck(scene: CanvasSpec): ScenarioCheck {
 	const issues = journeyLayoutIssues(scene);
 	return {
@@ -305,7 +284,6 @@ export function journeyLayoutCheck(scene: CanvasSpec): ScenarioCheck {
 
 type StepDefinition = readonly [
 	key: string,
-	/** The label as stated, or every form it may take. */
 	label: string | readonly string[],
 	score: number,
 	named?: { readonly actor?: string; readonly touchpoint?: string },
@@ -326,7 +304,6 @@ interface JourneyScenarioDefinition {
 	readonly tags: readonly string[];
 	readonly description: string;
 	readonly prompt: string;
-	/** The persona as the expected diagram states it, and the words a model's must hold. */
 	readonly persona?: { readonly text: string; readonly words: readonly string[] };
 	readonly actors?: readonly string[];
 	readonly stages: readonly StageDefinition[];

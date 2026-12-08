@@ -1,5 +1,3 @@
-// Every grader passes its own catalog, fails a minimal break of each matcher, and still accepts
-// the rewordings real models write. Positive fixtures unwrap Results: failure is bad test data.
 import type { FlowchartDiagram } from "@sketchi/diagrams/families/flowchart/document/diagram-schemas";
 import { parseMindmap, type MindmapTopic } from "@sketchi/diagrams/families/mindmap/document";
 import { renderDiagram } from "@sketchi/diagrams/family-registry";
@@ -66,7 +64,7 @@ function grade(scenario: DiagramScenario, candidate: unknown) {
 	return evaluateScenarioDiagram(scenario, candidate).pipe(Result.getOrThrow);
 }
 
-/** Replace items by id; a missing id is a broken test, not a passing one. */
+/** A missing id is a broken test, not a passing one. */
 function withItems<T extends { readonly id: string }>(
 	items: readonly T[],
 	changes: Readonly<Record<string, (item: T) => T>>,
@@ -103,7 +101,6 @@ function flowchart(
 	};
 }
 
-/** Route one onboarding edge through extra unmatched stages. */
 function subdivided(
 	stages: readonly { id: string; label: string; kind: "process" | "decision" }[],
 ) {
@@ -152,7 +149,6 @@ function onScene(diagram: Parameters<typeof renderDiagram>[0]) {
 	return {
 		scene,
 		element,
-		/** The scene with one element changed or, when `change` returns undefined, removed. */
 		edit(
 			id: string,
 			change: (value: CanvasSpec["elements"][number]) => CanvasSpec["elements"][number] | undefined,
@@ -587,8 +583,6 @@ describe("scenario graders", () => {
 		expect(result.checks.find((check) => check.id === checkId)?.passed).toBe(false);
 	});
 
-	// Each check that reads the drawn scene fails one tampered scene. The catalog test above
-	// shows each passes the untouched one.
 	const sceneBreaks: readonly (readonly [string, () => ScenarioCheck])[] = [
 		[
 			"chart geometry: a bar drawn too tall",

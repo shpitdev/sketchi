@@ -5,18 +5,15 @@ import { Context, Data, Effect, FileSystem, Layer, Path, type PlatformError, Sch
 const IconAuthorModel = Schema.Literals(ICON_AUTHOR_MODELS);
 
 /**
- * An author model, or `"source"`: the engine's own choice from the mark once it
- * is read (`iconAuthorFor`), as the draw service makes when a request names none.
+ * `"source"` leaves the author to the engine (`iconAuthorFor`), as the draw service does when a
+ * request names none.
  */
 export const BatchAuthor = Schema.Union([IconAuthorModel, Schema.Literal("source")]);
 export type BatchAuthor = typeof BatchAuthor.Type;
 
-/** An attempt as the ledger keeps it; its previews are PNG files beside the record. */
 export const StoredAttempt = Schema.Struct({
-	/** The model that drew; absent when a draw left to the source failed before reading it. */
 	author: Schema.optionalKey(IconAuthorModel),
 	startedAt: Schema.String,
-	/** Drawn: a recipe came back (recognized or not). Failed: no recipe. */
 	outcome: Schema.Literals(["drawn", "failed"]),
 	error: Schema.optionalKey(Schema.Struct({ tag: Schema.String, message: Schema.String })),
 	recipe: Schema.optionalKey(IconRecipeSchema),
@@ -48,7 +45,6 @@ export const MarkRecord = Schema.Struct({
 	 * Recognized: the judge picked the drawing's source out of its look-alikes.
 	 */
 	status: Schema.optionalKey(Schema.Literals(["recognized", "unrecognized", "failed"])),
-	/** The attempt whose drawing stands for the mark: the recognized one, else the last drawn. */
 	chosen: Schema.optionalKey(Schema.Number),
 	/** The next attempt (at attempts.length) may have dispatched. Replace it with the result atomically. */
 	reservation: Schema.optionalKey(
@@ -78,9 +74,7 @@ export function recordCost(record: MarkRecord): number {
 }
 
 /**
- * One run's files: a JSON record per mark under `marks/`, the chosen and
- * retried drawings' previews under `previews/`. Every write replaces a whole
- * file, so a run stopped at any point resumes from what is on disk.
+ * Every write replaces a whole file, so a run stopped at any point resumes from what is on disk.
  */
 export class RunStore extends Context.Service<
 	RunStore,

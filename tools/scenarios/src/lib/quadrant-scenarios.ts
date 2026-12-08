@@ -1,5 +1,4 @@
 import { type CanvasSpec } from "@sketchi/drawing";
-// Maintained scenario literals are trusted fixture data; invalid construction is a fixture defect.
 import { Result } from "effect";
 import {
 	parseQuadrantDiagram,
@@ -19,30 +18,23 @@ import { key, list, matchesAny, singleSpaced } from "./text-keys";
 type End = "low" | "high";
 
 interface QuadrantScenarioAxis {
-	/** Forms of the variable the axis title names ("Urgency" or "Urgent"). */
 	readonly variable: readonly string[];
 	readonly low: readonly string[];
 	readonly high: readonly string[];
 }
 
-/** A quadrant the prompt names, by the end of each stated axis it covers. */
 interface QuadrantScenarioQuadrant {
 	readonly names: readonly string[];
 	readonly x: End;
 	readonly y: End;
 }
 
-/**
- * An item the prompt places: by its scores on each stated axis (0–1 from the
- * stated low end), or only by the quadrant it belongs in.
- */
+/** Scores run 0–1 from the stated low end. */
 interface QuadrantScenarioPoint {
 	readonly labels: readonly string[];
 	readonly x?: number;
 	readonly y?: number;
-	/** The key of its quadrant, for an item the prompt places only by membership. */
 	readonly quadrant?: string;
-	/** The prompt sets it apart in color from every other point. */
 	readonly highlight?: true;
 }
 
@@ -50,11 +42,9 @@ export interface QuadrantScenario {
 	readonly assertions: {
 		readonly xAxis: QuadrantScenarioAxis;
 		readonly yAxis: QuadrantScenarioAxis;
-		/** Whether the prompt fixes which variable goes on which axis. */
 		readonly axesFixed: boolean;
 		readonly quadrants: Readonly<Record<string, QuadrantScenarioQuadrant>>;
 		readonly points: Readonly<Record<string, QuadrantScenarioPoint>>;
-		/** Quadrants no stated point falls in. */
 		readonly emptyQuadrants: readonly string[];
 	};
 	readonly description: string;
@@ -68,23 +58,13 @@ export interface QuadrantScenario {
 	readonly title: string;
 }
 
-/** A stated position sits within this of where the prompt puts it, on each axis. */
 const QUADRANT_POSITION_TOLERANCE = 0.02;
-/** An item placed only by its quadrant sits at least this far from both middle lines. */
 const QUADRANT_MEMBERSHIP_MARGIN = 0.03;
 
-/**
- * How the drawn axes carry the stated ones: which drawn axis holds each stated
- * variable, and whether it runs from the stated low end to the high end or
- * the other way, as its end labels read.
- */
 interface Orientation {
-	/** The drawn axis carrying the stated x variable. */
 	readonly statedX: "xAxis" | "yAxis";
 	readonly reversed: { readonly x: boolean; readonly y: boolean };
-	/** Each stated axis's ends read as stated, in one direction or the other. */
 	readonly endsRead: { readonly x: boolean; readonly y: boolean };
-	/** Each stated variable titles the axis that carries it. */
 	readonly titled: { readonly x: boolean; readonly y: boolean };
 }
 
@@ -121,7 +101,6 @@ function orientation(scenario: QuadrantScenario, diagram: QuadrantDiagram): Orie
 	};
 }
 
-/** A drawn point's position on the stated axes, each from its stated low end. */
 function statedPosition(
 	point: { readonly x: number; readonly y: number },
 	turn: Orientation,
@@ -133,7 +112,6 @@ function statedPosition(
 	};
 }
 
-/** The stated ends a drawn corner covers. */
 function cornerEnds(corner: QuadrantKey, turn: Orientation): { readonly x: End; readonly y: End } {
 	const drawnX: End = corner.endsWith("Left") ? "low" : "high";
 	const drawnY: End = corner.startsWith("bottom") ? "low" : "high";
@@ -147,12 +125,8 @@ const side = (value: number, margin: number): End | undefined =>
 	value < 0.5 - margin ? "low" : value > 0.5 + margin ? "high" : undefined;
 
 /**
- * Quadrant checks score what the prompt states, each on its own and read
- * through the axis ends as drawn, so an axis that runs high to low passes when
- * every name and point follows it: each axis's variable and end labels, each
- * quadrant name in the corner its conditions describe, every item by label at
- * its stated scores (or strictly inside its stated quadrant), a stated
- * highlight, a stated empty quadrant, and no item the prompt does not state.
+ * Read through the axis ends as drawn, so an axis that runs high to low passes when every name and
+ * point follows it.
  */
 export function quadrantScenarioChecks(
 	scenario: QuadrantScenario,
@@ -268,14 +242,8 @@ export function quadrantScenarioChecks(
 	];
 }
 
-/** The pixel tolerance for a drawn dot's center against its point's position. */
 const DOT_TOLERANCE_PX = 0.5;
 
-/**
- * The drawn scene says what the diagram says: every dot at its point's x and y
- * in plot coordinates with its label, each quadrant's name in its own
- * quadrant, and both axes' titles and end labels.
- */
 export function quadrantDrawnCheck(diagram: QuadrantDiagram, scene: CanvasSpec): ScenarioCheck {
 	const readout = readQuadrantScene(scene);
 	const problems: string[] = [];
@@ -324,7 +292,6 @@ export function quadrantDrawnCheck(diagram: QuadrantDiagram, scene: CanvasSpec):
 	};
 }
 
-/** No label overlaps another text or a dot, every label stays in the plot, and each reads as its own dot's. */
 export function quadrantLayoutCheck(diagram: QuadrantDiagram, scene: CanvasSpec): ScenarioCheck {
 	const issues = quadrantLayoutIssues(scene, diagram).filter(
 		(issue) => issue.code !== "dot-position",
@@ -344,7 +311,6 @@ export function quadrantLayoutCheck(diagram: QuadrantDiagram, scene: CanvasSpec)
 
 type PointDefinition = readonly [
 	key: string,
-	/** The label as stated, or every form it may take. */
 	labels: string | readonly string[],
 	/** Scores out of 100 on the stated axes, or the key of the stated quadrant. */
 	place: readonly [x: number, y: number] | string,
@@ -380,7 +346,6 @@ function defineQuadrantScenario(definition: QuadrantScenarioDefinition): Quadran
 		const { x, y } = quadrants[quadrantKey]!;
 		return `${y === "high" ? "top" : "bottom"}${x === "high" ? "Right" : "Left"}`;
 	};
-	// An item placed only by its quadrant sits inside it, spread so no two coincide.
 	const membership = new Map<string, number>();
 	const memberPosition = (quadrantKey: string) => {
 		const at = membership.get(quadrantKey) ?? 0;

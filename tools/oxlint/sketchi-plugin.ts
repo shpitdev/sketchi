@@ -40,11 +40,6 @@ function propertyKeyName(node: DestructuringProperty): string | undefined {
 		: undefined;
 }
 
-/**
- * A namespace reference that cannot reach a hook at runtime: types, JSX member
- * tags, and value-discarding operators, such as `React.ReactNode`,
- * `typeof React`, `<React.Fragment>`, or `void React`.
- */
 function isInertNamespaceUse(identifier: Node, parent: Node): boolean {
 	return (
 		(parent.type === "TSQualifiedName" && parent.left === identifier) ||
@@ -56,12 +51,8 @@ function isInertNamespaceUse(identifier: Node, parent: Node): boolean {
 }
 
 /**
- * Keeps direct React effect hooks out of product code. Bindings are resolved
- * through scope analysis, so renamed imports, namespace or default imports,
- * computed members, destructuring, namespace aliases, detached references,
- * and re-exports are all reported at the site that obtains the hook. Any other
- * use of React's namespace (exporting, spreading, assigning, or passing it) is
- * reported too, because the hooks would escape this analysis.
+ * Any use of React's namespace beyond a hook reference (exporting, spreading, assigning, or passing
+ * it) is reported too, because the hooks would escape this analysis.
  */
 const noReactEffects = defineRule({
 	meta: {
@@ -268,10 +259,7 @@ const extensionlessImportExpressions = defineRule({
 	},
 });
 
-/**
- * An app module that only re-exports other modules is a barrel. Apps import a
- * component from its own file, so the folder tree stays the map of the code.
- */
+/** Apps import a component from its own file, so the folder tree stays the map of the code. */
 const noAppBarrels = defineRule({
 	meta: {
 		type: "suggestion",
@@ -297,7 +285,6 @@ const noAppBarrels = defineRule({
 	},
 });
 
-/** `X` when `node` is `typeof X === "object"` (or `!==` when `negated`), else undefined. */
 function typeofObjectSubject(node: Node, negated: boolean): string | undefined {
 	if (node.type !== "BinaryExpression") return undefined;
 	if (node.operator !== (negated ? "!==" : "===")) return undefined;
@@ -308,10 +295,6 @@ function typeofObjectSubject(node: Node, negated: boolean): string | undefined {
 	return expressionText(check.argument);
 }
 
-/**
- * `X` when `node` is `Array.isArray(X)`, or `!Array.isArray(X)` when `negated` is false. `arrays`
- * holds the names that are the array module: the global `Array` and effect's `Array` imports.
- */
 function isArraySubject(
 	node: Node,
 	negated: boolean,
@@ -330,10 +313,6 @@ function isArraySubject(
 	return argument ? expressionText(argument) : undefined;
 }
 
-/**
- * `X` when `node` excludes null: `X !== null`, `X != null` or a truthy `X`/`Boolean(X)`; when
- * `negated`, the inclusion `X === null`, `X == null`, `!X` or `!Boolean(X)`.
- */
 function nullCheckSubject(node: Node, negated: boolean): string | undefined {
 	if (node.type === "BinaryExpression") {
 		const operators = negated ? ["===", "=="] : ["!==", "!="];
@@ -375,8 +354,7 @@ function logicalOperands(node: Node, operator: "&&" | "||"): Node[] {
 }
 
 /**
- * `typeof x === "object" && x !== null && !Array.isArray(x)` is `Predicate.isObject(x)`
- * from effect. Hand-rolled copies of it drift into a dozen `isRecord` helpers. A check that
+ * Hand-rolled copies of `Predicate.isObject` drift into a dozen `isRecord` helpers. A check that
  * keeps null, or calls some other `isArray`, is not this predicate and is left alone.
  */
 const preferPredicateIsObject = defineRule({
@@ -424,10 +402,6 @@ const preferPredicateIsObject = defineRule({
 	},
 });
 
-/**
- * A lint or Effect diagnostic suppression must say why the rule does not apply
- * here: `oxlint-disable-next-line rule -- reason`.
- */
 const suppressionDirective =
 	/^\s*(?:(?:oxlint|eslint)-disable(?:-next-line|-line)?|@effect-diagnostics(?:-next-line)?)(?=\s|$)/u;
 

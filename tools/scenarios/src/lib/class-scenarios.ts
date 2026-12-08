@@ -1,4 +1,3 @@
-// Maintained scenario literals are trusted fixture data; invalid construction is a fixture defect.
 import { Result } from "effect";
 import {
 	type ClassDiagram,
@@ -53,24 +52,18 @@ interface ClassScenarioClass {
 interface ClassScenarioRelationship {
 	readonly kind: ClassRelationshipKind;
 	/**
-	 * Every kind the prompt allows, `kind` first. Pasted source cannot tell an
-	 * association from an aggregation or composition unless the asker says so.
+	 * Pasted source cannot tell an association from an aggregation or composition unless the asker
+	 * says so.
 	 */
 	readonly kinds?: readonly ClassRelationshipKind[];
 	readonly from: string;
 	readonly to: string;
-	/** Accepted multiplicities at each end, `|`-separated; none when the prompt states none. */
 	readonly fromMultiplicity?: string;
 	readonly toMultiplicity?: string;
-	/** Ends whose multiplicity the prompt leaves open: any multiplicity, or none, passes. */
 	readonly open?: readonly ("from" | "to")[];
 	readonly fromRole?: string;
 	readonly toRole?: string;
 	readonly navigable?: boolean;
-	/**
-	 * A relationship the prompt leaves to the reader, such as a field typed by an
-	 * enum: it may be left out, but drawn, it must be one the prompt allows.
-	 */
 	readonly optional?: boolean;
 }
 
@@ -90,7 +83,6 @@ export interface ClassScenario {
 	readonly title: string;
 }
 
-/** Types compare without case or spaces, so `List<Item>` matches `list<item>`. */
 const typeKey = (text: string) => text.toLowerCase().replace(/\s+/gu, "");
 const typeMatches = (found: string | undefined, accepted: readonly string[]) =>
 	found !== undefined && accepted.some((type) => typeKey(type) === typeKey(found));
@@ -107,17 +99,8 @@ function classMatches(node: ClassNode, expected: ClassScenarioClass): boolean {
 	return expected.names.some((name) => names.has(key(name)));
 }
 
-/** Kinds whose direction carries no meaning: an association may be written either way. */
 const UNDIRECTED: ReadonlySet<ClassRelationshipKind> = new Set(["association"]);
 
-/**
- * Class checks score what the prompt states, each on its own: every class and
- * its kind, every attribute with its type, visibility and static marker, every
- * method with its parameter types, return type, visibility and markers, no
- * class or relationship the prompt does not state, and every relationship
- * between the right classes, of the right kind and in the right direction, with
- * the multiplicities, roles and navigability it states at each end.
- */
 export function classScenarioChecks(
 	scenario: ClassScenario,
 	diagram: ClassDiagram,
@@ -212,7 +195,6 @@ export function classScenarioChecks(
 	const relationshipChecks = relationships.flatMap((expected, index): ScenarioCheck[] => {
 		const [from, to] = [matched.get(expected.from), matched.get(expected.to)];
 		const label = `${classes[expected.from]!.names[0]} to ${classes[expected.to]!.names[0]}`;
-		// Each relationship joining the two classes, read from the expected `from` end.
 		const joined =
 			from && to
 				? diagram.relationships.flatMap((relationship) => {
@@ -227,7 +209,6 @@ export function classScenarioChecks(
 			({ relationship, reversed }) =>
 				kinds.includes(relationship.kind) && (!reversed || UNDIRECTED.has(relationship.kind)),
 		);
-		// An optional relationship left out passes every check of its own.
 		const absent = expected.optional === true && joined.length === 0;
 		const end = (way: (typeof kinded)[number], side: "from" | "to") => {
 			const actual = way.reversed ? (side === "from" ? "to" : "from") : side;
@@ -327,15 +308,8 @@ export function classScenarioChecks(
 	];
 }
 
-/** A drawn end label belongs to its end when it sits this near the end's tip. */
 const END_LABEL_REACH = 110;
 
-/**
- * The drawn scene says what the diagram says: each class's name band carries
- * its keyword and name, its compartments list every member as UML writes it,
- * and each relationship's line runs from `from` to `to` with its kind's heads
- * and dashes, its multiplicities and roles drawn beside the right ends.
- */
 export function classDrawnCheck(diagram: ClassDiagram, scene: CanvasSpec): ScenarioCheck {
 	const texts = new Map(
 		scene.elements.flatMap((element) =>
@@ -406,15 +380,10 @@ export function classDrawnCheck(diagram: ClassDiagram, scene: CanvasSpec): Scena
 	};
 }
 
-/**
- * Every multiplicity, role and relationship name stands clear: of every class
- * box, of every line and of every other label.
- */
 export function classClearanceCheck(scene: CanvasSpec): ScenarioCheck {
 	const boxes = scene.elements.flatMap((element) =>
 		element.type === "node" && element.kind === "class" ? [element] : [],
 	);
-	// A class's name is bound to its band; every relationship's labels carry its namespace.
 	const labels = scene.elements.flatMap((element) =>
 		element.type === "text" &&
 		element.containerId === undefined &&
@@ -484,12 +453,11 @@ type ClassDefinition = readonly [
 	key: string,
 	names: readonly string[],
 	kind: ClassKind,
-	/** Members as UML writes them; `a|b` accepts either type. */
+	/** `a|b` accepts either type. */
 	attributes: readonly string[],
 	methods: readonly string[],
 ];
 type RelationshipDefinition = readonly [
-	/** The fixture's kind, or every kind the prompt allows with the fixture's first. */
 	kind: ClassRelationshipKind | readonly [ClassRelationshipKind, ...ClassRelationshipKind[]],
 	from: string,
 	to: string,

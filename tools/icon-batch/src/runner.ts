@@ -17,7 +17,6 @@ export interface RunOptions {
 	readonly concurrency: number;
 	/** No draw starts once spend, with what is in flight, could pass this. */
 	readonly spendCapUsd: number;
-	/** First author, then a separate stronger draw if the mark is not recognized. */
 	readonly authors: { readonly first: BatchAuthor; readonly retry: IconAuthorModel };
 	/** A draw that dies is kept as a failed attempt charged at its ceiling. */
 	readonly draw: (
@@ -42,7 +41,6 @@ interface RunOutcome {
 export class BatchWriteError extends Data.TaggedError("BatchWriteError")<{
 	readonly message: string;
 	readonly spentUsd: number;
-	/** Full replacements for mark records that could not be saved. */
 	readonly unwritten: readonly MarkRecord[];
 	readonly cause: unknown;
 }> {}
@@ -71,9 +69,8 @@ function settle(mark: CatalogMark, attempts: readonly StoredAttempt[], final: bo
 const messageOf = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
 
 /**
- * Draw the marks, holding each attempt's ceiling against the spend cap. Once
- * admitted, a draw and its checkpoint run uninterruptibly, so a run that is
- * interrupted or stops on a write failure still records every paid draw.
+ * Once admitted, a draw and its checkpoint run uninterruptibly, so a run that is interrupted or
+ * stops on a write failure still records every paid draw.
  */
 export const runBatch = Effect.fn("sketchi.iconBatch.run")(function* (options: RunOptions) {
 	const ceiling = options.ceilingUsd ?? ((author) => attemptCeilingUsd(author));
@@ -148,7 +145,6 @@ export const runBatch = Effect.fn("sketchi.iconBatch.run")(function* (options: R
 	});
 
 	const plan: readonly BatchAuthor[] = [options.authors.first, options.authors.retry];
-	/** One attempt from admission to checkpoint: the mark's attempts if it needs another, else undefined. */
 	const drawAttempt = (
 		mark: CatalogMark,
 		author: BatchAuthor,

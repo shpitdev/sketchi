@@ -16,13 +16,10 @@ export type FlowchartConnection = Pick<
 export type ExpectedEdge = FlowchartScenario["assertions"]["requiredEdges"][number];
 type RequiredStep = FlowchartScenario["assertions"]["requiredNodes"][number];
 type FlowchartNode = FlowchartDiagram["nodes"][number];
-/** Whether a model connection's first-hop caption answers the expected branch. */
 export type BranchMatcher = (edge: FlowchartConnection, expected: ExpectedEdge) => boolean;
 
 export interface FlowchartStepMatches {
-	/** Every model node that can stand for each required step. */
 	readonly matchedNodes: Map<string, Set<string>>;
-	/** The model diagram with merged check-decisions split into their two steps. */
 	readonly graph: FlowchartDiagram;
 	/** Edge-step witnesses are semantic steps, not additional drawn nodes or edges. */
 	readonly edgeStepCount: number;
@@ -34,7 +31,6 @@ export interface FlowchartStepMatches {
 const MAX_CHAIN_NODES = 2;
 const ENTRY_HOSTING_WORDS = flowchartContentWords("host serve route deploy run");
 
-/** The groups around a model node, innermost first; a loop stops the walk. */
 export function flowchartGroupsAround(
 	diagram: Pick<FlowchartDiagram, "groups">,
 	node: Pick<FlowchartNode, "group">,
@@ -49,11 +45,6 @@ export function flowchartGroupsAround(
 	return around;
 }
 
-/**
- * Entry nodes that each name a declared part, together naming every part.
- * A part may instead name a group around the node that owns the entry
- * (`Next.js page receives question` inside a `Vercel` group).
- */
 function flowchartNamesEntryParts(
 	diagram: Pick<FlowchartDiagram, "groups">,
 	nodes: readonly FlowchartNode[],
@@ -102,7 +93,6 @@ function question(label: string): string {
 	return label.replaceAll("?", "");
 }
 
-/** The label names the step, or for an action, its object without the leading verb. */
 function namesStepLabel(label: string, step: RequiredStep): boolean {
 	if (step.entryParts) {
 		return step.entryParts.every((part) => flowchartLabelMatches(label, part.labels));
@@ -129,7 +119,6 @@ function namesStepLabel(label: string, step: RequiredStep): boolean {
 	);
 }
 
-/** Only waiting/retrying actions can live on a return edge, never arbitrary work. */
 function isLoopAction(step: RequiredStep): boolean {
 	if (step.kind !== "process") return false;
 	const [verb, next, ...rest] = flowchartLabelWords(step.label);
@@ -143,7 +132,6 @@ function isLoopAction(step: RequiredStep): boolean {
 	);
 }
 
-/** The text shares a content word with one of the alternatives. */
 function sharesWord(text: string, alternatives: readonly string[]): boolean {
 	return alternatives.some((alternative) =>
 		flowchartLabelWords(alternative).some((word) => flowchartLabelMatches(text, [word])),
@@ -154,7 +142,6 @@ function isYesNo(label: string | undefined): label is "yes" | "no" {
 	return label === "yes" || label === "no";
 }
 
-/** The branch caption states the expected answer, not just a bare yes/no. */
 function statesBranch(label: string, decision: RequiredStep, expected: ExpectedEdge): boolean {
 	const stated = (expected.labels ?? []).filter((alternative) => !isYesNo(alternative));
 	return (
@@ -163,13 +150,6 @@ function statesBranch(label: string, decision: RequiredStep, expected: ExpectedE
 	);
 }
 
-/**
- * A decision labeled with a stated check (`Check supplier availability`)
- * whose branches state exactly the next decision's outcomes
- * (`Available`/`Unavailable` for `Supplier available?`) keeps both steps.
- * It is split into the check and that decision so ownership stays exclusive.
- * Bare yes/no branches do not state the decision and keep failing.
- */
 function splitMergedChecks(scenario: FlowchartScenario, diagram: FlowchartDiagram) {
 	const { requiredEdges, requiredNodes } = scenario.assertions;
 	const steps = new Map(requiredNodes.map((step) => [step.id, step]));
@@ -229,7 +209,6 @@ function splitMergedChecks(scenario: FlowchartScenario, diagram: FlowchartDiagra
 	return { graph: { ...diagram, nodes, edges }, splits };
 }
 
-/** Match model nodes to required steps, including the structural forms below. */
 export function matchFlowchartSteps(
 	scenario: FlowchartScenario,
 	diagram: FlowchartDiagram,
@@ -255,8 +234,6 @@ export function matchFlowchartSteps(
 		}
 		return false;
 	};
-	// A decision asked by its opposite condition (`Receipt missing?` for
-	// `Receipt attached?`) is that decision with its yes and no swapped.
 	const inverted = new Map<string, Set<string>>();
 	for (const step of requiredNodes) {
 		if (!step.inverseLabels) continue;
@@ -322,9 +299,6 @@ export function matchFlowchartSteps(
 		for (const step of stepIds) matchedNodes.get(step)!.add(node);
 	}
 
-	// The stated first event may be drawn as a start plus up to two plain
-	// actions (`Request reaches Vercel → Next.js page receives the question`).
-	// Their combined labels must match; the chain's last node owns the step.
 	for (const start of graph.nodes.filter((node) => node.kind === "start")) {
 		const chain = [start];
 		const captions: string[] = [];
@@ -367,9 +341,6 @@ export function matchFlowchartSteps(
 		}
 	}
 
-	// Likewise the stated final outcome may be drawn as up to two plain actions
-	// and a terminal end (`Hosted artifact → Artifact response`). Their combined
-	// labels must match; the end owns the step.
 	for (const end of graph.nodes.filter(
 		(node) => node.kind === "end" && outgoing(node.id).length === 0,
 	)) {
@@ -391,9 +362,6 @@ export function matchFlowchartSteps(
 		}
 	}
 
-	// A branch target qualified by its decision: `Severity? → Monitoring` on
-	// the `Low` branch is `Monitoring low severity`. The target and the branch
-	// must each contribute a criterion word, and the target alone names no step.
 	for (const node of graph.nodes) {
 		if (namesStep(node.label)) continue;
 		for (const edge of incoming(node.id)) {
@@ -413,10 +381,6 @@ export function matchFlowchartSteps(
 		}
 	}
 
-	// A dimension question answered by its branch values (`Risk level?` with
-	// `High`/`Low`) is the decision `Risk high?` when its label plus one branch
-	// label states the criterion. A node whose own label already names a step
-	// is that step merged with a decision, handled by splitMergedChecks.
 	const dimensionLabel = (nodeId: string, branch: string) =>
 		`${question(byId.get(nodeId)?.label ?? "")} ${branch}`;
 	const dimensionSteps = new Map<string, Set<string>>();
@@ -477,8 +441,6 @@ export function matchFlowchartSteps(
 		const decision = steps.get(expected.sourceId);
 		if (!label || decision?.kind !== "decision") return false;
 		if (!isYesNo(expected.label)) {
-			// A value question (`Cache hit?`) answers yes for the value it names
-			// and no for the only other value (`miss`).
 			const siblings = requiredEdges.filter(
 				(other) => other.sourceId === expected.sourceId && other !== expected && other.labels,
 			);
@@ -492,8 +454,6 @@ export function matchFlowchartSteps(
 			);
 		}
 		if (flowchartBranchRestates(label, decision.label, expected.label)) return true;
-		// Branches of a dimension question carry values: the one completing the
-		// criterion answers yes (`High` for `Risk high?`); any other value answers no.
 		if (!dimensionSteps.get(edge.source)?.has(decision.id)) return false;
 		const completes = flowchartLabelMatches(dimensionLabel(edge.source, label), decision.labels);
 		return expected.label === "yes"
@@ -598,8 +558,6 @@ export function matchFlowchartSteps(
 			const words = flowchartLabelWords(edge.label!);
 			const leadingAnswer = words[0] === "yes" || words[0] === "hit";
 			const bareAnswer = words.length === 1 && leadingAnswer;
-			// After its answer, a caption may state just the outcome's object
-			// (`yes: cached answer`); the shared end supplies the action.
 			const stated = leadingAnswer
 				? edge.label!.replace(/^\W*(?:yes|hit)\b[\s:;,.()\-–—]*/iu, "").replace(/\W+$/u, "")
 				: edge.label!;

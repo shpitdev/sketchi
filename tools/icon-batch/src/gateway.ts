@@ -21,13 +21,7 @@ export interface GatewayAccess {
 	readonly fetch?: typeof fetch;
 }
 
-/**
- * The Worker's AI binding over HTTPS: the same provider requests, sent to the
- * gateway's provider routes with an authenticated-gateway token, so the
- * gateway answers with the provider keys it stores. Each response's log id
- * goes to `onLog`, so its cost can be read back. `onDispatch` counts requests
- * handed to fetch, even if no response or log ID comes back.
- */
+/** `onDispatch` counts requests handed to fetch, even if no response or log ID comes back. */
 export function httpGateway(
 	access: GatewayAccess,
 	track: { readonly onDispatch: () => void; readonly onLog: (logId: string) => void },

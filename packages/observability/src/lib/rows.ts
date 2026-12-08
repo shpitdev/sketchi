@@ -20,7 +20,6 @@ export interface TelemetryLogEvent {
 	readonly seq: number;
 	readonly time: string;
 	readonly type: "log";
-	/** Message parts that were neither text nor a record of fields. */
 	readonly values?: readonly JsonValue[];
 }
 
@@ -127,9 +126,8 @@ function rowBytes(row: TelemetrySpanRow): number {
 }
 
 /**
- * The rows that hold `span`. Usually one. When the span is larger than a row, its
- * attributes, events, error message, error and cause continue in order across rows
- * that share the span's other columns; concatenating each by `part_index` restores it.
+ * A span larger than a row continues its attributes, events, error message, error and cause in
+ * order across rows that share its other columns; concatenating each by `part_index` restores it.
  */
 export function spanRows(span: TelemetrySpan, maxRowBytes = MAX_ROW_BYTES): TelemetrySpanRow[] {
 	const content: Record<ContentColumn, string | undefined> = {
@@ -204,7 +202,6 @@ export function spanRows(span: TelemetrySpan, maxRowBytes = MAX_ROW_BYTES): Tele
 	}));
 }
 
-/** Groups rows into requests that each stay within Pipelines' request limit. */
 export function rowBatches(
 	rows: readonly TelemetrySpanRow[],
 	maxBatchBytes = MAX_BATCH_BYTES,

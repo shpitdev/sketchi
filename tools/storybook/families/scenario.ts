@@ -1,4 +1,3 @@
-/** The expected diagram of the scenario with this id; an unknown id fails the story file. */
 export function scenarioDiagram<Diagram>(
 	scenarios: readonly { readonly id: string; readonly expectedDiagram: Diagram }[],
 	id: string,

@@ -1,5 +1,4 @@
 import { type CanvasSpec } from "@sketchi/drawing";
-// Maintained scenario literals are trusted fixture data; invalid construction is a fixture defect.
 import { Result } from "effect";
 import {
 	type ErCardinality,
@@ -18,7 +17,6 @@ import { key } from "./text-keys";
 
 interface ErScenarioField {
 	readonly name: string;
-	/** Accepted spellings of its type; omitted when the prompt states none. */
 	readonly types?: readonly string[];
 	readonly pk: boolean;
 	readonly fk: boolean;
@@ -31,11 +29,6 @@ interface ErScenarioEntity {
 	readonly fields: readonly ErScenarioField[];
 }
 
-/**
- * A relationship the prompt states, between entities by key, through the
- * named field at each end when it names one, with the cardinalities that read
- * as what the prompt states at each end, the stated one first.
- */
 interface ErScenarioRelationship {
 	readonly from: { readonly entity: string; readonly field?: string };
 	readonly to: { readonly entity: string; readonly field?: string };
@@ -77,8 +70,8 @@ function describeEnd(
 }
 
 /**
- * The field a drawn end attaches to: the one it names or, opposite an end that
- * names one, its entity's single primary key, as the renderer attaches it.
+ * Mirrors the renderer: opposite an end that names a field, an unnamed end attaches to its entity's
+ * single primary key.
  */
 function drawnField(
 	diagram: ErDiagram,
@@ -95,13 +88,6 @@ function drawnField(
 	};
 }
 
-/**
- * ER checks score what the prompt states, each on its own: every entity, every
- * field of it with its type and its exact key and null markers, no entity or
- * relationship the prompt does not state, and every relationship between the
- * right entities through the right fields, with the right cardinality at each
- * end, written in either direction.
- */
 export function erScenarioChecks(scenario: ErScenario, diagram: ErDiagram): ScenarioCheck[] {
 	const { entities, relationships } = scenario.assertions;
 	const matched = new Map(
@@ -176,7 +162,6 @@ export function erScenarioChecks(scenario: ErScenario, diagram: ErDiagram): Scen
 		(expected.field === undefined ||
 			(drawn.field !== undefined && key(drawn.field) === key(expected.field)));
 	const relationshipChecks = relationships.flatMap((expected, index) => {
-		// Each relationship as written and reversed, with the cardinality at each end.
 		const ways = diagram.relationships.flatMap((relationship) => {
 			const from = drawnField(diagram, relationship.from, relationship.to);
 			const to = drawnField(diagram, relationship.to, relationship.from);
@@ -233,7 +218,6 @@ export function erScenarioChecks(scenario: ErScenario, diagram: ErDiagram): Scen
 	];
 }
 
-/** The arrowhead the renderer draws for each cardinality, and whether it adds a ring. */
 const DRAWN_HEADS: Readonly<Record<ErCardinality, readonly [string, boolean]>> = {
 	one: ["crowfoot_one", false],
 	"zero-or-one": ["crowfoot_one", true],
@@ -242,12 +226,6 @@ const DRAWN_HEADS: Readonly<Record<ErCardinality, readonly [string, boolean]>> =
 	"zero-or-many": ["crowfoot_many", true],
 };
 
-/**
- * The drawn scene says what the diagram says: each table's name band names its
- * entity, its columns list every field, key marker and type in order, and each
- * relationship's line ends in the head of its cardinality at each table, with
- * a ring on its line at each optional end.
- */
 export function erDrawnCheck(diagram: ErDiagram, scene: CanvasSpec): ScenarioCheck {
 	const texts = new Map(
 		scene.elements.flatMap((element) =>
@@ -285,7 +263,6 @@ export function erDrawnCheck(diagram: ErDiagram, scene: CanvasSpec): ScenarioChe
 			continue;
 		}
 		const from = parseErEnd(relationship.from).entity;
-		// A ring belongs to an end when it sits on that end's own first run, near its tip.
 		const ringOn = (tip: { x: number; y: number }, next: { x: number; y: number }) => {
 			const length = Math.hypot(next.x - tip.x, next.y - tip.y) || 1;
 			const [dx, dy] = [(next.x - tip.x) / length, (next.y - tip.y) / length];
@@ -338,7 +315,6 @@ type EntityDefinition = readonly [
 	/** Fields on one line each, `name type markers`; `a|b` accepts either type. */
 	fields: readonly string[],
 ];
-/** A cardinality, or every one that reads as the prompt's, the fixture's first. */
 type CardinalityDefinition = ErCardinality | readonly [ErCardinality, ...ErCardinality[]];
 type RelationshipDefinition = readonly [
 	from: string,
@@ -435,7 +411,6 @@ function defineErScenario(definition: ErScenarioDefinition): ErScenario {
 	};
 }
 
-// Tables the pasted DDL states.
 const shopEntities: readonly EntityDefinition[] = [
 	["customers", ["customers", "customer"], ["id uuid PK", "email text UK", "name text"]],
 	[

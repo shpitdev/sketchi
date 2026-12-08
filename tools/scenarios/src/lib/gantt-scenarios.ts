@@ -1,4 +1,3 @@
-// Maintained scenario literals are trusted fixture data; invalid construction is a fixture defect.
 import { Result } from "effect";
 import {
 	estimateTextWidth,
@@ -26,14 +25,12 @@ import { type ScenarioCheck } from "./evaluate";
 interface GanttScenarioTask {
 	/** The key the scenario uses for it; model ids may differ. */
 	readonly key: string;
-	/** Accepted labels; the first is the prompt's own. */
 	readonly labels: readonly string[];
 	readonly start: string;
 	/** Last day, inclusive; equal to start for a milestone. */
 	readonly last: string;
 	readonly milestone: boolean;
 	readonly phase?: string;
-	/** Keys of the tasks that must finish first. */
 	readonly dependsOn: readonly string[];
 	readonly progress?: number;
 }
@@ -50,7 +47,6 @@ export interface GanttScenario {
 	readonly expectedDiagram: GanttDiagram;
 	readonly assertions: {
 		readonly tasks: readonly GanttScenarioTask[];
-		/** Phase names in the prompt's order. */
 		readonly phases: readonly string[];
 		readonly today?: string;
 	};
@@ -1144,7 +1140,6 @@ const normalize = (value: string) =>
 		.replace(/[^\p{L}\p{N}]+/gu, " ")
 		.trim();
 
-/** The model's task for each prompt task, matched by label. */
 function matchTasks(
 	scenario: GanttScenario,
 	diagram: GanttDiagram,
@@ -1168,10 +1163,6 @@ function lastDay(task: GanttTask): string | undefined {
 	return formatGanttDay(schedule.milestone ? schedule.start : schedule.end - 1);
 }
 
-/**
- * The model's own spec states every task, date, duration, milestone, phase,
- * dependency and percent the prompt gives, and invents no dependency.
- */
 export function ganttScenarioChecks(
 	scenario: GanttScenario,
 	diagram: GanttDiagram,
@@ -1271,15 +1262,8 @@ export function ganttScenarioChecks(
 	return checks;
 }
 
-/** Marks may sit this far off their dates, in days. */
 const DAY_TOLERANCE = 0.02;
 
-/**
- * The drawn chart is to scale and connected: each bar spans its dates and each
- * milestone sits on its day, read off the axis gridlines, the gridlines cover
- * the plan, and every dependency is an arrow from its predecessor's mark to
- * its successor's.
- */
 export function ganttGeometryCheck(diagram: GanttDiagram, scene: CanvasSpec): ScenarioCheck {
 	const readout = readGanttScene(scene);
 	const problems: string[] = [];
@@ -1324,11 +1308,6 @@ export function ganttGeometryCheck(diagram: GanttDiagram, scene: CanvasSpec): Sc
 	};
 }
 
-/**
- * Fidelity graded on what is drawn: every prompt task's label and date caption,
- * each under its phase's header in the prompt's order, every milestone as a
- * diamond, every stated dependency as an arrow, and the Today line on its day.
- */
 export function ganttDrawnDataCheck(
 	scenario: GanttScenario,
 	diagram: GanttDiagram,
@@ -1400,7 +1379,6 @@ interface Box {
 	readonly bottom: number;
 }
 
-/** Strictly inside a mark: its rectangle, or for a milestone its diamond. */
 function inside(box: Box & { readonly diamond?: boolean }, x: number, y: number, slack = 0.5) {
 	if (box.diamond) {
 		const halfWidth = (box.right - box.left) / 2;
@@ -1427,11 +1405,6 @@ function segmentEnters(box: Box, from: { x: number; y: number }, to: { x: number
 				Math.min(from.y, to.y) < box.bottom - 0.5;
 }
 
-/**
- * Nothing collides: no text overlaps other text or a mark,
- * no dependency runs through a mark or text, and no gridline, axis or Today
- * line crosses text.
- */
 export function ganttClearanceCheck(scene: CanvasSpec): ScenarioCheck {
 	const texts: Box[] = scene.elements.flatMap((element) => {
 		if (element.type !== "text") return [];
@@ -1509,16 +1482,13 @@ export function ganttClearanceCheck(scene: CanvasSpec): ScenarioCheck {
 	};
 }
 
-/** Bars narrower than this, with this many dependencies arriving or leaving, have no room for each apart. */
 const SLIVER_WIDTH = 12;
 const SLIVER_ROUTES = 4;
-/** Another route keeps this far from an arrowhead's last 12 pixels. */
 const HEAD_GAP = 4;
 const HEAD_LENGTH = 12;
 
 type Run = { readonly from: ScenePoint; readonly to: ScenePoint };
 
-/** How far two parallel runs overlap along their length, when they lie closer than `gap`. */
 function sideBySide(a: Run, b: Run, gap: number): number {
 	const horizontal = Math.abs(a.from.y - a.to.y) < 0.01;
 	if (horizontal !== Math.abs(b.from.y - b.to.y) < 0.01) return 0;
@@ -1533,7 +1503,6 @@ function sideBySide(a: Run, b: Run, gap: number): number {
 	return Math.min(aHigh!, bHigh!) - Math.max(aLow!, bLow!);
 }
 
-/** Where a route's last straight stretch begins: the index of its first run in line with its last. */
 function stemStart(runs: readonly Run[]): number {
 	const level = (run: Run) => Math.abs(run.from.y - run.to.y) < 0.01;
 	let index = runs.length - 1;
@@ -1549,12 +1518,8 @@ function stemStart(runs: readonly Run[]): number {
 }
 
 /**
- * Dependencies that read ambiguously: a route through another's arrowhead, two routes on one
- * line (routes out of one predecessor may share their first run, and routes into one successor
- * their last, all of it and their arrowhead when one joined the other's), or a loop back behind
- * a predecessor its successor alone waits on, in the next row and starting after it ends, which
- * always has a forward route unless the predecessor is a sliver crowded by its other
- * dependencies.
+ * Routes out of one predecessor may share their first run, and routes into one successor their
+ * last.
  */
 function ganttRouteProblems(scene: CanvasSpec, marks: readonly Box[]): string[] {
 	const arrows = scene.elements.flatMap((element) => (element.type === "arrow" ? [element] : []));
@@ -1583,7 +1548,6 @@ function ganttRouteProblems(scene: CanvasSpec, marks: readonly Box[]): string[] 
 			if (other === arrow) continue;
 			const theirs = runs(other.points);
 			const otherEnd = other.points.at(-1)!;
-			// One route joined the other's last run: both end in one arrowhead.
 			const joint =
 				arrow.targetNodeId === other.targetNodeId &&
 				Math.hypot(end.x - otherEnd.x, end.y - otherEnd.y) < 0.01;

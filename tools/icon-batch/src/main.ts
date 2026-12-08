@@ -21,7 +21,6 @@ const catalogRoot = join(workspaceRoot, "packages/icons/catalog");
 const recipesDir = join(catalogRoot, "recipes");
 const runRoot = (run: string) => join(workspaceRoot, ".memory/icon-batch", run);
 
-/** A bad flag, file or environment value, reported without a stack. */
 class UsageError extends Schema.TaggedError<UsageError, { readonly brand: unique symbol }>()(
 	"UsageError",
 	{ message: Schema.String },

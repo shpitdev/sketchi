@@ -1,5 +1,4 @@
 import { type CanvasSpec } from "@sketchi/drawing";
-// Maintained scenario literals are trusted fixture data; invalid construction is a fixture defect.
 import { Result } from "effect";
 import {
 	isWireframeContainer,
@@ -18,13 +17,11 @@ import { type ScenarioCheck } from "./evaluate";
 import type { DiagramScenarioDifficulty } from "./diagram-scenarios";
 import { key, withoutSpaces } from "./text-keys";
 
-/** A screen the prompt states: the names it may go by (any, when it names none) and its device. */
 interface WireframeScenarioScreen {
 	readonly names: readonly string[];
 	readonly device: WireframeDevice;
 }
 
-/** A container a stated component sits in: one of these kinds, or one titled one of these. */
 interface WireframeScenarioContainer {
 	readonly types?: readonly WireframeComponentType[];
 	readonly titles?: readonly string[];
@@ -32,32 +29,23 @@ interface WireframeScenarioContainer {
 
 interface WireframeScenarioComponent {
 	readonly key: string;
-	/** The screen it sits on, by key; the only screen when omitted. */
 	readonly screen?: string;
-	/** The kinds that draw it; aliases (a switch is a toggle) resolve to these. */
 	readonly types: readonly WireframeComponentType[];
-	/** What it shows, in whichever field its kind shows words: label, placeholder, value or text. */
 	readonly texts?: readonly string[];
-	/** A title it carries itself or takes from the card or section around it, or the heading just above it. */
 	readonly titled?: readonly string[];
-	/** An amount it, or anything inside it, shows in any spelling: $48,200 or $48.2k. */
 	readonly amount?: string;
 	readonly inside?: WireframeScenarioContainer;
 	readonly state?: {
 		readonly variant?: "primary" | "secondary";
 		readonly checked?: boolean;
-		/** What a field shows filled in; a placeholder showing it also reads as stated. */
 		readonly value?: readonly string[];
 		readonly placeholder?: readonly string[];
 		readonly active?: string;
 	};
-	/** Its items in order: nav items, tabs or breadcrumbs (order:), list items (list:) or a table's columns (columns:). */
 	readonly items?: readonly string[];
-	/** Where the prompt places it on its screen; "bottom" is scored by `side:<screen>-bottom`. */
 	readonly placement?: "bottom";
 }
 
-/** A predicate on where stated components sit relative to one another. */
 interface WireframeScenarioSide {
 	readonly id: string;
 	readonly message: string;
@@ -68,10 +56,8 @@ export interface WireframeScenario {
 	readonly assertions: {
 		readonly screens: Readonly<Record<string, WireframeScenarioScreen>>;
 		readonly components: readonly WireframeScenarioComponent[];
-		/** Stated reading orders, by component key. */
 		readonly orders: Readonly<Record<string, readonly string[]>>;
 		readonly sides: readonly WireframeScenarioSide[];
-		/** Controls the prompt says open another screen: a component key and a screen key. */
 		readonly navigations: readonly { readonly from: string; readonly to: string }[];
 	};
 	readonly description: string;
@@ -85,7 +71,6 @@ export interface WireframeScenario {
 	readonly title: string;
 }
 
-/** The number an amount states, in any spelling: "$48,200", "48.2k" and "$48.2K" are 48200. */
 function amountOf(text: string): number | undefined {
 	const match = /(-?\d[\d,]*(?:\.\d+)?)\s*([kmb])?/iu.exec(text.replace(/\s+/gu, " "));
 	if (!match) return undefined;
@@ -97,9 +82,7 @@ function amountOf(text: string): number | undefined {
 interface WireframeLocated {
 	readonly component: WireframeComponent;
 	readonly screen: number;
-	/** Containers around it, innermost first. */
 	readonly ancestors: readonly WireframeComponent[];
-	/** Its position in its screen's reading order: depth first, as drawn top down. */
 	readonly order: number;
 	readonly parent: WireframeComponent | undefined;
 	readonly siblings: readonly WireframeComponent[];
@@ -131,7 +114,6 @@ function locate(diagram: WireframeDiagram): WireframeLocated[] {
 }
 
 interface WireframeScenarioFound {
-	/** The component each stated key matched in the model's diagram. */
 	readonly matches: ReadonlyMap<string, WireframeLocated>;
 	readonly located: readonly WireframeLocated[];
 	readonly diagram: WireframeDiagram;
@@ -141,10 +123,6 @@ const words = (component: WireframeComponent) => wireframeComponentWords(compone
 const sameText = (found: string | undefined, accepted: readonly string[]) =>
 	found !== undefined && accepted.some((text) => key(text) === key(found));
 
-/**
- * A card or section with no title of its own reads as titled by its first
- * heading or text child; that child is then its title, not its content.
- */
 function titleChild(component: WireframeComponent): WireframeComponent | undefined {
 	if ((component.type !== "card" && component.type !== "section") || component.title !== undefined)
 		return undefined;
@@ -155,7 +133,6 @@ function titleChild(component: WireframeComponent): WireframeComponent | undefin
 
 const titleOf = (component: WireframeComponent) => component.title ?? titleChild(component)?.text;
 
-/** The titles a component reads under: its own, its card's or section's, or the heading just above it. */
 function titlesOf(entry: WireframeLocated): string[] {
 	const own = [entry.component.label, titleOf(entry.component)].filter(
 		(value): value is string => value !== undefined,
@@ -184,7 +161,6 @@ function insideHolds(entry: WireframeLocated, container: WireframeScenarioContai
 	);
 }
 
-/** Whether it, or anything inside it other than a card's or section's title child, shows the amount. */
 function amountShown(component: WireframeComponent, amount: string): boolean {
 	const expected = amountOf(amount);
 	const all: WireframeComponent[] = [component];
@@ -204,7 +180,6 @@ function amountShown(component: WireframeComponent, amount: string): boolean {
 	);
 }
 
-/** Item overlap with the stated items, which picks the right nav, tab bar or table. */
 function itemOverlap(component: WireframeComponent, items: readonly string[]): number {
 	const own = (Array.isArray(component.columns) ? component.columns : (component.items ?? [])).map(
 		key,
@@ -231,12 +206,6 @@ function candidates(
 	);
 }
 
-/**
- * What reads as a stated component when nothing of its kind is drawn: a
- * container's title, drawn at the top of the container, as a stated heading or
- * text; and two or more adjacent links as a stated nav whose items are their
- * words in order.
- */
 function standIns(
 	stated: WireframeScenarioComponent,
 	located: readonly WireframeLocated[],
@@ -307,7 +276,6 @@ function atBottomOf(entry: WireframeLocated): boolean {
 	return entry.ancestors.some((ancestor) => ancestor.type === "footer");
 }
 
-/** Controls a reader can operate: each nav item and tab counts on its own. */
 function controlCount(component: Pick<WireframeComponent, "type" | "items">): number {
 	switch (component.type) {
 		case "button":
@@ -328,13 +296,6 @@ function controlCount(component: Pick<WireframeComponent, "type" | "items">): nu
 	}
 }
 
-/**
- * Wireframe checks score what the prompt states, each on its own: every
- * stated screen and its device; every stated component of a kind that draws
- * it, showing its stated words; the container it sits in; its stated state;
- * the items, tabs, breadcrumbs and columns in stated order; stated reading
- * orders and sides; and no control or screen the prompt does not state.
- */
 export function wireframeScenarioChecks(
 	scenario: WireframeScenario,
 	diagram: WireframeDiagram,
@@ -342,7 +303,6 @@ export function wireframeScenarioChecks(
 	const { screens, components, orders, sides, navigations } = scenario.assertions;
 	const located = locate(diagram);
 	const screenKeys = Object.keys(screens);
-	// A screen the prompt does not name is the model's screen in its place; a named one matches by name.
 	const screenIndex = new Map(
 		screenKeys.map((screenKey, at) => {
 			const expected = screens[screenKey]!;
@@ -474,7 +434,6 @@ export function wireframeScenarioChecks(
 	const found: WireframeScenarioFound = { matches, located, diagram };
 	for (const side of sides)
 		checks.push({ id: `side:${side.id}`, passed: side.holds(found), message: side.message });
-	// What the prompt places at the bottom of a screen, scored once per screen.
 	for (const screenKey of screenKeys) {
 		const bottom = components.filter(
 			(entry) => entry.placement === "bottom" && (entry.screen ?? screenKeys[0]) === screenKey,
@@ -489,7 +448,6 @@ export function wireframeScenarioChecks(
 			message: `Expected ${bottom.map(describeStated).join(" and ")} at the bottom of the screen, in its footer.`,
 		});
 	}
-	// Every control the prompt states counts once; anything more is invented.
 	const stated = components.reduce(
 		(sum, entry) =>
 			sum +
@@ -529,11 +487,6 @@ const CONTAINER_TYPES: ReadonlySet<string> = new Set([
 	"grid",
 ]);
 
-/**
- * The drawn scene says what the diagram says: every screen a frame named for
- * it, and every component drawn as its own group showing its words, inside
- * its parent's box and its screen's frame.
- */
 export function wireframeDrawnCheck(diagram: WireframeDiagram, scene: CanvasSpec): ScenarioCheck {
 	const problems: string[] = [];
 	const { layout } = renderWireframeDiagram(diagram);
@@ -553,7 +506,6 @@ export function wireframeDrawnCheck(diagram: WireframeDiagram, scene: CanvasSpec
 				const elements = [...own(path), ...own(`${path}.title`)];
 				const layoutOnly = ["row", "column", "grid", "main", "section"].includes(component.type);
 				if (!layoutOnly && elements.length === 0) problems.push(`${path} ${component.type}`);
-				// Widgets and outlined containers are each one group that moves as one.
 				const group = `group:${screen.id}:${path}`;
 				if (!layoutOnly && own(path).some((element) => !element.groupIds?.includes(group)))
 					problems.push(`${path} ungrouped`);
@@ -567,7 +519,6 @@ export function wireframeDrawnCheck(diagram: WireframeDiagram, scene: CanvasSpec
 					: wireframeComponentWords(component).filter(
 							(word) =>
 								!(component.type === "avatar" && word === component.label) &&
-								// A field shows its value in place of its placeholder.
 								!(
 									component.value !== undefined &&
 									word === component.placeholder &&
@@ -600,7 +551,6 @@ export function wireframeDrawnCheck(diagram: WireframeDiagram, scene: CanvasSpec
 	};
 }
 
-/** Components apart, every text inside its component and clear of others, every screen holding its own. */
 export function wireframeLayoutCheck(scene: CanvasSpec): ScenarioCheck {
 	const issues = wireframeLayoutIssues(scene);
 	return {
@@ -661,13 +611,11 @@ function defineWireframeScenario(definition: WireframeScenarioDefinition): Wiref
 	};
 }
 
-/** The stated component that sits at the bottom of its screen; see `atBottomOf`. */
 const atBottom = (found: WireframeScenarioFound, componentKey: string) => {
 	const entry = found.matches.get(componentKey);
 	return entry !== undefined && atBottomOf(entry);
 };
 
-/** The stated component that sits in a header, or leads its screen above everything else. */
 const atTop = (found: WireframeScenarioFound, componentKey: string) => {
 	const entry = found.matches.get(componentKey);
 	if (!entry) return false;
@@ -675,7 +623,6 @@ const atTop = (found: WireframeScenarioFound, componentKey: string) => {
 	return header !== undefined || entry.order === 0;
 };
 
-/** Two stated components in one row, the first left of the second. */
 const leftOf = (found: WireframeScenarioFound, left: string, right: string) => {
 	const a = found.matches.get(left);
 	const b = found.matches.get(right);

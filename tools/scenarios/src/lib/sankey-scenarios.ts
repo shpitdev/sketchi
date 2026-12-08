@@ -1,5 +1,4 @@
 import { type CanvasSpec } from "@sketchi/drawing";
-// Maintained scenario literals are trusted fixture data; invalid construction is a fixture defect.
 import { Result } from "effect";
 import {
 	parseSankeyDiagram,
@@ -31,7 +30,6 @@ interface SankeyScenarioNode {
 	readonly dropOff: boolean;
 }
 
-/** A flow the prompt states, between nodes by key, with its value in the stated unit. */
 interface SankeyScenarioFlow {
 	readonly source: string;
 	readonly target: string;
@@ -42,10 +40,7 @@ export interface SankeyScenario {
 	readonly assertions: {
 		readonly nodes: Readonly<Record<string, SankeyScenarioNode>>;
 		readonly flows: readonly SankeyScenarioFlow[];
-		/**
-		 * The stated unit's accepted forms, each with what one of it is worth in
-		 * the stated unit: `$k` is 1 and `$` 0.001, so 310000 in dollars is 310 $k.
-		 */
+		/** Each form's worth in the stated unit: `$k` is 1 and `$` 0.001, so $310,000 is 310 $k. */
 		readonly units?: Readonly<Record<string, number>>;
 	};
 	readonly description: string;
@@ -59,7 +54,6 @@ export interface SankeyScenario {
 	readonly title: string;
 }
 
-/** Units compare without case or spaces, keeping symbols: "$K" is "$k", "k$" stays "k$". */
 const unitKey = (text: string) => text.toLowerCase().replace(/[\s-]+/gu, "");
 
 function nodesFor(expected: SankeyScenarioNode, diagram: SankeyDiagram) {
@@ -71,12 +65,6 @@ function nodesFor(expected: SankeyScenarioNode, diagram: SankeyDiagram) {
 	);
 }
 
-/**
- * Sankey checks score what the prompt states, each on its own: every node by
- * label, every flow from its stated source into its stated target with its
- * stated value, the unit, and no node or flow the prompt does not state. A
- * value in another accepted unit passes at its worth in the stated one.
- */
 export function sankeyScenarioChecks(
 	scenario: SankeyScenario,
 	diagram: SankeyDiagram,
@@ -107,7 +95,6 @@ export function sankeyScenarioChecks(
 			message: `Expected a flow of ${flow.value} from "${labelOf(flow.source)}" into "${labelOf(flow.target)}"${links.length > 0 ? `; found ${links.map((link) => link.value).join(", ")}` : ""}.`,
 		};
 	});
-	// Every node is a stated one; only a drop-off may take several nodes, one per stage.
 	const claimed = new Map<string, string[]>();
 	for (const [nodeKey, list] of matched)
 		for (const node of list) claimed.set(node.id, [...(claimed.get(node.id) ?? []), nodeKey]);
@@ -147,13 +134,6 @@ export function sankeyScenarioChecks(
 	];
 }
 
-/**
- * The drawn scene says what the diagram says: a bar for every node labeled
- * with its name and total, a band for every flow from its source's bar into
- * its target's with its value written, band widths in proportion to their
- * values (apart from the documented minimum), and each bar as tall as its
- * fuller side.
- */
 export function sankeyDrawnCheck(diagram: SankeyDiagram, scene: CanvasSpec): ScenarioCheck {
 	const { nodes, bands } = readSankeyScene(scene);
 	const totals = sankeyNodeTotals(diagram);
@@ -218,11 +198,6 @@ export function sankeyDrawnCheck(diagram: SankeyDiagram, scene: CanvasSpec): Sce
 	};
 }
 
-/**
- * No label over another or over a bar or another's band, bands within their
- * gaps, and crossings no heavier than the authored order's, each crossing
- * weighing the product of its two flows' values.
- */
 export function sankeyLayoutCheck(diagram: SankeyDiagram, scene: CanvasSpec): ScenarioCheck {
 	const issues = sankeyLayoutIssues(scene).map((issue) => issue.message);
 	// Each crossing weighs the product of its two flows' values, as a reader sees it.
@@ -247,7 +222,6 @@ export function sankeyLayoutCheck(diagram: SankeyDiagram, scene: CanvasSpec): Sc
 
 type NodeDefinition = readonly [
 	key: string,
-	/** The label as stated, or every form it may take. */
 	labels: string | readonly string[],
 	extra?: { readonly dropOff?: true },
 ];
@@ -291,7 +265,6 @@ function defineSankeyScenario(definition: SankeyScenarioDefinition): SankeyScena
 	};
 }
 
-/** Thousands of dollars, as the prompt states them, or the same amounts in dollars. */
 const THOUSAND_DOLLARS = { $k: 1, k$: 1, thousanddollars: 1, $: 0.001 } as const;
 
 const CLOUD_BUDGET_NODES: readonly NodeDefinition[] = [

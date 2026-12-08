@@ -1,5 +1,3 @@
-// The scenario CLI as Frontierclimb calls it: `--list` for cases, `--scenario <id> --input <file>`
-// for a JSON grade on stdout, exit 0 or 1 for a grade and anything else for a crash.
 import { NodeServices } from "@effect/platform-node";
 import { assert, describe, it } from "@effect/vitest";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -56,7 +54,6 @@ const workDir = Effect.acquireRelease(
 	(directory) => Effect.promise(() => rm(directory, { recursive: true, force: true })),
 );
 
-/** Grade one saved input as Frontierclimb does: write it, run `--input`, decode stdout. */
 function grade(scenarioId: string, input: unknown) {
 	return Effect.scoped(
 		Effect.gen(function* () {
@@ -84,7 +81,6 @@ const failing = (report: { checks: readonly { id: string; passed: boolean }[] })
 
 const onboarding = getFlowchartScenario("sketchi-onboarding-decision-flow");
 
-/** The response a generation model gives: a flowchart document in a titled envelope. */
 function envelope(diagram = onboarding.expectedDiagram) {
 	const { title, ...document } = scenarioFlowchartDocument(diagram);
 	return JSON.stringify({ title, diagram: { type: "flowchart", ...document } });
@@ -356,7 +352,6 @@ describe("generator command", () => {
 			Effect.scoped(
 				Effect.gen(function* () {
 					const pidFile = path.join(yield* workDir, "descendant.pid");
-					// A shell, a parent and a child, both ignoring SIGTERM.
 					const child = "process.on('SIGTERM', () => {}); setInterval(() => {}, 1000);";
 					const parent = [
 						"const { spawn } = require('node:child_process');",

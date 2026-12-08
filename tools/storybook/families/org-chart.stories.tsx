@@ -21,30 +21,24 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** A CEO with an assistant beside her, two leads and their reports, and a dotted-line report. */
 export const Ready: Story = {};
 
-/** Twelve people: three leads under the CEO, each team stacked under its lead. */
 export const Startup: Story = {
 	args: { diagram: scenarioDiagram(orgChartScenarios, "startup-team-org-chart-v2") },
 };
 
-/** Twenty-five people over three levels; a director's eight engineers stack in two columns. */
 export const Department: Story = {
 	args: { diagram: scenarioDiagram(orgChartScenarios, "engineering-department-org-chart-v2") },
 };
 
-/** An executive assistant beside the CEO and a director's dotted-line report to another chief. */
 export const AssistantAndDottedLine: Story = {
 	args: { diagram: scenarioDiagram(orgChartScenarios, "leadership-dotted-line-org-chart-v2") },
 };
 
-/** Each department below the top drawn as a labeled region. */
 export const DepartmentRegions: Story = {
 	args: { diagram: scenarioDiagram(orgChartScenarios, "sales-regions-org-chart-v2") },
 };
 
-/** Eighty people: the CEO's six vice presidents wrap into rows down a trunk. */
 export const EightyPeople: Story = {
 	args: { diagram: orgChartStressFixtures.eighty },
 };

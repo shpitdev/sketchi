@@ -19,7 +19,6 @@ import { type GatewayAccess, httpGateway, priceLogs, SKETCHI_GATEWAY_ID } from "
 import { NodeIconImaging } from "./imaging";
 import { type BatchAuthor, type StoredAttempt } from "./store";
 
-/** USD per million tokens, to estimate a draw's cost before the gateway's logs price it. */
 const USD_PER_MILLION_TOKENS: Readonly<
 	Record<string, { input: number; output: number; cacheRead: number; cacheWrite: number }>
 > = {
@@ -53,7 +52,6 @@ const AUTHOR_FIXED_INPUT_TOKENS = 6_000;
 const IMAGE_INPUT_TOKENS = 1_600;
 const TURN_TEXT_TOKENS = 1_000;
 export const REVIEW_NOTE_MAX_BYTES = 1_024;
-/** The note's fixed prompt prefix and delimiter, added alongside its UTF-8 bytes. */
 const REVIEW_NOTE_PREFIX_TOKENS = 64;
 
 export function reviewNoteFits(note: string): boolean {
@@ -118,7 +116,6 @@ export interface DrawMarkRequest {
 	readonly slug: string;
 	readonly name: string;
 	readonly author: BatchAuthor;
-	/** Tags the attempt's gateway calls, so its logs can be found together. */
 	readonly traceId: string;
 	readonly loadCatalogSvg: (
 		slug: string,
