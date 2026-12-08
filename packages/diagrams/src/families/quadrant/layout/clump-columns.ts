@@ -1,7 +1,9 @@
 import { type CanvasPoint as ScenePoint } from "@sketchi/drawing";
 import { type Measured } from "../../measure-text";
-import { boxAt, quadrantSegmentsCross, type QuadrantBox } from "./geometry";
 import {
+	boxAt,
+	quadrantSegmentsCross,
+	type QuadrantBox,
 	COLUMN_COST,
 	DIVIDER_GAP,
 	LEADER_OVER_DOT_COST,
@@ -9,7 +11,7 @@ import {
 	spotsConflict,
 	TEXT_GAP,
 	type LabelSpot,
-} from "./label-spots";
+} from "./label-search";
 
 /**
  * Tops for boxes in one column near their preferred centers, in order: none

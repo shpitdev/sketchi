@@ -1,7 +1,14 @@
 import { type Measured } from "../../measure-text";
 import { type QuadrantKey } from "../document";
-import { boxAt, overlaps, type QuadrantBox } from "./geometry";
-import { DOT_GAP, labelSpot, spotsConflict, type LabelSpot } from "./label-spots";
+import {
+	boxAt,
+	DOT_GAP,
+	labelSpot,
+	overlaps,
+	spotsConflict,
+	type LabelSpot,
+	type QuadrantBox,
+} from "./label-search";
 import { NAME_FONT, wrapped } from "./text-metrics";
 
 export const NAME_PAD = 10;
