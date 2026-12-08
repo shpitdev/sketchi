@@ -58,7 +58,10 @@ export function laned(diagram: GraphInput): boolean {
 	return (diagram.lanes ?? []).length > 0;
 }
 
-export function laneColumns(layoutGraph: GraphLayout, through = false): Map<string, number> {
+export function laneColumns(
+	layoutGraph: GraphLayout,
+	throughHandoffs = false,
+): Map<string, number> {
 	const diagram = layoutGraph.input;
 	const lanes = diagram.lanes ?? [];
 	const laneIndex = new Map(lanes.map((lane, index) => [lane.id, index]));
@@ -76,7 +79,7 @@ export function laneColumns(layoutGraph: GraphLayout, through = false): Map<stri
 		const [from, to] = [laneOf.get(edge.source)!, laneOf.get(edge.target)!];
 		const key = `${edge.source}\u0000${to}`;
 		const skips = Math.abs(from - to) > 1;
-		if (from === to || (skips && !through) || handedOff.has(key)) continue;
+		if (from === to || (skips && !throughHandoffs) || handedOff.has(key)) continue;
 		handedOff.add(key);
 		(skips ? far : straight).add(edge.id);
 	}
@@ -125,7 +128,7 @@ function laneGeometry(
 	layoutGraph: GraphLayout,
 	minimumSizes: ReadonlyMap<string, { width: number; height: number }>,
 	stubReach: ReadonlyMap<string, number>,
-	through = false,
+	throughHandoffs = false,
 	minimumBreadth = 0,
 ) {
 	const diagram = layoutGraph.input;
@@ -152,7 +155,7 @@ function laneGeometry(
 				LANE_MIN_NODE_WIDTH,
 				MAX_DIAMOND_LABEL_LINE_UNITS,
 			);
-	const columns = laneColumns(layoutGraph, through);
+	const columns = laneColumns(layoutGraph, throughHandoffs);
 	const laneIndex = new Map(lanes.map((lane, index) => [lane.id, index]));
 	const laneOf = new Map(diagram.nodes.map((node) => [node.id, node.lane!]));
 	const columnCount = Math.max(0, ...columns.values()) + 1;

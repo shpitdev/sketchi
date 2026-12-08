@@ -199,7 +199,7 @@ export function placedBranchLabels(
 	return { labels, bounds: placed.map((label) => label.box), touches, shortfalls };
 }
 
-export function clearOutlines(layout: DiagramLayout, last = false): DiagramLayout {
+export function clearOutlines(layout: DiagramLayout, finalPass = false): DiagramLayout {
 	const { groups, lanes, nodeShapes, routedEdges } = layout;
 	let arrows = layout.edgeArrows;
 	const drawn = [...nodeShapes, ...groupBlocks(groups), ...laneBlocks(lanes)];
@@ -207,13 +207,13 @@ export function clearOutlines(layout: DiagramLayout, last = false): DiagramLayou
 		crossings: arrowCrossings(candidate),
 		defects: exportRouteDefects(candidate, nodeShapes, groups, lanes).length,
 		findings: readerFindingCount(candidate, drawn),
-		heads: last ? headCrossers({ ...layout, edgeArrows: [...candidate] }).size : 0,
+		heads: finalPass ? headCrossers({ ...layout, edgeArrows: [...candidate] }).size : 0,
 		inward: inwardEndpoints(candidate, nodeShapes),
 		labels: placedBranchLabels([...candidate], routedEdges, nodeShapes, groups, true, lanes)
 			.touches,
 	});
 	let current: ReturnType<typeof score> | undefined;
-	const passes = [undefined, last ? alongsideReach(layout) : undefined];
+	const passes = [undefined, finalPass ? alongsideReach(layout) : undefined];
 	for (const [index, arrow] of layout.edgeArrows.entries()) {
 		const ends = new Set([arrow.sourceNodeId, arrow.targetNodeId]);
 		const close = (points: readonly ScenePoint[]) => routeClearanceCount(points, nodeShapes, ends);
@@ -223,7 +223,7 @@ export function clearOutlines(layout: DiagramLayout, last = false): DiagramLayou
 				alongside ? routeAlongsideCount(points, nodeShapes, ends, alongside) : close(points);
 			let near = count(arrows[index]!.points);
 			// Each move clears at least one run, so a line stops once none is near.
-			for (let moves = 0; near > 0 && (last || moves === 0); moves += 1) {
+			for (let moves = 0; near > 0 && (finalPass || moves === 0); moves += 1) {
 				current ??= score(arrows);
 				let moved = false;
 				const before = close(arrows[index]!.points);
