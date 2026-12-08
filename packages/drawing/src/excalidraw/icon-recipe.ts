@@ -17,24 +17,18 @@ const TEXT_LINE_HEIGHT = 1.25;
 
 export interface IconRecipeDrawing {
 	readonly box: { readonly x: number; readonly y: number; readonly size: number };
-	/** Element ids are `${id}-${part}`; the icon's own group is `id`. */
 	readonly id: string;
-	/** Groups around the icon, innermost first. */
+	/** Innermost first. */
 	readonly groupIds?: readonly string[];
 	readonly frameId?: string | null;
-	/** The color `ink` parts take: the label color of the node the icon sits in. */
 	readonly ink: string;
-	/** The color `paper` parts take: what the icon sits on, the node's fill or the canvas. */
 	readonly paper: string;
-	/** Strokes take the node's roughness; small fills always draw clean. */
 	readonly roughness?: number;
 	readonly locked?: boolean;
 	readonly opacity?: number;
-	/** Copied onto every part, so tools can tell which icon a part draws. */
 	readonly customData?: Readonly<Record<string, unknown>>;
 }
 
-/** Icons draw with the scene's bold pen; a marker part draws extra bold. */
 export const ICON_RECIPE_STROKE_WIDTH = 2;
 
 function round(value: number): number {
@@ -43,7 +37,7 @@ function round(value: number): number {
 
 const DARK_INK = "#1e1e1e";
 const LIGHT_INK = "#ffffff";
-/** WCAG's floor for graphics: below it a mark's ink blurs into its paper. */
+/** WCAG's contrast floor for graphics. */
 const MIN_INK_CONTRAST = 3;
 
 function channels(value: string): readonly [number, number, number] | undefined {
@@ -65,11 +59,6 @@ function luminance([red, green, blue]: readonly [number, number, number]): numbe
 	return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue);
 }
 
-/**
- * Ink that reads on the icon's paper: the given ink, or near-black or white
- * when the two are too close to tell apart (white label text on a white
- * canvas would otherwise draw an inverted mark as a blank disc).
- */
 export function legibleIconInk(ink: string, paper: string): string {
 	const inkChannels = channels(ink);
 	const paperChannels = channels(paper);
@@ -92,11 +81,6 @@ function color(
 	return value === "none" ? "transparent" : value;
 }
 
-/**
- * Draw a recipe as plain Excalidraw elements in one group: rectangles,
- * ellipses, lines, an arrow and text, so the icon edits, scales and recolors
- * like anything drawn by hand. Output is deterministic for equal input.
- */
 export function iconRecipeElements(
 	recipe: IconRecipe,
 	drawing: IconRecipeDrawing,

@@ -3,9 +3,8 @@ type HashTraversal = "characters" | "utf16";
 export function fnv1a32(text: string, format: "seed", traversal?: HashTraversal): number;
 export function fnv1a32(text: string, format: "hex", traversal?: HashTraversal): string;
 /**
- * One FNV-1a loop for deterministic checksums and positive Excalidraw seeds.
- * Character traversal hashes the first UTF-16 unit of each character, matching
- * existing SVG/element identities. Library checksums hash every UTF-16 unit.
+ * Character traversal hashes only the first UTF-16 unit of each character;
+ * stored SVG and element identities depend on it.
  */
 export function fnv1a32(
 	text: string,

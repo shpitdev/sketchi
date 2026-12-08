@@ -6,13 +6,11 @@ import {
 } from "./excalidraw-binding";
 
 /**
- * How far inside its shape's outline a bound route must run to pass through
- * it. A bound end sits on the outline or just outside it, and a run that hugs
- * a side stays on it, so neither comes this deep.
+ * A bound end sits on the outline or just outside it, and a run that hugs a
+ * side stays on it, so neither comes this deep.
  */
 const FOLD_DEPTH = 2;
 
-/** Steps along a run through the shape's box, in pixels, at which it is tested. */
 const FOLD_STEP = 1;
 
 function bounds(shape: BindableShape) {
@@ -25,7 +23,6 @@ function bounds(shape: BindableShape) {
 	return { maxX: cx + reach[0], maxY: cy + reach[1], minX: cx - reach[0], minY: cy - reach[1] };
 }
 
-/** The part of a run inside a box, as fractions along it, or null when it misses. */
 function clip(
 	from: Point,
 	to: Point,
@@ -48,13 +45,6 @@ function clip(
 	return [enter, leave];
 }
 
-/**
- * Whether a route bound to a shape at one end passes through it: some point of
- * it lies deeper inside the outline Excalidraw draws than a bound end or a
- * hugging run ever does. A route whose other end the shape holds, as a line
- * from a node in a zone to the zone's border, belongs inside it and never
- * counts. A route read only to within `slack` pixels must run that much deeper.
- */
 export function routeEntersShape(
 	route: readonly Point[],
 	shape: BindableShape,
@@ -66,6 +56,8 @@ export function routeEntersShape(
 		const offset = excalidrawOutlineDistance(shape, point);
 		return offset !== null && offset < -(FOLD_DEPTH + slack);
 	};
+	// A route whose other end the shape holds, as a line from a node in a zone to
+	// the zone's border, belongs inside it.
 	if (inside(boundEnd === "start" ? route.at(-1)! : route[0]!)) return false;
 	const box = bounds(shape);
 	for (let index = 1; index < route.length; index += 1) {
@@ -82,10 +74,6 @@ export function routeEntersShape(
 	return false;
 }
 
-/**
- * The fixed point an elbow arrow binds with to keep an end where it meets a
- * shape, as Excalidraw normalizes it.
- */
 export function elbowFixedPointAt(shape: BindableShape, point: Point): Point {
 	// Excalidraw reads a fixed point in the shape's own, unrotated frame.
 	const angle = -(shape.angle ?? 0);

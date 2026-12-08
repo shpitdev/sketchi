@@ -17,26 +17,18 @@ import {
 } from "./excalidraw-binding";
 
 /**
- * How far an end turns off an axis-aligned line that misses its shape's middle.
- * Excalidraw's focus lookup needs a strict side to pick its point, and such a
- * line runs exactly along a side of every candidate box; a millionth of a pixel
- * gives it one and draws nothing anyone can see.
+ * An axis-aligned line off its shape's middle runs exactly along a side of every
+ * box Excalidraw's focus lookup tries, and the lookup needs a strict side; a
+ * millionth of a pixel gives it one and draws nothing anyone can see.
  */
 const AXIS_TILT = 1e-6;
 
-/** Ends re-placed by Excalidraw within this of where they are drawn count as kept. */
 const KEPT = 1e-9;
 
-/** Within this of the outline, or of the binding gap outside it, an end meets its shape. */
 const OUTLINE_TOLERANCE = 0.05;
 
 export interface FocusBoundEnds {
 	readonly end?: FocusBinding;
-	/**
-	 * Whether Excalidraw keeps both ends where they are drawn. A line that runs
-	 * along its shape's side, inside the gap, never crosses the outline
-	 * Excalidraw places the end on, so no focus keeps it.
-	 */
 	readonly kept: boolean;
 	readonly points: Point[];
 	readonly start?: FocusBinding;
@@ -45,12 +37,6 @@ export interface FocusBoundEnds {
 export interface FixedBoundEnds {
 	readonly end?: Point;
 	readonly points: Point[];
-	/**
-	 * Whether Excalidraw reads every bound end, on the outline, leaving the way
-	 * its run is drawn. It reads a diamond's side as leaving square to the axis
-	 * nearest the side, so a level run into a wide diamond's side corner reads as
-	 * leaving up or down unless it ends FIXED_BINDING_DISTANCE out.
-	 */
 	readonly readsAsDrawn: boolean;
 	readonly start?: Point;
 }
@@ -75,12 +61,6 @@ const center = (shape: BindableShape): Point => [
 
 const distance = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
-/**
- * The route turned off its axis where an end's line would leave Excalidraw no
- * focus: a straight arrow about the middle of the shape it already aims
- * through, or about its far end; a longer one only at that end, about its
- * neighbour.
- */
 function tilted(
 	points: readonly Point[],
 	shapes: readonly [BindableShape | undefined, BindableShape | undefined],
@@ -124,14 +104,6 @@ function runsAlongSide(shape: BindableShape, from: Point, end: Point): boolean {
 	return false;
 }
 
-/**
- * Ends and bindings for an arrow that is not elbowed, so Excalidraw's update
- * maps each end to itself: each end moves along its line onto the outline
- * Excalidraw draws, grown by the gap it binds with, and its focus aims along
- * that line. Each end's neighbour is the next point, the other end on a
- * straight arrow, so both ends settle together. Unbound ends, and ends on
- * shapes Excalidraw cannot bind, keep their points.
- */
 export function focusBoundEnds(
 	route: readonly Point[],
 	startShape: BindableShape | undefined,
@@ -170,10 +142,9 @@ export function focusBoundEnds(
 		[0, 1].map(
 			(side) => shapes[side as 0 | 1] !== undefined && focus[side as 0 | 1] === undefined,
 		) as [boolean, boolean];
-	// Each pass places both ends from the points before it, as Excalidraw does,
-	// aiming at focus points fixed in the shapes, until the ends stop moving: the
-	// scene Excalidraw's update maps to itself, Newton steps on a rounded corner
-	// included.
+	// Excalidraw places both ends from the points before it, so only a scene its
+	// update maps to itself survives the first touch; iterate until the ends stop
+	// moving (Newton steps on a rounded corner included).
 	const settle = (points: Point[], fixedFocus?: Focus) => {
 		const focus = fixedFocus ?? focusOf(points);
 		if (missing(focus).some(Boolean)) return { focus, points };
@@ -185,8 +156,8 @@ export function focusBoundEnds(
 		}
 		return { focus, points };
 	};
-	// Kept, and on the outline: Excalidraw also keeps an end it cannot aim at the
-	// outline, on its focus point inside the shape or wherever its aim misses.
+	// Excalidraw also keeps an end it cannot aim at the outline (on its focus
+	// point inside the shape, or wherever its aim misses), so check the outline too.
 	const kept = ({ focus, points }: { focus: Focus; points: readonly Point[] }) =>
 		!missing(focus).some(Boolean) &&
 		ends.every(({ index }, side) => {
@@ -212,7 +183,8 @@ export function focusBoundEnds(
 		...(shapes[1] ? { end: { focus: focus[1] ?? 0, gap: EXCALIDRAW_BINDING_GAP } } : {}),
 	});
 
-	// Such a run stays inside the gap, so Excalidraw places its end on the far corner.
+	// A run along its shape's side stays inside the gap, so Excalidraw places its
+	// end on the far corner.
 	const hugsSide = ends.some(
 		({ index, neighbour }, side) =>
 			shapes[side as 0 | 1] !== undefined &&
@@ -234,26 +206,14 @@ export function focusBoundEnds(
 }
 
 /**
- * How far out from the outline an elbow end sits. Excalidraw reads the heading
- * of an end exactly on the outline from the shape's middle, so an end near a
- * corner reads as leaving sideways; a ten-thousandth of a pixel out (a
- * millionth beside a thin shape's long side) it reads the side it leaves, and
- * is still where Excalidraw keeps it.
+ * Excalidraw reads the heading of an end exactly on the outline from the
+ * shape's middle, so an end near a corner reads as leaving sideways; a
+ * ten-thousandth of a pixel out it reads the side it leaves and still keeps it.
+ * Beside a thin shape's long side the ray from the middle runs nearly along the
+ * side, so only a millionth stays within Excalidraw's hundredth.
  */
 const ELBOW_OUTSETS = [1e-4, 1e-6] as const;
 
-/**
- * Ends and fixed points for an elbow arrow, so Excalidraw keeps each end and
- * reads it leaving the way it is drawn when it re-routes the arrow: each end
- * sits on its last run just outside the outline Excalidraw draws. Where
- * Excalidraw would read that end as leaving along the shape's side, as at a
- * diamond's side corner, which it draws a pixel past the box's middle
- * (floor(size / 2) + 1), the end sits 5px out along the run (FIXED_BINDING_DISTANCE),
- * where Excalidraw's own elbow ends sit and it reads the heading square.
- * Excalidraw reads a fixed point at a side's middle as 0.5001 of the side, so
- * an end there reads back a ten-thousandth of the side across; the route stays
- * square where it is drawn.
- */
 export function fixedBoundEnds(
 	route: readonly Point[],
 	startShape: BindableShape | undefined,
@@ -284,14 +244,13 @@ export function fixedBoundEnds(
 			excalidrawFixedGlobalPoint(target, excalidrawFixedPoint(ratio(point)));
 		const onOutline = (): Point => {
 			if (excalidrawKeepsElbowEnd(target, read(end))) return end;
-			// Find the outline along the run where Excalidraw reads across it, a side's
-			// middle at 0.5001; the drawn end moves only along the run, to meet it.
+			// Excalidraw reads a side's middle as 0.5001 of the side; move the drawn
+			// end only along the run, so the route stays square.
 			const at = read(end);
 			const across = (point: Point): Point =>
 				square === 0 ? [at[0], point[1]] : square === 1 ? [point[0], at[1]] : point;
 			const hit = excalidrawOutlineHit(target, across(neighbour), across(end));
-			// A run that misses the outline ends where Excalidraw would snap it to:
-			// on the outline toward the shape's middle.
+			// Excalidraw snaps a run that misses the outline toward the shape's middle.
 			return hit ? keepSquare(hit) : (excalidrawOutlineHit(target, center(target), end) ?? end);
 		};
 		const outline = onOutline();
@@ -310,14 +269,12 @@ export function fixedBoundEnds(
 						outline[0] + (outward[0] / length) * distance,
 						outline[1] + (outward[1] / length) * distance,
 					]);
-		// Along a thin shape's long side the ray from its middle runs nearly along the
-		// side, so only a smaller step out stays within Excalidraw's hundredth.
 		const near = ELBOW_OUTSETS.map(out);
-		// An end Excalidraw reads leaving as drawn only FIXED_BINDING_DISTANCE out
-		// leaves a gap a polyline's end does not, so it counts as misread too.
+		// Excalidraw reads a diamond's side corner, drawn a pixel past the box's
+		// middle, as leaving along the side unless the end sits FIXED_BINDING_DISTANCE
+		// out. That leaves a gap a polyline's end does not, so it counts as misread.
 		const reading = near.find((point) => keeps(point) && readsLeaving(point));
 		if (!reading) readsAsDrawn = false;
-		// The far place is a search along the run; only a misread end needs it.
 		const far = () => {
 			if (length === 0) return undefined;
 			const found = excalidrawElbowOutset(target, outline, outward);

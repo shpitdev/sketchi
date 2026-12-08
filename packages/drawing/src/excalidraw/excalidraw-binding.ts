@@ -1,17 +1,6 @@
-/**
- * Excalidraw 0.18.1's geometry for the ends of a bound arrow, ported line for
- * line so every end this package exports is the end Excalidraw itself computes
- * for it. When a person drags a shape, Excalidraw re-places each bound end from
- * its binding alone: an arrow that is not elbowed aims from its neighbouring
- * point at the binding's focus point and stops at the binding's gap outside the
- * outline Excalidraw draws; an elbow arrow ends at the binding's fixed point on
- * that outline. Writing ends and bindings that Excalidraw's update maps to
- * themselves keeps every arrow where it was drawn on the first touch and on
- * the outline after every drag.
- *
- * Every element here is unrotated, as this package writes them; the rotations
- * by zero are kept so the arithmetic matches Excalidraw's to the last bit.
- */
+// Ported line for line from Excalidraw 0.18.1, so every end matches the one
+// Excalidraw computes. Every element here is unrotated; the rotations by zero
+// stay so the arithmetic matches Excalidraw's to the last bit.
 
 export type Point = readonly [number, number];
 type Segment = readonly [Point, Point];
@@ -27,20 +16,17 @@ export interface BindableShape {
 	readonly y: number;
 }
 
-/** A binding of an arrow that is not elbowed. */
 export interface FocusBinding {
 	readonly focus: number;
 	readonly gap: number;
 }
 
 /**
- * The gap Excalidraw binds an end on the outline with: calculateFocusAndGap
- * never writes less than 1, and a gap of 0 makes its update drop the end on
- * the focus point, inside the shape.
+ * Excalidraw's calculateFocusAndGap never writes less than 1, and a gap of 0
+ * makes its update drop the end on the focus point, inside the shape.
  */
 export const EXCALIDRAW_BINDING_GAP = 1;
 
-/** How far outside its outline Excalidraw keeps an elbow arrow end it re-places. */
 const FIXED_BINDING_DISTANCE = 5;
 const PRECISION = 1e-4;
 const DEFAULT_PROPORTIONAL_RADIUS = 0.25;
@@ -183,7 +169,6 @@ function gradient(
 	];
 }
 
-/** Excalidraw's Newton solve for where a curve meets a line. */
 function solve(
 	f: (t: number, s: number) => Point,
 	t0: number,
@@ -310,7 +295,7 @@ function cornerRadius(x: number, shape: BindableShape): number {
 	return 0;
 }
 
-/** Excalidraw's diamond vertices, relative to its box: top, right, bottom, left. */
+/** Excalidraw draws a diamond's corners a pixel past its box's middle. */
 function diamondPoints(shape: BindableShape) {
 	const topX = Math.floor(shape.width / 2) + 1;
 	const rightY = Math.floor(shape.height / 2) + 1;
@@ -392,7 +377,7 @@ function rectanguloidParts(shape: BindableShape, offset: number): [Segment[], Cu
 	];
 }
 
-/** A diamond's sides; this package draws diamonds with sharp corners only. */
+/** This package draws diamonds with sharp corners only. */
 function diamondSides(shape: BindableShape, offset: number): Segment[] | null {
 	if (shape.roundness?.type !== undefined && shape.roundness !== null) return null;
 	const { topX, topY, rightX, rightY, bottomX, bottomY } = diamondPoints(shape);
@@ -411,10 +396,7 @@ function diamondSides(shape: BindableShape, offset: number): Segment[] | null {
 const shapeCenter = (shape: BindableShape) =>
 	pointFrom(shape.x + shape.width / 2, shape.y + shape.height / 2);
 
-/**
- * Excalidraw's intersectElementWithLineSegment: where a segment meets the
- * shape's outline, grown by `offset`. Null for a shape it has no outline for.
- */
+/** Excalidraw's intersectElementWithLineSegment. */
 function intersectShape(shape: BindableShape, line: Segment, offset: number): Point[] | null {
 	const center = shapeCenter(shape);
 	const angle = shape.angle ?? 0;
@@ -452,7 +434,7 @@ function intersectShape(shape: BindableShape, line: Segment, offset: number): Po
 	return found.filter((p, index, points) => points.findIndex((d) => pointsEqual(p, d)) === index);
 }
 
-/** Excalidraw's determineFocusPoint: the point inside the shape a focus aims at. */
+/** Excalidraw's determineFocusPoint. */
 function excalidrawFocusPoint(shape: BindableShape, focus: number, adjacentPoint: Point): Point {
 	const center = shapeCenter(shape);
 	if (focus === 0) return center;
@@ -499,11 +481,7 @@ function excalidrawFocusPoint(shape: BindableShape, focus: number, adjacentPoint
 					: c3;
 }
 
-/**
- * Excalidraw's updateBoundPoint for an arrow that is not elbowed: where it
- * re-places an end bound to `shape`, aiming from `adjacentPoint`, the end's
- * neighbour on the arrow. Null for a shape it has no outline for.
- */
+/** Excalidraw's updateBoundPoint for an arrow that is not elbowed. */
 export function excalidrawBoundPoint(
 	shape: BindableShape,
 	binding: FocusBinding,
@@ -537,13 +515,6 @@ export function excalidrawBoundPoint(
 	return edgePoint;
 }
 
-/**
- * The focus whose point lies on the line from `adjacentPoint` through `point`,
- * so Excalidraw keeps aiming the end where it was drawn, the least such focus
- * when the line meets both diagonals. Undefined when Excalidraw's lookup cannot
- * land on that line, which happens when the line runs parallel to a side of the
- * shape its candidates span (an axis-aligned line off a box's middle).
- */
 export function excalidrawFocusThrough(
 	shape: BindableShape,
 	adjacentPoint: Point,
@@ -588,7 +559,7 @@ export function excalidrawFocusThrough(
 	return best;
 }
 
-/** Excalidraw's normalizeFixedPoint: a ratio at the middle reads as 0.5001. */
+/** Excalidraw's normalizeFixedPoint. */
 export function excalidrawFixedPoint(ratio: Point): Point {
 	return Math.abs(ratio[0] - 0.5) < PRECISION || Math.abs(ratio[1] - 0.5) < PRECISION
 		? (ratio.map((value) => (Math.abs(value - 0.5) < PRECISION ? 0.5001 : value)) as [
@@ -608,11 +579,6 @@ export function excalidrawFixedGlobalPoint(shape: BindableShape, fixedPoint: Poi
 	);
 }
 
-/**
- * Where a segment from `from` toward `to`, carried on past it, first meets the
- * outline Excalidraw draws for the shape. Null when it misses or the shape has
- * no outline.
- */
 export function excalidrawOutlineHit(
 	shape: BindableShape,
 	from: Point,
@@ -632,11 +598,7 @@ export function excalidrawOutlineHit(
 	return hits.sort((g, h) => pointDistanceSq(g, from) - pointDistanceSq(h, from))[0]!;
 }
 
-/**
- * Sampled outlines by shape geometry, so the many distance checks an export or
- * an edit makes against one shape sample it once, whichever arrow asks. Keyed
- * by geometry, not by element, since Excalidraw moves its elements in place.
- */
+// Keyed by geometry, not by element, since Excalidraw moves its elements in place.
 const outlines = new Map<string, readonly Point[] | null>();
 const OUTLINE_CACHE_SIZE = 512;
 
@@ -695,10 +657,6 @@ function sampledOutline(shape: BindableShape): Point[] | null {
 	return [...points, points[0]!];
 }
 
-/**
- * How far a point lies outside the outline Excalidraw draws for a shape,
- * negative inside it. Null for a shape it has no outline for.
- */
 export function excalidrawOutlineDistance(shape: BindableShape, point: Point): number | null {
 	const outline = outlinePolyline(shape);
 	if (!outline) return null;
@@ -719,15 +677,11 @@ export function excalidrawOutlineDistance(shape: BindableShape, point: Point): n
 	return inside ? -nearest : nearest;
 }
 
-/** How far out Excalidraw re-places an elbow arrow end that is not on the outline. */
 export const EXCALIDRAW_ELBOW_DISTANCE = FIXED_BINDING_DISTANCE;
 
 /**
- * Whether Excalidraw keeps an elbow arrow end where its fixed point puts it
- * when it re-routes the arrow. getGlobalPoint keeps a point exactly
- * FIXED_BINDING_DISTANCE out, and hands any other to
- * bindPointToSnapToElementOutline, which keeps a point within a hundredth of
- * the outline, along the ray from the middle, and moves any other.
+ * Excalidraw's getGlobalPoint keeps a point exactly FIXED_BINDING_DISTANCE out
+ * and hands any other to bindPointToSnapToElementOutline.
  */
 export function excalidrawKeepsElbowEnd(shape: BindableShape, point: Point): boolean {
 	const center = shapeCenter(shape);
@@ -757,7 +711,6 @@ export function excalidrawKeepsElbowEnd(shape: BindableShape, point: Point): boo
 	);
 }
 
-/** A heading, as Excalidraw's elbow router names one: a unit step on one axis. */
 export type Heading = readonly [number, number];
 
 const HEADING_UP: Heading = [0, -1];
@@ -791,18 +744,14 @@ function headingForDiamond(a: Point, b: Point): Heading {
 	return HEADING_LEFT;
 }
 
-/** The binding gap Excalidraw reads an elbow end's heading off the shape within. */
 function maxBindingGap(shape: BindableShape): number {
 	const ratio = shape.type === "diamond" ? 1 / Math.sqrt(2) : 1;
 	return Math.max(16, Math.min(0.25 * ratio * Math.min(shape.width, shape.height), 32));
 }
 
 /**
- * The heading Excalidraw's elbow router gives an end bound to an unrotated
- * shape (getBindPointHeading). Within the binding gap it reads the heading off
- * the side the point faces; an end exactly on the outline, at no distance, it
- * reads by the bare direction from the middle instead, as it does for one
- * beyond the gap.
+ * Excalidraw's getBindPointHeading for an unrotated shape. An end exactly on the
+ * outline reads by the bare direction from the middle, as one beyond the gap does.
  */
 export function excalidrawElbowHeading(shape: BindableShape, point: Point): Heading {
 	const center = shapeCenter(shape);
@@ -841,7 +790,6 @@ export function excalidrawElbowHeading(shape: BindableShape, point: Point): Head
 	return HEADING_LEFT;
 }
 
-/** The point FIXED_BINDING_DISTANCE out from the outline along a ray, where Excalidraw keeps an elbow end. */
 export function excalidrawElbowOutset(
 	shape: BindableShape,
 	onOutline: Point,

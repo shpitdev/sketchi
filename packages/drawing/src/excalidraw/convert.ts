@@ -33,7 +33,6 @@ import { bindableShape, type RoutePoint, TEXT_HORIZONTAL_PADDING } from "./eleme
 import { EXCALIDRAW_BINDING_GAP, type Point } from "./excalidraw-binding";
 import { iconRecipeElements } from "./icon-recipe";
 
-/** Excalidraw BinaryFileData: the image bytes an `image` element points at. */
 export interface ExcalidrawBinaryFile {
 	created: number;
 	dataURL: string;
@@ -51,11 +50,8 @@ const MIN_INITIAL_ZOOM = 0.42;
 const DEFAULT_TEXT_COLOR = SKETCHI_DIAGRAM_PALETTE.ink;
 const DEFAULT_EXCALIDRAW_EXPORT_SOURCE = "https://sketchi.app";
 
-/**
- * A route without repeated points and without the points that lie on a
- * straight run between their neighbours. Repeats go first: a bend drawn twice
- * would otherwise read as two points on straight runs, and both would go.
- */
+// Repeats go first: a bend drawn twice would otherwise read as two points on
+// straight runs, and both would go.
 function withoutStraightThroughPoints(route: readonly Point[]): Point[] {
 	const distinct = route.filter(
 		(point, index) =>
@@ -72,11 +68,8 @@ function withoutStraightThroughPoints(route: readonly Point[]): Point[] {
 	});
 }
 
-/**
- * Whether a shape's ports carry meaning: an ER table's rows, or a class box's
- * sides. Only an elbow arrow's fixed point keeps an end on its row when the
- * shape moves off the line's axis; a focus keeps only the line's aim.
- */
+// Only an elbow arrow's fixed point keeps an end on its row when the shape
+// moves off the line's axis; a focus keeps only the line's aim.
 function holdsRows(element: ExcalidrawElement | undefined): boolean {
 	const customData = element?.customData;
 	if (customData === null || typeof customData !== "object") return false;
@@ -84,26 +77,6 @@ function holdsRows(element: ExcalidrawElement | undefined): boolean {
 	return role === "er-table" || role === "class-box";
 }
 
-/**
- * A connector's absolute points, its bindings and its kind, so a person's first
- * touch in Excalidraw leaves the whole route where it is drawn and later drags
- * move only the runs into the moved shape:
- * - A curve stays a curved arrow through its points.
- * - A straight route is an arrow that is not elbowed, which Excalidraw moves
- *   whole with either end, aimed by focus.
- * - A longer route is an elbow arrow whose inner runs are pinned
- *   (fixedSegments): Excalidraw keeps them and redraws only the runs into a
- *   moved shape, square.
- * - A route with one bend, which has no inner run to pin and which Excalidraw
- *   would route afresh on the first touch, and a route Excalidraw would read
- *   leaving a shape some other way than drawn, which it would redraw with a
- *   detour, are sharp polylines: Excalidraw keeps every bend and re-aims only
- *   the run into a moved shape.
- * A line to an ER table or a class box is an elbow arrow at fixed points, so
- * each end keeps its row; its inner runs are pinned where it has them. An end
- * Excalidraw cannot keep on a straight route or a polyline, as on a run along
- * its shape's side, binds as an elbow end instead.
- */
 function boundRoute(input: {
 	curved: boolean;
 	endShape: ExcalidrawElement | undefined;
@@ -142,6 +115,9 @@ function boundRoute(input: {
 		};
 	};
 	if (!input.curved && [input.startShape, input.endShape].some(holdsRows)) return elbow();
+	// Excalidraw routes an elbow arrow with no inner run to pin afresh on the
+	// first touch, and redraws one it reads leaving a shape other than drawn with
+	// a detour; those stay sharp polylines, whose bends it keeps.
 	const pinned =
 		!input.curved && route.length > 3 ? fixedBoundEnds(route, startShape, endShape) : undefined;
 	if (pinned?.readsAsDrawn) return elbow(pinned);
@@ -199,7 +175,7 @@ function textHeight(text: string, fontSize: number, lineHeight = TEXT_LINE_HEIGH
 	return Math.ceil(text.split("\n").length * fontSize * lineHeight);
 }
 
-/** Excalidraw computeBoundTextPosition for top- and bottom-aligned labels. */
+/** Excalidraw's computeBoundTextPosition. */
 function boundTextTop(
 	container: NodeSceneElement,
 	height: number,
@@ -276,7 +252,6 @@ function utf8Base64(text: string): string {
 	return btoa(binary);
 }
 
-/** Content-addressed so equal artwork shares one file across scenes. */
 function iconFileId(slug: string, svg: string): string {
 	return `sketchi-icon-${slug}-${fnv1a32(svg, "hex", "utf16")}`;
 }
@@ -291,17 +266,10 @@ function iconFile(id: string, svg: string): ExcalidrawBinaryFile {
 	};
 }
 
-/** Group that moves a node's shape, label, logo and outline strokes together. */
 function logoGroupId(node: NodeSceneElement): string {
 	return isCanvasComposedShape(node.shape) ? `${node.id}:shape` : `${node.id}:logo`;
 }
 
-/**
- * The strokes that draw a composed shape (a cylinder, pipe or document) over
- * its bindable box, each a line, smooth along an arc; under them, when the
- * node asks for a fill, its outline as one filled line with no stroke. None of
- * them binds, so lines meet the shape only at its box.
- */
 function shapeStrokeElements(input: {
 	id: (index: number) => string;
 	scene: CanvasSpec;
@@ -346,7 +314,6 @@ function shapeStrokeElements(input: {
 	});
 }
 
-/** What a logo sits on: its node's own solid fill, else the canvas. */
 function iconPaper(node: NodeSceneElement | FrameSceneElement, scene: CanvasSpec): string {
 	const solid = (node.fillStyle ?? "solid") === "solid";
 	return node.fillColor && node.fillColor !== "transparent" && solid
@@ -790,7 +757,6 @@ function applyLayerSemantics(scene: CanvasSpec): SceneElement[] {
 		const layer = element.layerId ? layersById.get(element.layerId) : undefined;
 		return layer?.visible !== false;
 	});
-	// Connectors end at nodes, or at frames that carry a node id (composite states).
 	const visibleNodeIds = new Set(
 		layerVisibleElements.flatMap((element) =>
 			element.type === "node"
@@ -872,10 +838,6 @@ function synthesizeNodeLabels(sourceElements: readonly SceneElement[]): {
 	return { textElements, generatedLabelSourceIds };
 }
 
-/**
- * A logo's id, unique in the scene with every `${id}-${part}` id its hand-drawn
- * parts take, all reserved before any is emitted.
- */
 function iconElementId(
 	node: NodeSceneElement | FrameSceneElement,
 	usedElementIds: Set<string>,
@@ -989,7 +951,6 @@ function buildElements(
 		renderedFrame.boundElements = arrowIds.length
 			? arrowIds.map((id) => ({ id, type: "arrow" }))
 			: null;
-		// A composite state's transitions bind to its frame.
 		if (frame.nodeId !== undefined) shapeElementsByNodeId.set(frame.nodeId, renderedFrame);
 		elements.push(renderedFrame);
 		const icon = iconElements({
@@ -1121,7 +1082,6 @@ export function convertSceneToExcalidraw(scene: CanvasSpec): ExcalidrawScene & {
 	const sourceElements = applyLayerSemantics(scene);
 	const { textElements, generatedLabelSourceIds } = synthesizeNodeLabels(sourceElements);
 	const files: Record<string, ExcalidrawBinaryFile> = {};
-	// Generated labels and logos sort with the scene element they belong to.
 	const generatedSourceIds = new Map(generatedLabelSourceIds);
 	const elements = buildElements(scene, sourceElements, textElements, files, generatedSourceIds);
 	applyZOrder(scene, elements, generatedSourceIds);

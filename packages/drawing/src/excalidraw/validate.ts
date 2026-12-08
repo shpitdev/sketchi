@@ -93,7 +93,6 @@ interface ArrowSegment extends AxisAlignedSegment {
 	endBindingId: string | null;
 	startCoordinate: number;
 	endCoordinate: number;
-	/** The whole route, in scene coordinates. */
 	route: readonly { readonly x: number; readonly y: number }[];
 }
 
@@ -118,9 +117,8 @@ function arrowSegments(element: ExcalidrawElement, points: readonly RoutePoint[]
 }
 
 /**
- * Compare one shared endpoint run in native fixed-point coordinates. Only a
- * pair with that actual shared binding may use this readout; exact stored
- * geometry owns every unrelated comparison.
+ * Only a pair that actually shares this binding may use this readout; exact
+ * stored geometry owns every other comparison.
  */
 function overlapRoute(
 	element: ExcalidrawElement,
@@ -157,11 +155,7 @@ function overlapRoute(
 	return points;
 }
 
-/**
- * Whether two arrows' ends bound at one point of a shape coincide: across the
- * stem they leave or reach it by, and along it within the binding gap, which
- * puts an end that is not elbowed that much further out than an elbow end.
- */
+/** An end that is not elbowed sits the binding gap further out than an elbow end. */
 function sameBoundEnd(
 	a: { readonly x: number; readonly y: number },
 	b: { readonly x: number; readonly y: number },
@@ -201,7 +195,6 @@ function sameTrunkPrefix(left: ArrowSegment, right: ArrowSegment): boolean {
 	return true;
 }
 
-/** A common departure prefix continuing in the same direction is one trunk. */
 function sharesTrunk(left: ArrowSegment, right: ArrowSegment): boolean {
 	return (
 		sameTrunkPrefix(left, right) &&
@@ -345,7 +338,6 @@ function overlappingArrowSegments(
 	return issues;
 }
 
-/** A part of a hand-drawn icon: drawing, never a connector or a shape to bind or avoid. */
 function isIconPart(element: ExcalidrawElement): boolean {
 	const customData = element.customData;
 	return (
@@ -389,7 +381,6 @@ function arrowSegmentsThroughShapes(
 	const seen = new Set<string>();
 
 	for (const segment of segments) {
-		// Shapes holding an end of this arrow, such as the card its button sits in.
 		const holders = shapes.filter((shape) => holdsBoundEnd(shape, segment, boundsById));
 		for (const shape of shapes) {
 			if (
@@ -425,10 +416,6 @@ function arrowSegmentsThroughShapes(
 	return issues;
 }
 
-/**
- * A frame holds an arrow that belongs to it or is bound to one of its children:
- * that arrow has to cross into the frame. Every other frame stays an obstacle.
- */
 function containsArrowEnd(
 	shape: ExcalidrawElement,
 	segment: ArrowSegment,
@@ -442,10 +429,6 @@ function containsArrowEnd(
 	);
 }
 
-/**
- * A shape around the one an arrow binds to, such as the card a button sits
- * in, has to be crossed on the way out; every other shape stays an obstacle.
- */
 function holdsBoundEnd(
 	shape: ExcalidrawElement,
 	segment: ArrowSegment,
@@ -467,11 +450,6 @@ function holdsBoundEnd(
 	});
 }
 
-/**
- * A shape drawn under one that holds the arrow's end and covers it, as a
- * modal's backdrop covers the screen beneath, is hidden from the arrow. Only a
- * filled shape covers anything: a frame or a transparent box hides nothing.
- */
 function hiddenUnder(
 	shape: ExcalidrawElement,
 	holders: readonly ExcalidrawElement[],
@@ -496,7 +474,6 @@ function hiddenUnder(
 	});
 }
 
-/** Whether a shape paints over what lies beneath it. */
 function masks(element: ExcalidrawElement): boolean {
 	return (
 		element.type !== "frame" &&
@@ -506,7 +483,6 @@ function masks(element: ExcalidrawElement): boolean {
 	);
 }
 
-/** Messages may cross other participants' lifelines and activation bars. */
 function isSequenceStructureShape(element: ExcalidrawElement): boolean {
 	const customData = element.customData;
 	if (customData === null || typeof customData !== "object") return false;
@@ -543,18 +519,12 @@ function bindingFocus(element: ExcalidrawElement, key: BindingKey): FocusBinding
 	return focus === null || gap === null ? null : { focus, gap };
 }
 
-/** Within this of its binding's reach, a bound end reads as meeting its shape. */
 const REACH_TOLERANCE = 0.05;
 
 /**
- * Whether a bound end meets its shape. It must lie outside the outline Excalidraw
- * draws and no farther out than the binding reaches: its gap for an arrow that
- * is not elbowed, the outline itself for an elbow end (or the distance
- * Excalidraw re-places one at). A native two-point arrow updates both ends
- * against their previous neighbours in one step, so a valid edit need not be
- * a placement fixed point. Generated first-touch stability belongs to the
- * native edit tests; replaying placement here rejects valid native drawings.
- * A shape Excalidraw cannot bind keeps any end on its box.
+ * Do not replay placement here: a native two-point arrow updates both ends
+ * against their previous neighbours in one step, so a valid edit need not be a
+ * placement fixed point. The native edit tests own first-touch stability.
  */
 function endpointMeetsShape(
 	element: ExcalidrawElement,

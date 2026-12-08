@@ -7,10 +7,7 @@ const recipePaint = {
 	pen: Schema.optionalKey(Schema.Literals([1, 2])),
 };
 
-/**
- * A recipe's shape. Decoding checks only types; iconRecipeIssues checks the
- * grid, the limits and the colors.
- */
+/** Decoding checks only types; iconRecipeIssues checks the grid, the limits and the colors. */
 export const IconRecipeSchema = Schema.Struct({
 	parts: Schema.Array(
 		Schema.Union(
@@ -60,13 +57,7 @@ export const IconRecipeSchema = Schema.Struct({
 	),
 });
 
-/**
- * An icon drawn for one diagram and never published: what sketchi.drawIcon
- * returns, or any `{ name, recipe }`. It draws wherever a slug does, under
- * its drawnIconSlug. A missing or undrawable recipe drops the icon with a
- * warning instead of failing the diagram, so a failed drawing (no recipe)
- * still builds.
- */
+/** A missing recipe drops the icon with a warning instead of failing the diagram. */
 export const DrawnIconSchema = Schema.Struct({
 	name: Schema.optionalKey(Schema.String),
 	recipe: Schema.optionalKey(IconRecipeSchema),

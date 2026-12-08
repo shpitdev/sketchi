@@ -3,7 +3,7 @@ interface Point {
 	readonly y: number;
 }
 
-/** Where a cubic is sampled for a curved connector; Excalidraw draws a smooth curve through them. */
+/** Excalidraw draws a smooth curve through these samples. */
 const SAMPLES = [0, 0.25, 0.5, 0.75, 1] as const;
 
 function round(value: number): number {

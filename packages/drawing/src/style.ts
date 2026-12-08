@@ -10,7 +10,6 @@ export const SKETCHI_DIAGRAM_STYLE = Object.freeze({
 	accentColor: SKETCHI_DIAGRAM_PALETTE.accent,
 	backgroundColor: SKETCHI_DIAGRAM_PALETTE.card,
 });
-/** A color `share` of the way from the background to `color`. */
 export function tint(color: string, background: string, share: number): string {
 	const channel = (hex: string, offset: number) =>
 		Number.parseInt(Str.slice(offset, offset + 2)(hex), 16);
