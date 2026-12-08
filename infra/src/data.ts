@@ -4,7 +4,6 @@ import * as Effect from "effect/Effect";
 import { PREVIEW_DATA_STAGE, stageName } from "./stage";
 import { Telemetry } from "./telemetry";
 
-/** The data resources the Worker apps bind. */
 export interface AppData {
 	readonly communityIcons: Cloudflare.D1.Database;
 	readonly artifacts: Cloudflare.R2.Bucket;
@@ -27,7 +26,6 @@ export const DevData = Effect.fn("infra.devData")(function* (stage: string) {
 	return { communityIcons, artifacts } satisfies AppData;
 });
 
-/** A stage's own data: the community icons D1, the Studio artifacts bucket and span storage. */
 export const Data = Effect.fn("infra.data")(function* (stage: string) {
 	const telemetry = yield* Telemetry(stage);
 	return { ...(yield* DevData(stage)), spans: telemetry.spans } satisfies AppData;
