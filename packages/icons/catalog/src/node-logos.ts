@@ -1,6 +1,5 @@
 import type { SketchiIcon } from "./manifest";
 
-/** Largest catalog SVG accepted as an embedded diagram node logo. */
 export const NODE_LOGO_MAX_BYTES = 64 * 1024;
 
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";

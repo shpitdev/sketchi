@@ -1,9 +1,6 @@
 /**
- * What a mark looks like at a glance, from its pixels drawn on white paper:
- * where the ink is, the colors it covers most, and a coarse coverage grid.
- * The catalog keeps these for every mark so a new one can be compared with
- * the marks it most resembles. The same functions run on catalog renders
- * and in the browser on uploaded logos, so the two compare like for like.
+ * The same functions run on catalog renders and in the browser on uploaded
+ * logos, so the two compare like for like.
  */
 
 /** RGBA pixels, row-major, as canvas `ImageData` and resvg produce them. */
@@ -50,7 +47,6 @@ function isInk(data: ArrayLike<number>, offset: number): boolean {
 	);
 }
 
-/** The bounding box of the ink, or undefined for a blank image. */
 export function inkBox(pixels: MarkPixels): MarkBox | undefined {
 	const { data, width, height } = pixels;
 	let minX = width;

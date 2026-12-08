@@ -8,7 +8,6 @@ export const CONCEPT_COLLECTION = "concepts";
 export interface ConceptIcon {
 	readonly slug: string;
 	readonly name: string;
-	/** Other names agents search by. */
 	readonly aliases: readonly string[];
 	/** The Lucide icon the catalog build transcribes; omitted when recipes/concepts/<slug>.json draws it. */
 	readonly lucide?: string;

@@ -23,7 +23,6 @@ const source = Schema.decodeUnknownSync(Schema.fromJsonString(IconSourceData))(
 	await readFile(sourcePath, "utf8"),
 );
 
-// Classify every mark from its SVG, so the manifest says how it meets light and dark surfaces.
 await initResvg();
 // A folded mark ships under another product's slug, so only shipped marks are measured.
 const shipped = new Set(shippedSourceIcons(source.icons));

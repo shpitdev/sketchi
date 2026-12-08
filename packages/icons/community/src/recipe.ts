@@ -33,7 +33,6 @@ export function communityIconBaseSlug(name: string): string {
 	return slug || "icon";
 }
 
-/** The longest bare slug a diagram accepts after the `community/` prefix. */
 const MAX_SLUG_LENGTH = DIAGRAM_ICON_SLUG_MAX_LENGTH - COMMUNITY_ICON_SLUG_PREFIX.length;
 
 /**

@@ -143,7 +143,6 @@ export function rasterHeader(
 
 const DATA_URL = /^data:([\w/+.-]+)?(;[\w=-]+)*;base64,/iu;
 
-/** Check a draw request and turn its logo into a safe, measured source. */
 export const prepareIconInput = Effect.fn("iconDraw.prepareInput")(function* (request: unknown) {
 	const decoded = yield* Schema.decodeUnknownEffect(IconDrawRequestSchema)(request).pipe(
 		Effect.result,

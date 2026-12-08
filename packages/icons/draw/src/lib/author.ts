@@ -11,9 +11,8 @@ import { colorDistance, hexRgb, normalizeCssColor, type MarkColor } from "@sketc
 import nativeIcons from "@sketchi/icon-catalog/native-icons";
 
 /**
- * The author: a vision model that writes a recipe from the logo, sees the
- * recipe drawn, and revises it. Everything it reads before the logo is fixed,
- * so the provider caches it across requests.
+ * Everything the author reads before the logo is fixed, so the provider
+ * caches it across requests.
  */
 
 /** Recipes shown as worked examples: a cutout mark in ink, flat brand blocks, a filled outline with paper strokes. */

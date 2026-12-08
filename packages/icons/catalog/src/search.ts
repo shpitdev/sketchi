@@ -8,7 +8,6 @@ export interface IconSearchOptions {
 	readonly query?: string;
 }
 
-/** The icon fields ranked search reads. */
 export type SearchableIcon = Pick<
 	SketchiIcon,
 	"aliases" | "collection" | "keywords" | "name" | "slug"

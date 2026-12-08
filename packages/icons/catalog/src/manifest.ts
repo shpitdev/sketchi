@@ -25,7 +25,6 @@ const colorFields = {
 	onLight: Schema.optionalKey(IconSurfaceTreatment),
 };
 
-/** A neutral mark is only inverted, a multicolor one only plated. */
 const treatmentFitsColorMode = Schema.makeFilter(
 	(color: Schema.Struct.Type<typeof colorFields>) => {
 		const treatment = color.colorMode === "multicolor" ? "plate" : "invert";
@@ -75,7 +74,6 @@ export const IconManifest = Schema.Struct({
 });
 export interface IconManifest extends Schema.Schema.Type<typeof IconManifest> {}
 
-/** The generated catalog: the public manifest and each mark's SVG source path. */
 export const IconCatalog = Schema.Struct({
 	manifest: IconManifest,
 	sources: Schema.Record(Schema.String, Schema.String.check(Schema.isStartingWith("/"))),
