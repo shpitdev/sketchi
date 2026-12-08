@@ -223,6 +223,15 @@ export function erNameKey(name: string): string {
 }
 
 function getErValidationIssues(diagram: ErDiagram): ErValidationIssue[] {
+	const entities = new Map(diagram.entities.map((entity) => [entity.id, entity]));
+	return [
+		...sizeIssues(diagram),
+		...entityIssues(diagram),
+		...relationshipIssues(diagram, entities),
+	].slice(0, ER_MAX_ISSUES);
+}
+
+function sizeIssues(diagram: ErDiagram): ErValidationIssue[] {
 	const issues: ErValidationIssue[] = [];
 	const fieldCount = diagram.entities.reduce((sum, entity) => sum + entity.fields.length, 0);
 	if (diagram.entities.length > ER_MAX_ENTITIES) {
@@ -249,8 +258,12 @@ function getErValidationIssues(diagram: ErDiagram): ErValidationIssue[] {
 			hint: "Split the schema into diagrams by area.",
 		});
 	}
+	return issues;
+}
 
-	const entities = new Map<string, ErEntity>();
+function entityIssues(diagram: ErDiagram): ErValidationIssue[] {
+	const issues: ErValidationIssue[] = [];
+	const ids = new Set<string>();
 	const names = new Map<string, string>();
 	diagram.entities.forEach((entity, index) => {
 		const path = `entities.[${index}]`;
@@ -262,7 +275,7 @@ function getErValidationIssues(diagram: ErDiagram): ErValidationIssue[] {
 				hint: 'Use letters, digits, hyphens or underscores in entity ids; relationships write "entity.field".',
 			});
 		}
-		if (entities.has(entity.id)) {
+		if (ids.has(entity.id)) {
 			issues.push({
 				code: "duplicate_entity_id",
 				path: `${path}.id`,
@@ -270,7 +283,7 @@ function getErValidationIssues(diagram: ErDiagram): ErValidationIssue[] {
 				hint: "Give every entity a unique id.",
 			});
 		}
-		entities.set(entity.id, entity);
+		ids.add(entity.id);
 		const name = erEntityName(entity);
 		const named = names.get(erNameKey(name));
 		if (named !== undefined && named !== entity.id) {
@@ -298,43 +311,56 @@ function getErValidationIssues(diagram: ErDiagram): ErValidationIssue[] {
 				hint: "Keep the keys and the fields the request names.",
 			});
 		}
-		const fields = new Set<string>();
-		entity.fields.forEach((field, fieldIndex) => {
-			const fieldPath = `${path}.fields.[${fieldIndex}]`;
-			if (fields.has(erNameKey(field.name))) {
-				issues.push({
-					code: "duplicate_field_name",
-					path: `${fieldPath}.name`,
-					message: `Entity "${entity.id}" has more than one field named "${field.name}".`,
-					hint: "List each field once.",
-				});
-			}
-			fields.add(erNameKey(field.name));
-			for (const [key, text] of [
-				["name", field.name],
-				["type", field.type],
-			] as const) {
-				if (text === undefined) continue;
-				if (text.length > ER_MAX_NAME_LENGTH || /\n/u.test(text)) {
-					issues.push({
-						code: "er_text_too_long",
-						path: `${fieldPath}.${key}`,
-						message: `Field ${key} "${text}" of "${entity.id}" is longer than ${ER_MAX_NAME_LENGTH} characters or spans lines.`,
-						hint: `Write the field ${key} on one line of at most ${ER_MAX_NAME_LENGTH} characters.`,
-					});
-				}
-			}
-			if (field.pk && field.nullable) {
-				issues.push({
-					code: "nullable_primary_key",
-					path: `${fieldPath}.nullable`,
-					message: `Primary key "${entity.id}.${field.name}" is marked nullable.`,
-					hint: "A primary key is never empty; drop nullable from it.",
-				});
-			}
-		});
+		issues.push(...fieldIssues(entity, path));
 	});
+	return issues;
+}
 
+function fieldIssues(entity: ErEntity, path: string): ErValidationIssue[] {
+	const issues: ErValidationIssue[] = [];
+	const fields = new Set<string>();
+	entity.fields.forEach((field, fieldIndex) => {
+		const fieldPath = `${path}.fields.[${fieldIndex}]`;
+		if (fields.has(erNameKey(field.name))) {
+			issues.push({
+				code: "duplicate_field_name",
+				path: `${fieldPath}.name`,
+				message: `Entity "${entity.id}" has more than one field named "${field.name}".`,
+				hint: "List each field once.",
+			});
+		}
+		fields.add(erNameKey(field.name));
+		for (const [key, text] of [
+			["name", field.name],
+			["type", field.type],
+		] as const) {
+			if (text === undefined) continue;
+			if (text.length > ER_MAX_NAME_LENGTH || /\n/u.test(text)) {
+				issues.push({
+					code: "er_text_too_long",
+					path: `${fieldPath}.${key}`,
+					message: `Field ${key} "${text}" of "${entity.id}" is longer than ${ER_MAX_NAME_LENGTH} characters or spans lines.`,
+					hint: `Write the field ${key} on one line of at most ${ER_MAX_NAME_LENGTH} characters.`,
+				});
+			}
+		}
+		if (field.pk && field.nullable) {
+			issues.push({
+				code: "nullable_primary_key",
+				path: `${fieldPath}.nullable`,
+				message: `Primary key "${entity.id}.${field.name}" is marked nullable.`,
+				hint: "A primary key is never empty; drop nullable from it.",
+			});
+		}
+	});
+	return issues;
+}
+
+function relationshipIssues(
+	diagram: ErDiagram,
+	entities: ReadonlyMap<string, ErEntity>,
+): ErValidationIssue[] {
+	const issues: ErValidationIssue[] = [];
 	const relationshipIds = new Set<string>();
 	diagram.relationships.forEach((relationship, index) => {
 		const path = `relationships.[${index}]`;
@@ -388,7 +414,7 @@ function getErValidationIssues(diagram: ErDiagram): ErValidationIssue[] {
 			});
 		}
 	});
-	return issues.slice(0, ER_MAX_ISSUES);
+	return issues;
 }
 
 export class ErValidationError extends Schema.TaggedError<
@@ -484,57 +510,6 @@ export const erFixture = parseErDiagram({
 			to: "order_items.product_id",
 			fromCardinality: "one",
 			toCardinality: "zero-or-many",
-		},
-	],
-}).pipe(Result.getOrThrow);
-
-/** Employees who report to a manager, the same table, and may lead one department. */
-export const orgChartEr = parseErDiagram({
-	id: "org-schema",
-	title: "Org schema",
-	type: erDiagramType,
-	entities: [
-		{
-			id: "employees",
-			fields: [
-				{ name: "id", type: "int", pk: true },
-				{ name: "manager_id", type: "int", fk: true, nullable: true },
-				{ name: "department_id", type: "int", fk: true },
-				{ name: "name", type: "text" },
-			],
-		},
-		{
-			id: "departments",
-			fields: [
-				{ name: "id", type: "int", pk: true },
-				{ name: "head_id", type: "int", fk: true, unique: true, nullable: true },
-				{ name: "name", type: "text", unique: true },
-			],
-		},
-	],
-	relationships: [
-		{
-			id: "reports-to",
-			from: "employees.id",
-			to: "employees.manager_id",
-			fromCardinality: "zero-or-one",
-			toCardinality: "zero-or-many",
-			label: "manages",
-		},
-		{
-			id: "works-in",
-			from: "departments.id",
-			to: "employees.department_id",
-			fromCardinality: "one",
-			toCardinality: "one-or-many",
-		},
-		{
-			id: "heads",
-			from: "employees.id",
-			to: "departments.head_id",
-			fromCardinality: "zero-or-one",
-			toCardinality: "zero-or-one",
-			label: "heads",
 		},
 	],
 }).pipe(Result.getOrThrow);

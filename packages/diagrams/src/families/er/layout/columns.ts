@@ -1,14 +1,4 @@
-/**
- * Where an ER diagram's tables go. Tables stand in columns, and each
- * relationship runs between neighboring columns where it can, its referenced
- * table to the left of the one that holds the foreign key. Columns stay about
- * as tall as the whole layout is wide over its aspect, tables move between
- * columns while that leaves fewer crossings once each column is ordered, and
- * tables slide up or down so the rows a relationship joins sit level and its
- * line runs straight.
- */
-
-import { compactRanks, isotonic } from "../rank-sequences";
+import { compactRanks, isotonic } from "../../rank-sequences";
 
 /** A table to place: its size. */
 export interface ErLayoutTable {
