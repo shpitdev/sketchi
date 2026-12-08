@@ -40,7 +40,6 @@ export interface McpHost<R> {
 	readonly version: string;
 	readonly serviceName: string;
 	readonly spanName: string;
-	/** Record each response's status and body on the root span. */
 	readonly recordResponse: boolean;
 	readonly registrations: Layer.Layer<
 		never,
@@ -52,12 +51,11 @@ export interface McpHost<R> {
 }
 
 interface McpWebHandler {
-	/** `replay` marks the boundary's own initialize, which must not export telemetry. */
 	readonly fetch: (request: Request, options: { readonly replay: boolean }) => Promise<Response>;
 	readonly dispose: () => Promise<void>;
 }
 
-/** Request-owned export target and correlation, never captured in registrations. */
+// Belongs to one request; registrations must not capture it.
 class McpRequestTelemetry extends Context.Service<
 	McpRequestTelemetry,
 	{ readonly target: TelemetryExportTarget; readonly correlation: TelemetryCorrelationInput }
@@ -166,15 +164,9 @@ const releaseAfterBody = (response: Response, release: () => void) => {
 	return new Response(body, { status: response.status, statusText: response.statusText, headers });
 };
 
-/**
- * Serves one MCP HTTP request without sessions: every POST gets a fresh native handler, so nothing a client
- * relies on lives between requests and no idle gap or eviction can lose it.
- *
- * Effect serves the 2025 revisions only through sessions, so a request
- * other than `initialize` is preceded by an `initialize` on its own handler,
- * negotiating the version the client sent. The client's own `initialize`
- * passes through and its session header is dropped, so none is ever issued.
- */
+// Every request gets a fresh native handler so no idle gap or eviction can lose session state.
+// Effect serves the 2025 revisions only through sessions, so a request other than `initialize` is
+// first primed with an `initialize` at the client's version; session headers never reach the client.
 export const serveStatelessMcp = Effect.fn("cloudflare.mcp.stateless")(function* <R>(
 	request: Request,
 	host: McpHost<R>,
@@ -189,7 +181,6 @@ export const serveStatelessMcp = Effect.fn("cloudflare.mcp.stateless")(function*
 				"Access-Control-Allow-Headers": "Content-Type, MCP-Protocol-Version",
 			},
 		});
-	// Bound the body once here; the native transport stays the only protocol decoder.
 	const body =
 		request.body === null
 			? undefined

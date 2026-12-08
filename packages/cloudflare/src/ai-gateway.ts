@@ -34,22 +34,13 @@ export class CloudflareAiGatewayBinding extends Context.Service<
 export interface GatewayHttpClientOptions {
 	readonly gateway: CloudflareAiGateway;
 	readonly provider: string;
-	/** Upstream headers besides the JSON content type. The provider client's own headers are not sent. */
+	// The provider client's own headers are not sent; the gateway binding holds the provider key.
 	readonly headers?: Record<string, string>;
 	readonly collectLog: boolean;
 	readonly metadata: CloudflareAiGatewayMetadata;
-	/**
-	 * Request fields the provider client cannot express. An object merges into the
-	 * client's object of the same name; any other value replaces the client's field.
-	 */
 	readonly bodyFields?: Record<string, unknown>;
-	/**
-	 * `stream` hands the gateway's body to the caller as it arrives. `buffer` reads it
-	 * within the request, so a body that breaks fails as a retryable `TransportError`
-	 * rather than as an undecodable reply.
-	 */
+	// `buffer` makes a broken body a retryable `TransportError`; `stream` leaves it an undecodable reply.
 	readonly responseBody: "stream" | "buffer";
-	/** Sees each attempt's status and headers as they arrive, before any body is read. */
 	readonly onResponse?: (response: Pick<Response, "status" | "headers">) => void;
 }
 
@@ -72,10 +63,6 @@ function withBodyFields(
 	};
 }
 
-/**
- * The gateway binding holds the provider key. `HttpClient.make` aborts the binding's signal
- * when the request is interrupted, including while its body is read.
- */
 export function makeGatewayHttpClient(options: GatewayHttpClientOptions): HttpClient.HttpClient {
 	return HttpClient.make(
 		Effect.fn("cloudflare.aiGateway.request")(function* (request, url, signal) {

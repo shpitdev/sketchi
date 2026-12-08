@@ -22,7 +22,6 @@ function jevResult(response: unknown): unknown {
 		: response;
 }
 
-/** Only System One is transported: the provider owns all decision codecs. */
 const bindingClient = (ai: WorkersAiRunner) =>
 	HttpClient.make(
 		Effect.fn("WorkersAiJev.systemOne")(function* (request, url) {
@@ -73,7 +72,6 @@ const bindingClient = (ai: WorkersAiRunner) =>
 
 const makeWorkersAiJev = Effect.fn("WorkersAiJev.make")(function* (options: {
 	readonly ai: WorkersAiRunner;
-	/** A Jev version, such as `jev-1.14.0`. */
 	readonly model: string;
 }) {
 	const client = yield* TypeSafeClient.make({
