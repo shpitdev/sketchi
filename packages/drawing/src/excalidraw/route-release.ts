@@ -35,11 +35,10 @@ interface ReleasableArrow extends ReleasableElement {
 }
 
 /**
- * How much deeper a rotated route must run through its shape to fold. Excalidraw
- * turns a rotated arrow about the middle of its drawn stroke, which the sketch's
- * wobble moves from the middle of its points by up to about a pixel (1.1px over
- * every maintained scenario's polylines). Turned about the points' middle, a
- * route reads up to twice that off.
+ * Excalidraw turns a rotated arrow about the middle of its drawn stroke, which
+ * the sketch's wobble moves from the middle of its points by up to about a pixel
+ * (1.1px over every maintained scenario's polylines). Turned about the points'
+ * middle, a route reads up to twice that off.
  */
 const TURNED_SLACK = 3;
 
@@ -47,11 +46,6 @@ const isArrow = <Element extends ReleasableElement>(
 	element: Element,
 ): element is Element & ReleasableArrow => element.type === "arrow" && !element.isDeleted;
 
-/**
- * A bound route Excalidraw keeps as drawn when its shapes move: a sharp
- * polyline, which it re-aims only at the moved end, or an elbow arrow with
- * pinned inner runs, which it keeps and reconnects square.
- */
 function keepsItsRoute(arrow: ReleasableArrow): boolean {
 	if (!arrow.startBinding && !arrow.endBinding) return false;
 	return arrow.elbowed
@@ -59,10 +53,7 @@ function keepsItsRoute(arrow: ReleasableArrow): boolean {
 		: arrow.points.length > 2 && arrow.roundness === null;
 }
 
-/**
- * The route's points in the scene. Excalidraw keeps a rotated arrow's points in
- * its own frame and turns them about their middle.
- */
+/** Excalidraw keeps a rotated arrow's points in its own frame and turns them about their middle. */
 function scenePoints(arrow: ReleasableArrow): Point[] {
 	const points = arrow.points.map(([x, y]): Point => [arrow.x + x, arrow.y + y]);
 	if (!arrow.angle) return points;
@@ -79,7 +70,6 @@ function scenePoints(arrow: ReleasableArrow): Point[] {
 	]);
 }
 
-/** Where a bound end meets its shape, as the fixed point an elbow arrow binds with. */
 interface Port {
 	readonly elementId: string;
 	readonly fixedPoint: Point;
@@ -101,32 +91,6 @@ function portsOf(arrow: ReleasableArrow, shapes: ReadonlyMap<string, ReleasableE
 	return [port(arrow.startBinding, points[0]!), port(arrow.endBinding, points.at(-1)!)];
 }
 
-/**
- * Releases a route a drag has folded through its own shape to Excalidraw's
- * elbow routing, so it goes around the shape.
- *
- * Excalidraw keeps a sharp polyline's bends and an elbow arrow's pinned runs
- * where they are drawn, and moves only the run into a moved shape. Carried over
- * one of its own bends or runs, the shape swallows the route: a polyline's end
- * then lands inside the shape, and a pinned run passes behind it. Such a route
- * becomes an unrotated elbow arrow with nothing pinned, bound at the ports
- * where it is drawn to meet its shapes, which Excalidraw routes around them now
- * and on every later move.
- *
- * A polyline's end slides along its shape's side as the shape moves, so each
- * port is kept from where the scene opened, or from where a person last edited
- * the route: a selected route that changes is being edited, and its ports are
- * read again. A port holds only while its end stays bound to the same shape; an
- * end bound elsewhere meets its new shape where it is.
- *
- * Only routes the scene opened with are released, so arrows a person draws keep
- * the kind they chose, and never one selected for editing. An elbow arrow's
- * pinned runs do not turn with its shapes, though: rotated with them, it loops
- * wide of them or through them, so one whose shape turns is released even while
- * it is selected. Each call takes the editor's elements and returns them with
- * any released routes replaced, and those routes, for `routeReleased` once they
- * are in the scene.
- */
 export function createRouteRelease() {
 	let drawn: Map<string, Ports> | undefined;
 	let versions = new Map<string, number>();
@@ -139,6 +103,10 @@ export function createRouteRelease() {
 			elements.filter((element) => !element.isDeleted).map((element) => [element.id, element]),
 		);
 		const routes = elements.filter(isArrow).filter(keepsItsRoute);
+		// A polyline's end slides along its shape's side as the shape moves, so
+		// ports are read when the scene opens and again only while a person edits
+		// the route. Only those routes are released: arrows a person draws keep
+		// the kind they chose.
 		drawn ??= new Map(routes.map((route) => [route.id, portsOf(route, shapes)]));
 		const released = new Map<string, Element>();
 		for (const arrow of routes) {
@@ -152,6 +120,8 @@ export function createRouteRelease() {
 					const angle = angles.get(bound.elementId);
 					return angle !== undefined && angle !== shapes.get(bound.elementId)?.angle;
 				});
+			// An elbow arrow's pinned runs do not turn with its shapes, so it loops
+			// wide of them or through them: release it even while it is selected.
 			if (!turned && selectedElementIds[arrow.id]) {
 				drawn.set(arrow.id, portsOf(arrow, shapes));
 				continue;
@@ -213,12 +183,10 @@ export function createRouteRelease() {
 }
 
 /**
- * Has Excalidraw route a released arrow, once it is in the editor's scene: an
- * elbow arrow with nothing pinned is routed afresh from its bindings whenever
- * its ends move. Native routing snaps endpoints without rewriting fixed-point
- * metadata. Keep the drawn ports, adapt their gap to native elbow snapping,
- * and route the points and bindings together so later moves read the same ports.
- * Takes the mutateElement of the Excalidraw module the editor runs and its live shapes.
+ * Excalidraw's elbow routing snaps endpoints without rewriting their fixed
+ * points, so the ports move to its snapping gap here, with the points, and later
+ * moves read the same ports. `mutateElement` must come from the Excalidraw
+ * module the editor runs.
  */
 export function routeReleased<
 	Arrow extends {

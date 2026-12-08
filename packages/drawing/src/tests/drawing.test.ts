@@ -68,7 +68,6 @@ const flow = canvas(
 
 type FileElement = ReturnType<typeof convertSceneToExcalidraw>["elements"][number];
 
-/** Serialized elements keep every field as unknown; these are the ones the checks read. */
 const placed = (element: FileElement) =>
 	element as FileElement & {
 		x: number;
@@ -89,7 +88,6 @@ describe("canvas in, Excalidraw file out", () => {
 		expect(b!.x - (a!.x + a!.width)).toBeGreaterThanOrEqual(200);
 		const points = arrow!.points!;
 		const [start, end] = [arrow!.x + points[0]![0], arrow!.x + points.at(-1)![0]];
-		// Bound ends stop within Excalidraw's binding gap of the shape they meet.
 		expect(start - (a!.x + a!.width)).toSatisfy((gap: number) => gap >= 0 && gap < 10);
 		expect(b!.x - end).toSatisfy((gap: number) => gap >= 0 && gap < 10);
 	});

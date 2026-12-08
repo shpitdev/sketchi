@@ -106,15 +106,10 @@ export const EXCALIFONT_GLYPHS: Readonly<
 	"~": [669, 30, 642, -411, -184],
 };
 
-/** Excalifont's vertical metrics, which place a text element's baseline. */
 const ASCENDER = 0.886;
 const DESCENDER = 0.374;
-/** The line height Sketchi gives single-line text. */
 const LINE_HEIGHT = 1.25;
-/**
- * A text element's baseline below its vertical center, in ems: Excalidraw
- * sets the baseline at the ascender plus half the line gap from the top.
- */
+/** Excalidraw sets the baseline at the ascender plus half the line gap from the top. */
 const BASELINE_BELOW_CENTER = ASCENDER + (LINE_HEIGHT - ASCENDER - DESCENDER) / 2 - LINE_HEIGHT / 2;
 
 export interface InkBox {
@@ -124,13 +119,7 @@ export interface InkBox {
 	readonly bottom: number;
 }
 
-/**
- * The painted box of a one-line word drawn centered on (0, 0), as Excalidraw
- * draws a center-aligned, middle-aligned text element: its advance centered
- * across and its line box centered down. A glyph outside printable ASCII is
- * taken at the layout estimate's advance and the font's full height. Checks
- * that a word clears a shape use this; `text-metrics` errs wide.
- */
+/** Clearance checks must use this ink box: `text-metrics` errs wide. */
 export function excalifontInkBox(text: string, fontSize: number): InkBox {
 	let pen = 0;
 	let left = Number.POSITIVE_INFINITY;

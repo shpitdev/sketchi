@@ -17,29 +17,15 @@ export const CANVAS_FRAME_NAME = Object.freeze({
 	height: 21,
 });
 
-/**
- * A group's logo, as tall as its name's line: a zone's sits this gap before
- * its label, and a frame's this far inside its top-left corner, within the
- * padding that keeps members and their routes off the frame's sides.
- */
 export const CANVAS_GROUP_ICON = Object.freeze({ gap: 6, inset: 10, size: 18 });
 
-/**
- * A zone's header strip across its top, which holds its label this far in from
- * the zone's left side, after its logo when it has one.
- */
 export const CANVAS_ZONE_HEADER = Object.freeze({ height: 36, labelInset: 12 });
 
 export function canvasGroupIconRun(icon: CanvasNodeIcon | undefined): number {
 	return icon ? icon.size + CANVAS_GROUP_ICON.gap : 0;
 }
 
-/**
- * Absolute box of a group's logo. A zone draws it at the start of its header,
- * its label after it. A frame draws it inside its top-left corner, under its
- * name, so the logo is one of the frame's children and moves with it; outside
- * the frame, Excalidraw would clip it.
- */
+/** A frame's logo is one of its children, and Excalidraw clips children to the frame. */
 export function canvasGroupIconBox(
 	element:
 		| Pick<CanvasFrameElement, "icon" | "type" | "x" | "y">
@@ -68,12 +54,7 @@ const WIDEST_NAME_GLYPHS = /[@%MW]/u;
 const WIDE_NAME_GLYPHS = /[A-Z0-9mw#$&_~]/u;
 const nameGlyphs = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
-/**
- * Width a frame's name can paint in Helvetica or Excalifont, glyph by glyph,
- * never less than it does: wide capitals and symbols take a full em, other
- * capitals, digits and wide letters 0.86 em, and the remaining ASCII the
- * shared 0.62 em. Other scripts keep the shared estimate, at least 0.86 em.
- */
+/** Never less than the name paints in Helvetica or Excalifont. */
 export function canvasFrameNameWidth(name: string): number {
 	const { fontSize } = CANVAS_FRAME_NAME;
 	let width = 0;
@@ -89,7 +70,6 @@ export function canvasFrameNameWidth(name: string): number {
 	return Math.ceil(width);
 }
 
-/** A route closer than this to a frame's outline, and running along it, reads as part of it. */
 export const GROUP_OUTLINE_CLEARANCE = 8;
 
 interface Box {

@@ -126,19 +126,16 @@ function iconFormBytes(asset: CanvasIconAsset, form: "recipe" | "svg"): number {
 	return asset.recipe === undefined ? 0 : iconRecipeByteLength(asset.recipe);
 }
 
-/** An embeddable form: an SVG within the per-asset cap, or a drawable recipe. */
 function usableIconForm(asset: CanvasIconAsset, form: "recipe" | "svg"): boolean {
 	return form === "svg"
 		? asset.svg !== undefined && svgByteLength(asset.svg) <= CANVAS_NODE_ICON.maxAssetBytes
 		: asset.recipe !== undefined && iconRecipeIssues(asset.recipe).length === 0;
 }
 
-/** Vertical space a node icon takes from the top of its label's text box. */
 export function canvasNodeIconBand(icon: CanvasNodeIcon | undefined): number {
 	return icon ? icon.size + CANVAS_NODE_ICON.gap * 2 : 0;
 }
 
-/** Absolute box of a node icon: centered at the top of its bound-text box. */
 export function canvasNodeIconBox(
 	node: Pick<CanvasShapeElement, "height" | "icon" | "shape" | "width" | "x" | "y">,
 ): CanvasElementBounds | undefined {
@@ -152,7 +149,6 @@ export function canvasNodeIconBox(
 	};
 }
 
-/** Absolute box of a standalone icon's mark: the largest square centered in its box. */
 export function canvasIconElementBox(
 	element: Pick<CanvasIconElement, "height" | "width" | "x" | "y">,
 ): CanvasElementBounds {
@@ -168,12 +164,7 @@ export function canvasIconElementBox(
 export interface DroppedCanvasIcon {
 	readonly elementId: string;
 	readonly index: number;
-	/**
-	 * unavailable: no catalog asset; lifeline: sequence lifelines and activation
-	 * bars carry no logo;
-	 * no_room: the label would no longer fit; budget: per-scene bytes spent.
-	 * A standalone icon element is dropped whole.
-	 */
+	/** `lifeline` covers every renderer-derived shape except a zone. */
 	readonly reason: "budget" | "lifeline" | "no_room" | "unavailable";
 	readonly slug: string;
 }
@@ -208,10 +199,7 @@ function visibleBoundLabels(
 	return labels;
 }
 
-/**
- * Whether a node's label overflows its box, using the adapter's label metrics
- * (conversion must not resize a node) and the given icon's band.
- */
+/** Uses the adapter's label metrics: conversion must not resize a node. */
 function nodeLabelOverflows(
 	element: CanvasShapeElement,
 	boundLabel: CanvasTextElement | undefined,
@@ -240,7 +228,6 @@ function nodeLabelOverflows(
 	return textWidth + 24 > element.width || textHeight + 18 > element.height;
 }
 
-/** A drawn slug's recipe as its scene carries it, when the recipe checks. */
 function carriedDrawnAsset(canvas: CanvasSpec, slug: string): CanvasIconAsset | undefined {
 	if (!isDrawnIconSlug(slug) || !canvas.icons || !Object.hasOwn(canvas.icons, slug)) {
 		return undefined;
@@ -251,7 +238,6 @@ function carriedDrawnAsset(canvas: CanvasSpec, slug: string): CanvasIconAsset | 
 		: undefined;
 }
 
-/** A scene without some elements, which leave its zOrder and layouts too. */
 export function withoutCanvasElements(canvas: CanvasSpec, ids: ReadonlySet<string>): CanvasSpec {
 	if (ids.size === 0) return canvas;
 	return {
@@ -267,20 +253,10 @@ export function withoutCanvasElements(canvas: CanvasSpec, ids: ReadonlySet<strin
 }
 
 /**
- * Embed one asset per referenced icon slug and remove icons that cannot be
- * drawn, so an icon never fails a build and every exported scene renders
- * without a catalog or network. The authored `icons` map is replaced, except
- * that a drawn slug (`drawn/…`) keeps the recipe its scene carries when that
- * recipe checks: nothing else can draw it, and no other slug takes an
- * authored asset. Each icon draws its slug's recipe, or its exact SVG when it
- * asks for one (every icon does with `exactIcons`), falling back to the other
- * form; only the forms drawn are embedded. A logo is dropped from its node
- * when neither form is available, it sits on a sequence lifeline or
- * activation bar, or its label would no longer fit, and a standalone icon
- * element is removed when its mark cannot be drawn; icons past the per-scene
- * byte budget are dropped in element order, which keeps the result
- * deterministic. `assetFor` learns whether the icon stands alone, which may
- * draw marks a node may not, such as wordmarks.
+ * The authored `icons` map is replaced, except that a drawn slug keeps the
+ * checked recipe its scene carries: nothing else can draw it, and no other slug
+ * may take an authored asset. Icons past the byte budget drop in element order,
+ * which keeps the result deterministic.
  */
 export function embedCanvasIcons(
 	canvas: CanvasSpec,
@@ -364,10 +340,6 @@ export function embedCanvasIcons(
 	};
 }
 
-/**
- * The mark an element draws: a node's or frame's logo, or a standalone icon's
- * mark at its drawn size.
- */
 export function canvasElementIcon(element: CanvasElement): CanvasNodeIcon | undefined {
 	if (element.type === "icon") {
 		return {
@@ -473,7 +445,7 @@ function validateIconAssets(canvas: CanvasSpec): CanvasValidationIssue[] {
 	return issues;
 }
 
-/** Validate only hard safety and structural invariants; overlap is intentional. */
+/** Overlap is intentional; check only hard safety and structural invariants. */
 export function getCanvasValidationIssues(canvas: CanvasSpec): CanvasValidationIssue[] {
 	const issues: CanvasValidationIssue[] = [];
 	if (canvas.elements.length === 0) {

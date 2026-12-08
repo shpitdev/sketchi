@@ -8,57 +8,39 @@ export interface RoutingQualityArrow {
 	readonly points: readonly Point[];
 	readonly sourceId?: string | null;
 	readonly targetId?: string | null;
-	/** Excalidraw draws an "arrow" head at the last point unless this is false. */
+	/** Undefined draws a head, as Excalidraw does. */
 	readonly endArrowhead?: boolean;
-	/**
-	 * The length of the final run the head will be drawn on, when it is longer
-	 * than these points' last segment: a stub reserved for a line not yet routed.
-	 */
 	readonly headRun?: number;
-	/**
-	 * An end a line not yet routed runs on from, as a reserved stub's free
-	 * end: the line may run straight on there, so it is not a bend.
-	 */
 	readonly openEnd?: "start" | "end";
 }
 
 export interface RoutingQualityFinding {
 	readonly kind: "endpoint-jog" | "near-coincident-corridor" | "touching-arrowheads";
 	readonly arrowIds: readonly string[];
-	/** Which end of the arrow an endpoint jog is near. */
 	readonly endpoint?: "start" | "end";
 	readonly message: string;
 }
 
-/** Long side of the image a reader judges, in pixels. */
 const FITTED_LONG_SIDE_PX = 2000;
-/** Sketchi PNG export padding per side, in scene units (browser-renderer EXPORT_PADDING). */
+/** Must match browser-renderer's EXPORT_PADDING. */
 const EXPORT_PADDING = 20;
-/** A kink this close to an endpoint reads as a port jog... */
 const JOG_WINDOW_PX = 90;
-/** ...unless the sideways step is a deliberate column or row change. */
 const WIDE_BEND_PX = 150;
-/** Parallel runs closer than this read as one doubled line (13-20 px in labeled images). */
+/** Doubled lines sat 13-20 px apart in labeled images. */
 const CORRIDOR_GAP_PX = 24;
-/** Lines whose centres lie closer than this draw as one stroke: rough strokes leave no space between them. */
+/** Rough strokes this close leave no space between them. */
 const SHARED_STROKE_PX = 4;
-/**
- * A bend or end of one line nearer another line than this joins it: rough
- * strokes wobble a few pixels, so a smaller gap reads as a fork or a merge.
- */
+/** Rough strokes wobble a few pixels, so a smaller gap reads as a fork or a merge. */
 const TOUCH_GAP_PX = 12;
-/** Shorter side-by-side runs are corners or crossings, not corridors. */
 const CORRIDOR_RUN_PX = 30;
 const ARROWHEAD_GAP_PX = 8;
-/** Excalidraw "arrow" head: 25 units long (at most half the last segment), wings 20 degrees off axis. */
+/** Excalidraw's "arrow" head: 25 units long but at most half the last segment, wings 20 degrees off axis. */
 const ARROWHEAD_SIZE = 25;
-/** The run a head needs to draw full size, since Excalidraw draws it at most half its last segment. */
 const ARROWHEAD_APPROACH = 2 * ARROWHEAD_SIZE;
 const ARROWHEAD_ANGLE = (20 * Math.PI) / 180;
 const STROKE_WIDTH = 2;
 const EPSILON = 0.01;
 
-/** Fitted pixels per scene unit for content of this size exported with Sketchi's PNG padding. */
 export function routingQualityScale(content: { width: number; height: number }): number {
 	return FITTED_LONG_SIDE_PX / (Math.max(content.width, content.height, 1) + 2 * EXPORT_PADDING);
 }
@@ -79,7 +61,6 @@ export function routingWideBend(scale: number): number {
 	return WIDE_BEND_PX / scale;
 }
 
-/** Drop repeated points and pass-through points so each remaining point is a real turn. */
 function corners(points: readonly Point[]): Point[] {
 	const result: Point[] = [];
 	for (const point of points) {
@@ -130,12 +111,6 @@ function runs(points: readonly Point[]): Run[] {
 	return result;
 }
 
-/**
- * A jog is a sideways step between two runs heading the same way, narrower than
- * a deliberate bend and at most half the run it interrupts, whose corner sits
- * within the jog window of an endpoint. A staircase of comparable runs is a
- * deliberate bend, not a jog. Each arrow end counts once.
- */
 function endpointJogs(arrow: RoutingQualityArrow, scale: number): RoutingQualityFinding[] {
 	const points = corners(arrow.points);
 	const start = points[0];
@@ -182,7 +157,6 @@ function endpointJogs(arrow: RoutingQualityArrow, scale: number): RoutingQuality
 	}));
 }
 
-/** Some pair of runs is parallel, closer than the corridor gap and long enough to read as one line. */
 function runsBeside(
 	a: RoutingQualityArrow,
 	left: readonly Run[],
@@ -219,22 +193,13 @@ function corridorFinding(
 		: undefined;
 }
 
+/** `gap` and `length` are in scene units, not reader pixels. */
 export interface SharedSegment {
 	readonly arrowIds: readonly [string, string];
-	/** Scene units between the centres of the two runs. */
 	readonly gap: number;
-	/** Scene units the two runs lie side by side. */
 	readonly length: number;
 }
 
-/**
- * Pairs of lines that draw one visible segment: parallel runs whose centres
- * lie closer than SHARED_STROKE_PX at reader scale, side by side for longer
- * than an arrowhead's approach. A near-coincident corridor reads as a doubled
- * line; these read as one, so a reader cannot follow either line along it.
- * Pieces of one line (a shared id) never pair. Each pair counts once, with its
- * longest shared run.
- */
 export function sharedSegments(
 	arrows: readonly RoutingQualityArrow[],
 	scale: number,
@@ -269,7 +234,6 @@ export function sharedSegments(
 
 export interface TouchingLines {
 	readonly arrowIds: readonly [string, string];
-	/** A bend or end of one line that sits on, or within the touch gap of, the other. */
 	readonly at: Point;
 }
 
@@ -296,10 +260,6 @@ function touchLine(arrow: RoutingQualityArrow, gap: number): TouchLine {
 	return { arrow, bounds: boxOf(arrow.points, gap), points, runs: runs(points) };
 }
 
-/**
- * A bend or end of `a` within the gap of a run of `b`, other than an end both
- * lines share: lines leaving or reaching one node at one point share that stem.
- */
 function bendOn(a: TouchLine, b: TouchLine, gap: number): Point | undefined {
 	const [firstOfB, lastOfB] = [b.points[0], b.points.at(-1)];
 	for (const [index, point] of a.points.entries()) {
@@ -333,16 +293,6 @@ function touchAt(a: TouchLine, b: TouchLine, gap: number): Point | undefined {
 		: (bendOn(a, b, gap) ?? bendOn(b, a, gap));
 }
 
-/**
- * Pairs of lines that meet anywhere but a clean crossing: a bend or end of
- * one within the touch gap of the other. Two lines may cross, each running
- * straight on through the other; where one bends or stops on the other, a
- * reader takes the two for one line that forks or merges there and can
- * follow either into the other's target. Lines that share a bound stem at
- * one node, leaving or reaching it at one point, do not pair there. Pieces of
- * one line (a shared id) never pair. Each pair counts once, at the first
- * bend found.
- */
 export function touchingLines(
 	arrows: readonly RoutingQualityArrow[],
 	scale: number,
@@ -358,10 +308,6 @@ export function touchingLines(
 	return touching;
 }
 
-/**
- * Scores a candidate route for one edge against arrows already placed: how
- * many other lines (by id) it touches anywhere but a clean crossing.
- */
 export function candidateTouches(
 	placed: readonly RoutingQualityArrow[],
 	scale: number,
@@ -485,10 +431,6 @@ function segmentTriangleDistance(a: Point, b: Point, triangle: readonly Point[])
 	return distance;
 }
 
-/**
- * How many placed arrowheads, other than those of `id`, the segment from one
- * point to another passes through or comes within the reader's arrowhead gap of.
- */
 export function arrowheadsNear(
 	placed: readonly RoutingQualityArrow[],
 	scale: number,
@@ -514,12 +456,7 @@ export function arrowheadsNear(
 	};
 }
 
-/**
- * Scores candidate routes for one edge against arrows already placed: its
- * endpoint jogs, how many placed arrows it runs beside and how many placed
- * arrowheads it passes through. Its own arrowhead depends on the port, not the
- * path, so it is not scored here.
- */
+/** A candidate's own arrowhead depends on the port, not the path, so it is not scored here. */
 export function candidateRouteQuality(
 	placed: readonly RoutingQualityArrow[],
 	scale: number,
@@ -528,7 +465,6 @@ export function candidateRouteQuality(
 	corridors: number;
 	jogs: number;
 } {
-	// Anything farther than this from a candidate cannot run beside it or touch its path.
 	const reach = Math.max(CORRIDOR_GAP_PX, ARROWHEAD_GAP_PX) / scale + STROKE_WIDTH;
 	const prepared = placed.map((arrow) => {
 		const head = arrowhead(arrow);

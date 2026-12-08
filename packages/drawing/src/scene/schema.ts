@@ -4,13 +4,12 @@ import { IconRecipeSchema } from "../recipe-schema";
 export const CANVAS_SPEC_VERSION = 1 as const;
 
 /**
- * maxExportedElements is the most a CLI share link pulls back, so no accepted
- * canvas has more elements than a share link holds. A labelled node or connector
- * exports as two Excalidraw elements and a composed shape, such as a labelled
- * cylinder, as several, so maxElements leaves room for a canvas of simple ones. A 5,000-element canvas
+ * maxExportedElements is the most a CLI share link pulls back. A labelled node or
+ * connector exports as two Excalidraw elements and a composed shape as several,
+ * so maxElements leaves room for a canvas of simple ones. A 5,000-element canvas
  * validates and converts in under a second in Node, and its Browser Run PNG
- * export takes about 14 of its 30 seconds. A scene's zOrder lists each element
- * once, and 4 MB leaves 800 bytes of serialized input per element.
+ * export takes about 14 of its 30 seconds. 4 MB leaves 800 bytes of serialized
+ * input per element.
  */
 export const CANVAS_LIMITS = Object.freeze({
 	maxDimension: 16_384,
@@ -25,13 +24,9 @@ export const CANVAS_LIMITS = Object.freeze({
 	maxZOrderEntries: 5_000,
 });
 
-/**
- * Node logos sit top-center inside the node's bound-text box with the label
- * bottom-aligned beneath them. Geometry mirrors Excalidraw's bound-text rules so
- * editing a label in Excalidraw never moves it over the logo.
- */
+/** Mirrors Excalidraw's bound-text rules, so editing a label in Excalidraw never moves it over the logo. */
 export const CANVAS_NODE_ICON = Object.freeze({
-	/** Excalidraw BOUND_TEXT_PADDING between a container edge and its text box. */
+	/** Excalidraw's BOUND_TEXT_PADDING. */
 	boundTextPadding: 5,
 	gap: 4,
 	maxAssetBytes: 64 * 1024,
@@ -40,10 +35,6 @@ export const CANVAS_NODE_ICON = Object.freeze({
 	minSize: 16,
 });
 
-/**
- * A standalone icon's mark fills the largest square its box holds, an edge
- * of minSize to maxSize.
- */
 export const CANVAS_ICON_ELEMENT = Object.freeze({
 	maxSize: 512,
 	minSize: 16,
@@ -57,11 +48,6 @@ const IconSlugInput = NonEmptyString.check(Schema.isMaxLength(128));
 
 export type CanvasStrokeStyle = NonNullable<CanvasStrokeStyleFields["strokeStyle"]>;
 export type CanvasFillStyle = NonNullable<CanvasStrokeStyleFields["fillStyle"]>;
-/**
- * Excalidraw's own heads. The crow's-foot ones mark entity-relationship ends:
- * a bar for one, a foot for many, and a bar with a foot for one or many. The
- * hollow triangle and diamond mark UML generalization and aggregation.
- */
 export const CANVAS_ARROWHEADS = [
 	"arrow",
 	"bar",
@@ -78,12 +64,6 @@ export const CanvasArrowhead = Schema.NullOr(Schema.Literals(CANVAS_ARROWHEADS))
 export type CanvasArrowhead = typeof CanvasArrowhead.Type;
 export type CanvasShapeKind = CanvasShapeElement["shape"];
 
-/**
- * Shapes Excalidraw has no element for: a cylinder (a database), a pipe (a
- * cylinder on its side, a queue), a document (a page with a wavy foot) and a
- * bucket (a cylinder tapering to its foot, object storage).
- * Adapters draw each as a bindable box under strokes of its own outline.
- */
 export const CANVAS_COMPOSED_SHAPES = ["cylinder", "pipe", "document", "bucket"] as const;
 export type CanvasComposedShapeKind = (typeof CANVAS_COMPOSED_SHAPES)[number];
 
@@ -128,10 +108,6 @@ export interface CanvasStrokeStyleFields extends Schema.Schema.Type<
 	typeof CanvasStrokeStyleFields
 > {}
 
-/**
- * An icon-catalog mark drawn inside a node; `size` is its square edge. Marks
- * are hand-drawn when the catalog has a recipe; `exact` embeds the catalog SVG.
- */
 export const CanvasNodeIcon = Schema.Struct({
 	slug: IconSlugInput.pipe(Schema.mutableKey),
 	size: Schema.Number.check(
@@ -146,16 +122,11 @@ export const CanvasNodeIcon = Schema.Struct({
 			},
 		),
 	).pipe(Schema.mutableKey),
-	/** Embed the catalog's exact SVG instead of the hand-drawn mark. */
 	exact: Schema.optionalKey(Schema.Boolean).pipe(Schema.mutableKey),
 }).annotate({ identifier: undefined });
 
 export interface CanvasNodeIcon extends Schema.Schema.Type<typeof CanvasNodeIcon> {}
 
-/**
- * One icon slug's embedded forms, so scenes render offline: the hand-drawn
- * recipe, the normalized catalog SVG, or both when the scene draws both.
- */
 export const CanvasIconAsset = Schema.Struct({
 	name: Schema.String,
 	recipe: Schema.optionalKey(IconRecipeSchema),
@@ -164,7 +135,6 @@ export const CanvasIconAsset = Schema.Struct({
 
 export interface CanvasIconAsset extends Schema.Schema.Type<typeof CanvasIconAsset> {}
 
-/** Which embedded form draws an icon: the recipe unless the icon asks for its exact SVG. */
 export function canvasIconForm(
 	icon: Pick<CanvasNodeIcon, "exact">,
 	asset: CanvasIconAsset | undefined,
@@ -173,25 +143,6 @@ export function canvasIconForm(
 	return forms.find((form) => asset?.[form] !== undefined);
 }
 
-/**
- * Structural shapes renderers derive: sequence lifelines and activation bars,
- * timeline event markers and span bars, chart data marks (bars, slices,
- * point markers and legend keys), state-machine pseudostates (an initial
- * dot, a final bullseye, an unlabeled choice), Gantt task bars and
- * milestones, entity-relationship tables (a table's outline and its name
- * band) and optional-end rings, class boxes (a class's outline, name band
- * and methods compartment), swimlanes (a lane's band and its header),
- * architecture zones (a region, VPC, subnet or cluster outline), Venn
- * sets (a set's translucent fill and its outline), a journey map's faces
- * (a face and its eyes on the experience curve), Sankey marks (a node's bar
- * and each flow's band), quadrant chart marks (a quadrant's tint, a point's
- * dot and a legend key), and wireframe components: a widget's own shapes (a
- * card, control or pill) and a region of a screen (a header, sidebar, table or
- * image placeholder).
- * Only a zone carries an icon, drawn in its header, and only a table's or a
- * class's name band, a lane's header and a wireframe button or avatar carry a
- * bound label.
- */
 export const CANVAS_RENDERER_ROLES = [
 	"zone",
 	"sequence-lifeline",
@@ -215,12 +166,8 @@ export const CANVAS_RENDERER_ROLES = [
 export type CanvasRendererRole = (typeof CANVAS_RENDERER_ROLES)[number];
 
 /**
- * Roles connectors may cross: lifelines, activation bars, timeline markers,
- * chart marks, the ring that marks an optional relationship end, which sits on
- * its own line, a swimlane's band, which every handoff crosses, and a zone,
- * which every line into or out of it crosses. A state
- * marker or Gantt mark is an end of its own connectors and an obstacle to
- * every other, as are a table and a lane's header.
+ * A state marker or Gantt mark is an end of its own connectors and an obstacle
+ * to every other, as are a table and a lane's header; keep them out.
  */
 export const CANVAS_CROSSABLE_RENDERER_ROLES: readonly CanvasRendererRole[] = [
 	"sequence-lifeline",
@@ -233,11 +180,8 @@ export const CANVAS_CROSSABLE_RENDERER_ROLES: readonly CanvasRendererRole[] = [
 ];
 
 /**
- * Roles whose rectangles keep square corners: chart, Gantt and Sankey bars, so
- * their ends sit exactly at their values and dates and bands meet them flush; a
- * table's or class's outline and name band, so the band fills its top; lanes,
- * zones and quadrant tints, so neighbors share one boundary; and a wireframe's
- * regions, which run to their screen's edges.
+ * Square so bars end exactly at their values and dates, name bands fill their
+ * box's top, and neighboring lanes, zones and tints share one boundary.
  */
 const SQUARE_CORNER_ROLES: ReadonlySet<CanvasRendererRole> = new Set([
 	"chart-mark",
@@ -252,7 +196,6 @@ const SQUARE_CORNER_ROLES: ReadonlySet<CanvasRendererRole> = new Set([
 	"quadrant-mark",
 ]);
 
-/** Whether a shape draws as a rectangle with Excalidraw's adaptive rounded corners. */
 export function canvasRoundsCorners(
 	shape: Pick<CanvasShapeElement, "rendererRole" | "shape">,
 ): boolean {
@@ -262,20 +205,10 @@ export function canvasRoundsCorners(
 	);
 }
 
-/** Excalidraw's adaptive corner radius at most, reached once the shorter side is 128. */
+/** Excalidraw's DEFAULT_ADAPTIVE_RADIUS. */
 const CANVAS_CORNER_RADIUS = 32;
-/**
- * A wireframe widget's corners stop at 8, Excalidraw's adaptive radius with a
- * fixed size, so a card or text area reads as a control rather than a pill.
- */
 export const CANVAS_WIREFRAME_CORNER_RADIUS = 8;
 
-/**
- * The radius a rounded rectangle's corners draw with: a quarter of its shorter
- * side, up to 32 (Excalidraw's adaptive radius), or up to 8 for a wireframe
- * widget. A line meeting a side nearer a corner than this meets the curve, not
- * the straight side. Square shapes have none.
- */
 export function canvasCornerRadius(
 	shape: Pick<CanvasShapeElement, "height" | "rendererRole" | "shape" | "width">,
 ): number {
@@ -361,7 +294,6 @@ export const CanvasConnectorElement = Schema.Struct({
 
 export interface CanvasConnectorElement extends Schema.Schema.Type<typeof CanvasConnectorElement> {}
 
-/** A line end bound to a node or frame; the export derives where Excalidraw keeps it. */
 export const CanvasLineBinding = Schema.Struct({
 	elementId: NonEmptyString,
 }).annotate({ identifier: undefined });
@@ -403,11 +335,6 @@ export const CanvasFrameElement = Schema.Struct({
 
 export interface CanvasFrameElement extends Schema.Schema.Type<typeof CanvasFrameElement> {}
 
-/**
- * A mark placed on its own, as a stack legend's logos or an illustration's,
- * drawn in the largest square centered in its box (see canvasIconElementBox).
- * Unlike a node's logo it may be a wordmark. Nothing binds to it.
- */
 export const CanvasIconElement = Schema.Struct({
 	...CanvasElementComposition.fields,
 	type: Schema.Literal("icon"),
@@ -531,7 +458,6 @@ export const CanvasSpec = Schema.Struct({
 
 export interface CanvasSpec extends Schema.Schema.Type<typeof CanvasSpec> {}
 
-/** Scene-check failures cross the shared build workflow without losing their domain code or path. */
 export const CanvasValidationIssue = Schema.Struct({
 	code: Schema.Literals([
 		"duplicate_element_id",

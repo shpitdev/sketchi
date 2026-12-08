@@ -5,18 +5,14 @@ import { excalifontInkBox, type InkBox } from "./geometry/excalifont-ink";
 export const ICON_RECIPE_GRID = 24;
 
 export const ICON_RECIPE_LIMITS = Object.freeze({
-	/** Every part becomes one drawn element. */
 	maxParts: 8,
 	maxPointsPerPart: 48,
 	maxTextLength: 8,
-	/** Parts may overhang the grid by this much, as a hand-drawn stroke does. */
 	overhang: 1,
 	maxBytes: 3 * 1024,
 });
 
-/** Draws in the scene's text color, so the icon follows the theme. */
 export const ICON_RECIPE_INK = "ink";
-/** Draws in the scene's background color: the cutout of an inverted mark. */
 export const ICON_RECIPE_PAPER = "paper";
 
 export type IconRecipe = typeof IconRecipeSchema.Type;
@@ -137,7 +133,6 @@ function partIssues(part: unknown, path: string): string[] {
 	return issues;
 }
 
-/** Problems with an untrusted recipe; empty when it can be drawn. */
 export function iconRecipeIssues(value: unknown): string[] {
 	if (!Predicate.isObject(value) || !Array.isArray(value["parts"])) {
 		return ["recipe must be an object with a parts array."];
@@ -162,10 +157,6 @@ export function isIconRecipe(value: unknown): value is IconRecipe {
 	return iconRecipeIssues(value).length === 0;
 }
 
-/**
- * The box a text part's word paints on the grid: the word is centered on
- * (cx, cy) in Excalifont at `size` grid units, as the drawer lays it out.
- */
 export function iconRecipeTextBox(part: IconRecipeText): InkBox {
 	const ink = excalifontInkBox(part.text, part.size);
 	return {
@@ -176,40 +167,25 @@ export function iconRecipeTextBox(part: IconRecipeText): InkBox {
 	};
 }
 
-/**
- * How a word is judged against the shapes around it: at the size reviewers
- * read icons (112 px), where the 2 px pen is drawn, plus a little paper.
- */
 export const ICON_RECIPE_TEXT_FIT = Object.freeze({
 	previewSize: 112,
 	penPx: 2,
-	/** Paper kept between a word's ink and the inner edge of its frame's pen. */
 	padding: 0.5,
-	/** The smallest word that still reads at the preview size. */
 	minSize: 3.5,
 });
 
 type Point = readonly [number, number];
 
-/** A shape's outline: the drawn segments and the polygon that bounds its inside. */
 interface Outline {
 	readonly points: readonly Point[];
-	/** A closed outline also draws its last point back to the first. */
 	readonly closed: boolean;
-	/** The outline's color; undefined for a fill drawn without one. */
 	readonly stroke: string | undefined;
 	readonly fill: string | undefined;
-	/**
-	 * How far inside the outline the edge a word must keep within sits, in
-	 * grid units at the preview size: the pen's inner edge, or the fill's
-	 * outer edge for a badge whose pen is its fill's color.
-	 */
 	readonly edge: number;
 }
 
 const ARC_STEPS = 6;
 const ELLIPSE_STEPS = 48;
-/** Outlines are checked at points this far apart along the pen. */
 const SAMPLE_STEP = 0.1;
 
 function arc(cx: number, cy: number, r: number, from: number): Point[] {
@@ -247,12 +223,7 @@ function shapePoints(part: IconRecipeRect | IconRecipeEllipse): readonly Point[]
 
 const CURVE_STEPS = 12;
 
-/**
- * The path a stroke's pen takes. A smooth stroke is the curve rough.js draws
- * through its points for Excalidraw: a Catmull-Rom spline whose end points
- * repeat, so it passes through every point. A closed stroke is drawn back to
- * its first point, as the drawer draws it.
- */
+/** rough.js draws a smooth stroke as a Catmull-Rom spline whose end points repeat. */
 function strokePath(part: IconRecipeStroke): { points: readonly Point[]; closed: boolean } {
 	if (!part.smooth) return { points: part.points, closed: part.closed === true };
 	const through = part.closed ? [...part.points, part.points[0]!] : part.points;
@@ -324,13 +295,6 @@ function boxDistance([x, y]: Point, box: InkBox): number {
 	);
 }
 
-/**
- * The part whose outline a word's ink runs into, if one does. A shape frames
- * a word when the word's center lies inside it (inside the polygon its points
- * bound, for an open stroke), and the ink must keep the padding inside every
- * visible stretch of its pen. A stretch is hidden under a fill drawn later, or
- * inside a fill of its own color, as the backdrop under a badge is.
- */
 function crowdingFrame(recipe: IconRecipe, part: IconRecipeText): number | undefined {
 	const box = iconRecipeTextBox(part);
 	const center: Point = [(box.left + box.right) / 2, (box.top + box.bottom) / 2];
@@ -338,6 +302,8 @@ function crowdingFrame(recipe: IconRecipe, part: IconRecipeText): number | undef
 	for (const [index, frame] of shapes.entries()) {
 		if (!frame || frame.points.length < 3 || !inside(center, frame.points)) continue;
 		const clearance = frame.edge + ICON_RECIPE_TEXT_FIT.padding;
+		// A fill drawn later hides the pen, and so does a fill of the pen's own
+		// color, as the backdrop under a badge does.
 		const hidden = (point: Point) =>
 			shapes.some(
 				(cover, coverIndex) =>
@@ -365,10 +331,6 @@ function fits(recipe: IconRecipe, part: IconRecipeText): boolean {
 	return withinGrid(iconRecipeTextBox(part)) && crowdingFrame(recipe, part) === undefined;
 }
 
-/**
- * The largest size, in quarter units down to the readable minimum, at which a
- * recipe's word fits where it stands: undefined when even the minimum does not.
- */
 export function iconRecipeTextFitSize(recipe: IconRecipe, index: number): number | undefined {
 	const part = recipe.parts[index];
 	if (part?.kind !== "text") return undefined;
@@ -382,12 +344,7 @@ export function iconRecipeTextFitSize(recipe: IconRecipe, index: number): number
 	return undefined;
 }
 
-/**
- * Where a drawable recipe would clip or crowd a word: past the grid (with the
- * overhang a stroke may take) it is cut off in every square it is drawn in,
- * and into the shape that frames it, it runs over that shape's pen. Checked
- * when a recipe is made or accepted, not when a stored one is read.
- */
+/** Checked when a recipe is made or accepted, never when a stored one is read. */
 export function iconRecipeFitIssues(recipe: IconRecipe): string[] {
 	return recipe.parts.flatMap((part, index) => {
 		if (part.kind !== "text") return [];
@@ -414,7 +371,6 @@ export function iconRecipeFitIssues(recipe: IconRecipe): string[] {
 	});
 }
 
-/** Serialized size, the unit the per-scene icon budget counts. */
 export function iconRecipeByteLength(recipe: IconRecipe): number {
 	return new TextEncoder().encode(JSON.stringify(recipe)).byteLength;
 }

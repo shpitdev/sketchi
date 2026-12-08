@@ -1,8 +1,4 @@
-/**
- * Routing and export validation share a 0.01 canvas-unit tolerance. Segments
- * and interior overlaps at or below that length are ignored; coordinates
- * within that tolerance are axis-aligned. Callers can override it explicitly.
- */
+/** Routing and export validation must share this tolerance. */
 export const AXIS_ALIGNED_EPSILON = 0.01;
 
 export interface AxisAlignedSegment {
@@ -95,7 +91,6 @@ interface BoundStem {
 	readonly endBindingId: string | null;
 }
 
-/** Shared first/last bound stems may overlap; unbound stems may not. */
 export function isSharedBoundStem(left: BoundStem, right: BoundStem): boolean {
 	return (
 		(left.isFirstSegment &&

@@ -5,12 +5,6 @@ export interface EdgeBox {
 	readonly y1: number;
 }
 
-/**
- * How far `boxes` must move down so that none sits within `margin` below a
- * box of `placed` it shares columns with. Boxes up to `slack` apart side by
- * side still share columns, so diagonal neighbors keep clear too. Negative
- * when they could move up; -Infinity when no box shares columns.
- */
 export function clearanceBelow(
 	placed: readonly EdgeBox[],
 	boxes: readonly EdgeBox[],
@@ -28,11 +22,6 @@ export function clearanceBelow(
 	return offset;
 }
 
-/**
- * How far `boxes` must move right so that none sits within `margin` right of a
- * box of `placed` it shares rows with; boxes up to `slack` apart above and
- * below still share rows. -Infinity when no box shares rows.
- */
 export function clearanceRight(
 	placed: readonly EdgeBox[],
 	boxes: readonly EdgeBox[],
@@ -50,11 +39,6 @@ export function clearanceRight(
 	return offset;
 }
 
-/**
- * How far `boxes` may move right and still sit `margin` left of every box of
- * `placed` it shares rows with: negative to move left. Infinity when no box
- * shares rows.
- */
 export function clearanceLeft(
 	placed: readonly EdgeBox[],
 	boxes: readonly EdgeBox[],

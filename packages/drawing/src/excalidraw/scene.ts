@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 
-/** Native serialized elements retain every editor field, including fields the server does not interpret. */
+/** Keeps every editor field, including ones the server does not read. */
 export const ExcalidrawElement = Schema.StructWithRest(
 	Schema.Struct({
 		id: Schema.NonEmptyString.pipe(Schema.mutableKey),

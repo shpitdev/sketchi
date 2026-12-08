@@ -251,16 +251,13 @@ function boundEndpointToward(
 					dy >= 0 ? "bottom" : "top",
 					{ x: sourceCenter.x, y: dy >= 0 ? source.y + source.height : source.y },
 				];
-	// A composed shape's side is a curve or a taper drawn in from its box.
 	return "type" in source && source.type === "node" && isCanvasComposedShape(source.shape)
 		? canvasComposedOutlinePoint({ ...source, shape: source.shape }, side, point)
 		: point;
 }
 
-/** How far a connector's end may sit off its element's outline and still be bound to it. */
 const OUTLINE_TOLERANCE = 0.5;
 
-/** A point on an element's drawn outline: its ellipse, its diamond, or the box of any other shape. */
 function onOutline(point: CanvasPoint, element: BoundableCanvasElement): boolean {
 	const a = element.width / 2;
 	const b = element.height / 2;
@@ -287,11 +284,6 @@ function onOutline(point: CanvasPoint, element: BoundableCanvasElement): boolean
 	);
 }
 
-/**
- * A curve from one element to another, as a curved connector carries it: from
- * the middle of the side each faces the other by, leaving and arriving square
- * to that side, so it never runs back through either.
- */
 export function curvedConnectorBetween(
 	source: CanvasElementBounds,
 	target: CanvasElementBounds,
@@ -309,7 +301,6 @@ export function curvedConnectorBetween(
 	return cubicConnectorPoints([start, along(start, reach), along(end, -reach), end]);
 }
 
-/** What a connector can start or end at, by node id: nodes and frames that carry one. */
 export function connectorEndpoints(
 	elements: readonly CanvasElement[],
 ): Map<string, CanvasShapeElement | CanvasFrameElement> {
@@ -337,7 +328,6 @@ function synchronizeBindings(elements: readonly CanvasElement[]): CanvasElement[
 			const source = shapesByNodeId.get(element.sourceNodeId);
 			const target = shapesByNodeId.get(element.targetNodeId);
 			if (!source || !target) return element;
-			// A curve still bound at both ends keeps its shape; one whose ends moved is redrawn.
 			if (element.curved) {
 				const start = element.points[0];
 				const end = element.points[element.points.length - 1] ?? start;
@@ -425,7 +415,6 @@ function computedCanvasBounds(elements: readonly CanvasElement[]): {
 	return { width: maxX + 48, height: maxY + 48 };
 }
 
-/** Resolve layout primitives and bindings into a deterministic canonical scene. */
 export function compileCanvasSpec(canvas: CanvasSpec): CanvasSpec {
 	let elements = [...canvas.elements];
 	for (const layout of canvas.layouts) {
