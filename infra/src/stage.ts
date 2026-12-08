@@ -1,32 +1,18 @@
 import { workerProjectConfig, type WorkerProjectId } from "../../tools/build-config/workers";
 
-/**
- * The stage that owns Sketchi's production names and domains. Every other stage gets its own
- * resources, suffixed with the stage, and serves on workers.dev only.
- */
 export const PRODUCTION_STAGE = "production";
 
 export const isProduction = (stage: string) => stage === PRODUCTION_STAGE;
 
-/**
- * The long-lived stage that owns the data every PR preview shares: the community icons D1, the
- * Studio artifacts bucket and span storage. It has no Workers. Like production, it refuses any plan
- * that deletes or replaces a resource.
- */
 export const PREVIEW_DATA_STAGE = "preview";
 
 export const pullRequestNumber = (stage: string) => /^pr-([1-9][0-9]*)$/.exec(stage)?.[1];
 
-/**
- * Why this stage may not run, if it may not. Production deploys from the `app-production-deploy`
- * workflow, which sets `SKETCHI_ALLOW_PRODUCTION=1`; anywhere else, running it takes the same
- * deliberate opt-in. A stage that differs from `production` or `preview` only by case would get
- * unprotected copies of their resources.
- */
 export const stageRefusal = (stage: string, allowProduction: boolean, dev: boolean) => {
 	if (dev && (stage === PRODUCTION_STAGE || stage === PREVIEW_DATA_STAGE)) {
 		return `\`alchemy dev\` never runs on the "${stage}" stage; use your own (the default is dev_<user>).`;
 	}
+	// A stage that differs from these only by case would get unprotected copies of their resources.
 	for (const reserved of [PRODUCTION_STAGE, PREVIEW_DATA_STAGE]) {
 		if (stage !== reserved && stage.toLowerCase() === reserved) {
 			return `Stage "${stage}" differs from "${reserved}" only by case; use "${reserved}" or another name.`;
@@ -52,12 +38,7 @@ const productionDomains: Partial<
 	web: { name: "sketchi.app", aliases: ["www.sketchi.app"] },
 };
 
-/**
- * An app's custom domains in this stage, always explicit: Alchemy leaves a domain attached when
- * the prop is merely omitted, so `null` is what detaches one. Production gets the approved
- * hostnames; any other stage serves on workers.dev only, unless the caller names hostnames as
- * `name[,alias...]`.
- */
+// Alchemy leaves a domain attached when the prop is merely omitted, so `null` is what detaches one.
 export const workerDomain = (stage: string, project: WorkerProjectId, hostnames?: string) => {
 	const [name, ...aliases] = (hostnames ?? "").split(",").map((hostname) => hostname.trim());
 	const domain = isProduction(stage)

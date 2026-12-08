@@ -15,19 +15,12 @@ import {
 	workerName,
 } from "./stage";
 
-/**
- * The app's Vite root, relative to `infra/`: every `infra:*` target runs there. Alchemy stores and
- * compares it as a Worker prop, so an absolute path would make a deploy from another checkout,
- * such as CI's, re-upload every Worker.
- */
+// Relative to `infra/`, where every `infra:*` target runs. Alchemy stores and compares it as a
+// Worker prop, so an absolute path would make a deploy from another checkout, such as CI's,
+// re-upload every Worker.
 const appRoot = (project: WorkerProjectId) => `../apps/${project}`;
 
-/**
- * Where an app's Worker lives. In a `pr-<n>` stage it is a Worker Preview of the production
- * Worker, named after the stage, at `pr-<n>-<worker>.<subdomain>.workers.dev`; the parent keeps
- * its name, domains and workers.dev settings, which a Preview may not set. Any other stage gets a
- * Worker of its own.
- */
+// A Worker Preview may not set a name, domains or workers.dev; its production parent keeps them.
 const placement = (stage: string, project: WorkerProjectId, hostname?: string) => {
 	const pr = pullRequestNumber(stage);
 	if (pr) {
@@ -40,7 +33,7 @@ const placement = (stage: string, project: WorkerProjectId, hostname?: string) =
 	};
 };
 
-/** Deployed stages leave `dev` out, so their Worker props stay as deployed. */
+// Deployed stages leave `dev` out, so their Worker props stay as deployed.
 const appProps = (input: AppsInput, project: WorkerProjectId, hostname?: string) => {
 	const { main, compatibility, devPort } = workerProjectConfig(project);
 	return {
@@ -53,11 +46,6 @@ const appProps = (input: AppsInput, project: WorkerProjectId, hostname?: string)
 	};
 };
 
-/**
- * Variables `alchemy dev` passes to an app from the environment, typically `infra/.env`: web's
- * links to the local Icons and Studio servers, and the icons app's stand-ins for Excalidraw's
- * backend and GitHub. Deployed stages never read them.
- */
 const devOverrides = Effect.fn("infra.devOverrides")(function* (
 	dev: boolean,
 	names: readonly string[],
@@ -73,10 +61,8 @@ const devOverrides = Effect.fn("infra.devOverrides")(function* (
 
 export interface AppsInput {
 	readonly stage: string;
-	/** Running under `alchemy dev`. */
 	readonly dev: boolean;
 	readonly data: AppData;
-	/** Hostnames (`name[,alias...]`) to attach to the web Worker outside production. */
 	readonly webDomain?: string | undefined;
 }
 
@@ -91,10 +77,8 @@ export const Apps = Effect.fn("infra.apps")(function* (input: AppsInput) {
 		env: {
 			// Only production opens real submissions to Excalidraw's library collection.
 			...(isProduction(stage) ? { EXCALIDRAW_LIBRARY_SUBMIT: "on" } : {}),
-			// Jev moderates community icon names on Workers AI.
 			AI: Cloudflare.Workers.AI().pipe(Alchemy.remote()),
 			COMMUNITY_ICONS: communityIcons,
-			// One object per client IP counts its publishes, an exact limit.
 			COMMUNITY_CLIENT_LIMIT: Cloudflare.DurableObject("ClientRateLimit"),
 			...(spans ? { TELEMETRY_SPANS: spans } : {}),
 			...(yield* devOverrides(input.dev, [
@@ -111,19 +95,15 @@ export const Apps = Effect.fn("infra.apps")(function* (input: AppsInput) {
 		...appProps(input, "studio"),
 		observability: { enabled: true, traces: { enabled: true, headSamplingRate: 1 } },
 		env: {
-			// Icon draws a day across every client: about $0.015 each.
+			// Each icon draw costs about $0.015.
 			SKETCHI_ICON_DAILY_DRAWS: isProduction(stage) ? "300" : "100",
 			AI: Cloudflare.Workers.AI().pipe(Alchemy.remote()),
 			BROWSER: Cloudflare.Browser().pipe(Alchemy.remote()),
 			LOADER: Cloudflare.WorkerLoader(),
-			// Holds warm Browser Run pages for Code Mode PNG export between requests.
 			CODEMODE_PNG_RENDERER: Cloudflare.DurableObject("CodeModePngRenderer"),
-			// Counts icon draws per UTC day, against SKETCHI_ICON_DAILY_DRAWS.
 			ICON_DRAW_BUDGET: Cloudflare.DurableObject("IconDrawBudget"),
-			// One per client IP: its icon draw requests in the last minute.
 			ICON_DRAW_CLIENT_LIMIT: Cloudflare.DurableObject("ClientRateLimit"),
 			SKETCHI_ARTIFACTS: artifacts,
-			// Community icons the icons app publishes; Studio only reads them.
 			COMMUNITY_ICONS: communityIcons,
 			...(spans ? { TELEMETRY_SPANS: spans } : {}),
 		},
@@ -133,7 +113,6 @@ export const Apps = Effect.fn("infra.apps")(function* (input: AppsInput) {
 	const web = yield* Cloudflare.Website.Vite("Web", {
 		...appProps(input, "web", input.webDomain),
 		env: {
-			// A PR preview links to its sibling previews; everywhere else, to production.
 			...(pullRequestNumber(stage)
 				? {
 						SKETCHI_ICONS_URL: Output.map(icons.url, (url) => url ?? ""),

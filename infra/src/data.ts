@@ -7,14 +7,11 @@ import { Telemetry } from "./telemetry";
 export interface AppData {
 	readonly communityIcons: Cloudflare.D1.Database;
 	readonly artifacts: Cloudflare.R2.Bucket;
-	/** Span storage; local dev has none, and the apps then skip span export. */
 	readonly spans?: Cloudflare.Pipelines.Stream;
 }
 
-/**
- * The community icons D1 and the Studio artifacts bucket, without span storage. This is all
- * `alchemy dev` gets: Pipelines have no local emulation, and dev must not create them in the account.
- */
+// No span storage: Pipelines have no local emulation, and `alchemy dev` must not create them in
+// the account.
 export const DevData = Effect.fn("infra.devData")(function* (stage: string) {
 	const communityIcons = yield* Cloudflare.D1.Database("CommunityIcons", {
 		name: stageName(stage, "sketchi-community-icons"),
@@ -31,10 +28,8 @@ export const Data = Effect.fn("infra.data")(function* (stage: string) {
 	return { ...(yield* DevData(stage)), spans: telemetry.spans } satisfies AppData;
 });
 
-/**
- * The `preview` stage's data, which every PR preview binds instead of creating its own: a PR
- * preview stays fast and cheap, and never reaches production data.
- */
+// Every PR preview binds this shared data instead of creating its own, so it never reaches
+// production data.
 export const PreviewData = Effect.gen(function* () {
 	const from = { stage: PREVIEW_DATA_STAGE };
 	return {

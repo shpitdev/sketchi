@@ -17,9 +17,7 @@ export default Alchemy.Stack(
 	"sketchi",
 	{
 		providers: Cloudflare.providers(),
-		// `alchemy dev` keeps its state in `infra/.alchemy/`, so a developer's dev stage never
-		// touches the account's state store. Everything else uses Sketchi's own state store Worker,
-		// kept apart from other projects' stores in the account.
+		// Not Alchemy's default state store Worker, which other projects in the account share.
 		state: Layer.unwrap(
 			Effect.gen(function* () {
 				return (yield* Alchemy.ALCHEMY_DEV)
