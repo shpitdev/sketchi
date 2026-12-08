@@ -205,11 +205,34 @@ export function routeNavigations(
 	});
 }
 
+interface SearchGrid {
+	readonly source: NavigationBox;
+	readonly middle: number;
+	readonly goal: Rect;
+	readonly blocks: readonly Rect[];
+	readonly xs: readonly number[];
+	readonly ys: readonly number[];
+	readonly exitLeft: number;
+	readonly exitRight: number;
+	readonly free: Uint8Array;
+}
+
+interface SearchEnd {
+	readonly state: number;
+	readonly end: NavigationPoint;
+}
+
 function routeOne(
 	request: NavigationRequest,
 	area: NavigationBox,
 	routed: readonly NavigationPoint[][],
 ): NavigationPoint[] | undefined {
+	const grid = searchGrid(request, area);
+	const { finish, previous } = searchRoute(grid, routed);
+	return finish ? traceRoute(grid, finish, previous) : undefined;
+}
+
+function searchGrid(request: NavigationRequest, area: NavigationBox): SearchGrid {
 	const { source, target } = request;
 	const middle = round(source.y + source.height / 2);
 	const blocks: Rect[] = outermost([...request.obstacles, source]).map((box) => ({
@@ -259,40 +282,82 @@ function routeOne(
 		area.y,
 		area.y + area.height,
 	);
+	const free = new Uint8Array(xs.length * ys.length);
+	const open = { goal, blocks };
+	for (let j = 0; j < ys.length; j += 1)
+		for (let i = 0; i < xs.length; i += 1)
+			free[j * xs.length + i] = blocked(open, xs[i]!, ys[j]!) ? 0 : 1;
+	return { source, middle, goal, blocks, xs, ys, exitLeft, exitRight, free };
+}
+
+const inside = (rect: Rect, x: number, y: number) =>
+	x > rect.left && x < rect.right && y > rect.top && y < rect.bottom;
+
+function blocked(grid: Pick<SearchGrid, "goal" | "blocks">, x: number, y: number): boolean {
+	return inside(grid.goal, x, y) || grid.blocks.some((block) => inside(block, x, y));
+}
+
+function onGoal(goal: Rect, x: number, y: number): boolean {
+	return (
+		x >= goal.left && x <= goal.right && y >= goal.top && y <= goal.bottom && !inside(goal, x, y)
+	);
+}
+
+// Neighboring grid lines leave no obstacle edge between them, so a step's middle decides.
+function stepClear(grid: SearchGrid, x0: number, y0: number, x1: number, y1: number): boolean {
+	return !blocked(grid, (x0 + x1) / 2, (y0 + y1) / 2);
+}
+
+function estimate(goal: Rect, x: number, y: number): number {
+	return Math.max(0, goal.left - x, x - goal.right) + Math.max(0, goal.top - y, y - goal.bottom);
+}
+
+function meetsFrame(
+	grid: SearchGrid,
+	move: (typeof MOVES)[number],
+	x: number,
+	y: number,
+	nx: number,
+	ny: number,
+	straight: number,
+): boolean {
+	const { goal } = grid;
+	// The route meets the frame here: square to its edge, away from its corners, after a straight run.
+	const square =
+		(move.dx !== 0 && (nx === goal.left || nx === goal.right)) ||
+		(move.dy !== 0 && (ny === goal.top || ny === goal.bottom));
+	const clear =
+		move.dx !== 0
+			? ny >= goal.top + EDGE_MARGIN && ny <= goal.bottom - EDGE_MARGIN
+			: nx >= goal.left + EDGE_MARGIN && nx <= goal.right - EDGE_MARGIN;
+	return square && clear && straight >= APPROACH && stepClear(grid, x, y, nx, ny);
+}
+
+function searchRoute(
+	grid: SearchGrid,
+	routed: readonly NavigationPoint[][],
+): { readonly finish: SearchEnd | undefined; readonly previous: Int32Array } {
+	const { xs, ys, goal, middle, free } = grid;
 	const columns = xs.length;
 	const rows = ys.length;
 	const at = (i: number, j: number) => j * columns + i;
-	const inside = (rect: Rect, x: number, y: number) =>
-		x > rect.left && x < rect.right && y > rect.top && y < rect.bottom;
-	const blocked = (x: number, y: number) =>
-		inside(goal, x, y) || blocks.some((block) => inside(block, x, y));
-	const onGoal = (x: number, y: number) =>
-		x >= goal.left && x <= goal.right && y >= goal.top && y <= goal.bottom && !inside(goal, x, y);
-	const free = new Uint8Array(columns * rows);
-	for (let j = 0; j < rows; j += 1)
-		for (let i = 0; i < columns; i += 1) free[at(i, j)] = blocked(xs[i]!, ys[j]!) ? 0 : 1;
-	// Neighboring grid lines leave no obstacle edge between them, so a step's middle decides.
-	const stepClear = (x0: number, y0: number, x1: number, y1: number) =>
-		!blocked((x0 + x1) / 2, (y0 + y1) / 2);
 	const best = new Float64Array(columns * rows * 4).fill(Number.POSITIVE_INFINITY);
 	const previous = new Int32Array(columns * rows * 4).fill(-1);
 	// How far each state has run straight, for the approach into the frame.
 	const run = new Float64Array(columns * rows * 4);
 	const heap = new Heap();
-	const estimate = (x: number, y: number) =>
-		Math.max(0, goal.left - x, x - goal.right) + Math.max(0, goal.top - y, y - goal.bottom);
 	const sj = ys.indexOf(middle);
 	const start = (x: number, direction: number) => {
 		const i = xs.indexOf(x);
 		if (i < 0 || sj < 0 || !free[at(i, sj)]) return;
 		const state = at(i, sj) * 4 + direction;
 		best[state] = 0;
-		heap.push(estimate(x, middle), state);
+		heap.push(estimate(goal, x, middle), state);
 	};
-	start(exitRight, 0);
-	start(exitLeft, 2);
+	start(grid.exitRight, 0);
+	start(grid.exitLeft, 2);
 	let expanded = 0;
-	let finish: { state: number; end: NavigationPoint } | undefined;
+	let finish: SearchEnd | undefined;
 	let finishCost = Number.POSITIVE_INFINITY;
 	while (heap.size > 0 && expanded < BUDGET) {
 		const { cost, state } = heap.pop();
@@ -304,7 +369,7 @@ function routeOne(
 		const j = Math.floor(node / columns);
 		const x = xs[i]!;
 		const y = ys[j]!;
-		if (cost - estimate(x, y) > spent + 1e-6) continue;
+		if (cost - estimate(goal, x, y) > spent + 1e-6) continue;
 		expanded += 1;
 		for (const [turn, move] of MOVES.entries()) {
 			if ((turn + 2) % 4 === direction) continue;
@@ -316,45 +381,35 @@ function routeOne(
 			const length = Math.abs(nx - x) + Math.abs(ny - y);
 			const bend = turn === direction ? 0 : BEND;
 			const straight = (turn === direction ? run[state]! : 0) + length;
-			if (onGoal(nx, ny)) {
-				// The route meets the frame here: square to its edge, away from its corners, after a straight run.
-				const square =
-					(move.dx !== 0 && (nx === goal.left || nx === goal.right)) ||
-					(move.dy !== 0 && (ny === goal.top || ny === goal.bottom));
-				const clear =
-					move.dx !== 0
-						? ny >= goal.top + EDGE_MARGIN && ny <= goal.bottom - EDGE_MARGIN
-						: nx >= goal.left + EDGE_MARGIN && nx <= goal.right - EDGE_MARGIN;
+			if (onGoal(goal, nx, ny)) {
 				const total = spent + bend + length;
-				if (
-					square &&
-					clear &&
-					straight >= APPROACH &&
-					stepClear(x, y, nx, ny) &&
-					total < finishCost
-				) {
+				if (meetsFrame(grid, move, x, y, nx, ny, straight) && total < finishCost) {
 					finishCost = total;
 					finish = { state, end: { x: nx, y: ny } };
 				}
 				continue;
 			}
 			const next = at(ni, nj);
-			if (!free[next] || !stepClear(x, y, nx, ny)) continue;
+			if (!free[next] || !stepClear(grid, x, y, nx, ny)) continue;
 			const nextState = next * 4 + turn;
 			const total = spent + length + bend + crowding({ x, y }, { x: nx, y: ny }, routed);
 			if (total < best[nextState]!) {
 				best[nextState] = total;
 				previous[nextState] = state;
 				run[nextState] = straight;
-				heap.push(total + estimate(nx, ny), nextState);
+				heap.push(total + estimate(goal, nx, ny), nextState);
 			}
 		}
 	}
-	if (!finish) return undefined;
+	return { finish, previous };
+}
+
+function traceRoute(grid: SearchGrid, finish: SearchEnd, previous: Int32Array): NavigationPoint[] {
+	const { xs, ys, source, middle } = grid;
 	const nodes: NavigationPoint[] = [];
 	for (let state = finish.state; state >= 0; state = previous[state]!) {
 		const node = Math.floor(state / 4);
-		nodes.push({ x: xs[node % columns]!, y: ys[Math.floor(node / columns)]! });
+		nodes.push({ x: xs[node % xs.length]!, y: ys[Math.floor(node / xs.length)]! });
 	}
 	nodes.reverse();
 	const first = nodes[0]!;

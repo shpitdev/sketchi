@@ -4,14 +4,13 @@ import { defineBuild } from "../../build/define-family-build";
 import {
 	WireframeDocument,
 	WireframeDiagram,
-	WireframeValidationError,
 	WireframeValidationIssueCodeSchema,
-	prepareWireframe,
-	normalizeWireframe,
-	validateWireframeDiagram,
-	counts,
-} from "./document";
-import { renderWireframeDiagram } from "./render";
+} from "./document/wireframe-schemas";
+import { WireframeValidationError, validateWireframeDiagram } from "./document/validation";
+import { prepareWireframe } from "./document/resolve-shorthand";
+import { normalizeWireframe } from "./document/normalize";
+import { counts } from "./document/diagram-counts";
+import { renderWireframeDiagram } from "./render/render-wireframe";
 
 export const wireframeBuild = defineBuild({
 	publishedIssues: PublishedBuildIssue,

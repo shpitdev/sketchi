@@ -2,14 +2,14 @@
 import { Result } from "effect";
 import { describe, expect, it } from "vitest";
 import { getCanvasValidationIssues } from "@sketchi/drawing";
+import { parseWireframeDiagram } from "../document/validation";
 import {
-	parseWireframeDiagram,
 	WIREFRAME_DEVICES,
-	counts,
 	WIREFRAME_MAX_ELEMENTS,
 	type WireframeDiagram,
-} from "../document";
-import { renderWireframeDiagram } from "../render";
+} from "../document/wireframe-schemas";
+import { counts } from "../document/diagram-counts";
+import { renderWireframeDiagram } from "../render/render-wireframe";
 import { wireframeBoxIssues, wireframeLayoutIssues } from "../readout";
 
 import { convertSceneToExcalidraw, validateExcalidrawScene } from "@sketchi/drawing/excalidraw";

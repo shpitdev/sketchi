@@ -350,6 +350,14 @@
 					}
 				]
 			}
+		},
+		{
+			"files": ["packages/diagrams/src/families/wireframe/**"],
+			"excludeFiles": ["**/tests/**"],
+			"rules": {
+				"eslint/max-lines": ["error", { "max": 900 }],
+				"eslint/max-lines-per-function": ["error", { "max": 150 }]
+			}
 		}
 	],
 	// Generated or non-source output only; every authored file is linted.
