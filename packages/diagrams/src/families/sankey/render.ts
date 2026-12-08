@@ -2,8 +2,6 @@ import { type SankeyDiagram } from "./document";
 import {
 	CANVAS_SPEC_VERSION,
 	SKETCHI_DIAGRAM_PALETTE,
-	wrapTextToWidth,
-	estimateTextWidth,
 	type CanvasLineElement as LineSceneElement,
 	type CanvasShapeElement as NodeSceneElement,
 	type CanvasElement as SceneElement,
@@ -12,14 +10,10 @@ import {
 } from "@sketchi/drawing";
 
 import { formatValue, unitParts } from "../chart/layout/value-scale";
-import {
-	layoutSankeyDiagram,
-	polygonBounds,
-	SANKEY_LINE_HEIGHT,
-	type SankeyBox,
-	type SankeyLayout,
-	type SankeyText,
-} from "./layout";
+import { polygonBounds, type Point } from "./layout/geometry";
+import { type SankeyText } from "./layout/label-text";
+import { layoutSankeyDiagram, type SankeyLayout } from "./layout/sankey-layout";
+import { SANKEY_LINE_HEIGHT } from "./layout/sankey-metrics";
 
 const SANKEY_MARK_ROLE = "sankey-mark";
 
@@ -36,9 +30,6 @@ export function isStructurallyValidSankeyMark(element: {
 	);
 }
 
-const PADDING = 40;
-const TITLE_FONT = 20;
-const TITLE_GAP = 20;
 const INK = SKETCHI_DIAGRAM_PALETTE.ink;
 const LEADER_INK = SKETCHI_DIAGRAM_PALETTE.muted;
 /** Bands are translucent so overlaps read and the bars stay the strongest marks. */
@@ -71,13 +62,15 @@ function textElement(id: string, text: SankeyText, groupIds: string[]): TextScen
 	};
 }
 
-/** Draw a laid-out Sankey diagram: bands behind, bars over them, then every label. */
-function sankeySceneFromLayout(diagram: SankeyDiagram, layout: SankeyLayout): CanvasSpec {
+interface SceneLayers {
+	readonly back: SceneElement[];
+	readonly middle: SceneElement[];
+	readonly front: SceneElement[];
+}
+
+function bandElements(diagram: SankeyDiagram, layout: SankeyLayout, layers: SceneLayers): void {
 	const labelOf = new Map(diagram.nodes.map((node) => [node.id, node.label]));
 	const flowParts = unitParts(diagram.unit);
-	const back: SceneElement[] = [];
-	const middle: SceneElement[] = [];
-	const front: SceneElement[] = [];
 	for (const band of layout.bands) {
 		const nodeId = sankeyLinkId(band.source, band.target);
 		const bounds = polygonBounds(band.points);
@@ -85,7 +78,7 @@ function sankeySceneFromLayout(diagram: SankeyDiagram, layout: SankeyLayout): Ca
 			x: round(point.x - bounds.left),
 			y: round(point.y - bounds.top),
 		}));
-		back.push({
+		layers.back.push({
 			type: "node",
 			id: `node:${nodeId}`,
 			nodeId,
@@ -106,7 +99,7 @@ function sankeySceneFromLayout(diagram: SankeyDiagram, layout: SankeyLayout): Ca
 			groupIds: [nodeId],
 		} satisfies NodeSceneElement);
 		if (band.leader)
-			middle.push({
+			layers.middle.push({
 				type: "line",
 				id: `leader:${nodeId}`,
 				points: [
@@ -118,14 +111,17 @@ function sankeySceneFromLayout(diagram: SankeyDiagram, layout: SankeyLayout): Ca
 				roughness: 0,
 				groupIds: [nodeId],
 			} satisfies LineSceneElement);
-		front.push(textElement(`text:${nodeId}`, band.text, [nodeId]));
+		layers.front.push(textElement(`text:${nodeId}`, band.text, [nodeId]));
 	}
+}
+
+function nodeElements(diagram: SankeyDiagram, layout: SankeyLayout, layers: SceneLayers): void {
 	for (const node of layout.nodes) {
 		const nodeId = sankeyNodeId(node.id);
 		if (node.knockout) {
 			// Paper behind a middle column's label, so its own bands' edges fade under the text.
 			const knockoutId = `sankey:knockout:${node.id}`;
-			middle.push({
+			layers.middle.push({
 				type: "node",
 				id: `node:${knockoutId}`,
 				nodeId: knockoutId,
@@ -146,7 +142,7 @@ function sankeySceneFromLayout(diagram: SankeyDiagram, layout: SankeyLayout): Ca
 				groupIds: [nodeId],
 			} satisfies NodeSceneElement);
 		}
-		middle.push({
+		layers.middle.push({
 			type: "node",
 			id: `node:${nodeId}`,
 			nodeId,
@@ -164,76 +160,39 @@ function sankeySceneFromLayout(diagram: SankeyDiagram, layout: SankeyLayout): Ca
 			roughness: 0,
 			groupIds: [nodeId],
 		} satisfies NodeSceneElement);
-		front.push(textElement(`text:${nodeId}`, node.text, [nodeId]));
+		layers.front.push(textElement(`text:${nodeId}`, node.text, [nodeId]));
 	}
-	const boxes: SankeyBox[] = [
-		...layout.nodes.flatMap((node) => [
-			{ left: node.x, top: node.y, right: node.x + node.width, bottom: node.y + node.height },
-			node.text.box,
-			...(node.knockout ? [node.knockout] : []),
-		]),
-		...layout.bands.flatMap((band) => [polygonBounds(band.points), band.text.box]),
-		...layout.bands.flatMap((band) => (band.leader ? [polygonBounds(band.leader)] : [])),
-	];
-	const content = {
-		left: Math.min(...boxes.map((box) => box.left)),
-		top: Math.min(...boxes.map((box) => box.top)),
-		right: Math.max(...boxes.map((box) => box.right)),
-		bottom: Math.max(...boxes.map((box) => box.bottom)),
-	};
-	const titleText = wrapTextToWidth(
-		diagram.title,
-		Math.max(content.right - content.left, 360),
-		TITLE_FONT,
-	);
-	const titleLines = titleText.split("\n");
-	const titleWidth = Math.ceil(
-		Math.max(...titleLines.map((line) => estimateTextWidth(line, TITLE_FONT))),
-	);
-	const titleHeight = Math.ceil(titleLines.length * TITLE_FONT * SANKEY_LINE_HEIGHT);
-	const titleTop = content.top - TITLE_GAP - titleHeight;
-	front.push(
-		textElement(
-			"sankey:title",
-			{
-				text: titleText,
-				fontSize: TITLE_FONT,
-				width: titleWidth,
-				height: titleHeight,
-				align: "left",
-				box: {
-					left: content.left,
-					top: titleTop,
-					right: content.left + titleWidth,
-					bottom: content.top - TITLE_GAP,
-				},
-			},
-			[],
-		),
-	);
-	const left = content.left;
-	const right = Math.max(content.right, content.left + titleWidth);
-	const dx = PADDING - left;
-	const dy = PADDING - titleTop;
-	const elements = [...back, ...middle, ...front].map((element): SceneElement => {
+}
+
+function shiftedElements(layers: SceneLayers, offset: Point): SceneElement[] {
+	return [...layers.back, ...layers.middle, ...layers.front].map((element): SceneElement => {
 		if (element.type === "node" || element.type === "text")
-			return { ...element, x: round(element.x + dx), y: round(element.y + dy) };
+			return { ...element, x: round(element.x + offset.x), y: round(element.y + offset.y) };
 		if (element.type === "line") {
 			const [first, second, ...rest] = element.points.map((point) => ({
-				x: round(point.x + dx),
-				y: round(point.y + dy),
+				x: round(point.x + offset.x),
+				y: round(point.y + offset.y),
 			}));
 			return { ...element, points: [first!, second!, ...rest] };
 		}
 		return element;
 	});
+}
+
+/** Draw a laid-out Sankey diagram: bands behind, bars over them, then every label. */
+function sankeySceneFromLayout(diagram: SankeyDiagram, layout: SankeyLayout): CanvasSpec {
+	const layers: SceneLayers = { back: [], middle: [], front: [] };
+	bandElements(diagram, layout, layers);
+	nodeElements(diagram, layout, layers);
+	layers.front.push(textElement("sankey:title", layout.frame.title, []));
+	const elements = shiftedElements(layers, layout.frame.offset);
 	return {
 		kind: "canvas",
 		version: CANVAS_SPEC_VERSION,
 		diagramId: diagram.id,
 		title: diagram.title,
-		width: Math.ceil(right - left + PADDING * 2),
-		height: Math.ceil(content.bottom - titleTop + PADDING * 2),
+		width: layout.frame.width,
+		height: layout.frame.height,
 		accentColor: diagram.style.accentColor,
 		backgroundColor: diagram.style.backgroundColor,
 		elements,

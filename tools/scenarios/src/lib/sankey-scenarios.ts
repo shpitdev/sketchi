@@ -7,11 +7,11 @@ import {
 	type SankeyDiagram,
 } from "@sketchi/diagrams/families/sankey/document";
 import {
-	layoutSankeyDiagram,
-	SANKEY_MIN_BAND,
 	sankeyFlowText,
 	sankeyNodeText,
-} from "@sketchi/diagrams/families/sankey/layout";
+} from "@sketchi/diagrams/families/sankey/layout/label-text";
+import { layoutSankeyDiagram } from "@sketchi/diagrams/families/sankey/layout/sankey-layout";
+import { SANKEY_MIN_BAND } from "@sketchi/diagrams/families/sankey/layout/sankey-metrics";
 import {
 	readSankeyScene,
 	sankeyLayoutIssues,
