@@ -1,7 +1,7 @@
 /** Resolves authored Flowchart drawing choices before the shared geometry engine. */
 import { type CanvasShapeKind, type CanvasSpec } from "@sketchi/drawing";
 import { type GraphInput } from "../../graph/graph-input";
-import { renderGraphDiagram } from "../../graph/render-graph";
+import { renderGraphDiagram } from "../../graph/render-graph/render-graph";
 import { FLOWCHART_NODE_COLORS, type FlowchartDiagram, type FlowchartNodeShape } from "./diagram";
 
 const SHAPES: Readonly<Record<FlowchartNodeShape, CanvasShapeKind>> = {

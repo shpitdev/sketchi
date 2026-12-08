@@ -6,7 +6,7 @@ import { type Meta, type StoryObj } from "@storybook/react-vite";
 import { parseFlowchartDiagram } from "@sketchi/diagrams/families/flowchart/diagram";
 import { flowchartFixture } from "@sketchi/diagrams/families/flowchart/fixtures";
 
-import { renderGraphDiagram } from "@sketchi/diagrams/graph/render-graph";
+import { renderGraphDiagram } from "@sketchi/diagrams/graph/render-graph/render-graph";
 import { SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
 import { convertSceneToExcalidraw } from "@sketchi/drawing/excalidraw";
 import { renderFlowchartDiagram } from "@sketchi/diagrams/families/flowchart/render";

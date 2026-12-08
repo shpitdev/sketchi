@@ -56,13 +56,13 @@ import {
 	routingWideBend,
 } from "@sketchi/drawing";
 import {
-	TOP_LEVEL,
 	ACROSS_DIRECTION,
 	rankLayout,
 	COMPACT_GAP,
 	COMPACT_ASPECT,
-	positionLayout,
-} from "./node-positions";
+} from "./node-positions/rank-layout";
+import { TOP_LEVEL } from "./node-positions/grouped-positions";
+import { positionLayout } from "./node-positions/node-positions";
 import { PLAIN_ARRANGEMENT } from "./plain-arrangement";
 import { laned, laneColumns, LANE_ASPECT } from "./lane-positions";
 import { type GraphLayout, type RankedFlow, flowEdges, groupUnitId } from "./topology";

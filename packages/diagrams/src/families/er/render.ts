@@ -30,7 +30,7 @@ import {
 } from "./layout";
 import { arrowCrossings, arrowDetour } from "../../graph/layout-defects";
 import { type GraphAnchor } from "../../graph/graph-options";
-import { renderGraphDiagram } from "../../graph/render-graph";
+import { renderGraphDiagram } from "../../graph/render-graph/render-graph";
 
 /** The band at a table's top that carries its name. */
 const HEADER_HEIGHT = 40;

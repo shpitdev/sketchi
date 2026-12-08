@@ -15,7 +15,7 @@ import {
 } from "@sketchi/drawing";
 
 import { arrowCrossings } from "../../graph/layout-defects";
-import { renderGraphDiagram } from "../../graph/render-graph";
+import { renderGraphDiagram } from "../../graph/render-graph/render-graph";
 
 /** The machine's own initial pseudostate; state ids never contain ":". */
 const INITIAL_ID = ":initial";

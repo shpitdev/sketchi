@@ -35,7 +35,7 @@ import {
 	placeClasses,
 } from "./layout";
 import { arrowCrossings, arrowDetour } from "../../graph/layout-defects";
-import { renderGraphDiagram } from "../../graph/render-graph";
+import { renderGraphDiagram } from "../../graph/render-graph/render-graph";
 
 /** The name compartment: one 16 px line for the name, another over it for a keyword. */
 const NAME_FONT_SIZE = 16;
