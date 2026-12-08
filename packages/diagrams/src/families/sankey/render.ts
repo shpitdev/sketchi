@@ -10,9 +10,8 @@ import {
 } from "@sketchi/drawing";
 
 import { formatValue, unitParts } from "../chart/layout/value-scale";
-import { polygonBounds, type Point } from "./layout/geometry";
-import { type SankeyText } from "./layout/label-text";
-import { layoutSankeyDiagram, type SankeyLayout } from "./layout/sankey-layout";
+import { placeSankeyMarks, type PlacedSankey, type PlacedText } from "./layout/placed-marks";
+import { layoutSankeyDiagram } from "./layout/sankey-layout";
 import { SANKEY_LINE_HEIGHT } from "./layout/sankey-metrics";
 
 const SANKEY_MARK_ROLE = "sankey-mark";
@@ -41,21 +40,16 @@ const KNOCKOUT_OPACITY = 75;
 const sankeyNodeId = (id: string) => `sankey:node:${id}`;
 const sankeyLinkId = (source: string, target: string) => `sankey:link:${source}:${target}`;
 
-function round(value: number): number {
-	return Math.round(value * 100) / 100;
-}
-
-function textElement(id: string, text: SankeyText, groupIds: string[]): TextSceneElement {
-	const { box } = text;
+function textElement(id: string, text: PlacedText, groupIds: string[]): TextSceneElement {
 	return {
 		type: "text",
 		id,
-		x: round((box.left + box.right) / 2),
-		y: round((box.top + box.bottom) / 2),
+		x: text.x,
+		y: text.y,
 		text: text.text,
 		fontSize: text.fontSize,
 		lineHeight: SANKEY_LINE_HEIGHT,
-		maxWidth: text.width,
+		maxWidth: text.maxWidth,
 		textAlign: text.align,
 		textColor: INK,
 		groupIds,
@@ -68,27 +62,23 @@ interface SceneLayers {
 	readonly front: SceneElement[];
 }
 
-function bandElements(diagram: SankeyDiagram, layout: SankeyLayout, layers: SceneLayers): void {
+function bandElements(diagram: SankeyDiagram, marks: PlacedSankey, layers: SceneLayers): void {
 	const labelOf = new Map(diagram.nodes.map((node) => [node.id, node.label]));
 	const flowParts = unitParts(diagram.unit);
-	for (const band of layout.bands) {
+	for (const band of marks.bands) {
 		const nodeId = sankeyLinkId(band.source, band.target);
-		const bounds = polygonBounds(band.points);
-		const relative = band.points.map((point) => ({
-			x: round(point.x - bounds.left),
-			y: round(point.y - bounds.top),
-		}));
+		const { outline } = band;
 		layers.back.push({
 			type: "node",
 			id: `node:${nodeId}`,
 			nodeId,
 			rendererRole: SANKEY_MARK_ROLE,
 			shape: "polygon",
-			points: [relative[0]!, relative[1]!, relative[2]!, ...relative.slice(3)],
-			x: round(bounds.left),
-			y: round(bounds.top),
-			width: round(Math.max(bounds.right - bounds.left, 0.5)),
-			height: round(Math.max(bounds.bottom - bounds.top, 0.5)),
+			points: [outline[0]!, outline[1]!, outline[2]!, ...outline.slice(3)],
+			x: band.box.x,
+			y: band.box.y,
+			width: band.box.width,
+			height: band.box.height,
 			label: `${labelOf.get(band.source)} → ${labelOf.get(band.target)}: ${formatValue(band.value, flowParts)}`,
 			fillColor: band.color,
 			fillStyle: "solid",
@@ -102,10 +92,7 @@ function bandElements(diagram: SankeyDiagram, layout: SankeyLayout, layers: Scen
 			layers.middle.push({
 				type: "line",
 				id: `leader:${nodeId}`,
-				points: [
-					{ x: band.leader[0].x, y: band.leader[0].y },
-					{ x: band.leader[1].x, y: band.leader[1].y },
-				],
+				points: [band.leader[0], band.leader[1]],
 				strokeColor: LEADER_INK,
 				strokeWidth: 1,
 				roughness: 0,
@@ -115,10 +102,10 @@ function bandElements(diagram: SankeyDiagram, layout: SankeyLayout, layers: Scen
 	}
 }
 
-function nodeElements(diagram: SankeyDiagram, layout: SankeyLayout, layers: SceneLayers): void {
-	for (const node of layout.nodes) {
+function nodeElements(diagram: SankeyDiagram, marks: PlacedSankey, layers: SceneLayers): void {
+	for (const node of marks.nodes) {
 		const nodeId = sankeyNodeId(node.id);
-		if (node.knockout) {
+		if (node.labelBackground) {
 			// Paper behind a middle column's label, so its own bands' edges fade under the text.
 			const knockoutId = `sankey:knockout:${node.id}`;
 			layers.middle.push({
@@ -127,10 +114,10 @@ function nodeElements(diagram: SankeyDiagram, layout: SankeyLayout, layers: Scen
 				nodeId: knockoutId,
 				rendererRole: SANKEY_MARK_ROLE,
 				shape: "rectangle",
-				x: round(node.knockout.left),
-				y: round(node.knockout.top),
-				width: round(node.knockout.right - node.knockout.left),
-				height: round(node.knockout.bottom - node.knockout.top),
+				x: node.labelBackground.x,
+				y: node.labelBackground.y,
+				width: node.labelBackground.width,
+				height: node.labelBackground.height,
 				// Never drawn. A scene node's label must not be empty, or clients reject the scene.
 				label: `${node.label} label background`,
 				fillColor: diagram.style.backgroundColor,
@@ -148,10 +135,10 @@ function nodeElements(diagram: SankeyDiagram, layout: SankeyLayout, layers: Scen
 			nodeId,
 			rendererRole: SANKEY_MARK_ROLE,
 			shape: "rectangle",
-			x: node.x,
-			y: node.y,
-			width: node.width,
-			height: node.height,
+			x: node.bar.x,
+			y: node.bar.y,
+			width: node.bar.width,
+			height: node.bar.height,
 			label: node.label,
 			fillColor: node.color,
 			fillStyle: "solid",
@@ -164,35 +151,20 @@ function nodeElements(diagram: SankeyDiagram, layout: SankeyLayout, layers: Scen
 	}
 }
 
-function shiftedElements(layers: SceneLayers, offset: Point): SceneElement[] {
-	return [...layers.back, ...layers.middle, ...layers.front].map((element): SceneElement => {
-		if (element.type === "node" || element.type === "text")
-			return { ...element, x: round(element.x + offset.x), y: round(element.y + offset.y) };
-		if (element.type === "line") {
-			const [first, second, ...rest] = element.points.map((point) => ({
-				x: round(point.x + offset.x),
-				y: round(point.y + offset.y),
-			}));
-			return { ...element, points: [first!, second!, ...rest] };
-		}
-		return element;
-	});
-}
-
-/** Draw a laid-out Sankey diagram: bands behind, bars over them, then every label. */
-function sankeySceneFromLayout(diagram: SankeyDiagram, layout: SankeyLayout): CanvasSpec {
+/** Draw placed Sankey marks: bands behind, bars over them, then every label. */
+function sankeySceneFromMarks(diagram: SankeyDiagram, marks: PlacedSankey): CanvasSpec {
 	const layers: SceneLayers = { back: [], middle: [], front: [] };
-	bandElements(diagram, layout, layers);
-	nodeElements(diagram, layout, layers);
-	layers.front.push(textElement("sankey:title", layout.frame.title, []));
-	const elements = shiftedElements(layers, layout.frame.offset);
+	bandElements(diagram, marks, layers);
+	nodeElements(diagram, marks, layers);
+	layers.front.push(textElement("sankey:title", marks.title, []));
+	const elements = [...layers.back, ...layers.middle, ...layers.front];
 	return {
 		kind: "canvas",
 		version: CANVAS_SPEC_VERSION,
 		diagramId: diagram.id,
 		title: diagram.title,
-		width: layout.frame.width,
-		height: layout.frame.height,
+		width: marks.width,
+		height: marks.height,
 		accentColor: diagram.style.accentColor,
 		backgroundColor: diagram.style.backgroundColor,
 		elements,
@@ -203,5 +175,5 @@ function sankeySceneFromLayout(diagram: SankeyDiagram, layout: SankeyLayout): Ca
 }
 
 export function renderSankeyDiagram(diagram: SankeyDiagram): CanvasSpec {
-	return sankeySceneFromLayout(diagram, layoutSankeyDiagram(diagram));
+	return sankeySceneFromMarks(diagram, placeSankeyMarks(diagram, layoutSankeyDiagram(diagram)));
 }

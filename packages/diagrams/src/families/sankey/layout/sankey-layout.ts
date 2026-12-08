@@ -6,7 +6,6 @@ import {
 	type SankeyLayoutBand,
 	type SankeyLayoutNode,
 } from "./bars-and-bands";
-import { frameSankeyCanvas, type SankeyCanvasFrame } from "./canvas-frame";
 import { orderColumns, score } from "./column-order";
 import { sankeyGraph, type SankeyGraph } from "./sankey-graph";
 import { SANKEY_NODE_WIDTH } from "./sankey-metrics";
@@ -40,7 +39,6 @@ export interface SankeyLayout {
 	 * A diagram with any does not read; callers reject it.
 	 */
 	readonly unplacedValues: number;
-	readonly frame: SankeyCanvasFrame;
 }
 
 export interface SankeyLayoutOptions {
@@ -97,7 +95,6 @@ export function layoutSankeyDiagram(
 		work: graph.work,
 		crowdedValues: drawn.crowdedValues,
 		unplacedValues: drawn.unplacedValues,
-		frame: frameSankeyCanvas(diagram.title, drawn.nodes, drawn.bands),
 	};
 }
 
