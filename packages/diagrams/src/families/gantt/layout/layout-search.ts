@@ -13,6 +13,7 @@ import {
 	type Routing,
 } from "./dependency-routes/routing-state";
 import { BAR_CLEARANCE, BAR_SIDE_CLEARANCE } from "./dependency-routes/corridor-route";
+import { placeGanttChart, type PlacedGantt } from "./place-chart";
 
 /** A task row; bars sit in its middle and dependencies run in the gutters between rows. */
 const ROW_HEIGHT = 44;
@@ -35,14 +36,17 @@ export interface GanttRoutingWork {
 }
 
 export interface GanttLayout {
-	readonly chart: Chart;
-	readonly markBoxes: ReadonlyMap<string, Box>;
-	readonly routes: readonly DependencyRoute[];
+	readonly diagram: GanttDiagram;
+	readonly placed: PlacedGantt;
 	readonly work: GanttRoutingWork;
 }
 
 /** A layout tried, with how its routes read: how often they cross, and what else a reader would flag. */
-interface LayoutTry extends GanttLayout {
+interface LayoutTry {
+	readonly chart: Chart;
+	readonly markBoxes: ReadonlyMap<string, Box>;
+	readonly routes: readonly DependencyRoute[];
+	readonly work: GanttRoutingWork;
 	readonly crossings: number;
 	readonly findings: Findings;
 	/** Whether every run keeps a bar's clearance from the marks it passes but doesn't connect to. */
@@ -194,9 +198,8 @@ export function layoutGanttDiagram(diagram: GanttDiagram): GanttLayout {
 		if (roomier.work.conflicts < best.work.conflicts) best = roomier;
 	}
 	return {
-		chart: best.chart,
-		markBoxes: best.markBoxes,
-		routes: best.routes,
+		diagram,
+		placed: placeGanttChart(best.chart, best.markBoxes, best.routes),
 		work: {
 			layouts: tried.length,
 			placements: tried.reduce((sum, { work }) => sum + work.placements, 0),

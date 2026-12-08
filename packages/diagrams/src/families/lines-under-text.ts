@@ -1,8 +1,4 @@
-import {
-	type CanvasLineElement as LineSceneElement,
-	type CanvasPoint,
-	type CanvasElement as SceneElement,
-} from "@sketchi/drawing";
+import { type CanvasPoint } from "@sketchi/drawing";
 
 export interface RuleBox {
 	readonly left: number;
@@ -58,32 +54,4 @@ export function ruleStretchesClearOfText(
 						{ x: fixed, y: round(high) },
 					],
 		);
-}
-
-export function breakRulesUnderText(
-	elements: readonly SceneElement[],
-	boxes: readonly RuleBox[],
-	isRule: (id: string) => boolean,
-	clearance = 2,
-): Map<string, LineSceneElement[]> {
-	const replaced = new Map<string, LineSceneElement[]>();
-	for (const element of elements) {
-		if (element.type !== "line" || !isRule(element.id) || element.points.length !== 2) continue;
-		const stretches = ruleStretchesClearOfText(
-			element.points[0],
-			element.points[1],
-			boxes,
-			clearance,
-		);
-		if (!stretches) continue;
-		replaced.set(
-			element.id,
-			stretches.map((points, index) => ({
-				...element,
-				id: index === 0 ? element.id : `${element.id}:${index}`,
-				points,
-			})),
-		);
-	}
-	return replaced;
 }

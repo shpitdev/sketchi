@@ -237,7 +237,6 @@ function gridScratch(steps: number) {
 	return scratch;
 }
 
-/** Obstacles and earlier routes on one line of the grid: only they can block or cross runs along it. */
 interface SearchLine {
 	readonly obstacles: RouteObstacle[];
 	readonly routed: RouteSegment[];
