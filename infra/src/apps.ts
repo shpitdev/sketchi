@@ -21,7 +21,7 @@ import {
 const appRoot = (project: WorkerProjectId) => `../apps/${project}`;
 
 // A Worker Preview may not set a name, domains or workers.dev; its production parent keeps them.
-const placement = (stage: string, project: WorkerProjectId, hostname?: string) => {
+const workerPlacement = (stage: string, project: WorkerProjectId, hostnames?: string) => {
 	const pr = pullRequestNumber(stage);
 	if (pr) {
 		return { preview: { of: workerName(PRODUCTION_STAGE, project), message: `PR #${pr}` } };
@@ -29,17 +29,17 @@ const placement = (stage: string, project: WorkerProjectId, hostname?: string) =
 	return {
 		name: workerName(stage, project),
 		workersDev: true,
-		domain: workerDomain(stage, project, hostname),
+		domain: workerDomain(stage, project, hostnames),
 	};
 };
 
 // Deployed stages leave `dev` out, so their Worker props stay as deployed.
-const appProps = (input: AppsInput, project: WorkerProjectId, hostname?: string) => {
+const appProps = (input: AppsInput, project: WorkerProjectId, hostnames?: string) => {
 	const { main, compatibility, devPort } = workerProjectConfig(project);
 	return {
 		rootDir: appRoot(project),
 		main,
-		...placement(input.stage, project, hostname),
+		...workerPlacement(input.stage, project, hostnames),
 		compatibility,
 		observability: { enabled: true },
 		...(input.dev ? { dev: { host: "127.0.0.1", port: devPort, strictPort: true } } : {}),
@@ -63,7 +63,7 @@ export interface AppsInput {
 	readonly stage: string;
 	readonly dev: boolean;
 	readonly data: AppData;
-	readonly webDomain?: string | undefined;
+	readonly webHostnames?: string | undefined;
 }
 
 export const Apps = Effect.fn("infra.apps")(function* (input: AppsInput) {
@@ -111,7 +111,7 @@ export const Apps = Effect.fn("infra.apps")(function* (input: AppsInput) {
 	const studio = yield* Cloudflare.Website.Vite("Studio", studioProps);
 
 	const web = yield* Cloudflare.Website.Vite("Web", {
-		...appProps(input, "web", input.webDomain),
+		...appProps(input, "web", input.webHostnames),
 		env: {
 			...(pullRequestNumber(stage)
 				? {
