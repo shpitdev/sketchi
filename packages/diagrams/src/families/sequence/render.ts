@@ -159,8 +159,7 @@ function headerLabelElement({
 		text: headerLabel.text,
 		fontSize: headerLabel.fontSize,
 		maxWidth: headerLabel.maxWidth,
-		// The logo sits at the top of the header; the label stacks beneath it.
-		...(participant.icon ? { verticalAlign: "bottom" as const } : {}),
+		...(headerLabel.verticalAlign ? { verticalAlign: headerLabel.verticalAlign } : {}),
 	};
 }
 

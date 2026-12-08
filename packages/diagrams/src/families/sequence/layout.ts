@@ -158,11 +158,15 @@ export interface SequenceText {
 	readonly maxWidth: number;
 }
 
+interface SequenceHeaderLabel extends SequenceText {
+	readonly verticalAlign: "bottom" | undefined;
+}
+
 export interface SequenceParticipantLayout {
 	readonly participant: SequenceParticipant;
 	readonly header: SequenceBox;
 	readonly headerIcon: { readonly slug: string; readonly size: number } | undefined;
-	readonly headerLabel: SequenceText;
+	readonly headerLabel: SequenceHeaderLabel;
 	readonly lifeline: SequenceBox;
 }
 
@@ -442,6 +446,8 @@ function placeParticipants(
 				y: PADDING + headerHeight / 2,
 				fontSize: LABEL_FONT_SIZE,
 				maxWidth: headerWidth - HEADER_LABEL_PADDING,
+				// The logo sits at the top of the header; the label stacks beneath it.
+				verticalAlign: participant.icon ? "bottom" : undefined,
 			},
 			lifeline: {
 				x: centerX - LIFELINE_WIDTH / 2,
