@@ -7,11 +7,8 @@ export function downloadBlob(blob: Blob, fileName: string): void {
 	URL.revokeObjectURL(url);
 }
 
-/**
- * Copy text, possibly still being prepared. A pending value is written as a
- * promise-backed ClipboardItem started inside the click, so the browser keeps
- * the click's permission while the text resolves.
- */
+// Call it inside the click: the ClipboardItem must start there for the browser to keep
+// the click's permission while pending text resolves.
 // @effect-diagnostics-next-line asyncFunction:off -- ClipboardItem consumes a native Promise during user activation; the caller atom owns completion and interruption.
 export async function copyText(pending: string | Promise<string>): Promise<void> {
 	if (

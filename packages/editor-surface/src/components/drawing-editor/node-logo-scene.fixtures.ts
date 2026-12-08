@@ -43,7 +43,6 @@ function nodeLogo(slug: string): CanvasIconAsset | undefined {
 	return Object.hasOwn(NODE_LOGOS, slug) ? NODE_LOGOS[slug] : undefined;
 }
 
-/** The deploy-pipeline fixture with real catalog marks embedded. */
 export function nodeLogoScene(direction: GraphInput["layout"]["direction"] = "TB"): CanvasSpec {
 	return embedCanvasIcons(
 		renderFlowchartDiagram({
@@ -54,10 +53,6 @@ export function nodeLogoScene(direction: GraphInput["layout"]["direction"] = "TB
 	).scene;
 }
 
-/**
- * The deploy-pipeline fixture as diagrams draw it: marks with a catalog recipe
- * drawn by hand, the rest as their embedded SVG.
- */
 export function handDrawnLogoScene(): CanvasSpec {
 	return embedCanvasIcons(renderFlowchartDiagram(deployPipelineLogoFlowchart), (slug) => {
 		const asset = nodeLogo(slug);
@@ -66,15 +61,10 @@ export function handDrawnLogoScene(): CanvasSpec {
 	}).scene;
 }
 
-/** The deploy-webhook sequence with real catalog marks in its participant headers. */
 export function participantLogoScene(): CanvasSpec {
 	return embedCanvasIcons(renderSequenceDiagram(deployWebhookLogoSequence), nodeLogo).scene;
 }
 
-/**
- * The request-flow fixture: its Vercel group draws the Vercel logo before its
- * name, as a frame or, with a kind, as a zone.
- */
 export function groupLogoScene(zoned = false): CanvasSpec {
 	const groups = requestFlowGroupLogoFlowchart.groups?.map((group) =>
 		zoned ? { ...group, kind: "cloud" as const } : group,

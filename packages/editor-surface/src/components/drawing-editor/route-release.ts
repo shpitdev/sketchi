@@ -5,7 +5,6 @@ import {
 import { type ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { createRouteRelease, routeReleased } from "@sketchi/drawing/excalidraw";
 
-/** Excalidraw's mutateElement, from the module the editor runs. */
 export type MutateElement = typeof import("@excalidraw/excalidraw").mutateElement;
 
 const isArrow = (
@@ -13,13 +12,8 @@ const isArrow = (
 ): element is ExcalidrawArrowElement & OrderedExcalidrawElement =>
 	element.type === "arrow" && !element.isDeleted;
 
-/**
- * Releases folded routes from an Excalidraw editor's onChange, live during a
- * drag: the step runs on every change and costs well under a millisecond, and
- * Excalidraw routes a released arrow afresh on each later pointer move. Make
- * one per mounted editor, with the mutateElement of the module it runs. Returns
- * the elements as they now stand in the scene.
- */
+// Make one per mounted editor, with the mutateElement of the module that editor runs.
+// It runs on every onChange during a drag, so keep it well under a millisecond.
 export function createFoldedRouteRelease(mutateElement: MutateElement) {
 	const release = createRouteRelease();
 	return (

@@ -1,13 +1,5 @@
-/* =====================================================================
-   @sketchi/ui — shadcn semantic tokens on the shared "Drafting Studio"
-   palette. Every neutral, accent, line, radius, and shadow value lives in
-   packages/editor-surface/src/theme.css; this file only maps shadcn's names onto
-   those tokens so the primitives in ./components inherit the same system.
-
-   Each Tailwind app imports this file first, then adds `@source` for its
-   own files. Automatic source detection is off so every app scans exactly
-   its own sources plus these primitives.
-   ===================================================================== */
+/* Automatic source detection is off: each Tailwind app imports this file first,
+   then adds `@source` for its own files. */
 @import "tailwindcss" source(none);
 @import "tw-animate-css";
 /* The theme's element and .sk-* rules sit in the base layer so Tailwind
@@ -69,7 +61,6 @@
 	--color-brand: var(--accent-strong);
 	--color-brand-foreground: var(--card);
 	--shadow-brand: 0 8px 20px rgb(111 84 98 / 0.28);
-	/* Text on the dark code surfaces. */
 	--color-code-ink: var(--code-ink);
 
 	--font-sans: "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif;

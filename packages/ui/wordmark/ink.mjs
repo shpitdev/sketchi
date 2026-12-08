@@ -1,18 +1,4 @@
-/**
- * Inks the handwritten strokes in strokes.mjs into one static SVG path.
- *
- * 1. A guide point runs along a smooth curve through each stroke's points at
- *    the speed a hand moves: slower where the path bends (the two-thirds power
- *    law of handwriting), easing in and out at the ends.
- * 2. The pen tip follows the guide on a damped spring, so it lags, rounds
- *    tight turns, loops a little at cusps and wobbles slightly.
- * 3. perfect-freehand, the stroke model behind Excalidraw's freedraw tool,
- *    turns each trajectory into an outline, with pressure simulated from speed.
- * 4. The outlines are unioned and refitted as cubic Béziers, so the result is
- *    a few KB instead of thousands of polygon points.
- *
- * Everything is seeded, so the same strokes always give the same path.
- */
+// Everything is seeded, so the same strokes always give the same path: draw no unseeded randomness.
 import { createRequire } from "node:module";
 
 import { getStroke } from "perfect-freehand";
@@ -43,8 +29,6 @@ function random(seed) {
 	};
 }
 
-// ---------- 1. the guide ----------
-
 /** Centripetal Catmull-Rom between p1 and p2, n samples (p2 excluded). */
 function catmullRom(p0, p1, p2, p3, n) {
 	const knot = (a, b) => Math.max(Math.hypot(b[0] - a[0], b[1] - a[1]) ** 0.5, 1e-4);
@@ -66,7 +50,6 @@ function catmullRom(p0, p1, p2, p3, n) {
 	return out;
 }
 
-/** Dense points along the stroke, split into separate curves at each cusp. */
 function guide(path, step = 0.25) {
 	const runs = [];
 	let run = [];
@@ -97,15 +80,12 @@ function guide(path, step = 0.25) {
 	});
 }
 
-// ---------- 2. the pen ----------
-
 function trajectory(path, options, rand) {
 	const { omega, zeta, vmax, vmin, tremor, dt, ease } = { ...PEN, ...options };
 	const g = guide(path);
 	const n = g.length;
 	const length = g[n - 1].s;
 	const index = (s) => Math.min(n - 1, Math.max(0, Math.round((s / length) * (n - 1))));
-	// How sharply the path turns around each point, in radians per unit.
 	const curvature = g.map((b, i) => {
 		const a = g[Math.max(0, i - 4)];
 		const c = g[Math.min(n - 1, i + 4)];
@@ -113,6 +93,7 @@ function trajectory(path, options, rand) {
 		if (turn > Math.PI) turn = 2 * Math.PI - turn;
 		return turn / Math.max(0.5, c.s - a.s);
 	});
+	// The two-thirds power law of handwriting: speed falls as curvature^(-1/3).
 	const speed = (s) => {
 		const v = vmax * Math.min(1, 0.22 * (curvature[index(s)] + 0.02) ** (-1 / 3));
 		return Math.max(vmin, v * Math.min(1, 0.25 + s / ease, 0.25 + (length - s) / ease));
@@ -162,8 +143,6 @@ function secondPass(points, { d, from, to, phase }, rand) {
 	return out;
 }
 
-// ---------- 3. ink, and the union ----------
-
 function outlines(strokes) {
 	const rand = random(SEED);
 	const polygons = [];
@@ -176,7 +155,6 @@ function outlines(strokes) {
 		}
 	};
 	for (const stroke of strokes) {
-		// The hand lands each point within a fraction of a unit of where it aimed.
 		const aimed = stroke.path.map(([x, y, cusp]) => [
 			x + (rand() - 0.5) * JITTER,
 			y + (rand() - 0.5) * JITTER,
@@ -195,7 +173,7 @@ function outlines(strokes) {
 	return solution.map((polygon) => polygon.map(({ X, Y }) => [X / CLIP_SCALE, Y / CLIP_SCALE]));
 }
 
-// ---------- 4. Bézier fitting (Schneider, Graphics Gems 1990) ----------
+// Bézier fitting after Schneider, Graphics Gems 1990.
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
 const add = (a, b) => [a[0] + b[0], a[1] + b[1]];
@@ -288,7 +266,6 @@ function fitCubic(points, t1, t2, tolerance, out) {
 	let [error, split] = worstPoint(points, curve, u);
 	const close = error < tolerance * 4;
 	for (let k = 0; close && error >= tolerance && k < 20; k++) {
-		// Newton-Raphson: move each parameter to the closest point on the curve.
 		u = u.map((t, i) => {
 			const d = sub(bezier(curve, t), points[i]);
 			const d1 = bezier1(curve, t);
@@ -307,7 +284,6 @@ function fitCubic(points, t1, t2, tolerance, out) {
 	fitCubic(points.slice(split), scale(tangent, -1), t2, tolerance, out);
 }
 
-/** Resample a closed outline evenly, find its corners, and fit each run between them. */
 function fitOutline(polygon, { step = 0.4, tolerance = 0.06, cornerDegrees = 38 } = {}) {
 	const ring = polygon.concat([polygon[0]]);
 	let points = [];
@@ -359,8 +335,6 @@ function fitOutline(polygon, { step = 0.4, tolerance = 0.06, cornerDegrees = 38 
 	return curves;
 }
 
-// ---------- 5. the path ----------
-
 /** Tenths of a unit as the shortest SVG number: 5 -> ".5", -15 -> "-1.5". */
 function number(tenths) {
 	const abs = Math.abs(tenths);
@@ -388,7 +362,6 @@ const area = (polygon) =>
 		return sum + x * ny - nx * y;
 	}, 0) / 2;
 
-/** Inks the strokes into `{ width, height, d }`: a path in a box from (0, 0), with relative commands and 0.1-unit precision. */
 export function inkWordmark(strokes) {
 	const shapes = outlines(strokes).filter((polygon) => Math.abs(area(polygon)) > 0.5);
 	const xs = shapes.flat().map(([x]) => x);
