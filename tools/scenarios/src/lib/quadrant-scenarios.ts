@@ -269,7 +269,7 @@ export function quadrantScenarioChecks(
 }
 
 /** The pixel tolerance for a drawn dot's center against its point's position. */
-const DOT_TOLERANCE = 0.5;
+const DOT_TOLERANCE_PX = 0.5;
 
 /**
  * The drawn scene says what the diagram says: every dot at its point's x and y
@@ -288,8 +288,8 @@ export function quadrantDrawnCheck(diagram: QuadrantDiagram, scene: CanvasSpec):
 		if (
 			!dot ||
 			!plot ||
-			Math.abs(dot.center.x - (plot.left + point.x * size)) > DOT_TOLERANCE ||
-			Math.abs(dot.center.y - (plot.top + (1 - point.y) * size)) > DOT_TOLERANCE
+			Math.abs(dot.center.x - (plot.left + point.x * size)) > DOT_TOLERANCE_PX ||
+			Math.abs(dot.center.y - (plot.top + (1 - point.y) * size)) > DOT_TOLERANCE_PX
 		)
 			problems.push(`${point.label} dot`);
 		if (singleSpaced(label?.text) !== singleSpaced(point.label))

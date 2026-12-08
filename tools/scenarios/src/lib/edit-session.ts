@@ -104,7 +104,7 @@ const FIXED_BINDING_DISTANCE = 5;
  */
 const CORNER_SOLVE_SLACK = 1.5;
 /** First-touch ends must match to float precision. */
-const KEPT = 1e-9;
+const FLOAT_PRECISION = 1e-9;
 /** How far past its gap, or inside its outline, a bound end may read. */
 const OUTLINE_SLACK = 0.05;
 
@@ -241,7 +241,7 @@ const overlap = (a: EditorElement, b: EditorElement, pad: number) =>
 	b.y - pad < a.y + a.height;
 
 /** What a click on a shape selects: its outermost group, else the shape. */
-function selection(scene: EditorScene, shape: EditorElement): EditorElement[] {
+function clickSelection(scene: EditorScene, shape: EditorElement): EditorElement[] {
 	const group = shape.groupIds.at(-1);
 	return group
 		? scene.getNonDeletedElements().filter((element) => element.groupIds.includes(group))
@@ -388,7 +388,7 @@ export function createEditSession(editor: ExcalidrawEditor) {
 	function drag(scene: EditorScene, shape: EditorElement, offset: Point): string[] {
 		const steps = Math.max(1, Math.ceil(Math.hypot(offset[0], offset[1]) / 2));
 		const pointerDownState = { originalElements: originals(scene) };
-		const selected = selection(scene, shape);
+		const selected = clickSelection(scene, shape);
 		const released: string[] = [];
 		for (let step = 1; step <= steps; step += 1) {
 			editor.dragSelectedElements(
@@ -408,7 +408,7 @@ export function createEditSession(editor: ExcalidrawEditor) {
 	function resize(scene: EditorScene, shape: EditorElement, handle: "nw" | "se", offset: Point) {
 		const steps = Math.max(1, Math.ceil(Math.hypot(offset[0], offset[1]) / 2));
 		const originalElements = originals(scene);
-		const selected = selection(scene, shape);
+		const selected = clickSelection(scene, shape);
 		const left = Math.min(...selected.map((element) => element.x));
 		const top = Math.min(...selected.map((element) => element.y));
 		const right = Math.max(...selected.map((element) => element.x + element.width));
@@ -569,11 +569,12 @@ export function createEditSession(editor: ExcalidrawEditor) {
 		const binding = arrow[key];
 		const shape = binding ? elements.get(binding.elementId) : undefined;
 		const fixedPoint = arrow.elbowed ? binding?.fixedPoint : undefined;
-		if (!shape || !fixedPoint) return KEPT;
+		if (!shape || !fixedPoint) return FLOAT_PRECISION;
 		const middle = (ratio: number, size: number) =>
 			Math.abs(ratio - 0.5001) < 1e-9 ? 1e-4 * size : 0;
 		return (
-			KEPT + Math.hypot(middle(fixedPoint[0], shape.width), middle(fixedPoint[1], shape.height))
+			FLOAT_PRECISION +
+			Math.hypot(middle(fixedPoint[0], shape.width), middle(fixedPoint[1], shape.height))
 		);
 	}
 

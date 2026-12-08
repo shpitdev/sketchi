@@ -20,7 +20,7 @@ import { NodeIconImaging } from "./imaging";
 import { type BatchAuthor, type StoredAttempt } from "./store";
 
 /** USD per million tokens, to estimate a draw's cost before the gateway's logs price it. */
-const PRICES: Readonly<
+const USD_PER_MILLION_TOKENS: Readonly<
 	Record<string, { input: number; output: number; cacheRead: number; cacheWrite: number }>
 > = {
 	"claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.2, cacheWrite: 2.5 },
@@ -31,7 +31,8 @@ const JUDGE_PRICE = { input: 0.825, output: 4.125, cacheRead: 0.0825, cacheWrite
 
 function authorPrice(model: string) {
 	return (
-		Object.entries(PRICES).find(([name]) => model.includes(name))?.[1] ?? PRICES["claude-opus-5-5"]!
+		Object.entries(USD_PER_MILLION_TOKENS).find(([name]) => model.includes(name))?.[1] ??
+		USD_PER_MILLION_TOKENS["claude-opus-5-5"]!
 	);
 }
 

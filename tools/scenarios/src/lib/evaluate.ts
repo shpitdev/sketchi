@@ -530,7 +530,7 @@ function flowchartGroupChecks(
 	const laneOf = new Map(graph.nodes.map((node) => [node.id, node.lane]));
 	const groupsById = new Map(groups.map((group) => [group.id, group]));
 	// A group and every group around it, innermost first; a loop stops the walk.
-	const chain = (groupId: string | undefined) => {
+	const groupAndAncestors = (groupId: string | undefined) => {
 		const ids: string[] = [];
 		for (let id = groupId; id !== undefined && !ids.includes(id); id = groupsById.get(id)?.parent)
 			ids.push(id);
@@ -550,7 +550,7 @@ function flowchartGroupChecks(
 					owned(member).every((node) =>
 						candidate.lane
 							? laneOf.get(node) === candidate.id
-							: chain(groupOf.get(node)).includes(candidate.id),
+							: groupAndAncestors(groupOf.get(node)).includes(candidate.id),
 					),
 			),
 		);
@@ -588,7 +588,7 @@ function flowchartGroupChecks(
 								passed:
 									zone !== undefined &&
 									matchedId(expected.parent) !== undefined &&
-									chain(zone.parent).includes(matchedId(expected.parent)!),
+									groupAndAncestors(zone.parent).includes(matchedId(expected.parent)!),
 								message: `Expected the "${expected.label}" zone inside the "${
 									requiredGroups.find((candidate) => candidate.id === expected.parent)?.label ??
 									expected.parent
@@ -634,7 +634,7 @@ function flowchartGroupChecks(
 				passed:
 					excluded !== undefined &&
 					owned(stepId).length > 0 &&
-					owned(stepId).every((node) => !chain(groupOf.get(node)).includes(excluded)),
+					owned(stepId).every((node) => !groupAndAncestors(groupOf.get(node)).includes(excluded)),
 				message: `Expected "${stepLabel(stepId)}" outside "${label}" and every group nested in it.`,
 			};
 		}),
