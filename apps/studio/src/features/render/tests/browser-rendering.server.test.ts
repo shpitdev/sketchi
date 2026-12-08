@@ -15,7 +15,7 @@ import {
 } from "../browser-render-pool.server";
 import {
 	BROWSER_RENDER_TIMEOUT_MS,
-	createCloudflareBrowserRunArtifactRenderer,
+	createBrowserPngRenderer,
 	type CodeModePngRendererNamespace,
 } from "../browser-renderer.server";
 import { type PngRenderResult } from "../png-renderer-object.server";
@@ -290,7 +290,7 @@ describe("Cloudflare Browser Run Code Mode renderer", () => {
 				operation: "launch",
 			}));
 			const error = yield* Effect.flip(
-				createCloudflareBrowserRunArtifactRenderer(renderers).renderPng(renderInput()),
+				createBrowserPngRenderer(renderers).renderPng(renderInput()),
 			);
 			expect(error).toMatchObject({
 				_tag: "BrowserRenderingFailure",
@@ -307,7 +307,7 @@ describe("Cloudflare Browser Run Code Mode renderer", () => {
 				throw Object.assign(restartedObjectError(), { overloaded: true });
 			});
 			const error = yield* Effect.flip(
-				createCloudflareBrowserRunArtifactRenderer(renderers).renderPng(renderInput()),
+				createBrowserPngRenderer(renderers).renderPng(renderInput()),
 			);
 			expect(error).toMatchObject({ _tag: "BrowserRenderingFailure", operation: "durableObject" });
 			expect(renderPng).toHaveBeenCalledTimes(1);
@@ -324,7 +324,7 @@ describe("Cloudflare Browser Run Code Mode renderer", () => {
 					}),
 			);
 			const fiber = yield* Effect.forkChild(
-				createCloudflareBrowserRunArtifactRenderer(renderers).renderPng(renderInput()),
+				createBrowserPngRenderer(renderers).renderPng(renderInput()),
 			);
 			yield* Effect.promise(() => callStarted.promise);
 			yield* TestClock.adjust(BROWSER_RENDER_TIMEOUT_MS);
