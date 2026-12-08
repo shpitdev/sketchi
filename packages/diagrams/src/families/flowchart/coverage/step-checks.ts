@@ -239,8 +239,13 @@ function stepGraph(nodes: readonly FlowchartNode[], edges: readonly FlowchartEdg
 		targets.set(source, [...(targets.get(source) ?? []), edge.target]);
 	}
 	const sources = new Map<string, string[]>();
-	for (const [source, next] of targets)
-		for (const target of next) sources.set(target, [...(sources.get(target) ?? []), source]);
+	for (const [source, next] of targets) {
+		for (const target of next) {
+			const parents = sources.get(target);
+			if (parents) parents.push(source);
+			else sources.set(target, [source]);
+		}
+	}
 	return { nodes, ids: nodes.map((node) => node.id), targets, sources };
 }
 
