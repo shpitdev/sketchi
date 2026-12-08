@@ -538,13 +538,19 @@ function reachabilityIssues({ diagram, states, issues }: StateMachineValidationS
 	});
 }
 
+function statesById(states: readonly StateMachineState[]): Map<string, StateMachineState> {
+	const byId = new Map<string, StateMachineState>();
+	states.forEach((state) => byId.set(state.id, state));
+	return byId;
+}
+
 function getStateMachineValidationIssues(
 	authored: StateMachineDiagram,
 ): StateMachineValidationIssue[] {
 	const diagram = resolveStateMachineInitials(authored);
 	const sheet: StateMachineValidationSheet = {
 		diagram,
-		states: new Map(diagram.states.map((state) => [state.id, state])),
+		states: statesById(diagram.states),
 		composites: compositeStateIds(diagram),
 		issues: [],
 	};
