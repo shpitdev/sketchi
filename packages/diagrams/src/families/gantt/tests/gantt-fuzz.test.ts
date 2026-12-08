@@ -18,9 +18,16 @@ import {
 } from "../document";
 
 import { readGanttScene, type GanttReadout } from "../readout";
-import { GANTT_MIN_BAR_WIDTH, layoutGanttDiagram } from "../render";
-import { JOIN_BUDGET, REPAIR_BUDGET } from "../dependency-routes";
-import { ROUTE_BUDGET, ROUTE_CHART_BUDGET, ROUTE_KINK_BUDGET } from "../routing";
+import { drawGanttScene } from "../render";
+import { GANTT_MIN_BAR_WIDTH } from "../layout/chart-plan";
+import { layoutGanttDiagram, type GanttRoutingWork } from "../layout/layout-search";
+import { JOIN_BUDGET } from "../layout/dependency-routes/task-ports";
+import { REPAIR_BUDGET } from "../layout/dependency-routes/routing-state";
+import {
+	ROUTE_BUDGET,
+	ROUTE_CHART_BUDGET,
+	ROUTE_KINK_BUDGET,
+} from "../../orthogonal-routes/route-orthogonal";
 
 interface Box {
 	readonly id: string;
@@ -67,8 +74,6 @@ function enters(box: Box, from: { x: number; y: number }, to: { x: number; y: nu
 				Math.min(from.y, to.y) < box.bottom - 0.5;
 }
 
-type GanttLayout = ReturnType<typeof layoutGanttDiagram>;
-
 interface GanttChecks {
 	/** Routes keep apart from one another and from their own ends' edges, not only off each other's lines. */
 	readonly distinct?: boolean;
@@ -79,7 +84,7 @@ interface GanttChecks {
 /** Every layout promise a Gantt chart makes, read from its scene and routing work. Each problem starts with its kind. */
 function ganttProblems(
 	diagram: GanttDiagram,
-	{ scene, work }: GanttLayout,
+	{ scene, work }: { readonly scene: CanvasSpec; readonly work: GanttRoutingWork },
 	{ distinct = true, forward = false }: GanttChecks = {},
 ): string[] {
 	const problems: string[] = [];
@@ -179,13 +184,11 @@ function ganttProblems(
 /** Lays a plan out and expects every promise it makes kept, the generic canvas and export checks included. */
 function expectReadableGantt(diagram: GanttDiagram, checks: GanttChecks = {}): CanvasSpec {
 	const layout = layoutGanttDiagram(diagram);
-	expect(getCanvasValidationIssues(layout.scene), diagram.id).toEqual([]);
-	expect(
-		validateExcalidrawScene(convertSceneToExcalidraw(layout.scene)).issues,
-		diagram.id,
-	).toEqual([]);
-	expect(ganttProblems(diagram, layout, checks), diagram.id).toEqual([]);
-	return layout.scene;
+	const scene = drawGanttScene(layout);
+	expect(getCanvasValidationIssues(scene), diagram.id).toEqual([]);
+	expect(validateExcalidrawScene(convertSceneToExcalidraw(scene)).issues, diagram.id).toEqual([]);
+	expect(ganttProblems(diagram, { scene, work: layout.work }, checks), diagram.id).toEqual([]);
+	return scene;
 }
 
 /** Runs keep at least this far beside the ends of the bars and diamonds they pass, and this far above and below them. */

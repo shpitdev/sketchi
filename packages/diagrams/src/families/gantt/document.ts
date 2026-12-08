@@ -193,8 +193,30 @@ function dependencyCycle(tasks: readonly GanttTask[]): string[] | undefined {
 }
 
 function getGanttValidationIssues(diagram: GanttDiagram): GanttValidationIssue[] {
-	const issues: GanttValidationIssue[] = [];
 	const { tasks } = diagram;
+	const ids = new Set(Arr.map(tasks, (task) => task.id));
+	const phased =
+		diagram.phases !== undefined || Arr.some(tasks, (task) => task.phase !== undefined);
+	return Arr.take(
+		[
+			...taskListIssues(tasks),
+			...Arr.flatMap(tasks, (task, index) => [
+				...taskDateIssues(task, index),
+				...taskSpanIssues(task, index),
+				...taskProgressIssues(task, index),
+				...taskPhaseIssues(diagram, task, index, phased),
+				...taskDependencyIssues(task, index, ids),
+			]),
+			...dependencyIssues(tasks),
+			...phaseIssues(diagram),
+			...chartDateIssues(diagram),
+		],
+		20,
+	);
+}
+
+function taskListIssues(tasks: readonly GanttTask[]): GanttValidationIssue[] {
+	const issues: GanttValidationIssue[] = [];
 	if (tasks.length === 0 || tasks.length > GANTT_MAX_TASKS)
 		issues.push({
 			code: "gantt_too_large",
@@ -213,117 +235,155 @@ function getGanttValidationIssues(diagram: GanttDiagram): GanttValidationIssue[]
 			});
 		ids.add(task.id);
 	}
-	const phased =
-		diagram.phases !== undefined || Arr.some(tasks, (task) => task.phase !== undefined);
-	let dependencies = 0;
-	Arr.forEach(tasks, (task, index) => {
-		const path = `tasks.[${index}]`;
-		const start = parseGanttDay(task.start);
-		if (start === undefined)
-			issues.push({
-				code: "invalid_gantt_date",
-				path: `${path}.start`,
-				message: `Task "${task.id}" has invalid start "${task.start}".`,
-				hint: DATE_HINT,
-			});
-		const end = task.end === undefined ? undefined : parseGanttDay(task.end);
-		if (task.end !== undefined && end === undefined)
-			issues.push({
-				code: "invalid_gantt_date",
-				path: `${path}.end`,
-				message: `Task "${task.id}" has invalid end "${task.end}".`,
-				hint: `${DATE_HINT} end is the last day, inclusive.`,
-			});
-		const span = (message: string, hint: string, field = "") =>
-			issues.push({ code: "invalid_gantt_span", path: `${path}${field}`, message, hint });
-		if (isGanttMilestone(task)) {
-			if (task.milestone === true && task.duration !== undefined && task.duration !== 0)
-				span(
-					`Milestone "${task.id}" cannot have a duration.`,
-					"A milestone is one day: give it start only.",
-					".duration",
-				);
-			if (task.end !== undefined && end !== undefined && start !== undefined && end !== start)
-				span(
-					`Milestone "${task.id}" cannot end on another day.`,
-					"A milestone is one day: give it start only, or drop milestone to draw a bar.",
-					".end",
-				);
-		} else if ((task.end === undefined) === (task.duration === undefined)) {
+	return issues;
+}
+
+function taskDateIssues(task: GanttTask, index: number): GanttValidationIssue[] {
+	const issues: GanttValidationIssue[] = [];
+	const path = `tasks.[${index}]`;
+	if (parseGanttDay(task.start) === undefined)
+		issues.push({
+			code: "invalid_gantt_date",
+			path: `${path}.start`,
+			message: `Task "${task.id}" has invalid start "${task.start}".`,
+			hint: DATE_HINT,
+		});
+	if (task.end !== undefined && parseGanttDay(task.end) === undefined)
+		issues.push({
+			code: "invalid_gantt_date",
+			path: `${path}.end`,
+			message: `Task "${task.id}" has invalid end "${task.end}".`,
+			hint: `${DATE_HINT} end is the last day, inclusive.`,
+		});
+	return issues;
+}
+
+function taskSpanIssues(task: GanttTask, index: number): GanttValidationIssue[] {
+	const issues: GanttValidationIssue[] = [];
+	const path = `tasks.[${index}]`;
+	const start = parseGanttDay(task.start);
+	const end = task.end === undefined ? undefined : parseGanttDay(task.end);
+	const span = (message: string, hint: string, field = "") =>
+		issues.push({ code: "invalid_gantt_span", path: `${path}${field}`, message, hint });
+	if (isGanttMilestone(task)) {
+		if (task.milestone === true && task.duration !== undefined && task.duration !== 0)
 			span(
-				`Task "${task.id}" needs exactly one of end or duration.`,
-				"Give end (last day, inclusive) or duration (calendar days), or set milestone: true.",
-			);
-		} else if (
-			task.duration !== undefined &&
-			(!Number.isInteger(task.duration) || task.duration < 0)
-		) {
-			span(
-				`Task "${task.id}" has duration ${task.duration}; durations are whole calendar days.`,
-				"Use a whole number of days counting start, such as 5 for start through start + 4.",
+				`Milestone "${task.id}" cannot have a duration.`,
+				"A milestone is one day: give it start only.",
 				".duration",
 			);
-		} else if (end !== undefined && start !== undefined && end < start) {
+		if (task.end !== undefined && end !== undefined && start !== undefined && end !== start)
 			span(
-				`Task "${task.id}" ends before it starts.`,
-				"end is the last day, inclusive, on or after start.",
+				`Milestone "${task.id}" cannot end on another day.`,
+				"A milestone is one day: give it start only, or drop milestone to draw a bar.",
 				".end",
 			);
-		} else if (task.duration !== undefined && task.duration > GANTT_MAX_SPAN_DAYS) {
-			span(
-				`Task "${task.id}" has duration ${task.duration}; a chart spans at most ${GANTT_MAX_SPAN_DAYS} days.`,
-				"Give the task's real length in calendar days, or split a longer plan into several charts.",
-				".duration",
-			);
-		}
-		if (
-			task.progress !== undefined &&
-			(task.progress < 0 || task.progress > 100 || isGanttMilestone(task))
-		)
-			issues.push({
-				code: "invalid_gantt_progress",
-				path: `${path}.progress`,
-				message: `Task "${task.id}" has progress ${task.progress}.`,
-				hint: "progress is a percent from 0 to 100, on tasks only, never milestones.",
-			});
-		if (
-			phased &&
-			(task.phase === undefined || (diagram.phases && !Arr.contains(diagram.phases, task.phase)))
-		)
-			issues.push({
-				code: "invalid_gantt_phase",
-				path: `${path}.phase`,
-				message: `Task "${task.id}" needs one of the chart's phases.`,
-				hint: "Give every task a phase listed in phases, or omit phases everywhere.",
-			});
-		const seen = new Set<string>();
-		Arr.forEach(task.dependsOn ?? [], (target, targetIndex) => {
-			dependencies += 1;
-			const targetPath = `${path}.dependsOn.[${targetIndex}]`;
-			if (target === task.id)
-				issues.push({
-					code: "self_dependency",
-					path: targetPath,
-					message: `Task "${task.id}" depends on itself.`,
-					hint: "List only the tasks that must finish before this one starts.",
-				});
-			else if (!ids.has(target))
-				issues.push({
-					code: "missing_dependency",
-					path: targetPath,
-					message: `Task "${task.id}" depends on unknown task "${target}".`,
-					hint: "Use the id of a task declared in tasks.",
-				});
-			else if (seen.has(target))
-				issues.push({
-					code: "missing_dependency",
-					path: targetPath,
-					message: `Task "${task.id}" lists "${target}" more than once.`,
-					hint: "List each predecessor once.",
-				});
-			seen.add(target);
+	} else if ((task.end === undefined) === (task.duration === undefined)) {
+		span(
+			`Task "${task.id}" needs exactly one of end or duration.`,
+			"Give end (last day, inclusive) or duration (calendar days), or set milestone: true.",
+		);
+	} else if (
+		task.duration !== undefined &&
+		(!Number.isInteger(task.duration) || task.duration < 0)
+	) {
+		span(
+			`Task "${task.id}" has duration ${task.duration}; durations are whole calendar days.`,
+			"Use a whole number of days counting start, such as 5 for start through start + 4.",
+			".duration",
+		);
+	} else if (end !== undefined && start !== undefined && end < start) {
+		span(
+			`Task "${task.id}" ends before it starts.`,
+			"end is the last day, inclusive, on or after start.",
+			".end",
+		);
+	} else if (task.duration !== undefined && task.duration > GANTT_MAX_SPAN_DAYS) {
+		span(
+			`Task "${task.id}" has duration ${task.duration}; a chart spans at most ${GANTT_MAX_SPAN_DAYS} days.`,
+			"Give the task's real length in calendar days, or split a longer plan into several charts.",
+			".duration",
+		);
+	}
+	return issues;
+}
+
+function taskProgressIssues(task: GanttTask, index: number): GanttValidationIssue[] {
+	const issues: GanttValidationIssue[] = [];
+	const path = `tasks.[${index}]`;
+	if (
+		task.progress !== undefined &&
+		(task.progress < 0 || task.progress > 100 || isGanttMilestone(task))
+	)
+		issues.push({
+			code: "invalid_gantt_progress",
+			path: `${path}.progress`,
+			message: `Task "${task.id}" has progress ${task.progress}.`,
+			hint: "progress is a percent from 0 to 100, on tasks only, never milestones.",
 		});
+	return issues;
+}
+
+function taskPhaseIssues(
+	diagram: GanttDiagram,
+	task: GanttTask,
+	index: number,
+	phased: boolean,
+): GanttValidationIssue[] {
+	const issues: GanttValidationIssue[] = [];
+	const path = `tasks.[${index}]`;
+	if (
+		phased &&
+		(task.phase === undefined || (diagram.phases && !Arr.contains(diagram.phases, task.phase)))
+	)
+		issues.push({
+			code: "invalid_gantt_phase",
+			path: `${path}.phase`,
+			message: `Task "${task.id}" needs one of the chart's phases.`,
+			hint: "Give every task a phase listed in phases, or omit phases everywhere.",
+		});
+	return issues;
+}
+
+function taskDependencyIssues(
+	task: GanttTask,
+	index: number,
+	ids: ReadonlySet<string>,
+): GanttValidationIssue[] {
+	const issues: GanttValidationIssue[] = [];
+	const path = `tasks.[${index}]`;
+	const seen = new Set<string>();
+	Arr.forEach(task.dependsOn ?? [], (target, targetIndex) => {
+		const targetPath = `${path}.dependsOn.[${targetIndex}]`;
+		if (target === task.id)
+			issues.push({
+				code: "self_dependency",
+				path: targetPath,
+				message: `Task "${task.id}" depends on itself.`,
+				hint: "List only the tasks that must finish before this one starts.",
+			});
+		else if (!ids.has(target))
+			issues.push({
+				code: "missing_dependency",
+				path: targetPath,
+				message: `Task "${task.id}" depends on unknown task "${target}".`,
+				hint: "Use the id of a task declared in tasks.",
+			});
+		else if (seen.has(target))
+			issues.push({
+				code: "missing_dependency",
+				path: targetPath,
+				message: `Task "${task.id}" lists "${target}" more than once.`,
+				hint: "List each predecessor once.",
+			});
+		seen.add(target);
 	});
+	return issues;
+}
+
+function dependencyIssues(tasks: readonly GanttTask[]): GanttValidationIssue[] {
+	const issues: GanttValidationIssue[] = [];
+	const dependencies = Arr.reduce(tasks, 0, (sum, task) => sum + (task.dependsOn ?? []).length);
 	if (dependencies > GANTT_MAX_DEPENDENCIES)
 		issues.push({
 			code: "gantt_too_large",
@@ -342,6 +402,12 @@ function getGanttValidationIssues(diagram: GanttDiagram): GanttValidationIssue[]
 			message: `Dependencies form a cycle: ${Arr.join(cycle, " → ")}.`,
 			hint: "A task cannot wait, directly or indirectly, for itself. Remove one dependency on the cycle.",
 		});
+	return issues;
+}
+
+function phaseIssues(diagram: GanttDiagram): GanttValidationIssue[] {
+	const issues: GanttValidationIssue[] = [];
+	const { tasks } = diagram;
 	if (diagram.phases) {
 		if (new Set(diagram.phases).size !== diagram.phases.length)
 			issues.push({
@@ -367,6 +433,12 @@ function getGanttValidationIssues(diagram: GanttDiagram): GanttValidationIssue[]
 			message: `A Gantt chart supports at most ${GANTT_MAX_PHASES} phases.`,
 			hint: "Merge related phases or split the plan into several charts.",
 		});
+	return issues;
+}
+
+function chartDateIssues(diagram: GanttDiagram): GanttValidationIssue[] {
+	const issues: GanttValidationIssue[] = [];
+	const { tasks } = diagram;
 	const today = diagram.today === undefined ? undefined : parseGanttDay(diagram.today);
 	if (diagram.today !== undefined && today === undefined)
 		issues.push({
@@ -389,7 +461,7 @@ function getGanttValidationIssues(diagram: GanttDiagram): GanttValidationIssue[]
 			message: `A Gantt chart spans at most ${GANTT_MAX_SPAN_DAYS} days, first task through last and Today.`,
 			hint: "Check the dates for a typo, or split a longer plan into several charts.",
 		});
-	return Arr.take(issues, 20);
+	return issues;
 }
 
 /** A finish-to-start dependency whose successor starts before its predecessor finishes. */

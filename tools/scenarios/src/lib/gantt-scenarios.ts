@@ -14,7 +14,10 @@ import {
 	type GanttDiagram,
 	type GanttTask,
 } from "@sketchi/diagrams/families/gantt/document";
-import { GANTT_MIN_BAR_WIDTH, ganttCaptions } from "@sketchi/diagrams/families/gantt/render";
+import {
+	GANTT_MIN_BAR_WIDTH,
+	ganttCaptions,
+} from "@sketchi/diagrams/families/gantt/layout/chart-plan";
 import { readGanttScene } from "@sketchi/diagrams/families/gantt/readout";
 
 import type { DiagramScenarioDifficulty } from "./diagram-scenarios";
