@@ -31,7 +31,6 @@ export type IconDetailAction =
 
 export interface IconDetailProps {
 	readonly busyAction?: IconDetailAction;
-	/** The mark's hand-drawn version, shown beside the SVG when it has one. */
 	readonly drawing?: IconRecipe;
 	readonly icon: SketchiIcon;
 	readonly onAction: (action: IconDetailAction, icon: SketchiIcon) => void;

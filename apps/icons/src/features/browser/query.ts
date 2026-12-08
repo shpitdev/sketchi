@@ -14,7 +14,6 @@ export class IconQueryError extends Schema.TaggedError<
 export const queryHttpLayer = Atom.make<Layer.Layer<HttpClient.HttpClient>>(FetchHttpClient.layer);
 export const queryRuntime = Atom.runtime((get) => get(queryHttpLayer));
 
-/** One published site asset, decoded with its owner's schema. */
 export const loadPublished = Effect.fn("Icons.assets.load")(
 	function* <A>(path: string, what: string, schema: Schema.Decoder<A>) {
 		const client = yield* HttpClient.HttpClient;

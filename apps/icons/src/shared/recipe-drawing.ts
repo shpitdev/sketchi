@@ -11,7 +11,6 @@ import {
 
 import rough from "roughjs";
 
-/** The preview's square, in SVG units. */
 export const RECIPE_PREVIEW_SIZE = 96;
 
 const SCALE = RECIPE_PREVIEW_SIZE / ICON_RECIPE_GRID;
@@ -39,7 +38,6 @@ interface RecipePreviewText {
 	readonly fill: string;
 }
 
-/** One recipe part's hand-drawn paths. */
 interface RecipePreviewShape {
 	readonly kind: "shape";
 	readonly paths: readonly RecipePreviewPath[];

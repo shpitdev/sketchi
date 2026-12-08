@@ -18,12 +18,10 @@ interface AgentSetupStep {
 }
 
 export interface AgentSetupEntry {
-	/** Brand accent used to tint the agent tile. */
 	accent: string;
 	/** How Sketchi installs: a packaged plugin, or a skill plus the MCP server. */
 	badge: "Plugin" | "MCP";
 	href: `/agents/${AgentSetupId}`;
-	/** Path to the agent's brand icon in /public. */
 	icon: `/agents/${AgentSetupId}.svg`;
 	id: AgentSetupId;
 	name: string;

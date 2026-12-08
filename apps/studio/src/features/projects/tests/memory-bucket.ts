@@ -11,7 +11,6 @@ import type {
 	StudioObjectMetadata,
 } from "../bucket.server";
 
-/** An in-memory `SKETCHI_ARTIFACTS` for tests. */
 export class MemoryStudioObjectBucket implements StudioObjectBucket {
 	readonly objects = new Map<string, string | Uint8Array>();
 	readonly metadata = new Map<string, StudioObjectMetadata>();

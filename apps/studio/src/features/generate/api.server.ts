@@ -256,7 +256,6 @@ function baseDiagram(base: NonNullable<GenerateRequest["base"]>):
 		...(typeof spec["id"] === "string" ? { id: spec["id"] } : {}),
 	};
 }
-/** The patch operations that draw the styles a response asked for. */
 function styleOperations(styles: ReadonlyArray<DiagramStyle>): DiagramPatchOperation[] {
 	return Arr.flatMap(styles, (style): DiagramPatchOperation[] => {
 		const targets = [...style.targets];
@@ -282,7 +281,6 @@ function styleOperations(styles: ReadonlyArray<DiagramStyle>): DiagramPatchOpera
 		];
 	});
 }
-/** What one generate request answered, and the request as usage records it. */
 export interface GenerateOutcome {
 	readonly requestBody: unknown;
 	readonly result: GenerateResult;

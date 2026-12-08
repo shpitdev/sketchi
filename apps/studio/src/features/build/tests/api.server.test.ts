@@ -79,7 +79,6 @@ function artifactIdFrom(value: unknown): string {
 	throw new Error("Response did not contain an artifact id.");
 }
 
-/** Collects the rows a request sends to the spans stream. */
 class SpanPipeline {
 	readonly rows: TelemetrySpanRow[] = [];
 
@@ -88,7 +87,6 @@ class SpanPipeline {
 	}
 }
 
-/** Each Code Mode call's usage, as its capture span recorded it. */
 function usageCaptures(spans: SpanPipeline) {
 	return spans.rows
 		.filter((row) => row.name === "playground.codeModeUsage.capture")

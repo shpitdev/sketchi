@@ -1,8 +1,3 @@
-/**
- * The icons site's link-preview cards, drawn from the catalog at build time so
- * their counts and marks always match what the pages serve: one for the site,
- * and one per pack with its name, its count and a strip of its marks.
- */
 import { readdir, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
@@ -39,7 +34,6 @@ function marksFonts(): Promise<Uint8Array[]> {
 
 const count = (n: number) => n.toLocaleString("en-US");
 
-/** Tile, wordmark and "Icons", the lockup the site's header shows. */
 function lockup(x: number, y: number, height: number): string {
 	const tileSize = height * 0.9;
 	const markX = x + tileSize + height * 0.2;
@@ -57,14 +51,12 @@ function lockup(x: number, y: number, height: number): string {
 	].join("");
 }
 
-/** A mark on its own card, as the site's grid shows it. */
 function markCell(icon: PackIcon, x: number, y: number, size: number): string {
 	const inset = size * 0.14;
 	const scale = (size - 2 * inset) / RECIPE_PREVIEW_SIZE;
 	return `<rect x="${x}" y="${y}" width="${size}" height="${size}" rx="${size * 0.14}" fill="${CARD_COLORS.card}" stroke="${CARD_COLORS.line}" stroke-width="2"/><g transform="translate(${x + inset} ${y + inset}) scale(${scale})">${recipeSvg(icon.recipe, { ink: "#1e1e1e", paper: CARD_COLORS.card })}</g>`;
 }
 
-/** The site's card: what the catalog is, how many marks it draws, and twelve of them. */
 export async function siteCard({
 	icons,
 	packs,
@@ -111,7 +103,6 @@ export async function siteCard({
 	return renderCard(card(body, { title: SITE_CARD_ALT }), { fonts: await marksFonts() });
 }
 
-/** A pack's card: its name, how many marks it holds, and a strip of them. */
 export async function packCard({
 	id,
 	name,

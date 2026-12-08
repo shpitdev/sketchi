@@ -4,7 +4,6 @@ import { Effect, Stream } from "effect";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { useState } from "react";
 
-/** What a copy announces: the notice for each outcome, and the tile that shows "Copied". */
 export interface CopyFeedback {
 	readonly slug: string;
 	readonly done: string;

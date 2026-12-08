@@ -20,7 +20,6 @@ export const Route = createRootRoute({
 			{ name: "description", content: SITE_DESCRIPTION },
 			{ name: "theme-color", content: "#f6f1e7" },
 			{ title: FALLBACK_TITLE },
-			// Page-agnostic OpenGraph/Twitter tags (image, card, type, site name).
 			...siteSocialMeta(),
 		],
 		links: [

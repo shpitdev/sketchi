@@ -88,9 +88,6 @@ kbd {
 	width: 100%;
 }
 
-/* ===================================================================== */
-/* Header                                                                */
-/* ===================================================================== */
 .icons-header {
 	background: color-mix(in srgb, var(--paper) 94%, transparent);
 	border-bottom: 1px solid var(--line);
@@ -148,7 +145,6 @@ kbd {
 	display: block;
 }
 
-/* Catalog and Community: the two icon sets, side by side after the brand. */
 .icons-sets {
 	display: flex;
 	gap: 2px;
@@ -226,9 +222,6 @@ kbd {
 	}
 }
 
-/* ===================================================================== */
-/* Toolbar: heading, search, collections, preview                        */
-/* ===================================================================== */
 .icons-main {
 	flex: 1;
 	padding-bottom: 96px;
@@ -430,7 +423,6 @@ kbd {
 	width: 17px;
 }
 
-/* Names: writes each name under its drawing, in the tiles, the copies and the downloads. */
 .names-toggle {
 	align-items: center;
 	background: var(--card);
@@ -514,9 +506,6 @@ kbd {
 	filter: invert(93%) hue-rotate(180deg);
 }
 
-/* ===================================================================== */
-/* Community view                                                        */
-/* ===================================================================== */
 .icons-toolbar.community-toolbar {
 	grid-template-areas: "search download view";
 	grid-template-columns: minmax(0, 1fr) auto auto;
@@ -567,9 +556,6 @@ kbd {
 	width: 62%;
 }
 
-/* ===================================================================== */
-/* Hand-drawn view                                                       */
-/* ===================================================================== */
 .icons-results-bar__view {
 	align-items: center;
 	display: flex;
@@ -657,9 +643,6 @@ kbd {
 	white-space: nowrap;
 }
 
-/* ===================================================================== */
-/* Result count and select-results                                       */
-/* ===================================================================== */
 .icons-results-bar {
 	align-items: center;
 	display: flex;
@@ -706,9 +689,6 @@ kbd {
 	cursor: default;
 }
 
-/* ===================================================================== */
-/* Icon grid                                                             */
-/* ===================================================================== */
 .icons-grid {
 	display: grid;
 	gap: 12px;
@@ -1065,9 +1045,6 @@ kbd {
 	border-radius: var(--r-md);
 }
 
-/* ===================================================================== */
-/* Detail panel                                                          */
-/* ===================================================================== */
 .icon-detail-layer {
 	inset: 0;
 	position: fixed;
@@ -1240,9 +1217,6 @@ kbd {
 	margin: 0;
 }
 
-/* ===================================================================== */
-/* Selection bar                                                         */
-/* ===================================================================== */
 .selection-bar {
 	align-items: center;
 	background: var(--ink);
@@ -1324,9 +1298,6 @@ kbd {
 	width: 40px;
 }
 
-/* ===================================================================== */
-/* Command palette                                                       */
-/* ===================================================================== */
 .icons-palette {
 	gap: 0;
 	max-width: min(560px, calc(100% - 24px));
@@ -1424,9 +1395,6 @@ kbd {
 	}
 }
 
-/* ===================================================================== */
-/* Toast and footer                                                      */
-/* ===================================================================== */
 .icons-toast {
 	background: var(--accent-strong);
 	border-radius: var(--r-sm);
@@ -1516,9 +1484,6 @@ kbd {
 	}
 }
 
-/* ===================================================================== */
-/* Packs: Excalidraw libraries above the search, and a page per pack      */
-/* ===================================================================== */
 .pack-shelf {
 	padding-top: 20px;
 }
@@ -1750,7 +1715,6 @@ kbd {
 	width: 17px;
 }
 
-/* A pull request's state: open in green, merged in Excalidraw's violet, closed muted. */
 .pack-actions__pull-request {
 	--state: var(--ink-3);
 	--state-ink: var(--ink-2);
@@ -1796,7 +1760,6 @@ kbd {
 	padding: 4px 8px;
 }
 
-/* The pack's name over its count, then its actions, Names and the preview background. */
 .pack-hero {
 	align-items: center;
 	display: grid;
@@ -1831,9 +1794,6 @@ kbd {
 	height: 1px;
 }
 
-/* ===================================================================== */
-/* Responsive                                                            */
-/* ===================================================================== */
 @media (max-width: 860px) {
 	.icons-toolbar {
 		grid-template-areas:
@@ -1920,7 +1880,6 @@ kbd {
 		scroll-padding-inline: 16px;
 	}
 
-	/* The name, then how the tiles show, then the actions. */
 	.pack-hero {
 		gap: 14px;
 		grid-template-areas:

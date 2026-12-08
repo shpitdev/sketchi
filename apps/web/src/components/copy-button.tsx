@@ -9,16 +9,11 @@ import { Icon } from "@sketchi/ui/components/icon";
 import { useRef, useState } from "react";
 
 export interface CopyButtonProps {
-	/** Text written to the clipboard on click. */
 	value: string;
 	/** What is being copied, for the accessible name (e.g. "install command"). */
 	label?: string;
 }
 
-/**
- * Icon button that copies a command or snippet and confirms with a check.
- * It sits on the dark code surface beside the text, never on top of it.
- */
 export function CopyButton({ value, label }: CopyButtonProps) {
 	const [copied, setCopied] = useState(false);
 	// A reset that fires after unmount is a no-op, so the timer only needs

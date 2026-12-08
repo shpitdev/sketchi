@@ -4,7 +4,6 @@ const ICONS_SITE_URL = "https://icons.sketchi.app";
 export const PLAYGROUND_URL = "https://playground.sketchi.app";
 export const REPO_URL = "https://github.com/shpitdev/sketchi";
 
-/** The site's link-preview card. */
 export const SITE_CARD_PATH = "/card.png";
 
 export const SITE_TITLE = "Sketchi Icons: hand-drawn icons for Excalidraw";

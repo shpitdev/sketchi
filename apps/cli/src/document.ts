@@ -39,7 +39,6 @@ export type CanvasDiagramDocument = {
 export type DiagramDocument = CanonicalDiagramDocument | CanvasDiagramDocument;
 
 const formatSchemaIssue = SchemaIssue.makeFormatterStandardSchemaV1();
-/** `a, b, or c` for a list of alternatives. */
 export function alternativeList(values: readonly string[]): string {
 	if (values.length < 2) return values.join("");
 	return `${values.slice(0, -1).join(", ")}${values.length > 2 ? "," : ""} or ${values.at(-1)}`;
@@ -123,7 +122,6 @@ export const parseJsonDocument = Effect.fn("sketchi.cli.document.parseJson")(fun
 	return yield* decodeCanonicalDiagramDocument(input);
 });
 
-/** Decode every document shape that the local store can own. */
 export const decodeStoredDiagramDocument = Effect.fn("sketchi.cli.document.decodeStored")(
 	function* (input: unknown) {
 		const fields = documentFields(input);
@@ -141,7 +139,6 @@ export const decodeStoredDiagramDocument = Effect.fn("sketchi.cli.document.decod
 	},
 );
 
-/** Decodes unknown input against a schema, reporting every issue; a mismatch fails with `onError`. */
 export function decodeOr<S extends Schema.Decoder<unknown>, E>(
 	schema: S,
 	onError: (error: Schema.SchemaError) => E,
@@ -152,7 +149,6 @@ export function decodeOr<S extends Schema.Decoder<unknown>, E>(
 
 const decodeJsonText = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
 
-/** Parses JSON text; malformed text fails with `onError()`. */
 export function parseJsonText<E>(text: string, onError: () => E): Effect.Effect<unknown, E> {
 	return decodeJsonText(text).pipe(Effect.mapError(onError));
 }

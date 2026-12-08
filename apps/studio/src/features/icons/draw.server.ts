@@ -149,7 +149,6 @@ function browserRunImaging(renderers: CodeModePngRendererNamespace, harnessUrl: 
 	});
 }
 
-/** Catalog marks from the Worker's static node-logo assets. */
 function assetCatalogSvgs(assets: StudioAssetsBinding, origin: string) {
 	return Layer.succeed(IconCatalogSvgs, {
 		load: (slug: string) =>
@@ -195,7 +194,6 @@ function dailyIconDraws(env: StudioEnv): number {
 	return Number.isInteger(cap) && cap >= 0 ? cap : 0;
 }
 
-/** Whole seconds from `now` to the next UTC midnight, when the day's budget starts again. */
 function secondsUntilUtcMidnight(now: number): number {
 	// @effect-diagnostics-next-line globalDate:off -- This pure UTC calculation derives Retry-After from the supplied timestamp.
 	const next = new Date(now);
@@ -401,7 +399,6 @@ const drawIconRequest = Effect.fn("playground.http.drawIcon")(function* (
 	return yield* respond(outcome.body, outcome.retryAfterSeconds);
 });
 
-/** The draw endpoint, served by the diagrams API. */
 export const IconDrawLive = HttpApiBuilder.group(IconDrawHttpApi, "icons", (handlers) =>
 	handlers.handleRaw("draw", ({ request }) => drawIconRequest(request)),
 );

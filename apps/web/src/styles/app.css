@@ -1,7 +1,3 @@
-/* =====================================================================
-   Sketchi v2 — web surface. Tokens, base, motion, and shared atoms come
-   from the global design system; this file owns web-specific layout.
-   ===================================================================== */
 @import "../../../../packages/ui/src/styles.css";
 
 @source "../";
@@ -33,9 +29,6 @@
 	}
 }
 
-/* ===================================================================== */
-/* Site header                                                           */
-/* ===================================================================== */
 .site-header {
 	backdrop-filter: saturate(1.2) blur(8px);
 	background: color-mix(in srgb, var(--paper) 82%, transparent);
@@ -97,9 +90,6 @@
 	}
 }
 
-/* ===================================================================== */
-/* Shared — brand icon tile                                              */
-/* ===================================================================== */
 .brand-icon__img {
 	display: block;
 	object-fit: contain;
@@ -117,9 +107,6 @@
 	padding: 9px;
 }
 
-/* ===================================================================== */
-/* Home hero                                                             */
-/* ===================================================================== */
 .home-hero__inner {
 	align-items: center;
 	display: grid;
@@ -158,7 +145,6 @@
 	margin-top: 32px;
 }
 
-/* ---- the diagram, under the prompt that made it ---------------------- */
 /* The board is never wider than the export plus its border, so on a laptop
    the drawing shows at its own size and its labels stay readable. */
 .home-diagram {
@@ -235,13 +221,10 @@ body > .excalidraw.excalidraw-modal-container {
 	padding: 10px 16px;
 }
 
-/* ===================================================================== */
-/* Source marks — both recolored via mask so they inherit ink on light    */
-/* and paper on the dark footer. npm's square tile does not survive that  */
-/* treatment (its n is a knockout, so masking it leaves a bare frame), so */
-/* npm uses its wordmark, which is legible small and reads as the brand.  */
-/* It keeps its natural 780:250 aspect rather than being squared off.     */
-/* ===================================================================== */
+/* Both marks are recolored via mask so they inherit ink on light and paper on
+   the dark footer. npm's square tile does not survive that (its n is a
+   knockout, so masking it leaves a bare frame), so npm uses its wordmark at
+   its natural 780:250 aspect. */
 .gh-mark,
 .npm-mark {
 	background: currentColor;
@@ -290,9 +273,6 @@ body > .excalidraw.excalidraw-modal-container {
 	color: #fff;
 }
 
-/* ===================================================================== */
-/* Command block — code on the dark surface, copy button in its own column */
-/* ===================================================================== */
 .command-block {
 	align-items: flex-start;
 	background: var(--ink);
@@ -332,9 +312,6 @@ body > .excalidraw.excalidraw-modal-container {
 	white-space: pre-wrap;
 }
 
-/* ===================================================================== */
-/* Benefit strip — three short reasons in one row under the hero          */
-/* ===================================================================== */
 .benefit-strip {
 	border-block: 1px solid var(--line);
 	background: color-mix(in srgb, var(--card) 55%, transparent);
@@ -448,9 +425,6 @@ body > .excalidraw.excalidraw-modal-container {
 	min-width: 0;
 }
 
-/* ===================================================================== */
-/* Hero agent action — the supported agents' marks lead the label         */
-/* ===================================================================== */
 .agent-action__stack {
 	display: inline-flex;
 	margin-inline-end: 2px;
@@ -492,9 +466,6 @@ body > .excalidraw.excalidraw-modal-container {
 	margin-inline-end: 14px;
 }
 
-/* ===================================================================== */
-/* CLI band — the install command is the section, not a link to it.      */
-/* ===================================================================== */
 .cli-band__title,
 .icon-wall__title {
 	font-size: var(--type-section);
@@ -562,9 +533,6 @@ body > .excalidraw.excalidraw-modal-container {
 	margin: 12px 0 0;
 }
 
-/* ===================================================================== */
-/* Icon wall                                                             */
-/* ===================================================================== */
 .icon-wall {
 	overflow: hidden;
 }
@@ -619,8 +587,6 @@ body > .excalidraw.excalidraw-modal-container {
 	outline-offset: 2px;
 }
 
-/* A contained "icon tray" — same dot-grid motif as the hero board, so the
-   marquee reads as a deliberate shelf, not a full-bleed strip. */
 .icon-wall__rails {
 	background-color: var(--paper-2);
 	background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
@@ -695,9 +661,6 @@ body > .excalidraw.excalidraw-modal-container {
 	padding: 0;
 }
 
-/* ===================================================================== */
-/* Docs view                                                             */
-/* ===================================================================== */
 .docs-view {
 	align-items: start;
 	display: grid;
@@ -797,7 +760,6 @@ body > .excalidraw.excalidraw-modal-container {
 	padding: 0;
 }
 
-/* Docs CLI section — subheads and the install alternative */
 .docs-section .docs-install-alt {
 	margin: 18px 0 0;
 }
@@ -838,7 +800,6 @@ body > .excalidraw.excalidraw-modal-container {
 	margin: 0;
 }
 
-/* Path explainer */
 .docs-paths {
 	display: grid;
 	gap: 14px;
@@ -918,9 +879,6 @@ body > .excalidraw.excalidraw-modal-container {
 	padding-top: 10px;
 }
 
-/* ===================================================================== */
-/* Agent setup                                                           */
-/* ===================================================================== */
 .agent-page {
 	border-top: 0;
 	min-width: 0;
@@ -1074,9 +1032,6 @@ body > .excalidraw.excalidraw-modal-container {
 	justify-content: center;
 }
 
-/* ===================================================================== */
-/* Footer                                                                */
-/* ===================================================================== */
 .site-footer {
 	background: var(--ink);
 	color: var(--on-ink);
@@ -1146,9 +1101,6 @@ body > .excalidraw.excalidraw-modal-container {
 	padding-block: 18px;
 }
 
-/* ===================================================================== */
-/* Composition                                                           */
-/* ===================================================================== */
 .sketchi-web {
 	display: flex;
 	flex-direction: column;
@@ -1175,16 +1127,12 @@ body > .excalidraw.excalidraw-modal-container {
 	margin: 0;
 }
 
-/* ===================================================================== */
-/* Responsive                                                            */
-/* ===================================================================== */
 @media (max-width: 980px) {
 	.home-hero__inner {
 		gap: 36px;
 		grid-template-columns: 1fr;
 	}
 
-	/* One column: the copy centres over the centred board. */
 	.home-hero__copy {
 		text-align: center;
 	}
@@ -1202,7 +1150,6 @@ body > .excalidraw.excalidraw-modal-container {
 		justify-self: center;
 	}
 
-	/* Still three equal columns, each centred with its visual on top. */
 	.benefit {
 		flex-direction: column;
 		gap: 10px;
@@ -1250,7 +1197,6 @@ body > .excalidraw.excalidraw-modal-container {
 		white-space: nowrap;
 	}
 
-	/* The brand takes its own row above three equal link columns. */
 	.site-footer__inner {
 		gap: 32px 20px;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1270,7 +1216,6 @@ body > .excalidraw.excalidraw-modal-container {
 		padding-block: 28px 40px;
 	}
 
-	/* Phones: left-aligned copy over two full-width actions of equal size. */
 	.home-hero__copy {
 		text-align: start;
 	}

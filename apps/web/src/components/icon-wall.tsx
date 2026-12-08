@@ -3,7 +3,6 @@ import { Button } from "@sketchi/ui/components/button";
 import { BrandIcon } from "./brand-icon";
 
 export interface IconWallProps {
-	/** Link to the full icon library surface. */
 	iconsHref: string;
 }
 

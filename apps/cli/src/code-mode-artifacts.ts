@@ -13,7 +13,6 @@ import { CliBuildError, CliStorageError, CliValidationError } from "./errors";
 
 const INLINE_FORMATS: Array<"scene" | "excalidraw"> = ["scene", "excalidraw"];
 
-/** Bind the offline artifact contract and the services captured by the layer. */
 export const withCodeMode = Effect.fn("sketchi.cli.codeMode.with")(function* <A, E, R>(
 	artifactStorage: typeof ArtifactStorage.Service,
 	environment: typeof BuildRuntimeEnvironment.Service,
@@ -70,7 +69,6 @@ export function codeModeFailure(
 	return CliBuildError.make({ status: result.status, message, hint, details });
 }
 
-/** Decode the scene and Excalidraw artifacts Code Mode returned inline. */
 export const decodeInlineArtifacts = Effect.fn("sketchi.cli.codeMode.decodeArtifacts")(function* (
 	artifact: {
 		readonly formats: ReadonlyArray<{

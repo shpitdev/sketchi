@@ -59,7 +59,6 @@ import {
 
 type BuildServices = ArtifactStorage | BuildRuntimeEnvironment;
 
-/** A refusal the host makes before an operation runs: a body too large or not JSON. */
 function requestRefusal(code: "request_too_large" | "invalid_type", message: string, hint: string) {
 	return {
 		ok: false as const,
@@ -191,7 +190,6 @@ function extensionForFormat(format: ArtifactFormat): "excalidraw" | "json" | "pn
 	return format === "excalidraw" ? "excalidraw" : "json";
 }
 
-/** The stored file itself, as a download: the bytes stored, named for the artifact. */
 function rawArtifactBody(artifact: StoredArtifactFormat): BodyInit | undefined {
 	if (artifact.format === "png") {
 		if (artifact.data instanceof ArrayBuffer) return artifact.data;

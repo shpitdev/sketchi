@@ -5,7 +5,6 @@ const SUPPORTED_GENERATION_MODELS = ["gemini-3.1-flash-lite"] as const;
 
 type SupportedModelId = (typeof SUPPORTED_GENERATION_MODELS)[number];
 
-/** A supported model id, bare or with its gateway routing prefix. */
 export type SupportedGenerationModel =
 	| SupportedModelId
 	| `google/${SupportedModelId}`

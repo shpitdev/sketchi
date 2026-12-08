@@ -29,7 +29,6 @@ function escapeXml(text: string): string {
 	return text.replace(/[<>&"']/gu, (character) => `&#${character.codePointAt(0)};`);
 }
 
-/** The preview canvas and the top-left of each item's box on it. */
 function packPreviewLayout(count: number) {
 	const { box, columns, padding } = PACK_PREVIEW_GRID;
 	const cell = box + padding * 2;
@@ -62,7 +61,6 @@ export function recipeSvg(recipe: IconRecipe, palette: RecipePalette = PALETTE):
 		.join("");
 }
 
-/** The preview as one SVG, ready to rasterize with Excalifont as its font. */
 export function packPreviewSvg(recipes: readonly IconRecipe[]): string {
 	const { border, borderColor, box, padding } = PACK_PREVIEW_GRID;
 	const layout = packPreviewLayout(recipes.length);

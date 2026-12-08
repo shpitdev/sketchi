@@ -13,7 +13,6 @@ import { type ReadyStudioArtifact } from "./surface";
 
 type MessagePart = ChatMessage["parts"][number];
 
-/** A canonical build result from any Studio build tool. */
 export type StudioBuildResult = FamilyBuildResult;
 
 type DiagramToolPartType = DiagramFamily["toolPart"];
@@ -79,7 +78,6 @@ const decodedResults = new WeakMap<object, StudioBuildResult | undefined>();
 const decodedScenes = new WeakMap<StudioBuildResult, CanvasSpec | null>();
 const drawings = new WeakMap<CanvasSpec, ReturnType<typeof convertSceneToExcalidraw>>();
 
-/** The accepted scene as Excalidraw draws it, converted once per scene. */
 export function sceneDrawing(scene: CanvasSpec) {
 	const cached = drawings.get(scene);
 	if (cached) return cached;

@@ -24,7 +24,6 @@ import { DiagramStore } from "./store/service";
 export const DEFAULT_GENERATE_ENDPOINT = "https://playground.sketchi.app/api/v1/generate";
 export const SKETCHI_GENERATE_ENDPOINT_ENV = "SKETCHI_GENERATE_ENDPOINT";
 
-/** Generation requests any canonical diagram family, and only those. */
 export type GenerationType = (typeof DIAGRAM_TYPES)[number];
 
 export interface GenerateDiagramInput {
@@ -33,7 +32,6 @@ export interface GenerateDiagramInput {
 	readonly type?: GenerationType;
 }
 
-/** A request to change a stored diagram: the record, and what to change. */
 export interface ReviseDiagramInput {
 	readonly endpoint: string;
 	readonly diagramId: string;
@@ -46,7 +44,6 @@ export interface GenerateDiagramResult {
 	readonly diagram: StoredDiagram;
 	readonly model: string;
 	readonly provider: string;
-	/** What the server reports the generation took, when it reports it. */
 	readonly attempts?: number;
 	readonly durationMs?: number;
 	readonly outputTokens?: number;
@@ -54,10 +51,6 @@ export interface GenerateDiagramResult {
 	readonly edits?: ReadonlyArray<unknown>;
 }
 
-/**
- * Resolve the default generate endpoint: the production Sketchi generate API,
- * overridable only for preview or local testing through the environment.
- */
 export function resolveGenerateEndpoint(): string {
 	// @effect-diagnostics-next-line processEnv:off -- The CLI reads the generation endpoint override before building its HTTP client.
 	return process.env[SKETCHI_GENERATE_ENDPOINT_ENV]?.trim() || DEFAULT_GENERATE_ENDPOINT;

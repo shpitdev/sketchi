@@ -24,7 +24,6 @@ const studioBuildRetries = Metric.counter("sketchi_chat_build_retries", {
 	incremental: true,
 });
 
-/** The shape every canonical Code Mode build result shares. */
 interface StudioBuildResult {
 	readonly ok: boolean;
 	readonly issues: readonly BuildIssue[];
@@ -57,7 +56,6 @@ export interface StudioBuildTurn {
 	}>;
 }
 
-/** What one turn's builds came to: whether any was saved, and the last rejection. */
 export interface StudioTurnOutcome {
 	readonly attempts: number;
 	readonly saved: boolean;
@@ -179,7 +177,6 @@ export function makeStudioBuildToolExecutor<
 	/** Canonical preparation and validation, inside the turn's budget and outcome. */
 	readonly decode: (input: unknown) => Effect.Effect<Input, BuildRejection<Result>>;
 	readonly build: (input: unknown) => Effect.Effect<Result, E, R>;
-	/** This tool's rejected result carrying one issue. */
 	readonly rejected: (issue: BuildIssue) => Result;
 	readonly operation: StudioBuildOperation;
 	readonly ground?: (input: Input) => {

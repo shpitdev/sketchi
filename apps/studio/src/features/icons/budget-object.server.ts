@@ -10,14 +10,12 @@ export interface IconDrawAdmission {
 	readonly used: number;
 }
 
-/** The `ICON_DRAW_BUDGET` namespace, narrowed to what the Worker calls. */
 export interface IconDrawBudgetNamespace {
 	getByName(name: string): { admit(cap: number): Promise<IconDrawAdmission> };
 }
 
 const PREFIX = "draws:";
 
-/** The UTC day a moment falls on, as the storage key's suffix: `2026-11-09`. */
 function utcDay(now: number): string {
 	return new Date(now).toISOString().slice(0, 10);
 }

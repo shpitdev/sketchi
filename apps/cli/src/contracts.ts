@@ -59,7 +59,6 @@ export interface BuiltDiagram {
 	readonly document: DiagramDocument;
 	readonly scene: CanvasSpec;
 	readonly excalidraw: ExcalidrawFile;
-	/** The request text a generated diagram came from. */
 	readonly prompt?: string;
 }
 
@@ -92,7 +91,6 @@ export interface DiagramSummary {
 	readonly documentAuthoritative: boolean;
 	/** ISO time the record was created; absent on records older than this field. */
 	readonly createdAt?: string;
-	/** The generate prompt, for generated records. */
 	readonly prompt?: string;
 	/** ISO time the record last changed on disk; set by list. */
 	readonly updatedAt?: string;

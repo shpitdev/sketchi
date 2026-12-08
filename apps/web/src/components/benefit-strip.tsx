@@ -26,7 +26,6 @@ const benefits: readonly Benefit[] = [
 	},
 ];
 
-/** Three facts about what you get, in one row under the hero. */
 export function BenefitStrip() {
 	return (
 		<section aria-label="Why Sketchi" className="benefit-strip">

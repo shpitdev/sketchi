@@ -8,7 +8,6 @@ import { RECIPE_PREVIEW_SIZE } from "../../shared/recipe-drawing";
 // The pages load this when someone copies or downloads a drawing: the
 // Excalidraw conversion is most of its code and none of their first paint.
 
-/** Whose drawing it is: a catalog mark's, or a community icon's. */
 export type DrawingOrigin = "catalog" | "community";
 
 export interface ExportedDrawing {
@@ -141,7 +140,6 @@ export function excalidrawClipboard(
 	});
 }
 
-/** An Excalidraw library file holding each icon as one item. */
 export function excalidrawLibrary(
 	icons: readonly (ExportedDrawing & { readonly createdAt?: string })[],
 	source: string,

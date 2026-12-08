@@ -14,7 +14,6 @@ export function DrawnIcon({
 	name,
 	recipe,
 }: {
-	/** Sizes the drawing, or the drawing and its name together. */
 	readonly className: string;
 	/** Accessible name; omitted, the drawing is decorative. */
 	readonly label?: string;

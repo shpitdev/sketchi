@@ -136,7 +136,6 @@ export const readDocumentInput = Effect.fn("sketchi.cli.input.readDocument")(fun
 	return yield* parseJsonDocument(text);
 });
 
-/** What edit takes: a whole document that replaces the record, or edits to a flowchart's. */
 type EditInput =
 	| { readonly _tag: "Document"; readonly document: CanonicalDiagramDocument }
 	| { readonly _tag: "Edits"; readonly edits: readonly FlowchartEdit[] };

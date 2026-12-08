@@ -7,12 +7,6 @@ import type {
 	PreparedIconImage,
 } from "@sketchi/icon-draw";
 
-/**
- * The icon draw service's raster work, run in the export harness page: decode
- * a logo, measure it on white paper the way the catalog measures its marks,
- * and draw it trimmed and square; then export the round's Excalidraw scenes.
- */
-
 /** Must match the catalog's look-alike render size, so features compare like for like. */
 const MEASURE_SIZE = 256;
 /** White space around the trimmed mark, as a share of its longer side. */
@@ -59,7 +53,6 @@ function pixelsOf(context: CanvasRenderingContext2D, width: number, height: numb
 	return { data: data.data, width, height };
 }
 
-/** Snap every pixel to the nearest palette color or paper. */
 function quantize(context: CanvasRenderingContext2D, size: number, palette: readonly string[]) {
 	const colors = [...palette.map(hexRgb), [255, 255, 255] as const];
 	const image = context.getImageData(0, 0, size, size);

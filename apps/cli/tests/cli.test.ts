@@ -56,7 +56,6 @@ function offlineCli() {
 		assert.notInclude(result.stderr, "NETWORK_DISABLED_BY_SKETCHI_TEST");
 		return result;
 	};
-	/** Runs a JSON-output command, checks its exit code and returns its parsed envelope. */
 	const json = (exit: number, args: ReadonlyArray<string>, input?: string) => {
 		const result = run([...args, "--output", "json"], input);
 		assert.strictEqual(result.status, exit, `${args.join(" ")}: ${result.stderr}`);

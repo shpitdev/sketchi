@@ -11,7 +11,6 @@ export const localFileSystemLive = Effect.runSync(
 	Effect.map(FileSystem.FileSystem, makeLocalFileSystem).pipe(Effect.provide(NodeFileSystem.layer)),
 );
 
-/** The CLI's Fetch HTTP client, sending through a test's stand-in `fetch`. */
 export function fetchClient(fetch: typeof globalThis.fetch) {
 	return FetchHttpClient.layer.pipe(Layer.provide(Layer.succeed(FetchHttpClient.Fetch, fetch)));
 }

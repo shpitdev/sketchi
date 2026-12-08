@@ -171,7 +171,6 @@ describe("drawing is bounded per client and per day", () => {
 			status: "rate_limited",
 			issues: [{ code: "rate_limited" }],
 		});
-		// Another address has its own count.
 		expect((await withRequest(env, { name: "Acme", svg: "<svg" }, "198.51.100.2")).status).toBe(
 			400,
 		);

@@ -5,10 +5,6 @@ import { HttpApiClient } from "effect/http-api";
 
 import { oneShotJsonClient } from "./one-shot-json-client";
 
-/**
- * The generated diagrams client, sending each call to the one endpoint URL the command was given
- * (production by default, or a preview through `--endpoint` or the environment).
- */
 export const diagramsClient = (endpoint: string) =>
 	Effect.flatMap(HttpClient.HttpClient, (http) =>
 		HttpApiClient.makeWith(DiagramsHttpApi, { httpClient: oneShotJsonClient(http, endpoint) }),

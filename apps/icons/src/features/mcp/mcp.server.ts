@@ -27,7 +27,6 @@ const iconMcpHost = (env: IconsMcpEnv) => ({
 	}),
 });
 
-/** Cloudflare fetch callback; native McpServer owns the HTTP protocol for each request. */
 export const handleIconMcpRequest = (
 	request: Request,
 	env: IconsMcpEnv,

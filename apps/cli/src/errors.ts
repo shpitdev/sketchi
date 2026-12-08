@@ -69,7 +69,6 @@ export class CliCanvasError extends Schema.TaggedError<
 	details: Schema.Array(Schema.String),
 }) {}
 
-/** Drawing an icon through the hosted service, or publishing it to the community store. */
 export class CliIconError extends Schema.TaggedError<
 	CliIconError,
 	{ readonly brand: unique symbol }

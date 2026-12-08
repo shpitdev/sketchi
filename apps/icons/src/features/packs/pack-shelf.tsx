@@ -11,7 +11,6 @@ import { PackActions } from "./pack-actions";
 import { PackPublishDialog } from "./pack-publish-dialog";
 import { usePackPublishing } from "./use-pack-publishing";
 
-/** The packs, each a strip of its own drawings, its size, and its actions. */
 export function PackShelf({
 	excalidraw,
 	packs,

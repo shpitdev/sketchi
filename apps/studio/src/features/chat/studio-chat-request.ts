@@ -2,7 +2,6 @@ import { Predicate } from "effect";
 import type { AgUiSchema } from "effect/ai";
 import { studioRequestResult } from "./studio-model-result";
 
-/** The most messages one Studio chat request may carry. */
 export const MAX_CHAT_MESSAGES = 64;
 /** The most characters one Studio chat request's messages may serialize to, tool payloads included. */
 export const MAX_CHAT_TOTAL_CHARACTERS = 32_000;

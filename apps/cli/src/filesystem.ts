@@ -131,7 +131,6 @@ export function makeLocalFileSystem(fs: FileSystem.FileSystem): typeof LocalFile
 		Effect.scoped(
 			fs.open(path, { flag: "r", noFollow: NO_FOLLOW }).pipe(Effect.flatMap(readToEnd)),
 		).pipe(Effect.mapError(mapError("read", path)));
-	/** One no-follow descriptor, owner-only, synced before it closes. */
 	const writeNoFollow = (path: string, bytes: Uint8Array, flag: "w" | "wx") =>
 		Effect.scoped(
 			Effect.gen(function* () {

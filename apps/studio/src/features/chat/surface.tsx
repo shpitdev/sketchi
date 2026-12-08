@@ -278,12 +278,10 @@ export function AssistantFollowUp({ onCompose }: { onCompose: () => void }) {
 	);
 }
 
-/** The first-visit heading. */
 export function StudioIntro() {
 	return <h1 className="studio__intro">What should we draw?</h1>;
 }
 
-/** A sample and starter prompts above the empty composer. */
 export function StudioStarters({ onSelect }: { onSelect: (prompt: string) => void }) {
 	return (
 		<div className="studio__starters-wrap">

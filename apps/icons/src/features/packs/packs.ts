@@ -265,14 +265,12 @@ export const PackSummary = Schema.Struct({
 export interface PackSummary extends Schema.Schema.Type<typeof PackSummary> {}
 
 const PACK_PREVIEW_SIZE = 6;
-/** Every pack's summary, built with the pack files. */
 export const PACK_INDEX_PATH = "/packs/index.json";
 
 export function findPack(id: string): IconPackDefinition | undefined {
 	return ICON_PACKS.find((pack) => pack.id === id);
 }
 
-/** The pack's drawn marks, in catalog order. */
 export function packIcons(
 	pack: IconPackDefinition,
 	icons: readonly Pick<SketchiIcon, "collection" | "name" | "slug">[],
@@ -337,12 +335,10 @@ export const PublishedPackIcons = Schema.Array(Schema.Unknown).pipe(
 	}),
 );
 
-/** The pack's link-preview card: its name, its count and a strip of its marks. */
 export function packCardPath(id: string): string {
 	return `/packs/${id}.card.png`;
 }
 
-/** Which build of a pack's library: the drawings alone, or each named underneath. */
 export interface LibraryStyle {
 	readonly named?: boolean;
 }
@@ -355,7 +351,6 @@ export function packLibraryPath(id: string, { named = false }: LibraryStyle = {}
 	return `/packs/${id}${named ? NAMED_SUFFIX : ""}.excalidrawlib`;
 }
 
-/** The name a downloaded library is saved under. */
 export function packLibraryFileName(id: string, { named = false }: LibraryStyle = {}): string {
 	const base = id === ALL_ICONS_PACK_ID ? "sketchi-icons" : `sketchi-${id}`;
 	return `${base}${named ? NAMED_SUFFIX : ""}.excalidrawlib`;
@@ -387,7 +382,6 @@ export async function packVersion(library: string): Promise<string> {
 	).join("");
 }
 
-/** The preview Excalidraw's collection shows for the pack, built with its library. */
 export function packPreviewImagePath(id: string): string {
 	return `/packs/${id}.preview.jpg`;
 }

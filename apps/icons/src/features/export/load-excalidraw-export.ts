@@ -1,4 +1,3 @@
-/** The Excalidraw export code, loaded when a page first needs it. */
 export const loadExcalidrawExport = () => import("./excalidraw-export");
 
 /**

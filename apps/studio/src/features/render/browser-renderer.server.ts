@@ -69,7 +69,6 @@ export interface BrowserPngRenderer extends PngRenderer {
 	) => Effect.Effect<ArrayBuffer | Uint8Array, BrowserRenderingFailure | BrowserRenderingTimeout>;
 }
 
-/** The export harness page Browser Rendering loads. */
 export function browserRunHarnessUrl(options: CloudflareBrowserRunRendererOptions = {}): string {
 	return new URL(HARNESS_PATH, options.assetOrigin ?? DEFAULT_ASSET_ORIGIN).toString();
 }
