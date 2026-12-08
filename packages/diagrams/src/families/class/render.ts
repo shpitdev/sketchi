@@ -27,8 +27,13 @@ import {
 	NAME_FONT_SIZE,
 	NAME_LINE,
 	measureClassBox,
-	placeClassBox,
+	type PlacedClassBox,
 } from "./layout/class-boxes";
+import {
+	CANVAS_PADDING,
+	type PlacedLabelText,
+	layoutClassDiagram,
+} from "./layout/class-diagram-layout";
 import { classLayoutBoxes, classLayoutLinks } from "./layout/class-graph";
 import { LABEL_ROOM_PREFIX, labelRooms } from "./layout/label-rooms";
 import { type ClassPlacement, placeClasses } from "./layout/place-classes";
@@ -45,7 +50,6 @@ import {
 const READABLE_ASPECT = 2.5;
 const NAME_FILL = "#efe6ec";
 const KEYWORD_COLOR = "#6a4e5c";
-const PADDING = 48;
 /** The PNG export's padding per side, in place of the scene's. */
 const EXPORT_PADDING = 20;
 /**
@@ -171,7 +175,7 @@ interface RoutedCounts {
 }
 
 function routedCounts(scene: CanvasSpec): RoutedCounts {
-	const arrows = scene.elements.filter((e): e is ArrowSceneElement => e.type === "arrow");
+	const arrows = sceneArrows(scene);
 	return {
 		crossings: arrowCrossings(arrows),
 		findings: routingQualityFindings(
@@ -203,7 +207,7 @@ function routedCost(scene: CanvasSpec, counts: RoutedCounts): number {
 /** Width over height, either way up, of the scene as the PNG export pads it. */
 function exportAspect(scene: CanvasSpec): number {
 	const [width, height] = [scene.width, scene.height].map(
-		(side) => side - 2 * PADDING + 2 * EXPORT_PADDING,
+		(side) => side - 2 * CANVAS_PADDING + 2 * EXPORT_PADDING,
 	) as [number, number];
 	return Math.max(width / height, height / width);
 }
@@ -292,7 +296,7 @@ function bestScene(
 		...routed,
 		labels: placeRelationshipLabels(
 			diagram,
-			relationshipRoutes(routed.scene),
+			relationshipRoutes(sceneArrows(routed.scene)),
 			classBoxes(routed.scene),
 		),
 	});
@@ -321,31 +325,27 @@ function bestScene(
 	return { scene: chosen.scene, labels: chosen.labels.labels };
 }
 
-function relationshipRoutes(scene: CanvasSpec): RelationshipRoute[] {
-	return scene.elements.flatMap((element) =>
-		element.type === "arrow"
-			? [
-					{
-						id: element.edgeId,
-						points: element.points,
-						fromClass: element.sourceNodeId,
-						toClass: element.targetNodeId,
-					},
-				]
-			: [],
-	);
+function sceneArrows(scene: CanvasSpec): ArrowSceneElement[] {
+	return scene.elements.filter((e): e is ArrowSceneElement => e.type === "arrow");
+}
+
+function relationshipRoutes(arrows: readonly ArrowSceneElement[]): RelationshipRoute[] {
+	return arrows.map((arrow) => ({
+		id: arrow.edgeId,
+		points: arrow.points,
+		fromClass: arrow.sourceNodeId,
+		toClass: arrow.targetNodeId,
+	}));
 }
 
 /** A class's elements: its outline, its name band, its methods compartment and their texts. */
 function boxElements(
 	box: ClassBox,
-	at: NodeSceneElement,
+	placed: PlacedClassBox,
 	diagram: ClassDiagram,
 ): { readonly nodes: NodeSceneElement[]; readonly texts: TextSceneElement[] } {
 	const { id } = box.node;
 	const groupIds = [`class:${id}`];
-	// The layout may grow a box past its text to give each line end its port.
-	const placed = placeClassBox(box, at);
 	const shape = (
 		suffix: string,
 		kind: string,
@@ -385,9 +385,9 @@ function boxElements(
 			groupIds,
 		},
 	];
-	for (const [suffix, rows, spot] of [
-		["attributes", box.attributes, placed.attributesText],
-		["methods", box.methods, placed.methodsText],
+	for (const [suffix, spot] of [
+		["attributes", placed.attributesText],
+		["methods", placed.methodsText],
 	] as const) {
 		if (spot === undefined) continue;
 		texts.push({
@@ -395,7 +395,7 @@ function boxElements(
 			id: `text:${id}:${suffix}`,
 			x: spot.x,
 			y: spot.y,
-			text: rows.join("\n"),
+			text: spot.text,
 			fontSize: MEMBER_FONT_SIZE,
 			lineHeight: MEMBER_ROW / MEMBER_FONT_SIZE,
 			maxWidth: spot.width,
@@ -406,67 +406,17 @@ function boxElements(
 	return { nodes: [outline, band, methods], texts };
 }
 
-function labelElements(labels: readonly PlacedLabel[]): TextSceneElement[] {
-	return labels.map(({ id, text, rect, groupId }) => ({
+function labelElements(labels: readonly PlacedLabelText[]): TextSceneElement[] {
+	return labels.map(({ id, text, x, y, maxWidth, groupId }) => ({
 		type: "text",
 		id,
-		x: (rect.left + rect.right) / 2,
-		y: (rect.top + rect.bottom) / 2,
+		x,
+		y,
 		text,
 		fontSize: LABEL_FONT_SIZE,
-		maxWidth: rect.right - rect.left,
+		maxWidth,
 		...(groupId ? { groupIds: [groupId] } : {}),
 	}));
-}
-
-/** Shift every element so nothing sits nearer the origin than the scene's padding. */
-function padded(elements: readonly SceneElement[]): {
-	elements: SceneElement[];
-	width: number;
-	height: number;
-} {
-	const corners = elements.flatMap((element) => {
-		if (element.type === "arrow" || element.type === "line") return [...element.points];
-		if (element.type === "text") {
-			if (element.containerId) return [];
-			const half = (element.maxWidth ?? 0) / 2;
-			const lines = element.text.split("\n").length;
-			const tall = (lines * element.fontSize * (element.lineHeight ?? 1.35)) / 2;
-			return [
-				{ x: element.x - half, y: element.y - tall },
-				{ x: element.x + half, y: element.y + tall },
-			];
-		}
-		if (element.type === "frame" || element.type === "node")
-			return [
-				{ x: element.x, y: element.y },
-				{ x: element.x + element.width, y: element.y + element.height },
-			];
-		return [];
-	});
-	const [minX, minY] = [Math.min(...corners.map((p) => p.x)), Math.min(...corners.map((p) => p.y))];
-	const [dx, dy] = [Math.max(0, PADDING - minX), Math.max(0, PADDING - minY)].map(Math.ceil) as [
-		number,
-		number,
-	];
-	const moved = elements.map((element): SceneElement => {
-		if (dx === 0 && dy === 0) return element;
-		if (element.type === "arrow")
-			return {
-				...element,
-				points: element.points.map((p) => ({ x: p.x + dx, y: p.y + dy })) as [
-					(typeof element.points)[0],
-					...(typeof element.points)[number][],
-				],
-			};
-		if (element.type === "line") return element;
-		return { ...element, x: element.x + dx, y: element.y + dy };
-	});
-	return {
-		elements: moved,
-		width: Math.max(...corners.map((p) => p.x)) + dx + PADDING,
-		height: Math.max(...corners.map((p) => p.y)) + dy + PADDING,
-	};
 }
 
 /**
@@ -479,34 +429,39 @@ function padded(elements: readonly SceneElement[]): {
 export function renderClassDiagram(diagram: ClassDiagram): Result.Result<CanvasSpec> {
 	const boxes = new Map(diagram.classes.map((node) => [node.id, measureClassBox(node)]));
 	const { scene, labels } = bestScene(diagram, boxes);
-	const placed = new Map(classBoxes(scene).map((element) => [element.nodeId, element]));
-	const drawn = diagram.classes.map((node) =>
-		boxElements(boxes.get(node.id)!, placed.get(node.id)!, diagram),
+	const arrows = sceneArrows(scene);
+	const layout = layoutClassDiagram(
+		diagram.classes.map((node) => node.id),
+		boxes,
+		new Map(classBoxes(scene).map((element) => [element.nodeId, element])),
+		relationshipRoutes(arrows),
+		labels,
+	);
+	const drawn = diagram.classes.map((node, index) =>
+		boxElements(boxes.get(node.id)!, layout.boxes[index]!, diagram),
 	);
 	const relationships = new Map(
 		diagram.relationships.map((relationship) => [relationship.id, relationship]),
 	);
-	const arrows = scene.elements.flatMap((element): ArrowSceneElement[] => {
-		if (element.type !== "arrow") return [];
+	const routed = arrows.map((element, index): ArrowSceneElement => {
 		const heads = classRelationshipHeads(relationships.get(element.edgeId)!);
-		return [
-			{
-				...element,
-				startArrowhead: heads.from,
-				endArrowhead: heads.to,
-				...(heads.stroke === "dashed" ? { strokeStyle: "dashed" as const } : {}),
-			},
-		];
+		return {
+			...element,
+			points: layout.routes[index] as typeof element.points,
+			startArrowhead: heads.from,
+			endArrowhead: heads.to,
+			...(heads.stroke === "dashed" ? { strokeStyle: "dashed" as const } : {}),
+		};
 	});
-	const { elements, width, height } = padded([
+	const elements: SceneElement[] = [
 		...drawn.flatMap((box) => [...box.nodes, ...box.texts]),
-		...arrows,
-		...labelElements(labels),
-	]);
+		...routed,
+		...labelElements(layout.labels),
+	];
 	return Result.succeed({
 		...scene,
-		width,
-		height,
+		width: layout.width,
+		height: layout.height,
 		elements,
 		zOrder: elements.map((element) => element.id),
 	});
