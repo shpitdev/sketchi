@@ -6,7 +6,7 @@ import {
 	type SankeyNodeTotals,
 } from "./document";
 
-import { formatValue, unitParts } from "../chart/scale";
+import { formatValue, unitParts } from "../chart/layout/value-scale";
 
 /** Categorical colors in fixed order, shared with charts: adjacent pairs stay apart for color-vision deficiencies. */
 const SANKEY_COLORS = [

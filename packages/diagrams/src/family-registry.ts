@@ -50,7 +50,7 @@ import { wireframeFixture } from "./families/wireframe/document/sample-wireframe
 import { wireframeBuild } from "./families/wireframe/build";
 import { renderFlowchartDiagram } from "./families/flowchart/render";
 import { flowchartFixture } from "./families/flowchart/fixtures/index";
-import { isStructurallyValidChartMark } from "./families/chart/render";
+import { isStructurallyValidChartMark } from "./families/chart/render/render-chart";
 import { isStructurallyValidClassBox } from "./families/class/render";
 import { isStructurallyValidErOptional, isStructurallyValidErTable } from "./families/er/render";
 import { isStructurallyValidGanttMark } from "./families/gantt/render";
