@@ -1,5 +1,5 @@
 import { type BuildFlowchartResult } from "../../families/flowchart/build";
-import { buildResponse, type BuildRejection } from "../../build/define-family-build";
+import { buildResponse, type BuildRejection } from "../../build/family-build-pipeline";
 import { CANVAS_LIMITS, type CanvasShapeElement, CanvasSpec } from "@sketchi/drawing";
 import { Context, Effect, Schema } from "effect";
 import { describe, expect, it } from "vitest";

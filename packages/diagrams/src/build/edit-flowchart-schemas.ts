@@ -23,15 +23,15 @@ export const EditFlowchartRequest = Schema.Struct({
 export interface EditFlowchartRequest extends Schema.Schema.Type<typeof EditFlowchartRequest> {}
 
 export const EditFlowchartAccepted = Schema.Struct({
-	...flowchartBuild.accepted.fields,
+	...flowchartBuild.contracts.accepted.fields,
 	edits: FlowchartEditsSchema,
 }).annotate({ identifier: undefined });
 
 export interface EditFlowchartAccepted extends Schema.Schema.Type<typeof EditFlowchartAccepted> {}
 export const EditFlowchartRejected = Schema.Struct({
-	...flowchartBuild.rejected.fields,
+	...flowchartBuild.contracts.rejected.fields,
 	status: literals([
-		...flowchartBuild.rejected.fields.status.literals,
+		...flowchartBuild.contracts.rejected.fields.status.literals,
 		"not_found",
 		"invalid_edit",
 	]),

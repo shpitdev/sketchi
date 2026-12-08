@@ -1,6 +1,20 @@
-import { Array } from "effect";
-import { defineBuild } from "../../build/define-family-build";
 import { PublishedBuildIssue } from "../../build/build-issue";
+import { familyBuildContracts } from "../../build/family-build-contracts";
+import { familyBuildPipeline } from "../../build/family-build-pipeline";
+import {
+	always,
+	alwaysRenders,
+	belowQualityThreshold,
+	expandSpecShorthand,
+	fullMarks,
+	keepQuality,
+	normalizeThenCheck,
+	noWarnings,
+	qualityChecksAsIssues,
+	requestSchemaIssues,
+	specPathIssues,
+	toolSchemaWithoutStyle,
+} from "../../build/family-build-steps";
 import {
 	ErDocument,
 	ErDiagram,
@@ -8,34 +22,32 @@ import {
 	ErValidationIssueCodeSchema,
 	normalizeEr,
 	validateErDiagram,
-	resolveErShorthand,
 	counts,
+	resolveErShorthand,
 } from "./document";
 import { renderErDiagram } from "./render";
 
-/** ER authoring policy; shared build owns decoding, delivery and the response envelope. */
-export const erBuild = defineBuild({
+const erContracts = familyBuildContracts({
 	name: "er",
 	document: ErDocument,
 	normalized: ErDiagram,
-	tool: ErDocument.mapFields(({ style: _style, ...fields }) => fields),
+	tool: toolSchemaWithoutStyle(ErDocument),
 	error: ErValidationError,
 	issueCodes: ErValidationIssueCodeSchema,
 	publishedIssues: PublishedBuildIssue,
 	invalidStatus: "invalid_er_diagram",
-	shorthand: resolveErShorthand,
-	normalize: normalizeEr,
-	check: validateErDiagram,
-	counts,
-	issues: (error) =>
-		Array.map(error.issues, (entry) => ({
-			code: entry.code,
-			severity: "error",
-			stage: "input",
-			ref: { kind: "request", path: `spec.${entry.path}` },
-			message: entry.message,
-			hint: entry.hint,
-		})),
-	render: renderErDiagram,
+});
+
+export const erBuild = familyBuildPipeline(erContracts, {
+	prepare: expandSpecShorthand(resolveErShorthand),
+	toDiagram: normalizeThenCheck(normalizeEr, validateErDiagram),
+	assess: fullMarks(counts),
+	render: alwaysRenders(renderErDiagram),
+	assessScene: keepQuality,
+	warnings: noWarnings,
+	inputIssues: requestSchemaIssues("er"),
+	documentStatus: always("invalid_er_diagram"),
+	documentIssues: specPathIssues,
+	qualityIssues: qualityChecksAsIssues(belowQualityThreshold),
 	renderHint: "Shorten entity or field names, or split the schema, and retry buildErDiagram.",
 });

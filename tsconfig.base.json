@@ -267,7 +267,9 @@
           },
           {
             "include": [
-              "packages/diagrams/src/build/define-family-build.ts",
+              "packages/diagrams/src/build/family-build-contracts.ts",
+              "packages/diagrams/src/build/family-build-pipeline.ts",
+              "packages/diagrams/src/build/family-build-steps.ts",
               "packages/diagrams/src/build/canvas-issues.ts",
               "packages/diagrams/src/families/flowchart/build.ts",
               "packages/diagrams/src/families/state-machine/build.ts",

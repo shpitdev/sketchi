@@ -29,7 +29,7 @@ import { formatContractSchemaError, inputIssues } from "../build/request-issues"
 import { BuildRuntimeEnvironment } from "../build/host-environment";
 import { runFamilyBuild } from "../build/run-family-build";
 import { isCanonicalDocumentType } from "../build/build-document";
-import { buildResponse, type BuildRejection } from "../build/define-family-build";
+import { buildResponse, type BuildRejection } from "../build/family-build-pipeline";
 import {
 	familyForType,
 	type CanonicalDiagramDocument,

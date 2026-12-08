@@ -1,3 +1,4 @@
+import type { BuildRejection } from "./family-build-pipeline";
 import { Effect } from "effect";
 import { type FlowchartDiagram } from "../families/flowchart/diagram";
 import {
@@ -24,7 +25,7 @@ export function buildCanonicalDocument(
 	options?: BuildOptions,
 ): Effect.Effect<
 	FamilyBuildResult,
-	import("./define-family-build").BuildRejection<FamilyBuildResult>,
+	BuildRejection<FamilyBuildResult>,
 	ArtifactStorage | BuildRuntimeEnvironment
 > {
 	return buildFamily(familyForType(document.type))({

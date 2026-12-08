@@ -1,6 +1,20 @@
 import { PublishedBuildIssue } from "../../build/build-issue";
-import { Array } from "effect";
-import { defineBuild } from "../../build/define-family-build";
+import { familyBuildContracts } from "../../build/family-build-contracts";
+import { familyBuildPipeline } from "../../build/family-build-pipeline";
+import {
+	always,
+	alwaysRenders,
+	belowQualityThreshold,
+	fullMarks,
+	keepQuality,
+	keepRequest,
+	normalizeThenCheck,
+	noWarnings,
+	qualityChecksAsIssues,
+	requestSchemaIssues,
+	specPathIssues,
+	toolSchemaWithoutStyle,
+} from "../../build/family-build-steps";
 import {
 	TimelineDocument,
 	TimelineDiagram,
@@ -12,27 +26,27 @@ import {
 } from "./document";
 import { renderTimelineDiagram } from "./render";
 
-export const timelineBuild = defineBuild({
-	publishedIssues: PublishedBuildIssue,
+const timelineContracts = familyBuildContracts({
 	name: "timeline",
 	document: TimelineDocument,
 	normalized: TimelineDiagram,
-	tool: TimelineDocument.mapFields(({ style: _style, ...fields }) => fields),
+	tool: toolSchemaWithoutStyle(TimelineDocument),
 	error: TimelineValidationError,
 	issueCodes: TimelineValidationIssueCodeSchema,
+	publishedIssues: PublishedBuildIssue,
 	invalidStatus: "invalid_timeline",
-	normalize: normalizeTimeline,
-	check: validateTimelineDiagram,
-	counts,
-	issues: (error) =>
-		Array.map(error.issues, (entry) => ({
-			code: entry.code,
-			severity: "error",
-			stage: "input",
-			ref: { kind: "request", path: `spec.${entry.path}` },
-			message: entry.message,
-			hint: entry.hint,
-		})),
-	render: renderTimelineDiagram,
+});
+
+export const timelineBuild = familyBuildPipeline(timelineContracts, {
+	prepare: keepRequest,
+	toDiagram: normalizeThenCheck(normalizeTimeline, validateTimelineDiagram),
+	assess: fullMarks(counts),
+	render: alwaysRenders(renderTimelineDiagram),
+	assessScene: keepQuality,
+	warnings: noWarnings,
+	inputIssues: requestSchemaIssues("timeline"),
+	documentStatus: always("invalid_timeline"),
+	documentIssues: specPathIssues,
+	qualityIssues: qualityChecksAsIssues(belowQualityThreshold),
 	renderHint: "Split the chronology into smaller timelines and retry buildTimeline.",
 });

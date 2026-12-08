@@ -1,6 +1,19 @@
 import { PublishedBuildIssue } from "../../build/build-issue";
-import { Array } from "effect";
-import { defineBuild } from "../../build/define-family-build";
+import { familyBuildContracts } from "../../build/family-build-contracts";
+import { familyBuildPipeline } from "../../build/family-build-pipeline";
+import {
+	always,
+	belowQualityThreshold,
+	fullMarks,
+	keepQuality,
+	keepRequest,
+	normalizeThenCheck,
+	noWarnings,
+	qualityChecksAsIssues,
+	requestSchemaIssues,
+	specPathIssues,
+	toolSchemaWithoutStyle,
+} from "../../build/family-build-steps";
 import {
 	QuadrantDocument,
 	QuadrantDiagram,
@@ -12,27 +25,27 @@ import {
 } from "./document";
 import { renderQuadrantDiagram } from "./render";
 
-export const quadrantBuild = defineBuild({
-	publishedIssues: PublishedBuildIssue,
+const quadrantContracts = familyBuildContracts({
 	name: "quadrant",
 	document: QuadrantDocument,
 	normalized: QuadrantDiagram,
-	tool: QuadrantDocument.mapFields(({ style: _style, ...fields }) => fields),
+	tool: toolSchemaWithoutStyle(QuadrantDocument),
 	error: QuadrantValidationError,
 	issueCodes: QuadrantValidationIssueCodeSchema,
+	publishedIssues: PublishedBuildIssue,
 	invalidStatus: "invalid_quadrant_chart",
-	normalize: normalizeQuadrant,
-	check: validateQuadrantDiagram,
-	counts,
-	issues: (error) =>
-		Array.map(error.issues, (entry) => ({
-			code: entry.code,
-			severity: "error",
-			stage: "input",
-			ref: { kind: "request", path: `spec.${entry.path}` },
-			message: entry.message,
-			hint: entry.hint,
-		})),
+});
+
+export const quadrantBuild = familyBuildPipeline(quadrantContracts, {
+	prepare: keepRequest,
+	toDiagram: normalizeThenCheck(normalizeQuadrant, validateQuadrantDiagram),
+	assess: fullMarks(counts),
 	render: renderQuadrantDiagram,
+	assessScene: keepQuality,
+	warnings: noWarnings,
+	inputIssues: requestSchemaIssues("quadrant"),
+	documentStatus: always("invalid_quadrant_chart"),
+	documentIssues: specPathIssues,
+	qualityIssues: qualityChecksAsIssues(belowQualityThreshold),
 	renderHint: "Use fewer points or shorter labels and retry buildQuadrantChart.",
 });

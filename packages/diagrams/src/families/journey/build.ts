@@ -1,40 +1,53 @@
 import { PublishedBuildIssue } from "../../build/build-issue";
-import { Array } from "effect";
-import { defineBuild } from "../../build/define-family-build";
+import { familyBuildContracts } from "../../build/family-build-contracts";
+import { familyBuildPipeline } from "../../build/family-build-pipeline";
+import {
+	always,
+	alwaysRenders,
+	belowQualityThreshold,
+	expandSpecShorthand,
+	fullMarks,
+	keepQuality,
+	normalizeThenCheck,
+	noWarnings,
+	qualityChecksAsIssues,
+	requestSchemaIssues,
+	specPathIssues,
+	toolSchemaWithoutStyle,
+} from "../../build/family-build-steps";
 import {
 	JourneyDocument,
 	JourneyDiagram,
 	JourneyValidationError,
 	JourneyValidationIssueCodeSchema,
 	normalizeJourney,
-	resolveJourneyShorthand,
 	validateJourneyDiagram,
 	counts,
+	resolveJourneyShorthand,
 } from "./document";
 import { renderJourneyDiagram } from "./render";
 
-export const journeyBuild = defineBuild({
-	publishedIssues: PublishedBuildIssue,
+const journeyContracts = familyBuildContracts({
 	name: "journey",
 	document: JourneyDocument,
 	normalized: JourneyDiagram,
-	tool: JourneyDocument.mapFields(({ style: _style, ...fields }) => fields),
+	tool: toolSchemaWithoutStyle(JourneyDocument),
 	error: JourneyValidationError,
 	issueCodes: JourneyValidationIssueCodeSchema,
+	publishedIssues: PublishedBuildIssue,
 	invalidStatus: "invalid_journey",
-	shorthand: resolveJourneyShorthand,
-	normalize: normalizeJourney,
-	check: validateJourneyDiagram,
-	counts,
-	issues: (error) =>
-		Array.map(error.issues, (entry) => ({
-			code: entry.code,
-			severity: "error",
-			stage: "input",
-			ref: { kind: "request", path: `spec.${entry.path}` },
-			message: entry.message,
-			hint: entry.hint,
-		})),
-	render: renderJourneyDiagram,
+});
+
+export const journeyBuild = familyBuildPipeline(journeyContracts, {
+	prepare: expandSpecShorthand(resolveJourneyShorthand),
+	toDiagram: normalizeThenCheck(normalizeJourney, validateJourneyDiagram),
+	assess: fullMarks(counts),
+	render: alwaysRenders(renderJourneyDiagram),
+	assessScene: keepQuality,
+	warnings: noWarnings,
+	inputIssues: requestSchemaIssues("journey"),
+	documentStatus: always("invalid_journey"),
+	documentIssues: specPathIssues,
+	qualityIssues: qualityChecksAsIssues(belowQualityThreshold),
 	renderHint: "Shorten step labels or notes, or split the journey, and retry buildJourneyMap.",
 });
