@@ -8,11 +8,11 @@ interface TextToken {
 	readonly lower: string;
 	readonly raw: string;
 	/** First word of a sentence, line, or clause after a colon. */
-	readonly initial: boolean;
+	readonly startsSegment: boolean;
 	/** Inside a Title Case line, where capitals carry no signal. */
-	readonly titleCase: boolean;
+	readonly inTitleCaseSegment: boolean;
 	/** Inside parentheses: "Next.js page (Vercel)". */
-	readonly enclosed: boolean;
+	readonly inParentheses: boolean;
 }
 
 export interface IconMention<Icon extends SearchableIcon = SearchableIcon> {
@@ -64,9 +64,9 @@ function tokenize(text: string): TextToken[] {
 			return {
 				lower: raw.toLocaleLowerCase(),
 				raw,
-				initial: index === 0,
-				titleCase,
-				enclosed: before.lastIndexOf("(") > before.lastIndexOf(")"),
+				startsSegment: index === 0,
+				inTitleCaseSegment: titleCase,
+				inParentheses: before.lastIndexOf("(") > before.lastIndexOf(")"),
 			};
 		});
 	});
@@ -115,7 +115,7 @@ function isDistinctive(token: TextToken): boolean {
 
 /** A capitalized everyday word, where capitals can only mean a name. */
 function isCasedAsName(token: TextToken): boolean {
-	return !token.initial && !token.titleCase && isCapitalized(token.raw);
+	return !token.startsSegment && !token.inTitleCaseSegment && isCapitalized(token.raw);
 }
 
 /**
@@ -130,7 +130,7 @@ function phraseKey(words: readonly string[]): string {
 interface TermIndex<Icon> {
 	readonly icons: Map<string, Icon[]>;
 	/** Words in the longest term, so a vendor's full product name is one phrase. */
-	readonly longest: number;
+	readonly longestTermWords: number;
 	/** One-word terms the catalog writes in capitals ("ALB", "SQS"), keyed as phrases. */
 	readonly acronyms: ReadonlySet<string>;
 	/** Terms that name their product in free text only with a qualifier (see QUALIFIED_ONLY). */
@@ -209,7 +209,7 @@ function termIndex<Icon extends SearchableIcon>(icons: readonly Icon[]): TermInd
 		add(icon.name, icon);
 		for (const alias of icon.aliases) add(alias, icon);
 	}
-	const built = { icons: index, longest, acronyms, qualifiedOnly };
+	const built = { icons: index, longestTermWords: longest, acronyms, qualifiedOnly };
 	termIndexes.set(icons, built);
 	return built;
 }
@@ -243,7 +243,7 @@ export function matchIconMentions<Icon extends SearchableIcon>(
 		readonly offered?: boolean;
 	} = {},
 ): IconMention<Icon>[] {
-	const { icons: index, longest, acronyms, qualifiedOnly } = termIndex(icons);
+	const { icons: index, longestTermWords: longest, acronyms, qualifiedOnly } = termIndex(icons);
 	const tokens = tokenize(text);
 	const mentions: IconMention<Icon>[] = [];
 	const seen = new Map<string, number>();
@@ -289,7 +289,7 @@ export function matchIconMentions<Icon extends SearchableIcon>(
 				// the name before that clause ("Postgres hosted by Supabase") is the product.
 				const passive = tokens[start + length + 1]?.lower === "by";
 				const platform =
-					first?.enclosed === true ||
+					first?.inParentheses === true ||
 					PLATFORM_BEFORE.has(before) ||
 					(before === "by" && PASSIVE_BY.has(tokens[start - 2]?.lower ?? "")) ||
 					(PLATFORM_AFTER.has(after) && !passive);

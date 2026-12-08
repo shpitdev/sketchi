@@ -35,9 +35,9 @@ export class IconCatalogSvgs extends Context.Service<
 >()("@sketchi/icon-draw/IconCatalogSvgs") {}
 
 /** The author's view of the source. */
-const SOURCE_SIZE = 256;
+const AUTHOR_SOURCE_SIZE = 256;
 /** Each logo in the judge's lineup. */
-const LINEUP_SIZE = 128;
+const LINEUP_LOGO_SIZE = 128;
 /** Author calls per draw, the judge's revision included. */
 export const ICON_DRAW_MAX_ROUNDS = 3;
 /** A draw answers within this, so a client can wait on one HTTP request. */
@@ -65,7 +65,7 @@ export interface IconDrawResult extends Omit<IconDrawSuccess, "ok" | "status"> {
 /** A measured color this far from every paint is something the paint reader missed, such as an embedded image. */
 const PAINT_MATCH_DISTANCE = 120;
 /** How close to the line from a paint to white a color must be to count as that paint thinned over paper. */
-const TINT_DISTANCE = 24;
+const TINT_MAX_LINE_DISTANCE = 24;
 
 /** Whether `measured` is `paint` blended with white paper: thin lines and anti-aliasing, not a color of its own. */
 function isTint(measured: string, paint: string): boolean {
@@ -76,7 +76,9 @@ function isTint(measured: string, paint: string): boolean {
 	if (length === 0) return false;
 	const t = ((mr - pr) * dr + (mg - pg) * dg + (mb - pb) * db) / length;
 	if (t <= 0 || t >= 1) return false;
-	return Math.hypot(mr - (pr + t * dr), mg - (pg + t * dg), mb - (pb + t * db)) <= TINT_DISTANCE;
+	return (
+		Math.hypot(mr - (pr + t * dr), mg - (pg + t * dg), mb - (pb + t * db)) <= TINT_MAX_LINE_DISTANCE
+	);
 }
 
 /**
@@ -186,13 +188,13 @@ export const drawIcon = Effect.fn("iconDraw.draw")(function* (
 				{
 					id: "source",
 					source: input.source,
-					size: SOURCE_SIZE,
+					size: AUTHOR_SOURCE_SIZE,
 					quantize: input.source.kind === "raster",
 				},
 				{
 					id: "lineup:source",
 					source: input.source,
-					size: LINEUP_SIZE,
+					size: LINEUP_LOGO_SIZE,
 					quantize: input.source.kind === "raster",
 				},
 			],
@@ -240,7 +242,7 @@ export const drawIcon = Effect.fn("iconDraw.draw")(function* (
 					{
 						id: `lineup:${entry.slug}`,
 						source: { kind: "svg", svg: entry.svg.svg, colors: entry.svg.colors },
-						size: LINEUP_SIZE,
+						size: LINEUP_LOGO_SIZE,
 						quantize: false,
 					} satisfies IconImagePrepare,
 				]

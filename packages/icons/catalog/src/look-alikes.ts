@@ -5,7 +5,7 @@ import { markDistance, type MarkFeatures } from "./mark-features";
 /** Catalog marks and uploads are measured at this longest side. */
 export const LOOK_ALIKE_RENDER_SIZE = 256;
 /** Below this distance two marks are the same drawing under different names. */
-const SAME_MARK_DISTANCE = 0.02;
+const MAX_SAME_DRAWING_DISTANCE = 0.02;
 
 export const lookAlikeMarks: Readonly<Record<string, MarkFeatures>> = (
 	lookAlikesJson as unknown as { marks: Record<string, MarkFeatures> }
@@ -19,16 +19,16 @@ function words(value: string): string {
 }
 
 /** A name without spaces, case or a trailing version number: `Netlify 2` and `netlify2` are `netlify`. */
-function compact(value: string): string {
+function brandKey(value: string): string {
 	return words(value).replace(/ /gu, "").replace(/\d+$/u, "");
 }
 
 /** Whether a catalog mark is the brand the caller named, under any of its names or versions. */
 function namesMark(name: string, slug: string): boolean {
-	const wanted = compact(name);
+	const wanted = brandKey(name);
 	const icon = getIconBySlug(slug);
 	return [slug, icon?.name ?? "", ...(icon?.aliases ?? [])].some(
-		(term) => compact(term) === wanted,
+		(term) => brandKey(term) === wanted,
 	);
 }
 
@@ -48,13 +48,16 @@ export function rankLookAlikes(
 	const ranked = Object.entries(lookAlikeMarks)
 		.map(([slug, mark]) => ({ slug, mark, distance: markDistance(features, mark) }))
 		.filter(
-			({ slug, distance }) => distance >= SAME_MARK_DISTANCE && !namesMark(options.name, slug),
+			({ slug, distance }) =>
+				distance >= MAX_SAME_DRAWING_DISTANCE && !namesMark(options.name, slug),
 		)
 		.sort((left, right) => left.distance - right.distance || left.slug.localeCompare(right.slug));
 	const chosen: typeof ranked = [];
 	for (const candidate of ranked) {
 		if (chosen.length >= options.count) break;
-		if (chosen.some((other) => markDistance(other.mark, candidate.mark) < SAME_MARK_DISTANCE))
+		if (
+			chosen.some((other) => markDistance(other.mark, candidate.mark) < MAX_SAME_DRAWING_DISTANCE)
+		)
 			continue;
 		chosen.push(candidate);
 	}

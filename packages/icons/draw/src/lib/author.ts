@@ -253,7 +253,7 @@ export interface NormalizedRecipe {
 }
 
 /** Channel spread from which a color reads as a hue, not a gray (the catalog's own). */
-const NEUTRAL_CHROMA = 36;
+const MAX_NEUTRAL_CHANNEL_SPREAD = 36;
 /** A mark is monochrome while its hues cover less than this share (the catalog's own). */
 const MAX_COLORED_SHARE = 0.04;
 /** Luminance halfway between the dark (#1e1e1e) and light (#ffffff) surfaces. */
@@ -267,7 +267,7 @@ const NEAR_WHITE = 0.85;
 
 function isNeutral(hex: string): boolean {
 	const [red, green, blue] = hexRgb(hex);
-	return Math.max(red, green, blue) - Math.min(red, green, blue) < NEUTRAL_CHROMA;
+	return Math.max(red, green, blue) - Math.min(red, green, blue) < MAX_NEUTRAL_CHANNEL_SPREAD;
 }
 
 /** The most of a light mark that may show on white paper: past it, the mark reads there as drawn. */

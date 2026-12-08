@@ -45,13 +45,13 @@ const DOT_RADIUS = 1;
 /** Corners turning more than this split a stroke so smoothing keeps them sharp. */
 const SHARP_TURN_DEGREES = 35;
 /** A straight side longer than this keeps a midpoint, so smoothing cannot bow it. */
-const STRAIGHT_SIDE = 4;
+const MIDPOINT_MIN_SIDE_LENGTH = 4;
 /**
  * A curve shorter than this that turns a corner is a rounded corner, drawn as
  * a sharp one: at node-logo size a 2-unit radius reads as a wobble, and a hand
  * sketching a box draws its corners square.
  */
-const CORNER_CHORD = 3;
+const ROUNDED_CORNER_MAX_CHORD = 3;
 const CORNER_TURN_DEGREES = 45;
 const MAX_PARTS = 8;
 
@@ -121,7 +121,7 @@ function intersection(a: Point, da: Point, b: Point, db: Point): Point | undefin
 
 function squareCorners(segments: readonly Segment[]): Segment[] {
 	return segments.flatMap((segment): Segment[] => {
-		if (segment.kind === "line" || distance(segment.from, segment.to) >= CORNER_CHORD) {
+		if (segment.kind === "line" || distance(segment.from, segment.to) >= ROUNDED_CORNER_MAX_CHORD) {
 			return [segment];
 		}
 		const start = direction(segment.from, segment.c1, segment);
@@ -139,7 +139,7 @@ function squareCorners(segments: readonly Segment[]): Segment[] {
 }
 
 /** Merge consecutive collinear lines, so a squared corner leaves one vertex. */
-function mergeLines(segments: readonly Segment[]): Segment[] {
+function mergeCollinearLines(segments: readonly Segment[]): Segment[] {
 	const merged: Segment[] = [];
 	for (const segment of segments) {
 		const previous = merged.at(-1);
@@ -205,7 +205,7 @@ function runPoints(run: readonly Segment[]): {
 	const points: Point[] = [point(...run[0]!.from)];
 	for (const segment of run) {
 		if (segment.kind === "line") {
-			if (smooth && distance(segment.from, segment.to) > STRAIGHT_SIDE) {
+			if (smooth && distance(segment.from, segment.to) > MIDPOINT_MIN_SIDE_LENGTH) {
 				points.push(
 					point((segment.from[0] + segment.to[0]) / 2, (segment.from[1] + segment.to[1]) / 2),
 				);
@@ -243,7 +243,7 @@ function pathParts(d: string): TranscribedPart[] {
 	return subpaths(d).flatMap(({ segments: source, closed, start }): TranscribedPart[] => {
 		const length = source.reduce((sum, segment) => sum + distance(segment.from, segment.to), 0);
 		if (length < 0.5) return [dot(start)];
-		const segments = mergeLines(squareCorners(source));
+		const segments = mergeCollinearLines(squareCorners(source));
 		const runs: Segment[][] = [[]];
 		segments.forEach((segment, index) => {
 			const previous = segments[index - 1];
