@@ -1,4 +1,4 @@
-import { familyForType } from "@sketchi/diagrams/family-registry";
+import { chartFixture } from "@sketchi/diagrams/families/chart/sample-chart";
 import { type Meta, type StoryObj } from "@storybook/react-vite";
 import { Result } from "effect";
 
@@ -7,8 +7,6 @@ import { parseChartDiagram } from "@sketchi/diagrams/families/chart/document";
 
 import { GenerationWorkspace } from "./generation-workspace";
 import { scenarioDiagram } from "./scenario";
-
-const chartFixture = familyForType("chart").fixture;
 
 const meta = {
 	title: "Diagram Types/Chart",

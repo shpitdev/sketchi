@@ -1,5 +1,4 @@
 import { flowchartBuild } from "./families/flowchart/build";
-import { sequenceFixture } from "./families/sequence/fixtures";
 import { sequenceBuild } from "./families/sequence/build";
 import * as sequenceFamily from "./families/sequence/document";
 import { vennBuild } from "./families/venn/build";
@@ -8,8 +7,7 @@ import { docs as chartFamilyDocs } from "./families/chart/docs";
 import * as chartFamily from "./families/chart/document";
 import { chartBuild } from "./families/chart/build";
 import { docs as classFamilyDocs } from "./families/class/docs";
-import { classFixture } from "./families/class/document/sample-class-diagram";
-import { ClassDiagram } from "./families/class/document/class-schemas";
+import { ClassDiagram, classDiagramType } from "./families/class/document/class-schemas";
 import { ClassValidationError, validateClassDiagram } from "./families/class/document/validation";
 import { counts as classCounts } from "./families/class/document/diagram-counts";
 import { classBuild } from "./families/class/build";
@@ -19,6 +17,7 @@ import { erBuild } from "./families/er/build";
 import {
 	counts as flowchartCounts,
 	FlowchartDiagram,
+	flowchartDiagramType,
 } from "./families/flowchart/document/diagram-schemas";
 import {
 	FlowchartValidationError,
@@ -35,7 +34,6 @@ import { mindmapBuild, checkMindmapHasBranches } from "./families/mindmap/build"
 import { Mindmap, MindmapInputError, counts as mindmapCounts } from "./families/mindmap/document";
 import { renderMindmap } from "./families/mindmap/render";
 import { docs as mindmapFamilyDocs } from "./families/mindmap/docs";
-import { mindmapFixture } from "./families/mindmap/fixtures";
 
 import { docs as orgChartFamilyDocs } from "./families/org-chart/docs";
 import * as orgChartFamily from "./families/org-chart/document";
@@ -60,7 +58,6 @@ import { docs as vennFamilyDocs } from "./families/venn/docs";
 import * as vennFamily from "./families/venn/document";
 
 import { docs as wireframeFamilyDocs } from "./families/wireframe/docs";
-import { wireframeFixture } from "./families/wireframe/document/sample-wireframe";
 import { WireframeDiagram } from "./families/wireframe/document/wireframe-schemas";
 import {
 	WireframeValidationError,
@@ -70,7 +67,6 @@ import { counts as wireframeCounts } from "./families/wireframe/document/diagram
 import { wireframeBuild, wireframeScene } from "./families/wireframe/build";
 import { alwaysRenders } from "./build/family-build-steps";
 import { renderFlowchartDiagram } from "./families/flowchart/render";
-import { flowchartFixture } from "./families/flowchart/fixtures/index";
 import {
 	isStructurallyValidChartMark,
 	renderChartDiagram,
@@ -199,6 +195,7 @@ function canonicalFamily<N extends { readonly type: string }, D, E>(owner: {
 	readonly toSpec: (diagram: N) => D;
 }) {
 	return {
+		type: owner.type,
 		canonical: canonical(
 			owner.diagram,
 			owner.type,
@@ -225,7 +222,7 @@ function family<
 	const F extends {
 		readonly operation: O;
 		readonly path: string;
-		readonly fixture: { readonly type: string };
+		readonly type: string;
 		readonly canonical: {
 			readonly schema: Schema.Top;
 			readonly counts: (diagram: { readonly type: string }) => DiagramCounts;
@@ -248,7 +245,7 @@ function family<
 	const build = definition.build;
 	const contracts = build.contracts;
 	const decodeToolSpec = Schema.decodeUnknownResult(contracts.tool);
-	const type: F["fixture"]["type"] = definition.fixture.type;
+	const type: F["type"] = definition.type;
 	const document = Schema.Struct({ type: Schema.Literal(type), spec: contracts.document });
 	const familyCoverage: FamilyCoverage | undefined = definition.coverage;
 	return {
@@ -297,6 +294,7 @@ const topicLabels = (topic: {
 const flowchartDescriptor = family({
 	operation: "buildFlowchart",
 	path: "/api/v1/flowcharts/build",
+	type: flowchartDiagramType,
 	canvasRoles: {
 		swimlane: (_scene, node) => node.shape === "rectangle" && !node.icon,
 		"swimlane-header": (_scene, node) => node.shape === "rectangle" && !node.icon,
@@ -304,14 +302,13 @@ const flowchartDescriptor = family({
 	},
 	canonical: canonical(
 		FlowchartDiagram,
-		flowchartFixture.type,
+		flowchartDiagramType,
 		validateFlowchartDiagram,
 		(diagram) => Result.succeed(renderFlowchartDiagram(diagram)),
 		flowchartCounts,
 	),
 	validationError: FlowchartValidationError,
-	coverage: coverage(flowchartFixture.type, flowchartCoverage),
-	fixture: flowchartFixture,
+	coverage: coverage(flowchartDiagramType, flowchartCoverage),
 	build: flowchartBuild,
 	docs: flowchartFamilyDocs,
 	toolLabels: (spec) =>
@@ -337,7 +334,6 @@ const mindmapDescriptor = family({
 			style: diagram.style,
 		}),
 	}),
-	fixture: mindmapFixture,
 	docs: mindmapFamilyDocs,
 	toolLabels: (spec) => topicLabels(spec.root),
 });
@@ -359,8 +355,7 @@ const sequenceDiagramDescriptor = family({
 		validationError: sequenceFamily.SequenceValidationError,
 		toSpec: withoutTag,
 	}),
-	coverage: coverage(sequenceFixture.type, sequenceCoverage),
-	fixture: sequenceFixture,
+	coverage: coverage(sequenceFamily.sequenceDiagramType, sequenceCoverage),
 	docs: sequenceFamilyDocs,
 	toolLabels: (spec) => spec.participants.map((participant) => participant.label),
 });
@@ -379,7 +374,6 @@ const timelineDescriptor = family({
 		validationError: timelineFamily.TimelineValidationError,
 		toSpec: withoutTag,
 	}),
-	fixture: timelineFamily.timelineFixture,
 	docs: timelineFamilyDocs,
 	toolLabels: (spec) => spec.events.map((event) => event.label),
 });
@@ -398,7 +392,6 @@ const chartDescriptor = family({
 		validationError: chartFamily.ChartValidationError,
 		toSpec: withoutTag,
 	}),
-	fixture: chartFamily.chartFixture,
 	docs: chartFamilyDocs,
 	toolLabels: (spec) => spec.categories,
 });
@@ -406,19 +399,19 @@ const chartDescriptor = family({
 const stateMachineDescriptor = family({
 	operation: "buildStateMachine",
 	path: "/api/v1/state-machines/build",
+	type: stateMachineFamily.stateMachineDiagramType,
 	canvasRoles: { "state-marker": (_scene, node) => isStructurallyValidStateMarker(node) },
 	build: stateMachineBuild,
 	// Canonical State validation materializes omitted composite entries for CLI/generator callers.
 	canonical: canonical(
 		stateMachineFamily.StateMachineDiagram,
-		stateMachineFamily.stateMachineFixture.type,
+		stateMachineFamily.stateMachineDiagramType,
 		stateMachineFamily.validateStateMachineDiagram,
 		(diagram) => Result.succeed(renderStateMachineDiagram(diagram)),
 		stateMachineFamily.counts,
 	),
 	validationError: stateMachineFamily.StateMachineValidationError,
 	toDocument: documentFrom("state-machine", withoutTag<stateMachineFamily.StateMachineDiagram>),
-	fixture: stateMachineFamily.stateMachineFixture,
 	docs: stateMachineFamilyDocs,
 	toolLabels: (spec) =>
 		spec.states.flatMap((state) => {
@@ -441,7 +434,6 @@ const ganttDescriptor = family({
 		validationError: ganttFamily.GanttValidationError,
 		toSpec: withoutTag,
 	}),
-	fixture: ganttFamily.ganttFixture,
 	docs: ganttFamilyDocs,
 	toolLabels: (spec) => spec.tasks.map((task) => task.label),
 });
@@ -463,8 +455,7 @@ const erDiagramDescriptor = family({
 		validationError: erFamily.ErValidationError,
 		toSpec: withoutTag,
 	}),
-	coverage: coverage(erFamily.erFixture.type, erCoverage),
-	fixture: erFamily.erFixture,
+	coverage: coverage(erFamily.erDiagramType, erCoverage),
 	docs: erFamilyDocs,
 	toolLabels: (spec) => spec.entities.map((entity) => entity.name ?? entity.id),
 });
@@ -483,8 +474,7 @@ const classDiagramDescriptor = family({
 		validationError: ClassValidationError,
 		toSpec: withoutTag,
 	}),
-	coverage: coverage(classFixture.type, classCoverage),
-	fixture: classFixture,
+	coverage: coverage(classDiagramType, classCoverage),
 	docs: classFamilyDocs,
 	toolLabels: (spec) => spec.classes.map((node) => node.name ?? node.id),
 });
@@ -502,7 +492,6 @@ const orgChartDescriptor = family({
 		validationError: orgChartFamily.OrgChartValidationError,
 		toSpec: withoutTag,
 	}),
-	fixture: orgChartFamily.orgChartFixture,
 	docs: orgChartFamilyDocs,
 	toolLabels: (spec) => spec.people.map((person) => person.name),
 });
@@ -521,7 +510,6 @@ const vennDiagramDescriptor = family({
 		validationError: vennFamily.VennValidationError,
 		toSpec: withoutTag,
 	}),
-	fixture: vennFamily.vennFixture,
 	docs: vennFamilyDocs,
 	toolLabels: (spec) => spec.sets.map((set) => set.label),
 });
@@ -540,7 +528,6 @@ const journeyMapDescriptor = family({
 		validationError: journeyFamily.JourneyValidationError,
 		toSpec: withoutTag,
 	}),
-	fixture: journeyFamily.journeyFixture,
 	docs: journeyFamilyDocs,
 	toolLabels: (spec) => spec.stages.flatMap((stage) => stage.steps.map((step) => step.label)),
 });
@@ -559,7 +546,6 @@ const sankeyDescriptor = family({
 		validationError: sankeyFamily.SankeyValidationError,
 		toSpec: withoutTag,
 	}),
-	fixture: sankeyFamily.sankeyFixture,
 	docs: sankeyFamilyDocs,
 	toolLabels: (spec) => spec.nodes.map((node) => node.label),
 });
@@ -581,7 +567,6 @@ const wireframeDescriptor = family({
 		validationError: WireframeValidationError,
 		toSpec: withoutTag,
 	}),
-	fixture: wireframeFixture,
 	docs: wireframeFamilyDocs,
 	toolLabels: (spec) => spec.screens.map((screen) => screen.name),
 });
@@ -600,7 +585,6 @@ const quadrantChartDescriptor = family({
 		validationError: quadrantFamily.QuadrantValidationError,
 		toSpec: withoutTag,
 	}),
-	fixture: quadrantFamily.quadrantFixture,
 	docs: quadrantFamilyDocs,
 	toolLabels: (spec) => spec.points.map((point) => point.label),
 });

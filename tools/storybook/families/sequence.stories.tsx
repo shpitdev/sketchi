@@ -2,12 +2,10 @@ import {
 	apiRequestSequence,
 	selfMessageSequence,
 } from "@sketchi/diagrams/families/sequence/fixtures";
-import { familyForType } from "@sketchi/diagrams/family-registry";
+import { sequenceFixture } from "@sketchi/diagrams/families/sequence/sample-sequence";
 import { type Meta, type StoryObj } from "@storybook/react-vite";
 
 import { GenerationWorkspace } from "./generation-workspace";
-
-const sequenceFixture = familyForType("sequence").fixture;
 
 const meta = {
 	title: "Diagram Types/Sequence",

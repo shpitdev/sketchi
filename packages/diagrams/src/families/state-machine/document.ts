@@ -1,11 +1,10 @@
-// Maintained fixture literals/factories are trusted: invalid fixture data is a startup defect, not user input.
 import { Effect, Schema, Array as Arr, Option, Result, Predicate } from "effect";
 import { cleanToolString } from "../../tool-text";
 import { slug, uniqueId } from "../../ids";
 
 import { DiagramStyle, SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
 
-const stateMachineDiagramType = "state-machine" as const;
+export const stateMachineDiagramType = "state-machine" as const;
 
 const STATE_MACHINE_STATE_KINDS = ["state", "final", "choice"] as const;
 const STATE_MACHINE_DIRECTIONS = ["TB", "LR"] as const;
@@ -557,56 +556,6 @@ export function parseStateMachineDiagram(
 		validateStateMachineDiagram,
 	);
 }
-
-export const stateMachineFixture = parseStateMachineDiagram({
-	id: "order-lifecycle",
-	title: "Order lifecycle",
-	type: stateMachineDiagramType,
-	initial: "pending",
-	states: [
-		{ id: "pending", label: "Pending payment" },
-		{ id: "paid", label: "Paid" },
-		{ id: "shipped", label: "Shipped" },
-		{ id: "cancelled", label: "Cancelled" },
-		{ id: "done", kind: "final" },
-	],
-	transitions: [
-		{
-			id: "pay",
-			source: "pending",
-			target: "paid",
-			event: "pay",
-			guard: "card valid",
-			action: "charge",
-		},
-		{ id: "remind", source: "pending", target: "pending", event: "after 24h", action: "email" },
-		{ id: "cancel", source: "pending", target: "cancelled", event: "cancel" },
-		{ id: "ship", source: "paid", target: "shipped", event: "ship" },
-		{ id: "reject", source: "shipped", target: "paid", event: "reject shipment" },
-		{ id: "deliver", source: "shipped", target: "done", event: "deliver" },
-		{ id: "close", source: "cancelled", target: "done" },
-	],
-}).pipe(Result.getOrThrow);
-
-export const mediaPlayerStateMachine = parseStateMachineDiagram({
-	id: "media-player",
-	title: "Media player",
-	type: stateMachineDiagramType,
-	initial: "stopped",
-	states: [
-		{ id: "stopped", label: "Stopped" },
-		{ id: "active", label: "Active", initial: "playing" },
-		{ id: "playing", label: "Playing", parent: "active" },
-		{ id: "paused", label: "Paused", parent: "active" },
-	],
-	transitions: [
-		{ id: "play", source: "stopped", target: "active", event: "play" },
-		{ id: "pause", source: "playing", target: "paused", event: "pause" },
-		{ id: "resume", source: "paused", target: "playing", event: "resume" },
-		{ id: "seek", source: "playing", target: "playing", event: "seek", action: "jump" },
-		{ id: "stop", source: "active", target: "stopped", event: "stop" },
-	],
-}).pipe(Result.getOrThrow);
 
 /**
  * Reads an undecoded diagram, so every surface that accepts a state machine repairs it the

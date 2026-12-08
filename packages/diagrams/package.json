@@ -63,6 +63,10 @@
 			"types": "./dist/families/chart/document.d.ts",
 			"default": "./dist/families/chart/document.js"
 		},
+		"./families/chart/sample-chart": {
+			"types": "./dist/families/chart/sample-chart.d.ts",
+			"default": "./dist/families/chart/sample-chart.js"
+		},
 		"./families/chart/readout": {
 			"types": "./dist/families/chart/readout.d.ts",
 			"default": "./dist/families/chart/readout.js"
@@ -94,6 +98,10 @@
 		"./families/er/document": {
 			"types": "./dist/families/er/document.d.ts",
 			"default": "./dist/families/er/document.js"
+		},
+		"./families/er/sample-er": {
+			"types": "./dist/families/er/sample-er.d.ts",
+			"default": "./dist/families/er/sample-er.js"
 		},
 		"./families/er/fixtures": {
 			"types": "./dist/families/er/fixtures.d.ts",
@@ -147,6 +155,10 @@
 			"types": "./dist/families/gantt/document.d.ts",
 			"default": "./dist/families/gantt/document.js"
 		},
+		"./families/gantt/sample-gantt": {
+			"types": "./dist/families/gantt/sample-gantt.d.ts",
+			"default": "./dist/families/gantt/sample-gantt.js"
+		},
 		"./families/gantt/readout": {
 			"types": "./dist/families/gantt/readout.d.ts",
 			"default": "./dist/families/gantt/readout.js"
@@ -159,6 +171,10 @@
 			"types": "./dist/families/journey/document.d.ts",
 			"default": "./dist/families/journey/document.js"
 		},
+		"./families/journey/sample-journey": {
+			"types": "./dist/families/journey/sample-journey.d.ts",
+			"default": "./dist/families/journey/sample-journey.js"
+		},
 		"./families/journey/fixtures": {
 			"types": "./dist/families/journey/fixtures.d.ts",
 			"default": "./dist/families/journey/fixtures.js"
@@ -167,13 +183,13 @@
 			"types": "./dist/families/journey/readout.d.ts",
 			"default": "./dist/families/journey/readout.js"
 		},
-		"./families/mindmap/fixtures": {
-			"types": "./dist/families/mindmap/fixtures.d.ts",
-			"default": "./dist/families/mindmap/fixtures.js"
-		},
 		"./families/mindmap/document": {
 			"types": "./dist/families/mindmap/document.d.ts",
 			"default": "./dist/families/mindmap/document.js"
+		},
+		"./families/mindmap/sample-mindmap": {
+			"types": "./dist/families/mindmap/sample-mindmap.d.ts",
+			"default": "./dist/families/mindmap/sample-mindmap.js"
 		},
 		"./families/mindmap/readout": {
 			"types": "./dist/families/mindmap/readout.d.ts",
@@ -187,6 +203,10 @@
 			"types": "./dist/families/org-chart/document.d.ts",
 			"default": "./dist/families/org-chart/document.js"
 		},
+		"./families/org-chart/sample-org-chart": {
+			"types": "./dist/families/org-chart/sample-org-chart.d.ts",
+			"default": "./dist/families/org-chart/sample-org-chart.js"
+		},
 		"./families/org-chart/fixtures": {
 			"types": "./dist/families/org-chart/fixtures.d.ts",
 			"default": "./dist/families/org-chart/fixtures.js"
@@ -199,6 +219,10 @@
 			"types": "./dist/families/quadrant/document.d.ts",
 			"default": "./dist/families/quadrant/document.js"
 		},
+		"./families/quadrant/sample-quadrant": {
+			"types": "./dist/families/quadrant/sample-quadrant.d.ts",
+			"default": "./dist/families/quadrant/sample-quadrant.js"
+		},
 		"./families/quadrant/readout": {
 			"types": "./dist/families/quadrant/readout.d.ts",
 			"default": "./dist/families/quadrant/readout.js"
@@ -206,6 +230,10 @@
 		"./families/sankey/document": {
 			"types": "./dist/families/sankey/document.d.ts",
 			"default": "./dist/families/sankey/document.js"
+		},
+		"./families/sankey/sample-sankey": {
+			"types": "./dist/families/sankey/sample-sankey.d.ts",
+			"default": "./dist/families/sankey/sample-sankey.js"
 		},
 		"./families/sankey/fixtures": {
 			"types": "./dist/families/sankey/fixtures.d.ts",
@@ -231,6 +259,10 @@
 			"types": "./dist/families/sequence/document.d.ts",
 			"default": "./dist/families/sequence/document.js"
 		},
+		"./families/sequence/sample-sequence": {
+			"types": "./dist/families/sequence/sample-sequence.d.ts",
+			"default": "./dist/families/sequence/sample-sequence.js"
+		},
 		"./families/sequence/render": {
 			"types": "./dist/families/sequence/render.d.ts",
 			"default": "./dist/families/sequence/render.js"
@@ -243,9 +275,17 @@
 			"types": "./dist/families/state-machine/document.d.ts",
 			"default": "./dist/families/state-machine/document.js"
 		},
+		"./families/state-machine/sample-state-machine": {
+			"types": "./dist/families/state-machine/sample-state-machine.d.ts",
+			"default": "./dist/families/state-machine/sample-state-machine.js"
+		},
 		"./families/timeline/document": {
 			"types": "./dist/families/timeline/document.d.ts",
 			"default": "./dist/families/timeline/document.js"
+		},
+		"./families/timeline/sample-timeline": {
+			"types": "./dist/families/timeline/sample-timeline.d.ts",
+			"default": "./dist/families/timeline/sample-timeline.js"
 		},
 		"./families/timeline/readout": {
 			"types": "./dist/families/timeline/readout.d.ts",
@@ -254,6 +294,10 @@
 		"./families/venn/document": {
 			"types": "./dist/families/venn/document.d.ts",
 			"default": "./dist/families/venn/document.js"
+		},
+		"./families/venn/sample-venn": {
+			"types": "./dist/families/venn/sample-venn.d.ts",
+			"default": "./dist/families/venn/sample-venn.js"
 		},
 		"./families/venn/fixtures": {
 			"types": "./dist/families/venn/fixtures.d.ts",
@@ -390,6 +434,18 @@
 		"./families/flowchart/build": {
 			"types": "./dist/families/flowchart/build.d.ts",
 			"default": "./dist/families/flowchart/build.js"
+		},
+		"./families/flowchart/document/sample-flowchart": {
+			"types": "./dist/families/flowchart/document/sample-flowchart.d.ts",
+			"default": "./dist/families/flowchart/document/sample-flowchart.js"
+		},
+		"./families/class/document/sample-class-diagram": {
+			"types": "./dist/families/class/document/sample-class-diagram.d.ts",
+			"default": "./dist/families/class/document/sample-class-diagram.js"
+		},
+		"./families/wireframe/document/sample-wireframe": {
+			"types": "./dist/families/wireframe/document/sample-wireframe.d.ts",
+			"default": "./dist/families/wireframe/document/sample-wireframe.js"
 		}
 	},
 	"dependencies": {

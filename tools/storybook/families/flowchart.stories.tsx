@@ -1,4 +1,4 @@
-import { familyForType } from "@sketchi/diagrams/family-registry";
+import { flowchartFixture } from "@sketchi/diagrams/families/flowchart/document/sample-flowchart";
 import { type Meta, type StoryObj } from "@storybook/react-vite";
 
 import { crossingFixtures } from "@sketchi/diagrams/families/flowchart/fixtures/crossing-fixtures";
@@ -17,8 +17,6 @@ import {
 } from "@sketchi/diagrams/families/flowchart/fixtures/zone-fixtures";
 
 import { GenerationWorkspace } from "./generation-workspace";
-
-const flowchartFixture = familyForType("flowchart").fixture;
 
 const meta = {
 	title: "Diagram Types/Flowchart",

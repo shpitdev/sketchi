@@ -1,4 +1,4 @@
-import { familyForType } from "@sketchi/diagrams/family-registry";
+import { journeyFixture } from "@sketchi/diagrams/families/journey/sample-journey";
 import { type Meta, type StoryObj } from "@storybook/react-vite";
 
 import { journeyScenarios } from "@sketchi/diagram-scenarios";
@@ -6,8 +6,6 @@ import { journeyStressFixtures } from "@sketchi/diagrams/families/journey/fixtur
 
 import { GenerationWorkspace } from "./generation-workspace";
 import { scenarioDiagram } from "./scenario";
-
-const journeyFixture = familyForType("journey").fixture;
 
 const meta = {
 	title: "Diagram Types/Journey Map",

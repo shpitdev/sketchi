@@ -1,4 +1,4 @@
-import { familyForType } from "@sketchi/diagrams/family-registry";
+import { classFixture } from "@sketchi/diagrams/families/class/document/sample-class-diagram";
 import { type Meta, type StoryObj } from "@storybook/react-vite";
 
 import { classScenarios } from "@sketchi/diagram-scenarios";
@@ -6,8 +6,6 @@ import { classStressFixtures } from "@sketchi/diagrams/families/class/fixtures";
 
 import { GenerationWorkspace } from "./generation-workspace";
 import { scenarioDiagram } from "./scenario";
-
-const classFixture = familyForType("class").fixture;
 
 const meta = {
 	title: "Diagram Types/Class",

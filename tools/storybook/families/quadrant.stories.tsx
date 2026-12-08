@@ -1,4 +1,4 @@
-import { familyForType } from "@sketchi/diagrams/family-registry";
+import { quadrantFixture } from "@sketchi/diagrams/families/quadrant/sample-quadrant";
 import { type Meta, type StoryObj } from "@storybook/react-vite";
 import { Result } from "effect";
 
@@ -7,8 +7,6 @@ import { parseQuadrantDiagram } from "@sketchi/diagrams/families/quadrant/docume
 
 import { GenerationWorkspace } from "./generation-workspace";
 import { scenarioDiagram } from "./scenario";
-
-const quadrantFixture = familyForType("quadrant").fixture;
 
 const meta = {
 	title: "Diagram Types/Quadrant",

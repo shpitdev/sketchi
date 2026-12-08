@@ -1,4 +1,4 @@
-import { familyForType } from "@sketchi/diagrams/family-registry";
+import { ganttFixture } from "@sketchi/diagrams/families/gantt/sample-gantt";
 import { type Meta, type StoryObj } from "@storybook/react-vite";
 import { Result } from "effect";
 
@@ -7,8 +7,6 @@ import { parseGanttDiagram } from "@sketchi/diagrams/families/gantt/document";
 
 import { GenerationWorkspace } from "./generation-workspace";
 import { scenarioDiagram } from "./scenario";
-
-const ganttFixture = familyForType("gantt").fixture;
 
 const meta = {
 	title: "Diagram Types/Gantt",

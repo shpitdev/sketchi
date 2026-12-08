@@ -1,4 +1,4 @@
-import { familyForType } from "@sketchi/diagrams/family-registry";
+import { mindmapFixture } from "@sketchi/diagrams/families/mindmap/sample-mindmap";
 import { type Meta, type StoryObj } from "@storybook/react-vite";
 import { Result } from "effect";
 
@@ -8,8 +8,6 @@ import { mindmapScenarios } from "@sketchi/diagram-scenarios";
 
 import { GenerationWorkspace } from "./generation-workspace";
 import { scenarioDiagram } from "./scenario";
-
-const mindmapFixture = familyForType("mindmap").fixture;
 
 const meta = {
 	title: "Diagram Types/Mindmap",

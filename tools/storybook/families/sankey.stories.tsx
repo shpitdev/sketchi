@@ -1,4 +1,4 @@
-import { familyForType } from "@sketchi/diagrams/family-registry";
+import { sankeyFixture } from "@sketchi/diagrams/families/sankey/sample-sankey";
 import { type Meta, type StoryObj } from "@storybook/react-vite";
 
 import { sankeyScenarios } from "@sketchi/diagram-scenarios";
@@ -6,8 +6,6 @@ import { sankeyStressFixtures } from "@sketchi/diagrams/families/sankey/fixtures
 
 import { GenerationWorkspace } from "./generation-workspace";
 import { scenarioDiagram } from "./scenario";
-
-const sankeyFixture = familyForType("sankey").fixture;
 
 const meta = {
 	title: "Diagram Types/Sankey",

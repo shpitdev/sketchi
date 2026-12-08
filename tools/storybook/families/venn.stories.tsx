@@ -1,4 +1,4 @@
-import { familyForType } from "@sketchi/diagrams/family-registry";
+import { vennFixture } from "@sketchi/diagrams/families/venn/sample-venn";
 import { type Meta, type StoryObj } from "@storybook/react-vite";
 
 import { vennScenarios } from "@sketchi/diagram-scenarios";
@@ -6,8 +6,6 @@ import { vennStressFixtures } from "@sketchi/diagrams/families/venn/fixtures";
 
 import { GenerationWorkspace } from "./generation-workspace";
 import { scenarioDiagram } from "./scenario";
-
-const vennFixture = familyForType("venn").fixture;
 
 const meta = {
 	title: "Diagram Types/Venn",

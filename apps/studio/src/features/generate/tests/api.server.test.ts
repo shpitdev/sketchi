@@ -1,5 +1,9 @@
 import { CanvasSpec } from "@sketchi/drawing";
-import { DIAGRAM_TYPES, familyForType } from "@sketchi/diagrams/family-registry";
+import {
+	DIAGRAM_TYPES,
+	type DiagramTypeValue,
+	familyForType,
+} from "@sketchi/diagrams/family-registry";
 
 import {
 	type CloudflareAiGateway,
@@ -11,6 +15,20 @@ import {
 	FlowchartDiagram,
 	FLOWCHART_MAX_NODES,
 } from "@sketchi/diagrams/families/flowchart/document/diagram-schemas";
+import { chartFixture } from "@sketchi/diagrams/families/chart/sample-chart";
+import { classFixture } from "@sketchi/diagrams/families/class/document/sample-class-diagram";
+import { erFixture } from "@sketchi/diagrams/families/er/sample-er";
+import { flowchartFixture } from "@sketchi/diagrams/families/flowchart/document/sample-flowchart";
+import { ganttFixture } from "@sketchi/diagrams/families/gantt/sample-gantt";
+import { journeyFixture } from "@sketchi/diagrams/families/journey/sample-journey";
+import { mindmapFixture } from "@sketchi/diagrams/families/mindmap/sample-mindmap";
+import { orgChartFixture } from "@sketchi/diagrams/families/org-chart/sample-org-chart";
+import { quadrantFixture } from "@sketchi/diagrams/families/quadrant/sample-quadrant";
+import { sequenceFixture } from "@sketchi/diagrams/families/sequence/sample-sequence";
+import { stateMachineFixture } from "@sketchi/diagrams/families/state-machine/sample-state-machine";
+import { timelineFixture } from "@sketchi/diagrams/families/timeline/sample-timeline";
+import { vennFixture } from "@sketchi/diagrams/families/venn/sample-venn";
+import { wireframeFixture } from "@sketchi/diagrams/families/wireframe/document/sample-wireframe";
 import { ExcalidrawFile } from "@sketchi/drawing/excalidraw";
 import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
@@ -56,6 +74,24 @@ const sankeyAnswer = {
 		{ source: "applied", target: "screened", value: 40 },
 		{ source: "screened", target: "hired", value: 40 },
 	],
+};
+
+const answers: Readonly<Record<DiagramTypeValue, Readonly<Record<string, unknown>>>> = {
+	flowchart: flowchartFixture,
+	mindmap: mindmapFixture,
+	sequence: sequenceFixture,
+	timeline: timelineFixture,
+	chart: chartFixture,
+	"state-machine": stateMachineFixture,
+	gantt: ganttFixture,
+	er: erFixture,
+	class: classFixture,
+	"org-chart": orgChartFixture,
+	venn: vennFixture,
+	journey: journeyFixture,
+	sankey: sankeyAnswer,
+	wireframe: wireframeFixture,
+	quadrant: quadrantFixture,
 };
 
 function generationText(diagram: Readonly<Record<string, unknown>>): string {
@@ -130,7 +166,7 @@ function generateRequest(env: StudioEnv, body: unknown): Promise<Response> {
 describe("generate responses installed CLIs can decode", () => {
 	it.each(DIAGRAM_TYPES)("accepts and decodes %s", async (type) => {
 		const family = familyForType(type);
-		const diagram = type === "sankey" ? sankeyAnswer : { ...family.fixture };
+		const diagram = { ...answers[type] };
 		const response = await generateRequest(
 			{
 				SKETCHI_ARTIFACTS: new MemoryStudioObjectBucket(),
