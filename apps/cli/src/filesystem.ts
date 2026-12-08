@@ -35,7 +35,9 @@ export class LocalFileSystem extends Context.Service<
 		readonly kind: (path: string) => Effect.Effect<LocalEntryKind | "missing", CliFilesystemError>;
 		readonly realPath: (path: string) => Effect.Effect<string, CliFilesystemError>;
 		readonly readText: (path: string) => Effect.Effect<string, CliFilesystemError>;
-		readonly modifiedAt: (path: string) => Effect.Effect<number | undefined, CliFilesystemError>;
+		readonly modifiedAtMillis: (
+			path: string,
+		) => Effect.Effect<number | undefined, CliFilesystemError>;
 		readonly readBytes: (path: string) => Effect.Effect<Uint8Array, CliFilesystemError>;
 		readonly writeText: (
 			path: string,
@@ -183,7 +185,7 @@ export function makeLocalFileSystem(fs: FileSystem.FileSystem): typeof LocalFile
 			),
 		kind,
 		realPath: (path) => fs.realPath(path).pipe(Effect.mapError(mapError("resolve", path))),
-		modifiedAt: (path) =>
+		modifiedAtMillis: (path) =>
 			fs.stat(path).pipe(
 				Effect.map((info) => Option.getOrUndefined(info.mtime)?.getTime()),
 				Effect.mapError(mapError("stat", path)),

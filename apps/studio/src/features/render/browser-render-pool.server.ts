@@ -159,7 +159,7 @@ function closeBrowser<A, E>(browser: Browser, exit: Exit.Exit<A, E>): Effect.Eff
 interface HarnessPage {
 	readonly browser: Browser;
 	readonly page: Page;
-	openedAt: number;
+	openSequence: number;
 	openMs: number;
 	abandoned: boolean;
 }
@@ -203,7 +203,7 @@ const launchHarnessPage = Effect.fnUntraced(function* (
 	const page = yield* prepareHarnessPage(browser, harnessUrl).pipe(
 		Effect.onExit((exit) => (Exit.isSuccess(exit) ? Effect.void : closeBrowser(browser, exit))),
 	);
-	return { browser, page, openedAt: 0, openMs: 0, abandoned: false } satisfies HarnessPage;
+	return { browser, page, openSequence: 0, openMs: 0, abandoned: false } satisfies HarnessPage;
 });
 
 function openHarnessPage(
@@ -404,7 +404,7 @@ export class BrowserRenderPool extends Context.Service<BrowserRenderPool, Browse
 						Pool.makeWithTTL({
 							acquire: Effect.timed(openHarnessPage(binding, harnessUrl, paceLaunch)).pipe(
 								Effect.map(([openDuration, harness]) => {
-									harness.openedAt = ++sequence;
+									harness.openSequence = ++sequence;
 									harness.openMs = Duration.toMillis(openDuration);
 									return harness;
 								}),
@@ -432,7 +432,7 @@ export class BrowserRenderPool extends Context.Service<BrowserRenderPool, Browse
 								yield* Pool.invalidate(pages, harness);
 								return yield* new StaleHarnessPage({ cause: new Error("Browser Run page closed") });
 							}
-							const coldStart = harness.openedAt > requestedAt;
+							const coldStart = harness.openSequence > requestedAt;
 							const value = yield* work(harness).pipe(
 								Effect.catch(
 									(error): Effect.Effect<never, BrowserRenderingFailure | StaleHarnessPage> => {

@@ -90,7 +90,7 @@ export function CommunityDetail({
 					<div className="icon-detail__preview" data-preview={preview}>
 						<DrawnIcon
 							className="community-detail__drawing"
-							label={`${icon.name} preview`}
+							accessibleName={`${icon.name} preview`}
 							name={named ? icon.name : undefined}
 							recipe={icon.recipe}
 						/>

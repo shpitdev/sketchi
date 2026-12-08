@@ -29,7 +29,7 @@ export type ToolHeaderProps = {
   title?: string;
   className?: string;
   stopped?: boolean;
-  badge?: boolean;
+  showStatusBadge?: boolean;
 } & { type: ChatToolPart["type"]; state: ChatToolPart["state"] };
 
 const statusLabels: Record<ToolPart["state"], string> = {
@@ -63,7 +63,7 @@ export const ToolHeader = ({
   type,
   state,
   stopped,
-  badge = true,
+  showStatusBadge = true,
   ...props
 }: ToolHeaderProps) => {
   const derivedName =
@@ -78,7 +78,7 @@ export const ToolHeader = ({
       {...props}
     >
       <div className="flex min-w-0 items-center gap-2">
-        {badge ? (
+        {showStatusBadge ? (
           <Icon name="wrench" className="size-4 shrink-0 text-muted-foreground" />
         ) : (
           <span aria-hidden="true" className="shrink-0 text-muted-foreground">
@@ -86,7 +86,7 @@ export const ToolHeader = ({
           </span>
         )}
         <span className="font-medium text-sm">{title ?? derivedName}</span>
-        {!badge ? null : stopped ? (
+        {!showStatusBadge ? null : stopped ? (
           <Badge className="gap-1.5 rounded-full text-xs" variant="secondary">
             <Icon name="circle" className="size-4" />
             Stopped

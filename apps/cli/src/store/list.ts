@@ -39,7 +39,7 @@ export function makeList(
 	});
 
 	const updatedAt = (diagramId: string) =>
-		fs.modifiedAt(join(recordPath(root.path, diagramId), MANIFEST_FILE)).pipe(
+		fs.modifiedAtMillis(join(recordPath(root.path, diagramId), MANIFEST_FILE)).pipe(
 			// @effect-diagnostics-next-line globalDate:off -- Render filesystem timestamps in the existing CLI listing format.
 			Effect.map((time) => (time === undefined ? {} : { updatedAt: new Date(time).toISOString() })),
 			// The time only orders the listing; a vanished or unreadable manifest has none.
