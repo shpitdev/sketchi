@@ -58,9 +58,9 @@
 				"sharedGlobals",
 				"{workspaceRoot}/tools/tsconfig.json",
 				"{workspaceRoot}/tools/{build-config,oxlint}/**/*",
-				"{workspaceRoot}/tools/storybook/**/*.tsx",
+				"{workspaceRoot}/tools/storybook/**/*.{ts,tsx}",
 				{
-					"input": "production",
+					"input": "default",
 					"projects": [
 						"cloudflare",
 						"diagram-scenarios",

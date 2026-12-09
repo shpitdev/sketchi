@@ -139,7 +139,7 @@
 			"cache": true
 		},
 		"typecheck": {
-			"inputs": ["default", "^production"],
+			"inputs": ["default", "^default"],
 			"cache": true,
 			"outputs": []
 		}
