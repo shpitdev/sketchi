@@ -237,6 +237,7 @@ function StudioRoute() {
 		<TooltipProvider delayDuration={300}>
 			<main
 				className={cn("studio", isEmpty ? "studio--empty" : "studio--build")}
+				data-cloud-preview-check="cloud-preview-check-2-20261209"
 				data-mobile-panel={mobilePanel}
 			>
 				<StudioHeader>
