@@ -4,447 +4,447 @@
 	"type": "module",
 	"exports": {
 		"./build": {
-			"types": "./dist/build/index.d.ts",
+			"types": "./src/build/index.ts",
 			"default": "./dist/build/index.js"
 		},
 		"./build/artifact-delivery": {
-			"types": "./dist/build/artifact-delivery.d.ts",
+			"types": "./src/build/artifact-delivery.ts",
 			"default": "./dist/build/artifact-delivery.js"
 		},
 		"./build/build-issue": {
-			"types": "./dist/build/build-issue.d.ts",
+			"types": "./src/build/build-issue.ts",
 			"default": "./dist/build/build-issue.js"
 		},
 		"./build/edit-flowchart-schemas": {
-			"types": "./dist/build/edit-flowchart-schemas.d.ts",
+			"types": "./src/build/edit-flowchart-schemas.ts",
 			"default": "./dist/build/edit-flowchart-schemas.js"
 		},
 		"./build/json-schema-export": {
-			"types": "./dist/build/json-schema-export.d.ts",
+			"types": "./src/build/json-schema-export.ts",
 			"default": "./dist/build/json-schema-export.js"
 		},
 		"./build/request-issues": {
-			"types": "./dist/build/request-issues.d.ts",
+			"types": "./src/build/request-issues.ts",
 			"default": "./dist/build/request-issues.js"
 		},
 		"./icons/search-icons-schemas": {
-			"types": "./dist/icons/search-icons-schemas.d.ts",
+			"types": "./src/icons/search-icons-schemas.ts",
 			"default": "./dist/icons/search-icons-schemas.js"
 		},
 		"./artifacts/get-artifact": {
-			"types": "./dist/artifacts/get-artifact.d.ts",
+			"types": "./src/artifacts/get-artifact.ts",
 			"default": "./dist/artifacts/get-artifact.js"
 		},
 		"./artifacts/get-artifact-schemas": {
-			"types": "./dist/artifacts/get-artifact-schemas.d.ts",
+			"types": "./src/artifacts/get-artifact-schemas.ts",
 			"default": "./dist/artifacts/get-artifact-schemas.js"
 		},
 		"./canvas/create-canvas": {
-			"types": "./dist/canvas/create-canvas.d.ts",
+			"types": "./src/canvas/create-canvas.ts",
 			"default": "./dist/canvas/create-canvas.js"
 		},
 		"./canvas/create-canvas-schemas": {
-			"types": "./dist/canvas/create-canvas-schemas.d.ts",
+			"types": "./src/canvas/create-canvas-schemas.ts",
 			"default": "./dist/canvas/create-canvas-schemas.js"
 		},
 		"./patch/apply-patch": {
-			"types": "./dist/patch/apply-patch.d.ts",
+			"types": "./src/patch/apply-patch.ts",
 			"default": "./dist/patch/apply-patch.js"
 		},
 		"./patch/patch-schemas": {
-			"types": "./dist/patch/patch-schemas.d.ts",
+			"types": "./src/patch/patch-schemas.ts",
 			"default": "./dist/patch/patch-schemas.js"
 		},
 		"./patch/renamed-document": {
-			"types": "./dist/patch/renamed-document.d.ts",
+			"types": "./src/patch/renamed-document.ts",
 			"default": "./dist/patch/renamed-document.js"
 		},
 		"./families/chart/document": {
-			"types": "./dist/families/chart/document.d.ts",
+			"types": "./src/families/chart/document.ts",
 			"default": "./dist/families/chart/document.js"
 		},
 		"./families/chart/sample-chart": {
-			"types": "./dist/families/chart/sample-chart.d.ts",
+			"types": "./src/families/chart/sample-chart.ts",
 			"default": "./dist/families/chart/sample-chart.js"
 		},
 		"./families/chart/readout": {
-			"types": "./dist/families/chart/readout.d.ts",
+			"types": "./src/families/chart/readout.ts",
 			"default": "./dist/families/chart/readout.js"
 		},
 		"./families/chart/layout/value-scale": {
-			"types": "./dist/families/chart/layout/value-scale.d.ts",
+			"types": "./src/families/chart/layout/value-scale.ts",
 			"default": "./dist/families/chart/layout/value-scale.js"
 		},
 		"./families/class/document/class-schemas": {
-			"types": "./dist/families/class/document/class-schemas.d.ts",
+			"types": "./src/families/class/document/class-schemas.ts",
 			"default": "./dist/families/class/document/class-schemas.js"
 		},
 		"./families/class/document/member-text": {
-			"types": "./dist/families/class/document/member-text.d.ts",
+			"types": "./src/families/class/document/member-text.ts",
 			"default": "./dist/families/class/document/member-text.js"
 		},
 		"./families/class/document/resolve-shorthand": {
-			"types": "./dist/families/class/document/resolve-shorthand.d.ts",
+			"types": "./src/families/class/document/resolve-shorthand.ts",
 			"default": "./dist/families/class/document/resolve-shorthand.js"
 		},
 		"./families/class/document/validation": {
-			"types": "./dist/families/class/document/validation.d.ts",
+			"types": "./src/families/class/document/validation.ts",
 			"default": "./dist/families/class/document/validation.js"
 		},
 		"./families/class/fixtures": {
-			"types": "./dist/families/class/fixtures.d.ts",
+			"types": "./src/families/class/fixtures.ts",
 			"default": "./dist/families/class/fixtures.js"
 		},
 		"./families/er/document": {
-			"types": "./dist/families/er/document.d.ts",
+			"types": "./src/families/er/document.ts",
 			"default": "./dist/families/er/document.js"
 		},
 		"./families/er/sample-er": {
-			"types": "./dist/families/er/sample-er.d.ts",
+			"types": "./src/families/er/sample-er.ts",
 			"default": "./dist/families/er/sample-er.js"
 		},
 		"./families/er/fixtures": {
-			"types": "./dist/families/er/fixtures.d.ts",
+			"types": "./src/families/er/fixtures.ts",
 			"default": "./dist/families/er/fixtures.js"
 		},
 		"./families/flowchart/fixtures/crossing-fixtures": {
-			"types": "./dist/families/flowchart/fixtures/crossing-fixtures.d.ts",
+			"types": "./src/families/flowchart/fixtures/crossing-fixtures.ts",
 			"default": "./dist/families/flowchart/fixtures/crossing-fixtures.js"
 		},
 		"./families/flowchart/document/diagram-from-document": {
-			"types": "./dist/families/flowchart/document/diagram-from-document.d.ts",
+			"types": "./src/families/flowchart/document/diagram-from-document.ts",
 			"default": "./dist/families/flowchart/document/diagram-from-document.js"
 		},
 		"./families/flowchart/document/diagram-schemas": {
-			"types": "./dist/families/flowchart/document/diagram-schemas.d.ts",
+			"types": "./src/families/flowchart/document/diagram-schemas.ts",
 			"default": "./dist/families/flowchart/document/diagram-schemas.js"
 		},
 		"./families/flowchart/document/diagram-validation": {
-			"types": "./dist/families/flowchart/document/diagram-validation.d.ts",
+			"types": "./src/families/flowchart/document/diagram-validation.ts",
 			"default": "./dist/families/flowchart/document/diagram-validation.js"
 		},
 		"./families/flowchart/document/document-schemas": {
-			"types": "./dist/families/flowchart/document/document-schemas.d.ts",
+			"types": "./src/families/flowchart/document/document-schemas.ts",
 			"default": "./dist/families/flowchart/document/document-schemas.js"
 		},
 		"./families/flowchart/edits": {
-			"types": "./dist/families/flowchart/edits.d.ts",
+			"types": "./src/families/flowchart/edits.ts",
 			"default": "./dist/families/flowchart/edits.js"
 		},
 		"./families/flowchart/fixtures/group-fixtures": {
-			"types": "./dist/families/flowchart/fixtures/group-fixtures.d.ts",
+			"types": "./src/families/flowchart/fixtures/group-fixtures.ts",
 			"default": "./dist/families/flowchart/fixtures/group-fixtures.js"
 		},
 		"./families/flowchart/fixtures/lane-fixtures": {
-			"types": "./dist/families/flowchart/fixtures/lane-fixtures.d.ts",
+			"types": "./src/families/flowchart/fixtures/lane-fixtures.ts",
 			"default": "./dist/families/flowchart/fixtures/lane-fixtures.js"
 		},
 		"./families/flowchart/fixtures/routing-fixtures": {
-			"types": "./dist/families/flowchart/fixtures/routing-fixtures.d.ts",
+			"types": "./src/families/flowchart/fixtures/routing-fixtures.ts",
 			"default": "./dist/families/flowchart/fixtures/routing-fixtures.js"
 		},
 		"./families/flowchart/rules": {
-			"types": "./dist/families/flowchart/rules.d.ts",
+			"types": "./src/families/flowchart/rules.ts",
 			"default": "./dist/families/flowchart/rules.js"
 		},
 		"./families/flowchart/fixtures/zone-fixtures": {
-			"types": "./dist/families/flowchart/fixtures/zone-fixtures.d.ts",
+			"types": "./src/families/flowchart/fixtures/zone-fixtures.ts",
 			"default": "./dist/families/flowchart/fixtures/zone-fixtures.js"
 		},
 		"./families/gantt/document": {
-			"types": "./dist/families/gantt/document.d.ts",
+			"types": "./src/families/gantt/document.ts",
 			"default": "./dist/families/gantt/document.js"
 		},
 		"./families/gantt/sample-gantt": {
-			"types": "./dist/families/gantt/sample-gantt.d.ts",
+			"types": "./src/families/gantt/sample-gantt.ts",
 			"default": "./dist/families/gantt/sample-gantt.js"
 		},
 		"./families/gantt/readout": {
-			"types": "./dist/families/gantt/readout.d.ts",
+			"types": "./src/families/gantt/readout.ts",
 			"default": "./dist/families/gantt/readout.js"
 		},
 		"./families/gantt/layout/chart-plan": {
-			"types": "./dist/families/gantt/layout/chart-plan.d.ts",
+			"types": "./src/families/gantt/layout/chart-plan.ts",
 			"default": "./dist/families/gantt/layout/chart-plan.js"
 		},
 		"./families/journey/document": {
-			"types": "./dist/families/journey/document.d.ts",
+			"types": "./src/families/journey/document.ts",
 			"default": "./dist/families/journey/document.js"
 		},
 		"./families/journey/sample-journey": {
-			"types": "./dist/families/journey/sample-journey.d.ts",
+			"types": "./src/families/journey/sample-journey.ts",
 			"default": "./dist/families/journey/sample-journey.js"
 		},
 		"./families/journey/fixtures": {
-			"types": "./dist/families/journey/fixtures.d.ts",
+			"types": "./src/families/journey/fixtures.ts",
 			"default": "./dist/families/journey/fixtures.js"
 		},
 		"./families/journey/readout": {
-			"types": "./dist/families/journey/readout.d.ts",
+			"types": "./src/families/journey/readout.ts",
 			"default": "./dist/families/journey/readout.js"
 		},
 		"./families/mindmap/document": {
-			"types": "./dist/families/mindmap/document.d.ts",
+			"types": "./src/families/mindmap/document.ts",
 			"default": "./dist/families/mindmap/document.js"
 		},
 		"./families/mindmap/sample-mindmap": {
-			"types": "./dist/families/mindmap/sample-mindmap.d.ts",
+			"types": "./src/families/mindmap/sample-mindmap.ts",
 			"default": "./dist/families/mindmap/sample-mindmap.js"
 		},
 		"./families/mindmap/readout": {
-			"types": "./dist/families/mindmap/readout.d.ts",
+			"types": "./src/families/mindmap/readout.ts",
 			"default": "./dist/families/mindmap/readout.js"
 		},
 		"./families/mindmap/render": {
-			"types": "./dist/families/mindmap/render.d.ts",
+			"types": "./src/families/mindmap/render.ts",
 			"default": "./dist/families/mindmap/render.js"
 		},
 		"./families/org-chart/document": {
-			"types": "./dist/families/org-chart/document.d.ts",
+			"types": "./src/families/org-chart/document.ts",
 			"default": "./dist/families/org-chart/document.js"
 		},
 		"./families/org-chart/sample-org-chart": {
-			"types": "./dist/families/org-chart/sample-org-chart.d.ts",
+			"types": "./src/families/org-chart/sample-org-chart.ts",
 			"default": "./dist/families/org-chart/sample-org-chart.js"
 		},
 		"./families/org-chart/fixtures": {
-			"types": "./dist/families/org-chart/fixtures.d.ts",
+			"types": "./src/families/org-chart/fixtures.ts",
 			"default": "./dist/families/org-chart/fixtures.js"
 		},
 		"./families/org-chart/readout": {
-			"types": "./dist/families/org-chart/readout.d.ts",
+			"types": "./src/families/org-chart/readout.ts",
 			"default": "./dist/families/org-chart/readout.js"
 		},
 		"./families/quadrant/document": {
-			"types": "./dist/families/quadrant/document.d.ts",
+			"types": "./src/families/quadrant/document.ts",
 			"default": "./dist/families/quadrant/document.js"
 		},
 		"./families/quadrant/sample-quadrant": {
-			"types": "./dist/families/quadrant/sample-quadrant.d.ts",
+			"types": "./src/families/quadrant/sample-quadrant.ts",
 			"default": "./dist/families/quadrant/sample-quadrant.js"
 		},
 		"./families/quadrant/readout": {
-			"types": "./dist/families/quadrant/readout.d.ts",
+			"types": "./src/families/quadrant/readout.ts",
 			"default": "./dist/families/quadrant/readout.js"
 		},
 		"./families/sankey/document": {
-			"types": "./dist/families/sankey/document.d.ts",
+			"types": "./src/families/sankey/document.ts",
 			"default": "./dist/families/sankey/document.js"
 		},
 		"./families/sankey/sample-sankey": {
-			"types": "./dist/families/sankey/sample-sankey.d.ts",
+			"types": "./src/families/sankey/sample-sankey.ts",
 			"default": "./dist/families/sankey/sample-sankey.js"
 		},
 		"./families/sankey/fixtures": {
-			"types": "./dist/families/sankey/fixtures.d.ts",
+			"types": "./src/families/sankey/fixtures.ts",
 			"default": "./dist/families/sankey/fixtures.js"
 		},
 		"./families/sankey/layout/label-text": {
-			"types": "./dist/families/sankey/layout/label-text.d.ts",
+			"types": "./src/families/sankey/layout/label-text.ts",
 			"default": "./dist/families/sankey/layout/label-text.js"
 		},
 		"./families/sankey/layout/sankey-layout": {
-			"types": "./dist/families/sankey/layout/sankey-layout.d.ts",
+			"types": "./src/families/sankey/layout/sankey-layout.ts",
 			"default": "./dist/families/sankey/layout/sankey-layout.js"
 		},
 		"./families/sankey/layout/sankey-metrics": {
-			"types": "./dist/families/sankey/layout/sankey-metrics.d.ts",
+			"types": "./src/families/sankey/layout/sankey-metrics.ts",
 			"default": "./dist/families/sankey/layout/sankey-metrics.js"
 		},
 		"./families/sankey/readout": {
-			"types": "./dist/families/sankey/readout.d.ts",
+			"types": "./src/families/sankey/readout.ts",
 			"default": "./dist/families/sankey/readout.js"
 		},
 		"./families/sequence/document": {
-			"types": "./dist/families/sequence/document.d.ts",
+			"types": "./src/families/sequence/document.ts",
 			"default": "./dist/families/sequence/document.js"
 		},
 		"./families/sequence/sample-sequence": {
-			"types": "./dist/families/sequence/sample-sequence.d.ts",
+			"types": "./src/families/sequence/sample-sequence.ts",
 			"default": "./dist/families/sequence/sample-sequence.js"
 		},
 		"./families/sequence/render": {
-			"types": "./dist/families/sequence/render.d.ts",
+			"types": "./src/families/sequence/render.ts",
 			"default": "./dist/families/sequence/render.js"
 		},
 		"./families/sequence/rules": {
-			"types": "./dist/families/sequence/rules.d.ts",
+			"types": "./src/families/sequence/rules.ts",
 			"default": "./dist/families/sequence/rules.js"
 		},
 		"./families/state-machine/document": {
-			"types": "./dist/families/state-machine/document.d.ts",
+			"types": "./src/families/state-machine/document.ts",
 			"default": "./dist/families/state-machine/document.js"
 		},
 		"./families/state-machine/sample-state-machine": {
-			"types": "./dist/families/state-machine/sample-state-machine.d.ts",
+			"types": "./src/families/state-machine/sample-state-machine.ts",
 			"default": "./dist/families/state-machine/sample-state-machine.js"
 		},
 		"./families/timeline/document": {
-			"types": "./dist/families/timeline/document.d.ts",
+			"types": "./src/families/timeline/document.ts",
 			"default": "./dist/families/timeline/document.js"
 		},
 		"./families/timeline/sample-timeline": {
-			"types": "./dist/families/timeline/sample-timeline.d.ts",
+			"types": "./src/families/timeline/sample-timeline.ts",
 			"default": "./dist/families/timeline/sample-timeline.js"
 		},
 		"./families/timeline/readout": {
-			"types": "./dist/families/timeline/readout.d.ts",
+			"types": "./src/families/timeline/readout.ts",
 			"default": "./dist/families/timeline/readout.js"
 		},
 		"./families/venn/document": {
-			"types": "./dist/families/venn/document.d.ts",
+			"types": "./src/families/venn/document.ts",
 			"default": "./dist/families/venn/document.js"
 		},
 		"./families/venn/sample-venn": {
-			"types": "./dist/families/venn/sample-venn.d.ts",
+			"types": "./src/families/venn/sample-venn.ts",
 			"default": "./dist/families/venn/sample-venn.js"
 		},
 		"./families/venn/fixtures": {
-			"types": "./dist/families/venn/fixtures.d.ts",
+			"types": "./src/families/venn/fixtures.ts",
 			"default": "./dist/families/venn/fixtures.js"
 		},
 		"./families/venn/layout": {
-			"types": "./dist/families/venn/layout.d.ts",
+			"types": "./src/families/venn/layout.ts",
 			"default": "./dist/families/venn/layout.js"
 		},
 		"./families/venn/readout": {
-			"types": "./dist/families/venn/readout.d.ts",
+			"types": "./src/families/venn/readout.ts",
 			"default": "./dist/families/venn/readout.js"
 		},
 		"./families/wireframe/document/validation": {
-			"types": "./dist/families/wireframe/document/validation.d.ts",
+			"types": "./src/families/wireframe/document/validation.ts",
 			"default": "./dist/families/wireframe/document/validation.js"
 		},
 		"./families/wireframe/document/wireframe-schemas": {
-			"types": "./dist/families/wireframe/document/wireframe-schemas.d.ts",
+			"types": "./src/families/wireframe/document/wireframe-schemas.ts",
 			"default": "./dist/families/wireframe/document/wireframe-schemas.js"
 		},
 		"./families/wireframe/fixtures": {
-			"types": "./dist/families/wireframe/fixtures.d.ts",
+			"types": "./src/families/wireframe/fixtures.ts",
 			"default": "./dist/families/wireframe/fixtures.js"
 		},
 		"./families/wireframe/layout/screen-layout": {
-			"types": "./dist/families/wireframe/layout/screen-layout.d.ts",
+			"types": "./src/families/wireframe/layout/screen-layout.ts",
 			"default": "./dist/families/wireframe/layout/screen-layout.js"
 		},
 		"./families/wireframe/readout": {
-			"types": "./dist/families/wireframe/readout.d.ts",
+			"types": "./src/families/wireframe/readout.ts",
 			"default": "./dist/families/wireframe/readout.js"
 		},
 		"./families/wireframe/render/render-wireframe": {
-			"types": "./dist/families/wireframe/render/render-wireframe.d.ts",
+			"types": "./src/families/wireframe/render/render-wireframe.ts",
 			"default": "./dist/families/wireframe/render/render-wireframe.js"
 		},
 		"./generate/generation-request": {
-			"types": "./dist/generate/generation-request.d.ts",
+			"types": "./src/generate/generation-request.ts",
 			"default": "./dist/generate/generation-request.js"
 		},
 		"./generate/parse-answer": {
-			"types": "./dist/generate/parse-answer.d.ts",
+			"types": "./src/generate/parse-answer.ts",
 			"default": "./dist/generate/parse-answer.js"
 		},
 		"./generate/model-client": {
-			"types": "./dist/generate/model-client.d.ts",
+			"types": "./src/generate/model-client.ts",
 			"default": "./dist/generate/model-client.js"
 		},
 		"./generate/generation-budget": {
-			"types": "./dist/generate/generation-budget.d.ts",
+			"types": "./src/generate/generation-budget.ts",
 			"default": "./dist/generate/generation-budget.js"
 		},
 		"./generate/cloudflare-gateway-chat": {
-			"types": "./dist/generate/cloudflare-gateway-chat.d.ts",
+			"types": "./src/generate/cloudflare-gateway-chat.ts",
 			"default": "./dist/generate/cloudflare-gateway-chat.js"
 		},
 		"./generate/generate-schemas": {
-			"types": "./dist/generate/generate-schemas.d.ts",
+			"types": "./src/generate/generate-schemas.ts",
 			"default": "./dist/generate/generate-schemas.js"
 		},
 		"./generate/generation-errors": {
-			"types": "./dist/generate/generation-errors.d.ts",
+			"types": "./src/generate/generation-errors.ts",
 			"default": "./dist/generate/generation-errors.js"
 		},
 		"./generate/family-narrowing": {
-			"types": "./dist/generate/family-narrowing.d.ts",
+			"types": "./src/generate/family-narrowing.ts",
 			"default": "./dist/generate/family-narrowing.js"
 		},
 		"./generate/answer-envelope": {
-			"types": "./dist/generate/answer-envelope.d.ts",
+			"types": "./src/generate/answer-envelope.ts",
 			"default": "./dist/generate/answer-envelope.js"
 		},
 		"./generate/offered-logos": {
-			"types": "./dist/generate/offered-logos.d.ts",
+			"types": "./src/generate/offered-logos.ts",
 			"default": "./dist/generate/offered-logos.js"
 		},
 		"./generate/generation-prompt": {
-			"types": "./dist/generate/generation-prompt.d.ts",
+			"types": "./src/generate/generation-prompt.ts",
 			"default": "./dist/generate/generation-prompt.js"
 		},
 		"./generate/requested-styles": {
-			"types": "./dist/generate/requested-styles.d.ts",
+			"types": "./src/generate/requested-styles.ts",
 			"default": "./dist/generate/requested-styles.js"
 		},
 		"./graph/crossing-counts": {
-			"types": "./dist/graph/crossing-counts.d.ts",
+			"types": "./src/graph/crossing-counts.ts",
 			"default": "./dist/graph/crossing-counts.js"
 		},
 		"./graph/render-graph/render-graph": {
-			"types": "./dist/graph/render-graph/render-graph.d.ts",
+			"types": "./src/graph/render-graph/render-graph.ts",
 			"default": "./dist/graph/render-graph/render-graph.js"
 		},
 		"./families/class/render": {
-			"types": "./dist/families/class/render.d.ts",
+			"types": "./src/families/class/render.ts",
 			"default": "./dist/families/class/render.js"
 		},
 		"./family-registry": {
-			"types": "./dist/family-registry.d.ts",
+			"types": "./src/family-registry.ts",
 			"default": "./dist/family-registry.js"
 		},
 		"./ids": {
-			"types": "./dist/ids.d.ts",
+			"types": "./src/ids.ts",
 			"default": "./dist/ids.js"
 		},
 		"./families/sequence/build": {
-			"types": "./dist/families/sequence/build.d.ts",
+			"types": "./src/families/sequence/build.ts",
 			"default": "./dist/families/sequence/build.js"
 		},
 		"./families/sequence/fixtures": {
-			"types": "./dist/families/sequence/fixtures.d.ts",
+			"types": "./src/families/sequence/fixtures.ts",
 			"default": "./dist/families/sequence/fixtures.js"
 		},
 		"./families/sequence/layout": {
-			"types": "./dist/families/sequence/layout.d.ts",
+			"types": "./src/families/sequence/layout.ts",
 			"default": "./dist/families/sequence/layout.js"
 		},
 		"./families/flowchart/fixtures": {
-			"types": "./dist/families/flowchart/fixtures/index.d.ts",
+			"types": "./src/families/flowchart/fixtures/index.ts",
 			"default": "./dist/families/flowchart/fixtures/index.js"
 		},
 		"./families/flowchart/render": {
-			"types": "./dist/families/flowchart/render.d.ts",
+			"types": "./src/families/flowchart/render.ts",
 			"default": "./dist/families/flowchart/render.js"
 		},
 		"./graph/graph-input": {
-			"types": "./dist/graph/graph-input.d.ts",
+			"types": "./src/graph/graph-input.ts",
 			"default": "./dist/graph/graph-input.js"
 		},
 		"./http-endpoints": {
-			"types": "./dist/http-endpoints.d.ts",
+			"types": "./src/http-endpoints.ts",
 			"default": "./dist/http-endpoints.js"
 		},
 		"./families/flowchart/build": {
-			"types": "./dist/families/flowchart/build.d.ts",
+			"types": "./src/families/flowchart/build.ts",
 			"default": "./dist/families/flowchart/build.js"
 		},
 		"./families/flowchart/document/sample-flowchart": {
-			"types": "./dist/families/flowchart/document/sample-flowchart.d.ts",
+			"types": "./src/families/flowchart/document/sample-flowchart.ts",
 			"default": "./dist/families/flowchart/document/sample-flowchart.js"
 		},
 		"./families/class/document/sample-class-diagram": {
-			"types": "./dist/families/class/document/sample-class-diagram.d.ts",
+			"types": "./src/families/class/document/sample-class-diagram.ts",
 			"default": "./dist/families/class/document/sample-class-diagram.js"
 		},
 		"./families/wireframe/document/sample-wireframe": {
-			"types": "./dist/families/wireframe/document/sample-wireframe.d.ts",
+			"types": "./src/families/wireframe/document/sample-wireframe.ts",
 			"default": "./dist/families/wireframe/document/sample-wireframe.js"
 		}
 	},

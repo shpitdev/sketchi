@@ -30,10 +30,10 @@ export function finitePointTuple(value: unknown): [number, number] | null {
 }
 
 export function elementBounds(element: ExcalidrawElement): ElementBounds | null {
-	const x = numericValue(element.x);
-	const y = numericValue(element.y);
-	const width = numericValue(element.width);
-	const height = numericValue(element.height);
+	const x = numericValue(element["x"]);
+	const y = numericValue(element["y"]);
+	const width = numericValue(element["width"]);
+	const height = numericValue(element["height"]);
 
 	return x === null || y === null || width === null || height === null
 		? null
@@ -43,11 +43,11 @@ export function elementBounds(element: ExcalidrawElement): ElementBounds | null 
 export function bindableShape(element: ExcalidrawElement | undefined): BindableShape | undefined {
 	const bounds = element ? elementBounds(element) : null;
 	if (!element || !bounds) return undefined;
-	const roundness = element.roundness;
+	const roundness = element["roundness"];
 	return {
 		...bounds,
 		type: element.type,
-		angle: numericValue(element.angle) ?? 0,
+		angle: numericValue(element["angle"]) ?? 0,
 		roundness:
 			roundness !== null &&
 			typeof roundness === "object" &&

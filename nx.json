@@ -140,7 +140,6 @@
 		},
 		"typecheck": {
 			"inputs": ["default", "^production"],
-			"dependsOn": ["^build"],
 			"cache": true,
 			"outputs": []
 		}

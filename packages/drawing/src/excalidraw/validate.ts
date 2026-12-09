@@ -55,7 +55,7 @@ export interface ExcalidrawSceneValidationResult {
 }
 
 function hasBoundElement(element: ExcalidrawElement, id: string, type: string): boolean {
-	const boundElements = element.boundElements;
+	const boundElements = element["boundElements"];
 	if (!Array.isArray(boundElements)) {
 		return false;
 	}
@@ -126,7 +126,7 @@ function overlapRoute(
 	elementsById: ReadonlyMap<string, ExcalidrawElement>,
 ): RoutePoint[] {
 	const points = absoluteArrowPoints(element);
-	if (element.elbowed !== true) return points;
+	if (element["elbowed"] !== true) return points;
 	const index = key === "startBinding" ? 0 : points.length - 1;
 	const step = key === "startBinding" ? 1 : -1;
 	const point = points[index];
@@ -339,7 +339,7 @@ function overlappingArrowSegments(
 }
 
 function isIconPart(element: ExcalidrawElement): boolean {
-	const customData = element.customData;
+	const customData = element["customData"];
 	return (
 		customData !== null &&
 		typeof customData === "object" &&
@@ -354,7 +354,7 @@ function isConnector(element: ExcalidrawElement): boolean {
 function isBindableShape(element: ExcalidrawElement): boolean {
 	if (isIconPart(element)) return false;
 	if (SHAPE_TYPES.has(element.type) || element.type === "frame") return true;
-	const customData = element.customData;
+	const customData = element["customData"];
 	return (
 		element.type === "line" &&
 		customData !== null &&
@@ -374,7 +374,7 @@ function arrowSegmentsThroughShapes(
 	const order = new Map(elements.map((element, index) => [element.id, index]));
 	const frameOf = new Map(
 		elements.flatMap((element) =>
-			typeof element.frameId === "string" ? [[element.id, element.frameId] as const] : [],
+			typeof element["frameId"] === "string" ? [[element.id, element["frameId"]] as const] : [],
 		),
 	);
 	const issues: ExcalidrawSceneValidationIssue[] = [];
@@ -477,24 +477,24 @@ function hiddenUnder(
 function paintsOver(element: ExcalidrawElement): boolean {
 	return (
 		element.type !== "frame" &&
-		typeof element.backgroundColor === "string" &&
-		element.backgroundColor !== "transparent" &&
-		(typeof element.opacity !== "number" || element.opacity > 0)
+		typeof element["backgroundColor"] === "string" &&
+		element["backgroundColor"] !== "transparent" &&
+		(typeof element["opacity"] !== "number" || element["opacity"] > 0)
 	);
 }
 
 function isCrossableRendererShape(element: ExcalidrawElement): boolean {
-	const customData = element.customData;
+	const customData = element["customData"];
 	if (customData === null || typeof customData !== "object") return false;
 	const role = (customData as Record<string, unknown>)["sketchiRendererRole"];
 	return CANVAS_CROSSABLE_RENDERER_ROLES.some((candidate) => candidate === role);
 }
 
 function arrowEndpoint(element: ExcalidrawElement, key: BindingKey) {
-	const x = numericValue(element.x) ?? 0;
-	const y = numericValue(element.y) ?? 0;
-	const points = Array.isArray(element.points)
-		? element.points
+	const x = numericValue(element["x"]) ?? 0;
+	const y = numericValue(element["y"]) ?? 0;
+	const points = Array.isArray(element["points"])
+		? element["points"]
 				.map(finitePointTuple)
 				.filter((point): point is [number, number] => Boolean(point))
 		: [];
@@ -537,7 +537,7 @@ function endpointMeetsShape(
 	if (!target || !isExcalidrawBindableType(target.type)) {
 		return target !== undefined && pointOnBox(endpoint, target);
 	}
-	const elbowed = element.elbowed === true;
+	const elbowed = element["elbowed"] === true;
 	const binding = bindingFocus(element, key);
 	const offset = excalidrawOutlineDistance(target, point);
 	if (offset === null || offset < -REACH_TOLERANCE) {
@@ -589,10 +589,10 @@ function fixedPointResolvesToEndpoint(
 }
 
 function absoluteArrowPoints(element: ExcalidrawElement): { x: number; y: number }[] {
-	const x = numericValue(element.x) ?? 0;
-	const y = numericValue(element.y) ?? 0;
-	return Array.isArray(element.points)
-		? element.points
+	const x = numericValue(element["x"]) ?? 0;
+	const y = numericValue(element["y"]) ?? 0;
+	return Array.isArray(element["points"])
+		? element["points"]
 				.map(finitePointTuple)
 				.filter((point): point is [number, number] => point !== null)
 				.map(([px, py]) => ({ x: x + px, y: y + py }))
@@ -614,9 +614,9 @@ export function validateExcalidrawScene(scene: ExcalidrawScene): ExcalidrawScene
 	for (const element of scene.elements) {
 		if (
 			element.type === "image" &&
-			(typeof element.fileId !== "string" ||
+			(typeof element["fileId"] !== "string" ||
 				!scene.files ||
-				!Object.hasOwn(scene.files, element.fileId))
+				!Object.hasOwn(scene.files, element["fileId"]))
 		) {
 			issues.push({
 				code: "missing-image-file",
@@ -626,9 +626,13 @@ export function validateExcalidrawScene(scene: ExcalidrawScene): ExcalidrawScene
 		}
 
 		if (isConnector(element)) {
-			const isElbowed = element.elbowed === true;
+			const isElbowed = element["elbowed"] === true;
 
-			if (isElbowed && element.fixedSegments !== null && !Array.isArray(element.fixedSegments)) {
+			if (
+				isElbowed &&
+				element["fixedSegments"] !== null &&
+				!Array.isArray(element["fixedSegments"])
+			) {
 				issues.push({
 					code: "invalid-elbow-binding",
 					elementId: element.id,
@@ -682,7 +686,7 @@ export function validateExcalidrawScene(scene: ExcalidrawScene): ExcalidrawScene
 		}
 
 		if (element.type === "text") {
-			const containerId = element.containerId;
+			const containerId = element["containerId"];
 			if (typeof containerId !== "string") {
 				continue;
 			}
@@ -700,11 +704,11 @@ export function validateExcalidrawScene(scene: ExcalidrawScene): ExcalidrawScene
 			// A label box may reach into the fontSize/2 canvas padding on each side
 			// (see boundLabelWidth) without its glyphs leaving the container.
 			const textWidth =
-				(typeof element.width === "number" ? element.width : 0) -
-				(typeof element.fontSize === "number" ? element.fontSize : 0);
-			const textHeightValue = typeof element.height === "number" ? element.height : 0;
-			const containerWidth = typeof container.width === "number" ? container.width : 0;
-			const containerHeight = typeof container.height === "number" ? container.height : 0;
+				(typeof element["width"] === "number" ? element["width"] : 0) -
+				(typeof element["fontSize"] === "number" ? element["fontSize"] : 0);
+			const textHeightValue = typeof element["height"] === "number" ? element["height"] : 0;
+			const containerWidth = typeof container["width"] === "number" ? container["width"] : 0;
+			const containerHeight = typeof container["height"] === "number" ? container["height"] : 0;
 
 			if (
 				isBindableShape(container) &&

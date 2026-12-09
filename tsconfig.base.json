@@ -397,7 +397,6 @@
         ]
       }
     ],
-    "composite": true,
-    "disableSourceOfProjectReferenceRedirect": true
+    "composite": true
   }
 }

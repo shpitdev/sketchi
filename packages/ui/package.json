@@ -3,16 +3,20 @@
 	"private": true,
 	"type": "module",
 	"exports": {
+		"./components/sketchi-wordmark-ink": {
+			"types": "./src/components/sketchi-wordmark-ink.ts",
+			"default": "./dist/components/sketchi-wordmark-ink.js"
+		},
 		"./components/*": {
-			"types": "./dist/components/*.d.ts",
+			"types": "./src/components/*.tsx",
 			"default": "./dist/components/*.js"
 		},
 		"./lib/browser-actions": {
-			"types": "./dist/lib/browser-actions.d.ts",
+			"types": "./src/lib/browser-actions.ts",
 			"default": "./dist/lib/browser-actions.js"
 		},
 		"./lib/utils": {
-			"types": "./dist/lib/utils.d.ts",
+			"types": "./src/lib/utils.ts",
 			"default": "./dist/lib/utils.js"
 		}
 	},

@@ -64,16 +64,6 @@ for (const slug of brands) {
 
 mkdirSync(distRoot, { recursive: true });
 writeFileSync(resolve(distRoot, "native-icons.json"), `${JSON.stringify(recipes)}\n`, "utf8");
-writeFileSync(
-	resolve(distRoot, "native-icons.d.ts"),
-	[
-		"/** Hand-drawn icon recipes keyed by slug; diagram packages validate and draw them. */",
-		"declare const nativeIcons: Readonly<Record<string, unknown>>;",
-		"export default nativeIcons;",
-		"",
-	].join("\n"),
-	"utf8",
-);
 
 process.stdout.write(
 	`Built ${CONCEPT_ICONS.length} concept and ${brands.length} brand icon recipes into packages/icons/catalog/dist.\n`,

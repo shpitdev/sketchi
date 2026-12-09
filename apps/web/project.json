@@ -29,7 +29,7 @@
 		"typecheck": {
 			"executor": "nx:run-commands",
 			"options": {
-				"commands": ["effect-tsgo tsc@7.0.2 -p apps/web/tsconfig.app.json --noEmit"],
+				"commands": ["effect-tsgo tsc@7.0.2 -p apps/web/tsconfig.check.json --noEmit"],
 				"parallel": false
 			}
 		},

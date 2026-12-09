@@ -36,16 +36,6 @@ await Promise.all(
 	),
 );
 await writeFile(resolve(distRoot, "node-logo-svgs.json"), `${JSON.stringify(svgs)}\n`, "utf8");
-await writeFile(
-	resolve(distRoot, "node-logo-svgs.d.ts"),
-	[
-		"/** Normalized SVG markup for every node-logo slug. */",
-		"declare const nodeLogoSvgs: Readonly<Record<string, string>>;",
-		"export default nodeLogoSvgs;",
-		"",
-	].join("\n"),
-	"utf8",
-);
 
 process.stdout.write(
 	`Built ${Object.keys(svgs).length} node logos and ${Object.keys(wordmarks).length} wordmarks into packages/icons/catalog/dist.\n`,
