@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.app.json",
+  "compilerOptions": {
+    "composite": false,
+    "incremental": false,
+    "rootDir": "../..",
+    "importHelpers": false,
+    "declaration": false,
+    "declarationMap": false
+  },
+  "references": []
+}

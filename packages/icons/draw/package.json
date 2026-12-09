@@ -3,14 +3,13 @@
 	"private": true,
 	"type": "module",
 	"main": "./dist/index.js",
-	"types": "./dist/index.d.ts",
 	"exports": {
 		".": {
-			"types": "./dist/index.d.ts",
+			"types": "./src/index.ts",
 			"default": "./dist/index.js"
 		},
 		"./http-api": {
-			"types": "./dist/http-api.d.ts",
+			"types": "./src/http-api.ts",
 			"default": "./dist/http-api.js"
 		}
 	},

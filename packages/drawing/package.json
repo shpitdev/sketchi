@@ -3,22 +3,21 @@
 	"private": true,
 	"type": "module",
 	"main": "./dist/index.js",
-	"types": "./dist/index.d.ts",
 	"exports": {
 		".": {
-			"types": "./dist/index.d.ts",
+			"types": "./src/index.ts",
 			"default": "./dist/index.js"
 		},
 		"./excalidraw": {
-			"types": "./dist/excalidraw/index.d.ts",
+			"types": "./src/excalidraw/index.ts",
 			"default": "./dist/excalidraw/index.js"
 		},
 		"./artifacts": {
-			"types": "./dist/artifacts.d.ts",
+			"types": "./src/artifacts.ts",
 			"default": "./dist/artifacts.js"
 		},
 		"./headless-dom": {
-			"types": "./dist/headless-dom.d.ts",
+			"types": "./src/headless-dom.ts",
 			"default": "./dist/headless-dom.js"
 		}
 	},

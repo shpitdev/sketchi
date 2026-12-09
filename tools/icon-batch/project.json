@@ -21,9 +21,8 @@
 		},
 		"typecheck": {
 			"executor": "nx:run-commands",
-			"dependsOn": ["^build"],
 			"options": {
-				"commands": ["effect-tsgo tsc@7.0.2 -p tools/icon-batch/tsconfig.app.json --noEmit"],
+				"commands": ["effect-tsgo tsc@7.0.2 -p tools/icon-batch/tsconfig.check.json --noEmit"],
 				"parallel": false
 			}
 		}

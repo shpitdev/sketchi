@@ -1,6 +1,4 @@
 // Sketchi's single lint gate: type-aware Oxlint over the whole repository.
-// `pnpm nx run ops:check-lint` builds package declarations first, because type-aware rules
-// resolve workspace packages through their built `dist` types (as typecheck does).
 {
 	"$schema": "./node_modules/oxlint/configuration_schema.json",
 	"plugins": [

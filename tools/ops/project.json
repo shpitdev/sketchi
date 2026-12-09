@@ -40,13 +40,7 @@
 			"outputs": [],
 			"options": {
 				"command": "effect-tsgo oxlint && knip"
-			},
-			"dependsOn": [
-				{
-					"projects": ["tag:scope:package"],
-					"target": "build"
-				}
-			]
+			}
 		},
 		"check-format": {
 			"executor": "nx:run-commands",
@@ -81,13 +75,7 @@
 			"outputs": [],
 			"options": {
 				"command": "effect-tsgo tsc@7.0.2 -p tools/tsconfig.json --noEmit"
-			},
-			"dependsOn": [
-				{
-					"projects": ["tag:scope:package"],
-					"target": "build"
-				}
-			]
+			}
 		},
 		"check-workflows": {
 			"executor": "nx:run-commands",

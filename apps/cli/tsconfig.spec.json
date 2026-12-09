@@ -4,6 +4,7 @@
     "outDir": "../../dist/out-tsc",
     "types": ["vitest/globals", "vitest/importMeta", "vite/client", "node"],
     "noEmit": true,
+    "importHelpers": false,
     "declaration": false,
     "declarationMap": false,
     "composite": false,

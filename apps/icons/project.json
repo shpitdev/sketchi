@@ -64,7 +64,7 @@
 		"typecheck": {
 			"executor": "nx:run-commands",
 			"options": {
-				"commands": ["effect-tsgo tsc@7.0.2 -p apps/icons/tsconfig.app.json --noEmit"],
+				"commands": ["effect-tsgo tsc@7.0.2 -p apps/icons/tsconfig.check.json --noEmit"],
 				"parallel": false
 			}
 		}

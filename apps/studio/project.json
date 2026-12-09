@@ -38,7 +38,7 @@
 		"typecheck": {
 			"executor": "nx:run-commands",
 			"options": {
-				"commands": ["effect-tsgo tsc@7.0.2 -p apps/studio/tsconfig.app.json --noEmit"],
+				"commands": ["effect-tsgo tsc@7.0.2 -p apps/studio/tsconfig.check.json --noEmit"],
 				"parallel": false
 			}
 		},

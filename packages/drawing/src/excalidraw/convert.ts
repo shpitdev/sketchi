@@ -71,7 +71,7 @@ function withoutStraightThroughPoints(route: readonly Point[]): Point[] {
 // Only an elbow arrow's fixed point keeps an end on its row when the shape
 // moves off the line's axis; a focus keeps only the line's aim.
 function holdsRows(element: ExcalidrawElement | undefined): boolean {
-	const customData = element?.customData;
+	const customData = element?.["customData"];
 	if (customData === null || typeof customData !== "object") return false;
 	const role = (customData as Record<string, unknown>)["sketchiRendererRole"];
 	return role === "er-table" || role === "class-box";
@@ -936,7 +936,7 @@ function buildElements(
 			usedElementIds,
 		});
 		if (icon.length === 0) continue;
-		shape.groupIds = [logoGroupId(node), ...(node.groupIds ?? [])];
+		shape["groupIds"] = [logoGroupId(node), ...(node.groupIds ?? [])];
 		for (const part of icon) generatedSourceIds.set(part.id, node.id);
 		logoNodesById.set(node.id, node);
 		elements.push(...icon);
@@ -948,7 +948,7 @@ function buildElements(
 			scene,
 		});
 		const arrowIds = arrowsByElement.get(frame.id) ?? [];
-		renderedFrame.boundElements = arrowIds.length
+		renderedFrame["boundElements"] = arrowIds.length
 			? arrowIds.map((id) => ({ id, type: "arrow" }))
 			: null;
 		if (frame.nodeId !== undefined) shapeElementsByNodeId.set(frame.nodeId, renderedFrame);
@@ -996,7 +996,7 @@ function buildElements(
 		});
 		const logoNode = containerNode ? logoNodesById.get(containerNode.id) : undefined;
 		if (logoNode) {
-			label.groupIds = [logoGroupId(logoNode), ...(text.groupIds ?? [])];
+			label["groupIds"] = [logoGroupId(logoNode), ...(text.groupIds ?? [])];
 		}
 		elements.push(label);
 	}
@@ -1071,7 +1071,7 @@ function applyZOrder(
 	let previousIndex: string | null = null;
 	for (const element of elements) {
 		const index = generateKeyBetween(previousIndex, null);
-		element.index = index;
+		element["index"] = index;
 		previousIndex = index;
 	}
 }

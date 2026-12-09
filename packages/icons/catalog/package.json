@@ -3,36 +3,35 @@
 	"private": true,
 	"type": "module",
 	"main": "./dist/index.js",
-	"types": "./dist/index.d.ts",
 	"exports": {
 		".": {
-			"types": "./dist/index.d.ts",
+			"types": "./src/index.ts",
 			"default": "./dist/index.js"
 		},
 		"./catalog": {
-			"types": "./dist/catalog.d.ts",
+			"types": "./src/catalog.ts",
 			"default": "./dist/catalog.js"
 		},
 		"./concepts": {
-			"types": "./dist/concepts.d.ts",
+			"types": "./src/concepts.ts",
 			"default": "./dist/concepts.js"
 		},
 		"./node-logo-svgs": {
-			"types": "./dist/node-logo-svgs.d.ts",
+			"types": "./types/node-logo-svgs.d.ts",
 			"default": "./dist/node-logo-svgs.json"
 		},
 		"./native-icons": {
-			"types": "./dist/native-icons.d.ts",
+			"types": "./types/native-icons.d.ts",
 			"default": "./dist/native-icons.json"
 		},
 		"./look-alikes": {
-			"types": "./dist/look-alikes.d.ts",
+			"types": "./src/look-alikes.ts",
 			"default": "./dist/look-alikes.js"
 		},
 		"./svg/*": "./svg/*",
 		"./package.json": "./package.json",
 		"./http-api": {
-			"types": "./dist/http-api.d.ts",
+			"types": "./src/http-api.ts",
 			"default": "./dist/http-api.js"
 		}
 	},

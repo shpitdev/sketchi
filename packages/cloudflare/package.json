@@ -4,15 +4,15 @@
 	"type": "module",
 	"exports": {
 		"./ai-gateway": {
-			"types": "./dist/ai-gateway.d.ts",
+			"types": "./src/ai-gateway.ts",
 			"default": "./dist/ai-gateway.js"
 		},
 		"./mcp-http": {
-			"types": "./dist/mcp-http.d.ts",
+			"types": "./src/mcp-http.ts",
 			"default": "./dist/mcp-http.js"
 		},
 		"./jev-workers-ai": {
-			"types": "./dist/jev-workers-ai.d.ts",
+			"types": "./src/jev-workers-ai.ts",
 			"default": "./dist/jev-workers-ai.js"
 		}
 	},
