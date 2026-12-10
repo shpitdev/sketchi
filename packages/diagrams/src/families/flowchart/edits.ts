@@ -123,6 +123,7 @@ type Mutable = {
 };
 
 const pairKey = (source: string, target: string) => `${source}\u0000${target}`;
+const branchLabelKey = (label: string | undefined) => label?.trim() ?? "";
 
 function singlePairs(edges: readonly FlowchartDocumentEdge[], firstBranch = 0): Edge[] {
 	return edges.flatMap(([from, to, label], index) =>
@@ -766,12 +767,11 @@ function applyConnect(
 			[edgeRef(session, written, `${at}.edges[${edgeIndexAt}]`)],
 			session.nextBranch++,
 		);
-		// A connect joins the source's existing branch with this label, whether
-		const labelKey = (label: string | undefined) => label?.trim().toLowerCase() ?? "";
 		const existingBranches = new Map<string, Edge>();
 		for (const pair of pairs) {
 			const branch = state.edges.find(
-				(edge) => edge.source === pair.source && labelKey(edge.label) === labelKey(pair.label),
+				(edge) =>
+					edge.source === pair.source && branchLabelKey(edge.label) === branchLabelKey(pair.label),
 			);
 			if (branch) existingBranches.set(pair.source, branch);
 		}
@@ -838,7 +838,6 @@ function applyDisconnect(
 // reaching the target keeps it, so no branch is lost.
 function dropReplacedBridges(session: EditSession): void {
 	const { state } = session;
-	const branchKey = (label: string | undefined) => label?.trim().toLowerCase() ?? "";
 	for (const bridge of session.bridges) {
 		if (!state.edges.includes(bridge)) continue;
 		const starts = state.edges.filter(
@@ -846,7 +845,7 @@ function dropReplacedBridges(session: EditSession): void {
 				edge !== bridge &&
 				edge.source === bridge.source &&
 				session.added.has(edge) &&
-				branchKey(edge.label) === branchKey(bridge.label),
+				branchLabelKey(edge.label) === branchLabelKey(bridge.label),
 		);
 		const seen = new Set<string>([bridge.source]);
 		const queue = starts.map((edge) => edge.target);

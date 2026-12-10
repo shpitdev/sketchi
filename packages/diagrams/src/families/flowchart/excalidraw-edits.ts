@@ -84,6 +84,21 @@ const isGroupList = Schema.is(Schema.Array(Schema.String));
 const isNodeIconData = Schema.is(Schema.Struct({ sketchiNodeIcon: Schema.NonEmptyString }));
 const isGroupIconData = Schema.is(Schema.Struct({ sketchiGroupIcon: Schema.NonEmptyString }));
 
+function hasShapeOwner(
+	element: ExcalidrawElement,
+	suffix: RegExp,
+	matchesOwner: (id: string) => boolean,
+): boolean {
+	const groups = element["groupIds"];
+	return (
+		isGroupList(groups) &&
+		Array.some(groups, (group) => {
+			const owner = String.replace(group, suffix, "");
+			return owner !== group && matchesOwner(owner);
+		})
+	);
+}
+
 function isRenderedIcon(element: ExcalidrawElement, owners: ReadonlySet<string>): boolean {
 	const data = element["customData"];
 	const groupIcon = isGroupIconData(data);
@@ -99,14 +114,7 @@ function isRenderedIcon(element: ExcalidrawElement, owners: ReadonlySet<string>)
 	};
 	const frame = element["frameId"];
 	if (groupIcon && typeof frame === "string" && matchesOwner(frame)) return true;
-	const groups = element["groupIds"];
-	return (
-		isGroupList(groups) &&
-		Array.some(groups, (group) => {
-			const owner = String.replace(group, /:(?:logo|shape)$/u, "");
-			return owner !== group && matchesOwner(owner);
-		})
-	);
+	return hasShapeOwner(element, /:(?:logo|shape)$/u, matchesOwner);
 }
 
 export function flowchartEditsFromExcalidraw(
@@ -123,11 +131,22 @@ export function flowchartEditsFromExcalidraw(
 	const stepLabels = new Set(Array.map(diagram.nodes, ({ id }) => `label:${id}`));
 	const oldArrows = new Map(Array.map(diagram.edges, (edge) => [`edge:${edge.id}`, edge]));
 	const arrowLabels = new Set(Array.map(diagram.edges, ({ id }) => `edge:${id}:label`));
-	const iconOwners = new Set(
+	const liveIconOwners = new Set(
 		Array.flatMap(scene.elements, (element) =>
-			element.type === "node" || element.type === "frame" ? [element.id] : [],
+			(element.type === "node" || element.type === "frame") && byId.has(element.id)
+				? [element.id]
+				: [],
 		),
 	);
+	const isChartDecoration = (element: ExcalidrawElement) => {
+		const original = baseline.get(element.id);
+		if (!original) return isRenderedIcon(element, liveIconOwners);
+		return !hasShapeOwner(
+			original,
+			/:(?:shape|described)$/u,
+			(id) => String.startsWith(id, "node:") && baseline.has(id) && !byId.has(id),
+		);
+	};
 	const claimed = new Set(
 		Array.filter(
 			live,
@@ -135,7 +154,7 @@ export function flowchartEditsFromExcalidraw(
 				!stepLabels.has(element.id) &&
 				!arrowLabels.has(element.id) &&
 				!oldArrows.has(element.id) &&
-				(baseline.has(element.id) || isRenderedIcon(element, iconOwners)),
+				isChartDecoration(element),
 		),
 	);
 	const boundLabels = new Map<string, ExcalidrawElement>();
@@ -260,17 +279,15 @@ export function flowchartEditsFromExcalidraw(
 
 	const disconnect: EdgeEnds[] = [];
 	for (const edge of diagram.edges) {
-		if (nodes.get(edge.source) === null || nodes.get(edge.target) === null) continue;
 		const target = desired.get(edge.id);
-		if (!target || edge.label !== target.label) disconnect.push([edge.source, edge.target]);
-		else desired.delete(edge.id);
+		if (!target) disconnect.push([edge.source, edge.target]);
+		else if (edge.label === target.label) desired.delete(edge.id);
 	}
 
 	const edits: FlowchartEdit[] = [];
-	// Keep direct arrows in place during step removal so it cannot recreate one the canvas deleted.
-	if (nodes.size > 0) edits.push({ op: "set", nodes: Record.fromEntries(nodes) });
+	// Remove old incident pairs before deleting a step so the editor cannot synthesize a bridge.
 	if (disconnect.length > 0) edits.push({ op: "disconnect", edges: disconnect });
-	// Remove all changed pairs before connecting so relabels cannot reuse a stale branch label.
+	if (nodes.size > 0) edits.push({ op: "set", nodes: Record.fromEntries(nodes) });
 	if (desired.size > 0)
 		edits.push({
 			op: "connect",
