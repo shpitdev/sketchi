@@ -1,4 +1,5 @@
 import { Buffer } from "node:buffer";
+import { stat } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
 
@@ -36,6 +37,13 @@ async function bundled(entry, plugins) {
 function check(holds, message) {
 	if (!holds) throw new Error(message);
 }
+
+const hostDeclaration = new URL(
+	"../../.memory/flowchart-host/flowchart-only-host.d.ts",
+	import.meta.url,
+);
+const { size } = await stat(hostDeclaration);
+check(size < 2048, `The typed host declaration expands the client types (${size} bytes).`);
 
 const { buildOrder, client, describeCodeMode, flowchartOperations, readFlowchartEdits } =
 	await bundled(fileURLToPath(new URL("./flowchart-only-host.ts", import.meta.url)), [

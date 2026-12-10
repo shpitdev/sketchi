@@ -108,21 +108,42 @@ const otherFamilyOperations = {
 	),
 } satisfies FamilyOperations;
 
-/** Every operation of the package, in the order the sandbox's `sketchi` client declares them. */
-export const everyOperation: readonly [
+type FamilyOperationTuple<Families extends readonly OtherFamily[]> = {
+	[Index in keyof Families]: FamilyOperations[Families[Index]["operation"]];
+};
+const [, ...otherFamilies] = families;
+
+export type EveryOperation = readonly [
 	typeof buildFlowchartOperation,
 	typeof editFlowchartOperation,
-	...FamilyOperations[keyof FamilyOperations][],
+	FamilyOperations["buildMindmap"],
+	FamilyOperations["buildSequenceDiagram"],
+	FamilyOperations["buildTimeline"],
+	FamilyOperations["buildChart"],
+	FamilyOperations["buildStateMachine"],
+	FamilyOperations["buildGantt"],
+	FamilyOperations["buildErDiagram"],
+	FamilyOperations["buildClassDiagram"],
+	FamilyOperations["buildOrgChart"],
+	FamilyOperations["buildVennDiagram"],
+	FamilyOperations["buildJourneyMap"],
+	FamilyOperations["buildSankey"],
+	FamilyOperations["buildWireframe"],
+	FamilyOperations["buildQuadrantChart"],
 	typeof createCanvasOperation,
 	typeof getArtifactOperation,
 	typeof applyDiagramPatchOperation,
 	typeof searchIconsOperation,
-] = [
+];
+
+/** Every operation of the package, in the order the sandbox's `sketchi` client declares them. */
+export const everyOperation: EveryOperation = [
 	buildFlowchartOperation,
 	editFlowchartOperation,
-	...families.flatMap(({ operation }) =>
-		operation === "buildFlowchart" ? [] : [otherFamilyOperations[operation]],
-	),
+	// map preserves the registry tuple's order and length.
+	...(otherFamilies.map(
+		({ operation }) => otherFamilyOperations[operation],
+	) as FamilyOperationTuple<typeof otherFamilies>),
 	createCanvasOperation,
 	getArtifactOperation,
 	applyDiagramPatchOperation,

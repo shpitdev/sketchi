@@ -1,10 +1,19 @@
 import { Effect, Record, Ref } from "effect";
 import { type BuildReceipt, type BuildResult, buildReceipt } from "./build-receipts";
-import { type RunnableCodeModeOperation } from "./operation";
+import { type OfferedOperationCalls, type RunnableCodeModeOperation } from "./operation";
 
-type OperationCalls<Operation extends RunnableCodeModeOperation<unknown>> = {
-	[Op in Operation as Op["name"]]: (input: Op["request"]["Encoded"]) => ReturnType<Op["run"]>;
-};
+/** @public The request and Effect of one offered operation. */
+export type CodeModeCall<Operation extends RunnableCodeModeOperation<unknown>> = (
+	input: Operation["request"]["Encoded"],
+) => ReturnType<Operation["run"]>;
+
+type CodeModeCalls<Operations extends readonly RunnableCodeModeOperation<unknown>[]> =
+	OfferedOperationCalls<
+		Operations,
+		{
+			[Op in Operations[number] as Op["name"]]: CodeModeCall<Op>;
+		}
+	>;
 
 /**
  * The offered operations by name, for one script run: `builds` lists that run's receipts in call
@@ -46,5 +55,5 @@ export const codeModeOperationMap = <
 			]),
 		);
 		// Each key comes from the same descriptor as its runner; recording does not change its result.
-		return { calls: calls as OperationCalls<Operations[number]>, builds: Ref.get(receipts) };
+		return { calls: calls as CodeModeCalls<Operations>, builds: Ref.get(receipts) };
 	});

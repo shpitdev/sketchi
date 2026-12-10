@@ -41,6 +41,6 @@ export { type BuildFlowchartResult } from "./families/flowchart/build";
 
 import { flowchartBuild } from "./families/flowchart/build";
 
-export const BuildFlowchartRequest = flowchartBuild.contracts.request;
+export const BuildFlowchartRequest = flowchartBuild.contracts.input;
 export type BuildFlowchartRequest = typeof BuildFlowchartRequest.Type;
 export const BuildFlowchartResultSchema = flowchartBuild.contracts.result;
