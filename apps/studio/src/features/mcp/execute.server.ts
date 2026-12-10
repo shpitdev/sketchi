@@ -2,43 +2,31 @@ import {
 	Array as Arr,
 	Option as Opt,
 	Record as Rec,
-	Equal,
 	Clock,
 	Effect,
 	FiberSet,
-	Ref,
 	Schema,
 	Predicate,
 } from "effect";
-import {
-	families,
-	FAMILY_BUILD_OPERATIONS,
-	type FamilyBuildResult,
-} from "@sketchi/diagrams/family-registry";
 import "@tanstack/react-start/server-only";
+import { BuildRuntimeEnvironment } from "@sketchi/diagrams/build";
 import {
-	buildFamily,
-	editFlowchart,
-	BuildRuntimeEnvironment,
-	searchIcons,
-	ArtifactStorage,
-	buildResponse,
-} from "@sketchi/diagrams/build";
-import { type EditFlowchartResult } from "@sketchi/diagrams/build/edit-flowchart-schemas";
-import { BuildIssue } from "@sketchi/diagrams/build/build-issue";
-import { getArtifact } from "@sketchi/diagrams/artifacts/get-artifact";
-import { createCanvas } from "@sketchi/diagrams/canvas/create-canvas";
-import { type CreateCanvasResult } from "@sketchi/diagrams/canvas/create-canvas-schemas";
-import { applyDiagramPatch } from "@sketchi/diagrams/patch/apply-patch";
-import { type ApplyDiagramPatchResult } from "@sketchi/diagrams/patch/patch-schemas";
-import { type ArtifactBundle, type PartialArtifactBundle } from "@sketchi/drawing/artifacts";
+	ArtifactFormatReferences,
+	artifactFormatReferences,
+	type BuildReceipt,
+	buildReceiptSchema,
+	type CodeModeOperation,
+	codeModeOperationMap,
+	compactBuildResult,
+	type PatchResult,
+} from "@sketchi/diagrams/code-mode";
 import { normalizeCode } from "@cloudflare/codemode";
 import { CodeModeSandbox, CodeModeExecutionError, type SandboxFunctions } from "./sandbox.server";
 import { withTelemetryCorrelation } from "@sketchi/observability";
-import { drawIconForAgent } from "../icons/draw.server";
-import { StudioBindings, StudioRequestMetadata } from "../../server/context.server";
+import { StudioRequestMetadata } from "../../server/context.server";
 import { PNG_EXPORT_TIMEOUT_MS } from "../render/browser-render-pool.server";
 import { SKETCHI_EXECUTE_CODE_DESCRIPTION } from "./mcp-docs.server";
+import { studioOperations, type StudioOperationServices } from "./studio-operations.server";
 import { StudioCodeModeUsage } from "../build/usage-events.server";
 /**
  * A script's default PNGs share this budget, so execute stays responsive; an explicit
@@ -56,105 +44,17 @@ const ExecuteArtifactDeliveryContract = Schema.Struct({
 	excalidrawUrl: Schema.optionalKey(Schema.String),
 	finalResponseInstruction: Schema.String,
 	finalResponseText: Schema.String,
-	formats: Schema.Array(
-		Schema.Struct({
-			expiresAt: Schema.optionalKey(Schema.String),
-			format: Schema.String,
-			mimeType: Schema.optionalKey(Schema.String),
-			sizeBytes: Schema.optionalKey(Schema.Finite),
-			url: Schema.optionalKey(Schema.String),
-		}),
-	).pipe(Schema.mutable),
+	formats: ArtifactFormatReferences,
 	pngUrl: Schema.optionalKey(Schema.String),
 	sceneUrl: Schema.optionalKey(Schema.String),
 });
-const ExecuteBuildArtifactContract = Schema.Struct({
-	artifactId: Schema.optionalKey(Schema.String),
-	diagramId: Schema.optionalKey(Schema.String),
-	formats: ExecuteArtifactDeliveryContract.fields.formats,
-	provenance: Schema.optionalKey(Schema.Struct({ sourceArtifactId: Schema.String })),
-});
-const BUILD_OPERATIONS = [
-	...FAMILY_BUILD_OPERATIONS.slice(0, 1),
-	"editFlowchart",
-	...FAMILY_BUILD_OPERATIONS.slice(1),
-	"createCanvas",
-] as const;
-const ExecuteBuildContract = Schema.Struct({
-	index: Schema.Number,
-	operation: Schema.Literals(BUILD_OPERATIONS),
-	ok: Schema.Boolean,
-	status: Schema.String,
-	buildId: Schema.optionalKey(Schema.String),
-	requestId: Schema.optionalKey(Schema.String),
-	normalizedSpec: Schema.optionalKey(Schema.Unknown),
-	quality: Schema.optionalKey(Schema.Unknown),
-	artifact: Schema.optionalKey(ExecuteBuildArtifactContract),
-	partial: Schema.optionalKey(ExecuteBuildArtifactContract),
-	edits: Schema.optionalKey(Schema.Unknown),
-	issues: Schema.Array(BuildIssue).pipe(Schema.mutable),
-});
-type ExecuteBuild = typeof ExecuteBuildContract.Type;
-type BuildOperation = ExecuteBuild["operation"];
-type BuildResult = FamilyBuildResult | EditFlowchartResult | CreateCanvasResult;
-// Receipts carry references, not a second copy of the potentially large inline scene/export.
-function buildArtifactReference(artifact: ArtifactBundle | PartialArtifactBundle) {
-	return {
-		...(artifact.artifactId ? { artifactId: artifact.artifactId } : {}),
-		...(artifact.diagramId ? { diagramId: artifact.diagramId } : {}),
-		formats: artifactFormatsFrom(artifact.formats),
-		...("provenance" in artifact && artifact.provenance
-			? { provenance: { sourceArtifactId: artifact.provenance.sourceArtifactId } }
-			: {}),
-	};
-}
-function buildReceipt(operation: BuildOperation, index: number, result: BuildResult): ExecuteBuild {
-	const { ok, status, buildId, requestId, normalizedSpec, issues } = result;
-	// Copy before handing the result to script code, which may mutate it.
-	return structuredClone({
-		index,
-		operation,
-		ok,
-		status,
-		...(buildId === undefined ? {} : { buildId }),
-		...(requestId === undefined ? {} : { requestId }),
-		...(normalizedSpec === undefined ? {} : { normalizedSpec }),
-		...("quality" in result && result.quality ? { quality: result.quality } : {}),
-		...(result.ok
-			? { artifact: buildArtifactReference(result.artifact) }
-			: result.partial
-				? { partial: buildArtifactReference(result.partial) }
-				: {}),
-		// An edit's result carries what it applied; the receipt matches it, so execute compacts it.
-		...("edits" in result && result.edits ? { edits: result.edits } : {}),
-		issues,
-	});
-}
-// Match the entire returned value, not just its ID: scripts may edit or extend a build.
-// Comparing against the reference-only receipt also preserves explicitly requested inline exports.
-function compactBuildResult(value: unknown, builds: readonly ExecuteBuild[]): unknown {
-	if (!Predicate.isObject(value) || builds.length === 0) return value;
-	const returned = structuredClone(value);
-	for (const build of builds) {
-		const { index: _index, operation: _operation, ...receipt } = build;
-		// Pre-ID failures stay full so readers retain their diagnostics and provenance.
-		if (!build.buildId) continue;
-		if (!Equal.equals(returned, receipt)) continue;
-		const png = Opt.getOrUndefined(
-			Arr.findFirst(build.artifact?.formats ?? [], (format) => format.format === "png"),
-		)?.url;
-		return {
-			buildId: build.buildId,
-			ok: build.ok,
-			...(build.artifact?.artifactId ? { artifactId: build.artifact.artifactId } : {}),
-			...(png ? { png } : {}),
-		};
-	}
-	return value;
-}
+const BUILD_OPERATIONS = Arr.map(
+	Arr.filter(studioOperations, (operation) => operation.kind === "build"),
+	(operation) => operation.name,
+);
 function coverageNotice(
 	delivery: ArtifactDelivery | undefined,
-	builds: readonly (ExecuteBuild | undefined)[],
+	builds: readonly (BuildReceipt | undefined)[],
 ): string | undefined {
 	const delivered = Opt.getOrUndefined(
 		Arr.findFirst(
@@ -179,7 +79,7 @@ function coverageNotice(
 const COVERAGE_DELIVERY_INSTRUCTION =
 	"Fix the coverage issues with editFlowchart first, then paste that result's artifactDelivery.finalResponseText as the final chat response and stop.";
 const ExecuteResultContract = Schema.Struct({
-	builds: Schema.Array(ExecuteBuildContract).pipe(Schema.mutable),
+	builds: Schema.Array(buildReceiptSchema(BUILD_OPERATIONS)).pipe(Schema.mutable),
 	artifactDelivery: Schema.optionalKey(ExecuteArtifactDeliveryContract),
 	finalResponseText: Schema.optionalKey(Schema.String),
 	coverageNotice: Schema.optionalKey(Schema.String),
@@ -223,34 +123,6 @@ function trackSandboxBuilds(code: string, operationNames: string): string {
 }
 function stringValue(value: unknown): string | undefined {
 	return typeof value === "string" ? value : undefined;
-}
-function numberValue(value: unknown): number | undefined {
-	return typeof value === "number" && Number.isFinite(value) ? value : undefined;
-}
-function artifactFormatsFrom(value: unknown): ArtifactDeliveryFormat[] {
-	if (!Arr.isArray(value)) {
-		return [];
-	}
-	return Arr.flatMap(value, (formatRef) => {
-		if (!Predicate.isObject(formatRef)) return [];
-		const format = stringValue(formatRef.format);
-		if (!format) {
-			return [];
-		}
-		const expiresAt = stringValue(formatRef.expiresAt);
-		const mimeType = stringValue(formatRef.mimeType);
-		const sizeBytes = numberValue(formatRef.sizeBytes);
-		const url = stringValue(formatRef.url);
-		return [
-			{
-				...(expiresAt ? { expiresAt } : {}),
-				format,
-				...(mimeType ? { mimeType } : {}),
-				...(sizeBytes === undefined ? {} : { sizeBytes }),
-				...(url ? { url } : {}),
-			},
-		];
-	});
 }
 function acceptedArtifactResultFrom(value: unknown): Record<string, unknown> | undefined {
 	if (!Predicate.isObject(value)) {
@@ -341,7 +213,7 @@ function artifactDeliveryFrom(
 	if (!artifact || !artifactId) {
 		return undefined;
 	}
-	const formats = artifactFormatsFrom(artifact.formats);
+	const formats = artifactFormatReferences(artifact.formats);
 	if (formats.length === 0) {
 		return undefined;
 	}
@@ -387,12 +259,20 @@ export const executeSketchiCodeMode = Effect.fn("studio.mcp.execute")(function* 
 	const sandbox = yield* CodeModeSandbox;
 	const usageContext = yield* usage.createContext;
 	const startedAt = yield* Clock.currentTimeMillis;
-	const builds = yield* Ref.make<readonly ExecuteBuild[]>([]);
 	const deadline = (yield* Clock.currentTimeMillis) + DEFAULT_PNG_BUDGET_MS;
+	const sketchi = yield* codeModeOperationMap(
+		Arr.map(studioOperations, (operation) => withStudioDelivery(operation, deadline)),
+	);
 	const executed = yield* Effect.scoped(
 		Effect.gen(function* () {
 			const fibers = yield* FiberSet.make();
-			const functions = yield* makeSketchiFunctions(builds, fibers, deadline);
+			// Not in a traced helper: `runtimePromise` captures the current span, and the sandbox's
+			// builds belong under `studio.mcp.execute`.
+			const run = yield* FiberSet.runtimePromise(fibers)<StudioOperationServices>();
+			const functions: SandboxFunctions = Rec.map(
+				sketchi.calls,
+				(call) => (input: unknown) => run(call(input)),
+			);
 			const operationNames = yield* Schema.encodeEffect(
 				Schema.fromJsonString(Schema.Array(Schema.String)),
 			)(BUILD_OPERATIONS).pipe(Effect.orDie);
@@ -409,7 +289,7 @@ export const executeSketchiCodeMode = Effect.fn("studio.mcp.execute")(function* 
 			// The sandbox drains its RPC calls too: awaitEmpty alone cannot see an RPC that
 			// has not reached this host. Error/timeout/cancellation closes this scope instead.
 			if (!execution.error) yield* FiberSet.awaitEmpty(fibers);
-			const receipts = yield* Ref.get(builds);
+			const receipts = yield* sketchi.builds;
 			const delivery = artifactDeliveryFrom(execution.result, { origin: metadata.origin });
 			const selected = Opt.getOrUndefined(
 				Arr.findFirst(
@@ -464,7 +344,7 @@ export const executeSketchiCodeMode = Effect.fn("studio.mcp.execute")(function* 
 	// Closing the scope stops child work before taking this immutable final snapshot.
 	const output: SketchiCodeModeExecuteOutput = {
 		...executed,
-		builds: structuredClone([...(yield* Ref.get(builds))]),
+		builds: structuredClone([...(yield* sketchi.builds)]),
 	};
 	yield* usage.capture({
 		context: usageContext,
@@ -496,103 +376,63 @@ function withModelDelivery(request: unknown): unknown {
 		},
 	};
 }
-type BuildServices = ArtifactStorage | BuildRuntimeEnvironment;
-// Untraced: `runtimePromise` captures the current span, and the sandbox's builds belong under
-// `studio.mcp.execute`, not under a span that ends before they start.
-const makeSketchiFunctions = Effect.fnUntraced(function* (
-	receipts: Ref.Ref<readonly ExecuteBuild[]>,
-	fibers: FiberSet.FiberSet<unknown, unknown>,
+const deliver = Effect.fn("studio.mcp.deliver")(function* <A extends PatchResult, R>(
+	request: unknown,
+	workflow: Effect.Effect<A, never, R | BuildRuntimeEnvironment>,
 	deadline: number,
 ) {
-	const run = yield* FiberSet.runtimePromise(fibers)<
-		BuildServices | StudioBindings | StudioRequestMetadata
-	>();
-	const deliver = Effect.fn("studio.mcp.deliver")(function* <
-		A extends BuildResult | ApplyDiagramPatchResult,
-	>(request: unknown, workflow: Effect.Effect<A, never, BuildServices>) {
-		const defaulted =
-			Predicate.isObject(request) &&
-			(request.options === undefined ||
-				(Predicate.isObject(request.options) && request.options.artifactFormats === undefined));
-		const result = yield* workflow.pipe(
-			Effect.updateService(BuildRuntimeEnvironment, (capabilities) => ({
-				...capabilities,
-				fillNamedLogos: true,
-				...(defaulted
-					? {
-							defaultPng: { deadlineMillis: deadline, hint: DEFAULT_PNG_UNAVAILABLE_HINT },
-						}
-					: {}),
-			})),
-		);
-		if (result.ok || result.status !== "export_failed") return result;
-		return {
-			...result,
-			issues: [
-				...result.issues,
-				...Arr.map(
-					Arr.filter(
-						result.issues,
-						(issue) => issue.code === "render_failed" && issue.stage === "export",
-					),
-					(issue) => ({
-						...issue,
-						code: "png_unavailable" as const,
-						severity: "warning" as const,
-						message: `PNG unavailable: ${issue.message}`,
-					}),
-				),
-			],
-		};
-	});
-	const build = Effect.fn("studio.mcp.build")(function* (
-		operation: BuildOperation,
-		request: unknown,
-		workflow: Effect.Effect<BuildResult, never, BuildServices>,
-	) {
-		const index = yield* Ref.modify(receipts, (current) => [
-			current.length,
-			[
-				...current,
-				{ index: current.length, operation, ok: false, status: "incomplete", issues: [] },
-			],
-		]);
-		const result = yield* deliver(request, workflow);
-		const receipt = buildReceipt(operation, index, result);
-		yield* Ref.update(receipts, (current) =>
-			Arr.map(current, (value) => (value.index === index ? receipt : value)),
-		);
-		return result;
-	});
+	const defaulted =
+		Predicate.isObject(request) &&
+		(request.options === undefined ||
+			(Predicate.isObject(request.options) && request.options.artifactFormats === undefined));
+	const result = yield* workflow.pipe(
+		Effect.updateService(BuildRuntimeEnvironment, (capabilities) => ({
+			...capabilities,
+			fillNamedLogos: true,
+			...(defaulted
+				? {
+						defaultPng: { deadlineMillis: deadline, hint: DEFAULT_PNG_UNAVAILABLE_HINT },
+					}
+				: {}),
+		})),
+	);
+	if (result.ok || result.status !== "export_failed") return result;
 	return {
-		...Rec.fromEntries(
-			Arr.map(families, (family) => [
-				family.operation,
-				(input: unknown) =>
-					run(
-						build(
-							family.operation,
-							input,
-							buildResponse(buildFamily(family)(withModelDelivery(input))),
-						),
-					),
-			]),
-		),
-		editFlowchart: (input) => {
-			return run(
-				build("editFlowchart", input, buildResponse(editFlowchart(withModelDelivery(input)))),
-			);
-		},
-		createCanvas: (input) => {
-			return run(
-				build("createCanvas", input, buildResponse(createCanvas(withModelDelivery(input)))),
-			);
-		},
-		getArtifact: (request) => run(buildResponse(getArtifact(request))),
-		applyDiagramPatch: (input) => {
-			return run(deliver(input, buildResponse(applyDiagramPatch(withModelDelivery(input)))));
-		},
-		searchIcons: (request) => run(buildResponse(searchIcons(request))),
-		drawIcon: (request) => run(drawIconForAgent(request)),
-	} satisfies SandboxFunctions;
+		...result,
+		issues: [
+			...result.issues,
+			...Arr.map(
+				Arr.filter(
+					result.issues,
+					(issue) => issue.code === "render_failed" && issue.stage === "export",
+				),
+				(issue) => ({
+					...issue,
+					code: "png_unavailable" as const,
+					severity: "warning" as const,
+					message: `PNG unavailable: ${issue.message}`,
+				}),
+			),
+		],
+	};
 });
+/** Builds and patches reach the model with Studio's delivery; lookups pass through. */
+function withStudioDelivery<R>(
+	operation: CodeModeOperation<R>,
+	deadline: number,
+): CodeModeOperation<R | BuildRuntimeEnvironment> {
+	switch (operation.kind) {
+		case "build":
+			return {
+				...operation,
+				run: (input) => deliver(input, operation.run(withModelDelivery(input)), deadline),
+			};
+		case "patch":
+			return {
+				...operation,
+				run: (input) => deliver(input, operation.run(withModelDelivery(input)), deadline),
+			};
+		case "lookup":
+			return operation;
+	}
+}

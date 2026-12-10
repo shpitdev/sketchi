@@ -128,6 +128,7 @@
               "apps/studio/src/features/mcp/execute.server.ts",
               "apps/studio/src/features/mcp/sandbox.server.ts",
               "apps/studio/src/features/mcp/mcp-docs.server.ts",
+              "apps/studio/src/features/mcp/studio-operations.server.ts",
               "apps/studio/src/features/build/http.server.ts",
               "apps/studio/src/features/build/capabilities.server.ts",
               "apps/studio/src/server/runtime.server.ts",

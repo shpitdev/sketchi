@@ -9,9 +9,7 @@ import ts from "typescript";
 import { vi } from "vitest";
 
 import { ExecuteResultSchema } from "../execute.server";
-import { catalog } from "../mcp-docs/catalog";
-import { generateCodeModeTypes } from "../mcp-docs/types";
-import { SKETCHI_CODE_MODE_TYPES } from "../mcp-docs.server";
+import { studioCodeMode } from "../studio-operations.server";
 import { type SketchiWorkerLoader } from "../sandbox.server";
 import { MemoryStudioObjectBucket } from "../../projects/tests/memory-bucket";
 
@@ -76,9 +74,9 @@ const workerClient = McpClient.layerHttp({
 );
 
 const declaration = (name: string) => {
-	const found = SKETCHI_CODE_MODE_TYPES.split("\n\n").find((block) =>
-		block.startsWith(`type ${name} = `),
-	);
+	const found = studioCodeMode.types
+		.split("\n\n")
+		.find((block) => block.startsWith(`type ${name} = `));
 	if (!found) throw new Error(`Missing generated declaration ${name}`);
 	return found.trim();
 };
@@ -122,9 +120,7 @@ const patchOperationsScript = (operations: unknown) => `async () => {
 
 // Hang guard for the full schema walk, not a speed budget.
 describe("Code Mode MCP docs", { timeout: 60_000 }, () => {
-	it("keeps the served declarations fresh and compilable", () => {
-		const generated = generateCodeModeTypes();
-		expect(SKETCHI_CODE_MODE_TYPES).toBe(generated);
+	it("keeps the served declarations compilable", () => {
 		// Fixed palettes are not editable through these requests (#386).
 		const consumer = `
 			type Assert<T extends true> = T;
@@ -133,7 +129,7 @@ describe("Code Mode MCP docs", { timeout: 60_000 }, () => {
 		`;
 		const source = ts.createSourceFile(
 			"code-mode-types.ts",
-			`${SKETCHI_CODE_MODE_TYPES}\n${consumer}`,
+			`${studioCodeMode.types}\n${consumer}`,
 			ts.ScriptTarget.Latest,
 			true,
 		);
@@ -189,7 +185,7 @@ describe("Code Mode MCP docs", { timeout: 60_000 }, () => {
 			const client = yield* McpClient.McpClient;
 			const execute = (yield* client.listTools()).find((tool) => tool.name === "execute")!;
 			const examples = Arr.dedupeWith(
-				catalog.flatMap((entry) => entry.examples ?? []),
+				studioCodeMode.catalog.flatMap((entry) => entry.examples ?? []),
 				(left, right) => left.code === right.code,
 			);
 			const runs = Arr.flatMap(examples, ({ title, language, code }) => {

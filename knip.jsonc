@@ -13,7 +13,9 @@
 		"**/*.stories.tsx": ["exports"],
 		"packages/icons/catalog/types/{native-icons,node-logo-svgs}.d.ts": ["exports"],
 		// These entry points are for hosts outside the workspace.
-		"packages/diagrams/src/{client,flowchart}.ts": ["exports", "types"],
+		"packages/diagrams/src/{client,code-mode,flowchart}.ts": ["exports", "types"],
+		// check-flowchart-bundle.mjs bundles this host and reads its exports from the bundle.
+		"packages/diagrams/flowchart-only-host.mjs": ["exports"],
 		// The Durable Object class the Studio and Icons Worker entries re-export for Cloudflare.
 		"packages/icons/community/src/client-limit-object.ts": ["exports"]
 	},
@@ -45,6 +47,10 @@
 		"packages/*": {
 			"includeEntryExports": true,
 			"entry": ["src/**/*.test.{ts,tsx}", "src/**/*.stories.tsx", "vitest*.config.{ts,mts}"]
+		},
+		"packages/diagrams": {
+			"includeEntryExports": true,
+			"entry": ["src/**/*.test.{ts,tsx}", "vitest*.config.{ts,mts}", "flowchart-only-host.mjs"]
 		},
 		"packages/ui": {
 			"includeEntryExports": true,
