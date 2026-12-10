@@ -1,11 +1,7 @@
 import { type BuildFlowchartResult } from "../../families/flowchart/build";
 import { FLOWCHART_MAX_NODES } from "../../families/flowchart/document/diagram-schemas";
-import {
-	ExcalidrawFile,
-	flowchartEditsFromExcalidraw,
-	StoredFlowchartDocumentSchema,
-} from "../../families/flowchart/excalidraw-edits";
-import { type ExcalidrawElement } from "@sketchi/drawing/excalidraw";
+import { flowchartEditsFromExcalidraw, StoredFlowchartDocumentSchema } from "../../flowchart";
+import { ExcalidrawFile, type ExcalidrawElement } from "@sketchi/drawing/excalidraw";
 import { getArtifact } from "../../artifacts/get-artifact";
 import { makeBuildIconCatalog } from "../../icons/node-logos";
 import { buildResponse, type BuildRejection } from "../family-build-pipeline";

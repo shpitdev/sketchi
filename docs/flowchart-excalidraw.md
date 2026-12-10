@@ -1,9 +1,10 @@
 # Flowchart edits from Excalidraw
 
-Import `flowchartEditsFromExcalidraw`, `StoredFlowchartDocumentSchema`, and
-`ExcalidrawFile` from `@sketchi/diagrams/flowchart-excalidraw`. Decode the saved
-`document` artifact with `StoredFlowchartDocumentSchema` and pass its `spec`
-and the edited file's `elements` to the reader.
+Import `flowchartEditsFromExcalidraw` and `StoredFlowchartDocumentSchema` from
+`@sketchi/diagrams/flowchart`, and `ExcalidrawFile` from `@sketchi/drawing/excalidraw`.
+Decode the saved `document` artifact with `StoredFlowchartDocumentSchema` and
+the edited canvas with `ExcalidrawFile`. Pass the document's `spec` and the
+canvas's `elements` to the reader.
 Pass the returned `edits` to `editFlowchart` with the original artifact ID, unless
 `edits` is empty. `unrecognizedElements` are live canvas elements the reader did
 not associate with the flowchart. The reader does not write artifacts.
