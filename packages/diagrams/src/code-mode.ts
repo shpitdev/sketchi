@@ -10,6 +10,7 @@ export {
 	type CodeModeOperation,
 	type DescribedOperation,
 	type PatchResult,
+	type RunnableCodeModeOperation,
 } from "./code-mode/operation";
 export {
 	type CatalogEntry,

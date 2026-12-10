@@ -2,7 +2,11 @@ import { type ArtifactStorage } from "../artifacts/artifact-storage";
 import { buildResponse } from "../build/family-build-pipeline";
 import { type BuildRuntimeEnvironment } from "../build/host-environment";
 import { applyDiagramPatch } from "../patch/apply-patch";
-import { DIAGRAM_PATCH_OPERATION_NAMES } from "../patch/patch-schemas";
+import {
+	ApplyDiagramPatchRequest,
+	type ApplyDiagramPatchResult,
+	DIAGRAM_PATCH_OPERATION_NAMES,
+} from "../patch/patch-schemas";
 import { applyDiagramPatchDeclarations } from "./declarations/apply-diagram-patch.generated";
 import { type CodeModeOperation } from "./operation";
 import { requestTypes } from "./type-declarations";
@@ -80,6 +84,10 @@ const renameTopicExamples = (offered: ReadonlySet<string>) =>
 	offered.has("buildMindmap") ? [replaceTextExample] : [];
 
 export const applyDiagramPatchOperation: CodeModeOperation<
+	"patch",
+	"applyDiagramPatch",
+	typeof ApplyDiagramPatchRequest,
+	ApplyDiagramPatchResult,
 	ArtifactStorage | BuildRuntimeEnvironment
 > = {
 	name: "applyDiagramPatch",
@@ -194,5 +202,6 @@ export const applyDiagramPatchOperation: CodeModeOperation<
 		],
 	}),
 	declarations: applyDiagramPatchDeclarations,
+	request: ApplyDiagramPatchRequest,
 	run: (input) => buildResponse(applyDiagramPatch(input)),
 };

@@ -1,9 +1,12 @@
 import { getArtifact } from "../artifacts/get-artifact";
+import { GetArtifactRequest, type GetArtifactResult } from "../artifacts/get-artifact-schemas";
 import { type ArtifactStorage } from "../artifacts/artifact-storage";
 import { editFlowchart } from "../build/edit-flowchart";
+import { EditFlowchartRequest, type EditFlowchartResult } from "../build/edit-flowchart-schemas";
 import { buildResponse } from "../build/family-build-pipeline";
 import { type BuildRuntimeEnvironment } from "../build/host-environment";
 import { buildFlowchart } from "../build/run-family-build";
+import { type BuildFlowchartResult } from "../families/flowchart/build";
 import {
 	FLOWCHART_MAX_EDGES,
 	FLOWCHART_MAX_ISSUES,
@@ -102,8 +105,15 @@ const purpleDecision = {
 	code: CIRCLE_TO_DIAMOND_EXAMPLE,
 };
 
-export const buildFlowchartOperation: CodeModeOperation<BuildServices> = familyOperation({
+export const buildFlowchartOperation: CodeModeOperation<
+	"build",
+	"buildFlowchart",
+	typeof flowchartDescriptor.contracts.input,
+	BuildFlowchartResult,
+	BuildServices
+> = familyOperation({
 	operation: flowchartDescriptor.operation,
+	request: flowchartDescriptor.contracts.input,
 	docs: flowchartDocs,
 	declarations: buildFlowchartDeclarations,
 	codeParameter: {
@@ -229,15 +239,28 @@ const editFlowchartDocs = (offered: ReadonlySet<string>): OperationDocs => ({
 		: [],
 });
 
-export const editFlowchartOperation: CodeModeOperation<BuildServices> = {
+export const editFlowchartOperation: CodeModeOperation<
+	"build",
+	"editFlowchart",
+	typeof EditFlowchartRequest,
+	EditFlowchartResult,
+	BuildServices
+> = {
 	name: "editFlowchart",
 	kind: "build",
 	docs: editFlowchartDocs,
 	declarations: editFlowchartDeclarations,
+	request: EditFlowchartRequest,
 	run: (input) => buildResponse(editFlowchart(input)),
 };
 
-export const getArtifactOperation: CodeModeOperation<BuildServices> = {
+export const getArtifactOperation: CodeModeOperation<
+	"lookup",
+	"getArtifact",
+	typeof GetArtifactRequest,
+	GetArtifactResult,
+	BuildServices
+> = {
 	name: "getArtifact",
 	kind: "lookup",
 	docs: (offered) => ({
@@ -274,12 +297,13 @@ export const getArtifactOperation: CodeModeOperation<BuildServices> = {
 		],
 	}),
 	declarations: getArtifactDeclarations,
+	request: GetArtifactRequest,
 	run: (input) => buildResponse(getArtifact(input)),
 };
 
 /** Everything a flowchart-only host offers; none of it imports another family. */
-export const flowchartOperations = [
-	buildFlowchartOperation,
-	editFlowchartOperation,
-	getArtifactOperation,
-] as const;
+export const flowchartOperations: readonly [
+	typeof buildFlowchartOperation,
+	typeof editFlowchartOperation,
+	typeof getArtifactOperation,
+] = [buildFlowchartOperation, editFlowchartOperation, getArtifactOperation];

@@ -37,9 +37,8 @@ function check(holds, message) {
 	if (!holds) throw new Error(message);
 }
 
-const { client, describeCodeMode, flowchartOperations, readFlowchartEdits } = await bundled(
-	fileURLToPath(new URL("./flowchart-only-host.mjs", import.meta.url)),
-	[
+const { buildOrder, client, describeCodeMode, flowchartOperations, readFlowchartEdits } =
+	await bundled(fileURLToPath(new URL("./flowchart-only-host.ts", import.meta.url)), [
 		{
 			name: "sketchi:check-flowchart-bundle",
 			generateBundle() {
@@ -49,8 +48,7 @@ const { client, describeCodeMode, flowchartOperations, readFlowchartEdits } = aw
 				if (leaks.length > 0) this.error(`A flowchart-only host imports:\n${leaks.join("\n")}`);
 			},
 		},
-	],
-);
+	]);
 const { everyOperation } = await bundled(everyOperationEntry, []);
 
 // drawIcon is Studio's own operation, which no host here offers; patchOperations is a docs topic.
@@ -81,6 +79,8 @@ checkDescribesOnly(flowchartOperations);
 checkDescribesOnly(flowchartOperations.filter((operation) => operation.name !== "editFlowchart"));
 
 const spec = { title: "Order", nodes: { cart: "Cart", pay: "Pay" }, edges: [["cart", "pay"]] };
+const direct = await buildOrder();
+check(direct.ok, `A direct flowchart call could not build: ${JSON.stringify(direct)}`);
 const run = client.scriptRun();
 const built = await run.sketchi.buildFlowchart({ spec });
 check(built.ok, `A flowchart-only client could not build: ${JSON.stringify(built)}`);

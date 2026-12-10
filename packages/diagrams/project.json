@@ -25,7 +25,7 @@
 		"check-flowchart-bundle": {
 			"executor": "nx:run-commands",
 			"options": {
-				"command": "node packages/diagrams/check-flowchart-bundle.mjs"
+				"command": "effect-tsgo tsc@7.0.2 -p packages/diagrams/tsconfig.flowchart-host.json && node packages/diagrams/check-flowchart-bundle.mjs"
 			},
 			"inputs": ["production", "^production"],
 			"dependsOn": ["build"],

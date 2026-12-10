@@ -3,6 +3,7 @@ import { type ArtifactStorage } from "../artifacts/artifact-storage";
 import { buildResponse } from "../build/family-build-pipeline";
 import { type BuildRuntimeEnvironment } from "../build/host-environment";
 import { createCanvas } from "../canvas/create-canvas";
+import { CreateCanvasRequest, type CreateCanvasResult } from "../canvas/create-canvas-schemas";
 import { createCanvasDeclarations } from "./declarations/create-canvas.generated";
 import { type CodeModeOperation } from "./operation";
 import { listed } from "./operation-docs";
@@ -64,7 +65,13 @@ function builderCovers(offered: ReadonlySet<string>): string {
 	return clauses === "" ? "" : ` ${clauses.charAt(0).toUpperCase()}${clauses.slice(1)}.`;
 }
 
-export const createCanvasOperation: CodeModeOperation<ArtifactStorage | BuildRuntimeEnvironment> = {
+export const createCanvasOperation: CodeModeOperation<
+	"build",
+	"createCanvas",
+	typeof CreateCanvasRequest,
+	CreateCanvasResult,
+	ArtifactStorage | BuildRuntimeEnvironment
+> = {
 	name: "createCanvas",
 	kind: "build",
 	docs: (offered) => ({
@@ -134,5 +141,6 @@ export const createCanvasOperation: CodeModeOperation<ArtifactStorage | BuildRun
 		],
 	}),
 	declarations: createCanvasDeclarations,
+	request: CreateCanvasRequest,
 	run: (input) => buildResponse(createCanvas(input)),
 };
