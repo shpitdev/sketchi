@@ -71,3 +71,9 @@ export interface OperationDocs {
 	/** Lines of the issues topic. `describeCodeMode` holds ranks 0, 40 and 70. */
 	readonly issueLines?: readonly RankedLine[];
 }
+
+/** "a", "a and b" or "a, b and c". */
+export function listed(words: readonly string[], conjunction: "and" | "or"): string {
+	if (words.length < 2) return words.join("");
+	return `${words.slice(0, -1).join(", ")} ${conjunction} ${words.at(-1)}`;
+}

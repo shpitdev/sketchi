@@ -75,6 +75,9 @@ const replaceTextExample = {
 	language: "js" as const,
 	code: REPLACE_TEXT_EXAMPLE,
 };
+// The example builds a mindmap first.
+const renameTopicExamples = (offered: ReadonlySet<string>) =>
+	offered.has("buildMindmap") ? [replaceTextExample] : [];
 
 export const applyDiagramPatchOperation: CodeModeOperation<
 	ArtifactStorage | BuildRuntimeEnvironment
@@ -116,7 +119,7 @@ export const applyDiagramPatchOperation: CodeModeOperation<
 						"- Selectors target nodeIds, edgeIds, labels, element ids, kinds, or broad scopes. Colors are 6-digit hex strings such as #7c3aed for strokeColor, fillColor, textColor, and backgroundColor.",
 						"- For a CanvasSpec, insert, remove, replace, reorder, group, and ungroup support iterative structural editing. Stable ids are mandatory; connectivity is preserved unless options.preserveConnectivity is false.",
 						"- Execute includes hosted visual proof (PNG) after an accepted patch by default; explicit artifactFormats override this.",
-						"- A flowchart is not patched: applyDiagramPatch refuses it with unsupported_operation. Change it with editFlowchart.",
+						`- A flowchart is not patched: applyDiagramPatch refuses it with unsupported_operation.${offered.has("editFlowchart") ? " Change it with editFlowchart." : ""}`,
 						"",
 						requestTypes("applyDiagramPatch", applyDiagramPatchDeclarations),
 					].join("\n"),
@@ -126,11 +129,7 @@ export const applyDiagramPatchOperation: CodeModeOperation<
 							language: "ts",
 							code: FULL_PATCH_REQUEST_EXAMPLE,
 						},
-						{
-							title: "Rename an accepted mindmap topic with replaceText",
-							language: "js",
-							code: REPLACE_TEXT_EXAMPLE,
-						},
+						...renameTopicExamples(offered),
 					],
 				},
 			},
@@ -173,18 +172,16 @@ export const applyDiagramPatchOperation: CodeModeOperation<
 							language: "json",
 							code: PATCH_OPERATIONS_EXAMPLE,
 						},
-						{
-							title: "Rename an accepted mindmap topic with replaceText",
-							language: "js",
-							code: REPLACE_TEXT_EXAMPLE,
-						},
+						...renameTopicExamples(offered),
 					],
 				},
 			},
 		],
-		guideExamples: offered.has("buildMindmap")
-			? [{ topic: "examples", rank: 30, example: replaceTextExample }]
-			: [],
+		guideExamples: renameTopicExamples(offered).map((example) => ({
+			topic: "examples",
+			rank: 30,
+			example,
+		})),
 		issueLines: [
 			{
 				rank: 80,

@@ -48,10 +48,22 @@ const DOCUMENT_RULES = [
 	SEQUENCE_RULES.selfMessage,
 	`A sequence diagram may have ${SEQUENCE_RULES.limits}; larger ones are rejected with sequence_too_large.`,
 ];
+const CHECKOUT_EXAMPLE = {
+	title: "Checkout sequence diagram",
+	language: "js" as const,
+	code: SEQUENCE_DIAGRAM_EXAMPLE,
+};
+const otherBuilders = (offered: ReadonlySet<string>) => {
+	const uses = [
+		...(offered.has("buildFlowchart") ? ["buildFlowchart for decisions and process paths"] : []),
+		...(offered.has("buildMindmap") ? ["buildMindmap for nested topic hierarchy"] : []),
+	];
+	return uses.length === 0 ? "" : ` Use ${uses.join("; use ")}.`;
+};
 
 export const docs = {
 	choice: { label: "Sequence diagram", hint: "best for ordered participant interactions" },
-	example: SEQUENCE_DIAGRAM_EXAMPLE,
+	example: CHECKOUT_EXAMPLE,
 	summary: "time-ordered messages between participants",
 	fastPath: `${SPEC}. Order is kept. ${SEQUENCE_RULES.replies(PROMPT)} ${SEQUENCE_RULES.selfStep}`,
 	codeHint: "time-ordered messages",
@@ -67,7 +79,8 @@ export const docs = {
 		"Build and persist one canonical sequence diagram artifact. Pass { spec: SequenceDiagramSpec } with ordered participants and chronological messages; the host supplies artifact options. If rejected, repair every structured issue and retry, up to three total attempts.",
 	fieldsAndRules: [SPEC, SEQUENCE_RULES.replies(PROMPT), ...DOCUMENT_RULES],
 
-	entry: (requestType: string) => ({
+	/** `offered` names the host's Code Mode operations, so the entry refers to no other. */
+	entry: (requestType: string, offered: ReadonlySet<string>) => ({
 		id: "buildSequenceDiagram",
 		kind: "operation" as const,
 		title: "buildSequenceDiagram",
@@ -85,23 +98,27 @@ export const docs = {
 		snippet: "Create a native sequence diagram from ordered participants and messages.",
 		content: [
 			"buildSequenceDiagram accepts a semantic SequenceDiagramSpec with ordered participants and chronological messages. Builds use the fixed Sketchi palette.",
-			"Use a sequence diagram when time-ordered interactions between actors or systems are the main idea. Use buildFlowchart for decisions and process paths; use buildMindmap for nested topic hierarchy.",
+			`Use a sequence diagram when time-ordered interactions between actors or systems are the main idea.${otherBuilders(offered)}`,
 			...DOCUMENT_RULES,
-			"For every named technology participant (e.g. GitHub, Cloudflare Worker, Docker), call sketchi.searchIcons and set participant.icon to { slug } using a matching returned slug. Labels alone do not add logos, and omitted icons produce no warning. Leave human actors unbranded; a technology logo is drawn in the participant header and exported as an Excalidraw image. Unknown slugs are dropped with an unknown_icon warning, never a failed build.",
+			...(offered.has("searchIcons")
+				? [
+						"For every named technology participant (e.g. GitHub, Cloudflare Worker, Docker), call sketchi.searchIcons and set participant.icon to { slug } using a matching returned slug. Labels alone do not add logos, and omitted icons produce no warning. Leave human actors unbranded; a technology logo is drawn in the participant header and exported as an Excalidraw image. Unknown slugs are dropped with an unknown_icon warning, never a failed build.",
+					]
+				: []),
 			"",
 			requestType,
 		].join("\n"),
 		examples: [
-			{
-				title: "Deploy webhook with participant logos",
-				language: "js" as const,
-				code: SEQUENCE_LOGOS_EXAMPLE,
-			},
-			{
-				title: "Checkout sequence diagram",
-				language: "js" as const,
-				code: SEQUENCE_DIAGRAM_EXAMPLE,
-			},
+			...(offered.has("searchIcons")
+				? [
+						{
+							title: "Deploy webhook with participant logos",
+							language: "js" as const,
+							code: SEQUENCE_LOGOS_EXAMPLE,
+						},
+					]
+				: []),
+			CHECKOUT_EXAMPLE,
 		],
 	}),
 };
