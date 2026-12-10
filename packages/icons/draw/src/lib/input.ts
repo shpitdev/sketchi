@@ -1,4 +1,4 @@
-import { sanitizeSvg, SVG_INPUT_MAX_BYTES } from "@sketchi/icon-catalog";
+import { sanitizeSvg, SVG_INPUT_MAX_BYTES } from "@sketchi/icon-catalog/svg-input";
 import { Effect, Result, Schema } from "effect";
 import { Base64 } from "effect/encoding";
 

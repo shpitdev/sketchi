@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
-import { copyFile, mkdir, rm, writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { rolldown } from "rolldown";
 import { dts } from "rolldown-plugin-dts";
@@ -18,10 +19,8 @@ const entries = {
 	drawing: fromWorkspace("@sketchi/drawing"),
 	"drawing/excalidraw": fromWorkspace("@sketchi/drawing/excalidraw"),
 };
-const drawing = dependenciesOf("drawing");
 const dependencies = {
-	"fractional-indexing": drawing["fractional-indexing"],
-	"fast-xml-parser": dependenciesOf("icons/catalog")["fast-xml-parser"],
+	"fractional-indexing": dependenciesOf("drawing")["fractional-indexing"],
 };
 const external = [/^effect(?:\/|$)/, ...Object.keys(dependencies)];
 const isExternal = (id) =>
@@ -57,6 +56,56 @@ function checkContents(output) {
 		checkFlowchart(`${entry}.js`);
 }
 
+const catalogRequire = createRequire(fromWorkspace("@sketchi/icon-catalog"));
+const thirdPartySources = new Map([
+	[
+		"packages/icons/catalog/dist/generated/common-words.json",
+		{
+			name: "SCOWL (via wordlist-english; used to select common words for icon search)",
+			license: () =>
+				resolve(dirname(catalogRequire.resolve("wordlist-english/package.json")), "Copyright"),
+		},
+	],
+	[
+		"\0rolldown/runtime.js",
+		{
+			name: "Rolldown (generated module helpers)",
+			license: () => new URL("LICENSE", import.meta.resolve("rolldown/package.json")),
+		},
+	],
+]);
+
+async function writeThirdPartyNotices(output) {
+	const notices = new Map();
+	for (const chunk of output) {
+		if (chunk.type !== "chunk") throw new Error(`Review the license for ${chunk.fileName}`);
+		for (const id of chunk.moduleIds) {
+			const source = id.startsWith("\0") ? id : relative(workspace, id);
+			const notice = thirdPartySources.get(source);
+			if (notice) {
+				notices.set(notice.name, notice);
+				continue;
+			}
+			// Only first-party code is covered by the root LICENSE; data must be reviewed explicitly.
+			if (
+				!/^packages\/(?:diagrams|drawing|icons\/catalog|observability)\/dist\/.+\.(?:js|d\.ts)$/.test(
+					source,
+				) ||
+				/\/(?:generated|node_modules)\//.test(source)
+			) {
+				throw new Error(`Review the license for inlined source ${source}`);
+			}
+		}
+	}
+	const sections = ["# Third-party notices"];
+	for (const [name, notice] of notices) {
+		const license = await readFile(notice.license(), "utf8");
+		if (!license.trim()) throw new Error(`Empty license for ${name}`);
+		sections.push(`## ${name}\n\n${license.trimEnd()}`);
+	}
+	await writeFile(resolve(dist, "THIRD-PARTY-NOTICES.md"), `${sections.join("\n\n")}\n`);
+}
+
 const toDeclaration = (file) => file.replace(/\.js$/, ".d.ts");
 // Use the same declaration files as the workspace build instead of inferring types again.
 const declarationPaths = Object.fromEntries(
@@ -74,6 +123,7 @@ const onLog = (level, log, handler) =>
 await rm(dist, { force: true, recursive: true });
 await mkdir(dist, { recursive: true });
 
+const bundled = [];
 const js = await rolldown({ input: entries, external, platform: "browser", onLog });
 try {
 	const { output } = await js.write({
@@ -83,6 +133,7 @@ try {
 		chunkFileNames: "chunks/[name]-[hash].js",
 	});
 	checkContents(output);
+	bundled.push(...output);
 } finally {
 	await js.close();
 }
@@ -103,15 +154,17 @@ const declarations = await rolldown({
 	onLog,
 });
 try {
-	await declarations.write({
+	const { output } = await declarations.write({
 		dir: dist,
 		format: "es",
 		entryFileNames: "[name].js",
 		chunkFileNames: "chunks/[name]-[hash].js",
 	});
+	bundled.push(...output);
 } finally {
 	await declarations.close();
 }
+await writeThirdPartyNotices(bundled);
 
 const manifest = {
 	name: "@shpitdev/sketchi",
@@ -131,10 +184,9 @@ const manifest = {
 			{ types: `./${entry}.d.ts`, default: `./${entry}.js` },
 		]),
 	),
-	files: ["*.js", "*.d.ts", "chunks", "drawing"],
+	files: ["*.js", "*.d.ts", "chunks", "drawing", "THIRD-PARTY-NOTICES.md"],
 	dependencies,
-	peerDependencies: { effect: "^4.0", linkedom: drawing.linkedom },
-	peerDependenciesMeta: { linkedom: { optional: true } },
+	peerDependencies: { effect: "^4.0" },
 	publishConfig: { access: "public" },
 };
 await writeFile(resolve(dist, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);

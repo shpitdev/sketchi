@@ -1,10 +1,5 @@
-import {
-	inkBox,
-	markFeatures,
-	sanitizeSvg,
-	squareAround,
-	type SvgViewBox,
-} from "@sketchi/icon-catalog";
+import { inkBox, markFeatures, squareAround } from "@sketchi/icon-catalog";
+import { sanitizeSvg, type SvgViewBox } from "@sketchi/icon-catalog/svg-input";
 import {
 	IconImaging,
 	IconImagingError,

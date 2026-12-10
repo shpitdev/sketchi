@@ -7,8 +7,9 @@ import {
 	iconRecipeFitIssues,
 	iconRecipeIssues,
 } from "@sketchi/drawing";
-import { colorDistance, hexRgb, normalizeCssColor, type MarkColor } from "@sketchi/icon-catalog";
+import { colorDistance, hexRgb, type MarkColor } from "@sketchi/icon-catalog";
 import nativeIcons from "@sketchi/icon-catalog/native-icons";
+import { normalizeCssColor } from "@sketchi/icon-catalog/svg-input";
 
 /**
  * Everything the author reads before the logo is fixed, so the provider
