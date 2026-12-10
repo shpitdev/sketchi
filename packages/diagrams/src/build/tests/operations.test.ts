@@ -7,6 +7,7 @@ import {
 } from "../../families/flowchart/excalidraw-edits";
 import { type ExcalidrawElement } from "@sketchi/drawing/excalidraw";
 import { getArtifact } from "../../artifacts/get-artifact";
+import { makeBuildIconCatalog } from "../../icons/node-logos";
 import { buildResponse, type BuildRejection } from "../family-build-pipeline";
 import { Context, Effect, Schema } from "effect";
 import { describe, expect, it } from "vitest";
@@ -32,6 +33,7 @@ function makeTestRuntime(
 	const storage = options.store ?? makeMemoryArtifactStorage();
 	const environment: Context.Service.Shape<typeof BuildRuntimeEnvironment> = {
 		createId: options.createId ?? ((prefix) => `${prefix}-test`),
+		...(options.icons ? { icons: options.icons } : {}),
 		...(options.pngRenderer ? { pngRenderer: options.pngRenderer } : {}),
 	};
 	const run = <A, E extends BuildRejection<unknown>>(
@@ -51,9 +53,10 @@ function makeTestRuntime(
 	};
 }
 
-function createTestRuntime() {
+function createTestRuntime(options: BuildRuntimeOptions = {}) {
 	let id = 0;
 	return makeTestRuntime({
+		...options,
 		store: makeMemoryArtifactStorage(),
 		createId: (prefix) => `${prefix}-${(id += 1)}`,
 	});
@@ -163,26 +166,55 @@ describe("artifact storage", () => {
 
 describe("editFlowchart", () => {
 	it("round-trips flowchart edits made on an exported Excalidraw canvas", async () => {
-		const runtime = createTestRuntime();
+		const svg =
+			'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M2 2h20v20H2z"/></svg>';
+		const runtime = createTestRuntime({
+			icons: makeBuildIconCatalog({
+				icons: [
+					{
+						slug: "postgresql",
+						name: "PostgreSQL",
+						collection: "simple-icons",
+						svgPath: "",
+						aliases: [],
+						keywords: [],
+						bytes: svg.length,
+						colorMode: "mono-dark",
+						viewBox: { minX: 0, minY: 0, width: 24, height: 24 },
+					},
+				],
+				loadSvg: () => Effect.succeed(svg),
+				slugLookup: "",
+			}),
+		});
 		const build = await runtime.buildFlowchart({
 			spec: {
 				title: "Review an application",
+				logos: "exact",
 				lanes: { intake: "Intake", review: "Review" },
 				nodes: {
 					request: { label: "Receive a completed application from the customer", lane: "intake" },
 					prepare: { label: "Prepare a case file", lane: "intake" },
-					print: { label: "Print the case file", lane: "intake" },
+					print: {
+						label: "Read from PostgreSQL",
+						lane: "intake",
+						shape: "database",
+						icon: "postgresql",
+						note: "Application records",
+					},
 					check: { label: "Check the application", lane: "review" },
+					file: { label: "File the decision", lane: "review" },
 					notify: { label: "Notify the customer", lane: "review" },
 				},
 				edges: [
-					["request", "prepare", "Yes"],
+					["request", "prepare", "Ready"],
 					["prepare", "print"],
 					["print", "check"],
-					["check", "notify"],
+					["check", "file"],
+					["file", "notify"],
 					["prepare", "notify"],
 					["prepare", "check"],
-					["request", "notify", "No"],
+					["request", "notify", "Later"],
 				],
 			},
 		});
@@ -213,7 +245,18 @@ describe("editFlowchart", () => {
 			"edge:prepare->print",
 			"edge:print->check",
 			"edge:prepare->check",
+			"node:file",
+			"label:file",
 		]);
+		const orphaned = elements.filter(
+			({ id }) =>
+				id === "node-print-icon" ||
+				id === "description:print" ||
+				id.startsWith("node:print:stroke-"),
+		);
+		expect(orphaned.map(({ id }) => id)).toEqual(
+			expect.arrayContaining(["node-print-icon", "description:print", "node:print:stroke-0"]),
+		);
 		const oldLabel = elements.find(({ id }) => id === "label:prepare");
 		if (!oldLabel) throw new Error("Expected the original step label");
 		const looseLabel = {
@@ -241,10 +284,12 @@ describe("editFlowchart", () => {
 							startBinding: { elementId: "node:request" },
 							endBinding: { elementId: "node:check" },
 						};
-					if (element.id === "edge:request->prepare:label")
-						return { ...element, originalText: "NO", text: "NO" };
+					if (element.id === "edge:check->file")
+						return { ...element, endBinding: { elementId: "editor-42" } };
+					if (element.id === "edge:file->notify")
+						return { ...element, startBinding: { elementId: "node:prepare" } };
 					if (element.id === "edge:request->notify:label")
-						return { ...element, originalText: "YES", text: "YES" };
+						return { ...element, originalText: "READY", text: "READY" };
 					return element;
 				}),
 			looseLabel,
@@ -266,7 +311,7 @@ describe("editFlowchart", () => {
 			...extra,
 		];
 		const { edits, unrecognizedElements } = flowchartEditsFromExcalidraw(document, edited);
-		expect(unrecognizedElements).toEqual([looseLabel, ...extra]);
+		expect(unrecognizedElements).toEqual([...orphaned, looseLabel, ...extra]);
 		const result = await runtime.editFlowchart({ artifactId: build.artifact.artifactId, edits });
 		if (!result.ok) throw new Error(JSON.stringify(result.issues));
 		const after = await read(result.artifact.artifactId);
@@ -279,10 +324,11 @@ describe("editFlowchart", () => {
 		});
 		expect(new Set(after.document.edges)).toEqual(
 			new Set([
-				["check", "notify"],
-				["request", "prepare", "NO"],
-				["request", "notify", "YES"],
+				["request", "prepare", "Ready"],
+				["request", "notify", "READY"],
 				["request", "check"],
+				["check", "step-editor-42"],
+				["prepare", "notify"],
 				["notify", "step-editor-42"],
 			]),
 		);

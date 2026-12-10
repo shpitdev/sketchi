@@ -31,8 +31,8 @@ in the edited scene. The next render lays out the chart again; arbitrary canvas
 positions, styling, and changes to lane and group decorations do not carry over.
 
 Missing elements and elements marked `isDeleted` both count as deletions. Deleting
-a step uses `editFlowchart`'s normal removal behavior, which can join its neighbors,
-but does not restore a direct arrow that you deleted at the same time.
+a step removes its old connections without drawing a new arrow between its neighbors.
+Any logo, note, or shape strokes left behind by a deleted step are returned separately.
 Deleting or unbinding an arrow between surviving steps removes that connection.
 Rebinding an arrow to other steps changes the connection to match.
 To add a step, give a new rectangle, ellipse, or diamond bound text and join it
