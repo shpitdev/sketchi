@@ -30,6 +30,8 @@ scene, and Excalidraw file as the CLI would. Frontierclimb owns the graded model
 quality checks. Run the affected family's full fuzz target when changing its
 implementation.
 
+For the flowchart canvas round trip, see the [Excalidraw element ID contract](flowchart-excalidraw.md).
+
 Surfaces that offer a family to people also need updating: the playground
 generate API (`apps/studio/src/features/generate/api.server.ts`), Studio
 chat build tools (`apps/studio/src/features/chat/`), and both `llms.txt` files
