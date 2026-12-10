@@ -1068,6 +1068,11 @@ function applyZOrder(
 		const rightOrder = zOrder.get(sourceIdForElement(right)) ?? Number.MAX_SAFE_INTEGER;
 		return leftOrder - rightOrder;
 	});
+	reindexExcalidrawElements(elements);
+}
+
+/** @public Replaces indices in place to match the array's back-to-front order. */
+export function reindexExcalidrawElements(elements: readonly ExcalidrawElement[]): void {
 	let previousIndex: string | null = null;
 	for (const element of elements) {
 		const index = generateKeyBetween(previousIndex, null);
