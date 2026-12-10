@@ -51,19 +51,7 @@ const declarations: Record<OtherFamily["operation"], OperationDeclarations> = {
 };
 
 const guideExamples = (family: OtherFamily): readonly GuideExample[] =>
-	"example" in family.docs
-		? [
-				{
-					topic: "examples",
-					rank: 40,
-					example: {
-						title: "Checkout sequence diagram",
-						language: "js",
-						code: family.docs.example,
-					},
-				},
-			]
-		: [];
+	"example" in family.docs ? [{ topic: "examples", rank: 40, example: family.docs.example }] : [];
 
 const issueLines = (family: OtherFamily): readonly RankedLine[] =>
 	family.type === "mindmap"

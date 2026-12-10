@@ -2,6 +2,7 @@ import { type DescribedOperation } from "./operation";
 import {
 	type CatalogEntry,
 	type GuideExample,
+	listed,
 	type OperationDocs,
 	type OrderedCatalogEntry,
 	type RankedLine,
@@ -30,12 +31,6 @@ const COPY_RULE =
 
 const byRank = <A extends { readonly rank: number }>(ranked: readonly A[]): readonly A[] =>
 	[...ranked].sort((left, right) => left.rank - right.rank);
-
-/** "a", "a and b" or "a, b and c". */
-function listed(words: readonly string[], conjunction: "and" | "or"): string {
-	if (words.length < 2) return words.join("");
-	return `${words.slice(0, -1).join(", ")} ${conjunction} ${words.at(-1)}`;
-}
 
 /**
  * The tool descriptions, types and docs catalog for exactly the given operations, so a host that

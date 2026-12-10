@@ -7,6 +7,7 @@ import {
 } from "@sketchi/diagrams/code-mode";
 import { everyOperation } from "@sketchi/diagrams/code-mode/every-operation";
 import { type ArtifactStorage, type BuildRuntimeEnvironment } from "@sketchi/diagrams/build";
+import { type IconRecipe } from "@sketchi/drawing";
 import { type Effect } from "effect";
 import { drawIconForAgent } from "../icons/draw.server";
 
@@ -14,6 +15,26 @@ export type StudioOperationServices =
 	| ArtifactStorage
 	| BuildRuntimeEnvironment
 	| Effect.Services<ReturnType<typeof drawIconForAgent>>;
+
+// DrawIconResult as the declarations below word it: `run` fails typechecking once a draw returns
+// anything else.
+type DeclaredDrawIconResult =
+	| {
+			ok: true;
+			status: "drawn";
+			name: string;
+			recipe: IconRecipe;
+			judge: { recognizable: boolean; picked?: string };
+			palette: ReadonlyArray<readonly [string, number]>;
+			author: { model: string; rounds: number };
+			usage: { calls: number; ms: number };
+	  }
+	| {
+			ok: false;
+			status: string;
+			issues: ReadonlyArray<{ code: string; message: string; hint: string }>;
+			retryAfterSeconds?: number;
+	  };
 
 // The agent's view of a draw: the HTTP API's previews and library are left out.
 const drawIconOperation: CodeModeOperation<StudioOperationServices> = {
@@ -39,7 +60,8 @@ const drawIconOperation: CodeModeOperation<StudioOperationServices> = {
 		],
 		shared: [sharedDeclarations.IconRecipe],
 	},
-	run: drawIconForAgent,
+	run: (input): Effect.Effect<DeclaredDrawIconResult, never, StudioOperationServices> =>
+		drawIconForAgent(input),
 };
 
 export const studioOperations: readonly CodeModeOperation<StudioOperationServices>[] = [

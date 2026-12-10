@@ -7,7 +7,7 @@ import {
 } from "@sketchi/diagrams/flowchart";
 import { Layer } from "effect";
 
-export const description = describeCodeMode({ operations: flowchartOperations });
+export { describeCodeMode, flowchartOperations };
 
 export const client = sketchiClient({
 	operations: flowchartOperations,

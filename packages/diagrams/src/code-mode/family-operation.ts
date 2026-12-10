@@ -15,7 +15,7 @@ export function familyOperation<R>(family: {
 	readonly docs: {
 		readonly summary: string;
 		readonly catalogOrder: number;
-		readonly entry: (requestType: string) => CatalogEntry;
+		readonly entry: (requestType: string, offered: ReadonlySet<string>) => CatalogEntry;
 	};
 	readonly declarations: OperationDeclarations;
 	readonly codeParameter: CodeParameterText;
@@ -23,22 +23,19 @@ export function familyOperation<R>(family: {
 	readonly issueLines?: readonly RankedLine[];
 	readonly build: (input: unknown) => Effect.Effect<BuildResult, never, R>;
 }): CodeModeOperation<R> {
-	const docs = {
-		index: { role: "builder" as const, summary: family.docs.summary },
-		codeParameter: family.codeParameter,
-		entries: [
-			{
-				order: family.docs.catalogOrder,
-				entry: family.docs.entry(requestTypes(family.operation, family.declarations)),
-			},
-		],
-		...(family.guideExamples ? { guideExamples: family.guideExamples } : {}),
-		...(family.issueLines ? { issueLines: family.issueLines } : {}),
-	};
+	const requestType = requestTypes(family.operation, family.declarations);
 	return {
 		name: family.operation,
 		kind: "build",
-		docs: () => docs,
+		docs: (offered) => ({
+			index: { role: "builder", summary: family.docs.summary },
+			codeParameter: family.codeParameter,
+			entries: [
+				{ order: family.docs.catalogOrder, entry: family.docs.entry(requestType, offered) },
+			],
+			...(family.guideExamples ? { guideExamples: family.guideExamples } : {}),
+			...(family.issueLines ? { issueLines: family.issueLines } : {}),
+		}),
 		declarations: family.declarations,
 		run: family.build,
 	};

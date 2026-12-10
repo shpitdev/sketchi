@@ -16,6 +16,7 @@ import { editFlowchartDeclarations } from "./declarations/edit-flowchart.generat
 import { getArtifactDeclarations } from "./declarations/get-artifact.generated";
 import { familyOperation } from "./family-operation";
 import { type CodeModeOperation } from "./operation";
+import { type OperationDocs } from "./operation-docs";
 import { requestTypes } from "./type-declarations";
 
 type BuildServices = ArtifactStorage | BuildRuntimeEnvironment;
@@ -109,7 +110,7 @@ export const buildFlowchartOperation: CodeModeOperation<BuildServices> = familyO
 		kind: "block",
 		lines: [
 			`buildFlowchart (${flowchartDocs.summary}): ${flowchartDocs.spec}.`,
-			...flowchartDocs.rules.flatMap((rule) => rule.slice(0, 1)),
+			...flowchartDocs.firstBuildRules,
 		],
 	},
 	guideExamples: [
@@ -163,28 +164,25 @@ const acceptanceLoop = {
 	language: "js" as const,
 	code: ACCEPTANCE_LOOP_EXAMPLE,
 };
-const editFlowchartDocs = {
+const editFlowchartDocs = (offered: ReadonlySet<string>): OperationDocs => ({
 	index: {
-		role: "helper" as const,
+		role: "helper",
 		rank: 30,
 		summary:
 			"editFlowchart({ artifactId, edits }) changes a built flowchart by node id or label and stores the result as a new artifact",
 		executeSummary:
 			"editFlowchart({ artifactId, edits }) changes a flowchart; never rebuild or patch one",
 	},
-	codeParameter: {
-		kind: "block" as const,
-		lines: [FLOWCHART_EDIT_SPEC, ...FLOWCHART_EDIT_LINES],
-	},
+	codeParameter: { kind: "block", lines: [FLOWCHART_EDIT_SPEC, ...FLOWCHART_EDIT_LINES] },
 	entries: [
 		{
 			order: 20,
 			entry: {
 				id: "editFlowchart",
-				kind: "operation" as const,
+				kind: "operation",
 				title: "editFlowchart",
 				// Edits are part of flowcharts; the docs topic list is frozen.
-				topic: "buildFlowchart",
+				topic: offered.has("buildFlowchart") ? "buildFlowchart" : "editFlowchart",
 				keywords: [
 					"edit",
 					"change",
@@ -203,34 +201,38 @@ const editFlowchartDocs = {
 					FLOWCHART_EDIT_SPEC,
 					...FLOWCHART_EDIT_LINES,
 					"Edits apply in order. One that names an unknown id fails at its path, such as edits[1].between[0], with the nearest ids, and nothing is stored; an edited flowchart that does not build fails with the build's issues.",
-					'An accepted edit returns the new artifact (provenance.sourceArtifactId names the one it changed), the full document as normalizedSpec, and the edits. getArtifact({ artifactId, format: "document" }) reads the document of any flowchart.',
+					`An accepted edit returns the new artifact (provenance.sourceArtifactId names the one it changed), the full document as normalizedSpec, and the edits.${offered.has("getArtifact") ? ' getArtifact({ artifactId, format: "document" }) reads the document of any flowchart.' : ""}`,
 					"",
 					requestTypes("editFlowchart", editFlowchartDeclarations),
 				].join("\n"),
-				examples: [
-					{
-						title: "Insert a step, color another and remove a third",
-						language: "js" as const,
-						code: `async () => {
+				examples: offered.has("buildFlowchart")
+					? [
+							{
+								title: "Insert a step, color another and remove a third",
+								language: "js",
+								code: `async () => {
   const built = await sketchi.buildFlowchart({ spec: { title: "Table service", nodes: { arrive: "Arrive", wait: "Wait for a table", seat: "Seat party", review: "Review the bill", pay: "Pay" }, edges: [["arrive", "wait"], ["wait", "seat"], ["seat", "review"], ["review", "pay"]] } });
   if (!built.ok) return built;
   return sketchi.editFlowchart({ artifactId: built.artifact.artifactId, edits: [{ op: "insert", node: { fraud: "Check for fraud" }, between: ["review", "pay"] }, { op: "set", nodes: { "Seat party": { color: "green" }, wait: null } }] });
 }`,
-					},
-				],
+							},
+						]
+					: [],
 			},
 		},
 	],
-	guideExamples: [
-		{ topic: "execute" as const, rank: 0, example: acceptanceLoop },
-		{ topic: "examples" as const, rank: 0, example: acceptanceLoop },
-	],
-};
+	guideExamples: offered.has("buildFlowchart")
+		? [
+				{ topic: "execute", rank: 0, example: acceptanceLoop },
+				{ topic: "examples", rank: 0, example: acceptanceLoop },
+			]
+		: [],
+});
 
 export const editFlowchartOperation: CodeModeOperation<BuildServices> = {
 	name: "editFlowchart",
 	kind: "build",
-	docs: () => editFlowchartDocs,
+	docs: editFlowchartDocs,
 	declarations: editFlowchartDeclarations,
 	run: (input) => buildResponse(editFlowchart(input)),
 };
@@ -262,7 +264,7 @@ export const getArtifactOperation: CodeModeOperation<BuildServices> = {
 						`- Reads a stored artifact by the artifactId a build${offered.has("applyDiagramPatch") ? " or applyDiagramPatch" : ""} returned. Do not fetch an accepted artifact just to summarize it; the build result is already the deliverable.`,
 						"- format 'scene' is the compact Sketchi patch source; 'excalidraw' is an importable Excalidraw file JSON envelope with type, version, source, elements, appState, and files; 'png' is hosted visual proof, returned as metadata and never inline.",
 						"- Hosted responses include url fields for raw artifact downloads: GET /api/v1/artifacts/{artifactId}?format=excalidraw&raw=true returns importable JSON and format=png&raw=true returns image bytes. Pass inline: true only when the harness needs scene or Excalidraw JSON in the response.",
-						"- format 'document' is the flowchart document a flowchart artifact was built or edited from, returned inline; editFlowchart starts from it.",
+						`- format 'document' is the flowchart document a flowchart artifact was built or edited from, returned inline${offered.has("editFlowchart") ? "; editFlowchart starts from it" : ""}.`,
 						"- Edited and patched artifacts return provenance.sourceArtifactId; root artifacts omit provenance.",
 						"",
 						requestTypes("getArtifact", getArtifactDeclarations),

@@ -29,7 +29,7 @@ export const searchIconsOperation: CodeModeOperation<ArtifactStorage | BuildRunt
 					kind: "operation",
 					title: "searchIcons",
 					// Logos are part of building flowcharts; the docs topic list is frozen.
-					topic: "buildFlowchart",
+					topic: offered.has("buildFlowchart") ? "buildFlowchart" : "searchIcons",
 					keywords: ["icon", "icons", "logo", "logos", "brand", "slug", "search"],
 					snippet: "Find exact logo slugs for nodes and sequence participants before building.",
 					content: [
