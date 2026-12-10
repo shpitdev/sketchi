@@ -9,7 +9,7 @@ import {
 	observeCodeModeBoundary,
 } from "@sketchi/diagrams/build";
 import { MAX_DIAGRAM_BUILD_ATTEMPTS } from "./agent-limits";
-import { placeNodeLogos, type OfferedLogo } from "@sketchi/diagrams/generate/offered-logos";
+import { placeNodeLogos, type OfferedLogo } from "@sketchi/diagram-generation/offered-logos";
 import { recordMetric } from "@sketchi/observability";
 import { Effect, Metric, Ref, Semaphore } from "effect";
 

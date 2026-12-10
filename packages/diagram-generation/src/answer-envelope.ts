@@ -1,5 +1,5 @@
 import { Result, Schema } from "effect";
-import { DIAGRAM_TYPES, type DiagramTypeValue } from "../family-registry";
+import { DIAGRAM_TYPES, type DiagramTypeValue } from "@sketchi/diagrams/family-registry";
 
 export const DiagramGenerationTypeSchema = Schema.Literals(DIAGRAM_TYPES);
 export type DiagramGenerationType = DiagramTypeValue;

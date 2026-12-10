@@ -52,6 +52,9 @@
     },
     {
       "path": "./packages/cloudflare"
+    },
+    {
+      "path": "./packages/diagram-generation"
     }
   ],
   "compilerOptions": {

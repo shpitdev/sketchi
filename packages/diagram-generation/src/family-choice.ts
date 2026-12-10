@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { DIAGRAM_TYPES, type DiagramTypeValue } from "../family-registry";
+import { DIAGRAM_TYPES, type DiagramTypeValue } from "@sketchi/diagrams/family-registry";
 
 import type { DiagramGenerationRequest } from "./generation-request";
 import type { DiagramFamilyNarrowing, FamilyNarrowing } from "./family-narrowing";

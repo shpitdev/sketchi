@@ -1,10 +1,10 @@
-import { type CanonicalDiagram, familyForType } from "../family-registry";
+import { type CanonicalDiagram, familyForType } from "@sketchi/diagrams/family-registry";
 import {
 	type CoverageIssue,
 	diagramText,
 	quotedTextIssues,
 	words,
-} from "../families/request-coverage";
+} from "@sketchi/diagrams/families/request-coverage";
 
 export function checkRequestCoverage(request: string, diagram: CanonicalDiagram): CoverageIssue[] {
 	return [

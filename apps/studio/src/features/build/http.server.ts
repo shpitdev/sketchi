@@ -32,7 +32,7 @@ import {
 import {
 	MAX_GENERATE_REQUEST_BYTES,
 	type GenerateResult,
-} from "@sketchi/diagrams/generate/generate-schemas";
+} from "@sketchi/diagrams/generate-schemas";
 import {
 	DiagramsHttpApi,
 	failureHttpStatus,

@@ -2,7 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import type { WorkersAiRunner } from "@sketchi/cloudflare/jev-workers-ai";
 import { Effect, Schema } from "effect";
 
-import { DIAGRAM_TYPES } from "../../family-registry";
+import { DIAGRAM_TYPES } from "@sketchi/diagrams/family-registry";
 import type { DiagramGenerationRequest } from "../generation-request";
 import { DiagramFamilyNarrowing, workersAiFamilyNarrowingLayer } from "../family-narrowing";
 import { buildDiagramGenerationMessages } from "../generation-prompt";

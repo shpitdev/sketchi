@@ -1,4 +1,4 @@
-import type { DiagramTypeValue } from "../family-registry";
+import type { DiagramTypeValue } from "@sketchi/diagrams/family-registry";
 
 export interface CuratedExample {
 	readonly request: string;

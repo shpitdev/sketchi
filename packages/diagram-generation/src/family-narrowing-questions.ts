@@ -2,7 +2,7 @@
 // families it is confused with.
 import { Schema } from "effect";
 import { Decision } from "effect/ai";
-import type { DiagramTypeValue } from "../family-registry";
+import type { DiagramTypeValue } from "@sketchi/diagrams/family-registry";
 
 /** Pinned, not an alias, so a graded result stays reproducible. */
 export const FAMILY_NARROWING_MODEL = "jev-1.14.0";

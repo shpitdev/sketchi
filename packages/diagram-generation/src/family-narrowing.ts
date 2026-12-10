@@ -2,7 +2,7 @@ import { workersAiJevLayer, type WorkersAiRunner } from "@sketchi/cloudflare/jev
 import { recordMetric, SpanContent } from "@sketchi/observability";
 import { Context, Effect, Layer, Metric, Schema } from "effect";
 import { type AiError, Decision, DecisionModel } from "effect/ai";
-import { DIAGRAM_TYPES, type DiagramTypeValue } from "../family-registry";
+import { DIAGRAM_TYPES, type DiagramTypeValue } from "@sketchi/diagrams/family-registry";
 
 import {
 	anyKindFitsQuestion,

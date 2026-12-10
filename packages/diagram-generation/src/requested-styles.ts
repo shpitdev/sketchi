@@ -1,12 +1,12 @@
 import {
 	flowchartNodeDetails,
 	type FlowchartDocument,
-} from "../families/flowchart/document/document-schemas";
-import { resolveFlowchartReference } from "../families/flowchart/document/references";
+} from "@sketchi/diagrams/families/flowchart/document/document-schemas";
+import { resolveFlowchartReference } from "@sketchi/diagrams/families/flowchart/document/references";
 import {
 	FLOWCHART_NODE_COLORS,
 	type FlowchartNodeColor,
-} from "../families/flowchart/document/diagram-schemas";
+} from "@sketchi/diagrams/families/flowchart/document/diagram-schemas";
 import { Result, Schema, Predicate } from "effect";
 
 const DIAGRAM_STYLE_SHAPES = ["rectangle", "diamond", "ellipse", "circle"] as const;
