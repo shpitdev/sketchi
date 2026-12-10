@@ -65,13 +65,15 @@ function builderCovers(offered: ReadonlySet<string>): string {
 	return clauses === "" ? "" : ` ${clauses.charAt(0).toUpperCase()}${clauses.slice(1)}.`;
 }
 
-export const createCanvasOperation: CodeModeOperation<
+export type CreateCanvasOperation = CodeModeOperation<
 	"build",
 	"createCanvas",
 	typeof CreateCanvasRequest,
 	CreateCanvasResult,
 	ArtifactStorage | BuildRuntimeEnvironment
-> = {
+>;
+
+export const createCanvasOperation: CreateCanvasOperation = {
 	name: "createCanvas",
 	kind: "build",
 	docs: (offered) => ({

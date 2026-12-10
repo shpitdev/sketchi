@@ -105,13 +105,15 @@ const purpleDecision = {
 	code: CIRCLE_TO_DIAMOND_EXAMPLE,
 };
 
-export const buildFlowchartOperation: CodeModeOperation<
+export type BuildFlowchartOperation = CodeModeOperation<
 	"build",
 	"buildFlowchart",
 	typeof flowchartDescriptor.contracts.input,
 	BuildFlowchartResult,
 	BuildServices
-> = familyOperation({
+>;
+
+export const buildFlowchartOperation: BuildFlowchartOperation = familyOperation({
 	operation: flowchartDescriptor.operation,
 	request: flowchartDescriptor.contracts.input,
 	docs: flowchartDocs,
@@ -239,13 +241,15 @@ const editFlowchartDocs = (offered: ReadonlySet<string>): OperationDocs => ({
 		: [],
 });
 
-export const editFlowchartOperation: CodeModeOperation<
+export type EditFlowchartOperation = CodeModeOperation<
 	"build",
 	"editFlowchart",
 	typeof EditFlowchartRequest,
 	EditFlowchartResult,
 	BuildServices
-> = {
+>;
+
+export const editFlowchartOperation: EditFlowchartOperation = {
 	name: "editFlowchart",
 	kind: "build",
 	docs: editFlowchartDocs,
@@ -254,13 +258,15 @@ export const editFlowchartOperation: CodeModeOperation<
 	run: (input) => buildResponse(editFlowchart(input)),
 };
 
-export const getArtifactOperation: CodeModeOperation<
+export type GetArtifactOperation = CodeModeOperation<
 	"lookup",
 	"getArtifact",
 	typeof GetArtifactRequest,
 	GetArtifactResult,
 	BuildServices
-> = {
+>;
+
+export const getArtifactOperation: GetArtifactOperation = {
 	name: "getArtifact",
 	kind: "lookup",
 	docs: (offered) => ({
@@ -302,9 +308,9 @@ export const getArtifactOperation: CodeModeOperation<
 };
 
 export type FlowchartOperations = readonly [
-	typeof buildFlowchartOperation,
-	typeof editFlowchartOperation,
-	typeof getArtifactOperation,
+	BuildFlowchartOperation,
+	EditFlowchartOperation,
+	GetArtifactOperation,
 ];
 
 /** Everything a flowchart-only host offers; none of it imports another family. */

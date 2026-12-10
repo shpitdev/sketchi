@@ -5,6 +5,7 @@
     "noEmit": false,
     "emitDeclarationOnly": true,
     "declarationMap": false,
+    "noUncheckedIndexedAccess": false,
     "outDir": "../../.memory/flowchart-host"
   },
   "include": ["flowchart-only-host.ts"]
