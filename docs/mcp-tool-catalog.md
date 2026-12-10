@@ -22,12 +22,22 @@ parameter carries each builder's spec and rules, so most first builds need no
 
 ## Where the contract lives
 
-- `apps/studio/src/features/mcp/mcp-docs/catalog.ts`: the tool
-  descriptions, docs topics and search entries. The shared drawing rules come
-  from `packages/diagrams/src/families/<name>/rules.ts`, which the generate prompt reads too.
-- `apps/studio/src/features/mcp/mcp-docs/code-mode-types.generated.txt`:
-  TypeScript declarations for every operation's request and result, generated
-  from the package schemas. A test fails when it falls out of date.
+`@sketchi/diagrams/code-mode` holds the contract, so another host can offer Code
+Mode with a sandbox of its own. Studio's MCP runs on the same contract.
+
+- `packages/diagrams/src/code-mode/`: one descriptor per operation, each with
+  its docs, its declarations and the Effect that runs it. `describeCodeMode({
+  operations })` composes the tool descriptions, docs topics and search entries
+  for exactly those operations, and `sketchiClient` is the Promise form a sandbox
+  calls. A family's drawing rules come from
+  `packages/diagrams/src/families/<name>/rules.ts`, which the generate prompt
+  reads too.
+- `packages/diagrams/src/code-mode/declarations/*.generated.ts`: TypeScript
+  declarations for each operation's request and result, generated from the
+  package schemas. A test fails when one falls out of date; `vitest run -u` on
+  `generated-declarations.test.ts` rewrites them.
+- `apps/studio/src/features/mcp/`: Studio's sandbox, usage metering and PNG
+  budget, and `drawIcon`, the one operation Studio adds.
 
 ## Results
 

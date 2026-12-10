@@ -59,7 +59,6 @@ export type FamilyInvalidStatus = DiagramFamily["build"]["contracts"]["invalidSt
 export function isFamilyInvalidStatus(status: string): status is FamilyInvalidStatus {
 	return families.some((family) => family.build.contracts.invalidStatus === status);
 }
-export const FAMILY_BUILD_OPERATIONS = families.map((family) => family.operation);
 export const CanonicalDiagramSchema = Schema.Union(
 	families.map((family) => family.canonical.schema),
 ).pipe(Schema.toTaggedUnion("type"));

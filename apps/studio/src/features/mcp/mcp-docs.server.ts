@@ -1,19 +1,10 @@
-import { Array as Arr, Option as Opt, String as Str, Order as Ord, Schema } from "effect";
-import { FAMILY_BUILD_OPERATIONS } from "@sketchi/diagrams/family-registry";
+import { docsForTopic, formatTopicDocs, searchCatalog } from "@sketchi/diagrams/code-mode";
+import { Schema } from "effect";
 import "@tanstack/react-start/server-only";
-import { catalog, type CatalogEntry } from "./mcp-docs/catalog";
-const CodeModeDocsTopicContract = Schema.Literals([
-	"overview",
-	"execute",
-	...FAMILY_BUILD_OPERATIONS,
-	"createCanvas",
-	"getArtifact",
-	"applyDiagramPatch",
-	"patchOperations",
-	"agentSequence",
-	"issues",
-	"examples",
-]).annotate({ default: "overview" });
+import { studioCodeMode } from "./studio-operations.server";
+const CodeModeDocsTopicContract = Schema.Literals(studioCodeMode.topics).annotate({
+	default: "overview",
+});
 const CodeModeDocsRequestContract = Schema.Struct({
 	topic: Schema.optionalKey(CodeModeDocsTopicContract),
 });
@@ -31,7 +22,6 @@ const CodeExampleContract = Schema.Struct({
 	language: Schema.Literals(["js", "json", "ts"]),
 	code: Schema.String,
 });
-export type CodeExample = typeof CodeExampleContract.Type;
 const CodeModeDocsResultContract = Schema.Struct({
 	topic: CodeModeDocsTopicContract,
 	content: Schema.String,
@@ -47,7 +37,6 @@ const CodeModeSearchHitContract = Schema.Struct({
 	snippet: Schema.String,
 	score: Schema.Finite,
 });
-export type SearchHit = typeof CodeModeSearchHitContract.Type;
 const CodeModeSearchResultContract = Schema.Struct({
 	query: Schema.String,
 	results: Schema.Array(CodeModeSearchHitContract).pipe(Schema.mutable),
@@ -55,93 +44,16 @@ const CodeModeSearchResultContract = Schema.Struct({
 export const CodeModeSearchResultSchema = CodeModeSearchResultContract;
 export type SearchResult = typeof CodeModeSearchResultContract.Type & Record<string, unknown>;
 export const SKETCHI_CODE_MODE_VERSION = "2026-09-04";
-export {
-	EXECUTE_CODE_DESCRIPTION as SKETCHI_EXECUTE_CODE_DESCRIPTION,
-	EXECUTE_TOOL_DESCRIPTION as SKETCHI_EXECUTE_DESCRIPTION,
-} from "./mcp-docs/catalog";
-export { default as SKETCHI_CODE_MODE_TYPES } from "./mcp-docs/code-mode-types.generated.txt?raw";
-function docsEntryForTopic(topic: DocsResult["topic"]): CatalogEntry {
-	const fallback = Opt.getOrUndefined(Arr.findFirst(catalog, (entry) => entry.id === "overview"));
-	const entry =
-		Opt.getOrUndefined(Arr.findFirst(catalog, (entry) => entry.topic === topic)) ?? fallback;
-	if (!entry) {
-		throw new Error("Code Mode docs catalog is missing an overview entry.");
-	}
-	return entry;
-}
-function scoreEntry(entry: CatalogEntry, terms: string[]): number {
-	const haystack = Str.toLowerCase(
-		Arr.join(
-			[
-				entry.id,
-				entry.kind,
-				entry.title,
-				entry.topic,
-				entry.snippet,
-				entry.content,
-				...entry.keywords,
-			],
-			" ",
-		),
-	);
-	return Arr.reduce(terms, 0, (score, term) => {
-		if (Str.toLowerCase(entry.id) === term || Str.toLowerCase(entry.topic) === term) {
-			return score + 12;
-		}
-		if (Arr.some(entry.keywords, (keyword) => Str.toLowerCase(keyword) === term)) {
-			return score + 8;
-		}
-		return Str.includes(term)(haystack) ? score + 1 : score;
-	});
-}
+export const SKETCHI_EXECUTE_DESCRIPTION = studioCodeMode.executeDescription;
+export const SKETCHI_EXECUTE_CODE_DESCRIPTION = studioCodeMode.codeParameterDescription;
 export function getCodeModeDocs(input: CodeModeDocsRequest): DocsResult {
-	const topic = input.topic ?? "overview";
-	const entry = docsEntryForTopic(topic);
-	return {
-		topic,
-		content: entry.content,
-		examples: entry.examples ?? [],
-		version: SKETCHI_CODE_MODE_VERSION,
-	};
+	const docs = docsForTopic(studioCodeMode.catalog, input.topic ?? "overview");
+	return { ...docs, examples: [...docs.examples], version: SKETCHI_CODE_MODE_VERSION };
 }
-/** Models read docs as text: types and examples escaped inside a JSON string cost tokens and clarity. */
-export function formatCodeModeDocs(docs: typeof CodeModeDocsResultContract.Type): string {
-	return Arr.join(
-		[
-			docs.content,
-			...Arr.map(
-				docs.examples,
-				(example) =>
-					`Example: ${example.title}\n\`\`\`${example.language}\n${example.code}\n\`\`\``,
-			),
-		],
-		"\n\n",
-	);
-}
+export const formatCodeModeDocs = formatTopicDocs;
 export function searchCodeModeDocs(input: CodeModeSearchRequest): SearchResult {
-	const terms = Arr.filter(Str.split(Str.toLowerCase(input.query), /[^a-z0-9_#-]+/), Boolean);
-	const limit = input.limit ?? 8;
-	const results = Arr.take(
-		Arr.sort(
-			Arr.filter(
-				Arr.map(catalog, (entry) => ({
-					id: entry.id,
-					kind: entry.kind,
-					title: entry.title,
-					snippet: entry.snippet,
-					score: scoreEntry(entry, terms),
-				})),
-				(hit) => hit.score > 0,
-			),
-			Ord.make(
-				(left: SearchHit, right: SearchHit) =>
-					Ord.Number(right.score, left.score) || Ord.String(left.id, right.id),
-			),
-		),
-		limit,
-	);
 	return {
 		query: input.query,
-		results,
+		results: searchCatalog(studioCodeMode.catalog, { query: input.query, limit: input.limit ?? 8 }),
 	};
 }

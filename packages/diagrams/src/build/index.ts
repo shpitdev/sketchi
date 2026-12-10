@@ -26,4 +26,3 @@ export {
 	makeBuildRuntimeEnvironmentLayer,
 	type PngRenderer,
 } from "./host-environment";
-export { searchIcons } from "../icons/search-icons";

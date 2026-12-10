@@ -11,6 +11,14 @@
 			"types": "./src/client.ts",
 			"default": "./dist/client.js"
 		},
+		"./code-mode": {
+			"types": "./src/code-mode.ts",
+			"default": "./dist/code-mode.js"
+		},
+		"./code-mode/every-operation": {
+			"types": "./src/code-mode/every-operation.ts",
+			"default": "./dist/code-mode/every-operation.js"
+		},
 		"./build": {
 			"types": "./src/build/index.ts",
 			"default": "./dist/build/index.js"

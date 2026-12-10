@@ -21,6 +21,7 @@
 		"**/CHANGELOG.md",
 		"pnpm-lock.yaml",
 		"packages/icons/catalog/src/generated/**",
+		"packages/diagrams/src/code-mode/declarations/*.generated.ts",
 		// Byte-exact fixtures and frozen compatibility corpora
 		"apps/studio/src/features/build/tests/fixtures/**",
 		// Vendored shadcn and AI Elements registry components
