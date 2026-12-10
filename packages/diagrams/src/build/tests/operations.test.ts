@@ -176,11 +176,13 @@ describe("editFlowchart", () => {
 					notify: { label: "Notify the customer", lane: "review" },
 				},
 				edges: [
-					["request", "prepare", "Ready for review"],
+					["request", "prepare", "Yes"],
 					["prepare", "print"],
 					["print", "check"],
 					["check", "notify"],
 					["prepare", "notify"],
+					["prepare", "check"],
+					["request", "notify", "No"],
 				],
 			},
 		});
@@ -210,7 +212,16 @@ describe("editFlowchart", () => {
 			"label:print",
 			"edge:prepare->print",
 			"edge:print->check",
+			"edge:prepare->check",
 		]);
+		const oldLabel = elements.find(({ id }) => id === "label:prepare");
+		if (!oldLabel) throw new Error("Expected the original step label");
+		const looseLabel = {
+			...oldLabel,
+			containerId: null,
+			originalText: "A free note",
+			text: "A free note",
+		};
 		const extra: ExcalidrawElement[] = [
 			{ id: "free-shape", type: "rectangle" },
 			{ id: "loose-text", type: "text", text: "A note in the margin" },
@@ -220,24 +231,30 @@ describe("editFlowchart", () => {
 		];
 		const edited = [
 			...elements
-				.filter(({ id }) => id !== "edge:prepare->notify")
+				.filter(({ id }) => id !== oldLabel.id)
 				.map((element) => {
 					if (deleted.has(element.id)) return { ...element, isDeleted: true };
-					if (element.id === "node:prepare") return { ...element, ...inReview };
-					if (element.id === "label:prepare")
+					if (element.id === "node:prepare") return { ...element, ...inReview, type: "ellipse" };
+					if (element.id === "edge:prepare->notify")
 						return {
 							...element,
-							originalText: "Assemble the case file",
-							text: "Assemble the\ncase file",
+							startBinding: { elementId: "node:request" },
+							endBinding: { elementId: "node:check" },
 						};
 					if (element.id === "edge:request->prepare:label")
-						return {
-							...element,
-							originalText: "Ready for Review",
-							text: "Ready for\nReview",
-						};
+						return { ...element, originalText: "NO", text: "NO" };
+					if (element.id === "edge:request->notify:label")
+						return { ...element, originalText: "YES", text: "YES" };
 					return element;
 				}),
+			looseLabel,
+			{
+				id: "replacement-label",
+				type: "text",
+				containerId: "node:prepare",
+				originalText: "Assemble the case file",
+				text: "Assemble the\ncase file",
+			},
 			{ id: "editor-42", type: "rectangle", ...inReview, width: 100, height: 50 },
 			{ id: "editor-43", type: "text", originalText: "Archive the case", containerId: "editor-42" },
 			{
@@ -249,7 +266,7 @@ describe("editFlowchart", () => {
 			...extra,
 		];
 		const { edits, unrecognizedElements } = flowchartEditsFromExcalidraw(document, edited);
-		expect(unrecognizedElements).toEqual(extra);
+		expect(unrecognizedElements).toEqual([looseLabel, ...extra]);
 		const result = await runtime.editFlowchart({ artifactId: build.artifact.artifactId, edits });
 		if (!result.ok) throw new Error(JSON.stringify(result.issues));
 		const after = await read(result.artifact.artifactId);
@@ -260,12 +277,15 @@ describe("editFlowchart", () => {
 			notify: document.nodes["notify"],
 			"step-editor-42": { label: "Archive the case", lane: "review" },
 		});
-		expect(after.document.edges).toEqual([
-			["prepare", "check"],
-			["check", "notify"],
-			["request", "prepare", "Ready for Review"],
-			["notify", "step-editor-42"],
-		]);
+		expect(new Set(after.document.edges)).toEqual(
+			new Set([
+				["check", "notify"],
+				["request", "prepare", "NO"],
+				["request", "notify", "YES"],
+				["request", "check"],
+				["notify", "step-editor-42"],
+			]),
+		);
 		expect(flowchartEditsFromExcalidraw(after.document, after.elements)).toEqual({
 			edits: [],
 			unrecognizedElements: [],

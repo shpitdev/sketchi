@@ -40,6 +40,10 @@ function arrowEnds(arrow: ExcalidrawElement | undefined): EdgeEnds | undefined {
 		: undefined;
 }
 
+function isUnbound(binding: unknown): boolean {
+	return binding === null || binding === undefined;
+}
+
 function labelText(element: ExcalidrawElement | undefined): string | undefined {
 	if (element?.type !== "text") return undefined;
 	const original = element["originalText"];
@@ -76,6 +80,35 @@ function labeledEdge([source, target]: EdgeEnds, label: string | undefined): Flo
 	return label ? [source, target, label] : [source, target];
 }
 
+const isGroupList = Schema.is(Schema.Array(Schema.String));
+const isNodeIconData = Schema.is(Schema.Struct({ sketchiNodeIcon: Schema.NonEmptyString }));
+const isGroupIconData = Schema.is(Schema.Struct({ sketchiGroupIcon: Schema.NonEmptyString }));
+
+function isRenderedIcon(element: ExcalidrawElement, owners: ReadonlySet<string>): boolean {
+	const data = element["customData"];
+	const groupIcon = isGroupIconData(data);
+	if (!groupIcon && !isNodeIconData(data)) return false;
+	const matchesOwner = (owner: string) => {
+		if (!owners.has(owner)) return false;
+		const base = `${String.replace(owner, /[^\w-]/gu, "-")}-icon`;
+		return (
+			element.id === base ||
+			(String.startsWith(element.id, base) &&
+				/^(?:-\d+){1,2}$/u.test(String.slice(element.id, base.length)))
+		);
+	};
+	const frame = element["frameId"];
+	if (groupIcon && typeof frame === "string" && matchesOwner(frame)) return true;
+	const groups = element["groupIds"];
+	return (
+		isGroupList(groups) &&
+		Array.some(groups, (group) => {
+			const owner = String.replace(group, /:(?:logo|shape)$/u, "");
+			return owner !== group && matchesOwner(owner);
+		})
+	);
+}
+
 export function flowchartEditsFromExcalidraw(
 	document: FlowchartDocument,
 	elements: readonly ExcalidrawElement[],
@@ -87,24 +120,39 @@ export function flowchartEditsFromExcalidraw(
 	const baseline = byElementId(convertSceneToExcalidraw(scene).elements);
 	const live = Array.filter(elements, (element) => element["isDeleted"] !== true);
 	const byId = byElementId(live);
-	const matching = (id: string) => {
-		const element = byId.get(id);
-		return element?.type === baseline.get(id)?.type ? element : undefined;
-	};
-	const claimed = new Set(Array.filter(live, (element) => matching(element.id) === element));
-	const release = (id: string) => {
-		const element = matching(id);
-		if (element) claimed.delete(element);
-	};
+	const stepLabels = new Set(Array.map(diagram.nodes, ({ id }) => `label:${id}`));
+	const oldArrows = new Map(Array.map(diagram.edges, (edge) => [`edge:${edge.id}`, edge]));
+	const arrowLabels = new Set(Array.map(diagram.edges, ({ id }) => `edge:${id}:label`));
+	const iconOwners = new Set(
+		Array.flatMap(scene.elements, (element) =>
+			element.type === "node" || element.type === "frame" ? [element.id] : [],
+		),
+	);
+	const claimed = new Set(
+		Array.filter(
+			live,
+			(element) =>
+				!stepLabels.has(element.id) &&
+				!arrowLabels.has(element.id) &&
+				!oldArrows.has(element.id) &&
+				(baseline.has(element.id) || isRenderedIcon(element, iconOwners)),
+		),
+	);
 	const boundLabels = new Map<string, ExcalidrawElement>();
 	for (const element of live) {
 		const container = element["containerId"];
-		if (element.type === "text" && typeof container === "string" && !baseline.has(element.id))
+		if (element.type === "text" && typeof container === "string")
 			boundLabels.set(container, element);
 	}
-	const readLabel = (id: string, boundId: string) => {
-		const label = matching(id) ?? boundLabels.get(boundId);
-		if (label) claimed.add(label);
+	const readLabel = (id: string, owner: string, originallyLoose: boolean) => {
+		const original = byId.get(id);
+		const originalBinding = original?.["containerId"];
+		const label =
+			original?.type === "text" && originalBinding === owner
+				? original
+				: (boundLabels.get(owner) ??
+					(originallyLoose && isUnbound(originalBinding) ? original : undefined));
+		if (label?.type === "text") claimed.add(label);
 		return labelText(label);
 	};
 
@@ -113,21 +161,20 @@ export function flowchartEditsFromExcalidraw(
 		if (element.type !== "node" || element.rendererRole !== "swimlane") return [];
 		const encoded = String.split(element.id, /[:@]/u)[1];
 		const id = encoded === undefined ? undefined : laneIds.get(encoded);
-		const box = matching(element.id);
+		const box = byId.get(element.id);
 		return id && hasBounds(box) ? [{ id, box }] : [];
 	});
 	const nodes = new Map<string, NodeChanges[string]>();
 	const existingSteps = new Map<string, string>();
 	for (const node of diagram.nodes) {
-		const shape = matching(`node:${node.id}`);
+		const shape = byId.get(`node:${node.id}`);
 		const labelId = `label:${node.id}`;
 		if (!shape) {
 			nodes.set(node.id, null);
-			release(labelId);
 			continue;
 		}
 		existingSteps.set(shape.id, node.id);
-		const text = readLabel(labelId, shape.id);
+		const text = readLabel(labelId, shape.id, false);
 		const label =
 			text && text !== labelText(baseline.get(labelId)) && text !== node.label ? text : undefined;
 		const lane = laneAtCenter(shape, lanes);
@@ -136,35 +183,13 @@ export function flowchartEditsFromExcalidraw(
 			nodes.set(node.id, { ...(label === undefined ? {} : { label }), ...(moved ? { lane } : {}) });
 	}
 
-	const disconnect: EdgeEnds[] = [];
-	const connect: FlowchartDocumentEdge[] = [];
-	const livePairs = new Set<string>();
-	for (const edge of diagram.edges) {
-		const arrowId = `edge:${edge.id}`;
-		const labelId = `${arrowId}:label`;
-		const ends = arrowEnds(matching(arrowId));
-		const before = arrowEnds(baseline.get(arrowId));
-		const incidentToDeletion = nodes.get(edge.source) === null || nodes.get(edge.target) === null;
-		if (incidentToDeletion || !ends || !before || ends[0] !== before[0] || ends[1] !== before[1]) {
-			release(arrowId);
-			release(labelId);
-			// Removing a step already removes its incident arrows and may join its neighbors.
-			if (!incidentToDeletion) disconnect.push([edge.source, edge.target]);
-			continue;
-		}
-		livePairs.add(edge.id);
-		const label = readLabel(labelId, arrowId) || undefined;
-		if (label === labelText(baseline.get(labelId)) || label === edge.label) continue;
-		// Connect joins a branch with the same label ignoring case. Drop the old pair first
-		// so a case-only relabel doesn't rejoin itself and keep its old spelling.
-		if (label && edge.label && String.toLowerCase(label) === String.toLowerCase(edge.label))
-			disconnect.push([edge.source, edge.target]);
-		connect.push(labeledEdge([edge.source, edge.target], label));
-	}
-
-	const newArrows = Array.flatMap(live, (arrow) => {
-		const ends = baseline.has(arrow.id) ? undefined : arrowEnds(arrow);
-		return ends ? [{ arrow, ends }] : [];
+	const arrows = Array.flatMap(live, (arrow) => {
+		const old = oldArrows.get(arrow.id);
+		const ends = old || !baseline.has(arrow.id) ? arrowEnds(arrow) : undefined;
+		if (!ends) return [];
+		const unchanged =
+			old?.source === existingSteps.get(ends[0]) && old?.target === existingSteps.get(ends[1]);
+		return [{ arrow, ends, old, unchanged: old !== undefined && unchanged }];
 	});
 	const declared = Array.map(
 		Record.toEntries(document.nodes),
@@ -178,7 +203,7 @@ export function flowchartEditsFromExcalidraw(
 	const steps = new Map(existingSteps);
 	for (const {
 		ends: [source, target],
-	} of newArrows) {
+	} of arrows) {
 		const candidate = existingSteps.has(source)
 			? target
 			: existingSteps.has(target)
@@ -204,25 +229,52 @@ export function flowchartEditsFromExcalidraw(
 			...(shape.type === "diamond" ? { shape: "diamond" } : {}),
 		});
 	}
+	const desired = new Map<
+		string,
+		{ readonly ends: EdgeEnds; readonly label: string | undefined }
+	>();
+	// Prefer the original arrow over a duplicate bound to the same pair.
+	const unchanged = Array.filter(arrows, (edge) => edge.unchanged);
+	const changed = Array.filter(arrows, (edge) => !edge.unchanged);
 	for (const {
 		arrow,
 		ends: [start, end],
-	} of newArrows) {
+		old,
+	} of [...unchanged, ...changed]) {
 		const source = steps.get(start);
 		const target = steps.get(end);
 		if (source === undefined || target === undefined) continue;
 		const pair = flowchartEdgeId(source, target);
-		if (livePairs.has(pair)) continue;
-		livePairs.add(pair);
+		if (desired.has(pair)) continue;
 		claimed.add(arrow);
-		const text = boundLabels.get(arrow.id);
-		if (text) claimed.add(text);
-		connect.push(labeledEdge([source, target], labelText(text)));
+		const labelId = `${arrow.id}:label`;
+		const original = baseline.get(labelId);
+		const text = readLabel(
+			labelId,
+			arrow.id,
+			original?.type === "text" && isUnbound(original["containerId"]),
+		);
+		const label = old && text === labelText(original) ? old.label : text || undefined;
+		desired.set(pair, { ends: [source, target], label });
+	}
+
+	const disconnect: EdgeEnds[] = [];
+	for (const edge of diagram.edges) {
+		if (nodes.get(edge.source) === null || nodes.get(edge.target) === null) continue;
+		const target = desired.get(edge.id);
+		if (!target || edge.label !== target.label) disconnect.push([edge.source, edge.target]);
+		else desired.delete(edge.id);
 	}
 
 	const edits: FlowchartEdit[] = [];
-	if (disconnect.length > 0) edits.push({ op: "disconnect", edges: disconnect });
+	// Keep direct arrows in place during step removal so it cannot recreate one the canvas deleted.
 	if (nodes.size > 0) edits.push({ op: "set", nodes: Record.fromEntries(nodes) });
-	if (connect.length > 0) edits.push({ op: "connect", edges: connect });
+	if (disconnect.length > 0) edits.push({ op: "disconnect", edges: disconnect });
+	// Remove all changed pairs before connecting so relabels cannot reuse a stale branch label.
+	if (desired.size > 0)
+		edits.push({
+			op: "connect",
+			edges: Array.map([...desired.values()], ({ ends, label }) => labeledEdge(ends, label)),
+		});
 	return { edits, unrecognizedElements: Array.filter(live, (element) => !claimed.has(element)) };
 }
