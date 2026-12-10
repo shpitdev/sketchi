@@ -1,4 +1,4 @@
-import { Effect, type Layer, ManagedRuntime, Record } from "effect";
+import { Effect, type Layer, ManagedRuntime, Record, Result } from "effect";
 import { type BuildReceipt } from "./build-receipts";
 import { type OfferedOperationCalls, type RunnableCodeModeOperation } from "./operation";
 import { codeModeOperationMap } from "./operation-map";
@@ -45,15 +45,16 @@ export function sketchiClient<
 	}
 	const runtime = ManagedRuntime.make(host.services);
 	const promiseCalls = (
-		calls: Readonly<Record<string, (input: unknown) => Effect.Effect<unknown, never, R>>>,
+		calls: Readonly<Partial<Record<string, (input: unknown) => Effect.Effect<unknown, never, R>>>>,
 		options?: { readonly signal?: AbortSignal },
 	) =>
-		Record.map(
-			calls,
+		Record.filterMap(calls, (call) => {
+			if (call === undefined) return Result.failVoid;
 			// A synchronous build can finish before runPromise reads an already-aborted signal.
-			(call) => (input: unknown) =>
+			return Result.succeed((input: unknown) =>
 				runtime.runPromise(options?.signal?.aborted ? Effect.interrupt : call(input), options),
-		) as SketchiCalls<Operations>;
+			);
+		}) as SketchiCalls<Operations>;
 	const direct = Record.fromEntries(operations.map(({ name, run }) => [name, run] as const));
 	return {
 		...promiseCalls(direct),

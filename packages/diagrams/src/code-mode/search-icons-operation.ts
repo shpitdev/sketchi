@@ -10,13 +10,15 @@ import { requestTypes } from "./type-declarations";
 const LOGO_RULE =
 	"When the prompt names technologies, a sequence diagram awaits sketchi.searchIcons({ q }) for each in the same script and sets participant.icon to { slug }.";
 
-export const searchIconsOperation: CodeModeOperation<
+export type SearchIconsOperation = CodeModeOperation<
 	"lookup",
 	"searchIcons",
 	typeof SearchIconsRequest,
 	SearchIconsResult,
 	ArtifactStorage | BuildRuntimeEnvironment
-> = {
+>;
+
+export const searchIconsOperation: SearchIconsOperation = {
 	name: "searchIcons",
 	kind: "lookup",
 	docs: (offered) => ({

@@ -43,7 +43,7 @@ const hostDeclaration = new URL(
 	import.meta.url,
 );
 const { size } = await stat(hostDeclaration);
-check(size < 2048, `The typed host declaration expands the client types (${size} bytes).`);
+check(size < 2048, `The typed host declaration expands the full or subset client (${size} bytes).`);
 
 const { buildOrder, client, describeCodeMode, flowchartOperations, readFlowchartEdits } =
 	await bundled(fileURLToPath(new URL("./flowchart-only-host.ts", import.meta.url)), [

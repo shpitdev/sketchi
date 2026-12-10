@@ -2,6 +2,7 @@ import {
 	Array as Arr,
 	Option as Opt,
 	Record as Rec,
+	Result,
 	Clock,
 	Effect,
 	FiberSet,
@@ -269,9 +270,8 @@ export const executeSketchiCodeMode = Effect.fn("studio.mcp.execute")(function* 
 			// Not in a traced helper: `runtimePromise` captures the current span, and the sandbox's
 			// builds belong under `studio.mcp.execute`.
 			const run = yield* FiberSet.runtimePromise(fibers)<StudioOperationServices>();
-			const functions: SandboxFunctions = Rec.map(
-				sketchi.calls,
-				(call) => (input: unknown) => run(call(input)),
+			const functions: SandboxFunctions = Rec.filterMap(sketchi.calls, (call) =>
+				call === undefined ? Result.failVoid : Result.succeed((input: unknown) => run(call(input))),
 			);
 			const operationNames = yield* Schema.encodeEffect(
 				Schema.fromJsonString(Schema.Array(Schema.String)),

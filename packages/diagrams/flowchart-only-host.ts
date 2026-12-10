@@ -19,10 +19,10 @@ import { Effect, Layer, Schema } from "effect";
 
 export { describeCodeMode, flowchartOperations };
 
-export const client = sketchiClient({
-	operations: flowchartOperations,
-	services: Layer.mergeAll(ArtifactStorageMemory, makeBuildRuntimeEnvironmentLayer()),
-});
+const services = Layer.mergeAll(ArtifactStorageMemory, makeBuildRuntimeEnvironmentLayer());
+
+export const client = sketchiClient({ operations: flowchartOperations, services });
+export const buildOnlyClient = sketchiClient({ operations: [flowchartOperations[0]], services });
 
 export function readFlowchartEdits(document: unknown, canvas: unknown) {
 	// @effect-diagnostics-next-line schemaSync:off -- The bundle check fails immediately on a bad stored document.
@@ -41,12 +41,15 @@ export function buildOrder(): Promise<BuildFlowchartResult> {
 }
 
 // Compiled, not run: exercise the API as a direct caller and as a sandbox host.
-export async function checkHostTypes() {
+export async function checkHostTypes(name: string) {
+	const renamed = sketchiClient({ operations: [{ ...flowchartOperations[0], name }], services });
+	// @ts-expect-error A dynamic name does not guarantee any particular operation is present.
+	await renamed.notInstalled(request);
+	await renamed[name]?.(request);
+	await renamed.dispose();
+	await buildOnlyClient.buildFlowchart(request);
 	const operations = flowchartOperations.slice(0, 1);
-	const subset = sketchiClient({
-		operations,
-		services: Layer.mergeAll(ArtifactStorageMemory, makeBuildRuntimeEnvironmentLayer()),
-	});
+	const subset = sketchiClient({ operations, services });
 	const { calls: subsetCalls } = Effect.runSync(codeModeOperationMap(operations));
 	// @ts-expect-error A slice can omit the artifact reader.
 	await subset.getArtifact({ artifactId: "flowchart-1" });

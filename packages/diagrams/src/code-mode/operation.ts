@@ -65,12 +65,11 @@ type RequiredCallNames<Operations extends readonly DescribedOperation[], Calls> 
 	[Name in keyof Calls]: HasOperation<Operations, Name> extends true ? Name : never;
 }[keyof Calls];
 
-// Only a required tuple slot guarantees a specific name. A string index is a lookup,
-// not a guarantee; noUncheckedIndexedAccess already handles missing dictionary entries.
+// Only a required tuple slot with a specific name guarantees a call.
 export type OfferedOperationCalls<
 	Operations extends readonly DescribedOperation[],
 	Calls,
 > = string extends keyof Calls
-	? Calls
+	? Partial<Calls>
 	: Pick<Calls, RequiredCallNames<Operations, Calls>> &
 			Partial<Omit<Calls, RequiredCallNames<Operations, Calls>>>;

@@ -42,5 +42,8 @@ export {
 	editFlowchartOperation,
 	flowchartOperations,
 	getArtifactOperation,
+	type BuildFlowchartOperation,
+	type EditFlowchartOperation,
 	type FlowchartOperations,
+	type GetArtifactOperation,
 } from "./code-mode/flowchart-operations";

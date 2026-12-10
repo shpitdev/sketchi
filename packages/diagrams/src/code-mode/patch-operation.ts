@@ -83,13 +83,15 @@ const replaceTextExample = {
 const renameTopicExamples = (offered: ReadonlySet<string>) =>
 	offered.has("buildMindmap") ? [replaceTextExample] : [];
 
-export const applyDiagramPatchOperation: CodeModeOperation<
+export type ApplyDiagramPatchOperation = CodeModeOperation<
 	"patch",
 	"applyDiagramPatch",
 	typeof ApplyDiagramPatchRequest,
 	ApplyDiagramPatchResult,
 	ArtifactStorage | BuildRuntimeEnvironment
-> = {
+>;
+
+export const applyDiagramPatchOperation: ApplyDiagramPatchOperation = {
 	name: "applyDiagramPatch",
 	kind: "patch",
 	docs: (offered) => ({

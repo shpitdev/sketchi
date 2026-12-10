@@ -3,7 +3,7 @@ import { buildResponse } from "../build/family-build-pipeline";
 import { type BuildRuntimeEnvironment } from "../build/host-environment";
 import { buildFamily } from "../build/run-family-build";
 import { type DiagramFamily, families, familyForType } from "../family-registry";
-import { createCanvasOperation } from "./canvas-operation";
+import { createCanvasOperation, type CreateCanvasOperation } from "./canvas-operation";
 import { buildChartDeclarations } from "./declarations/build-chart.generated";
 import { buildClassDiagramDeclarations } from "./declarations/build-class-diagram.generated";
 import { buildErDiagramDeclarations } from "./declarations/build-er-diagram.generated";
@@ -21,25 +21,33 @@ import { buildWireframeDeclarations } from "./declarations/build-wireframe.gener
 import { familyOperation } from "./family-operation";
 import {
 	buildFlowchartOperation,
+	type BuildFlowchartOperation,
 	editFlowchartOperation,
+	type EditFlowchartOperation,
 	getArtifactOperation,
+	type GetArtifactOperation,
 } from "./flowchart-operations";
 import { type CodeModeOperation } from "./operation";
 import { type GuideExample, type RankedLine } from "./operation-docs";
-import { applyDiagramPatchOperation } from "./patch-operation";
-import { searchIconsOperation } from "./search-icons-operation";
+import { applyDiagramPatchOperation, type ApplyDiagramPatchOperation } from "./patch-operation";
+import { searchIconsOperation, type SearchIconsOperation } from "./search-icons-operation";
 import { type OperationDeclarations } from "./type-declarations";
 
+export type { ApplyDiagramPatchOperation, CreateCanvasOperation, SearchIconsOperation };
+
 type OtherFamily = Exclude<DiagramFamily, { readonly operation: "buildFlowchart" }>;
+type OtherFamilyFor<Name> = Extract<OtherFamily, { readonly operation: Name }>;
+
+export type FamilyOperation<Name extends OtherFamily["operation"]> = CodeModeOperation<
+	"build",
+	Name,
+	OtherFamilyFor<Name>["contracts"]["input"],
+	OtherFamilyFor<Name>["contracts"]["output"]["Type"],
+	ArtifactStorage | BuildRuntimeEnvironment
+>;
 
 type FamilyOperations = {
-	[F in OtherFamily as F["operation"]]: CodeModeOperation<
-		"build",
-		F["operation"],
-		F["contracts"]["input"],
-		F["contracts"]["output"]["Type"],
-		ArtifactStorage | BuildRuntimeEnvironment
-	>;
+	[Name in OtherFamily["operation"]]: FamilyOperation<Name>;
 };
 
 const guideExamples = (family: OtherFamily): readonly GuideExample[] =>
@@ -82,7 +90,7 @@ function otherFamilyOperation<F extends OtherFamily>(
 	});
 }
 
-const otherFamilyOperations = {
+const otherFamilyOperations: FamilyOperations = {
 	buildMindmap: otherFamilyOperation(familyForType("mindmap"), buildMindmapDeclarations),
 	buildSequenceDiagram: otherFamilyOperation(
 		familyForType("sequence"),
@@ -106,34 +114,27 @@ const otherFamilyOperations = {
 		familyForType("quadrant"),
 		buildQuadrantChartDeclarations,
 	),
-} satisfies FamilyOperations;
+};
 
 type FamilyOperationTuple<Families extends readonly OtherFamily[]> = {
-	[Index in keyof Families]: FamilyOperations[Families[Index]["operation"]];
+	[Index in keyof Families]: FamilyOperation<Families[Index]["operation"]>;
 };
-const [, ...otherFamilies] = families;
+type OtherFamilies = typeof families extends readonly [
+	{ readonly operation: "buildFlowchart" },
+	...infer Rest extends readonly OtherFamily[],
+]
+	? Rest
+	: never;
+const otherFamilies: OtherFamilies = families.slice(1) as OtherFamilies;
 
 export type EveryOperation = readonly [
-	typeof buildFlowchartOperation,
-	typeof editFlowchartOperation,
-	FamilyOperations["buildMindmap"],
-	FamilyOperations["buildSequenceDiagram"],
-	FamilyOperations["buildTimeline"],
-	FamilyOperations["buildChart"],
-	FamilyOperations["buildStateMachine"],
-	FamilyOperations["buildGantt"],
-	FamilyOperations["buildErDiagram"],
-	FamilyOperations["buildClassDiagram"],
-	FamilyOperations["buildOrgChart"],
-	FamilyOperations["buildVennDiagram"],
-	FamilyOperations["buildJourneyMap"],
-	FamilyOperations["buildSankey"],
-	FamilyOperations["buildWireframe"],
-	FamilyOperations["buildQuadrantChart"],
-	typeof createCanvasOperation,
-	typeof getArtifactOperation,
-	typeof applyDiagramPatchOperation,
-	typeof searchIconsOperation,
+	BuildFlowchartOperation,
+	EditFlowchartOperation,
+	...FamilyOperationTuple<typeof otherFamilies>,
+	CreateCanvasOperation,
+	GetArtifactOperation,
+	ApplyDiagramPatchOperation,
+	SearchIconsOperation,
 ];
 
 /** Every operation of the package, in the order the sandbox's `sketchi` client declares them. */
