@@ -183,4 +183,4 @@ const createCanvasWorkflow = Effect.fn("codeMode.createCanvas.workflow")(functio
 });
 
 export const createCanvas: (input: unknown) => CodeModeWorkflowEffect<CreateCanvasResult> =
-	boundary("createCanvas", createCanvasWorkflow, failureResult);
+	boundary("createCanvas", createCanvasWorkflow, failureResult, "canvas");

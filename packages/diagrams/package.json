@@ -3,6 +3,14 @@
 	"private": true,
 	"type": "module",
 	"exports": {
+		"./flowchart": {
+			"types": "./src/flowchart.ts",
+			"default": "./dist/flowchart.js"
+		},
+		"./client": {
+			"types": "./src/client.ts",
+			"default": "./dist/client.js"
+		},
 		"./build": {
 			"types": "./src/build/index.ts",
 			"default": "./dist/build/index.js"

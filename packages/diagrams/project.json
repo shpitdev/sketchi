@@ -22,6 +22,16 @@
 				"command": "effect-tsgo tsc@7.0.2 -p packages/diagrams/tsconfig.lib.json"
 			}
 		},
+		"check-flowchart-bundle": {
+			"executor": "nx:run-commands",
+			"options": {
+				"command": "node packages/diagrams/check-flowchart-bundle.mjs"
+			},
+			"inputs": ["production", "^production"],
+			"dependsOn": ["build"],
+			"cache": true,
+			"outputs": []
+		},
 		"test": {
 			"executor": "nx:run-commands",
 			"options": {
