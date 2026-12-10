@@ -1,6 +1,7 @@
 import { type IconRecipe } from "@sketchi/drawing";
-import { colorDistance, hexRgb, type MarkColor, sanitizeSvg } from "@sketchi/icon-catalog";
+import { colorDistance, hexRgb, type MarkColor } from "@sketchi/icon-catalog";
 import { rankLookAlikes } from "@sketchi/icon-catalog/look-alikes";
+import { sanitizeSvg } from "@sketchi/icon-catalog/svg-input";
 import { Clock, Context, Effect, Result } from "effect";
 import { Prompt } from "effect/ai";
 

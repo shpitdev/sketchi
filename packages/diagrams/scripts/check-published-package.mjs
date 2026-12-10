@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { rolldown } from "rolldown";
+import ts from "typescript";
 
 const distribution = fileURLToPath(new URL("../../../.memory/npm-packages/dist", import.meta.url));
 const host = new URL("./published-flowchart-host.mts", import.meta.url);
@@ -23,9 +24,11 @@ function run(command, args, cwd, stdout = "pipe") {
 	});
 }
 
+const installedDependencies = (entry) => ({ ...entry.dependencies, ...entry.optionalDependencies });
+
 function checkDependencies(packages) {
 	for (const entry of packages) {
-		for (const [name, dependency] of Object.entries(entry.dependencies ?? {})) {
+		for (const [name, dependency] of Object.entries(installedDependencies(entry))) {
 			if (
 				/^@sketchi\/|^@effect\/ai-|^(?:linkedom|@shpitdev\/sketchi-(?:diagram-generation|cloudflare))$/.test(
 					name,
@@ -35,6 +38,42 @@ function checkDependencies(packages) {
 			}
 			checkDependencies([dependency]);
 		}
+	}
+}
+
+async function checkUsedDependencies(consumer, pack) {
+	const installed = installedDependencies(consumer);
+	const sketchi = installed[pack.name];
+	const manifest = JSON.parse(await readFile(resolve(sketchi.path, "package.json"), "utf8"));
+	const used = new Set();
+	for (const { path } of pack.files) {
+		if (!path.endsWith(".js")) continue;
+		const shipped = await readFile(resolve(sketchi.path, path), "utf8");
+		const source = ts.createSourceFile(path, shipped, ts.ScriptTarget.Latest);
+		function record(specifier) {
+			if (!specifier || !ts.isStringLiteralLike(specifier)) return;
+			const name = /^(?:@[^/]+\/)?[\w-][\w.-]*/.exec(specifier.text)?.[0];
+			if (name) used.add(name);
+		}
+		function visit(node) {
+			if (ts.isImportDeclaration(node) && node.importClause) record(node.moduleSpecifier);
+			if (ts.isExportDeclaration(node)) record(node.moduleSpecifier);
+			if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword)
+				record(node.arguments[0]);
+			ts.forEachChild(node, visit);
+		}
+		visit(source);
+	}
+	// A bare import is not evidence that Sketchi uses a dependency. Transitive dependencies
+	// belong to the packages Sketchi uses and are checked separately for forbidden packages.
+	for (const name of new Set([
+		...Object.keys(installed).filter((name) => name !== pack.name),
+		...Object.keys(installedDependencies(sketchi)),
+		...Object.keys(manifest.dependencies ?? {}),
+		...Object.keys(manifest.optionalDependencies ?? {}),
+		...Object.keys(manifest.peerDependencies ?? {}),
+	])) {
+		if (!used.has(name)) throw new Error(`The published code does not use ${name}`);
 	}
 }
 
@@ -77,6 +116,8 @@ try {
 	const [pack] = JSON.parse(
 		run("npm", ["pack", distribution, "--pack-destination", temporary, "--json"], temporary),
 	);
+	if (!pack.files.some(({ path }) => path === "THIRD-PARTY-NOTICES.md"))
+		throw new Error("The tarball is missing its third-party notices.");
 	process.stdout.write(
 		`${pack.name}@${pack.version}: ${pack.size} bytes packed, ${pack.entryCount} files\n`,
 	);
@@ -100,7 +141,9 @@ try {
 			],
 			cwd,
 		);
-		checkDependencies(JSON.parse(run("pnpm", ["list", "--depth", "Infinity", "--json"], cwd)));
+		const consumers = JSON.parse(run("pnpm", ["list", "--depth", "Infinity", "--json"], cwd));
+		checkDependencies(consumers);
+		await checkUsedDependencies(consumers[0], pack);
 		run(
 			process.execPath,
 			[tsc, "--module", "NodeNext", "--target", "ES2024", "--strict", "host.mts"],

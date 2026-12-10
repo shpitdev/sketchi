@@ -28,6 +28,10 @@
 			"types": "./src/look-alikes.ts",
 			"default": "./dist/look-alikes.js"
 		},
+		"./svg-input": {
+			"types": "./src/svg-input.ts",
+			"default": "./dist/svg-input.js"
+		},
 		"./svg/*": "./svg/*",
 		"./package.json": "./package.json",
 		"./http-api": {

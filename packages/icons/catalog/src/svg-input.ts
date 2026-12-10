@@ -1,9 +1,9 @@
 import { XMLBuilder, XMLParser, XMLValidator } from "fast-xml-parser";
 
 export const SVG_INPUT_MAX_BYTES = 1024 * 1024;
-export const SVG_INPUT_MAX_ELEMENTS = 20_000;
+const SVG_INPUT_MAX_ELEMENTS = 20_000;
 /** Real drawings nest a handful of groups; this many is a file built to exhaust a parser. */
-export const SVG_INPUT_MAX_DEPTH = 32;
+const SVG_INPUT_MAX_DEPTH = 32;
 
 export interface SvgViewBox {
 	readonly minX: number;
@@ -12,13 +12,13 @@ export interface SvgViewBox {
 	readonly height: number;
 }
 
-export interface SanitizedSvg {
+interface SanitizedSvg {
 	readonly svg: string;
 	readonly viewBox: SvgViewBox;
 	readonly colors: readonly string[];
 }
 
-export type SvgInputIssue =
+type SvgInputIssue =
 	| "svg_too_large"
 	| "malformed_svg"
 	| "not_svg"

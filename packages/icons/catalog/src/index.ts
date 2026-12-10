@@ -7,4 +7,3 @@ export * from "./search";
 export * from "./terms";
 export * from "./text-match";
 export * from "./mark-features";
-export * from "./svg-input";
