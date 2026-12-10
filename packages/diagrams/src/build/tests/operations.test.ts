@@ -1,8 +1,14 @@
 import { type BuildFlowchartResult } from "../../families/flowchart/build";
 import { FLOWCHART_MAX_NODES } from "../../families/flowchart/document/diagram-schemas";
+import {
+	ExcalidrawFile,
+	flowchartEditsFromExcalidraw,
+	StoredFlowchartDocumentSchema,
+} from "../../families/flowchart/excalidraw-edits";
+import { type ExcalidrawElement } from "@sketchi/drawing/excalidraw";
 import { getArtifact } from "../../artifacts/get-artifact";
 import { buildResponse, type BuildRejection } from "../family-build-pipeline";
-import { Context, Effect } from "effect";
+import { Context, Effect, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -156,6 +162,116 @@ describe("artifact storage", () => {
 });
 
 describe("editFlowchart", () => {
+	it("round-trips flowchart edits made on an exported Excalidraw canvas", async () => {
+		const runtime = createTestRuntime();
+		const build = await runtime.buildFlowchart({
+			spec: {
+				title: "Review an application",
+				lanes: { intake: "Intake", review: "Review" },
+				nodes: {
+					request: { label: "Receive a completed application from the customer", lane: "intake" },
+					prepare: { label: "Prepare a case file", lane: "intake" },
+					print: { label: "Print the case file", lane: "intake" },
+					check: { label: "Check the application", lane: "review" },
+					notify: { label: "Notify the customer", lane: "review" },
+				},
+				edges: [
+					["request", "prepare", "Ready for review"],
+					["prepare", "print"],
+					["print", "check"],
+					["check", "notify"],
+					["prepare", "notify"],
+				],
+			},
+		});
+		if (!build.ok) throw new Error(JSON.stringify(build.issues));
+		const read = async (artifactId: string) => {
+			const stored = await runtime.getArtifact({ artifactId, format: "document", inline: true });
+			const canvas = await runtime.getArtifact({ artifactId, format: "excalidraw", inline: true });
+			if (!stored.ok || !canvas.ok) throw new Error("Expected both stored artifacts");
+			return {
+				document: Schema.decodeUnknownSync(StoredFlowchartDocumentSchema)(stored.inline).spec,
+				elements: Schema.decodeUnknownSync(ExcalidrawFile)(canvas.inline).elements,
+			};
+		};
+		const { document, elements } = await read(build.artifact.artifactId);
+		expect(flowchartEditsFromExcalidraw(document, elements)).toEqual({
+			edits: [],
+			unrecognizedElements: [],
+		});
+		const reviewLane = elements.find(({ id }) => id === "lane:review");
+		if (!reviewLane) throw new Error("Expected the review lane");
+		const inReview = {
+			x: Number(reviewLane["x"]) + Number(reviewLane["width"]) / 2 - 50,
+			y: Number(reviewLane["y"]) + Number(reviewLane["height"]) / 2 - 25,
+		};
+		const deleted = new Set([
+			"node:print",
+			"label:print",
+			"edge:prepare->print",
+			"edge:print->check",
+		]);
+		const extra: ExcalidrawElement[] = [
+			{ id: "free-shape", type: "rectangle" },
+			{ id: "loose-text", type: "text", text: "A note in the margin" },
+			{ id: "free-arrow", type: "arrow", startBinding: null, endBinding: null },
+			{ id: "pasted-step", type: "rectangle" },
+			{ id: "pasted-label", type: "text", text: "Pasted", containerId: "pasted-step" },
+		];
+		const edited = [
+			...elements
+				.filter(({ id }) => id !== "edge:prepare->notify")
+				.map((element) => {
+					if (deleted.has(element.id)) return { ...element, isDeleted: true };
+					if (element.id === "node:prepare") return { ...element, ...inReview };
+					if (element.id === "label:prepare")
+						return {
+							...element,
+							originalText: "Assemble the case file",
+							text: "Assemble the\ncase file",
+						};
+					if (element.id === "edge:request->prepare:label")
+						return {
+							...element,
+							originalText: "Ready for Review",
+							text: "Ready for\nReview",
+						};
+					return element;
+				}),
+			{ id: "editor-42", type: "rectangle", ...inReview, width: 100, height: 50 },
+			{ id: "editor-43", type: "text", originalText: "Archive the case", containerId: "editor-42" },
+			{
+				id: "editor-44",
+				type: "arrow",
+				startBinding: { elementId: "node:notify" },
+				endBinding: { elementId: "editor-42" },
+			},
+			...extra,
+		];
+		const { edits, unrecognizedElements } = flowchartEditsFromExcalidraw(document, edited);
+		expect(unrecognizedElements).toEqual(extra);
+		const result = await runtime.editFlowchart({ artifactId: build.artifact.artifactId, edits });
+		if (!result.ok) throw new Error(JSON.stringify(result.issues));
+		const after = await read(result.artifact.artifactId);
+		expect(after.document.nodes).toEqual({
+			request: document.nodes["request"],
+			prepare: { label: "Assemble the case file", lane: "review" },
+			check: document.nodes["check"],
+			notify: document.nodes["notify"],
+			"step-editor-42": { label: "Archive the case", lane: "review" },
+		});
+		expect(after.document.edges).toEqual([
+			["prepare", "check"],
+			["check", "notify"],
+			["request", "prepare", "Ready for Review"],
+			["notify", "step-editor-42"],
+		]);
+		expect(flowchartEditsFromExcalidraw(after.document, after.elements)).toEqual({
+			edits: [],
+			unrecognizedElements: [],
+		});
+	});
+
 	it("stores nothing when the edited flowchart does not build", async () => {
 		const runtime = createTestRuntime();
 		const built = await runtime.buildFlowchart({ spec: approvalSpec() });

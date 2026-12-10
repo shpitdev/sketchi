@@ -1,0 +1,39 @@
+# Flowchart edits from Excalidraw
+
+Import `flowchartEditsFromExcalidraw`, `StoredFlowchartDocumentSchema`, and
+`ExcalidrawFile` from `@sketchi/diagrams/flowchart-excalidraw`. Decode the saved
+`document` artifact with `StoredFlowchartDocumentSchema` and pass its `spec`
+and the edited file's `elements` to the reader.
+Pass the returned `edits` to `editFlowchart` with the original artifact ID, unless
+`edits` is empty. `unrecognizedElements` are live canvas elements the reader did
+not associate with the flowchart. The reader does not write artifacts.
+
+## Element IDs
+
+Preserve IDs when editing exported elements. The reader re-renders the stored
+flowchart and matches elements by ID, not position or array order.
+
+| Element | ID |
+| --- | --- |
+| Step shape | `node:<step-id>` |
+| Step label | `label:<step-id>` |
+| Arrow | `edge:<source-id>-><target-id>`, one per pair even when a document edge lists several ends |
+| Arrow label | `edge:<source-id>-><target-id>:label` |
+| Lane band | `lane:${encodeURIComponent(laneId)}`; a collision adds `@<n>` to the base, and later wrapped bands append `:<pool-number>` (starting at `:2`) |
+| Lane header and label | `<band-id>:header` and `<band-id>:label` |
+
+Labels use Excalidraw's `originalText` when present, not the displayed wrapping.
+A step changes lanes only when its center is inside exactly one declared lane
+in the edited scene. The next render lays out the chart again; arbitrary canvas
+positions, styling, and changes to lane and group decorations do not carry over.
+
+Missing elements and elements marked `isDeleted` both count as deletions. Deleting
+a step uses `editFlowchart`'s normal removal behavior, which can join its neighbors.
+Deleting or unbinding an arrow between surviving steps removes that connection.
+Rebinding an existing arrow does not create a new connection; draw a new arrow instead.
+To add a step, give a new rectangle, ellipse, or diamond bound text and join it
+directly to a surviving step with a bound arrow. On a chart with lanes, put the
+new step inside a lane. Its document ID is assigned from the editor ID, with a
+`step-` prefix and a suffix if needed. Loose text, unbound arrows, and pasted
+shapes not joined to the flowchart stay separate. Canvas changes can still fail
+`editFlowchart` validation, for example if removing an arrow isolates a step.
