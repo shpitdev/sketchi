@@ -27,6 +27,11 @@ export {
 	type GetArtifactResult,
 } from "./artifacts/get-artifact-schemas";
 export { FlowchartEditsSchema, type FlowchartEdit } from "./families/flowchart/edits";
+export {
+	flowchartEditsFromExcalidraw,
+	StoredFlowchartDocumentSchema,
+	type FlowchartExcalidrawEdits,
+} from "./families/flowchart/excalidraw-edits";
 export { FlowchartDiagram } from "./families/flowchart/document/diagram-schemas";
 export {
 	FlowchartDocumentSchema,

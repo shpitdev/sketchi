@@ -3,9 +3,12 @@
 import { describeCodeMode, flowchartOperations, sketchiClient } from "@sketchi/diagrams/code-mode";
 import {
 	ArtifactStorageMemory,
+	flowchartEditsFromExcalidraw,
 	makeBuildRuntimeEnvironmentLayer,
+	StoredFlowchartDocumentSchema,
 } from "@sketchi/diagrams/flowchart";
-import { Layer } from "effect";
+import { ExcalidrawFile } from "@sketchi/drawing/excalidraw";
+import { Layer, Schema } from "effect";
 
 export { describeCodeMode, flowchartOperations };
 
@@ -13,3 +16,9 @@ export const client = sketchiClient({
 	operations: flowchartOperations,
 	services: Layer.mergeAll(ArtifactStorageMemory, makeBuildRuntimeEnvironmentLayer()),
 });
+
+export function readFlowchartEdits(document, canvas) {
+	const { spec } = Schema.decodeUnknownSync(StoredFlowchartDocumentSchema)(document);
+	const { elements } = Schema.decodeUnknownSync(ExcalidrawFile)(canvas);
+	return flowchartEditsFromExcalidraw(spec, elements);
+}

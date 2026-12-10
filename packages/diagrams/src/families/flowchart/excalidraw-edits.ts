@@ -13,8 +13,6 @@ import { resolveFlowchartReference } from "./document/references";
 import { type FlowchartEdit } from "./edits";
 import { renderFlowchartDiagram } from "./render";
 
-export { ExcalidrawFile } from "@sketchi/drawing/excalidraw";
-
 export const StoredFlowchartDocumentSchema = Schema.Struct({
 	type: Schema.Literal("flowchart"),
 	spec: FlowchartDocumentSchema,

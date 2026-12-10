@@ -37,7 +37,7 @@ function check(holds, message) {
 	if (!holds) throw new Error(message);
 }
 
-const { client, describeCodeMode, flowchartOperations } = await bundled(
+const { client, describeCodeMode, flowchartOperations, readFlowchartEdits } = await bundled(
 	fileURLToPath(new URL("./flowchart-only-host.mjs", import.meta.url)),
 	[
 		{
@@ -83,10 +83,19 @@ checkDescribesOnly(flowchartOperations.filter((operation) => operation.name !== 
 const spec = { title: "Order", nodes: { cart: "Cart", pay: "Pay" }, edges: [["cart", "pay"]] };
 const run = client.scriptRun();
 const built = await run.sketchi.buildFlowchart({ spec });
-const edited = await run.sketchi.editFlowchart({
-	artifactId: built.artifact?.artifactId,
-	edits: [{ op: "insert", node: { ship: "Ship" }, between: ["cart", "pay"] }],
+check(built.ok, `A flowchart-only client could not build: ${JSON.stringify(built)}`);
+const { artifactId } = built.artifact;
+const stored = await run.sketchi.getArtifact({ artifactId, format: "document" });
+const canvas = await run.sketchi.getArtifact({ artifactId, format: "excalidraw", inline: true });
+check(stored.ok && canvas.ok, "The flowchart-only client could not read the stored artifacts.");
+const payLabel = "Pay for order";
+const { edits } = readFlowchartEdits(stored.inline, {
+	...canvas.inline,
+	elements: canvas.inline.elements.map((element) =>
+		element.id === "label:pay" ? { ...element, originalText: payLabel, text: payLabel } : element,
+	),
 });
+const edited = await run.sketchi.editFlowchart({ artifactId, edits });
 const document = await run.sketchi.getArtifact({
 	artifactId: edited.artifact?.artifactId,
 	format: "document",
@@ -106,8 +115,8 @@ check(
 	"A script whose signal is aborted still builds a flowchart.",
 );
 check(
-	built.ok && edited.ok && document.ok,
-	`A flowchart-only client failed: ${JSON.stringify({ built, edited, document })}`,
+	edited.ok && document.ok && document.inline.spec.nodes.pay === payLabel,
+	`A flowchart-only client did not keep the canvas edit: ${JSON.stringify({ edited, document })}`,
 );
 check(
 	builds.length === 2 &&
