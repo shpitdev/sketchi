@@ -17,6 +17,7 @@ flowchart and matches elements by ID, not position or array order.
 | --- | --- |
 | Step shape | `node:<step-id>` |
 | Step label | `label:<step-id>` |
+| Step note | `description:<step-id>` |
 | Arrow | `edge:<source-id>-><target-id>`, one per pair even when a document edge lists several ends |
 | Arrow label | `edge:<source-id>-><target-id>:label` |
 | Lane band | `lane:${encodeURIComponent(laneId)}`; a collision adds `@<n>` to the base, and later wrapped bands append `:<pool-number>` (starting at `:2`) |
@@ -26,9 +27,13 @@ flowchart and matches elements by ID, not position or array order.
 Labels use Excalidraw's `originalText` when present, not the displayed wrapping.
 A step label must stay bound to the step. If you unbind it, it is kept as loose
 text, and any newly bound text becomes the step label.
+Changing a step's note text sets its note, and deleting the note text clears it.
+Rewrapping a note without changing its words is not an edit.
 A step changes lanes only when its center is inside exactly one declared lane
-in the edited scene. The next render lays out the chart again; arbitrary canvas
-positions, styling, and changes to lane and group decorations do not carry over.
+in the edited scene. Group membership is not read back: moving a step into
+another group's frame, or setting its `frameId`, is ignored. The next render lays
+out the chart again; arbitrary canvas positions, styling, and changes to lane
+and group decorations do not carry over.
 
 Missing elements and elements marked `isDeleted` both count as deletions. Deleting
 a step removes its old connections without drawing a new arrow between its neighbors.

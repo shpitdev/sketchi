@@ -174,6 +174,19 @@ export function flowchartEditsFromExcalidraw(
 		if (label?.type === "text") claimed.add(label);
 		return labelText(label);
 	};
+	// The renderer wraps notes, so a rewrap alone is not an edit.
+	const unwrapped = (text: string | undefined) =>
+		text === undefined ? undefined : String.replace(text, /\s+/gu, " ");
+	const readNote = (stepId: string, stored: string | undefined) => {
+		const noteId = `description:${stepId}`;
+		const original = baseline.get(noteId);
+		if (!original) return undefined;
+		const text = labelText(byId.get(noteId));
+		if (!text) return null;
+		const changed =
+			unwrapped(text) !== unwrapped(labelText(original)) && unwrapped(text) !== unwrapped(stored);
+		return changed ? text : undefined;
+	};
 
 	const laneIds = new Map(Array.map(diagram.lanes ?? [], ({ id }) => [encodeURIComponent(id), id]));
 	const lanes = Array.flatMap(scene.elements, (element) => {
@@ -196,10 +209,15 @@ export function flowchartEditsFromExcalidraw(
 		const text = readLabel(labelId, shape.id, false);
 		const label =
 			text && text !== labelText(baseline.get(labelId)) && text !== node.label ? text : undefined;
+		const note = readNote(node.id, node.description);
 		const lane = laneAtCenter(shape, lanes);
 		const moved = lane !== undefined && lane !== node.lane;
-		if (label !== undefined || moved)
-			nodes.set(node.id, { ...(label === undefined ? {} : { label }), ...(moved ? { lane } : {}) });
+		if (label !== undefined || note !== undefined || moved)
+			nodes.set(node.id, {
+				...(label === undefined ? {} : { label }),
+				...(note === undefined ? {} : { note }),
+				...(moved ? { lane } : {}),
+			});
 	}
 
 	const arrows = Array.flatMap(live, (arrow) => {
