@@ -12,6 +12,13 @@ export default defineConfig({
 	resolve: {
 		alias: [
 			{
+				find: "@sketchi/diagram-generation",
+				replacement: new URL(
+					"../../packages/diagram-generation/src/",
+					import.meta.url,
+				).pathname.slice(0, -1),
+			},
+			{
 				find: "@sketchi/diagrams",
 				replacement: new URL("../../packages/diagrams/src/", import.meta.url).pathname.slice(0, -1),
 			},

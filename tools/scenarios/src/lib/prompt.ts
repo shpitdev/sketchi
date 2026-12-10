@@ -2,7 +2,7 @@ import {
 	buildDiagramGenerationMessages,
 	type DiagramGenerationMessages,
 	type DiagramGenerationPrompt,
-} from "@sketchi/diagrams/generate/generation-prompt";
+} from "@sketchi/diagram-generation/generation-prompt";
 
 import type { DiagramScenario } from "./diagram-scenarios";
 

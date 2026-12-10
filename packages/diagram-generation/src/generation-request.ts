@@ -1,8 +1,8 @@
 import { Schema } from "effect";
-import { FlowchartDocumentSchema } from "../families/flowchart/document/document-schemas";
-import { FlowchartEditsSchema } from "../families/flowchart/edits";
-import { StateMachineDefaultWarningSchema } from "../families/state-machine/document";
-import { CanonicalDiagramSchema } from "../family-registry";
+import { FlowchartDocumentSchema } from "@sketchi/diagrams/families/flowchart/document/document-schemas";
+import { FlowchartEditsSchema } from "@sketchi/diagrams/families/flowchart/edits";
+import { StateMachineDefaultWarningSchema } from "@sketchi/diagrams/families/state-machine/document";
+import { CanonicalDiagramSchema } from "@sketchi/diagrams/family-registry";
 import { DiagramGenerationPrompt } from "./generation-prompt";
 import { DiagramStyle } from "./requested-styles";
 

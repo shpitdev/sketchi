@@ -1,0 +1,60 @@
+{
+	"name": "@sketchi/diagram-generation",
+	"private": true,
+	"type": "module",
+	"exports": {
+		"./generation-request": {
+			"types": "./src/generation-request.ts",
+			"default": "./dist/generation-request.js"
+		},
+		"./parse-answer": {
+			"types": "./src/parse-answer.ts",
+			"default": "./dist/parse-answer.js"
+		},
+		"./model-client": {
+			"types": "./src/model-client.ts",
+			"default": "./dist/model-client.js"
+		},
+		"./generation-budget": {
+			"types": "./src/generation-budget.ts",
+			"default": "./dist/generation-budget.js"
+		},
+		"./cloudflare-gateway-chat": {
+			"types": "./src/cloudflare-gateway-chat.ts",
+			"default": "./dist/cloudflare-gateway-chat.js"
+		},
+		"./generation-errors": {
+			"types": "./src/generation-errors.ts",
+			"default": "./dist/generation-errors.js"
+		},
+		"./family-narrowing": {
+			"types": "./src/family-narrowing.ts",
+			"default": "./dist/family-narrowing.js"
+		},
+		"./answer-envelope": {
+			"types": "./src/answer-envelope.ts",
+			"default": "./dist/answer-envelope.js"
+		},
+		"./offered-logos": {
+			"types": "./src/offered-logos.ts",
+			"default": "./dist/offered-logos.js"
+		},
+		"./generation-prompt": {
+			"types": "./src/generation-prompt.ts",
+			"default": "./dist/generation-prompt.js"
+		},
+		"./requested-styles": {
+			"types": "./src/requested-styles.ts",
+			"default": "./dist/requested-styles.js"
+		}
+	},
+	"dependencies": {
+		"@effect/ai-openai-compat": "catalog:",
+		"@sketchi/cloudflare": "workspace:*",
+		"@sketchi/diagrams": "workspace:*",
+		"@sketchi/drawing": "workspace:*",
+		"@sketchi/icon-catalog": "workspace:*",
+		"@sketchi/observability": "workspace:*",
+		"effect": "catalog:"
+	}
+}

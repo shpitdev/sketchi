@@ -1,9 +1,9 @@
 import { Schema } from "effect";
 
-import { PublishedBuildIssue } from "../build/build-issue";
-import { ApplyDiagramPatchRequest } from "../patch/patch-schemas";
-import { DIAGRAM_TYPES } from "../family-registry";
-import { PublishedCoverageIssue } from "../families/flowchart/coverage/published-issue";
+import { PublishedBuildIssue } from "./build/build-issue";
+import { ApplyDiagramPatchRequest } from "./patch/patch-schemas";
+import { DIAGRAM_TYPES } from "./family-registry";
+import { PublishedCoverageIssue } from "./families/flowchart/coverage/published-issue";
 
 /**
  * Room for a pasted roster, DDL schema or task list of the largest diagrams the family limits

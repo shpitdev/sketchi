@@ -335,54 +335,6 @@
 			"types": "./src/families/wireframe/render/render-wireframe.ts",
 			"default": "./dist/families/wireframe/render/render-wireframe.js"
 		},
-		"./generate/generation-request": {
-			"types": "./src/generate/generation-request.ts",
-			"default": "./dist/generate/generation-request.js"
-		},
-		"./generate/parse-answer": {
-			"types": "./src/generate/parse-answer.ts",
-			"default": "./dist/generate/parse-answer.js"
-		},
-		"./generate/model-client": {
-			"types": "./src/generate/model-client.ts",
-			"default": "./dist/generate/model-client.js"
-		},
-		"./generate/generation-budget": {
-			"types": "./src/generate/generation-budget.ts",
-			"default": "./dist/generate/generation-budget.js"
-		},
-		"./generate/cloudflare-gateway-chat": {
-			"types": "./src/generate/cloudflare-gateway-chat.ts",
-			"default": "./dist/generate/cloudflare-gateway-chat.js"
-		},
-		"./generate/generate-schemas": {
-			"types": "./src/generate/generate-schemas.ts",
-			"default": "./dist/generate/generate-schemas.js"
-		},
-		"./generate/generation-errors": {
-			"types": "./src/generate/generation-errors.ts",
-			"default": "./dist/generate/generation-errors.js"
-		},
-		"./generate/family-narrowing": {
-			"types": "./src/generate/family-narrowing.ts",
-			"default": "./dist/generate/family-narrowing.js"
-		},
-		"./generate/answer-envelope": {
-			"types": "./src/generate/answer-envelope.ts",
-			"default": "./dist/generate/answer-envelope.js"
-		},
-		"./generate/offered-logos": {
-			"types": "./src/generate/offered-logos.ts",
-			"default": "./dist/generate/offered-logos.js"
-		},
-		"./generate/generation-prompt": {
-			"types": "./src/generate/generation-prompt.ts",
-			"default": "./dist/generate/generation-prompt.js"
-		},
-		"./generate/requested-styles": {
-			"types": "./src/generate/requested-styles.ts",
-			"default": "./dist/generate/requested-styles.js"
-		},
 		"./graph/crossing-counts": {
 			"types": "./src/graph/crossing-counts.ts",
 			"default": "./dist/graph/crossing-counts.js"
@@ -446,14 +398,76 @@
 		"./families/wireframe/document/sample-wireframe": {
 			"types": "./src/families/wireframe/document/sample-wireframe.ts",
 			"default": "./dist/families/wireframe/document/sample-wireframe.js"
+		},
+		"./families/chart/rules": {
+			"types": "./src/families/chart/rules.ts",
+			"default": "./dist/families/chart/rules.js"
+		},
+		"./families/class/rules": {
+			"types": "./src/families/class/rules.ts",
+			"default": "./dist/families/class/rules.js"
+		},
+		"./families/er/rules": {
+			"types": "./src/families/er/rules.ts",
+			"default": "./dist/families/er/rules.js"
+		},
+		"./families/flowchart/document/references": {
+			"types": "./src/families/flowchart/document/references.ts",
+			"default": "./dist/families/flowchart/document/references.js"
+		},
+		"./families/gantt/rules": {
+			"types": "./src/families/gantt/rules.ts",
+			"default": "./dist/families/gantt/rules.js"
+		},
+		"./families/journey/rules": {
+			"types": "./src/families/journey/rules.ts",
+			"default": "./dist/families/journey/rules.js"
+		},
+		"./families/mindmap/rules": {
+			"types": "./src/families/mindmap/rules.ts",
+			"default": "./dist/families/mindmap/rules.js"
+		},
+		"./families/org-chart/rules": {
+			"types": "./src/families/org-chart/rules.ts",
+			"default": "./dist/families/org-chart/rules.js"
+		},
+		"./families/quadrant/rules": {
+			"types": "./src/families/quadrant/rules.ts",
+			"default": "./dist/families/quadrant/rules.js"
+		},
+		"./families/request-coverage": {
+			"types": "./src/families/request-coverage.ts",
+			"default": "./dist/families/request-coverage.js"
+		},
+		"./families/sankey/rules": {
+			"types": "./src/families/sankey/rules.ts",
+			"default": "./dist/families/sankey/rules.js"
+		},
+		"./families/state-machine/rules": {
+			"types": "./src/families/state-machine/rules.ts",
+			"default": "./dist/families/state-machine/rules.js"
+		},
+		"./families/timeline/rules": {
+			"types": "./src/families/timeline/rules.ts",
+			"default": "./dist/families/timeline/rules.js"
+		},
+		"./families/venn/rules": {
+			"types": "./src/families/venn/rules.ts",
+			"default": "./dist/families/venn/rules.js"
+		},
+		"./families/wireframe/rules": {
+			"types": "./src/families/wireframe/rules.ts",
+			"default": "./dist/families/wireframe/rules.js"
+		},
+		"./generate-schemas": {
+			"types": "./src/generate-schemas.ts",
+			"default": "./dist/generate-schemas.js"
 		}
 	},
 	"dependencies": {
 		"effect": "catalog:",
 		"@sketchi/drawing": "workspace:*",
-		"@sketchi/cloudflare": "workspace:*",
 		"@sketchi/icon-catalog": "workspace:*",
-		"@sketchi/observability": "workspace:*",
-		"@effect/ai-openai-compat": "catalog:"
+		"@sketchi/observability": "workspace:*"
 	}
 }

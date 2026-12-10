@@ -1,42 +1,49 @@
-import { slug, withMissingIds } from "../ids";
+import { slug, withMissingIds } from "@sketchi/diagrams/ids";
 import { isDiagramIconSlug, SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
 import { Array as Arr, Predicate, Result, Schema, SchemaIssue } from "effect";
-import { ClassDiagram } from "../families/class/document/class-schemas";
-import { resolveClassShorthand } from "../families/class/document/resolve-shorthand";
-import { validateClassDiagram } from "../families/class/document/validation";
-import { ErDiagram, resolveErShorthand, validateErDiagram } from "../families/er/document";
+import { ClassDiagram } from "@sketchi/diagrams/families/class/document/class-schemas";
+import { resolveClassShorthand } from "@sketchi/diagrams/families/class/document/resolve-shorthand";
+import { validateClassDiagram } from "@sketchi/diagrams/families/class/document/validation";
+import {
+	ErDiagram,
+	resolveErShorthand,
+	validateErDiagram,
+} from "@sketchi/diagrams/families/er/document";
 import {
 	decodeFlowchartDocument,
 	flowchartNodeDetails,
 	type FlowchartDocument,
-} from "../families/flowchart/document/document-schemas";
-import { flowchartDiagramFromDocument } from "../families/flowchart/document/diagram-from-document";
-import { resolveFlowchartReferences } from "../families/flowchart/document/references";
+} from "@sketchi/diagrams/families/flowchart/document/document-schemas";
+import { flowchartDiagramFromDocument } from "@sketchi/diagrams/families/flowchart/document/diagram-from-document";
+import { resolveFlowchartReferences } from "@sketchi/diagrams/families/flowchart/document/references";
 import {
 	FlowchartNodeShapeSchema,
 	FlowchartZoneKindSchema,
-} from "../families/flowchart/document/diagram-schemas";
+} from "@sketchi/diagrams/families/flowchart/document/diagram-schemas";
 import {
 	applyFlowchartEdits,
 	decodeFlowchartEdits,
 	type FlowchartEdit,
-} from "../families/flowchart/edits";
-import { FLOWCHART_RULES } from "../families/flowchart/rules";
-import { parseMindmap } from "../families/mindmap/document";
-import { SequenceDiagram, validateSequenceDiagram } from "../families/sequence/document";
+} from "@sketchi/diagrams/families/flowchart/edits";
+import { FLOWCHART_RULES } from "@sketchi/diagrams/families/flowchart/rules";
+import { parseMindmap } from "@sketchi/diagrams/families/mindmap/document";
+import {
+	SequenceDiagram,
+	validateSequenceDiagram,
+} from "@sketchi/diagrams/families/sequence/document";
 import {
 	getStateMachineDefaultWarnings,
 	splitContinuingFinalStates,
 	StateMachineDiagram,
 	validateStateMachineDiagram,
 	type StateMachineDefaultWarning,
-} from "../families/state-machine/document";
+} from "@sketchi/diagrams/families/state-machine/document";
 import {
 	families,
 	familyForType,
 	type CanonicalDiagram,
 	type CanonicalValidationError,
-} from "../family-registry";
+} from "@sketchi/diagrams/family-registry";
 
 import {
 	DiagramGenerationTypeSchema,

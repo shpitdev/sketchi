@@ -1,4 +1,4 @@
-import { type CoverageIssue } from "../families/request-coverage";
+import { type CoverageIssue } from "@sketchi/diagrams/families/request-coverage";
 import { checkRequestCoverage, keepsStatedStructure } from "./check-coverage";
 import {
 	recordMetric,

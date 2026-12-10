@@ -25,7 +25,7 @@ import {
 	type DiagramFamily,
 	type FamilyInvalidStatus,
 } from "./family-registry";
-import { GenerateAccepted, GenerateRejected, GenerateRequest } from "./generate/generate-schemas";
+import { GenerateAccepted, GenerateRejected, GenerateRequest } from "./generate-schemas";
 
 const FAILURE_HTTP_STATUS = {
 	invalid_input: 400,

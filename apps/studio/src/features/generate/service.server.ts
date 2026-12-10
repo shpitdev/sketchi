@@ -9,18 +9,18 @@ import {
 	CloudflareGatewayChatConfig,
 	gatewayChatRouteForModel,
 	type GatewayChatRoute,
-} from "@sketchi/diagrams/generate/cloudflare-gateway-chat";
-import { DiagramGenerationClient } from "@sketchi/diagrams/generate/model-client";
-import { DiagramGenerationPolicyLive } from "@sketchi/diagrams/generate/generation-budget";
+} from "@sketchi/diagram-generation/cloudflare-gateway-chat";
+import { DiagramGenerationClient } from "@sketchi/diagram-generation/model-client";
+import { DiagramGenerationPolicyLive } from "@sketchi/diagram-generation/generation-budget";
 import {
 	DiagramGenerationConfigurationError,
 	type DiagramGenerationError,
-} from "@sketchi/diagrams/generate/generation-errors";
-import { type DiagramGenerationCandidate } from "@sketchi/diagrams/generate/generation-request";
-import { type DiagramGenerationType } from "@sketchi/diagrams/generate/answer-envelope";
+} from "@sketchi/diagram-generation/generation-errors";
+import { type DiagramGenerationCandidate } from "@sketchi/diagram-generation/generation-request";
+import { type DiagramGenerationType } from "@sketchi/diagram-generation/answer-envelope";
 import { isLegacyCliDefaultModel, type SupportedGenerationModel } from "./supported-models";
-import { asksForStyling } from "@sketchi/diagrams/generate/requested-styles";
-import { workersAiFamilyNarrowingLayer } from "@sketchi/diagrams/generate/family-narrowing";
+import { asksForStyling } from "@sketchi/diagram-generation/requested-styles";
+import { workersAiFamilyNarrowingLayer } from "@sketchi/diagram-generation/family-narrowing";
 import { type WorkersAiRunner } from "@sketchi/cloudflare/jev-workers-ai";
 import { Context, Effect, Layer } from "effect";
 

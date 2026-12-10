@@ -328,6 +328,15 @@
 									"domain:diagrams",
 									"domain:drawing",
 									"domain:icons",
+									"domain:observability"
+								]
+							},
+							{
+								"sourceTag": "domain:diagram-generation",
+								"onlyDependOnLibsWithTags": [
+									"domain:diagrams",
+									"domain:drawing",
+									"domain:icons",
 									"domain:cloudflare",
 									"domain:observability"
 								]

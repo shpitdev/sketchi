@@ -12,16 +12,13 @@
   "include": ["src/**/*.ts"],
   "references": [
     {
-      "path": "../drawing/tsconfig.lib.json"
-    },
-    {
-      "path": "../cloudflare/tsconfig.lib.json"
+      "path": "../observability/tsconfig.lib.json"
     },
     {
       "path": "../icons/catalog/tsconfig.lib.json"
     },
     {
-      "path": "../observability/tsconfig.lib.json"
+      "path": "../drawing/tsconfig.lib.json"
     }
   ]
 }

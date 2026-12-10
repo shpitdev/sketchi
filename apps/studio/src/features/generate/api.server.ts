@@ -18,12 +18,12 @@ import {
 import {
 	extractJsonObject,
 	WRONG_DIAGRAM_TYPE_ERROR,
-} from "@sketchi/diagrams/generate/parse-answer";
-import { type DiagramGenerationCandidate } from "@sketchi/diagrams/generate/generation-request";
-import { type DiagramGenerationError } from "@sketchi/diagrams/generate/generation-errors";
-import { type DiagramGenerationType } from "@sketchi/diagrams/generate/answer-envelope";
+} from "@sketchi/diagram-generation/parse-answer";
+import { type DiagramGenerationCandidate } from "@sketchi/diagram-generation/generation-request";
+import { type DiagramGenerationError } from "@sketchi/diagram-generation/generation-errors";
+import { type DiagramGenerationType } from "@sketchi/diagram-generation/answer-envelope";
 import { isSupportedGenerationModel } from "./supported-models";
-import { type DiagramStyle } from "@sketchi/diagrams/generate/requested-styles";
+import { type DiagramStyle } from "@sketchi/diagram-generation/requested-styles";
 import {
 	GenerateRequest,
 	MAX_GENERATE_PROMPT_LENGTH,
@@ -33,8 +33,8 @@ import {
 	GenerateWarning,
 	type GenerateRejected,
 	type GenerateResult,
-} from "@sketchi/diagrams/generate/generate-schemas";
-import { listAlternatives } from "@sketchi/diagrams/generate/generation-prompt";
+} from "@sketchi/diagrams/generate-schemas";
+import { listAlternatives } from "@sketchi/diagram-generation/generation-prompt";
 import { type DiagramPatchOperation } from "@sketchi/diagrams/patch/patch-schemas";
 import { withTelemetryCorrelation } from "@sketchi/observability";
 import { applyDiagramPatch } from "@sketchi/diagrams/patch/apply-patch";
