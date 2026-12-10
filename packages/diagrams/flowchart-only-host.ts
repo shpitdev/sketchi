@@ -8,6 +8,7 @@ import {
 } from "@sketchi/diagrams/code-mode";
 import {
 	ArtifactStorageMemory,
+	BuildFlowchartRequest,
 	type BuildFlowchartResult,
 	flowchartEditsFromExcalidraw,
 	makeBuildRuntimeEnvironmentLayer,
@@ -31,9 +32,9 @@ export function readFlowchartEdits(document: unknown, canvas: unknown) {
 	return flowchartEditsFromExcalidraw(spec, elements);
 }
 
-const request = {
+const request: typeof BuildFlowchartRequest.Encoded = {
 	spec: { title: "Order", nodes: { cart: "Cart", pay: "Pay" }, edges: [["cart", "pay"]] },
-} as const;
+};
 
 export function buildOrder(): Promise<BuildFlowchartResult> {
 	return client.buildFlowchart(request);
@@ -41,6 +42,21 @@ export function buildOrder(): Promise<BuildFlowchartResult> {
 
 // Compiled, not run: exercise the API as a direct caller and as a sandbox host.
 export async function checkHostTypes() {
+	const operations = flowchartOperations.slice(0, 1);
+	const subset = sketchiClient({
+		operations,
+		services: Layer.mergeAll(ArtifactStorageMemory, makeBuildRuntimeEnvironmentLayer()),
+	});
+	const { calls: subsetCalls } = Effect.runSync(codeModeOperationMap(operations));
+	// @ts-expect-error A slice can omit the artifact reader.
+	await subset.getArtifact({ artifactId: "flowchart-1" });
+	// @ts-expect-error The same is true of the script namespace.
+	await subset.scriptRun().sketchi.getArtifact({ artifactId: "flowchart-1" });
+	// @ts-expect-error The Effect map must also check that the operation is present.
+	const missingLookup = subsetCalls.getArtifact({ artifactId: "flowchart-1" });
+	void missingLookup;
+	await subset.buildFlowchart?.(request);
+	await subset.dispose();
 	// @ts-expect-error The request uses spec, not document.
 	await client.buildFlowchart({ document: request.spec });
 	// @ts-expect-error A flowchart-only client has no canvas builder.

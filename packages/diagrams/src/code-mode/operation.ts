@@ -43,3 +43,34 @@ export interface CodeModeOperation<
 export type RunnableCodeModeOperation<R> = {
 	[K in OperationKind]: CodeModeOperation<K, string, Schema.Top, OperationResults[K], R>;
 }[OperationKind];
+
+type HasOperation<Operations extends readonly DescribedOperation[], Name> = [Operations] extends [
+	readonly [infer First extends DescribedOperation, ...infer Rest extends DescribedOperation[]],
+]
+	? [First["name"]] extends [Name]
+		? true
+		: HasOperation<Rest, Name>
+	: [Operations] extends [
+				readonly [
+					...infer Rest extends DescribedOperation[],
+					infer Last extends DescribedOperation,
+				],
+		  ]
+		? [Last["name"]] extends [Name]
+			? true
+			: HasOperation<Rest, Name>
+		: false;
+
+type RequiredCallNames<Operations extends readonly DescribedOperation[], Calls> = {
+	[Name in keyof Calls]: HasOperation<Operations, Name> extends true ? Name : never;
+}[keyof Calls];
+
+// Only a required tuple slot guarantees a specific name. A string index is a lookup,
+// not a guarantee; noUncheckedIndexedAccess already handles missing dictionary entries.
+export type OfferedOperationCalls<
+	Operations extends readonly DescribedOperation[],
+	Calls,
+> = string extends keyof Calls
+	? Calls
+	: Pick<Calls, RequiredCallNames<Operations, Calls>> &
+			Partial<Omit<Calls, RequiredCallNames<Operations, Calls>>>;

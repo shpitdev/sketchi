@@ -301,9 +301,15 @@ export const getArtifactOperation: CodeModeOperation<
 	run: (input) => buildResponse(getArtifact(input)),
 };
 
-/** Everything a flowchart-only host offers; none of it imports another family. */
-export const flowchartOperations: readonly [
+export type FlowchartOperations = readonly [
 	typeof buildFlowchartOperation,
 	typeof editFlowchartOperation,
 	typeof getArtifactOperation,
-] = [buildFlowchartOperation, editFlowchartOperation, getArtifactOperation];
+];
+
+/** Everything a flowchart-only host offers; none of it imports another family. */
+export const flowchartOperations: FlowchartOperations = [
+	buildFlowchartOperation,
+	editFlowchartOperation,
+	getArtifactOperation,
+];

@@ -27,8 +27,8 @@ export {
 	type SharedDeclaration,
 } from "./code-mode/type-declarations";
 export * as sharedDeclarations from "./code-mode/declarations/shared.generated";
-export { codeModeOperationMap } from "./code-mode/operation-map";
-export { sketchiClient } from "./code-mode/sketchi-client";
+export { codeModeOperationMap, type CodeModeCall } from "./code-mode/operation-map";
+export { sketchiClient, type SketchiCall, type SketchiClient } from "./code-mode/sketchi-client";
 export {
 	ArtifactFormatReferences,
 	artifactFormatReferences,
@@ -42,4 +42,5 @@ export {
 	editFlowchartOperation,
 	flowchartOperations,
 	getArtifactOperation,
+	type FlowchartOperations,
 } from "./code-mode/flowchart-operations";
