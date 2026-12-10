@@ -1,7 +1,7 @@
 # Flowchart edits from Excalidraw
 
 Import `flowchartEditsFromExcalidraw` and `StoredFlowchartDocumentSchema` from
-`@sketchi/diagrams/flowchart`, and `ExcalidrawFile` from `@sketchi/drawing/excalidraw`.
+`@shpitdev/sketchi/flowchart`, and `ExcalidrawFile` from `@shpitdev/sketchi/drawing/excalidraw`.
 Decode the saved `document` artifact with `StoredFlowchartDocumentSchema` and
 the edited canvas with `ExcalidrawFile`. Pass the document's `spec` and the
 canvas's `elements` to the reader.

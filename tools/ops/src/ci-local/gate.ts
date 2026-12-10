@@ -213,6 +213,7 @@ export const runGate = Effect.fn("ops.ciLocal.gate")(function* (options: GateOpt
 		"test",
 		"check-scenario",
 		"check-flowchart-bundle",
+		"check-published-package",
 		...(yield* targetNames(path.join(cwd, "packages/diagrams/project.json"))).filter((name) =>
 			name.startsWith("test-"),
 		),
