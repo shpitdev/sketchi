@@ -193,7 +193,11 @@ describe("editFlowchart", () => {
 				logos: "exact",
 				lanes: { intake: "Intake", review: "Review" },
 				nodes: {
-					request: { label: "Receive a completed application from the customer", lane: "intake" },
+					request: {
+						label: "Receive a completed application from the customer",
+						lane: "intake",
+						note: "By post",
+					},
 					prepare: { label: "Prepare a case file", lane: "intake" },
 					print: {
 						label: "Read from PostgreSQL",
@@ -204,7 +208,7 @@ describe("editFlowchart", () => {
 					},
 					check: { label: "Check the application", lane: "review" },
 					file: { label: "File the decision", lane: "review" },
-					notify: { label: "Notify the customer", lane: "review" },
+					notify: { label: "Notify the customer", lane: "review", note: "Same day" },
 				},
 				edges: [
 					["request", "prepare", "Ready"],
@@ -240,6 +244,7 @@ describe("editFlowchart", () => {
 			y: Number(reviewLane["y"]) + Number(reviewLane["height"]) / 2 - 25,
 		};
 		const deleted = new Set([
+			"description:notify",
 			"node:print",
 			"label:print",
 			"edge:prepare->print",
@@ -288,6 +293,8 @@ describe("editFlowchart", () => {
 						return { ...element, endBinding: { elementId: "editor-42" } };
 					if (element.id === "edge:file->notify")
 						return { ...element, startBinding: { elementId: "node:prepare" } };
+					if (element.id === "description:request")
+						return { ...element, originalText: "By email", text: "By email" };
 					if (element.id === "edge:request->notify:label")
 						return { ...element, originalText: "READY", text: "READY" };
 					return element;
@@ -316,10 +323,14 @@ describe("editFlowchart", () => {
 		if (!result.ok) throw new Error(JSON.stringify(result.issues));
 		const after = await read(result.artifact.artifactId);
 		expect(after.document.nodes).toEqual({
-			request: document.nodes["request"],
+			request: {
+				label: "Receive a completed application from the customer",
+				lane: "intake",
+				note: "By email",
+			},
 			prepare: { label: "Assemble the case file", lane: "review" },
 			check: document.nodes["check"],
-			notify: document.nodes["notify"],
+			notify: { label: "Notify the customer", lane: "review" },
 			"step-editor-42": { label: "Archive the case", lane: "review" },
 		});
 		expect(new Set(after.document.edges)).toEqual(
