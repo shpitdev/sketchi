@@ -493,4 +493,5 @@ export const applyDiagramPatch: (
 	"applyDiagramPatch",
 	applyDiagramPatchWorkflow,
 	failureResult,
+	"patch",
 );

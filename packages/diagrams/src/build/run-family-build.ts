@@ -1,10 +1,10 @@
 import { type ArtifactBuildCapabilities, type BuildDelivery } from "./artifact-delivery";
-import { familyForType, type DiagramFamily } from "../family-registry";
+import { flowchartDescriptor } from "../families/flowchart/family";
 
 import { Effect } from "effect";
 
 import { type ArtifactStorage } from "../artifacts/artifact-storage";
-import { observeCodeModeBoundary } from "./operation-metrics";
+import { observeCodeModeBoundary, type ObservableCodeModeResult } from "./operation-metrics";
 import { artifactBuildCapabilities } from "../artifacts/store-scene-exports";
 import { BuildIconSource, catalogForRequest } from "../icons/node-logos";
 import { type BuildRejection } from "./family-build-pipeline";
@@ -34,14 +34,28 @@ export function runFamilyBuild<A, E>(
 	});
 }
 
-export function buildFamily<F extends DiagramFamily>(family: F) {
+export function buildFamily<
+	F extends {
+		readonly operation: string;
+		readonly type: string;
+		readonly contracts: { readonly output: { readonly Type: ObservableCodeModeResult } };
+	},
+>(
+	family: F & {
+		readonly build: HostedBuild<
+			F["contracts"]["output"]["Type"],
+			BuildRejection<F["contracts"]["output"]["Type"]>
+		>;
+	},
+) {
 	type Result = F["contracts"]["output"]["Type"];
 	return (input: unknown) =>
 		observeCodeModeBoundary(
 			family.operation,
 			input,
 			runFamilyBuild<Result, BuildRejection<Result>>(family.build, input),
+			{ artifactKind: family.type },
 		);
 }
 
-export const buildFlowchart = buildFamily(familyForType("flowchart"));
+export const buildFlowchart = buildFamily(flowchartDescriptor);

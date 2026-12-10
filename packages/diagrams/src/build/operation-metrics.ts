@@ -1,5 +1,3 @@
-import { families } from "../family-registry";
-
 import {
 	recordMetric,
 	withTelemetryCorrelation,
@@ -50,12 +48,6 @@ function codeModeCorrelation(input: unknown): TelemetryCorrelationInput {
 	};
 }
 
-function artifactKindForOperation(operation: string): string | undefined {
-	if (operation === "createCanvas") return "canvas";
-	if (operation === "applyDiagramPatch") return "patch";
-	return families.find((family) => family.operation === operation)?.type;
-}
-
 export function observeCodeModeBoundary<
 	A extends ObservableCodeModeResult,
 	E extends { readonly status: string },
@@ -66,6 +58,7 @@ export function observeCodeModeBoundary<
 	effect: Effect.Effect<A, E, R>,
 	options: {
 		readonly recordSuccess?: boolean;
+		readonly artifactKind?: string | undefined;
 	} = {},
 ): Effect.Effect<A, E, R> {
 	const observed = Effect.gen(function* () {
@@ -98,7 +91,7 @@ export function observeCodeModeBoundary<
 				surface: "code_mode",
 			});
 		}
-		const artifactKind = artifactKindForOperation(operation);
+		const { artifactKind } = options;
 		if (result.ok && artifactKind) {
 			yield* recordMetric(codeModeArtifacts, 1, {
 				artifactKind,
@@ -121,12 +114,14 @@ export function boundary<A extends ObservableCodeModeResult, E, B extends Observ
 	operation: string,
 	workflow: (input: unknown) => Effect.Effect<A, E, ArtifactStorage | BuildRuntimeEnvironment>,
 	onFailure: (error: E) => B,
+	artifactKind?: string,
 ): (input: unknown) => CodeModeWorkflowEffect<A | B> {
 	return Effect.fn(`codeMode.${operation}`)((input: unknown) =>
 		observeCodeModeBoundary(
 			operation,
 			input,
 			workflow(input).pipe(Effect.match({ onFailure, onSuccess: (result) => result })),
+			{ artifactKind },
 		),
 	);
 }

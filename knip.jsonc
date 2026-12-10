@@ -12,6 +12,8 @@
 		"**/{vite,vitest}*.config.{ts,mts}": ["exports"],
 		"**/*.stories.tsx": ["exports"],
 		"packages/icons/catalog/types/{native-icons,node-logo-svgs}.d.ts": ["exports"],
+		// These entry points are for hosts outside the workspace.
+		"packages/diagrams/src/{client,flowchart}.ts": ["exports", "types"],
 		// The Durable Object class the Studio and Icons Worker entries re-export for Cloudflare.
 		"packages/icons/community/src/client-limit-object.ts": ["exports"]
 	},
