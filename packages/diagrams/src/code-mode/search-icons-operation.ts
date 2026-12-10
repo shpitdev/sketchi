@@ -2,6 +2,7 @@ import { type ArtifactStorage } from "../artifacts/artifact-storage";
 import { buildResponse } from "../build/family-build-pipeline";
 import { type BuildRuntimeEnvironment } from "../build/host-environment";
 import { searchIcons } from "../icons/search-icons";
+import { SearchIconsRequest, type SearchIconsResult } from "../icons/search-icons-schemas";
 import { searchIconsDeclarations } from "./declarations/search-icons.generated";
 import { type CodeModeOperation } from "./operation";
 import { requestTypes } from "./type-declarations";
@@ -9,7 +10,13 @@ import { requestTypes } from "./type-declarations";
 const LOGO_RULE =
 	"When the prompt names technologies, a sequence diagram awaits sketchi.searchIcons({ q }) for each in the same script and sets participant.icon to { slug }.";
 
-export const searchIconsOperation: CodeModeOperation<ArtifactStorage | BuildRuntimeEnvironment> = {
+export const searchIconsOperation: CodeModeOperation<
+	"lookup",
+	"searchIcons",
+	typeof SearchIconsRequest,
+	SearchIconsResult,
+	ArtifactStorage | BuildRuntimeEnvironment
+> = {
 	name: "searchIcons",
 	kind: "lookup",
 	docs: (offered) => ({
@@ -51,5 +58,6 @@ export const searchIconsOperation: CodeModeOperation<ArtifactStorage | BuildRunt
 		],
 	}),
 	declarations: searchIconsDeclarations,
+	request: SearchIconsRequest,
 	run: (input) => buildResponse(searchIcons(input)),
 };

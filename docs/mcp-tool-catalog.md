@@ -28,8 +28,11 @@ Mode with a sandbox of its own. Studio's MCP runs on the same contract.
 - `packages/diagrams/src/code-mode/`: one descriptor per operation, each with
   its docs, its declarations and the Effect that runs it. `describeCodeMode({
   operations })` composes the tool descriptions, docs topics and search entries
-  for exactly those operations, and `sketchiClient` is the Promise form a sandbox
-  calls. A family's drawing rules come from
+  for exactly those operations. `sketchiClient({ operations, services })` exposes
+  only the supplied operations as typed Promise methods. Call
+  `client.buildFlowchart({ spec })` in app code; a sandbox host calls
+  `client.scriptRun()` to get its `sketchi` methods and per-script build receipts.
+  Call `client.dispose()` when done. A family's drawing rules come from
   `packages/diagrams/src/families/<name>/rules.ts`, which the generate prompt
   reads too.
 - `packages/diagrams/src/code-mode/declarations/*.generated.ts`: TypeScript

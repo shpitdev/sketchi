@@ -2,7 +2,7 @@ import { type ArtifactStorage } from "../artifacts/artifact-storage";
 import { buildResponse } from "../build/family-build-pipeline";
 import { type BuildRuntimeEnvironment } from "../build/host-environment";
 import { buildFamily } from "../build/run-family-build";
-import { type DiagramFamily, families } from "../family-registry";
+import { type DiagramFamily, families, familyForType } from "../family-registry";
 import { createCanvasOperation } from "./canvas-operation";
 import { buildChartDeclarations } from "./declarations/build-chart.generated";
 import { buildClassDiagramDeclarations } from "./declarations/build-class-diagram.generated";
@@ -32,22 +32,14 @@ import { type OperationDeclarations } from "./type-declarations";
 
 type OtherFamily = Exclude<DiagramFamily, { readonly operation: "buildFlowchart" }>;
 
-// A family added to the registry without declarations fails typechecking here.
-const declarations: Record<OtherFamily["operation"], OperationDeclarations> = {
-	buildMindmap: buildMindmapDeclarations,
-	buildSequenceDiagram: buildSequenceDiagramDeclarations,
-	buildTimeline: buildTimelineDeclarations,
-	buildChart: buildChartDeclarations,
-	buildStateMachine: buildStateMachineDeclarations,
-	buildGantt: buildGanttDeclarations,
-	buildErDiagram: buildErDiagramDeclarations,
-	buildClassDiagram: buildClassDiagramDeclarations,
-	buildOrgChart: buildOrgChartDeclarations,
-	buildVennDiagram: buildVennDiagramDeclarations,
-	buildJourneyMap: buildJourneyMapDeclarations,
-	buildSankey: buildSankeyDeclarations,
-	buildWireframe: buildWireframeDeclarations,
-	buildQuadrantChart: buildQuadrantChartDeclarations,
+type FamilyOperations = {
+	[F in OtherFamily as F["operation"]]: CodeModeOperation<
+		"build",
+		F["operation"],
+		F["contracts"]["input"],
+		F["contracts"]["output"]["Type"],
+		ArtifactStorage | BuildRuntimeEnvironment
+	>;
 };
 
 const guideExamples = (family: OtherFamily): readonly GuideExample[] =>
@@ -63,33 +55,74 @@ const issueLines = (family: OtherFamily): readonly RankedLine[] =>
 			]
 		: [];
 
-const otherFamilyOperations = families
-	.filter((family): family is OtherFamily => family.operation !== "buildFlowchart")
-	.map((family) => {
-		const build = buildFamily(family);
-		const hint = family.docs.codeHint;
-		return familyOperation({
-			operation: family.operation,
-			docs: family.docs,
-			declarations: declarations[family.operation],
-			codeParameter: {
-				kind: "builderSpec",
-				rank: family.docs.fastPathOrder,
-				line: `- ${family.operation}${hint ? ` (${hint})` : ""}: ${family.docs.fastPath}`,
-			},
-			guideExamples: guideExamples(family),
-			issueLines: issueLines(family),
-			build: (input) => buildResponse(build(input)),
-		});
+function otherFamilyOperation<F extends OtherFamily>(
+	family: F,
+	declarations: OperationDeclarations,
+) {
+	const build = buildFamily<F>(family);
+	const hint = family.docs.codeHint;
+	return familyOperation<
+		F["operation"],
+		F["contracts"]["input"],
+		F["contracts"]["output"]["Type"],
+		ArtifactStorage | BuildRuntimeEnvironment
+	>({
+		operation: family.operation,
+		request: family.contracts.input,
+		docs: family.docs,
+		declarations,
+		codeParameter: {
+			kind: "builderSpec",
+			rank: family.docs.fastPathOrder,
+			line: `- ${family.operation}${hint ? ` (${hint})` : ""}: ${family.docs.fastPath}`,
+		},
+		guideExamples: guideExamples(family),
+		issueLines: issueLines(family),
+		build: (input) => buildResponse(build(input)),
 	});
+}
+
+const otherFamilyOperations = {
+	buildMindmap: otherFamilyOperation(familyForType("mindmap"), buildMindmapDeclarations),
+	buildSequenceDiagram: otherFamilyOperation(
+		familyForType("sequence"),
+		buildSequenceDiagramDeclarations,
+	),
+	buildTimeline: otherFamilyOperation(familyForType("timeline"), buildTimelineDeclarations),
+	buildChart: otherFamilyOperation(familyForType("chart"), buildChartDeclarations),
+	buildStateMachine: otherFamilyOperation(
+		familyForType("state-machine"),
+		buildStateMachineDeclarations,
+	),
+	buildGantt: otherFamilyOperation(familyForType("gantt"), buildGanttDeclarations),
+	buildErDiagram: otherFamilyOperation(familyForType("er"), buildErDiagramDeclarations),
+	buildClassDiagram: otherFamilyOperation(familyForType("class"), buildClassDiagramDeclarations),
+	buildOrgChart: otherFamilyOperation(familyForType("org-chart"), buildOrgChartDeclarations),
+	buildVennDiagram: otherFamilyOperation(familyForType("venn"), buildVennDiagramDeclarations),
+	buildJourneyMap: otherFamilyOperation(familyForType("journey"), buildJourneyMapDeclarations),
+	buildSankey: otherFamilyOperation(familyForType("sankey"), buildSankeyDeclarations),
+	buildWireframe: otherFamilyOperation(familyForType("wireframe"), buildWireframeDeclarations),
+	buildQuadrantChart: otherFamilyOperation(
+		familyForType("quadrant"),
+		buildQuadrantChartDeclarations,
+	),
+} satisfies FamilyOperations;
 
 /** Every operation of the package, in the order the sandbox's `sketchi` client declares them. */
-export const everyOperation: readonly CodeModeOperation<
-	ArtifactStorage | BuildRuntimeEnvironment
->[] = [
+export const everyOperation: readonly [
+	typeof buildFlowchartOperation,
+	typeof editFlowchartOperation,
+	...FamilyOperations[keyof FamilyOperations][],
+	typeof createCanvasOperation,
+	typeof getArtifactOperation,
+	typeof applyDiagramPatchOperation,
+	typeof searchIconsOperation,
+] = [
 	buildFlowchartOperation,
 	editFlowchartOperation,
-	...otherFamilyOperations,
+	...families.flatMap(({ operation }) =>
+		operation === "buildFlowchart" ? [] : [otherFamilyOperations[operation]],
+	),
 	createCanvasOperation,
 	getArtifactOperation,
 	applyDiagramPatchOperation,

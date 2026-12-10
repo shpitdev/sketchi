@@ -15,7 +15,7 @@ import {
 	artifactFormatReferences,
 	type BuildReceipt,
 	buildReceiptSchema,
-	type CodeModeOperation,
+	type RunnableCodeModeOperation,
 	codeModeOperationMap,
 	compactBuildResult,
 	type PatchResult,
@@ -418,9 +418,9 @@ const deliver = Effect.fn("studio.mcp.deliver")(function* <A extends PatchResult
 });
 /** Builds and patches reach the model with Studio's delivery; lookups pass through. */
 function withStudioDelivery<R>(
-	operation: CodeModeOperation<R>,
+	operation: RunnableCodeModeOperation<R>,
 	deadline: number,
-): CodeModeOperation<R | BuildRuntimeEnvironment> {
+): RunnableCodeModeOperation<R | BuildRuntimeEnvironment> {
 	switch (operation.kind) {
 		case "build":
 			return {

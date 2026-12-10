@@ -2,6 +2,7 @@ export {
 	ICON_DRAW_REQUEST_MAX_BYTES,
 	ICON_NAME_MAX_LENGTH,
 	AuthorTurnOutcome,
+	IconDrawRequestSchema,
 	IconJudgeVerdict,
 	type ModelCall,
 } from "./contract";

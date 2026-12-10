@@ -8,6 +8,7 @@ import {
 import { everyOperation } from "@sketchi/diagrams/code-mode/every-operation";
 import { type ArtifactStorage, type BuildRuntimeEnvironment } from "@sketchi/diagrams/build";
 import { type IconRecipe } from "@sketchi/drawing";
+import { IconDrawRequestSchema } from "@sketchi/icon-draw";
 import { type Effect } from "effect";
 import { drawIconForAgent } from "../icons/draw.server";
 
@@ -37,7 +38,13 @@ type DeclaredDrawIconResult =
 	  };
 
 // The agent's view of a draw: the HTTP API's previews and library are left out.
-const drawIconOperation: CodeModeOperation<StudioOperationServices> = {
+const drawIconOperation: CodeModeOperation<
+	"lookup",
+	"drawIcon",
+	typeof IconDrawRequestSchema,
+	DeclaredDrawIconResult,
+	StudioOperationServices
+> = {
 	name: "drawIcon",
 	kind: "lookup",
 	docs: () => ({
@@ -60,12 +67,9 @@ const drawIconOperation: CodeModeOperation<StudioOperationServices> = {
 		],
 		shared: [sharedDeclarations.IconRecipe],
 	},
-	run: (input): Effect.Effect<DeclaredDrawIconResult, never, StudioOperationServices> =>
-		drawIconForAgent(input),
+	request: IconDrawRequestSchema,
+	run: drawIconForAgent,
 };
 
-export const studioOperations: readonly CodeModeOperation<StudioOperationServices>[] = [
-	...everyOperation,
-	drawIconOperation,
-];
+export const studioOperations = [...everyOperation, drawIconOperation] as const;
 export const studioCodeMode = describeCodeMode({ operations: studioOperations });

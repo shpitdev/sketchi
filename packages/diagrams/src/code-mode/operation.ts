@@ -1,4 +1,4 @@
-import { type Effect } from "effect";
+import { type Effect, type Schema } from "effect";
 import { type BuildIssue } from "../build/build-issue";
 import { type BuildResult } from "./build-receipts";
 import { type OperationDocs } from "./operation-docs";
@@ -18,22 +18,28 @@ export interface PatchResult {
 	readonly issues: readonly BuildIssue[];
 }
 
-/**
- * One method of the sandbox's `sketchi` client: JSON in, JSON out. A build stores a new artifact
- * and leaves a receipt; a patch stores a changed artifact without one; a lookup stores nothing.
- */
-export type CodeModeOperation<R = never> = DescribedOperation &
-	(
-		| {
-				readonly kind: "build";
-				readonly run: (input: unknown) => Effect.Effect<BuildResult, never, R>;
-		  }
-		| {
-				readonly kind: "patch";
-				readonly run: (input: unknown) => Effect.Effect<PatchResult, never, R>;
-		  }
-		| {
-				readonly kind: "lookup";
-				readonly run: (input: unknown) => Effect.Effect<unknown, never, R>;
-		  }
-	);
+interface OperationResults {
+	readonly build: BuildResult;
+	readonly patch: PatchResult;
+	readonly lookup: unknown;
+}
+
+type OperationKind = keyof OperationResults;
+
+export interface CodeModeOperation<
+	Kind extends OperationKind,
+	Name extends string,
+	Request extends Schema.Top,
+	Result extends OperationResults[Kind],
+	R = never,
+> extends DescribedOperation {
+	readonly name: Name;
+	readonly kind: Kind;
+	readonly request: Request;
+	/** Decode at the operation boundary, even when the caller has checked types. */
+	readonly run: (input: unknown) => Effect.Effect<Result, never, R>;
+}
+
+export type RunnableCodeModeOperation<R> = {
+	[K in OperationKind]: CodeModeOperation<K, string, Schema.Top, OperationResults[K], R>;
+}[OperationKind];
