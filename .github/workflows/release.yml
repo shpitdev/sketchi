@@ -1,12 +1,13 @@
 name: release
 
 on:
-  # Only a change to the CLI manifest can change the version this workflow publishes.
   push:
     branches:
       - main
     paths:
       - apps/cli/package.json
+      - packages/diagrams/package.json
+      - packages/editor-surface/package.json
   # changesets.yml merges the Version Packages PR with GITHUB_TOKEN, which raises
   # no push event. workflow_dispatch is the documented exception to that rule, so
   # it is how the auto-merged release reaches this workflow.
@@ -190,3 +191,89 @@ jobs:
             --title "sketchi v$VERSION" \
             --notes-file release-notes.md \
             --verify-tag
+
+  guard-packages:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      publish-sketchi: ${{ steps.check.outputs.publish-sketchi }}
+      publish-editor: ${{ steps.check.outputs.publish-editor }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: ./.github/actions/setup-workspace
+        with:
+          install-dependencies: "false"
+      - name: Decide which exact package versions are unpublished
+        id: check
+        run: |
+          set -euo pipefail
+
+          check_package() {
+            local name="$1" manifest="$2" flag="$3"
+            local version spec registry_version log
+            version="$(node -p 'require(process.argv[1]).version' "$manifest")"
+            spec="$name@$version"
+            log="$RUNNER_TEMP/npm-view.log"
+
+            if registry_version="$(npm view "$spec" version 2>"$log")"; then
+              if [[ "$registry_version" != "$version" ]]; then
+                echo "npm view returned an unexpected version for $spec: '$registry_version'" >&2
+                return 1
+              fi
+              echo "$flag=false" >> "$GITHUB_OUTPUT"
+              echo "$spec is already published; skipping release."
+            elif grep -qiE 'code E404|no matching version|is not in this registry|No match found' "$log"; then
+              echo "$flag=true" >> "$GITHUB_OUTPUT"
+              echo "$spec is not on the registry; releasing."
+            else
+              echo "npm view failed for $spec for a non-404 reason; failing closed:" >&2
+              cat "$log" >&2
+              return 1
+            fi
+          }
+
+          check_package @shpitdev/sketchi ./packages/diagrams/package.json publish-sketchi
+          check_package @shpitdev/sketchi-editor ./packages/editor-surface/package.json publish-editor
+
+  publish-packages:
+    needs: guard-packages
+    if: ${{ needs.guard-packages.outputs.publish-sketchi == 'true' || needs.guard-packages.outputs.publish-editor == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: ./.github/actions/setup-workspace
+      - name: Build and smoke-test both npm packages
+        run: pnpm exec nx run-many -t check-published-package -p diagrams,editor-surface
+      - name: Publish the packages to npm via OIDC trusted publishing
+        env:
+          PUBLISH_SKETCHI: ${{ needs.guard-packages.outputs.publish-sketchi }}
+          PUBLISH_EDITOR: ${{ needs.guard-packages.outputs.publish-editor }}
+        run: |
+          set -euo pipefail
+
+          publish_package() (
+            cd "$1"
+            name="$(node -p "require('./package.json').name")"
+            version="$(node -p "require('./package.json').version")"
+            log="$RUNNER_TEMP/npm-publish-package.log"
+            if npm publish --access public 2>&1 | tee "$log"; then
+              exit 0
+            fi
+            if grep -q 'code E409' "$log" &&
+              grep -qF "Cannot publish over previously staged version \"$version\"" "$log"; then
+              echo "$name@$version is already staged on npm; treating it as published."
+              exit 0
+            fi
+            exit 1
+          )
+
+          if [[ "$PUBLISH_SKETCHI" == 'true' ]]; then
+            publish_package .memory/npm-packages/dist
+          fi
+          if [[ "$PUBLISH_EDITOR" == 'true' ]]; then
+            publish_package .memory/npm-packages/editor
+          fi

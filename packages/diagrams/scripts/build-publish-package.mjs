@@ -9,9 +9,8 @@ import { dts } from "rolldown-plugin-dts";
 const workspace = fileURLToPath(new URL("../../../", import.meta.url));
 const dist = resolve(workspace, ".memory/npm-packages/dist");
 const fromWorkspace = (specifier) => fileURLToPath(import.meta.resolve(specifier));
-const dependenciesOf = (folder) =>
-	JSON.parse(readFileSync(resolve(workspace, `packages/${folder}/package.json`), "utf8"))
-		.dependencies;
+const manifestOf = (folder) =>
+	JSON.parse(readFileSync(resolve(workspace, `packages/${folder}/package.json`), "utf8"));
 const entries = {
 	flowchart: fromWorkspace("@sketchi/diagrams/flowchart"),
 	client: fromWorkspace("@sketchi/diagrams/client"),
@@ -27,7 +26,7 @@ const namespaces = {
 	Excalidraw: "drawing/excalidraw",
 };
 const dependencies = {
-	"fractional-indexing": dependenciesOf("drawing")["fractional-indexing"],
+	"fractional-indexing": manifestOf("drawing").dependencies["fractional-indexing"],
 };
 const external = [/^effect(?:\/|$)/, ...Object.keys(dependencies)];
 const isExternal = (id) =>
@@ -186,7 +185,7 @@ await writeFile(resolve(dist, "index.d.ts"), rootEntry);
 
 const manifest = {
 	name: "@shpitdev/sketchi",
-	version: "0.1.0",
+	version: manifestOf("diagrams").version,
 	description: "Build and edit Sketchi diagrams in your own process, without model providers.",
 	license: "MIT",
 	repository: {
