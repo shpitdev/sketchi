@@ -21,7 +21,7 @@ export class StorageRoot extends Context.Service<StorageRoot, { readonly path: s
 ) {}
 
 export type ExportSource =
-	| { readonly _tag: "StoredArtifact"; readonly bytes: Uint8Array }
+	| { readonly _tag: "StoredArtifact"; readonly bytes: Uint8Array; readonly revision: number }
 	| {
 			readonly _tag: "RenderPng";
 			readonly scene?: Uint8Array;

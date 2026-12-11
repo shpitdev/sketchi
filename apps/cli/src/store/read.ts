@@ -37,7 +37,11 @@ export function makeRead(
 					const bytes = yield* fs.readBytes(
 						join(recordPath(root.path, diagramId), artifactFile(format)),
 					);
-					return { _tag: "StoredArtifact", bytes } satisfies ExportSource;
+					return {
+						_tag: "StoredArtifact",
+						bytes,
+						revision: stored.manifest.revision,
+					} satisfies ExportSource;
 				}
 				if (stored.authority === "detached") {
 					return {

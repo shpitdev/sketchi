@@ -319,21 +319,24 @@ The linked drawing has no trusted Sketchi identity and may be unrelated to
 `release-flow`. A successful pull preserves the complete prior record under
 `revisions/`.
 
-When the record is a canonical flowchart and every element of the pulled drawing
-belongs to the flowchart, pull reads the changes as flowchart edits: relabeled
-steps and arrows, notes, lane changes, added or deleted steps and arrows, and
-moved steps. It applies them, rebuilds, and the record stays canonical, so `edit`
-and `revise` keep working. A moved step keeps its new position through later
-edits. Styling changes are not carried over. See
+`sketchi share` marks each element with the diagram and revision it came from.
+When the record is a canonical flowchart and the drawing was shared from its
+current revision, pull reads the changes as flowchart edits: relabeled steps and
+arrows, notes, lane changes, added or deleted steps and arrows, and moved steps.
+If those edits account for every change, pull applies them, rebuilds, and the
+record stays canonical, so `edit` and `revise` keep working. A moved step keeps
+its new position through later edits. An unchanged drawing adds no revision. See
 [Flowchart edits from Excalidraw](https://github.com/shpitdev/sketchi/blob/main/docs/flowchart-excalidraw.md) for what
 the reader recognizes.
 
-Otherwise, for example after adding a loose shape or text, pull makes
-`diagram.excalidraw` the sole authoritative artifact. `show` and `list` then
+Otherwise pull makes `diagram.excalidraw` the sole authoritative artifact. `show` and `list` then
 report `authority: "detached"` and `documentAuthoritative: false`; retained `document.json` and
 `scene.json` are provenance only. Detached `edit` refuses, scene export is
 unavailable, and on-demand PNG renders directly from `diagram.excalidraw` using
-its background without a stale canonical title.
+its background without a stale canonical title. This happens for changes edits
+cannot carry (colors, fonts, alignment, resizing, rotation, reshaped arrows, moved
+arrow labels, reordering, loose shapes or text), for drawings shared from an older
+revision or another diagram, and for records that were not canonical flowcharts.
 
 Recover any retained full snapshot through the strictly offline CLI:
 
