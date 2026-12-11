@@ -26,8 +26,10 @@ vi.mock("../drawing-drafts", async () => {
 	const { Atom } = await import("effect/reactivity");
 	const { Effect, Stream } = await import("effect");
 	return {
+		deleteDrawingDraft: () => Effect.promise(async () => drafts.clear()),
+		discardedDrawingDraft: Atom.fn(() => Stream.empty),
 		drawingDraft: Atom.family(() =>
-			Atom.fn((drawing: unknown) =>
+			Atom.fn(({ drawing }: { drawing: unknown }) =>
 				Stream.fromEffect(
 					Effect.promise(async () => {
 						if (drawing === undefined) await drafts.clear();
@@ -63,10 +65,11 @@ function renderEditor(draft?: ExcalidrawScene) {
 	render(
 		<RegistryProvider defaultIdleTTL={1} timeoutResolution={1}>
 			<DiagramEditor
-				artifactId="artifact"
 				diagramId="dia_test"
 				draft={draft}
+				drawingRevision={undefined}
 				headerLinks={null}
+				olderDraft={undefined}
 				scene={saved}
 				title="Test diagram"
 			/>
@@ -144,7 +147,10 @@ describe("Studio diagram editor", () => {
 		await act(async () => finish({}));
 
 		expect(saveButton("Save")).toHaveProperty("disabled", false);
-		expect(drafts.clear).not.toHaveBeenCalled();
+		// The newer edit moves to the draft for the saved revision.
+		await waitFor(() =>
+			expect(drafts.write).toHaveBeenLastCalledWith(drawingFromScene(edit(saved, "box", 3))),
+		);
 	});
 
 	it("shows an edit made while the saved draft is being dropped as unsaved", async () => {

@@ -161,7 +161,8 @@ export interface StudioProjectsShape {
 		readonly diagramId: string;
 		readonly drawing: StudioDrawing;
 		/** The diagram's artifact when the saving editor opened it. */
-		readonly openedArtifactId: string;
+		/** The drawing revision the saving editor opened; absent for a never-revised diagram. */
+		readonly openedRevision: string | undefined;
 		readonly session: StudioOwner;
 	}) => Effect.Effect<StudioDiagramSummary, StudioProjectsError>;
 }
@@ -171,7 +172,7 @@ export class StudioProjects extends Context.Service<StudioProjects, StudioProjec
 ) {}
 
 export interface StudioRecordFactoryShape {
-	readonly createId: (kind: "dia" | "proj") => typeof StudioRecordIdSchema.Type;
+	readonly createId: (kind: "dia" | "proj" | "rev") => typeof StudioRecordIdSchema.Type;
 	readonly now: Effect.Effect<IsoDateString>;
 }
 
@@ -205,8 +206,10 @@ function studioDiagramRecordKey(diagramId: string): string {
 	return `${STUDIO_PREFIX}/diagrams/${keySegment(diagramId)}.json`;
 }
 
-export function studioDrawingKey(diagramId: string): string {
-	return `${STUDIO_PREFIX}/drawings/${keySegment(diagramId)}.json`;
+/** Diagrams saved before drawing revisions keep their one drawing at the unrevised key. */
+export function studioDrawingKey(diagramId: string, revision: string | undefined): string {
+	const diagram = `${STUDIO_PREFIX}/drawings/${keySegment(diagramId)}`;
+	return revision === undefined ? `${diagram}.json` : `${diagram}/${keySegment(revision)}.json`;
 }
 
 function projectSummary(record: StudioProjectRecord): StudioProjectSummary {
@@ -229,6 +232,7 @@ function diagramSummary(
 		artifactDiagramId: record.artifactDiagramId,
 		artifactId: record.artifactId,
 		createdAt: record.createdAt,
+		drawingRevision: record.drawingRevision,
 		editUrl: studioDiagramEditUrl(record.id),
 		id: record.id,
 		projectId: record.projectId,
@@ -361,8 +365,9 @@ export const StudioProjectsLive = Layer.effect(
 						Effect.flatMap((diagram) =>
 							ensureOwner(diagram.owner, session, "diagram", diagram.id).pipe(
 								Effect.andThen(
-									Effect.map(objectStore.head(studioDrawingKey(diagram.id)), (metadata) =>
-										diagramSummary(diagram, metadata),
+									Effect.map(
+										objectStore.head(studioDrawingKey(diagram.id, diagram.drawingRevision)),
+										(metadata) => diagramSummary(diagram, metadata),
 									),
 								),
 							),
@@ -405,7 +410,9 @@ export const StudioProjectsLive = Layer.effect(
 
 			if (!project.diagramIds.includes(diagram.id))
 				return yield* StudioNotFoundError.make({ id: diagramId, resource: "diagram" });
-			const metadata = yield* objectStore.head(studioDrawingKey(diagram.id));
+			const metadata = yield* objectStore.head(
+				studioDrawingKey(diagram.id, diagram.drawingRevision),
+			);
 			const summary = diagramSummary(diagram, metadata);
 			return {
 				diagram: summary,
@@ -420,63 +427,74 @@ export const StudioProjectsLive = Layer.effect(
 			session: StudioOwner,
 			diagramId: string,
 		) {
-			const diagram = yield* readDiagramRecord(diagramId);
+			const { etag, value: diagram } = yield* json.readVersioned(
+				studioDiagramRecordKey(diagramId),
+				StudioDiagramRecord,
+				"diagram",
+				diagramId,
+			);
 			yield* ensureOwner(diagram.owner, session, "diagram", diagram.id);
 			const project = yield* readProjectRecord(diagram.projectId);
 			yield* ensureOwner(project.owner, session, "project", project.id);
 			if (!project.diagramIds.includes(diagram.id))
 				return yield* StudioNotFoundError.make({ id: diagramId, resource: "diagram" });
-			return diagram;
+			return { diagram, etag };
 		});
 
 		const getDrawing = Effect.fn("studioPersistence.projects.getDrawing")(function* (
 			session: StudioOwner,
 			diagramId: string,
 		) {
-			const diagram = yield* readOwnedDiagram(session, diagramId);
-			return yield* json.read(studioDrawingKey(diagram.id), StudioDrawing, "diagram", diagram.id);
+			const { diagram } = yield* readOwnedDiagram(session, diagramId);
+			return yield* json.read(
+				studioDrawingKey(diagram.id, diagram.drawingRevision),
+				StudioDrawing,
+				"diagram",
+				diagram.id,
+			);
 		});
 
 		const saveDrawing = Effect.fn("studioPersistence.projects.saveDrawing")(function* (input: {
 			readonly diagramId: string;
 			readonly drawing: StudioDrawing;
-			readonly openedArtifactId: string;
+			readonly openedRevision: string | undefined;
 			readonly session: StudioOwner;
 		}) {
-			const diagram = yield* readOwnedDiagram(input.session, input.diagramId);
-			// Canvas edits are read against the drawing this editor opened. Another
-			// editor's document change would make that comparison pin the wrong steps.
-			if (diagram.artifactId !== input.openedArtifactId)
-				return yield* StudioDrawingConflictError.make({ diagramId: diagram.id });
-			const drawingKey = studioDrawingKey(diagram.id);
+			const { diagram, etag } = yield* readOwnedDiagram(input.session, input.diagramId);
+			const conflict = StudioDrawingConflictError.make({ diagramId: diagram.id });
+			if (diagram.drawingRevision !== input.openedRevision) return yield* conflict;
+			const openedKey = studioDrawingKey(diagram.id, diagram.drawingRevision);
 			const artifactId = yield* flowchartCanvas.applyCanvasEdits({
 				artifactId: diagram.artifactId,
 				canvas: input.drawing,
 				openedDrawing: json
-					.read(drawingKey, StudioDrawing, "diagram", diagram.id)
-					.pipe(Effect.catchTag("StudioNotFoundError", () => Effect.succeed(undefined))),
+					.read(openedKey, StudioDrawing, "diagram", diagram.id)
+					.pipe(Effect.orElseSucceed(() => undefined)),
 			});
-			if (artifactId === diagram.artifactId) {
-				const metadata = yield* json.put(drawingKey, StudioDrawing, input.drawing);
-				return diagramSummary(diagram, metadata);
-			}
-			const recordKey = studioDiagramRecordKey(diagram.id);
-			const edited = StudioDiagramRecord.make({
+			// Each save writes a new drawing object, then switches the record to it in
+			// one conditional write. A failure before the switch leaves the previous
+			// record and drawing; a concurrent save makes the switch fail.
+			const drawingRevision = recordFactory.createId("rev");
+			const drawingKey = studioDrawingKey(diagram.id, drawingRevision);
+			const metadata = yield* json.put(drawingKey, StudioDrawing, input.drawing);
+			const saved = StudioDiagramRecord.make({
 				...diagram,
 				artifactId,
+				drawingRevision,
 				updatedAt: yield* recordFactory.now,
 			});
-			// The record moves first: if the drawing write then fails, restoring it lets
-			// the same editor retry the same edits.
-			yield* json.put(recordKey, StudioDiagramRecord, edited);
-			const metadata = yield* json
-				.put(drawingKey, StudioDrawing, input.drawing)
-				.pipe(
-					Effect.onError(() =>
-						json.put(recordKey, StudioDiagramRecord, diagram).pipe(Effect.ignore),
-					),
-				);
-			return diagramSummary(edited, metadata);
+			const switched = yield* json.putIfUnchanged(
+				studioDiagramRecordKey(diagram.id),
+				StudioDiagramRecord,
+				saved,
+				etag,
+			);
+			if (!switched) {
+				yield* objectStore.delete(drawingKey).pipe(Effect.ignore);
+				return yield* conflict;
+			}
+			yield* objectStore.delete(openedKey).pipe(Effect.ignore);
+			return diagramSummary(saved, metadata);
 		});
 
 		const createFromArtifact = Effect.fn("studioPersistence.projects.createFromArtifact")(

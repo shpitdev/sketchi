@@ -19,9 +19,10 @@ function DiagramEditRoute() {
 		return (
 			<DiagramEditor
 				key={diagramId}
-				artifactId={state.value.diagram.artifactId}
 				diagramId={diagramId}
 				draft={state.value.draft}
+				drawingRevision={state.value.diagram.drawingRevision}
+				olderDraft={state.value.olderDraft}
 				headerLinks={
 					<>
 						<Link className="studio-header__link" params={{ diagramId }} to="/diagrams/$diagramId">
