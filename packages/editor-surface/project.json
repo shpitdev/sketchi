@@ -16,6 +16,20 @@
 				"parallel": false
 			}
 		},
+		"build-publish-package": {
+			"executor": "nx:run-commands",
+			"options": { "command": "node packages/editor-surface/scripts/build-publish-package.mjs" },
+			"dependsOn": ["build", { "projects": ["diagrams"], "target": "build-publish-package" }],
+			"inputs": ["production", "^production", "{projectRoot}/README.md", "{workspaceRoot}/LICENSE"],
+			"outputs": ["{workspaceRoot}/.memory/npm-packages/editor"],
+			"cache": true
+		},
+		"check-published-package": {
+			"executor": "nx:run-commands",
+			"options": { "command": "node packages/editor-surface/scripts/check-published-package.mjs" },
+			"dependsOn": ["build-publish-package"],
+			"inputs": ["production", "^production"]
+		},
 		"typecheck": {
 			"executor": "nx:run-commands",
 			"options": {
