@@ -5,6 +5,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
 import { SecureRandom } from "effect/crypto";
 
+import { DiagramBuilder } from "../src/builder";
 import { exitCodeForFailure } from "../src/errors";
 import { localFileSystemLive, builtDiagram } from "./fixtures";
 import { LocalFileSystem } from "../src/filesystem";
@@ -73,6 +74,7 @@ describe("pull transaction", () => {
 									),
 								),
 							),
+							Layer.succeed(DiagramBuilder, { build: () => Effect.die("unused build") }),
 							Layer.succeed(ExcalidrawShare, {
 								share: () => Effect.die("unused share"),
 								pull: () => Effect.succeed(rendererProbeScene),

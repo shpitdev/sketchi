@@ -3,7 +3,8 @@ import { join } from "node:path";
 import { Effect } from "effect";
 
 import { DiagramRecordManifest, EXCALIDRAW_FILE, RECORD_SCHEMA_VERSION } from "../contracts";
-import { formatsFor, storageError } from "./entries";
+import { replacementConflict } from "./edit";
+import { formatsFor } from "./entries";
 import type { StoreContext } from "./service";
 import type { makeTransactions } from "./transaction";
 
@@ -18,12 +19,7 @@ export function makeReplaceWithDetached(
 				(current) =>
 					Effect.gen(function* () {
 						if (expectedRevision !== undefined && current.manifest.revision !== expectedRevision) {
-							return yield* storageError(
-								"replacement_conflict",
-								`Diagram "${diagramId}" changed before the pulled replacement could commit.`,
-								"Run sketchi show, verify the current record, and retry the pull if it is still intended.",
-								diagramId,
-							);
+							return yield* replacementConflict(diagramId);
 						}
 						const manifest = DiagramRecordManifest.make({
 							schemaVersion: RECORD_SCHEMA_VERSION,

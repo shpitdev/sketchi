@@ -65,6 +65,11 @@ export class DiagramStore extends Context.Service<
 			excalidraw: Uint8Array,
 			expectedRevision?: number,
 		) => Effect.Effect<StoredDiagram, CliFilesystemError | CliStorageError>;
+		readonly replaceWithCanonical: (
+			diagramId: string,
+			diagram: BuiltDiagram,
+			expectedRevision: number,
+		) => Effect.Effect<StoredDiagram, CliFilesystemError | CliStorageError>;
 		readonly readRevision: (
 			diagramId: string,
 			revision: number,

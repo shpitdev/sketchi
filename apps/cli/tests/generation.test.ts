@@ -85,6 +85,7 @@ function capturingStore(created: BuiltDiagram[]) {
 		list: () => Effect.die("unused list"),
 		ids: () => Effect.die("unused ids"),
 		replaceWithDetached: () => Effect.die("unused replaceWithDetached"),
+		replaceWithCanonical: () => Effect.die("unused replaceWithCanonical"),
 		readRevision: () => Effect.die("unused readRevision"),
 		restore: () => Effect.die("unused restore"),
 		readExportSource: () => Effect.die("unused readExportSource"),

@@ -29,14 +29,16 @@ export const DiagramStoreLive = Layer.effect(
 		const transactions = makeTransactions(store, locks, records);
 		const { readPatchSource, commitPatch } = makePatch(store, locks, records, transactions);
 		const { readRevision, restore } = makeRevisions(store, locks, records, transactions);
+		const { edit, replaceWithCanonical } = makeEdit(transactions);
 		const { show, readExportSource } = makeRead(store, locks, records);
 		const { ids, list } = makeList(store, recovery, locks, records);
 		return {
 			create: makeCreate(store, locks, transactions),
-			edit: makeEdit(transactions),
+			edit,
 			readPatchSource,
 			commitPatch,
 			replaceWithDetached: makeReplaceWithDetached(store, transactions),
+			replaceWithCanonical,
 			readRevision,
 			restore,
 			show,

@@ -144,7 +144,7 @@ The diagram keeps its id and family unless `--type` names another, and
 everything the request doesn't mention stays as it was. `sketchi restore ID
 --revision N` brings back the earlier revision. If the diagram changes while
 the request runs, `revise` keeps that change and exits 6 instead of replacing
-it. Patched, pulled and canvas records refuse `revise`, as they refuse `edit`. `--format`, `--dest`,
+it. Patched, detached and canvas records refuse `revise`, as they refuse `edit`. `--format`, `--dest`,
 `--no-copy`, the clipboard and `--output json` work as they do for `generate`.
 
 ## Find past diagrams
@@ -317,9 +317,20 @@ printf '%s\n' 'https://excalidraw.com/#json=ID,KEY' | sketchi pull release-flow 
 
 The linked drawing has no trusted Sketchi identity and may be unrelated to
 `release-flow`. A successful pull preserves the complete prior record under
-`revisions/` and makes `diagram.excalidraw` the
-sole authoritative artifact. `show` and `list` then report `authority:
-"detached"` and `documentAuthoritative: false`; retained `document.json` and
+`revisions/`.
+
+When the record is a canonical flowchart and every element of the pulled drawing
+belongs to the flowchart, pull reads the changes as flowchart edits: relabeled
+steps and arrows, notes, lane changes, added or deleted steps and arrows, and
+moved steps. It applies them, rebuilds, and the record stays canonical, so `edit`
+and `revise` keep working. A moved step keeps its new position through later
+edits. Styling changes are not carried over. See
+[Flowchart edits from Excalidraw](https://github.com/shpitdev/sketchi/blob/main/docs/flowchart-excalidraw.md) for what
+the reader recognizes.
+
+Otherwise, for example after adding a loose shape or text, pull makes
+`diagram.excalidraw` the sole authoritative artifact. `show` and `list` then
+report `authority: "detached"` and `documentAuthoritative: false`; retained `document.json` and
 `scene.json` are provenance only. Detached `edit` refuses, scene export is
 unavailable, and on-demand PNG renders directly from `diagram.excalidraw` using
 its background without a stale canonical title.
