@@ -37,10 +37,8 @@ or schema and wording restatements. Prefer a lint rule or local check to a test 
 
 - Fable coordinates, reviews architecture and merges accepted PRs with `gh pr merge <n> --rebase --match-head-commit <sha>`; never squash. Fable does not implement. No agent spawns another Fable.
 - One primary routes work and reviews, integrates and reports to Fable. It does not implement product or test changes.
-- One fresh author per PR, in an isolated Herdr worktree. The author pushes, opens the PR to `main` and signs off the pushed head; authors never merge.
+- One fresh author per PR, in an isolated worktree. The author pushes, opens the PR to `main` and signs off the pushed head; authors never merge.
 - Use a fresh, read-only reviewer on a model the author did not use. Review against the PR base; try to break the change and see the tests fail. Return findings to the author once; the primary decides after recheck.
-- Primary: `cliproxy/claude-opus-5-5` or `cliproxy/gpt-6.2-astra`. Author/reviewer defaults: `cliproxy/gpt-6.2-sol` and `cliproxy/gpt-6.2-astra`, high. Preserve explicit assignments.
-- Launch with `/Users/anandpant/Library/pnpm/bin/pi --model <id> --thinking high '<task>'`. After five minutes of 503s, switch models and report it. Opus 5.5 is the fallback for any role.
 - Messages between agents: at most five lines plus a file path.
 - Take production work and failed pre-deploy checks to Fable first. Only the user or Fable starts a production deploy, dispatches `release.yml` or merges a change that triggers either.
 
