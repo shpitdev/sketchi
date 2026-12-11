@@ -37,11 +37,34 @@ jobs:
       version: ${{ steps.check.outputs.version }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Check whether the push changed a release manifest
+        id: paths
+        env:
+          BEFORE: ${{ github.event.before }}
+          MANIFESTS: apps/cli/package.json
+        run: &check-release-paths |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            git fetch --no-tags --depth=1 origin "$BEFORE"
+          fi
+          read -r -a manifests <<< "$MANIFESTS"
+          changed_paths="$(git diff --name-only "$BEFORE" "$GITHUB_SHA" -- "${manifests[@]}")"
+          if [[ -n "$changed_paths" ]]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: ./.github/actions/setup-workspace
+        if: steps.paths.outputs.changed == 'true'
         with:
           install-dependencies: "false"
       - name: Decide whether the exact source CLI version is unpublished
         id: check
+        if: steps.paths.outputs.changed == 'true'
         run: |
           set -euo pipefail
           local_version="$(node -p "require('./apps/cli/package.json').version")"
@@ -59,33 +82,22 @@ jobs:
             exit 0
           fi
 
-          # Query the registry for this EXACT version, not the latest dist-tag, so
-          # a rolled-back or re-pointed `latest` cannot trigger repeated
-          # duplicate-publish attempts. Capture stdout/exit separately so we can
-          # fail closed on network/5xx errors instead of swallowing them.
-          set +e
-          registry_version="$(npm view "sketchi@$local_version" version 2>view-error.log)"
-          view_status=$?
-          set -e
-
-          if [ "$view_status" -eq 0 ] && [ -n "$registry_version" ]; then
+          log="$RUNNER_TEMP/npm-view.log"
+          if registry_version="$(npm view "sketchi@$local_version" version 2>"$log")"; then
+            if [[ "$registry_version" != "$local_version" ]]; then
+              echo "npm view returned an unexpected version for sketchi@$local_version: '$registry_version'" >&2
+              exit 1
+            fi
             echo "publish=false" >> "$GITHUB_OUTPUT"
             echo "sketchi@$local_version is already published; skipping release."
-            exit 0
-          fi
-
-          # npm exits non-zero for a missing version. Only treat a genuine
-          # 404 / "no such version" as publishable; anything else (network, 5xx,
-          # auth, rate limit) fails the job rather than risking a bad decision.
-          if grep -qiE 'code E404|no matching version|is not in this registry|No match found' view-error.log; then
+          elif grep -Fxq 'npm error code E404' "$log"; then
             echo "publish=true" >> "$GITHUB_OUTPUT"
             echo "sketchi@$local_version is not on the registry; releasing."
-            exit 0
+          else
+            echo "npm view failed for sketchi@$local_version for a non-404 reason; failing closed:" >&2
+            cat "$log" >&2
+            exit 1
           fi
-
-          echo "npm view failed for a non-404 reason; failing closed:" >&2
-          cat view-error.log >&2
-          exit 1
 
   # Every change passed `pnpm ci:local` on its PR before merging, so the release
   # does not repeat it remotely. The packaging smoke is its one thin check.
@@ -201,11 +213,19 @@ jobs:
       publish-editor: ${{ steps.check.outputs.publish-editor }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Check whether the push changed a release manifest
+        id: paths
+        env:
+          BEFORE: ${{ github.event.before }}
+          MANIFESTS: packages/diagrams/package.json packages/editor-surface/package.json
+        run: *check-release-paths
       - uses: ./.github/actions/setup-workspace
+        if: steps.paths.outputs.changed == 'true'
         with:
           install-dependencies: "false"
       - name: Decide which exact package versions are unpublished
         id: check
+        if: steps.paths.outputs.changed == 'true'
         run: |
           set -euo pipefail
 
@@ -223,7 +243,7 @@ jobs:
               fi
               echo "$flag=false" >> "$GITHUB_OUTPUT"
               echo "$spec is already published; skipping release."
-            elif grep -qiE 'code E404|no matching version|is not in this registry|No match found' "$log"; then
+            elif grep -Fxq 'npm error code E404' "$log"; then
               echo "$flag=true" >> "$GITHUB_OUTPUT"
               echo "$spec is not on the registry; releasing."
             else
@@ -275,5 +295,11 @@ jobs:
             publish_package .memory/npm-packages/dist
           fi
           if [[ "$PUBLISH_EDITOR" == 'true' ]]; then
+            core_version="$(node -p "require('./.memory/npm-packages/dist/package.json').version")"
+            if ! registry_version="$(npm view "@shpitdev/sketchi@$core_version" version)" ||
+              [[ "$registry_version" != "$core_version" ]]; then
+              echo "Cannot verify @shpitdev/sketchi@$core_version on npm. Rerun the release after the core publish is approved and visible on npm." >&2
+              exit 1
+            fi
             publish_package .memory/npm-packages/editor
           fi
