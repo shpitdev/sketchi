@@ -8,7 +8,8 @@ export type SketchiCall<Operation extends RunnableCodeModeOperation<unknown>> = 
 	input: Operation["request"]["Encoded"],
 ) => Promise<Effect.Success<ReturnType<Operation["run"]>>>;
 
-type SketchiCalls<Operations extends readonly RunnableCodeModeOperation<unknown>[]> =
+/** @public */
+export type SketchiCalls<Operations extends readonly RunnableCodeModeOperation<unknown>[]> =
 	OfferedOperationCalls<
 		Operations,
 		{
@@ -16,7 +17,10 @@ type SketchiCalls<Operations extends readonly RunnableCodeModeOperation<unknown>
 		}
 	>;
 
-interface SketchiScriptRun<Operations extends readonly RunnableCodeModeOperation<unknown>[]> {
+/** @public */
+export interface SketchiScriptRun<
+	Operations extends readonly RunnableCodeModeOperation<unknown>[],
+> {
 	readonly sketchi: SketchiCalls<Operations>;
 	readonly builds: () => readonly BuildReceipt[];
 }

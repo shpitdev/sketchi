@@ -7,13 +7,21 @@ export type CodeModeCall<Operation extends RunnableCodeModeOperation<unknown>> =
 	input: Operation["request"]["Encoded"],
 ) => ReturnType<Operation["run"]>;
 
-type CodeModeCalls<Operations extends readonly RunnableCodeModeOperation<unknown>[]> =
+/** @public */
+export type CodeModeCalls<Operations extends readonly RunnableCodeModeOperation<unknown>[]> =
 	OfferedOperationCalls<
 		Operations,
 		{
 			[Op in Operations[number] as Op["name"]]: CodeModeCall<Op>;
 		}
 	>;
+
+export interface CodeModeOperationMap<
+	Operations extends readonly RunnableCodeModeOperation<unknown>[],
+> {
+	calls: CodeModeCalls<Operations>;
+	builds: Effect.Effect<readonly BuildReceipt[]>;
+}
 
 /**
  * The offered operations by name, for one script run: `builds` lists that run's receipts in call
@@ -24,7 +32,7 @@ export const codeModeOperationMap = <
 	const Operations extends readonly RunnableCodeModeOperation<unknown>[],
 >(
 	operations: Operations & readonly RunnableCodeModeOperation<R>[],
-) =>
+): Effect.Effect<CodeModeOperationMap<Operations>> =>
 	Effect.gen(function* () {
 		const runnable: readonly RunnableCodeModeOperation<R>[] = operations;
 		const receipts = yield* Ref.make<readonly BuildReceipt[]>([]);

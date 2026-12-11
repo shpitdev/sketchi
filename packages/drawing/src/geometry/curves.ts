@@ -1,7 +1,4 @@
-interface Point {
-	readonly x: number;
-	readonly y: number;
-}
+import type { Point } from "./point";
 
 /** Excalidraw draws a smooth curve through these samples. */
 const SAMPLES = [0, 0.25, 0.5, 0.75, 1] as const;

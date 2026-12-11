@@ -34,7 +34,12 @@
 			"executor": "nx:run-commands",
 			"options": { "command": "node packages/editor-surface/scripts/check-published-package.mjs" },
 			"dependsOn": ["build-publish-package"],
-			"inputs": ["production", "^production", "{projectRoot}/README.md"]
+			"inputs": [
+				"production",
+				"^production",
+				"{projectRoot}/README.md",
+				"{workspaceRoot}/tools/npm-packages/check-consumer-declarations.mjs"
+			]
 		},
 		"typecheck": {
 			"executor": "nx:run-commands",

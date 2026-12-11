@@ -18,13 +18,15 @@ export interface PatchResult {
 	readonly issues: readonly BuildIssue[];
 }
 
-interface OperationResults {
+/** @public */
+export interface OperationResults {
 	readonly build: BuildResult;
 	readonly patch: PatchResult;
 	readonly lookup: unknown;
 }
 
-type OperationKind = keyof OperationResults;
+/** @public */
+export type OperationKind = keyof OperationResults;
 
 export interface CodeModeOperation<
 	Kind extends OperationKind,
@@ -44,7 +46,10 @@ export type RunnableCodeModeOperation<R> = {
 	[K in OperationKind]: CodeModeOperation<K, string, Schema.Top, OperationResults[K], R>;
 }[OperationKind];
 
-type HasOperation<Operations extends readonly DescribedOperation[], Name> = [Operations] extends [
+/** @public */
+export type HasOperation<Operations extends readonly DescribedOperation[], Name> = [
+	Operations,
+] extends [
 	readonly [infer First extends DescribedOperation, ...infer Rest extends DescribedOperation[]],
 ]
 	? [First["name"]] extends [Name]
@@ -61,7 +66,8 @@ type HasOperation<Operations extends readonly DescribedOperation[], Name> = [Ope
 			: HasOperation<Rest, Name>
 		: false;
 
-type RequiredCallNames<Operations extends readonly DescribedOperation[], Calls> = {
+/** @public */
+export type RequiredCallNames<Operations extends readonly DescribedOperation[], Calls> = {
 	[Name in keyof Calls]: HasOperation<Operations, Name> extends true ? Name : never;
 }[keyof Calls];
 

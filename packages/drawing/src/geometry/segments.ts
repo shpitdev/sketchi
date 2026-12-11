@@ -1,3 +1,6 @@
+import type { Bounds } from "./boxes";
+import type { Point } from "./point";
+
 /** Routing and export validation must share this tolerance. */
 export const AXIS_ALIGNED_EPSILON = 0.01;
 
@@ -9,18 +12,6 @@ export interface AxisAlignedSegment {
 	readonly segmentIndex: number;
 	readonly isFirstSegment: boolean;
 	readonly isLastSegment: boolean;
-}
-
-interface Point {
-	readonly x: number;
-	readonly y: number;
-}
-
-interface Bounds {
-	readonly x: number;
-	readonly y: number;
-	readonly width: number;
-	readonly height: number;
 }
 
 export function segmentsFromPoints(
@@ -84,7 +75,7 @@ export function segmentCrossesBoundsInterior(
 	);
 }
 
-interface BoundStem {
+export interface BoundStem {
 	readonly isFirstSegment: boolean;
 	readonly isLastSegment: boolean;
 	readonly startBindingId: string | null;

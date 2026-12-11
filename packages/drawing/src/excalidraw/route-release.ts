@@ -19,7 +19,7 @@ export interface ReleasableElement {
 	readonly y: number;
 }
 
-interface ReleasableBinding {
+export interface ReleasableBinding {
 	readonly elementId: string;
 	readonly fixedPoint?: Point | null;
 }

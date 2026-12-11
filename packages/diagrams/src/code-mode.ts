@@ -9,7 +9,12 @@ export {
 export {
 	type CodeModeOperation,
 	type DescribedOperation,
+	type HasOperation,
+	type OfferedOperationCalls,
+	type OperationKind,
+	type OperationResults,
 	type PatchResult,
+	type RequiredCallNames,
 	type RunnableCodeModeOperation,
 } from "./code-mode/operation";
 export {
@@ -18,6 +23,7 @@ export {
 	type CodeParameterText,
 	type GuideExample,
 	type OperationDocs,
+	type OperationIndex,
 	type OrderedCatalogEntry,
 	type RankedLine,
 } from "./code-mode/operation-docs";
@@ -27,13 +33,25 @@ export {
 	type SharedDeclaration,
 } from "./code-mode/type-declarations";
 export * as sharedDeclarations from "./code-mode/declarations/shared.generated";
-export { codeModeOperationMap, type CodeModeCall } from "./code-mode/operation-map";
-export { sketchiClient, type SketchiCall, type SketchiClient } from "./code-mode/sketchi-client";
+export {
+	codeModeOperationMap,
+	type CodeModeCall,
+	type CodeModeCalls,
+	type CodeModeOperationMap,
+} from "./code-mode/operation-map";
+export {
+	sketchiClient,
+	type SketchiCall,
+	type SketchiCalls,
+	type SketchiClient,
+	type SketchiScriptRun,
+} from "./code-mode/sketchi-client";
 export {
 	ArtifactFormatReferences,
 	artifactFormatReferences,
 	buildReceiptSchema,
 	compactBuildResult,
+	type ArtifactFormatReference,
 	type BuildReceipt,
 	type BuildResult,
 } from "./code-mode/build-receipts";
@@ -43,6 +61,7 @@ export {
 	flowchartOperations,
 	getArtifactOperation,
 	type BuildFlowchartOperation,
+	type BuildServices,
 	type EditFlowchartOperation,
 	type FlowchartOperations,
 	type GetArtifactOperation,

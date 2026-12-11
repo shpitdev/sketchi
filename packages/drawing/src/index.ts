@@ -6,6 +6,7 @@ export * from "./geometry/boxes";
 export * from "./geometry/curves";
 export * from "./geometry/excalifont-ink";
 export * from "./geometry/group-regions";
+export type { Point } from "./geometry/point";
 export * from "./hash";
 export * from "./icon";
 export * from "./icon-recipe";
