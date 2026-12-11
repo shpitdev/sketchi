@@ -7,7 +7,7 @@ import { StudioRecordIdSchema } from "./contracts";
 import type { StudioDrawing } from "./contracts";
 import { StudioApi, projectsRuntime } from "./client";
 import { loadArtifactReview } from "../artifacts/artifact-view-client";
-import { readDrawingDraft } from "./drawing-drafts";
+import { readDrawingDrafts } from "./drawing-drafts";
 
 const decodeDrawing = HttpApiClient.decodeResponse(StudioHttpApi, {
 	group: "projects",
@@ -38,15 +38,18 @@ export const diagramDrawing = Atom.family((diagramId: string) =>
 export const editableDiagramDrawing = Atom.family((diagramId: string) =>
 	projectsRuntime
 		.atom(
-			Effect.all(
-				{ drawing: loadDiagramDrawing(diagramId), draft: readDrawingDraft(diagramId) },
-				{ concurrency: 2 },
-			).pipe(
-				Effect.map(({ drawing, draft }) => ({
+			Effect.gen(function* () {
+				const drawing = yield* loadDiagramDrawing(diagramId);
+				const { draft, older } = yield* readDrawingDrafts(
+					diagramId,
+					drawing.diagram.drawingRevision,
+				);
+				return {
 					...drawing,
 					draft: draft ? sceneFromDrawing(draft) : undefined,
-				})),
-			),
+					olderDraft: older && { key: older.key, scene: sceneFromDrawing(older.drawing) },
+				};
+			}),
 		)
 		.pipe(Atom.setIdleTTL(0), Atom.withServerValueInitial),
 );

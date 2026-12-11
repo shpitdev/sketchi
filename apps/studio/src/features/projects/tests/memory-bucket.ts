@@ -47,7 +47,13 @@ export class MemoryStudioObjectBucket implements StudioObjectBucket {
 		};
 	}
 
-	async put(key: string, value: StudioObjectBucketBody): Promise<StudioObjectMetadata> {
+	async put(
+		key: string,
+		value: StudioObjectBucketBody,
+		options?: { onlyIf?: { etagMatches: string } },
+	): Promise<StudioObjectMetadata | null> {
+		const expected = options?.onlyIf?.etagMatches;
+		if (expected !== undefined && this.metadata.get(key)?.etag !== expected) return null;
 		this.objects.set(key, typeof value === "string" ? value : new Uint8Array(value));
 		const metadata = { uploaded: DateTime.toDateUtc(DateTime.nowUnsafe()), etag: nanoid() };
 		this.metadata.set(key, metadata);

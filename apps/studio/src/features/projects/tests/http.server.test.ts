@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { Effect, Layer, Predicate, Schema } from "effect";
 import { CanvasSpec } from "@sketchi/drawing";
 import { convertSceneToExcalidraw } from "@sketchi/drawing/excalidraw";
+import { makeObjectBucketArtifactStorage } from "@sketchi/diagrams/build";
 import {
 	ArtifactStorage,
 	BuildRuntimeEnvironment,
@@ -64,6 +65,7 @@ function createTestServer<
 ) {
 	const artifactStorage = makeMemoryArtifactStorage();
 	let builds = 0;
+	let revisions = 0;
 	const artifactBuilds = Layer.mergeAll(
 		Layer.succeed(ArtifactStorage, artifactStorage),
 		Layer.succeed(BuildRuntimeEnvironment, {
@@ -77,10 +79,12 @@ function createTestServer<
 		makeStudioRecordFactoryLayer({
 			createId: (kind) =>
 				makeStudioRecordId(
-					(
-						overrides.createId ??
-						((recordKind) => (recordKind === "proj" ? "proj_test" : "dia_test"))
-					)(kind),
+					kind === "rev"
+						? `rev_test_${revisions++}`
+						: (
+								overrides.createId ??
+								((recordKind) => (recordKind === "proj" ? "proj_test" : "dia_test"))
+							)(kind),
 				),
 			now: Effect.sync(() => makeIsoDateString(overrides.now?.() ?? "2026-07-20T02:00:00.000Z")),
 		}),
@@ -234,14 +238,26 @@ describe("Studio drawing Save", () => {
 	const sessionId = "anon_abcdefghijklmnop";
 	const cookie = { Cookie: `sketchi_studio_session=${sessionId}` };
 	const drawingUrl = "https://studio.test/api/studio/diagrams/dia_saved/drawing";
-	const saveUrl = `${drawingUrl}?openedArtifactId=artifact-saved`;
+	const saveUrl = (openedRevision?: string) =>
+		openedRevision === undefined ? drawingUrl : `${drawingUrl}?openedRevision=${openedRevision}`;
+	const recordKey = "studio/diagrams/dia_saved.json";
+	const savedRevision = (bucket: MemoryStudioObjectBucket) => {
+		const record = JSON.parse(String(bucket.objects.get(recordKey))) as {
+			drawingRevision?: string;
+		};
+		return record.drawingRevision;
+	};
+	const storedDrawing = (bucket: MemoryStudioObjectBucket) =>
+		JSON.parse(
+			String(bucket.objects.get(studioDrawingKey("dia_saved", savedRevision(bucket)))),
+		) as unknown;
 	const drawing = {
 		appState: { viewBackgroundColor: "#fffdf8" },
 		elements: [{ id: "box", type: "rectangle", version: 3, x: 10, y: 20 }],
 		files: {},
 	};
 
-	function putDrawing(body: unknown, headers: HeadersInit = cookie, url = saveUrl): Request {
+	function putDrawing(body: unknown, headers: HeadersInit = cookie, url = saveUrl()): Request {
 		return new Request(url, {
 			body: typeof body === "string" ? body : JSON.stringify(body),
 			headers: { "Content-Type": "application/json", ...headers },
@@ -361,7 +377,7 @@ describe("Studio drawing Save", () => {
 		).toBe(404);
 	});
 
-	it("keeps the previous drawing when the one atomic Save write is rejected", async () => {
+	it("keeps the previous record and drawing when the new drawing write is rejected", async () => {
 		const { bucket, server } = await savedDiagram();
 		expect((await server.handleSaveDrawingRequest(putDrawing(drawing), "dia_saved")).status).toBe(
 			200,
@@ -373,9 +389,14 @@ describe("Studio drawing Save", () => {
 			...drawing,
 			elements: [{ id: "rejected", type: "text", text: "NOT SAVED" }],
 		};
-		const result = await server.handleSaveDrawingRequest(putDrawing(rejected), "dia_saved");
+		const result = await server.handleSaveDrawingRequest(
+			putDrawing(rejected, cookie, saveUrl(savedRevision(bucket))),
+			"dia_saved",
+		);
 		expect(result.status).toBe(500);
-		expect(write.mock.calls.map(([key]) => key)).toEqual([studioDrawingKey("dia_saved")]);
+		expect(write.mock.calls.map(([key]) => key)).toEqual([
+			studioDrawingKey("dia_saved", "rev_test_1"),
+		]);
 		const read = await server.handleGetDrawingRequest(
 			requestWithSession(drawingUrl, sessionId),
 			"dia_saved",
@@ -385,29 +406,80 @@ describe("Studio drawing Save", () => {
 		expect(bucket.metadata).toEqual(metadataBefore);
 	});
 
-	it("observes a complete drawing and native metadata after a commit with an ambiguous response", async () => {
+	it("keeps record and drawing from one save when a write's response is lost after it commits", async () => {
 		const { bucket, server } = await savedDiagram();
 		const put = bucket.put.bind(bucket);
-		vi.spyOn(bucket, "put").mockImplementation(async (key, value) => {
-			await put(key, value);
-			throw new Error("response lost after commit");
+		const readBack = async () => {
+			const read = await server.handleGetDrawingRequest(
+				requestWithSession(drawingUrl, sessionId),
+				"dia_saved",
+			);
+			return ((await read.json()) as { drawing: unknown }).drawing;
+		};
+		const lost = vi.spyOn(bucket, "put").mockImplementation(async (key, value, options) => {
+			const metadata = await put(key, value, options);
+			if (key !== recordKey) throw new Error("response lost after commit");
+			return metadata;
 		});
-		const response = await server.handleSaveDrawingRequest(putDrawing(drawing), "dia_saved");
-		expect(response.status).toBe(500);
-		const read = await server.handleGetDrawingRequest(
+		expect((await server.handleSaveDrawingRequest(putDrawing(drawing), "dia_saved")).status).toBe(
+			500,
+		);
+		expect(savedRevision(bucket)).toBeUndefined();
+		const notFound = await server.handleGetDrawingRequest(
 			requestWithSession(drawingUrl, sessionId),
 			"dia_saved",
 		);
-		expect(await read.json()).toMatchObject({ drawing });
+		expect(notFound.status).toBe(404);
+
+		lost.mockImplementation(async (key, value, options) => {
+			const metadata = await put(key, value, options);
+			if (key === recordKey) throw new Error("response lost after commit");
+			return metadata;
+		});
+		expect((await server.handleSaveDrawingRequest(putDrawing(drawing), "dia_saved")).status).toBe(
+			500,
+		);
+		expect(await readBack()).toEqual(drawing);
 		const details = await server.handleGetDiagramRequest(
 			requestWithSession("https://studio.test/api/studio/diagrams/dia_saved", sessionId),
 			"dia_saved",
 		);
 		expect(await details.json()).toMatchObject({
 			diagram: {
-				savedAt: bucket.metadata.get(studioDrawingKey("dia_saved"))?.uploaded.toISOString(),
+				savedAt: bucket.metadata
+					.get(studioDrawingKey("dia_saved", savedRevision(bucket)))
+					?.uploaded.toISOString(),
 			},
 		});
+	});
+
+	it("refuses a save from an editor opened before another save, even when both run at once", async () => {
+		const { bucket, server } = await savedDiagram();
+		const first = { ...drawing, elements: [{ id: "first", type: "rectangle", x: 1, y: 1 }] };
+		const second = { ...drawing, elements: [{ id: "second", type: "rectangle", x: 2, y: 2 }] };
+		const raced = await Promise.all(
+			[first, second].map(async (body) => ({
+				body,
+				status: (await server.handleSaveDrawingRequest(putDrawing(body), "dia_saved")).status,
+			})),
+		);
+		expect(raced.map(({ status }) => status).sort((left, right) => left - right)).toEqual([
+			200, 409,
+		]);
+		expect(storedDrawing(bucket)).toEqual(raced.find(({ status }) => status === 200)?.body);
+
+		const stale = await server.handleSaveDrawingRequest(putDrawing(drawing), "dia_saved");
+		expect(stale.status).toBe(409);
+		expect(await stale.json()).toMatchObject({ code: "conflict" });
+		const current = await server.handleSaveDrawingRequest(
+			putDrawing(drawing, cookie, saveUrl(savedRevision(bucket))),
+			"dia_saved",
+		);
+		expect(current.status).toBe(200);
+		expect(storedDrawing(bucket)).toEqual(drawing);
+		expect([...bucket.objects.keys()].filter((key) => key.startsWith("studio/drawings/"))).toEqual([
+			studioDrawingKey("dia_saved", savedRevision(bucket)),
+		]);
 	});
 
 	it("refuses another session's Save and keeps the drawing", async () => {
@@ -422,10 +494,10 @@ describe("Studio drawing Save", () => {
 			"dia_saved",
 		);
 		expect(other.status).toBe(404);
-		expect(JSON.parse(String(bucket.objects.get(studioDrawingKey("dia_saved"))))).toEqual(drawing);
+		expect(storedDrawing(bucket)).toEqual(drawing);
 	});
 
-	it("keeps a generated flowchart's document in step with the saved canvas, and refuses a stale editor", async () => {
+	it("moves a flowchart's document with the canvas only when its render reproduces the canvas", async () => {
 		const test = createTestServer(new MemoryStudioObjectBucket(), new TestSourceArtifacts(), {
 			createId: (kind) => (kind === "proj" ? "proj_saved" : "dia_saved"),
 		});
@@ -464,6 +536,7 @@ describe("Studio drawing Save", () => {
 		const opened = convertSceneToExcalidraw(
 			Schema.decodeUnknownSync(CanvasSpec)(await readFormat(generated, "scene")),
 		).elements;
+		const take = opened.find((element) => element.id === "node:take");
 		const pack = opened.find((element) => element.id === "node:pack");
 		const ship = opened.find((element) => element.id === "node:ship");
 		const right = Math.max(
@@ -476,56 +549,71 @@ describe("Studio drawing Save", () => {
 			change: Record<string, unknown>,
 		) => elements.map((element) => (element["id"] === id ? { ...element, ...change } : element));
 		const canvas = { appState: {}, elements: withStep(opened, "node:pack", dropped), files: {} };
-		const save = async (drawing: unknown, openedArtifactId: string) => {
+		const save = async (body: { elements: readonly Record<string, unknown>[] }) => {
 			const response = await test.server.handleSaveDrawingRequest(
-				putDrawing(drawing, cookie, `${drawingUrl}?openedArtifactId=${openedArtifactId}`),
+				putDrawing(body, cookie, saveUrl(savedRevision(test.bucket))),
 				"dia_saved",
 			);
-			return { body: (await response.json()) as unknown, status: response.status };
+			expect(response.status).toBe(200);
+			expect(storedDrawing(test.bucket)).toEqual(body);
+			return nestedString(await response.json(), "diagram", "artifactId");
 		};
-		const savedArtifact = async (
-			drawing: { elements: readonly Record<string, unknown>[] },
-			openedArtifactId: string,
-		) => {
-			const saved = await save(drawing, openedArtifactId);
-			expect(saved.status).toBe(200);
-			expect(storedDrawing()).toEqual(drawing);
-			return nestedString(saved.body, "diagram", "artifactId");
-		};
-		const storedDrawing = () =>
-			JSON.parse(String(test.bucket.objects.get(studioDrawingKey("dia_saved")))) as unknown;
 
-		const pinned = await savedArtifact(canvas, generated);
+		const pinned = await save(canvas);
 		expect(pinned).not.toBe(generated);
 		const document = Schema.decodeUnknownSync(StoredFlowchartDocumentSchema)(
 			await readFormat(pinned, "document"),
 		);
 		expect(document.spec.nodes["pack"]).toMatchObject({ position: dropped });
 		expect(document.spec.nodes["take"]).not.toHaveProperty("position");
-		expect(await savedArtifact(canvas, pinned)).toBe(pinned);
+		expect(await save(canvas)).toBe(pinned);
 
-		// Each canvas below also drags a step, but holds a change the document cannot,
-		// so only the drawing is saved.
+		// Each case starts from the undragged canvas, so the drag is the edit read.
+		const dragged = async (elements: readonly Record<string, unknown>[]) => {
+			const before = await save(canvas);
+			return { after: await save({ ...canvas, elements }), before };
+		};
 		const shipDropped = { x: right + 200, y: Number(ship?.["y"]) + 200 };
+		const shipDrag = withStep(canvas.elements, "node:ship", shipDropped);
+		const plainDrag = await dragged(shipDrag);
+		expect(plainDrag.after).not.toBe(plainDrag.before);
+
+		// The same drag plus a change the document cannot hold saves only the drawing.
 		const unmapped = [
 			withStep(canvas.elements, "node:ship", { ...shipDropped, strokeColor: "#e03131" }),
+			withStep(canvas.elements, "node:ship", { ...shipDropped, strokeWidth: 1 }),
+			withStep(canvas.elements, "node:ship", { ...shipDropped, roughness: 0 }),
+			withStep(canvas.elements, "node:ship", { ...shipDropped, opacity: 99 }),
+			withStep(canvas.elements, "node:ship", { ...shipDropped, angle: 0.3 }),
 			withStep(canvas.elements, "node:ship", {
 				...shipDropped,
 				width: Number(ship?.["width"]) + 120,
 			}),
 			// The pinned layout moves the step it was dropped onto.
-			withStep(canvas.elements, "node:ship", { x: Number(pack?.["x"]), y: Number(pack?.["y"]) }),
+			withStep(canvas.elements, "node:ship", { x: Number(take?.["x"]), y: Number(take?.["y"]) }),
 			[
 				...withStep(canvas.elements, "node:ship", shipDropped),
 				{ id: "note", type: "text", text: "Ask finance", x: 0, y: 0, width: 80, height: 20 },
 			],
 		];
-		for (const elements of unmapped)
-			expect(await savedArtifact({ ...canvas, elements }, pinned)).toBe(pinned);
+		for (const [index, elements] of unmapped.entries()) {
+			const { after, before } = await dragged(elements);
+			expect(after, `case ${index}`).toBe(before);
+		}
 
-		const stale = await save(canvas, generated);
-		expect(stale).toMatchObject({ status: 409, body: { code: "conflict" } });
-		expect(storedDrawing()).toEqual({ ...canvas, elements: unmapped.at(-1) });
+		// Neither a failed flowchart edit nor an unreadable last drawing blocks the save.
+		const unavailable = makeObjectBucketArtifactStorage({
+			put: async () => {
+				throw new Error("R2 down");
+			},
+		} as unknown as Parameters<typeof makeObjectBucketArtifactStorage>[0]);
+		const before = await save(canvas);
+		const write = vi.spyOn(artifacts, "write").mockImplementation(unavailable.write);
+		expect(await save({ ...canvas, elements: shipDrag })).toBe(before);
+		expect(write).toHaveBeenCalled();
+		write.mockRestore();
+		test.bucket.objects.set(studioDrawingKey("dia_saved", savedRevision(test.bucket)), "{not json");
+		await save(canvas);
 	});
 
 	it("rejects a drawing over the size limit before reading it", async () => {
@@ -552,7 +640,9 @@ describe("Studio drawing Save", () => {
 			code: "invalid_input",
 			message: "The drawing is too large to save.",
 		});
-		expect(bucket.objects.has(studioDrawingKey("dia_saved"))).toBe(false);
+		expect([...bucket.objects.keys()].some((key) => key.startsWith("studio/drawings/"))).toBe(
+			false,
+		);
 	});
 	it("stops and cancels the actual chunked body at the native byte limit before decoding or writing", async () => {
 		const { bucket, server } = await savedDiagram();
@@ -576,7 +666,10 @@ describe("Studio drawing Save", () => {
 			body,
 			duplex: "half",
 		};
-		const response = await server.handleSaveDrawingRequest(new Request(saveUrl, init), "dia_saved");
+		const response = await server.handleSaveDrawingRequest(
+			new Request(saveUrl(), init),
+			"dia_saved",
+		);
 		expect(response.status).toBe(400);
 		expect(await response.json()).toMatchObject({
 			code: "invalid_input",
@@ -584,6 +677,8 @@ describe("Studio drawing Save", () => {
 		});
 		expect(pulls).toBe(2);
 		expect(cancelled).toBe(true);
-		expect(bucket.objects.has(studioDrawingKey("dia_saved"))).toBe(false);
+		expect([...bucket.objects.keys()].some((key) => key.startsWith("studio/drawings/"))).toBe(
+			false,
+		);
 	});
 });

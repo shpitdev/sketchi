@@ -4,30 +4,27 @@ import { CanvasSpec } from "@sketchi/drawing";
 import { convertSceneToExcalidraw, ExcalidrawElement } from "@sketchi/drawing/excalidraw";
 import {
 	ArtifactStorage,
-	type ArtifactStorageError,
 	BuildRuntimeEnvironment,
 	editFlowchart,
 	flowchartEditsFromExcalidraw,
-	type FlowchartEdit,
 	StoredFlowchartDocumentSchema,
 } from "@sketchi/diagrams/flowchart";
-import { Array, Context, Effect, Layer, Option, Predicate, Schema, String } from "effect";
+import { Array, Cause, Context, Effect, Layer, Option, Predicate, Schema, String } from "effect";
 
 import type { StudioDrawing } from "./contracts";
-import { StudioSourceArtifactError, type StudioProjectsError } from "./errors.server";
 
 export interface StudioFlowchartCanvasEditsShape {
 	/**
 	 * Returns the artifact whose flowchart document matches the saved canvas. That is
 	 * `artifactId` itself unless the canvas holds flowchart edits and rendering the
-	 * edited document reproduces the canvas.
+	 * edited document reproduces the canvas. Never fails: the drawing is saved either way.
 	 */
 	readonly applyCanvasEdits: (input: {
 		readonly artifactId: string;
 		readonly canvas: StudioDrawing;
-		/** The last saved drawing, the canvas the editor opened when one exists. */
-		readonly openedDrawing: Effect.Effect<StudioDrawing | undefined, StudioProjectsError>;
-	}) => Effect.Effect<string, StudioProjectsError>;
+		/** The last saved drawing, the canvas the editor opened; undefined when unreadable. */
+		readonly openedDrawing: Effect.Effect<StudioDrawing | undefined>;
+	}) => Effect.Effect<string>;
 }
 
 export class StudioFlowchartCanvasEdits extends Context.Service<
@@ -35,9 +32,12 @@ export class StudioFlowchartCanvasEdits extends Context.Service<
 	StudioFlowchartCanvasEditsShape
 >()("@sketchi/studio/projects/StudioFlowchartCanvasEdits") {}
 
-const decodeElements = Schema.decodeUnknownEffect(Schema.Array(ExcalidrawElement));
+const decodeElements = Schema.decodeUnknownOption(Schema.Array(ExcalidrawElement));
 
 const GEOMETRY_TOLERANCE = 1;
+const BINDING_TOLERANCE = 0.01;
+// Style values are compared exactly, allowing only floating-point noise.
+const STYLE_TOLERANCE = 1e-6;
 const STYLE_KEYS = [
 	"angle",
 	"backgroundColor",
@@ -58,23 +58,31 @@ const STYLE_KEYS = [
 	"textAlign",
 	"verticalAlign",
 	"containerId",
+	"lineHeight",
+	"autoResize",
 ];
-const ROUTE_KEYS = ["elbowed", "roundness", "x", "y", "points", "startBinding", "endBinding"];
 
-function sameValue(left: unknown, right: unknown): boolean {
+function sameValue(left: unknown, right: unknown, tolerance: number): boolean {
 	if (typeof left === "number" && typeof right === "number")
-		return Math.abs(left - right) <= GEOMETRY_TOLERANCE;
+		return Math.abs(left - right) <= tolerance;
 	if (Predicate.isObject(left) && Predicate.isObject(right)) {
 		const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
-		return Array.every([...keys], (key) => sameValue(left[key], right[key]));
+		return Array.every([...keys], (key) => sameValue(left[key], right[key], tolerance));
 	}
 	if (globalThis.Array.isArray(left) && globalThis.Array.isArray(right))
 		return (
 			left.length === right.length &&
-			Array.every(left, (item, index) => sameValue(item, right[index]))
+			Array.every(left, (item, index) => sameValue(item, right[index], tolerance))
 		);
 	return (left ?? null) === (right ?? null);
 }
+
+const sameKeys = (
+	left: ExcalidrawElement,
+	right: ExcalidrawElement,
+	keys: readonly string[],
+	tolerance: number,
+) => Array.every(keys, (key) => sameValue(left[key], right[key], tolerance));
 
 function textContent(element: ExcalidrawElement): string | undefined {
 	const text = element["originalText"] ?? element["text"];
@@ -92,7 +100,7 @@ function matchesRender(
 	derivedGeometry: boolean,
 ): boolean {
 	if (element.type !== rendered.type) return false;
-	if (!Array.every(STYLE_KEYS, (key) => sameValue(element[key], rendered[key]))) return false;
+	if (!sameKeys(element, rendered, STYLE_KEYS, STYLE_TOLERANCE)) return false;
 	if (textContent(element) !== textContent(rendered)) return false;
 	if (element.type === "arrow" || element.type === "line") {
 		if (
@@ -101,46 +109,42 @@ function matchesRender(
 		)
 			return false;
 		return (
-			derivedGeometry || Array.every(ROUTE_KEYS, (key) => sameValue(element[key], rendered[key]))
+			derivedGeometry ||
+			(sameKeys(element, rendered, ["elbowed", "roundness"], STYLE_TOLERANCE) &&
+				sameKeys(element, rendered, ["x", "y", "points"], GEOMETRY_TOLERANCE) &&
+				sameKeys(element, rendered, ["startBinding", "endBinding"], BINDING_TOLERANCE))
 		);
 	}
 	// Excalidraw places and sizes bound text from its container and its words.
 	if (element.type === "text") {
 		if (derivedGeometry || typeof element["containerId"] === "string") return true;
-		return sameValue(element["x"], rendered["x"]) && sameValue(element["y"], rendered["y"]);
+		return sameKeys(element, rendered, ["x", "y"], GEOMETRY_TOLERANCE);
 	}
-	return Array.every(["roundness", "x", "y", "width", "height"], (key) =>
-		sameValue(element[key], rendered[key]),
+	return (
+		sameKeys(element, rendered, ["roundness"], STYLE_TOLERANCE) &&
+		sameKeys(element, rendered, ["x", "y", "width", "height"], GEOMETRY_TOLERANCE)
 	);
 }
 
 /**
  * Whether the edited document's render reproduces the canvas, element by element and
- * in the same stacking order. The render reroutes arrows joined to a dragged step and
- * moves their labels, so only their stroke, arrowheads and ends must match.
+ * in the same stacking order. The render routes arrows joined to a pinned step itself,
+ * while the canvas keeps Excalidraw's arrows, so for those arrows and their labels only
+ * stroke, arrowheads and ends must match.
  */
 function canvasMatchesRender(
 	canvas: readonly ExcalidrawElement[],
 	rendered: readonly ExcalidrawElement[],
-	edits: readonly FlowchartEdit[],
+	pinnedSteps: ReadonlySet<string>,
 ): boolean {
 	const live = Array.filter(canvas, (element) => element["isDeleted"] !== true);
 	if (live.length !== rendered.length) return false;
-	const dragged = new Set(
-		Array.flatMap(edits, (edit) =>
-			edit.op === "set" && edit.nodes
-				? Array.flatMap(Object.entries(edit.nodes), ([id, change]) =>
-						Predicate.isObject(change) && "position" in change ? [`node:${id}`] : [],
-					)
-				: [],
-		),
-	);
 	const rerouted = new Set(
 		Array.flatMap(live, (element) =>
 			element.type === "arrow" &&
 			Array.some(
 				[bindingTarget(element["startBinding"]), bindingTarget(element["endBinding"])],
-				(target) => target !== undefined && dragged.has(target),
+				(target) => target !== undefined && pinnedSteps.has(target),
 			)
 				? [element.id]
 				: [],
@@ -165,20 +169,8 @@ export const StudioFlowchartCanvasEditsLive = Layer.effect(
 	Effect.gen(function* () {
 		const build = yield* Effect.context<ArtifactStorage | BuildRuntimeEnvironment>();
 		const storage = Context.get(build, ArtifactStorage);
-		const storageFailed = (artifactId: string) => (error: ArtifactStorageError) =>
-			StudioSourceArtifactError.make({
-				artifactId,
-				cause: error,
-				code: "storage_failed",
-				message: `Flowchart artifact "${artifactId}" could not be read.`,
-				status: 500,
-			});
-
 		const readFormat = (artifactId: string, format: "document" | "scene") =>
-			storage.read(artifactId, format).pipe(
-				Effect.mapError(storageFailed(artifactId)),
-				Effect.map((stored) => stored?.data),
-			);
+			storage.read(artifactId, format).pipe(Effect.map((stored) => stored?.data));
 
 		// With no saved drawing, the editor opened the artifact's own scene.
 		const generatedCanvas = Effect.fn("studioPersistence.flowchartCanvas.generated")(function* (
@@ -188,7 +180,7 @@ export const StudioFlowchartCanvasEditsLive = Layer.effect(
 			return Option.isSome(scene) ? convertSceneToExcalidraw(scene.value).elements : undefined;
 		});
 
-		const applyCanvasEdits = Effect.fn("studioPersistence.flowchartCanvas.apply")(function* ({
+		const editedArtifact = Effect.fn("studioPersistence.flowchartCanvas.edit")(function* ({
 			artifactId,
 			canvas,
 			openedDrawing,
@@ -198,12 +190,13 @@ export const StudioFlowchartCanvasEditsLive = Layer.effect(
 			);
 			if (Option.isNone(document)) return artifactId;
 			const opened = (yield* openedDrawing)?.elements ?? (yield* generatedCanvas(artifactId));
-			if (!opened) return artifactId;
-			const elements = yield* decodeElements(canvas.elements).pipe(Effect.orDie);
+			const elements = decodeElements(canvas.elements);
+			const openedElements = decodeElements(opened);
+			if (Option.isNone(elements) || Option.isNone(openedElements)) return artifactId;
 			const { edits, unrecognizedElements } = flowchartEditsFromExcalidraw(
 				document.value.spec,
-				elements,
-				yield* decodeElements(opened).pipe(Effect.orDie),
+				elements.value,
+				openedElements.value,
 			);
 			// The drawing keeps anything the document cannot hold, so the document is
 			// left alone rather than made canonical for only part of the canvas.
@@ -213,28 +206,44 @@ export const StudioFlowchartCanvasEditsLive = Layer.effect(
 				edits,
 				options: { inlineArtifacts: [] },
 			}).pipe(Effect.provideContext(build));
-			if (edited.ok) {
-				const editedArtifactId = edited.artifact.artifactId;
-				const rendered = yield* generatedCanvas(editedArtifactId);
-				if (rendered && canvasMatchesRender(elements, rendered, edits)) return editedArtifactId;
-				yield* Effect.logInfo("Studio canvas holds changes its flowchart document cannot", {
+			if (!edited.ok) {
+				yield* Effect.logWarning("Studio canvas edits left the flowchart document unchanged", {
 					artifactId,
+					status: edited.status,
 				});
 				return artifactId;
 			}
-			if (edited.status === "storage_failed")
-				return yield* StudioSourceArtifactError.make({
-					artifactId,
-					code: "storage_failed",
-					message: `Flowchart artifact "${artifactId}" could not be edited.`,
-					status: 500,
-				});
-			yield* Effect.logWarning("Studio canvas edits left the flowchart document unchanged", {
+			const editedId = edited.artifact.artifactId;
+			const editedDocument = Schema.decodeUnknownOption(StoredFlowchartDocumentSchema)(
+				yield* readFormat(editedId, "document"),
+			);
+			const rendered = yield* generatedCanvas(editedId);
+			if (Option.isSome(editedDocument) && rendered) {
+				const pinnedSteps = new Set(
+					Array.flatMap(Object.entries(editedDocument.value.spec.nodes), ([id, node]) =>
+						Predicate.isObject(node) && node["position"] ? [`node:${id}`] : [],
+					),
+				);
+				if (canvasMatchesRender(elements.value, rendered, pinnedSteps)) return editedId;
+			}
+			yield* Effect.logInfo("Studio canvas holds changes its flowchart document cannot", {
 				artifactId,
-				status: edited.status,
 			});
 			return artifactId;
 		});
+
+		const applyCanvasEdits = (
+			input: Parameters<StudioFlowchartCanvasEditsShape["applyCanvasEdits"]>[0],
+		) =>
+			editedArtifact(input).pipe(
+				Effect.catchCause((cause) =>
+					Cause.hasInterruptsOnly(cause)
+						? Effect.interrupt
+						: Effect.logWarning("Studio canvas edits could not be read", { cause }).pipe(
+								Effect.as(input.artifactId),
+							),
+				),
+			);
 
 		return StudioFlowchartCanvasEdits.of({ applyCanvasEdits });
 	}),

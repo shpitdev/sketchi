@@ -47,6 +47,8 @@ export interface StudioObjectBucket {
 			httpMetadata?: {
 				contentType?: string;
 			};
+			/** R2 returns null, writing nothing, when the stored object's etag differs. */
+			onlyIf?: { etagMatches: string };
 		},
 	): Promise<StudioObjectMetadata | null>;
 	list(options: StudioObjectBucketListOptions): Promise<StudioObjectBucketListResult>;
@@ -55,7 +57,9 @@ export interface StudioObjectBucket {
 export interface StudioObjectStoreShape {
 	readonly head: (key: string) => Effect.Effect<StudioObjectMetadata | null, StudioStorageError>;
 	readonly delete: (key: string) => Effect.Effect<void, StudioStorageError>;
-	readonly getText: (key: string) => Effect.Effect<string | null, StudioStorageError>;
+	readonly getText: (
+		key: string,
+	) => Effect.Effect<{ readonly etag: string; readonly text: string } | null, StudioStorageError>;
 	readonly list: (
 		options: StudioObjectBucketListOptions,
 	) => Effect.Effect<StudioObjectBucketListResult, StudioStorageError>;
@@ -68,6 +72,12 @@ export interface StudioObjectStoreShape {
 			};
 		},
 	) => Effect.Effect<StudioObjectMetadata, StudioStorageError>;
+	/** Writes only while the stored object still has `etag`; returns null otherwise. */
+	readonly putIfUnchanged: (
+		key: string,
+		value: StudioObjectBucketBody,
+		etag: string,
+	) => Effect.Effect<StudioObjectMetadata | null, StudioStorageError>;
 }
 
 export class StudioObjectStore extends Context.Service<StudioObjectStore, StudioObjectStoreShape>()(
@@ -112,12 +122,12 @@ export function makeStudioObjectStoreLayer(bucket: StudioObjectBucket) {
 					try: () => bucket.get(key),
 					catch: storageError("get", key),
 				});
-				return object
-					? yield* Effect.tryPromise({
-							try: () => object.text(),
-							catch: storageError("get", key),
-						})
-					: null;
+				if (!object) return null;
+				const text = yield* Effect.tryPromise({
+					try: () => object.text(),
+					catch: storageError("get", key),
+				});
+				return { etag: object.etag, text };
 			}),
 			list: Effect.fn("studioPersistence.objectStore.list")(function* (
 				options: StudioObjectBucketListOptions,
@@ -144,17 +154,33 @@ export function makeStudioObjectStoreLayer(bucket: StudioObjectBucket) {
 					return yield* storageError("put", key)(new Error("R2 did not return object metadata."));
 				return metadata;
 			}),
+			putIfUnchanged: Effect.fn("studioPersistence.objectStore.putIfUnchanged")(function* (
+				key: string,
+				value: StudioObjectBucketBody,
+				etag: string,
+			) {
+				return yield* Effect.tryPromise({
+					try: () =>
+						bucket.put(key, value, {
+							httpMetadata: { contentType: "application/json" },
+							onlyIf: { etagMatches: etag },
+						}),
+					catch: storageError("put", key),
+				}).pipe(Effect.uninterruptible);
+			}),
 		}),
 	);
 }
 
 export function makeStudioJsonPersistence(objectStore: StudioObjectStoreShape) {
-	const read = Effect.fn("studioPersistence.readJson")(function* <
+	const readVersioned = Effect.fn("studioPersistence.readJson")(function* <
 		S extends Schema.ConstraintCodec<unknown>,
 	>(key: string, schema: S, resource: StudioResourceKind, id: string) {
-		const text = yield* objectStore.getText(key);
-		if (text === null) return yield* StudioNotFoundError.make({ id, resource });
-		return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(schema))(text).pipe(
+		const stored = yield* objectStore.getText(key);
+		if (stored === null) return yield* StudioNotFoundError.make({ id, resource });
+		const value = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(schema))(
+			stored.text,
+		).pipe(
 			Effect.mapError((cause) =>
 				StudioDecodeError.make({
 					cause,
@@ -164,11 +190,18 @@ export function makeStudioJsonPersistence(objectStore: StudioObjectStoreShape) {
 				}),
 			),
 		);
+		return { etag: stored.etag, value };
 	});
-	const put = Effect.fn("studioPersistence.putJson")(function* <
+	const read = <S extends Schema.ConstraintCodec<unknown>>(
+		key: string,
+		schema: S,
+		resource: StudioResourceKind,
+		id: string,
+	) => Effect.map(readVersioned(key, schema, resource, id), ({ value }) => value);
+	const encode = Effect.fn("studioPersistence.encodeJson")(function* <
 		S extends Schema.ConstraintCodec<unknown>,
 	>(key: string, schema: S, value: S["Type"]) {
-		const json = yield* Schema.encodeEffect(Schema.fromJsonString(schema))(value).pipe(
+		return yield* Schema.encodeEffect(Schema.fromJsonString(schema))(value).pipe(
 			Effect.mapError((cause) =>
 				StudioDecodeError.make({
 					cause,
@@ -178,7 +211,17 @@ export function makeStudioJsonPersistence(objectStore: StudioObjectStoreShape) {
 				}),
 			),
 		);
+	});
+	const put = Effect.fn("studioPersistence.putJson")(function* <
+		S extends Schema.ConstraintCodec<unknown>,
+	>(key: string, schema: S, value: S["Type"]) {
+		const json = yield* encode(key, schema, value);
 		return yield* objectStore.put(key, json, { httpMetadata: { contentType: "application/json" } });
 	});
-	return { read, put };
+	const putIfUnchanged = Effect.fn("studioPersistence.putJsonIfUnchanged")(function* <
+		S extends Schema.ConstraintCodec<unknown>,
+	>(key: string, schema: S, value: S["Type"], etag: string) {
+		return yield* objectStore.putIfUnchanged(key, yield* encode(key, schema, value), etag);
+	});
+	return { put, putIfUnchanged, read, readVersioned };
 }

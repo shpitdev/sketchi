@@ -944,6 +944,36 @@ button.studio__artifact-link {
 	color: var(--destructive);
 }
 
+.artifact-view__notice {
+	align-items: center;
+	border-bottom: 1px solid var(--line);
+	color: var(--ink-2);
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 12px;
+	padding: 10px 24px;
+}
+
+.artifact-view__notice p {
+	flex: 1 1 320px;
+	margin: 0;
+	max-width: 72ch;
+}
+
+.artifact-view__notice-action {
+	border: 1px solid var(--line);
+	border-radius: var(--r-sm);
+	color: var(--ink);
+	font-weight: 600;
+	min-height: 36px;
+	padding-inline: 12px;
+}
+
+.artifact-view__notice-action:hover,
+.artifact-view__notice-action:focus-visible {
+	background: color-mix(in srgb, var(--card) 70%, transparent);
+}
+
 @media (max-width: 640px) {
 	.studio-project-row {
 		align-items: flex-start;

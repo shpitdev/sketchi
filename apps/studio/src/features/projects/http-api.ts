@@ -99,7 +99,7 @@ export const StudioHttpApi = HttpApi.make("StudioProjectsApi").add(
 			}),
 			HttpApiEndpoint.put("save", "/api/studio/diagrams/:diagramId/drawing", {
 				params: diagramParams,
-				query: { openedArtifactId: Schema.NonEmptyString },
+				query: { openedRevision: Schema.optionalKey(StudioRecordIdSchema) },
 				// Native Excalidraw optional properties may be undefined. This native codec
 				// preserves the existing JSON.stringify object wire by omitting those keys.
 				payload: jsonWire(StudioDrawing),

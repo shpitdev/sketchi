@@ -66,7 +66,7 @@ function domainFailure(error: StudioProjectsError, resource?: "project" | "diagr
 				ok: false,
 				status: 409,
 				code: "conflict",
-				message: "This diagram changed since you opened it. Reload to keep editing your changes.",
+				message: "This diagram was saved somewhere else after you opened it.",
 			};
 		case "StudioDecodeError":
 		case "StudioStorageError":
@@ -177,7 +177,7 @@ const SchemaErrorsLive = HttpApiMiddleware.layerSchemaErrorTransform(
 											endpoint.identifier === "create"
 												? "A playground artifactId is required."
 												: error.kind === "Query"
-													? "The artifact the drawing was opened from is required."
+													? "The drawing revision is not valid."
 													: "The drawing is not a valid Excalidraw scene.",
 									},
 						session,
@@ -257,7 +257,7 @@ const Handlers = HttpApiBuilder.group(StudioHttpApi, "projects", (handlers) =>
 					.saveDrawing({
 						diagramId: params.diagramId,
 						drawing: payload,
-						openedArtifactId: query.openedArtifactId,
+						openedRevision: query.openedRevision,
 						session: session.session,
 					})
 					.pipe(Effect.catch(publicFailure("diagram")));

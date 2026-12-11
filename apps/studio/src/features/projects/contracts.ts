@@ -65,6 +65,8 @@ export const StudioDiagramRecord = Schema.Struct({
 	artifactDiagramId: Schema.optional(NonEmptyString),
 	artifactId: NonEmptyString,
 	createdAt: IsoDateStringSchema,
+	/** Names the saved drawing; absent until the first save under this field. */
+	drawingRevision: Schema.optional(StudioRecordIdSchema),
 	id: StudioRecordIdSchema,
 	owner: StudioOwnerSchema,
 	projectId: StudioRecordIdSchema,
@@ -158,6 +160,7 @@ export const StudioDiagramSummary = Schema.Struct({
 	artifactDiagramId: Schema.optional(NonEmptyString),
 	artifactId: NonEmptyString,
 	createdAt: IsoDateStringSchema,
+	drawingRevision: Schema.optional(StudioRecordIdSchema),
 	editUrl: NonEmptyString,
 	id: StudioRecordIdSchema,
 	projectId: StudioRecordIdSchema,
