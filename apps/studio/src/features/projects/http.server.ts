@@ -177,7 +177,7 @@ const SchemaErrorsLive = HttpApiMiddleware.layerSchemaErrorTransform(
 											endpoint.identifier === "create"
 												? "A playground artifactId is required."
 												: error.kind === "Query"
-													? "The drawing revision is not valid."
+													? "The drawing revision the editor opened is required."
 													: "The drawing is not a valid Excalidraw scene.",
 									},
 						session,

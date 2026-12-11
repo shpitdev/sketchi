@@ -26,8 +26,8 @@ const bestEffort = <A, E>(effect: Effect.Effect<A, E, IndexedDbDatabase.IndexedD
 	);
 
 /** A draft belongs to the drawing revision it was edited from. */
-function drawingDraftKey(diagramId: string, revision: string | undefined): string {
-	return revision === undefined ? `diagram:${diagramId}` : `diagram:${diagramId}@${revision}`;
+function drawingDraftKey(diagramId: string, revision: string): string {
+	return `diagram:${diagramId}@${revision}`;
 }
 
 interface OlderDrawingDraft {
@@ -36,11 +36,12 @@ interface OlderDrawingDraft {
 }
 
 /** Reads the draft for `revision`, and any draft left from an older revision. */
-export const readDrawingDrafts = (diagramId: string, revision: string | undefined) =>
+export const readDrawingDrafts = (diagramId: string, revision: string) =>
 	bestEffort(
 		Effect.gen(function* () {
 			const query = yield* DraftDatabase;
-			const base = drawingDraftKey(diagramId, undefined);
+			// Drafts written before revisions use the bare key; they are offered as older.
+			const base = `diagram:${diagramId}`;
 			const current = drawingDraftKey(diagramId, revision);
 			// The draft table declares no key type, so its keys are matched here.
 			const rows = yield* query.from("drawing-drafts").select();
@@ -67,7 +68,7 @@ const deleteDraftAt = (key: string) =>
 		}),
 	);
 
-export const deleteDrawingDraft = (diagramId: string, revision: string | undefined) =>
+export const deleteDrawingDraft = (diagramId: string, revision: string) =>
 	deleteDraftAt(drawingDraftKey(diagramId, revision));
 
 export const discardedDrawingDraft = Atom.fn((key: string) =>
@@ -83,7 +84,7 @@ export const drawingDraft = Atom.family((diagramId: string) =>
 			revision,
 		}: {
 			readonly drawing: StudioDrawing | undefined;
-			readonly revision: string | undefined;
+			readonly revision: string;
 		}) =>
 			Stream.fromEffect(
 				bestEffort(

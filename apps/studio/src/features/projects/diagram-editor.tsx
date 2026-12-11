@@ -44,7 +44,7 @@ function useDrawingSession({
 }: {
 	diagramId: string;
 	draft: ExcalidrawScene | undefined;
-	drawingRevision: StudioRecordId | undefined;
+	drawingRevision: StudioRecordId;
 }) {
 	const registry = useContext(RegistryContext);
 	const [session] = useState(() => {
@@ -73,7 +73,7 @@ function useDrawingSession({
 						const saved = yield* api.projects.save({
 							params: { diagramId: id },
 							payload: drawingFromScene(scene.scene),
-							query: previous === undefined ? {} : { openedRevision: previous },
+							query: { openedRevision: previous },
 						});
 						const revision = saved.diagram.drawingRevision;
 						get.set(openedRevision, revision);
@@ -164,7 +164,7 @@ export function DiagramEditor({
 	diagramId: string;
 	draft: ExcalidrawScene | undefined;
 	/** The saved drawing revision this editor opened. */
-	drawingRevision: StudioRecordId | undefined;
+	drawingRevision: StudioRecordId;
 	headerLinks: ReactNode;
 	/** Unsaved changes made from an older revision, offered but never applied unasked. */
 	olderDraft: { readonly key: string; readonly scene: ExcalidrawScene } | undefined;

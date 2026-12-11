@@ -41,6 +41,7 @@ vi.mock("../drawing-drafts", async () => {
 	};
 });
 
+import { makeStudioRecordId } from "../contracts";
 import { drawingFromScene } from "../diagram-drawing";
 import { DiagramEditor } from "../diagram-editor";
 
@@ -67,7 +68,7 @@ function renderEditor(draft?: ExcalidrawScene) {
 			<DiagramEditor
 				diagramId="dia_test"
 				draft={draft}
-				drawingRevision={undefined}
+				drawingRevision={makeStudioRecordId("rev_test")}
 				headerLinks={null}
 				olderDraft={undefined}
 				scene={saved}
@@ -94,6 +95,7 @@ beforeEach(() => {
 					id: "dia_test",
 					projectId: "proj_test",
 					artifactId: "artifact",
+					drawingRevision: "rev_saved",
 					title: "Saved",
 					createdAt: "2026-11-15",
 					updatedAt: "2026-11-15",
