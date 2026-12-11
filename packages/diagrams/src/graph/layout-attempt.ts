@@ -628,6 +628,16 @@ export function layoutDiagram(
 	return layout;
 }
 
+export function routePositionedLayout(
+	layoutGraph: GraphLayout,
+	renderOptions: GraphRenderOptions,
+	positioned: PositionedLayout,
+	polish: RoutingPolish,
+	arrangement: Arrangement,
+): DiagramLayout {
+	return layoutDiagramOnce(layoutGraph, renderOptions, polish, arrangement, new Map(), positioned);
+}
+
 function placedNodes(
 	diagram: GraphInput,
 	placement: NonNullable<GraphRenderOptions["placement"]>,
@@ -696,11 +706,13 @@ function layoutDiagramOnce(
 	polish: RoutingPolish,
 	arrangement: Arrangement,
 	slack: ReadonlyMap<string, number>,
+	positioned?: PositionedLayout,
 ): DiagramLayout {
 	const diagram = layoutGraph.input;
 
 	const orthogonal = diagram.layout.edgeRouting === "orthogonal";
 	const { anchors, besideShared, endRun, placement } = renderOptions;
+	const automatic = !placement && !positioned;
 	const offsetsFor = (routes: readonly RoutedEdge[]) =>
 		portOffsetsAt(routes, polish, portOrderOf(arrangement), laned(diagram));
 	const { wrap } = arrangement;
@@ -710,9 +722,10 @@ function layoutDiagramOnce(
 		lanes,
 		nodes: nodeShapes,
 		skipLaneAt,
-	}: PositionedLayout = placement
+	}: PositionedLayout = positioned ??
+	(placement
 		? { nodes: placedNodes(diagram, placement) }
-		: positionLayout(layoutGraph, new Map(), new Map(), arrangement, slack);
+		: positionLayout(layoutGraph, new Map(), new Map(), arrangement, slack));
 	const { direction } = diagram.layout;
 	const turned = (group: string | undefined) =>
 		group !== undefined && groups !== undefined && groups.across.has(group);
@@ -790,7 +803,7 @@ function layoutDiagramOnce(
 		capacity = direct.minimumSizes;
 	}
 	const reach =
-		orthogonal && !placement && (polish.repair || groups || lanes)
+		orthogonal && automatic && (polish.repair || groups || lanes)
 			? lanes
 				? stubReachForRoutes(
 						routedEdges.filter((route) => route.edge.label || !straightHandoff(route, lanes!)),
@@ -799,7 +812,7 @@ function layoutDiagramOnce(
 					)
 				: stubReachForRoutes(routedEdges, portOffsets)
 			: new Map<string, number>();
-	if (!placement && (capacity.size > 0 || reach.size > 0)) {
+	if (automatic && (capacity.size > 0 || reach.size > 0)) {
 		({
 			groups,
 			lanes,
@@ -827,7 +840,7 @@ function layoutDiagramOnce(
 			).offsets;
 		}
 	}
-	nodeShapes = alignMarkers(routedEdges, nodeShapes, groups, portOffsets);
+	if (!positioned) nodeShapes = alignMarkers(routedEdges, nodeShapes, groups, portOffsets);
 	if (orthogonal && skipLaneAt) {
 		const vertical = direction === "TB" || direction === "BT";
 		const [along, size] = vertical ? (["y", "height"] as const) : (["x", "width"] as const);

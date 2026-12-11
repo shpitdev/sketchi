@@ -37,6 +37,7 @@ function cleanNode(node: FlowchartDocumentNode): FlowchartDocumentNode {
 		...(details.group ? { group: cleanToolString(details.group) } : {}),
 		...(details.lane ? { lane: cleanToolString(details.lane) } : {}),
 		...(details.color ? { color: details.color } : {}),
+		...(details.position ? { position: details.position } : {}),
 		...(details.icon === null
 			? { icon: null }
 			: typeof details.icon === "string"

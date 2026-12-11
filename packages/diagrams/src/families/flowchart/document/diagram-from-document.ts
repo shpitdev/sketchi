@@ -174,6 +174,7 @@ function diagramNode(
 		...(node.color ? { color: node.color } : {}),
 		...(group ? { group } : {}),
 		...(lane ? { lane } : {}),
+		...(node.position ? { position: node.position } : {}),
 		metadata: {},
 	};
 }

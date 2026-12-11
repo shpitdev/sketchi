@@ -4,7 +4,9 @@ Import `flowchartEditsFromExcalidraw` and `StoredFlowchartDocumentSchema` from
 `@shpitdev/sketchi/flowchart`, and `ExcalidrawFile` from `@shpitdev/sketchi/drawing/excalidraw`.
 Decode the saved `document` artifact with `StoredFlowchartDocumentSchema` and
 the edited canvas with `ExcalidrawFile`. Pass the document's `spec` and the
-canvas's `elements` to the reader.
+canvas's `elements` to the reader. If you have the original export, pass its
+`elements` as the third argument so drag detection uses the exact original
+positions, including any layout changes from resolved logos.
 Pass the returned `edits` to `editFlowchart` with the original artifact ID, unless
 `edits` is empty. `unrecognizedElements` are live canvas elements the reader did
 not associate with the flowchart. The reader does not write artifacts.
@@ -30,11 +32,14 @@ A step label must stay bound to the step. If you unbind it, it is kept as loose
 text, and any newly bound text becomes the step label.
 Changing a step's note text sets its note, and deleting the note text clears it.
 Rewrapping a note without changing its words is not an edit.
-A step changes lanes only when its center is inside exactly one declared lane
-in the edited scene. Group membership is not read back: moving a step into
-another group's frame, or setting its `frameId`, is ignored. The next render lays
-out the chart again; arbitrary canvas positions, styling, and changes to lane
-and group decorations do not carry over.
+Moving a step by more than one canvas unit on either axis pins the top-left
+of its box. If its center lands in exactly one different lane, the step also
+changes lanes. Later edits lay out the unpinned steps around the pinned ones.
+If two pins overlap, both stay where you put them. To return a step to automatic
+layout, set `position: null` on that step in an `editFlowchart` `set` edit.
+Group membership is not read back: moving a step into another group's frame
+or changing its `frameId` does not move it to that group. Styling and changes
+to lane and group decorations do not carry over.
 
 Missing elements and elements marked `isDeleted` both count as deletions. Deleting
 a step removes its old connections without drawing a new arrow between its neighbors.

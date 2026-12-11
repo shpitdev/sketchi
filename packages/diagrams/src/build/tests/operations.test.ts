@@ -233,6 +233,67 @@ describe("editFlowchart", () => {
 			edits: [],
 			unrecognizedElements: [],
 		});
+		const step = (canvas: readonly ExcalidrawElement[], id: string) => {
+			const element = canvas.find((candidate) => candidate.id === `node:${id}`);
+			if (!element) throw new Error(`Expected step ${id}`);
+			return {
+				x: Number(element["x"]),
+				y: Number(element["y"]),
+				width: Number(element["width"]),
+				height: Number(element["height"]),
+			};
+		};
+		const requestBox = step(elements, "request");
+		const position = { x: requestBox.x, y: requestBox.y };
+		const drag = flowchartEditsFromExcalidraw(
+			document,
+			elements.map((element) => {
+				if (element.id === "node:prepare") return { ...element, ...position };
+				if (element.id === "node:request") return { ...element, x: requestBox.x + 0.5 };
+				return element;
+			}),
+		);
+		expect(drag).toEqual({
+			edits: [{ op: "set", nodes: { prepare: { position } } }],
+			unrecognizedElements: [],
+		});
+		const moved = await runtime.editFlowchart({
+			artifactId: build.artifact.artifactId,
+			edits: drag.edits,
+		});
+		if (!moved.ok) throw new Error(JSON.stringify(moved.issues));
+		const movedCanvas = await read(moved.artifact.artifactId);
+		const movedBox = step(movedCanvas.elements, "prepare");
+		expect(movedBox).toMatchObject(position);
+		const relabeled = await runtime.editFlowchart({
+			artifactId: moved.artifact.artifactId,
+			edits: [{ op: "set", nodes: { request: { label: "Receive the signed application" } } }],
+		});
+		if (!relabeled.ok) throw new Error(JSON.stringify(relabeled.issues));
+		const relabeledCanvas = await read(relabeled.artifact.artifactId);
+		expect(step(relabeledCanvas.elements, "prepare")).toEqual(movedBox);
+		const boxes = Object.keys(relabeledCanvas.document.nodes).map((id) =>
+			step(relabeledCanvas.elements, id),
+		);
+		for (const [index, box] of boxes.entries()) {
+			for (const other of boxes.slice(index + 1)) {
+				expect(
+					box.x < other.x + other.width &&
+						other.x < box.x + box.width &&
+						box.y < other.y + other.height &&
+						other.y < box.y + box.height,
+				).toBe(false);
+			}
+		}
+		const unpinned = await runtime.editFlowchart({
+			artifactId: relabeled.artifact.artifactId,
+			edits: [{ op: "set", nodes: { prepare: { position: null } } }],
+		});
+		if (!unpinned.ok) throw new Error(JSON.stringify(unpinned.issues));
+		expect((await read(unpinned.artifact.artifactId)).document.nodes.prepare).not.toHaveProperty(
+			"position",
+		);
+
 		const reviewLane = elements.find(({ id }) => id === "lane:review");
 		if (!reviewLane) throw new Error("Expected the review lane");
 		const inReview = {
@@ -324,7 +385,7 @@ describe("editFlowchart", () => {
 				lane: "intake",
 				note: "By email",
 			},
-			prepare: { label: "Assemble the case file", lane: "review" },
+			prepare: { label: "Assemble the case file", lane: "review", position: inReview },
 			check: document.nodes["check"],
 			notify: { label: "Notify the customer", lane: "review" },
 			"step-editor-42": { label: "Archive the case", lane: "review" },

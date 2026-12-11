@@ -57,6 +57,7 @@ const ElementBounds = Schema.Struct({
 });
 interface ElementBounds extends Schema.Schema.Type<typeof ElementBounds> {}
 const hasBounds = Schema.is(ElementBounds);
+const DRAG_TOLERANCE = 1;
 
 function laneAtCenter(
 	shape: ExcalidrawElement,
@@ -118,12 +119,14 @@ function isRenderedIcon(element: ExcalidrawElement, owners: ReadonlySet<string>)
 export function flowchartEditsFromExcalidraw(
 	document: FlowchartDocument,
 	elements: readonly ExcalidrawElement[],
+	originalElements?: readonly ExcalidrawElement[],
 ): FlowchartExcalidrawEdits {
 	const diagram = flowchartDiagramFromSpec(document);
 	const scene = renderFlowchartDiagram(diagram);
 	const byElementId = (items: readonly ExcalidrawElement[]) =>
 		new Map(Array.map(items, (element) => [element.id, element]));
 	const baseline = byElementId(convertSceneToExcalidraw(scene).elements);
+	const originalPositions = originalElements ? byElementId(originalElements) : baseline;
 	const live = Array.filter(elements, (element) => element["isDeleted"] !== true);
 	const byId = byElementId(live);
 	const stepLabels = new Set(Array.map(diagram.nodes, ({ id }) => `label:${id}`));
@@ -209,12 +212,22 @@ export function flowchartEditsFromExcalidraw(
 			text && text !== labelText(baseline.get(labelId)) && text !== node.label ? text : undefined;
 		const note = readNote(node.id, node.description);
 		const lane = laneAtCenter(shape, lanes);
-		const moved = lane !== undefined && lane !== node.lane;
-		if (label !== undefined || note !== undefined || moved)
+		const changedLane = lane !== undefined && lane !== node.lane;
+		const original = originalPositions.get(shape.id);
+		const position =
+			hasBounds(shape) &&
+			(changedLane ||
+				(hasBounds(original) &&
+					Math.max(Math.abs(shape.x - original.x), Math.abs(shape.y - original.y)) >
+						DRAG_TOLERANCE))
+				? { x: shape.x, y: shape.y }
+				: undefined;
+		if (label !== undefined || note !== undefined || changedLane || position !== undefined)
 			nodes.set(node.id, {
 				...(label === undefined ? {} : { label }),
 				...(note === undefined ? {} : { note }),
-				...(moved ? { lane } : {}),
+				...(changedLane ? { lane } : {}),
+				...(position === undefined ? {} : { position }),
 			});
 	}
 

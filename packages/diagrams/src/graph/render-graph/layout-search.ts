@@ -1,6 +1,11 @@
 import { type GraphInput } from "../graph-input";
 import { type GraphRenderOptions } from "../graph-options";
-import { type DiagramLayout, type Arrangement, type SettledLayout } from "../layout-types";
+import {
+	type DiagramLayout,
+	type Arrangement,
+	type PositionedLayout,
+	type SettledLayout,
+} from "../layout-types";
 import {
 	exportRouteDefects,
 	inwardEndpoints,
@@ -9,7 +14,12 @@ import {
 	routesNoWorse,
 	WRAP_ASPECT,
 } from "../layout-defects";
-import { polishLevels, layoutDiagram, portJogCount } from "../layout-attempt";
+import {
+	polishLevels,
+	layoutDiagram,
+	portJogCount,
+	routePositionedLayout,
+} from "../layout-attempt";
 import {
 	FITTED_LONG_SIDE,
 	WRAP_EXTREME_ASPECT,
@@ -196,6 +206,57 @@ export const clearedLast = (search: LayoutSearch, settled: DiagramLayout) => {
 	const cleared = clearOutlines(settled, true);
 	return cleared === settled ? settled : clearLabels(cleared);
 };
+
+export function reroutePinned(
+	search: LayoutSearch,
+	positioned: PositionedLayout,
+	automatic: DiagramLayout,
+): DiagramLayout {
+	const { layoutGraph, renderOptions, levels } = search;
+	const route = (polish: (typeof levels)[number], arrangement: Arrangement) =>
+		clearedLast(
+			search,
+			finished(
+				search,
+				routePositionedLayout(layoutGraph, renderOptions, positioned, polish, arrangement),
+			),
+		);
+	const clear = {
+		...PLAIN_ARRANGEMENT,
+		separateRoles: true,
+		clearTouches: true,
+		avoidCrossings: true,
+	};
+	const keepSides = {
+		...clear,
+		sides: new Map(
+			automatic.routedEdges.map(({ edge, sourceEdge, targetEdge }) => [
+				edge.id,
+				{ sourceEdge, targetEdge },
+			]),
+		),
+	};
+	// Fixed steps can force lane bands or zones to cross. Retry for export defects,
+	// not for outline clearance that only moving the steps could recover.
+	const exportDefects = ({ edgeArrows, nodeShapes }: DiagramLayout) =>
+		[
+			exportRouteDefects(edgeArrows, nodeShapes).length,
+			inwardEndpoints(edgeArrows, nodeShapes),
+		] as const;
+	let best = route(levels[0]!, PLAIN_ARRANGEMENT);
+	let defects = exportDefects(best);
+	for (const [polish, arrangement] of [
+		[levels[0]!, clear],
+		[levels[0]!, keepSides],
+		[levels.at(-1)!, clear],
+	] as const) {
+		if (defects[0] === 0 && defects[1] === 0) break;
+		const candidate = route(polish, arrangement);
+		const score = exportDefects(candidate);
+		if (fewer(score, defects)) [best, defects] = [candidate, score];
+	}
+	return best;
+}
 
 export function settleWithPolishFallback(
 	diagram: GraphInput,

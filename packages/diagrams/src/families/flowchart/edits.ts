@@ -4,6 +4,7 @@ import {
 	FLOWCHART_NODE_SHAPES,
 	FLOWCHART_ZONE_KINDS,
 	FlowchartNodeColorSchema,
+	FlowchartNodePositionSchema,
 	FLOWCHART_MAX_EDGES,
 } from "./document/diagram-schemas";
 import {
@@ -37,6 +38,7 @@ const NodeChangeSchema = Schema.Struct({
 	group: Schema.optionalKey(Schema.NullOr(Schema.NonEmptyString)),
 	lane: Schema.optionalKey(Schema.NullOr(Schema.NonEmptyString)),
 	color: Schema.optionalKey(Schema.NullOr(FlowchartNodeColorSchema)),
+	position: Schema.optionalKey(Schema.NullOr(FlowchartNodePositionSchema)),
 });
 
 const GroupChangeSchema = Schema.Struct({

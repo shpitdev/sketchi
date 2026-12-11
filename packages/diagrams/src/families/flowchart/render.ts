@@ -51,5 +51,9 @@ export function renderFlowchartDiagram(diagram: FlowchartDiagram): CanvasSpec {
 		...(diagram.lanes ? { lanes: diagram.lanes } : {}),
 		layout: diagram.layout,
 	};
-	return renderGraphDiagram(graph, diagram);
+	if (!diagram.nodes.some((node) => node.position)) return renderGraphDiagram(graph, diagram);
+	const pins = new Map(
+		diagram.nodes.flatMap(({ id, position }) => (position ? [[id, position] as const] : [])),
+	);
+	return renderGraphDiagram(graph, diagram, { pins });
 }
