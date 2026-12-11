@@ -301,6 +301,7 @@
 							"@sketchi/diagrams/build/request-issues",
 							"@sketchi/diagrams/canvas/create-canvas-schemas",
 							"@sketchi/diagrams/families/flowchart/edits",
+							"@sketchi/diagrams/families/flowchart/excalidraw-edits",
 							"@sketchi/diagrams/family-registry",
 							"@sketchi/diagrams/http-endpoints",
 							"@sketchi/diagrams/ids",

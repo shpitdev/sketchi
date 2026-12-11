@@ -148,6 +148,10 @@
 			"types": "./src/families/flowchart/edits.ts",
 			"default": "./dist/families/flowchart/edits.js"
 		},
+		"./families/flowchart/excalidraw-edits": {
+			"types": "./src/families/flowchart/excalidraw-edits.ts",
+			"default": "./dist/families/flowchart/excalidraw-edits.js"
+		},
 		"./families/flowchart/fixtures/group-fixtures": {
 			"types": "./src/families/flowchart/fixtures/group-fixtures.ts",
 			"default": "./dist/families/flowchart/fixtures/group-fixtures.js"

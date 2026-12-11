@@ -12,7 +12,7 @@ const REVISE_HELP = `Change a stored diagram with a request, keep the change as 
 
   --prompt TEXT says what to change: "add a fraud check before payment", "rename Ship to Ship order".
   --type TYPE turns the diagram into another family; omit it to keep its own.
-  The earlier revision stays under revisions/ and sketchi restore brings it back. Patched, pulled
+  The earlier revision stays under revisions/ and sketchi restore brings it back. Patched, detached
   and canvas records refuse revise, as edit does; restore a canonical revision first.
   A flowchart node's color is part of its document. Other colors and shapes the request asks for
   ("draw the reject path in red") are drawn as one more revision on top, as sketchi patch would;

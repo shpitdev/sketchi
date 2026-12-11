@@ -80,7 +80,7 @@ Explicit network commands (one credential-free HTTPS request each):
   ${SKETCHI_GENERATE_ENDPOINT_ENV} or --endpoint URL.
   revise sends a stored diagram's canonical document with the request to the same endpoint and
   keeps the revised document, with the same id and family unless --type names another, as the
-  record's next revision; a flowchart comes back with the edits that made it. Patched and pulled
+  record's next revision; a flowchart comes back with the edits that made it. Patched and detached
   records refuse it, as they refuse edit; so do canvas records, which change with patch.
   canvas submits the CanvasSpec object itself to ${DEFAULT_CANVAS_ENDPOINT}, validates the typed
   response, stores the normalized scene and Excalidraw artifact, and exports locally. Override its
@@ -142,8 +142,9 @@ Offline boundary and storage:
   Records live at ~/.sketchi/diagrams/<id>/ with manifest.json, document.json, scene.json,
   diagram.excalidraw, and revisions/. New revisions are full snapshots
   under revisions/<revision>/; legacy document-only revisions/<revision>.json remain readable.
-  A pulled record is detached: diagram.excalidraw is authoritative while document.json and
-  scene.json remain non-authoritative provenance. A patched record makes scene.json authoritative
+  pull keeps a canonical flowchart canonical when every pulled element maps to a flowchart edit;
+  moved steps keep their new positions. Any other pulled record is detached: diagram.excalidraw is
+  authoritative while document.json and scene.json remain non-authoritative provenance. A patched record makes scene.json authoritative
   while retaining document.json as provenance; a patch that only renames mindmap topics, org-chart
   names, or sequence participants and messages changes document.json instead and stays canonical.
   show/list expose these states; edit refuses patched and detached records.

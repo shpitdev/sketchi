@@ -4,9 +4,15 @@ import { join, resolve } from "node:path";
 
 import { afterEach, assert, describe, it } from "@effect/vitest";
 import { DIAGRAM_TYPES } from "@sketchi/diagrams/family-registry";
-import { ExcalidrawFile } from "@sketchi/drawing/excalidraw";
-import { Schema } from "effect";
+import { ExcalidrawFile, type ExcalidrawElement } from "@sketchi/drawing/excalidraw";
+import { Effect, Schema } from "effect";
 
+import {
+	EXCALIDRAW_GET_ENDPOINT,
+	encodeSharePayload,
+	serializeForShare,
+	ShareCryptoLive,
+} from "../src/share/protocol";
 import { clipboardTool } from "../src/terminal/clipboard";
 
 const binary = resolve(process.cwd(), "apps/cli/dist/sketchi.js");
@@ -32,16 +38,41 @@ for (const key of Object.keys(dns)) {
 globalThis.fetch = blocked;
 `;
 
+const SHARE_KEY = "AAAAAAAAAAAAAAAAAAAAAA";
+const Placed = Schema.StructWithRest(Schema.Struct({ x: Schema.Number, y: Schema.Number }), [
+	Schema.Record(Schema.String, Schema.Unknown),
+]);
+
+/** Serves encrypted share bodies written to <home>/shares/<id>; every other request stays blocked. */
+function sharedSceneServer(shares: string) {
+	return `'use strict';
+const { existsSync, readFileSync } = require('node:fs');
+const { join } = require('node:path');
+const blocked = globalThis.fetch;
+globalThis.fetch = async (input, init) => {
+	const url = typeof input === 'string' ? input : (input.url ?? input.href);
+	const id = url.startsWith(${JSON.stringify(EXCALIDRAW_GET_ENDPOINT)}) ? url.slice(${String(EXCALIDRAW_GET_ENDPOINT.length)}) : '';
+	const file = join(${JSON.stringify(shares)}, id);
+	if (!id || !/^[A-Za-z0-9_-]+$/.test(id) || !existsSync(file)) return blocked(input, init);
+	return new Response(readFileSync(file), { status: 200 });
+};
+`;
+}
+
 function offlineCli() {
 	mkdirSync(testParent, { recursive: true });
 	const home = mkdtempSync(join(testParent, "cli-"));
 	roots.push(home);
 	const preload = join(home, "network-disabled.cjs");
 	writeFileSync(preload, NETWORK_DISABLED, "utf8");
+	const shares = join(home, "shares");
+	mkdirSync(shares);
+	const shareServer = join(home, "share-server.cjs");
+	writeFileSync(shareServer, sharedSceneServer(shares), "utf8");
 	const env: NodeJS.ProcessEnv = {
 		...process.env,
 		HOME: home,
-		NODE_OPTIONS: `--require=${preload}`,
+		NODE_OPTIONS: `--require=${preload} --require=${shareServer}`,
 	};
 	delete env["FORCE_COLOR"];
 	delete env["NO_COLOR"];
@@ -61,7 +92,18 @@ function offlineCli() {
 		assert.strictEqual(result.status, exit, `${args.join(" ")}: ${result.stderr}`);
 		return JSON.parse(exit === 0 ? result.stdout : result.stderr);
 	};
-	return { home, run, json };
+	/** Encrypts a scene as an Excalidraw share the CLI can pull, and returns its link. */
+	const publish = async (id: string, scene: unknown) => {
+		const body = await Effect.runPromise(
+			serializeForShare(scene).pipe(
+				Effect.flatMap((bytes) => encodeSharePayload(bytes, SHARE_KEY)),
+				Effect.provide(ShareCryptoLive),
+			),
+		);
+		writeFileSync(join(shares, id), body);
+		return `https://excalidraw.com/#json=${id},${SHARE_KEY}`;
+	};
+	return { home, run, json, publish };
 }
 
 const flowchart = {
@@ -199,6 +241,64 @@ describe("sketchi offline command flow", () => {
 				example.spec.id,
 			);
 		}
+	});
+
+	it("keeps a pulled flowchart canonical when the canvas changes map to edits", async () => {
+		const { home, json, publish } = offlineCli();
+		json(0, ["create", "--json", JSON.stringify(flowchart)]);
+		const canvasPath = join(home, ".sketchi/diagrams/release-flow/diagram.excalidraw");
+		const readCanvas = () =>
+			Schema.decodeUnknownSync(ExcalidrawFile)(JSON.parse(readFileSync(canvasPath, "utf8")));
+		const shapeOf = (elements: ReadonlyArray<ExcalidrawElement>, id: string) => {
+			const shape = elements.find((element) => element.id === id);
+			assert.isDefined(shape);
+			return Schema.decodeUnknownSync(Placed)(shape);
+		};
+
+		const rendered = readCanvas();
+		const before = shapeOf(rendered.elements, "node:approve");
+		const moved = { x: before.x + 240, y: before.y + 40 };
+		const dragged = {
+			...rendered,
+			elements: rendered.elements.map((element) => {
+				if (element.id !== "node:approve" && element["containerId"] !== "node:approve")
+					return element;
+				const { x, y } = Schema.decodeUnknownSync(Placed)(element);
+				return { ...element, x: x + 240, y: y + 40 };
+			}),
+		};
+		const pulled = json(0, ["pull", "release-flow", "--link", await publish("dragged", dragged)]);
+		assert.include(pulled.data, {
+			revision: 2,
+			authority: "canonical",
+			documentAuthoritative: true,
+		});
+		assert.deepStrictEqual(
+			json(0, ["show", "release-flow"]).data.document.spec.nodes.approve.position,
+			moved,
+		);
+
+		const relabel = { edits: [{ op: "set", nodes: { start: { label: "Change drafted" } } }] };
+		const edited = json(0, ["edit", "release-flow", "--json", JSON.stringify(relabel)]);
+		assert.include(edited.data, { revision: 3, authority: "canonical" });
+		const relabeled = readCanvas().elements;
+		assert.include(
+			relabeled.find((element) => element.id === "label:start")?.["originalText"],
+			"Change drafted",
+		);
+		const kept = shapeOf(relabeled, "node:approve");
+		assert.deepStrictEqual({ x: kept.x, y: kept.y }, moved);
+
+		const freeShape = {
+			...shapeOf(relabeled, "node:start"),
+			id: "free-shape",
+			x: kept.x + 600,
+			boundElements: [],
+			groupIds: [],
+		};
+		const annotated = { ...readCanvas(), elements: [...relabeled, freeShape] };
+		const detached = json(0, ["pull", "release-flow", "--link", await publish("free", annotated)]);
+		assert.include(detached.data, { revision: 4, authority: "detached" });
 	});
 
 	it("keeps share-link keys out of parser and typed error output", () => {
