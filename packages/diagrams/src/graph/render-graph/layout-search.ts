@@ -213,12 +213,16 @@ export function reroutePinned(
 	automatic: DiagramLayout,
 ): DiagramLayout {
 	const { layoutGraph, renderOptions, levels } = search;
-	const route = (polish: (typeof levels)[number], arrangement: Arrangement) =>
+	const route = (
+		polish: (typeof levels)[number],
+		arrangement: Arrangement,
+		geometry: PositionedLayout,
+	) =>
 		clearedLast(
 			search,
 			finished(
 				search,
-				routePositionedLayout(layoutGraph, renderOptions, positioned, polish, arrangement),
+				routePositionedLayout(layoutGraph, renderOptions, geometry, polish, arrangement),
 			),
 		);
 	const clear = {
@@ -236,26 +240,29 @@ export function reroutePinned(
 			]),
 		),
 	};
-	// Fixed steps can force lane bands or zones to cross. Retry for export defects,
-	// not for outline clearance that only moving the steps could recover.
 	const exportDefects = ({ edgeArrows, nodeShapes }: DiagramLayout) =>
 		[
 			exportRouteDefects(edgeArrows, nodeShapes).length,
 			inwardEndpoints(edgeArrows, nodeShapes),
 		] as const;
-	let best = route(levels[0]!, PLAIN_ARRANGEMENT);
+	let best = route(levels[0]!, PLAIN_ARRANGEMENT, positioned);
 	let defects = exportDefects(best);
-	for (const [polish, arrangement] of [
-		[levels[0]!, clear],
-		[levels[0]!, keepSides],
-		[levels.at(-1)!, clear],
-	] as const) {
+	const { groups, lanes, nodes } = positioned;
+	const attempts = [
+		[levels[0]!, clear, positioned],
+		[levels[0]!, keepSides, positioned],
+		[levels.at(-1)!, clear, positioned],
+		...((groups || lanes) && !groups?.composites.size
+			? [[levels[0]!, clear, { nodes }] as const]
+			: []),
+	] as const;
+	for (const [polish, arrangement, geometry] of attempts) {
 		if (defects[0] === 0 && defects[1] === 0) break;
-		const candidate = route(polish, arrangement);
+		const candidate = route(polish, arrangement, geometry);
 		const score = exportDefects(candidate);
 		if (fewer(score, defects)) [best, defects] = [candidate, score];
 	}
-	return best;
+	return { ...best, ...(groups ? { groups } : {}), ...(lanes ? { lanes } : {}) };
 }
 
 export function settleWithPolishFallback(

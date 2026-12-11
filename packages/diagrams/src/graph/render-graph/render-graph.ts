@@ -69,7 +69,7 @@ export function renderGraphDiagram(
 			)
 		: automatic;
 	const elements = pins ? drawn.elements : normalizeSceneOrigin(drawn.elements);
-	const bounds = sceneBounds(elements, pins !== undefined);
+	const bounds = sceneBounds(elements, pins ? "preserved" : "normalized");
 
 	return {
 		kind: "canvas",

@@ -105,7 +105,7 @@ export function longNodeDescriptions(scene: CanvasSpec): string[] {
 
 export function sceneBounds(
 	elements: readonly SceneElement[],
-	preserveOrigin = false,
+	originMode: "normalized" | "preserved",
 ): {
 	width: number;
 	height: number;
@@ -114,7 +114,7 @@ export function sceneBounds(
 	const maxX = Math.max(...points.map((point) => point.x));
 	const maxY = Math.max(...points.map((point) => point.y));
 
-	const origin = preserveOrigin ? scenePadding(points) : { x: 0, y: 0 };
+	const origin = originMode === "preserved" ? scenePadding(points) : { x: 0, y: 0 };
 	return {
 		width: maxX + PADDING + origin.x,
 		height: maxY + PADDING + origin.y,
