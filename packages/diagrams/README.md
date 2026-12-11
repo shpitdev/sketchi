@@ -6,29 +6,32 @@ Build, edit, and export diagrams in your own Node or browser process. The packag
 pnpm add @shpitdev/sketchi effect@^4.0
 ```
 
-| Import | Use it to |
-| --- | --- |
-| `@shpitdev/sketchi/flowchart` | Build, edit and read flowchart artifacts, or turn Excalidraw edits back into flowchart edits. This entry does not load other diagram families. |
-| `@shpitdev/sketchi/client` | Build other diagram families, create canvases and apply diagram patches. |
-| `@shpitdev/sketchi/code-mode` | Describe the operations you offer to a sandbox and call them through a typed client. You supply the sandbox. |
-| `@shpitdev/sketchi/drawing` | Work with canvas scenes. |
-| `@shpitdev/sketchi/drawing/excalidraw` | Read, write and compose Excalidraw scenes. |
+Import namespaces from `@shpitdev/sketchi`, or use the corresponding subpaths directly.
+
+| Namespace | Subpath | Use it to |
+| --- | --- | --- |
+| `Flowchart` | `/flowchart` | Build, edit and read flowchart artifacts, or turn Excalidraw edits back into flowchart edits. |
+| `Client` | `/client` | Build other diagram families, create canvases and apply diagram patches. |
+| `CodeMode` | `/code-mode` | Describe the operations you offer to a sandbox and call them through a typed client. You supply the sandbox. |
+| `Drawing` | `/drawing` | Work with canvas scenes. |
+| `Excalidraw` | `/drawing/excalidraw` | Read, write and compose Excalidraw scenes. |
+
+With esbuild, import from `@shpitdev/sketchi/flowchart` for the smallest bundle. In Node without a bundler, use the subpath to avoid loading the other diagram families.
 
 ```ts
+import { CodeMode, Flowchart } from "@shpitdev/sketchi";
 import { Layer } from "effect";
-import { flowchartOperations, sketchiClient } from "@shpitdev/sketchi/code-mode";
-import {
-  ArtifactStorageMemory,
-  makeBuildRuntimeEnvironmentLayer,
-} from "@shpitdev/sketchi/flowchart";
 
-const client = sketchiClient({
-  operations: flowchartOperations,
-  services: Layer.mergeAll(ArtifactStorageMemory, makeBuildRuntimeEnvironmentLayer()),
+const client = CodeMode.sketchiClient({
+  operations: CodeMode.flowchartOperations,
+  services: Layer.mergeAll(
+    Flowchart.ArtifactStorageMemory,
+    Flowchart.makeBuildRuntimeEnvironmentLayer(),
+  ),
 });
 try {
   const build = await client.buildFlowchart({
-    spec: { nodes: { cart: "Cart", pay: "Pay" }, edges: [["cart", "pay"]] },
+    spec: { title: "Order", nodes: { cart: "Cart", pay: "Pay" }, edges: [["cart", "pay"]] },
   });
   if (build.ok) {
     const canvas = await client.getArtifact({
@@ -49,6 +52,6 @@ Node logo SVGs are not included. If you offer logos, supply a `BuildIconCatalog`
 
 ## Composing Excalidraw scenes
 
-Each exported scene has indices starting from the same point. After combining scenes, put the elements in the desired back-to-front order and call `reindexExcalidrawElements(elements)` from `@shpitdev/sketchi/drawing/excalidraw`. It changes only each element's `index`, in place. The caller must resolve any duplicate element IDs and update bindings before combining scenes.
+Each exported scene has indices starting from the same point. After combining scenes, put the elements in the desired back-to-front order and call `Excalidraw.reindexExcalidrawElements(elements)`. It changes only each element's `index`, in place. The caller must resolve any duplicate element IDs and update bindings before combining scenes.
 
 To read edits back from Excalidraw, preserve the [flowchart element IDs](https://github.com/shpitdev/sketchi/blob/main/docs/flowchart-excalidraw.md).
