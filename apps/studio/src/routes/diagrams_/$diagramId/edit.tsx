@@ -19,6 +19,7 @@ function DiagramEditRoute() {
 		return (
 			<DiagramEditor
 				key={diagramId}
+				artifactId={state.value.diagram.artifactId}
 				diagramId={diagramId}
 				draft={state.value.draft}
 				headerLinks={

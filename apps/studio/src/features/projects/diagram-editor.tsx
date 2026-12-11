@@ -3,9 +3,10 @@ import { createExcalidrawFile, type ExcalidrawScene } from "@sketchi/drawing/exc
 import { DrawingEditor } from "@sketchi/editor-surface";
 import { downloadBlob } from "@sketchi/ui/lib/browser-actions";
 import { RegistryContext, useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react";
-import { Effect, Schema, Stream, String as Str } from "effect";
+import { Cause, Effect, Schema, Stream, String as Str } from "effect";
 import { Atom, AsyncResult } from "effect/reactivity";
 import { StudioRecordIdSchema } from "./contracts";
+import { StudioHttpFailure } from "./http-api";
 import { StudioApi, projectsRuntime } from "./client";
 import { useCallback, useContext, useState, type KeyboardEvent, type ReactNode } from "react";
 
@@ -15,7 +16,7 @@ import { StudioHeader } from "@/components/studio-header";
 import { drawingFromScene, drawingSignature } from "./diagram-drawing";
 import { drawingDraft } from "./drawing-drafts";
 
-type DrawingSaveStatus = "error" | "saved" | "saving" | "unsaved";
+type DrawingSaveStatus = "conflict" | "error" | "saved" | "saving" | "unsaved";
 
 interface LatestScene {
 	readonly scene: ExcalidrawScene;
@@ -23,16 +24,25 @@ interface LatestScene {
 }
 
 const SAVE_LABELS: Record<DrawingSaveStatus, string> = {
+	conflict: "Changed elsewhere, reload",
 	error: "Save failed, retry",
 	saved: "Saved",
 	saving: "Saving",
 	unsaved: "Save",
 };
 
+function isSaveConflict(result: AsyncResult.AsyncResult<unknown, unknown>): boolean {
+	if (!AsyncResult.isFailure(result)) return false;
+	const failed = Cause.squash(result.cause);
+	return Schema.is(StudioHttpFailure)(failed) && failed.body.status === 409;
+}
+
 function useDrawingSession({
+	artifactId,
 	diagramId,
 	draft,
 }: {
+	artifactId: string;
 	diagramId: string;
 	draft: ExcalidrawScene | undefined;
 }) {
@@ -45,6 +55,9 @@ function useDrawingSession({
 			draft && { scene: draft, signature: drawingSignature(draft) },
 		);
 		const savedSignature = Atom.make<string | null>(draft ? "" : null);
+		// Saving a flowchart edit moves the diagram to a new artifact; the next save
+		// proves it was opened from that one.
+		const openedArtifactId = Atom.make(artifactId);
 		const persistedDraft = drawingDraft(diagramId);
 		const save = projectsRuntime
 			.fn((_value: void, get) =>
@@ -56,10 +69,12 @@ function useDrawingSession({
 						if (signature === get(savedSignature)) return;
 						const id = yield* Schema.decodeUnknownEffect(StudioRecordIdSchema)(diagramId);
 						const api = yield* StudioApi;
-						yield* api.projects.save({
+						const saved = yield* api.projects.save({
 							params: { diagramId: id },
 							payload: drawingFromScene(scene.scene),
+							query: { openedArtifactId: get(openedArtifactId) },
 						});
+						get.set(openedArtifactId, saved.diagram.artifactId);
 						get.set(savedSignature, signature);
 						if (get(latest)?.signature === signature) get.set(persistedDraft, undefined);
 					}),
@@ -93,6 +108,7 @@ function useDrawingSession({
 			const persisted = get(savedSignature);
 			const result = get(save);
 			if (result.waiting) return "saving";
+			if (isSaveConflict(result)) return "conflict";
 			if (!scene || scene.signature === persisted) return "saved";
 			return AsyncResult.isFailure(result) ? "error" : "unsaved";
 		});
@@ -119,7 +135,9 @@ function useDrawingSession({
 		download,
 		onSceneChange,
 		save: () => {
-			if (registry.get(session.status) !== "saving") save();
+			const current = registry.get(session.status);
+			if (current === "conflict") window.location.reload();
+			else if (current !== "saving") save();
 		},
 		status,
 	};
@@ -130,19 +148,26 @@ function isSaveShortcut(event: KeyboardEvent<HTMLElement>): boolean {
 }
 
 export function DiagramEditor({
+	artifactId,
 	diagramId,
 	draft,
 	headerLinks,
 	scene,
 	title,
 }: {
+	/** The diagram's artifact when this drawing loaded. */
+	artifactId: string;
 	diagramId: string;
 	draft: ExcalidrawScene | undefined;
 	headerLinks: ReactNode;
 	scene: ExcalidrawScene;
 	title: string;
 }) {
-	const { download, onSceneChange, save, status } = useDrawingSession({ diagramId, draft });
+	const { download, onSceneChange, save, status } = useDrawingSession({
+		artifactId,
+		diagramId,
+		draft,
+	});
 	const [initialScene] = useState(() => draft ?? scene);
 	return (
 		<main
@@ -159,7 +184,7 @@ export function DiagramEditor({
 				<IconActionBar>
 					<IconButton
 						disabled={status === "saved" || status === "saving"}
-						icon="save"
+						icon={status === "conflict" ? "rotate-ccw" : "save"}
 						label={SAVE_LABELS[status]}
 						onClick={save}
 						showLabel

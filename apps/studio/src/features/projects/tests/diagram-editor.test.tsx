@@ -63,6 +63,7 @@ function renderEditor(draft?: ExcalidrawScene) {
 	render(
 		<RegistryProvider defaultIdleTTL={1} timeoutResolution={1}>
 			<DiagramEditor
+				artifactId="artifact"
 				diagramId="dia_test"
 				draft={draft}
 				headerLinks={null}

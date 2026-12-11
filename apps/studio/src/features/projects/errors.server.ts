@@ -65,8 +65,17 @@ export class StudioSourceArtifactError extends Schema.TaggedError<
 	status: Schema.Number,
 }) {}
 
+/** The diagram's flowchart document changed after the saving editor opened it. */
+export class StudioDrawingConflictError extends Schema.TaggedError<
+	StudioDrawingConflictError,
+	{ readonly brand: unique symbol }
+>()("StudioDrawingConflictError", {
+	diagramId: Schema.String,
+}) {}
+
 type StudioPersistenceError =
 	| StudioDecodeError
+	| StudioDrawingConflictError
 	| StudioNotFoundError
 	| StudioOwnershipError
 	| StudioStorageError;

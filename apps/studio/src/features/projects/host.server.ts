@@ -12,6 +12,7 @@ import { makeStudioRecordFactoryLayer, StudioProjectsLive } from "./service.serv
 import { makeStudioSessionServiceLayer } from "./session.server";
 import { StudioSourceArtifactError } from "./errors.server";
 import { StudioSourceArtifactStore } from "./source-artifacts.server";
+import { StudioFlowchartCanvasEditsLive } from "./flowchart-canvas-edits.server";
 import { HttpServerError, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { DateTime, Effect, Layer, Schema, Result } from "effect";
 
@@ -62,6 +63,7 @@ export const serveStudioProjects = Effect.fnUntraced(function* (request: Request
 		makeStudioSessionServiceLayer({ createSessionId: () => createId("anon") }),
 		makeStudioObjectStoreLayer(env.SKETCHI_ARTIFACTS),
 		Layer.succeed(StudioSourceArtifactStore, sourceArtifacts),
+		StudioFlowchartCanvasEditsLive.pipe(Layer.provide(Layer.succeedContext(build))),
 	);
 	return yield* Effect.scoped(
 		Effect.gen(function* () {

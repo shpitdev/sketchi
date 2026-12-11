@@ -61,6 +61,13 @@ function domainFailure(error: StudioProjectsError, resource?: "project" | "diagr
 				code: error.code,
 				message: error.message,
 			};
+		case "StudioDrawingConflictError":
+			return {
+				ok: false,
+				status: 409,
+				code: "conflict",
+				message: "This diagram changed since you opened it. Reload to keep editing your changes.",
+			};
 		case "StudioDecodeError":
 		case "StudioStorageError":
 			return unavailable();
@@ -75,6 +82,8 @@ function withFailureHeaders(
 		case 400:
 			return HttpApiSchema.withHeaders({ body, headers });
 		case 404:
+			return HttpApiSchema.withHeaders({ body, headers });
+		case 409:
 			return HttpApiSchema.withHeaders({ body, headers });
 		case 422:
 			return HttpApiSchema.withHeaders({ body, headers });
@@ -167,7 +176,9 @@ const SchemaErrorsLive = HttpApiMiddleware.layerSchemaErrorTransform(
 										message:
 											endpoint.identifier === "create"
 												? "A playground artifactId is required."
-												: "The drawing is not a valid Excalidraw scene.",
+												: error.kind === "Query"
+													? "The artifact the drawing was opened from is required."
+													: "The drawing is not a valid Excalidraw scene.",
 									},
 						session,
 					),
@@ -238,12 +249,17 @@ const Handlers = HttpApiBuilder.group(StudioHttpApi, "projects", (handlers) =>
 				return { auth: session.auth, ok: true as const, drawing, session: session.publicSession };
 			}),
 		)
-		.handle("save", ({ params, payload }) =>
+		.handle("save", ({ params, payload, query }) =>
 			Effect.gen(function* () {
 				const session = yield* CurrentStudioSession;
 				const projects = yield* StudioProjects;
 				const diagram = yield* projects
-					.saveDrawing(session.session, params.diagramId, payload)
+					.saveDrawing({
+						diagramId: params.diagramId,
+						drawing: payload,
+						openedArtifactId: query.openedArtifactId,
+						session: session.session,
+					})
 					.pipe(Effect.catch(publicFailure("diagram")));
 				return { auth: session.auth, ok: true as const, diagram, session: session.publicSession };
 			}),

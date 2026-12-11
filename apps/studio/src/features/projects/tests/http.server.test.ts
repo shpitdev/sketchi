@@ -1,5 +1,15 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Effect, Layer, Predicate } from "effect";
+import { Effect, Layer, Predicate, Schema } from "effect";
+import { CanvasSpec } from "@sketchi/drawing";
+import { convertSceneToExcalidraw } from "@sketchi/drawing/excalidraw";
+import {
+	ArtifactStorage,
+	BuildRuntimeEnvironment,
+	buildFlowchart,
+	buildResponse,
+	makeMemoryArtifactStorage,
+	StoredFlowchartDocumentSchema,
+} from "@sketchi/diagrams/flowchart";
 import { vi } from "vitest";
 
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
@@ -19,6 +29,7 @@ import {
 	type StudioSourceArtifactStoreShape,
 } from "../source-artifacts.server";
 import { studioHttp } from "../http.server";
+import { StudioFlowchartCanvasEditsLive } from "../flowchart-canvas-edits.server";
 import { STUDIO_DRAWING_MAX_BYTES } from "../http-api";
 
 class TestSourceArtifacts implements StudioSourceArtifactStoreShape {
@@ -51,7 +62,16 @@ function createTestServer<
 		now?: () => string;
 	} = {},
 ) {
+	const artifactStorage = makeMemoryArtifactStorage();
+	let builds = 0;
+	const artifactBuilds = Layer.mergeAll(
+		Layer.succeed(ArtifactStorage, artifactStorage),
+		Layer.succeed(BuildRuntimeEnvironment, {
+			createId: (prefix) => `${prefix}-test-${builds++}`,
+		}),
+	);
 	const dependencies = Layer.mergeAll(
+		StudioFlowchartCanvasEditsLive.pipe(Layer.provideMerge(artifactBuilds)),
 		makeStudioObjectStoreLayer(bucket),
 		Layer.succeed(StudioSourceArtifactStore, sourceArtifacts),
 		makeStudioRecordFactoryLayer({
@@ -84,6 +104,7 @@ function createTestServer<
 			{ signal: request.signal },
 		);
 	return {
+		artifactStorage,
 		bucket,
 		server: {
 			handleCreateFromArtifactRequest: run,
@@ -213,14 +234,15 @@ describe("Studio drawing Save", () => {
 	const sessionId = "anon_abcdefghijklmnop";
 	const cookie = { Cookie: `sketchi_studio_session=${sessionId}` };
 	const drawingUrl = "https://studio.test/api/studio/diagrams/dia_saved/drawing";
+	const saveUrl = `${drawingUrl}?openedArtifactId=artifact-saved`;
 	const drawing = {
 		appState: { viewBackgroundColor: "#fffdf8" },
 		elements: [{ id: "box", type: "rectangle", version: 3, x: 10, y: 20 }],
 		files: {},
 	};
 
-	function putDrawing(body: unknown, headers: HeadersInit = cookie): Request {
-		return new Request(drawingUrl, {
+	function putDrawing(body: unknown, headers: HeadersInit = cookie, url = saveUrl): Request {
+		return new Request(url, {
 			body: typeof body === "string" ? body : JSON.stringify(body),
 			headers: { "Content-Type": "application/json", ...headers },
 			method: "PUT",
@@ -403,6 +425,98 @@ describe("Studio drawing Save", () => {
 		expect(JSON.parse(String(bucket.objects.get(studioDrawingKey("dia_saved"))))).toEqual(drawing);
 	});
 
+	it("keeps a generated flowchart's document in step with the saved canvas, and refuses a stale editor", async () => {
+		const test = createTestServer(new MemoryStudioObjectBucket(), new TestSourceArtifacts(), {
+			createId: (kind) => (kind === "proj" ? "proj_saved" : "dia_saved"),
+		});
+		const artifacts = test.artifactStorage;
+		const readFormat = (artifactId: string, format: "document" | "scene") =>
+			Effect.runPromise(
+				artifacts.read(artifactId, format).pipe(Effect.map((stored) => stored?.data)),
+			);
+		const built = await Effect.runPromise(
+			buildResponse(
+				buildFlowchart({
+					spec: {
+						title: "Ship an order",
+						nodes: { take: "Take the order", pack: "Pack the box", ship: "Ship the box" },
+						edges: [
+							["take", "pack"],
+							["pack", "ship"],
+						],
+					},
+				}),
+			).pipe(
+				Effect.provideService(ArtifactStorage, artifacts),
+				Effect.provideService(BuildRuntimeEnvironment, { createId: (kind) => `${kind}-built` }),
+			),
+		);
+		if (!built.ok) throw new Error(JSON.stringify(built.issues));
+		const generated = built.artifact.artifactId;
+		test.sourceArtifacts.artifacts.set(generated, { diagramId: "ship", title: "Ship an order" });
+		await test.server.handleCreateFromArtifactRequest(
+			postRequest(
+				"https://studio.test/api/studio/projects/from-artifact",
+				{ artifactId: generated },
+				cookie,
+			),
+		);
+		const opened = convertSceneToExcalidraw(
+			Schema.decodeUnknownSync(CanvasSpec)(await readFormat(generated, "scene")),
+		).elements;
+		// Dropped onto the next step, so the pinned layout has to move that one.
+		const ship = opened.find((element) => element.id === "node:ship");
+		const dropped = { x: Number(ship?.["x"]), y: Number(ship?.["y"]) };
+		const canvas = {
+			appState: {},
+			elements: opened.map((element) =>
+				element.id === "node:pack" ? { ...element, ...dropped } : element,
+			),
+			files: {},
+		};
+		const save = async (drawing: unknown, openedArtifactId: string) => {
+			const response = await test.server.handleSaveDrawingRequest(
+				putDrawing(drawing, cookie, `${drawingUrl}?openedArtifactId=${openedArtifactId}`),
+				"dia_saved",
+			);
+			return { body: (await response.json()) as unknown, status: response.status };
+		};
+		const storedDrawing = () =>
+			JSON.parse(String(test.bucket.objects.get(studioDrawingKey("dia_saved")))) as unknown;
+
+		const moved = await save(canvas, generated);
+		expect(moved.status).toBe(200);
+		const pinned = nestedString(moved.body, "diagram", "artifactId");
+		expect(pinned).not.toBe(generated);
+		const document = Schema.decodeUnknownSync(StoredFlowchartDocumentSchema)(
+			await readFormat(pinned, "document"),
+		);
+		expect(document.spec.nodes["pack"]).toMatchObject({ position: dropped });
+		expect(document.spec.nodes["take"]).not.toHaveProperty("position");
+
+		// The pinned layout moved the other step, but it still matches the drawing
+		// this editor saved, so saving that drawing again pins nothing more.
+		const again = await save(canvas, pinned);
+		expect(nestedString(again.body, "diagram", "artifactId")).toBe(pinned);
+
+		const noted = {
+			...canvas,
+			elements: [
+				...canvas.elements.map((element) =>
+					element.id === "node:ship" ? { ...element, x: 40, y: 40 } : element,
+				),
+				{ id: "note", type: "text", text: "Ask finance", x: 0, y: 0, width: 80, height: 20 },
+			],
+		};
+		const kept = await save(noted, pinned);
+		expect(nestedString(kept.body, "diagram", "artifactId")).toBe(pinned);
+		expect(storedDrawing()).toEqual(noted);
+
+		const stale = await save(canvas, generated);
+		expect(stale).toMatchObject({ status: 409, body: { code: "conflict" } });
+		expect(storedDrawing()).toEqual(noted);
+	});
+
 	it("rejects a drawing over the size limit before reading it", async () => {
 		const { server } = await savedDiagram();
 		const request = putDrawing(drawing, {
@@ -451,10 +565,7 @@ describe("Studio drawing Save", () => {
 			body,
 			duplex: "half",
 		};
-		const response = await server.handleSaveDrawingRequest(
-			new Request(drawingUrl, init),
-			"dia_saved",
-		);
+		const response = await server.handleSaveDrawingRequest(new Request(saveUrl, init), "dia_saved");
 		expect(response.status).toBe(400);
 		expect(await response.json()).toMatchObject({
 			code: "invalid_input",
