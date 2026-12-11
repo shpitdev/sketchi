@@ -741,6 +741,12 @@ importers:
       '@sketchi/icon-catalog':
         specifier: workspace:*
         version: link:../icons/catalog
+      rolldown:
+        specifier: 1.2.19
+        version: 1.2.19
+      rolldown-plugin-dts:
+        specifier: 0.30.0
+        version: 0.30.0(@typescript/typescript6@6.0.2)(oxc-resolver@11.24.2)(rolldown@1.2.19)
 
   packages/icons/catalog:
     dependencies:

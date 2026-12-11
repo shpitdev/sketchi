@@ -16,7 +16,9 @@
 	},
 	"devDependencies": {
 		"@sketchi/icon-catalog": "workspace:*",
-		"@sketchi/diagrams": "workspace:*"
+		"@sketchi/diagrams": "workspace:*",
+		"rolldown": "1.2.19",
+		"rolldown-plugin-dts": "0.30.0"
 	},
 	"peerDependencies": {
 		"react": "^19.0.0",
