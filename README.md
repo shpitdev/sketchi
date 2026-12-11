@@ -127,6 +127,7 @@ For optional visual review, `pnpm storybook` starts the
 
 A CLI change that should ship gets a changeset (`pnpm changeset`); merging the
 Version Packages pull request publishes it.
+For `@shpitdev/sketchi` and `@shpitdev/sketchi-editor`, bump the versions by hand in the [diagrams](packages/diagrams/package.json) and [editor surface](packages/editor-surface/package.json) manifests; Changesets ignores them.
 
 Graded evals run outside this repository against the scenarios in
 `tools/scenarios`. `pnpm sanity` runs three end-to-end checks

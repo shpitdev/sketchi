@@ -58,5 +58,6 @@ or schema and wording restatements. Prefer a lint rule or local check to a test 
 - A push to `main` deploys Worker apps whose build inputs it reaches, without approval. Root Markdown and `docs/` alone do not trigger a production deploy.
 - On `main`, `.changeset/` changes run `changesets.yml`, which merges and dispatches `release.yml` only if there is a Version Packages PR.
 - Changing `apps/cli/package.json` on `main` triggers `release.yml` directly. It submits `npm publish` only for an untagged, unpublished CLI version; npm may require 2FA approval.
+- Bump `@shpitdev/sketchi` and `@shpitdev/sketchi-editor` by hand in `packages/diagrams/package.json` and `packages/editor-surface/package.json`; Changesets ignores both, and `release.yml` publishes new versions on `main`.
 
 Keep temporary notes, logs and screenshots in `.memory/`. Git ignores it; `.ignore` keeps notes searchable. Never copy checkouts, snapshots or `node_modules` into it; retire worktrees with `git worktree remove`.

@@ -87,7 +87,7 @@ await writeThirdPartyNotices([...js, ...declarations]);
 
 const manifest = {
 	name: packageName,
-	version: "0.1.0",
+	version: workspaceManifest.version,
 	description: "Embed an editable Sketchi canvas in a React app.",
 	license: "MIT",
 	repository: {
