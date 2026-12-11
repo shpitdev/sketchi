@@ -24,7 +24,7 @@ const LAYOUT_ALIGNMENT_EPSILON = 0.01;
 const SEQUENCE_LIFELINE_ROLE = "sequence-lifeline";
 const SEQUENCE_ACTIVATION_ROLE = "sequence-activation";
 
-interface SequenceLifelineStructureNode {
+export interface SequenceLifelineStructureNode {
 	readonly type: "node";
 	readonly id: string;
 	readonly nodeId: string;
@@ -35,7 +35,7 @@ interface SequenceLifelineStructureNode {
 	readonly height: number;
 }
 
-interface SequenceLifelineStructureScene {
+export interface SequenceLifelineStructureScene {
 	readonly elements: readonly (
 		| SequenceLifelineStructureNode
 		| {

@@ -290,6 +290,8 @@
 							"^\\.\\./\\.\\./tools/build-config/(client-server-boundary|excalidraw-fonts|worker-vite|workers)$",
 							"^\\.\\./\\.\\./\\.\\./build-config/(excalidraw-fonts|workers)$",
 							"^\\.\\./\\.\\./build-config/(client-server-boundary|excalidraw-fonts|workers)$",
+							// Both published packages check their installed declarations with the same host generator.
+							"^\\.\\./\\.\\./\\.\\./tools/npm-packages/check-consumer-declarations\\.mjs$",
 							// Ops reads the telemetry resource names the Alchemy stack creates.
 							"^\\.\\./\\.\\./\\.\\./\\.\\./infra/src/telemetry-names$"
 						],

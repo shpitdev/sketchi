@@ -16,6 +16,7 @@ export interface BuildRejection<A> {
 	readonly status: string;
 	readonly toResult: () => A;
 }
+/** @public */
 export interface BuildFailure<Reason, Context, Response> extends BuildRejection<Response> {
 	readonly _tag: "BuildFailure";
 	readonly reason: Reason;
@@ -71,6 +72,37 @@ type Contracts<
 	Name extends string,
 > = ReturnType<typeof familyBuildContracts<D, N, E, S, T, P, Name>>;
 
+/** @public */
+export interface BuildPipelineSchemas {
+	readonly request: Schema.Top;
+	readonly accepted: Schema.Top;
+	readonly rejected: Schema.Top;
+	readonly reason: Schema.Top;
+	readonly context: Schema.Top;
+}
+
+/** @public */
+export type FamilyBuildFailure<C extends BuildPipelineSchemas> = BuildFailure<
+	C["reason"]["Type"],
+	C["context"]["Type"],
+	C["rejected"]["Type"]
+>;
+
+export interface FamilyBuildPipeline<C extends BuildPipelineSchemas, E, R> {
+	contracts: C;
+	prepare: (input: unknown) => Result.Result<unknown, E>;
+	decode: (input: unknown) => Effect.Effect<C["request"]["Type"], FamilyBuildFailure<C>>;
+	run: (
+		input: unknown,
+		capabilities: ArtifactBuildCapabilities<BuildRuntimeEnvironment | ArtifactStorage>,
+		delivery?: Pick<BuildDelivery, "provenance">,
+	) => Effect.Effect<
+		C["accepted"]["Type"],
+		FamilyBuildFailure<C>,
+		BuildRuntimeEnvironment | ArtifactStorage | R
+	>;
+}
+
 export function familyBuildPipeline<
 	D,
 	N,
@@ -84,7 +116,7 @@ export function familyBuildPipeline<
 >(
 	contracts: Contracts<D, N, E, S, T, P, Name>,
 	steps: FamilyBuildSteps<D, N, C, E, S, P["Type"], R>,
-) {
+): FamilyBuildPipeline<Contracts<D, N, E, S, T, P, Name>, E, R> {
 	type Request = typeof contracts.request.Type;
 	type Accepted = typeof contracts.accepted.Type;
 	type Rejected = typeof contracts.rejected.Type;

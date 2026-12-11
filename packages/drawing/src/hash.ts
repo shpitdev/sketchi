@@ -1,4 +1,4 @@
-type HashTraversal = "characters" | "utf16";
+export type HashTraversal = "characters" | "utf16";
 
 export function fnv1a32(text: string, format: "seed", traversal?: HashTraversal): number;
 export function fnv1a32(text: string, format: "hex", traversal?: HashTraversal): string;

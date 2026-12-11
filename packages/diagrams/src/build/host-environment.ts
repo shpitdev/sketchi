@@ -48,7 +48,8 @@ export class PngRenderFailed extends Schema.TaggedError<
 	{ readonly brand: unique symbol }
 >()("PngRenderFailed", { cause: Schema.Defect(), message: Schema.String }) {}
 
-type TaggedArtifactRenderFailure = Pick<PngRenderFailed, "message"> & {
+/** @public */
+export type TaggedArtifactRenderFailure = Pick<PngRenderFailed, "message"> & {
 	readonly _tag: string;
 };
 

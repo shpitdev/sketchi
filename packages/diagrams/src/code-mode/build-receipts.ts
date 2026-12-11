@@ -10,7 +10,7 @@ const ArtifactFormatReference = Schema.Struct({
 	url: Schema.optionalKey(Schema.String),
 });
 export const ArtifactFormatReferences = Schema.Array(ArtifactFormatReference).pipe(Schema.mutable);
-type ArtifactFormatReference = typeof ArtifactFormatReference.Type;
+export type ArtifactFormatReference = typeof ArtifactFormatReference.Type;
 
 const BuildArtifactReference = Schema.Struct({
 	artifactId: Schema.optionalKey(Schema.String),

@@ -9,6 +9,7 @@ import { build as esbuild } from "esbuild";
 import { rolldown } from "rolldown";
 import ts from "typescript";
 import { build as vite } from "vite";
+import { checkConsumerDeclarations } from "../../../tools/npm-packages/check-consumer-declarations.mjs";
 
 const distribution = fileURLToPath(new URL("../../../.memory/npm-packages/dist", import.meta.url));
 const host = new URL("./published-flowchart-host.mts", import.meta.url);
@@ -263,6 +264,7 @@ try {
 		const consumers = JSON.parse(run("pnpm", ["list", "--depth", "Infinity", "--json"], cwd));
 		checkDependencies(consumers);
 		await checkUsedDependencies(consumers[0], pack);
+		await checkConsumerDeclarations(cwd, pack.name);
 		run(
 			process.execPath,
 			[tsc, "--module", "NodeNext", "--target", "ES2024", "--strict", "host.mts"],

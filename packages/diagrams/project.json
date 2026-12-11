@@ -44,7 +44,11 @@
 			"executor": "nx:run-commands",
 			"options": { "command": "node packages/diagrams/scripts/check-published-package.mjs" },
 			"dependsOn": ["build-publish-package"],
-			"inputs": ["production", "^production"]
+			"inputs": [
+				"production",
+				"^production",
+				"{workspaceRoot}/tools/npm-packages/check-consumer-declarations.mjs"
+			]
 		},
 		"test": {
 			"executor": "nx:run-commands",

@@ -18,7 +18,8 @@ export interface StoredArtifactFormat {
 	sizeBytes: number;
 }
 
-interface StoredArtifactManifest {
+/** @public */
+export interface StoredArtifactManifest {
 	artifactId: string;
 	diagramId: string;
 	formats: ArtifactFormatRef[];
@@ -26,7 +27,8 @@ interface StoredArtifactManifest {
 	createdAt: string;
 }
 
-interface ArtifactWriteInput {
+/** @public */
+export interface ArtifactWriteInput {
 	artifactId: string;
 	diagramId: string;
 	formats: StoredArtifactFormat[];

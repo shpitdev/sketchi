@@ -4,6 +4,7 @@ import {
 	type CanvasNodeIcon,
 	type CanvasShapeElement,
 } from "../scene/schema";
+import type { Bounds } from "./boxes";
 import { estimateTextWidth } from "./text-metrics";
 
 /**
@@ -72,14 +73,7 @@ export function canvasFrameNameWidth(name: string): number {
 
 export const GROUP_OUTLINE_CLEARANCE = 8;
 
-interface Box {
-	readonly x: number;
-	readonly y: number;
-	readonly width: number;
-	readonly height: number;
-}
-
-export function canvasFrameNameBox(frame: Box & { readonly name?: string | undefined }): Box {
+export function canvasFrameNameBox(frame: Bounds & { readonly name?: string | undefined }): Bounds {
 	const { clearance, height } = CANVAS_FRAME_NAME;
 	const width = canvasFrameNameWidth(frame.name ?? "Frame");
 	return {

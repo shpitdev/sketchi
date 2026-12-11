@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
+import { checkConsumerDeclarations } from "../../../tools/npm-packages/check-consumer-declarations.mjs";
 
 const distribution = fileURLToPath(new URL("../../../.memory/npm-packages/", import.meta.url));
 const editor = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
@@ -16,6 +17,8 @@ const effect = JSON.parse(
 	await readFile(new URL(import.meta.resolve("effect/package.json")), "utf8"),
 );
 const tsc = fileURLToPath(import.meta.resolve("typescript/bin/tsc6"));
+// Excalidraw 0.18.1 references unpublished declarations, including @excalidraw/math.
+const skipLibCheck = true;
 const cwd = await mkdtemp(resolve(tmpdir(), "sketchi-editor-published-"));
 
 function run(command, args, stdout = "pipe") {
@@ -141,7 +144,9 @@ try {
 	const [consumer] = JSON.parse(run("pnpm", ["list", "--prod", "--depth", "Infinity", "--json"]));
 	checkForWorkspaceDependencies(consumer);
 	await checkUsedDependencies(consumer, tarballs);
-	const publishedEditor = installedDependencies(consumer)["@shpitdev/sketchi-editor"].path;
+	const editorName = "@shpitdev/sketchi-editor";
+	await checkConsumerDeclarations(cwd, editorName, { skipLibCheck });
+	const publishedEditor = installedDependencies(consumer)[editorName].path;
 	const readme = await readFile(resolve(publishedEditor, "README.md"), "utf8");
 	const example = /```tsx\n([\s\S]+?)\n```/.exec(readme)?.[1];
 	if (!example) throw new Error("Missing the published FlowchartEditor example.");
@@ -163,8 +168,7 @@ try {
 				jsx: "react-jsx",
 				types: ["vite/client"],
 				strict: true,
-				// Excalidraw 0.18.1 references unpublished declarations, including @excalidraw/math.
-				skipLibCheck: true,
+				skipLibCheck,
 				noUncheckedSideEffectImports: true,
 				noEmit: true,
 			},

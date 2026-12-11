@@ -10,7 +10,7 @@ import { BuildIconSource, catalogForRequest } from "../icons/node-logos";
 import { type BuildRejection } from "./family-build-pipeline";
 import { BuildRuntimeEnvironment } from "./host-environment";
 
-interface HostedBuild<A, E> {
+export interface HostedBuild<A, E> {
 	readonly run: (
 		input: unknown,
 		capabilities: ArtifactBuildCapabilities<BuildRuntimeEnvironment | ArtifactStorage>,

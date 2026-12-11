@@ -25,7 +25,8 @@ export interface OrderedCatalogEntry {
  * How an operation appears in the overview index and the execute description. Builders are named
  * in the order given to `describeCodeMode`; helpers are listed by rank.
  */
-type OperationIndex =
+/** @public */
+export type OperationIndex =
 	| {
 			readonly role: "builder";
 			readonly summary: string;

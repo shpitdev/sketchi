@@ -6,7 +6,7 @@ import { EditFlowchartRequest, type EditFlowchartResult } from "../build/edit-fl
 import { buildResponse } from "../build/family-build-pipeline";
 import { type BuildRuntimeEnvironment } from "../build/host-environment";
 import { buildFlowchart } from "../build/run-family-build";
-import { type BuildFlowchartResult } from "../families/flowchart/build";
+import { type BuildFlowchartResult, type flowchartBuild } from "../families/flowchart/build";
 import {
 	FLOWCHART_MAX_EDGES,
 	FLOWCHART_MAX_ISSUES,
@@ -22,7 +22,8 @@ import { type CodeModeOperation } from "./operation";
 import { type OperationDocs } from "./operation-docs";
 import { requestTypes } from "./type-declarations";
 
-type BuildServices = ArtifactStorage | BuildRuntimeEnvironment;
+/** @public */
+export type BuildServices = ArtifactStorage | BuildRuntimeEnvironment;
 
 const DELIVERY_OPTIONS = `{ artifactFormats: ["scene", "excalidraw", "png"], inlineArtifacts: [] }`;
 
@@ -108,7 +109,7 @@ const purpleDecision = {
 export type BuildFlowchartOperation = CodeModeOperation<
 	"build",
 	"buildFlowchart",
-	typeof flowchartDescriptor.contracts.input,
+	typeof flowchartBuild.contracts.input,
 	BuildFlowchartResult,
 	BuildServices
 >;
