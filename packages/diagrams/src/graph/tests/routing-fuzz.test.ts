@@ -114,7 +114,7 @@ describe("routing fuzz", () => {
 			];
 		});
 
-	const pinSeeds = FULL ? 4 : 1;
+	const pinSeeds = FULL ? 4 : 2;
 	const pinCharts = [
 		...flowcharts.slice(0, pinSeeds),
 		...randomGroupedFlowcharts(pinSeeds, 20261020),
@@ -135,21 +135,46 @@ describe("routing fuzz", () => {
 					type: "flowchart",
 					layout: { direction, edgeRouting: "orthogonal" },
 				}).pipe(Result.getOrThrow);
-				const first = pick(diagram.nodes.length);
-				const second = (first + 1 + pick(diagram.nodes.length - 1)) % diagram.nodes.length;
-				const nodes = diagram.nodes.map((node, i) =>
-					i === first
-						? { ...node, position: { x: 40 + pick(240), y: 40 + pick(320) } }
-						: i === second
-							? { ...node, position: { x: -500 - pick(120), y: -pick(150) } }
-							: node,
+				const automatic = renderFlowchartDiagram(diagram);
+				const [first, second] = index % 2 === 0 ? [2, 1] : [1, 2];
+				const target = diagram.nodes[second]!;
+				const targetBox = automatic.elements.find(
+					(element) => element.type === "node" && element.nodeId === target.id,
 				);
+				if (targetBox?.type !== "node") throw new Error(`Missing node ${target.id}`);
+				const nodes = diagram.nodes.map((node, i) => {
+					if (i === first)
+						return {
+							...node,
+							position: { x: targetBox.x + 10, y: targetBox.y + 10 },
+							...(target.lane ? { lane: target.lane } : {}),
+						};
+					return i === second && !diagram.groups && !diagram.lanes && index % 2 === 0
+						? { ...node, position: { x: -500 - pick(120), y: -pick(150) } }
+						: node;
+				});
 				const scene = renderFlowchartDiagram({ ...diagram, nodes });
 				const placed = scene.elements
 					.filter((element) => element.type === "node")
 					.filter((element) => element.id.startsWith("node:"));
 				const byId = new Map(scene.elements.map((element) => [element.id, element]));
-				const findings = [...diagonalRuns(scene)];
+				const groups = scene.elements.filter(
+					(element) =>
+						(element.type === "frame" || element.type === "node") &&
+						element.id.startsWith("group:"),
+				);
+				const lanes = scene.elements
+					.filter((element) => element.type === "node")
+					.filter((element) => element.rendererRole === "swimlane");
+				const findings = [
+					...diagonalRuns(scene),
+					...validateExcalidrawScene(convertSceneToExcalidraw(scene)).issues.map(
+						(issue) => issue.message,
+					),
+				];
+				for (const [i, lane] of lanes.entries())
+					for (const other of lanes.slice(i + 1))
+						if (boxesOverlap(lane, other)) findings.push(`${lane.id} overlaps ${other.id}`);
 				for (const node of nodes) {
 					const draw = byId.get(`node:${node.id}`);
 					if (draw?.type !== "node") {
@@ -160,11 +185,13 @@ describe("routing fuzz", () => {
 						findings.push(`${node.id} moved off its pin`);
 					if (placed.some((other) => draw !== other && boxesOverlap(draw, other)))
 						findings.push(`${node.id} overlaps another node`);
+					const memberships = new Set<string>();
 					for (
 						let group = node.group;
 						group;
 						group = diagram.groups?.find(({ id }) => id === group)?.parent
 					) {
+						memberships.add(`group:${group}`);
 						const frame = byId.get(`group:${group}`);
 						if (
 							!(
@@ -175,14 +202,19 @@ describe("routing fuzz", () => {
 						)
 							findings.push(`${node.id} outside ${group}`);
 					}
+					for (const frame of groups)
+						if (
+							(frame.type === "node" || frame.type === "frame") &&
+							!memberships.has(frame.id) &&
+							boxesOverlap(draw, frame)
+						)
+							findings.push(`${node.id} overlaps non-member ${frame.id}`);
 					if (
 						node.lane &&
-						!scene.elements.some(
-							(element) =>
-								element.type === "node" &&
-								element.rendererRole === "swimlane" &&
-								element.id.split(/[:@]/u)[1] === encodeURIComponent(node.lane!) &&
-								boxWithin(draw, element),
+						!lanes.some(
+							(band) =>
+								band.id.split(/[:@]/u)[1] === encodeURIComponent(node.lane!) &&
+								boxWithin(draw, band),
 						)
 					)
 						findings.push(`${node.id} outside ${node.lane}`);

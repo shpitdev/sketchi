@@ -285,8 +285,16 @@ describe("editFlowchart", () => {
 				).toBe(false);
 			}
 		}
-		const unpinned = await runtime.editFlowchart({
+		const reassigned = await runtime.editFlowchart({
 			artifactId: relabeled.artifact.artifactId,
+			edits: [{ op: "set", nodes: { prepare: { lane: "review" } } }],
+		});
+		if (!reassigned.ok) throw new Error(JSON.stringify(reassigned.issues));
+		const reassignedCanvas = await read(reassigned.artifact.artifactId);
+		expect(reassignedCanvas.document.nodes.prepare).toMatchObject({ lane: "review", position });
+		expect(step(reassignedCanvas.elements, "prepare")).toMatchObject(position);
+		const unpinned = await runtime.editFlowchart({
+			artifactId: reassigned.artifact.artifactId,
 			edits: [{ op: "set", nodes: { prepare: { position: null } } }],
 		});
 		if (!unpinned.ok) throw new Error(JSON.stringify(unpinned.issues));

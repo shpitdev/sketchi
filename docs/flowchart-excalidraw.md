@@ -34,9 +34,10 @@ Changing a step's note text sets its note, and deleting the note text clears it.
 Rewrapping a note without changing its words is not an edit.
 Moving a step by more than one canvas unit on either axis pins the top-left
 of its box. If its center lands in exactly one different lane, the step also
-changes lanes. Later edits lay out the unpinned steps around the pinned ones.
-If two pins overlap, both stay where you put them. To return a step to automatic
-layout, set `position: null` on that step in an `editFlowchart` `set` edit.
+changes lanes. Later edits lay out the unpinned steps around the pinned ones;
+groups and lane bands can move to keep their steps together. If fixed positions
+conflict, the pins take precedence. To return a step to automatic layout, set
+`position: null` on that step in an `editFlowchart` `set` edit.
 Group membership is not read back: moving a step into another group's frame
 or changing its `frameId` does not move it to that group. Styling and changes
 to lane and group decorations do not carry over.
