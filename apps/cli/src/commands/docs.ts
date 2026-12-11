@@ -142,8 +142,9 @@ Offline boundary and storage:
   Records live at ~/.sketchi/diagrams/<id>/ with manifest.json, document.json, scene.json,
   diagram.excalidraw, and revisions/. New revisions are full snapshots
   under revisions/<revision>/; legacy document-only revisions/<revision>.json remain readable.
-  pull keeps a canonical flowchart canonical when every pulled element maps to a flowchart edit;
-  moved steps keep their new positions. Any other pulled record is detached: diagram.excalidraw is
+  pull keeps a canonical flowchart canonical when the canvas was shared from the current revision
+  and flowchart edits account for every change on it; moved steps keep their new positions, and an
+  unchanged canvas adds no revision. Any other pulled record is detached: diagram.excalidraw is
   authoritative while document.json and scene.json remain non-authoritative provenance. A patched record makes scene.json authoritative
   while retaining document.json as provenance; a patch that only renames mindmap topics, org-chart
   names, or sequence participants and messages changes document.json instead and stays canonical.

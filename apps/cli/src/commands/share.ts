@@ -9,6 +9,7 @@ import {
 	MAX_RENDER_ELEMENT_DIMENSION,
 	MAX_RENDER_OUTPUT_PIXELS,
 } from "../render/limits";
+import { stampCanvasSource } from "../share/canvas-source";
 import { ExcalidrawShare, LinkOpener } from "../share/excalidraw";
 import { DiagramStore } from "../store/service";
 import { Command, Flag } from "../terminal/effect-cli";
@@ -58,7 +59,9 @@ export const shareCommand = Command.make(
 					new TextDecoder().decode(source.bytes),
 					unsupportedPulledScene,
 				);
-				const result = yield* sharing.share(artifact);
+				const result = yield* sharing.share(
+					stampCanvasSource(artifact, { diagramId: id, revision: source.revision }),
+				);
 				const openResult = open
 					? yield* opener.open(result.link)
 					: { status: "not_requested" as const };
@@ -92,7 +95,7 @@ export const shareCommand = Command.make(
 		}),
 ).pipe(
 	Command.withDescription(
-		`Encrypt and upload the current authoritative Excalidraw artifact as one immutable excalidraw.com bearer snapshot. This makes exactly one credential-free HTTPS request. The storage service can observe connection metadata, timing, and ciphertext size; retention is uncontrolled, and Sketchi cannot revoke or delete a link. Anyone with the full URL can decrypt it. Supported elements: rectangle, ellipse, diamond, arrow, line, freedraw, text; text must use Excalifont fontFamily 5; files and images are rejected. Render limits: element dimension ${String(MAX_RENDER_ELEMENT_DIMENSION)}, canvas dimension ${String(MAX_RENDER_CANVAS_DIMENSION)}, canvas area ${String(MAX_RENDER_CANVAS_AREA)}, final PNG pixels ${String(MAX_RENDER_OUTPUT_PIXELS)}. --open is opt-in and only confirms whether the OS accepted the request.`,
+		`Encrypt and upload the current authoritative Excalidraw artifact as one immutable excalidraw.com bearer snapshot. Each element's customData names the diagram and revision it was shared from, so sketchi pull can tell whether a canvas starts from the current revision. This makes exactly one credential-free HTTPS request. The storage service can observe connection metadata, timing, and ciphertext size; retention is uncontrolled, and Sketchi cannot revoke or delete a link. Anyone with the full URL can decrypt it. Supported elements: rectangle, ellipse, diamond, arrow, line, freedraw, text; text must use Excalifont fontFamily 5; files and images are rejected. Render limits: element dimension ${String(MAX_RENDER_ELEMENT_DIMENSION)}, canvas dimension ${String(MAX_RENDER_CANVAS_DIMENSION)}, canvas area ${String(MAX_RENDER_CANVAS_AREA)}, final PNG pixels ${String(MAX_RENDER_OUTPUT_PIXELS)}. --open is opt-in and only confirms whether the OS accepted the request.`,
 	),
 	Command.withShortDescription("Share an encrypted Excalidraw snapshot."),
 );
