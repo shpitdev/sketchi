@@ -35,26 +35,15 @@ export {
 	type BuildCommunityIcons,
 	type BuildIconCatalog,
 	type BuildIconLoadError,
-	type BuildIconSource,
 } from "./icons/node-logos";
-export {
-	buildResponse,
-	type BuildFailure,
-	type BuildPipelineSchemas,
-	type BuildRejection,
-	type FamilyBuildFailure,
-	type FamilyBuildPipeline,
-} from "./build/family-build-pipeline";
+export { buildResponse, type BuildRejection } from "./build/family-build-pipeline";
 export type {
 	ArtifactBuildCapabilities,
 	BuildDelivery,
 	BuildOptions,
 } from "./build/artifact-delivery";
 export type { BuildIssue } from "./build/build-issue";
-export type { FamilyCoverage } from "./build/family-descriptor";
 export type { CodeModeWorkflowEffect } from "./build/operation-metrics";
-export type { DiagramCounts } from "./build/quality-report";
-export type { CoverageIssue } from "./families/request-coverage";
 export {
 	EditFlowchartRequest,
 	EditFlowchartResultSchema,

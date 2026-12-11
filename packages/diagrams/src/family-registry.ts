@@ -16,7 +16,7 @@ import { timelineDescriptor } from "./families/timeline/family";
 import { vennDiagramDescriptor } from "./families/venn/family";
 import { wireframeDescriptor } from "./families/wireframe/family";
 
-export type DiagramFamilies = readonly [
+export const families: readonly [
 	typeof flowchartDescriptor,
 	typeof mindmapDescriptor,
 	typeof sequenceDiagramDescriptor,
@@ -32,9 +32,7 @@ export type DiagramFamilies = readonly [
 	typeof sankeyDescriptor,
 	typeof wireframeDescriptor,
 	typeof quadrantChartDescriptor,
-];
-
-export const families: DiagramFamilies = [
+] = [
 	flowchartDescriptor,
 	mindmapDescriptor,
 	sequenceDiagramDescriptor,
@@ -52,7 +50,7 @@ export const families: DiagramFamilies = [
 	quadrantChartDescriptor,
 ];
 
-export type DiagramFamily = DiagramFamilies[number];
+export type DiagramFamily = (typeof families)[number];
 export type DiagramTypeValue = DiagramFamily["type"];
 export type FamilyBuildOperation = DiagramFamily["operation"];
 export type FamilyBuildResult = DiagramFamily["contracts"]["output"]["Type"];
