@@ -103,7 +103,10 @@ export function longNodeDescriptions(scene: CanvasSpec): string[] {
 	);
 }
 
-export function sceneBounds(elements: readonly SceneElement[]): {
+export function sceneBounds(
+	elements: readonly SceneElement[],
+	preserveOrigin = false,
+): {
 	width: number;
 	height: number;
 } {
@@ -111,18 +114,22 @@ export function sceneBounds(elements: readonly SceneElement[]): {
 	const maxX = Math.max(...points.map((point) => point.x));
 	const maxY = Math.max(...points.map((point) => point.y));
 
+	const origin = preserveOrigin ? scenePadding(points) : { x: 0, y: 0 };
 	return {
-		width: maxX + PADDING,
-		height: maxY + PADDING,
+		width: maxX + PADDING + origin.x,
+		height: maxY + PADDING + origin.y,
 	};
 }
 
-function sceneMinimum(elements: readonly SceneElement[]): ScenePoint {
-	const points = scenePoints(elements);
+function scenePadding(points: readonly ScenePoint[]): ScenePoint {
 	return {
-		x: Math.min(...points.map((point) => point.x)),
-		y: Math.min(...points.map((point) => point.y)),
+		x: Math.max(0, PADDING - Math.min(...points.map((point) => point.x))),
+		y: Math.max(0, PADDING - Math.min(...points.map((point) => point.y))),
 	};
+}
+
+export function sceneOriginShift(elements: readonly SceneElement[]): ScenePoint {
+	return scenePadding(scenePoints(elements));
 }
 
 function scenePoints(elements: readonly SceneElement[]): ScenePoint[] {
@@ -203,9 +210,7 @@ function translateElement(element: SceneElement, dx: number, dy: number): SceneE
 }
 
 export function normalizeSceneOrigin(elements: readonly SceneElement[]): SceneElement[] {
-	const minimum = sceneMinimum(elements);
-	const dx = Math.max(0, PADDING - minimum.x);
-	const dy = Math.max(0, PADDING - minimum.y);
+	const { x: dx, y: dy } = sceneOriginShift(elements);
 
 	if (dx === 0 && dy === 0) {
 		return [...elements];

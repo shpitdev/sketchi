@@ -76,7 +76,7 @@ export const FLOWCHART_RULES = {
 } as const;
 
 export const FLOWCHART_EDIT_RULES = {
-	ops: 'edits: [{ op: "insert", node: { id: label }, between: [from, to] } | { op: "set", nodes?: { [id]: label | { ...node fields } | null }, groups?: { [id]: { ...group fields } | null }, lanes?: { [id]: label | null }, title?, direction? } | { op: "connect", edges } | { op: "disconnect", edges: [[from, to]] }].',
+	ops: 'edits: [{ op: "insert", node: { id: label }, between: [from, to] } | { op: "set", nodes?: { [id]: label | { ...node fields, position?: { x: number, y: number } | null } | null }, groups?: { [id]: { ...group fields } | null }, lanes?: { [id]: label | null }, title?, direction? } | { op: "connect", edges } | { op: "disconnect", edges: [[from, to]] }].',
 	refs: "Name nodes, groups and lanes by id or exact label. insert splits an existing edge. set merges, adds new ids and removes with null, bridging a removed step. connect adds or relabels edges. What edits do not name stays.",
 	colors: `Color a node only when asked, as set: { nodes: { id: { color } } } with color ${FLOWCHART_NODE_COLOR_NAMES.map((name) => `"${name}"`).join(", ")}; null clears it.`,
 } as const;

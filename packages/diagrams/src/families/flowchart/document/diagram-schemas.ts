@@ -136,6 +136,8 @@ export interface FlowchartValidationIssue extends Schema.Schema.Type<
 
 const FlowchartNodeKindSchema = Schema.Literals(["start", "process", "decision", "end"]);
 
+export const FlowchartNodePositionSchema = Schema.Struct({ x: Schema.Finite, y: Schema.Finite });
+
 export const FlowchartNode = Schema.Struct({
 	id: NonEmptyString,
 	label: NonEmptyString,
@@ -147,6 +149,7 @@ export const FlowchartNode = Schema.Struct({
 	metadata: withDefault(Metadata, {}),
 	description: Schema.optional(NonEmptyString),
 	kind: FlowchartNodeKindSchema,
+	position: Schema.optionalKey(FlowchartNodePositionSchema),
 }).annotate({ identifier: "FlowchartNode" });
 
 export interface FlowchartNode extends Schema.Schema.Type<typeof FlowchartNode> {}

@@ -1,3 +1,5 @@
+import { type CanvasPoint } from "@sketchi/drawing";
+
 export interface GraphAnchor {
 	readonly side: "top" | "right" | "bottom" | "left";
 	readonly offset: number;
@@ -6,6 +8,7 @@ export interface GraphAnchor {
 
 export interface GraphRenderOptions {
 	readonly pairedReturns?: boolean;
+	readonly pins?: ReadonlyMap<string, CanvasPoint>;
 	// Drawn as given: the family leaves room between nodes for the lines.
 	readonly placement?: ReadonlyMap<
 		string,

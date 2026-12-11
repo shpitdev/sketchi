@@ -3,8 +3,12 @@ import { renderFlowchartDiagram } from "../../families/flowchart/render";
 import { Result } from "effect";
 import { describe, expect, it } from "vitest";
 import { convertSceneToExcalidraw, validateExcalidrawScene } from "@sketchi/drawing/excalidraw";
+import { boxesOverlap, boxWithin } from "../branch-label-geometry";
 import {
 	randomFlowcharts,
+	randomGroupedFlowcharts,
+	randomLanedFlowcharts,
+	randomZonedFlowcharts,
 	FULL,
 	diagonalRuns,
 	randomLongFlows,
@@ -110,7 +114,84 @@ describe("routing fuzz", () => {
 			];
 		});
 
+	const pinSeeds = FULL ? 4 : 1;
+	const pinCharts = [
+		...flowcharts.slice(0, pinSeeds),
+		...randomGroupedFlowcharts(pinSeeds, 20261020),
+		...randomLanedFlowcharts(pinSeeds, 20261021),
+		...randomZonedFlowcharts(pinSeeds, 20261019),
+	];
+
 	describe.each(["TB", "BT", "LR", "RL"] as const)("%s", (direction) => {
+		it("keeps pin coordinates and clears other nodes without losing their containers", () => {
+			let seed = 20261210;
+			const pick = (count: number) => {
+				seed = (Math.imul(seed, 1_664_525) + 1_013_904_223) >>> 0;
+				return seed % count;
+			};
+			const failures = pinCharts.flatMap((spec, index) => {
+				const diagram = parseFlowchartDiagram({
+					...spec,
+					type: "flowchart",
+					layout: { direction, edgeRouting: "orthogonal" },
+				}).pipe(Result.getOrThrow);
+				const first = pick(diagram.nodes.length);
+				const second = (first + 1 + pick(diagram.nodes.length - 1)) % diagram.nodes.length;
+				const nodes = diagram.nodes.map((node, i) =>
+					i === first
+						? { ...node, position: { x: 40 + pick(240), y: 40 + pick(320) } }
+						: i === second
+							? { ...node, position: { x: -500 - pick(120), y: -pick(150) } }
+							: node,
+				);
+				const scene = renderFlowchartDiagram({ ...diagram, nodes });
+				const placed = scene.elements
+					.filter((element) => element.type === "node")
+					.filter((element) => element.id.startsWith("node:"));
+				const byId = new Map(scene.elements.map((element) => [element.id, element]));
+				const findings = [...diagonalRuns(scene)];
+				for (const node of nodes) {
+					const draw = byId.get(`node:${node.id}`);
+					if (draw?.type !== "node") {
+						findings.push(`${node.id} is missing`);
+						continue;
+					}
+					if (node.position && (draw.x !== node.position.x || draw.y !== node.position.y))
+						findings.push(`${node.id} moved off its pin`);
+					if (placed.some((other) => draw !== other && boxesOverlap(draw, other)))
+						findings.push(`${node.id} overlaps another node`);
+					for (
+						let group = node.group;
+						group;
+						group = diagram.groups?.find(({ id }) => id === group)?.parent
+					) {
+						const frame = byId.get(`group:${group}`);
+						if (
+							!(
+								frame &&
+								(frame.type === "node" || frame.type === "frame") &&
+								boxWithin(draw, frame)
+							)
+						)
+							findings.push(`${node.id} outside ${group}`);
+					}
+					if (
+						node.lane &&
+						!scene.elements.some(
+							(element) =>
+								element.type === "node" &&
+								element.rendererRole === "swimlane" &&
+								element.id.split(/[:@]/u)[1] === encodeURIComponent(node.lane!) &&
+								boxWithin(draw, element),
+						)
+					)
+						findings.push(`${node.id} outside ${node.lane}`);
+				}
+				return findings.map((finding) => `${index}: ${finding}`);
+			});
+			expect(failures).toEqual([]);
+		}, 120_000);
+
 		it("draws no flowchart with more crossings or reader-scale findings than main", () => {
 			expect(worseThanMain(direction)).toEqual([]);
 		}, 60_000);

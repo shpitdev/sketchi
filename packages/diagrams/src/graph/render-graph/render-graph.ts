@@ -19,10 +19,18 @@ import {
 	zoneElements,
 	normalizeSceneOrigin,
 	sceneBounds,
+	sceneOriginShift,
 } from "../scene-elements";
+import { type DiagramLayout } from "../layout-types";
+import { positionPinnedNodes } from "../node-positions/pinned-positions";
 import { curvedScene } from "../curved-routes";
 import { withReducedRanks } from "../topology";
-import { type LayoutSearch, consider, settleWithPolishFallback } from "./layout-search";
+import {
+	type LayoutSearch,
+	consider,
+	reroutePinned,
+	settleWithPolishFallback,
+} from "./layout-search";
 import { wrapFlow, layGroupsAcrossFlow } from "./wrap-flow";
 import { wrapZones } from "./wrap-zones";
 import { polishAndClear } from "./polish-and-clear";
@@ -46,6 +54,45 @@ export function renderGraphDiagram(
 	layGroupsAcrossFlow(search, tooLongBeforeWrap);
 	wrapZones(search);
 	const layout = polishAndClear(search);
+	const automatic = drawLayout(diagram, presentation.style, renderOptions, layout);
+	const { pins } = renderOptions;
+	const drawn = pins
+		? drawLayout(
+				diagram,
+				presentation.style,
+				renderOptions,
+				reroutePinned(
+					search,
+					positionPinnedNodes(layout, pins, sceneOriginShift(automatic.elements)),
+					layout,
+				),
+			)
+		: automatic;
+	const elements = pins ? drawn.elements : normalizeSceneOrigin(drawn.elements);
+	const bounds = sceneBounds(elements, pins !== undefined);
+
+	return {
+		kind: "canvas",
+		version: CANVAS_SPEC_VERSION,
+		diagramId: presentation.id,
+		title: presentation.title,
+		width: bounds.width,
+		height: bounds.height,
+		accentColor: presentation.style.accentColor,
+		backgroundColor: presentation.style.backgroundColor,
+		elements,
+		layers: [],
+		layouts: [],
+		zOrder: drawn.zOrder,
+	};
+}
+
+function drawLayout(
+	diagram: GraphInput,
+	style: DiagramStyle,
+	renderOptions: GraphRenderOptions,
+	layout: DiagramLayout,
+) {
 	const { groups, lanes, routedEdges } = layout;
 	const routedArrows =
 		diagram.layout.edgeRouting === "straight"
@@ -68,24 +115,15 @@ export function renderGraphDiagram(
 	};
 	const framed = groups && !groups.zoned ? withGroupFrames(groups, drawn, routedEdges) : drawn;
 	const { arrows: edgeArrows, frames, labels } = framed;
-	const nodeShapes = framed.nodes.flatMap((shape) =>
-		drawnMarker(shape, presentation.style.accentColor),
-	);
+	const nodeShapes = framed.nodes.flatMap((shape) => drawnMarker(shape, style.accentColor));
 	// Lanes sit under everything, each band, then its header and the header's name;
 	// zones likewise, outermost first, each outline then its label.
 	const lane = lanes
 		? laneElements(lanes)
 		: groups?.zoned
-			? zoneElements(groups, presentation.style.accentColor)
+			? zoneElements(groups, style.accentColor)
 			: [];
-	const elements = normalizeSceneOrigin([
-		...lane,
-		...frames,
-		...edgeArrows,
-		...nodeShapes,
-		...labels,
-	]);
-	const bounds = sceneBounds(elements);
+	const elements = [...lane, ...frames, ...edgeArrows, ...nodeShapes, ...labels];
 	const zOrder = [
 		...lane.map((element) => element.id),
 		...frames.map((element) => element.id),
@@ -94,20 +132,7 @@ export function renderGraphDiagram(
 		...edgeArrows.map((element) => element.id),
 	];
 
-	return {
-		kind: "canvas",
-		version: CANVAS_SPEC_VERSION,
-		diagramId: presentation.id,
-		title: presentation.title,
-		width: bounds.width,
-		height: bounds.height,
-		accentColor: presentation.style.accentColor,
-		backgroundColor: presentation.style.backgroundColor,
-		elements,
-		layers: [],
-		layouts: [],
-		zOrder,
-	};
+	return { elements, zOrder };
 }
 
 function repairInitialCrossings(search: LayoutSearch): void {
