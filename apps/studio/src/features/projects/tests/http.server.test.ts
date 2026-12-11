@@ -464,16 +464,18 @@ describe("Studio drawing Save", () => {
 		const opened = convertSceneToExcalidraw(
 			Schema.decodeUnknownSync(CanvasSpec)(await readFormat(generated, "scene")),
 		).elements;
-		// Dropped onto the next step, so the pinned layout has to move that one.
+		const pack = opened.find((element) => element.id === "node:pack");
 		const ship = opened.find((element) => element.id === "node:ship");
-		const dropped = { x: Number(ship?.["x"]), y: Number(ship?.["y"]) };
-		const canvas = {
-			appState: {},
-			elements: opened.map((element) =>
-				element.id === "node:pack" ? { ...element, ...dropped } : element,
-			),
-			files: {},
-		};
+		const right = Math.max(
+			...opened.map((element) => Number(element["x"]) + Number(element["width"] ?? 0)),
+		);
+		const dropped = { x: right + 200, y: Number(pack?.["y"]) };
+		const withStep = (
+			elements: readonly Record<string, unknown>[],
+			id: string,
+			change: Record<string, unknown>,
+		) => elements.map((element) => (element["id"] === id ? { ...element, ...change } : element));
+		const canvas = { appState: {}, elements: withStep(opened, "node:pack", dropped), files: {} };
 		const save = async (drawing: unknown, openedArtifactId: string) => {
 			const response = await test.server.handleSaveDrawingRequest(
 				putDrawing(drawing, cookie, `${drawingUrl}?openedArtifactId=${openedArtifactId}`),
@@ -481,40 +483,49 @@ describe("Studio drawing Save", () => {
 			);
 			return { body: (await response.json()) as unknown, status: response.status };
 		};
+		const savedArtifact = async (
+			drawing: { elements: readonly Record<string, unknown>[] },
+			openedArtifactId: string,
+		) => {
+			const saved = await save(drawing, openedArtifactId);
+			expect(saved.status).toBe(200);
+			expect(storedDrawing()).toEqual(drawing);
+			return nestedString(saved.body, "diagram", "artifactId");
+		};
 		const storedDrawing = () =>
 			JSON.parse(String(test.bucket.objects.get(studioDrawingKey("dia_saved")))) as unknown;
 
-		const moved = await save(canvas, generated);
-		expect(moved.status).toBe(200);
-		const pinned = nestedString(moved.body, "diagram", "artifactId");
+		const pinned = await savedArtifact(canvas, generated);
 		expect(pinned).not.toBe(generated);
 		const document = Schema.decodeUnknownSync(StoredFlowchartDocumentSchema)(
 			await readFormat(pinned, "document"),
 		);
 		expect(document.spec.nodes["pack"]).toMatchObject({ position: dropped });
 		expect(document.spec.nodes["take"]).not.toHaveProperty("position");
+		expect(await savedArtifact(canvas, pinned)).toBe(pinned);
 
-		// The pinned layout moved the other step, but it still matches the drawing
-		// this editor saved, so saving that drawing again pins nothing more.
-		const again = await save(canvas, pinned);
-		expect(nestedString(again.body, "diagram", "artifactId")).toBe(pinned);
-
-		const noted = {
-			...canvas,
-			elements: [
-				...canvas.elements.map((element) =>
-					element.id === "node:ship" ? { ...element, x: 40, y: 40 } : element,
-				),
+		// Each canvas below also drags a step, but holds a change the document cannot,
+		// so only the drawing is saved.
+		const shipDropped = { x: right + 200, y: Number(ship?.["y"]) + 200 };
+		const unmapped = [
+			withStep(canvas.elements, "node:ship", { ...shipDropped, strokeColor: "#e03131" }),
+			withStep(canvas.elements, "node:ship", {
+				...shipDropped,
+				width: Number(ship?.["width"]) + 120,
+			}),
+			// The pinned layout moves the step it was dropped onto.
+			withStep(canvas.elements, "node:ship", { x: Number(pack?.["x"]), y: Number(pack?.["y"]) }),
+			[
+				...withStep(canvas.elements, "node:ship", shipDropped),
 				{ id: "note", type: "text", text: "Ask finance", x: 0, y: 0, width: 80, height: 20 },
 			],
-		};
-		const kept = await save(noted, pinned);
-		expect(nestedString(kept.body, "diagram", "artifactId")).toBe(pinned);
-		expect(storedDrawing()).toEqual(noted);
+		];
+		for (const elements of unmapped)
+			expect(await savedArtifact({ ...canvas, elements }, pinned)).toBe(pinned);
 
 		const stale = await save(canvas, generated);
 		expect(stale).toMatchObject({ status: 409, body: { code: "conflict" } });
-		expect(storedDrawing()).toEqual(noted);
+		expect(storedDrawing()).toEqual({ ...canvas, elements: unmapped.at(-1) });
 	});
 
 	it("rejects a drawing over the size limit before reading it", async () => {
