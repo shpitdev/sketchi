@@ -1,18 +1,27 @@
-export * from "./flowchart";
-export { buildCanonicalDocument, canonicalDocumentFromDiagram } from "./build/build-document";
-export type { ObservableCodeModeResult } from "./build/operation-metrics";
-export { buildFamily, type HostedBuild } from "./build/run-family-build";
-export type { CanvasInput } from "./canvas/canvas-input";
-export {
-	families,
-	familyForType,
-	type CanonicalDiagram,
-	type CanonicalDiagramDocument,
-	type DiagramFamilies,
+import {
+	families as registeredFamilies,
 	type DiagramFamily,
 	type DiagramTypeValue,
-	type FamilyBuildResult,
 } from "./family-registry";
+
+export * from "./flowchart";
+export { buildCanonicalDocument, canonicalDocumentFromDiagram } from "./build/build-document";
+export type {
+	CanonicalDiagram,
+	CanonicalDiagramDocument,
+	DiagramTypeValue,
+	FamilyBuildResult,
+} from "./family-registry";
+
+export type FamilySummary = {
+	readonly [Type in DiagramTypeValue]: {
+		readonly type: Type;
+		readonly operation: Extract<DiagramFamily, { readonly type: Type }>["operation"];
+		readonly label: string;
+	};
+}[DiagramTypeValue];
+
+export const families: readonly FamilySummary[] = registeredFamilies;
 export { createCanvas } from "./canvas/create-canvas";
 export * from "./canvas/create-canvas-schemas";
 export { applyDiagramPatch } from "./patch/apply-patch";
@@ -58,10 +67,6 @@ export type {
 	SequenceValidationError,
 	SequenceValidationIssue,
 } from "./families/sequence/document";
-export type {
-	SequenceLifelineStructureNode,
-	SequenceLifelineStructureScene,
-} from "./families/sequence/render";
 export type {
 	StateMachineDiagram,
 	StateMachineValidationError,

@@ -2,7 +2,7 @@ import { inputIssues, formatContractSchemaError } from "../../build/request-issu
 import { Array, Effect, Record, Result, Schema } from "effect";
 import { type CanvasSpec } from "@sketchi/drawing";
 import { familyBuildContracts } from "../../build/family-build-contracts";
-import { familyBuildPipeline, type FamilyBuildPipeline } from "../../build/family-build-pipeline";
+import { familyBuildPipeline } from "../../build/family-build-pipeline";
 import { alwaysRenders, keepQuality } from "../../build/family-build-steps";
 import { BuildIssue } from "../../build/build-issue";
 import { qualityIssues } from "../../build/quality-report";
@@ -223,11 +223,7 @@ function flowchartWarnings(
 	];
 }
 
-export const flowchartBuild: FamilyBuildPipeline<
-	typeof flowchartContracts,
-	FlowchartValidationError | Schema.SchemaError,
-	BuildIconSource
-> = familyBuildPipeline(flowchartContracts, {
+export const flowchartBuild = familyBuildPipeline(flowchartContracts, {
 	prepare: moveRequestOutOfSpec,
 	toDiagram: resolveFlowchartIcons,
 	assess: assessFlowchartQuality,

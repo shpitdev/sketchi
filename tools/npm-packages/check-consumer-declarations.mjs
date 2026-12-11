@@ -8,7 +8,6 @@ export async function checkConsumerDeclarations(cwd, packageName, { skipLibCheck
 	);
 	const sources = resolve(cwd, "declaration-consumer");
 	await mkdir(sources);
-	// An entry must be able to name its inferred types without imports from another entry.
 	const files = await Promise.all(
 		Object.keys(manifest.exports).map(async (subpath, index) => {
 			const specifier = subpath === "." ? packageName : `${packageName}${subpath.slice(1)}`;
@@ -53,20 +52,29 @@ export async function checkConsumerDeclarations(cwd, packageName, { skipLibCheck
 		await appendFile(file, `${lines.join("\n")}\n`);
 	}
 	for (const [mode, resolution] of Object.entries(modes)) {
-		const program = ts.createProgram(files, {
-			...options,
-			...resolution,
-			outDir: resolve(sources, mode),
-		});
-		const checked = ts.getPreEmitDiagnostics(program);
-		const diagnostics = checked.length ? checked : program.emit().diagnostics;
-		if (diagnostics.length) {
-			const details = ts.formatDiagnosticsWithColorAndContext(diagnostics, {
-				getCanonicalFileName: (file) => file,
-				getCurrentDirectory: () => cwd,
-				getNewLine: () => "\n",
-			});
-			throw new Error(`${packageName} consumer declaration emit failed (${mode}):\n${details}`);
+		const compilerOptions = { ...options, ...resolution, outDir: resolve(sources, mode) };
+		const host = ts.createCompilerHost(compilerOptions);
+		const parsed = new Map();
+		const getSourceFile = host.getSourceFile.bind(host);
+		host.getSourceFile = (fileName, ...rest) => {
+			if (!parsed.has(fileName)) parsed.set(fileName, getSourceFile(fileName, ...rest));
+			return parsed.get(fileName);
+		};
+		for (const file of files) {
+			// Compiled alone, so a type this entry cannot name is not borrowed from a sibling entry.
+			const program = ts.createProgram([file], compilerOptions, host);
+			const checked = ts.getPreEmitDiagnostics(program);
+			const diagnostics = checked.length ? checked : program.emit().diagnostics;
+			if (diagnostics.length) {
+				const details = ts.formatDiagnosticsWithColorAndContext(diagnostics, {
+					getCanonicalFileName: (name) => name,
+					getCurrentDirectory: () => cwd,
+					getNewLine: () => "\n",
+				});
+				throw new Error(
+					`${packageName} consumer declaration emit failed (${mode}, ${file}):\n${details}`,
+				);
+			}
 		}
 		process.stdout.write(`${packageName} consumer declaration emit passed (${mode})\n`);
 	}
