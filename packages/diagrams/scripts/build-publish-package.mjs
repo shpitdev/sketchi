@@ -19,6 +19,13 @@ const entries = {
 	drawing: fromWorkspace("@sketchi/drawing"),
 	"drawing/excalidraw": fromWorkspace("@sketchi/drawing/excalidraw"),
 };
+const namespaces = {
+	Flowchart: "flowchart",
+	Client: "client",
+	CodeMode: "code-mode",
+	Drawing: "drawing",
+	Excalidraw: "drawing/excalidraw",
+};
 const dependencies = {
 	"fractional-indexing": dependenciesOf("drawing")["fractional-indexing"],
 };
@@ -41,19 +48,24 @@ function checkContents(output) {
 				throw new Error(`Unexpected external import ${imported}`);
 		}
 	}
-	const seen = new Set();
-	function checkFlowchart(fileName) {
-		const chunk = byName.get(fileName);
-		if (!chunk || seen.has(fileName)) return;
-		seen.add(fileName);
-		const leak = chunk.moduleIds.find((id) =>
-			/\/families\/(?!(?:flowchart|orthogonal-routes)\/)[^/]+\/|\/family-registry\.js/.test(id),
-		);
-		if (leak) throw new Error(`The published flowchart host pulls in ${leak}`);
-		for (const child of [...chunk.imports, ...chunk.dynamicImports]) checkFlowchart(child);
-	}
-	for (const entry of ["flowchart", "code-mode", "drawing", "drawing/excalidraw"])
+	for (const entry of ["flowchart", "code-mode", "drawing", "drawing/excalidraw"]) {
+		const seen = new Set();
+		function checkFlowchart(fileName) {
+			const chunk = byName.get(fileName);
+			if (!chunk || seen.has(fileName)) return;
+			seen.add(fileName);
+			const leak = chunk.moduleIds.find(
+				(id) =>
+					/\/families\/(?!(?:flowchart|orthogonal-routes)\/)[^/]+\/|\/family-registry\.js$/.test(
+						id,
+					) ||
+					(entry === "flowchart" && /\/diagrams\/dist\/(?:client|code-mode)(?:\.js$|\/)/.test(id)),
+			);
+			if (leak) throw new Error(`The published ${entry} entry pulls in ${leak}`);
+			for (const child of [...chunk.imports, ...chunk.dynamicImports]) checkFlowchart(child);
+		}
 		checkFlowchart(`${entry}.js`);
+	}
 }
 
 const catalogRequire = createRequire(fromWorkspace("@sketchi/icon-catalog"));
@@ -166,6 +178,12 @@ try {
 }
 await writeThirdPartyNotices(bundled);
 
+const rootEntry = Object.entries(namespaces)
+	.map(([namespace, entry]) => `export * as ${namespace} from "./${entry}.js";\n`)
+	.join("");
+await writeFile(resolve(dist, "index.js"), rootEntry);
+await writeFile(resolve(dist, "index.d.ts"), rootEntry);
+
 const manifest = {
 	name: "@shpitdev/sketchi",
 	version: "0.1.0",
@@ -178,12 +196,15 @@ const manifest = {
 	},
 	type: "module",
 	sideEffects: false,
-	exports: Object.fromEntries(
-		Object.keys(entries).map((entry) => [
-			`./${entry}`,
-			{ types: `./${entry}.d.ts`, default: `./${entry}.js` },
-		]),
-	),
+	exports: {
+		".": { types: "./index.d.ts", default: "./index.js" },
+		...Object.fromEntries(
+			Object.keys(entries).map((entry) => [
+				`./${entry}`,
+				{ types: `./${entry}.d.ts`, default: `./${entry}.js` },
+			]),
+		),
+	},
 	files: ["*.js", "*.d.ts", "chunks", "drawing", "THIRD-PARTY-NOTICES.md"],
 	dependencies,
 	peerDependencies: { effect: "^4.0" },

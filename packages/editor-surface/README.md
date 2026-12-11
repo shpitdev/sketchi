@@ -16,6 +16,8 @@ Import Excalidraw's stylesheet for its controls and Sketchi's stylesheet for the
 
 Each callback reports the current difference from that spec, not the latest action. An empty `edits` array clears earlier changes when a user reverts them. Keep `unrecognizedElements` if you want to preserve additions such as freehand strokes, and deduplicate repeated results in your host before updating state or saving.
 
+Excalidraw's upstream stylesheet is global: it defines `:root` z-index tokens and styles classes such as `.footer-center`, so avoid reusing those class names in your host app.
+
 ```tsx
 import { DrawingEditor, type DrawingEditorProps } from "@shpitdev/sketchi-editor";
 import "@excalidraw/excalidraw/index.css";

@@ -5,8 +5,10 @@ import { isBuiltin } from "node:module";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { build as esbuild } from "esbuild";
 import { rolldown } from "rolldown";
 import ts from "typescript";
+import { build as vite } from "vite";
 
 const distribution = fileURLToPath(new URL("../../../.memory/npm-packages/dist", import.meta.url));
 const host = new URL("./published-flowchart-host.mts", import.meta.url);
@@ -15,6 +17,7 @@ const { version: pinnedEffect } = JSON.parse(
 	await readFile(new URL(import.meta.resolve("effect/package.json")), "utf8"),
 );
 const temporary = await mkdtemp(resolve(tmpdir(), "sketchi-published-"));
+const esbuildNamespaceBudget = 15 * 1024;
 
 function run(command, args, cwd, stdout = "pipe") {
 	return execFileSync(command, args, {
@@ -77,20 +80,20 @@ async function checkUsedDependencies(consumer, pack) {
 	}
 }
 
+const rejectBrowserBuiltins = {
+	name: "sketchi:no-browser-builtins",
+	resolveId(id) {
+		if (isBuiltin(id)) this.error(`The published browser host imports ${id}`);
+		return null;
+	},
+};
+
 async function checkBrowserBundle(cwd) {
 	const bundle = await rolldown({
 		cwd,
 		input: resolve(cwd, "host.mts"),
 		platform: "browser",
-		plugins: [
-			{
-				name: "sketchi:no-browser-builtins",
-				resolveId(id) {
-					if (isBuiltin(id)) this.error(`The published browser host imports ${id}`);
-					return null;
-				},
-			},
-		],
+		plugins: [rejectBrowserBuiltins],
 		onLog(level, log, handler) {
 			handler(log.code === "UNRESOLVED_IMPORT" ? "error" : level, log);
 		},
@@ -110,6 +113,122 @@ async function checkBrowserBundle(cwd) {
 	} finally {
 		await bundle.close();
 	}
+}
+
+async function bundleWithEsbuild(cwd, entry) {
+	const {
+		metafile,
+		outputFiles: [file],
+	} = await esbuild({
+		absWorkingDir: cwd,
+		entryPoints: [entry],
+		platform: "browser",
+		format: "esm",
+		target: "es2024",
+		bundle: true,
+		minify: true,
+		metafile: true,
+		write: false,
+	});
+	const [output] = Object.values(metafile.outputs);
+	if (Object.keys(metafile.outputs).length !== 1 || output.imports.length)
+		throw new Error("Expected a standalone esbuild browser bundle.");
+	return {
+		code: file.text,
+		resolvedModules: new Set(Object.keys(metafile.inputs)),
+		modules: new Set(
+			Object.keys(output.inputs).filter((id) => output.inputs[id].bytesInOutput > 0),
+		),
+	};
+}
+
+async function bundleWithVite(cwd, entry) {
+	const { output } = await vite({
+		root: cwd,
+		configFile: false,
+		mode: "production",
+		logLevel: "warn",
+		plugins: [rejectBrowserBuiltins],
+		build: {
+			rolldownOptions: { input: entry },
+			modulePreload: false,
+			target: "es2024",
+			minify: true,
+			write: false,
+		},
+	});
+	const [chunk] = output;
+	if (
+		output.length !== 1 ||
+		chunk.type !== "chunk" ||
+		chunk.imports.length ||
+		chunk.dynamicImports.length
+	)
+		throw new Error("Expected a standalone Vite browser bundle.");
+	return {
+		code: chunk.code,
+		modules: new Set(
+			Object.keys(chunk.modules).filter((id) => chunk.modules[id].renderedLength > 0),
+		),
+	};
+}
+
+async function checkFlowchartBundles(cwd) {
+	const entry = resolve(cwd, "flowchart-only.mjs");
+	const host = resolve(cwd, "browser.mjs");
+	const mismatches = [];
+	for (const [name, bundle] of Object.entries({
+		esbuild: bundleWithEsbuild,
+		Vite: bundleWithVite,
+	})) {
+		async function flowchartBundle(fromRoot) {
+			const imports = fromRoot
+				? 'import { Flowchart } from "@shpitdev/sketchi";'
+				: 'import { buildFlowchart, ArtifactStorageMemory, makeBuildRuntimeEnvironmentLayer } from "@shpitdev/sketchi/flowchart";';
+			const api = fromRoot ? "Flowchart." : "";
+			await writeFile(
+				entry,
+				`
+				${imports}
+				import { Effect, Layer } from "effect";
+				const built = await Effect.runPromise(${api}buildFlowchart({
+					spec: { title: "Order", nodes: { cart: "Cart", pay: "Pay" }, edges: [["cart", "pay"]] },
+				}).pipe(Effect.provide(Layer.mergeAll(
+					${api}ArtifactStorageMemory,
+					${api}makeBuildRuntimeEnvironmentLayer(),
+				))));
+				if (!built.ok) throw new Error("The browser host could not build a flowchart");
+			`,
+			);
+			const bundled = await bundle(cwd, entry);
+			await writeFile(host, bundled.code);
+			run(process.execPath, [host], cwd, "inherit");
+			return bundled;
+		}
+		const subpath = await flowchartBundle(false);
+		const root = await flowchartBundle(true);
+		const rootBytes = Buffer.byteLength(root.code);
+		const subpathBytes = Buffer.byteLength(subpath.code);
+		process.stdout.write(
+			`${name} flowchart-only browser bundle: ${rootBytes} bytes root, ${subpathBytes} bytes subpath (minified, including Effect)\n`,
+		);
+
+		// esbuild may keep unused Flowchart exports, but only from the checked subpath closure.
+		const permitted = subpath.resolvedModules ?? subpath.modules;
+		const extra = root.modules.difference(permitted);
+		const missing = subpath.resolvedModules ? new Set() : subpath.modules.difference(root.modules);
+		if (!root.modules.size || extra.size || missing.size) {
+			mismatches.push(
+				`${name} flowchart graph mismatch. Extra: ${[...extra].join(", ")}; missing: ${[...missing].join(", ")}`,
+			);
+		}
+		if (name === "esbuild" && rootBytes - subpathBytes > esbuildNamespaceBudget) {
+			mismatches.push(
+				`esbuild root import adds ${rootBytes - subpathBytes} bytes (limit ${esbuildNamespaceBudget}).`,
+			);
+		}
+	}
+	if (mismatches.length) throw new Error(mismatches.join("\n"));
 }
 
 try {
@@ -157,10 +276,19 @@ try {
 				"-e",
 				`
 			import './host.mjs';
-			import { buildFlowchart as clientBuild } from '@shpitdev/sketchi/client';
-			import { buildFlowchart } from '@shpitdev/sketchi/flowchart';
+			import * as root from '@shpitdev/sketchi';
+			import * as client from '@shpitdev/sketchi/client';
+			import * as codeMode from '@shpitdev/sketchi/code-mode';
+			import * as drawing from '@shpitdev/sketchi/drawing';
+			import * as excalidraw from '@shpitdev/sketchi/drawing/excalidraw';
+			import * as flowchart from '@shpitdev/sketchi/flowchart';
 			import effect from 'effect/package.json' with { type: 'json' };
-			if (clientBuild !== buildFlowchart) throw new Error('Entry points load different flowchart modules');
+			for (const [name, subpath] of Object.entries({
+				Client: client, CodeMode: codeMode, Drawing: drawing, Excalidraw: excalidraw, Flowchart: flowchart,
+			})) {
+				if (root[name] !== subpath) throw new Error(name + ' does not re-export its subpath');
+			}
+			if (client.buildFlowchart !== flowchart.buildFlowchart) throw new Error('Entry points load different flowchart modules');
 			if (effect.version !== process.argv[1]) throw new Error('Unexpected installed Effect version');
 		`,
 				version,
@@ -169,7 +297,27 @@ try {
 			"inherit",
 		);
 		process.stdout.write(`Node and published declarations passed on Effect ${version}\n`);
-		if (version === pinnedEffect) await checkBrowserBundle(cwd);
+		if (version === pinnedEffect) {
+			run(
+				process.execPath,
+				[
+					tsc,
+					"--module",
+					"ESNext",
+					"--moduleResolution",
+					"Bundler",
+					"--target",
+					"ES2024",
+					"--strict",
+					"--noEmit",
+					"host.mts",
+				],
+				cwd,
+				"inherit",
+			);
+			await checkBrowserBundle(cwd);
+			await checkFlowchartBundles(cwd);
+		}
 	}
 } finally {
 	await rm(temporary, { force: true, recursive: true });
