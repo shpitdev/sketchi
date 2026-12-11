@@ -129,6 +129,10 @@ try {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sketchi editor package smoke</title>
+<style>
+  :root { --accent: #305e7a; }
+  body { margin: 24px; background-color: #eff6ff; font-family: system-ui, sans-serif; }
+</style>
 <div id="root"></div>
 <script type="module" src="/main.tsx"></script>
 </html>\n`,
@@ -137,11 +141,18 @@ try {
 	const [consumer] = JSON.parse(run("pnpm", ["list", "--prod", "--depth", "Infinity", "--json"]));
 	checkForWorkspaceDependencies(consumer);
 	await checkUsedDependencies(consumer, tarballs);
+	const publishedEditor = installedDependencies(consumer)["@shpitdev/sketchi-editor"].path;
+	const readme = await readFile(resolve(publishedEditor, "README.md"), "utf8");
+	const example = /```tsx\n([\s\S]+?)\n```/.exec(readme)?.[1];
+	if (!example) throw new Error("Missing the published FlowchartEditor example.");
+	await writeFile(resolve(cwd, "readme-flowchart-editor.tsx"), example);
 
 	const hostRequire = createRequire(resolve(cwd, "package.json"));
 	const excalidraw = dirname(hostRequire.resolve("@excalidraw/excalidraw"));
 	await mkdir(resolve(cwd, "public"));
 	await cp(resolve(excalidraw, "fonts"), resolve(cwd, "public/fonts"), { recursive: true });
+	const fontLicense = "fonts/Excalifont/LICENSE";
+	await copyFile(resolve(publishedEditor, fontLicense), resolve(cwd, "public", fontLicense));
 	await writeFile(
 		resolve(cwd, "tsconfig.json"),
 		JSON.stringify({
@@ -150,6 +161,7 @@ try {
 				moduleResolution: "Bundler",
 				target: "ES2024",
 				jsx: "react-jsx",
+				types: ["vite/client"],
 				strict: true,
 				// Excalidraw 0.18.1 references unpublished declarations, including @excalidraw/math.
 				skipLibCheck: true,

@@ -4,16 +4,21 @@
 
 ## Serve the fonts
 
-Copy `node_modules/@excalidraw/excalidraw/dist/prod/fonts/` into your app's public directory as `fonts/`, keeping the family subdirectories intact. The editor defaults `window.EXCALIDRAW_ASSET_PATH` to `/`, so Excalidraw loads `/fonts/<Family>/<file>.woff2`. To serve Excalidraw's fonts elsewhere, set `window.EXCALIDRAW_ASSET_PATH` to the base URL **above** `fonts/` (for example, `/assets/excalidraw/`) before the first editor mounts or you call `loadExcalidraw()`. The Sketchi theme's Excalifont declarations still use `/fonts/`. Missing fonts can trigger Excalidraw's CDN fallback. The editor tarball does not include the fonts.
+Copy `node_modules/@excalidraw/excalidraw/dist/prod/fonts/` into your app's public directory as `fonts/`, keeping the family subdirectories intact. Copy `node_modules/@shpitdev/sketchi-editor/fonts/Excalifont/LICENSE` next to the `.woff2` files in `fonts/Excalifont/`. The editor package ships the Excalifont license but not the fonts.
+
+The editor defaults `window.EXCALIDRAW_ASSET_PATH` to `/`, so Excalidraw loads `/fonts/<Family>/<file>.woff2`. To use another base URL, set it to the URL **above** `fonts/` (for example, `/assets/excalidraw/`) before the first editor mounts or you call `loadExcalidraw()`. Missing fonts can trigger Excalidraw's CDN fallback.
 
 With TypeScript, use `skipLibCheck: true`: Excalidraw 0.18.1's declarations reference files it does not publish. Your app code can still use `strict: true`.
 
 ## Read edits from the canvas
 
-Pass the decoded Excalidraw scene and the stored flowchart's `spec` to your editor. The callback can run for the same edits more than once; deduplicate them in your host before updating state or saving. Keep elements the reader does not recognize separately if you want to preserve freehand additions.
+Import Excalidraw's stylesheet for its controls and Sketchi's stylesheet for the canvas wrapper. Pass the decoded Excalidraw scene and the stored flowchart's `spec` to the editor.
+
+Each callback reports the current difference from that spec, not the latest action. An empty `edits` array clears earlier changes when a user reverts them. Keep `unrecognizedElements` if you want to preserve additions such as freehand strokes, and deduplicate repeated results in your host before updating state or saving.
 
 ```tsx
 import { DrawingEditor, type DrawingEditorProps } from "@shpitdev/sketchi-editor";
+import "@excalidraw/excalidraw/index.css";
 import "@shpitdev/sketchi-editor/styles.css";
 import { flowchartEditsFromExcalidraw } from "@shpitdev/sketchi/flowchart";
 
@@ -33,10 +38,7 @@ export function FlowchartEditor({
     <DrawingEditor
       title="Order flow"
       scene={scene}
-      onSceneChange={({ elements }) => {
-        const changes = flowchartEditsFromExcalidraw(flowchart, elements);
-        if (changes.edits.length) onEdits(changes);
-      }}
+      onSceneChange={({ elements }) => onEdits(flowchartEditsFromExcalidraw(flowchart, elements))}
     />
   );
 }

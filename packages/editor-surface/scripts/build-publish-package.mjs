@@ -101,15 +101,25 @@ const manifest = {
 		".": { types: "./index.d.ts", default: "./index.js" },
 		"./styles.css": { types: "./styles.d.ts", default: "./styles.css" },
 	},
-	files: ["index.js", "index.d.ts", "styles.d.ts", "*.css", "THIRD-PARTY-NOTICES.md"],
+	files: [
+		"index.js",
+		"index.d.ts",
+		"styles.d.ts",
+		"styles.css",
+		"fonts/Excalifont/LICENSE",
+		"THIRD-PARTY-NOTICES.md",
+	],
 	peerDependencies: peers,
 	publishConfig: { access: "public" },
 };
 await writeFile(resolve(dist, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 await writeFile(resolve(dist, "styles.d.ts"), "export {};\n");
-for (const name of ["styles.css", "theme.css"]) {
-	await copyFile(resolve(editor, "src", name), resolve(dist, name));
-}
+await copyFile(resolve(editor, "src/canvas.css"), resolve(dist, "styles.css"));
+await mkdir(resolve(dist, "fonts/Excalifont"), { recursive: true });
+await copyFile(
+	resolve(editor, "public/fonts/Excalifont/LICENSE"),
+	resolve(dist, "fonts/Excalifont/LICENSE"),
+);
 await copyFile(resolve(editor, "README.md"), resolve(dist, "README.md"));
 await copyFile(resolve(workspace, "LICENSE"), resolve(dist, "LICENSE"));
 process.stdout.write(`${dist}\n`);

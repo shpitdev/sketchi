@@ -1,18 +1,16 @@
 /* oxlint-disable effecttsgo/any-unknown-in-error-context -- The package smoke type-checks these imports against the installed tarballs, not the workspace. */
-import { DrawingEditor, type DrawingEditorProps } from "@shpitdev/sketchi-editor";
-import "@shpitdev/sketchi-editor/styles.css";
 import { ExcalidrawFile } from "@shpitdev/sketchi/drawing/excalidraw";
 import {
 	ArtifactStorageMemory,
 	StoredFlowchartDocumentSchema,
 	buildFlowchart,
-	flowchartEditsFromExcalidraw,
 	getArtifact,
 	makeBuildRuntimeEnvironmentLayer,
 } from "@shpitdev/sketchi/flowchart";
 import { Effect, Layer, Schema } from "effect";
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { createRoot } from "react-dom/client";
+import { FlowchartEditor } from "./readme-flowchart-editor";
 
 let nextId = 0;
 const services = Layer.mergeAll(
@@ -36,16 +34,18 @@ const storedFlowchart = Effect.gen(function* () {
 }).pipe(Effect.provide(services));
 
 function App({ spec, scene }: Effect.Success<typeof storedFlowchart>) {
-	const [edits, setEdits] = useState("[]");
-	const onSceneChange = useCallback<NonNullable<DrawingEditorProps["onSceneChange"]>>(
-		({ elements }) => setEdits(JSON.stringify(flowchartEditsFromExcalidraw(spec, elements).edits)),
-		[spec],
-	);
+	const [changes, setChanges] = useState<string>();
 	return (
-		<main style={{ maxWidth: 950, margin: "32px auto", padding: "0 16px" }}>
+		<main style={{ maxWidth: 918, margin: "32px auto", padding: "0 16px" }}>
 			<h1>Order flow</h1>
-			<DrawingEditor title="Order canvas" scene={scene} onSceneChange={onSceneChange} />
-			<output aria-label="Flowchart edits">{edits}</output>
+			<FlowchartEditor
+				scene={scene}
+				flowchart={spec}
+				onEdits={(changes) => setChanges(JSON.stringify(changes))}
+			/>
+			<output aria-label="Flowchart changes" style={{ overflowWrap: "anywhere" }}>
+				{changes}
+			</output>
 		</main>
 	);
 }
