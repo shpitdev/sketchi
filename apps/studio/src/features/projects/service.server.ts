@@ -161,8 +161,8 @@ export interface StudioProjectsShape {
 		readonly diagramId: string;
 		readonly drawing: StudioDrawing;
 		/** The diagram's artifact when the saving editor opened it. */
-		/** The drawing revision the saving editor opened; absent for a never-revised diagram. */
-		readonly openedRevision: string | undefined;
+		/** The drawing revision the saving editor opened. */
+		readonly openedRevision: string;
 		readonly session: StudioOwner;
 	}) => Effect.Effect<StudioDiagramSummary, StudioProjectsError>;
 }
@@ -206,10 +206,8 @@ function studioDiagramRecordKey(diagramId: string): string {
 	return `${STUDIO_PREFIX}/diagrams/${keySegment(diagramId)}.json`;
 }
 
-/** Diagrams saved before drawing revisions keep their one drawing at the unrevised key. */
-export function studioDrawingKey(diagramId: string, revision: string | undefined): string {
-	const diagram = `${STUDIO_PREFIX}/drawings/${keySegment(diagramId)}`;
-	return revision === undefined ? `${diagram}.json` : `${diagram}/${keySegment(revision)}.json`;
+export function studioDrawingKey(diagramId: string, revision: string): string {
+	return `${STUDIO_PREFIX}/drawings/${keySegment(diagramId)}/${keySegment(revision)}.json`;
 }
 
 function projectSummary(record: StudioProjectRecord): StudioProjectSummary {
@@ -457,7 +455,7 @@ export const StudioProjectsLive = Layer.effect(
 		const saveDrawing = Effect.fn("studioPersistence.projects.saveDrawing")(function* (input: {
 			readonly diagramId: string;
 			readonly drawing: StudioDrawing;
-			readonly openedRevision: string | undefined;
+			readonly openedRevision: string;
 			readonly session: StudioOwner;
 		}) {
 			const { diagram, etag } = yield* readOwnedDiagram(input.session, input.diagramId);
@@ -510,6 +508,7 @@ export const StudioProjectsLive = Layer.effect(
 				const diagram = StudioDiagramRecord.make({
 					artifactDiagramId: sourceArtifact.diagramId,
 					artifactId: input.artifactId,
+					drawingRevision: recordFactory.createId("rev"),
 					createdAt,
 					id: diagramId,
 					owner: input.session,

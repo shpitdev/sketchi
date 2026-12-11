@@ -2,6 +2,7 @@ import { NodeRuntime } from "@effect/platform-node";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Console, Effect, Layer } from "effect";
 import { CliError, Command } from "effect/cli";
+import { SecureRandom } from "effect/crypto";
 import { FetchHttpClient } from "effect/http";
 
 import { ops } from "./commands";
@@ -25,8 +26,10 @@ const main = Command.run(ops, { version: "0.0.0" }).pipe(
 				return Console.error(`ops: ${error.message}`).pipe(Effect.andThen(setExitCode(1)));
 		}
 	}),
-	// @effect-diagnostics-next-line strictEffectProvide:off -- The ops entry point provides its Node services and Fetch transport before runMain.
-	Effect.provide(Layer.mergeAll(NodeServices.layer, FetchHttpClient.layer)),
+	// @effect-diagnostics-next-line strictEffectProvide:off -- The ops entry point provides its Node services, Fetch transport and random source before runMain.
+	Effect.provide(
+		Layer.mergeAll(NodeServices.layer, FetchHttpClient.layer, SecureRandom.layerWebCrypto),
+	),
 );
 
 NodeRuntime.runMain(main, { disableErrorReporting: true });

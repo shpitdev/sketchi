@@ -3,6 +3,10 @@ import { Argument, Command, Flag } from "effect/cli";
 
 import { HELP, runGate } from "./ci-local/gate";
 import { DEFAULT_ENDPOINT, runSanity } from "./sanity";
+import {
+	MIGRATE_DRAWING_REVISIONS_HELP,
+	migrateDrawingRevisions,
+} from "./studio/migrate-drawing-revisions";
 import { printResources } from "./telemetry/catalog";
 import { openDuckdb } from "./telemetry/db";
 
@@ -70,7 +74,30 @@ const telemetry = Command.make("telemetry").pipe(
 	]),
 );
 
+const studio = Command.make("studio").pipe(
+	Command.withShortDescription("Studio stored data."),
+	Command.withSubcommands([
+		Command.make(
+			"migrate-drawing-revisions",
+			{
+				bucket: Flag.String("bucket").pipe(
+					Flag.withDescription("R2 bucket holding Studio records (studio/ prefix)."),
+				),
+				apply: Flag.Boolean("apply").pipe(
+					Flag.withDefault(false),
+					Flag.withDescription("Perform the plan instead of printing it."),
+				),
+				keepOldKeys: Flag.Boolean("keep-old-keys").pipe(
+					Flag.withDefault(false),
+					Flag.withDescription("Copy drawings without deleting their old keys."),
+				),
+			},
+			migrateDrawingRevisions,
+		).pipe(Command.withDescription(MIGRATE_DRAWING_REVISIONS_HELP)),
+	]),
+);
+
 export const ops = Command.make("ops").pipe(
 	Command.withDescription("Sketchi operator commands."),
-	Command.withSubcommands([ciLocal, sanity, db, telemetry]),
+	Command.withSubcommands([ciLocal, sanity, db, telemetry, studio]),
 );

@@ -238,12 +238,13 @@ describe("Studio drawing Save", () => {
 	const sessionId = "anon_abcdefghijklmnop";
 	const cookie = { Cookie: `sketchi_studio_session=${sessionId}` };
 	const drawingUrl = "https://studio.test/api/studio/diagrams/dia_saved/drawing";
-	const saveUrl = (openedRevision?: string) =>
-		openedRevision === undefined ? drawingUrl : `${drawingUrl}?openedRevision=${openedRevision}`;
+	// A diagram's first revision is created with it; this server names it rev_test_0.
+	const saveUrl = (openedRevision = "rev_test_0") =>
+		`${drawingUrl}?openedRevision=${openedRevision}`;
 	const recordKey = "studio/diagrams/dia_saved.json";
 	const savedRevision = (bucket: MemoryStudioObjectBucket) => {
 		const record = JSON.parse(String(bucket.objects.get(recordKey))) as {
-			drawingRevision?: string;
+			drawingRevision: string;
 		};
 		return record.drawingRevision;
 	};
@@ -395,7 +396,7 @@ describe("Studio drawing Save", () => {
 		);
 		expect(result.status).toBe(500);
 		expect(write.mock.calls.map(([key]) => key)).toEqual([
-			studioDrawingKey("dia_saved", "rev_test_1"),
+			studioDrawingKey("dia_saved", "rev_test_2"),
 		]);
 		const read = await server.handleGetDrawingRequest(
 			requestWithSession(drawingUrl, sessionId),
@@ -424,7 +425,7 @@ describe("Studio drawing Save", () => {
 		expect((await server.handleSaveDrawingRequest(putDrawing(drawing), "dia_saved")).status).toBe(
 			500,
 		);
-		expect(savedRevision(bucket)).toBeUndefined();
+		expect(savedRevision(bucket)).toBe("rev_test_0");
 		const notFound = await server.handleGetDrawingRequest(
 			requestWithSession(drawingUrl, sessionId),
 			"dia_saved",
