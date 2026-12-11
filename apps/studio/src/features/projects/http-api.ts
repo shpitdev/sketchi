@@ -43,14 +43,22 @@ const failure = <const Status extends number>(status: Status) =>
 	).pipe(HttpApiSchema.status(status));
 const StudioBadRequest = failure(400);
 const StudioMissing = failure(404);
+const StudioConflict = failure(409);
 const StudioInvalidScene = failure(422);
 const StudioUnavailable = failure(500);
 export type StudioFailure =
 	| typeof StudioBadRequest.Type
 	| typeof StudioMissing.Type
+	| typeof StudioConflict.Type
 	| typeof StudioInvalidScene.Type
 	| typeof StudioUnavailable.Type;
-const failures = [StudioBadRequest, StudioMissing, StudioInvalidScene, StudioUnavailable];
+const failures = [
+	StudioBadRequest,
+	StudioMissing,
+	StudioConflict,
+	StudioInvalidScene,
+	StudioUnavailable,
+];
 export const StudioHttpFailure = Schema.Union(failures);
 export class StudioSchemaErrors extends HttpApiMiddleware.Service<
 	StudioSchemaErrors,
@@ -91,6 +99,7 @@ export const StudioHttpApi = HttpApi.make("StudioProjectsApi").add(
 			}),
 			HttpApiEndpoint.put("save", "/api/studio/diagrams/:diagramId/drawing", {
 				params: diagramParams,
+				query: { openedArtifactId: Schema.NonEmptyString },
 				// Native Excalidraw optional properties may be undefined. This native codec
 				// preserves the existing JSON.stringify object wire by omitting those keys.
 				payload: jsonWire(StudioDrawing),

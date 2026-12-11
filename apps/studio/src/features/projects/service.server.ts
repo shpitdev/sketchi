@@ -40,7 +40,12 @@ import {
 	StudioObjectStore,
 	type StudioObjectMetadata,
 } from "./bucket.server";
-import { StudioNotFoundError, type StudioProjectsError } from "./errors.server";
+import {
+	StudioDrawingConflictError,
+	StudioNotFoundError,
+	type StudioProjectsError,
+} from "./errors.server";
+import { StudioFlowchartCanvasEdits } from "./flowchart-canvas-edits.server";
 import { ensureOwner } from "./session.server";
 import { StudioSourceArtifactStore } from "./source-artifacts.server";
 
@@ -152,11 +157,13 @@ export interface StudioProjectsShape {
 	readonly listProjects: (
 		session: StudioOwner,
 	) => Effect.Effect<StudioProjectSummary[], StudioProjectsError>;
-	readonly saveDrawing: (
-		session: StudioOwner,
-		diagramId: string,
-		drawing: StudioDrawing,
-	) => Effect.Effect<StudioDiagramSummary, StudioProjectsError>;
+	readonly saveDrawing: (input: {
+		readonly diagramId: string;
+		readonly drawing: StudioDrawing;
+		/** The diagram's artifact when the saving editor opened it. */
+		readonly openedArtifactId: string;
+		readonly session: StudioOwner;
+	}) => Effect.Effect<StudioDiagramSummary, StudioProjectsError>;
 }
 
 export class StudioProjects extends Context.Service<StudioProjects, StudioProjectsShape>()(
@@ -242,6 +249,7 @@ export const StudioProjectsLive = Layer.effect(
 	Effect.gen(function* () {
 		const objectStore = yield* StudioObjectStore;
 		const sourceArtifacts = yield* StudioSourceArtifactStore;
+		const flowchartCanvas = yield* StudioFlowchartCanvasEdits;
 		const recordFactory = yield* StudioRecordFactory;
 		const json = makeStudioJsonPersistence(objectStore);
 
@@ -429,14 +437,46 @@ export const StudioProjectsLive = Layer.effect(
 			return yield* json.read(studioDrawingKey(diagram.id), StudioDrawing, "diagram", diagram.id);
 		});
 
-		const saveDrawing = Effect.fn("studioPersistence.projects.saveDrawing")(function* (
-			session: StudioOwner,
-			diagramId: string,
-			drawing: StudioDrawing,
-		) {
-			const diagram = yield* readOwnedDiagram(session, diagramId);
-			const metadata = yield* json.put(studioDrawingKey(diagram.id), StudioDrawing, drawing);
-			return diagramSummary(diagram, metadata);
+		const saveDrawing = Effect.fn("studioPersistence.projects.saveDrawing")(function* (input: {
+			readonly diagramId: string;
+			readonly drawing: StudioDrawing;
+			readonly openedArtifactId: string;
+			readonly session: StudioOwner;
+		}) {
+			const diagram = yield* readOwnedDiagram(input.session, input.diagramId);
+			// Canvas edits are read against the drawing this editor opened. Another
+			// editor's document change would make that comparison pin the wrong steps.
+			if (diagram.artifactId !== input.openedArtifactId)
+				return yield* StudioDrawingConflictError.make({ diagramId: diagram.id });
+			const drawingKey = studioDrawingKey(diagram.id);
+			const artifactId = yield* flowchartCanvas.applyCanvasEdits({
+				artifactId: diagram.artifactId,
+				canvas: input.drawing,
+				openedDrawing: json
+					.read(drawingKey, StudioDrawing, "diagram", diagram.id)
+					.pipe(Effect.catchTag("StudioNotFoundError", () => Effect.succeed(undefined))),
+			});
+			if (artifactId === diagram.artifactId) {
+				const metadata = yield* json.put(drawingKey, StudioDrawing, input.drawing);
+				return diagramSummary(diagram, metadata);
+			}
+			const recordKey = studioDiagramRecordKey(diagram.id);
+			const edited = StudioDiagramRecord.make({
+				...diagram,
+				artifactId,
+				updatedAt: yield* recordFactory.now,
+			});
+			// The record moves first: if the drawing write then fails, restoring it lets
+			// the same editor retry the same edits.
+			yield* json.put(recordKey, StudioDiagramRecord, edited);
+			const metadata = yield* json
+				.put(drawingKey, StudioDrawing, input.drawing)
+				.pipe(
+					Effect.onError(() =>
+						json.put(recordKey, StudioDiagramRecord, diagram).pipe(Effect.ignore),
+					),
+				);
+			return diagramSummary(edited, metadata);
 		});
 
 		const createFromArtifact = Effect.fn("studioPersistence.projects.createFromArtifact")(
@@ -519,8 +559,7 @@ export const StudioProjectsLive = Layer.effect(
 				observeStudioPersistence("getProject", { projectId }, getProject(session, projectId)),
 			listProjects: (session) =>
 				observeStudioPersistence("listProjects", {}, listProjects(session)),
-			saveDrawing: (session, diagramId, drawing) =>
-				observeStudioPersistence("saveDrawing", {}, saveDrawing(session, diagramId, drawing)),
+			saveDrawing: (input) => observeStudioPersistence("saveDrawing", {}, saveDrawing(input)),
 		};
 	}),
 );
