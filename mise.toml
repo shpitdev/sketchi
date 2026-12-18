@@ -1,6 +1,6 @@
 # Exact project tools; native pnpm is selected directly without Corepack.
 [tools]
-node = "26.13.0"
+node = "26.15.1"
 "aqua:pnpm/pnpm" = "12.16.1"
 duckdb = "1.5.5"
 actionlint = "1.7.12"
