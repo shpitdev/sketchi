@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useBlocker } from "@tanstack/react-router";
 import { useAtomValue } from "@effect/atom-react";
 import { type CanvasSpec } from "@sketchi/drawing";
 import {
@@ -74,6 +74,11 @@ function ReadyEditor({ artifactId, scene }: { artifactId: string; scene: CanvasS
 		latestScene.current = next;
 		setDirty(!isSameDrawing(next, openedScene.current));
 	}, []);
+	useBlocker({
+		disabled: !dirty,
+		shouldBlockFn: () =>
+			!window.confirm("Leave this page? Changes you haven't downloaded will be lost."),
+	});
 	const onDownload = (event: MouseEvent<HTMLAnchorElement>) => {
 		if (!dirty) return;
 		event.preventDefault();
