@@ -26,7 +26,7 @@ import { convertSceneToExcalidraw, validateExcalidrawScene } from "@sketchi/draw
 import { Result } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { type Route, sharesRun } from "../src/scene/connector-routes";
+import { lineOf, type Route, sharesRun } from "../src/scene/connector-routes";
 import { groupOf, selectable } from "../src/scene/hit-test";
 import { clipboardDrawing } from "../src/scene/scene-clipboard";
 import {
@@ -174,7 +174,7 @@ it("keeps branches and their labels apart when their decision is dragged past bo
 	expect(branches).toHaveLength(3);
 	for (const [index, branch] of branches.entries())
 		for (const other of branches.slice(index + 1)) {
-			expect(sharesRun(routeOf(branch), routeOf(other))).toBe(false);
+			expect(sharesRun(lineOf(routeOf(branch)), lineOf(routeOf(other)))).toBe(false);
 			const [a, b] = [boxOf(labelOf(moved, branch.id)!), boxOf(labelOf(moved, other.id)!)];
 			const isApart =
 				Math.abs(a.x + a.width / 2 - b.x - b.width / 2) >= (a.width + b.width) / 2 ||
