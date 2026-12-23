@@ -28,6 +28,9 @@ flowchart and matches elements by ID, not position or array order.
 | Rendered logo | `<owner-id-with-punctuation-replaced-by-hyphens>-icon`, with numeric suffixes for collisions or drawn parts. The logo shares its owner's shape group or frame. |
 
 Labels use Excalidraw's `originalText` when present, not the displayed wrapping.
+Sketchi stores an arrow label unbound, beside its arrow. A downloaded, exported or shared
+drawing binds the label to its arrow, so the two move together in Excalidraw, unless it
+would then cover a shape or other words. The reader accepts both.
 A step label must stay bound to the step. If you unbind it, it is kept as loose
 text, and any newly bound text becomes the step label.
 Changing a step's note text sets its note, and deleting the note text clears it.

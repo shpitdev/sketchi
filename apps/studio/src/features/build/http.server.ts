@@ -1,6 +1,15 @@
 import "@tanstack/react-start/server-only";
 
-import { Array as Arr, Clock, Context, Effect, Layer, Predicate, Record as Rec } from "effect";
+import {
+	Array as Arr,
+	Clock,
+	Context,
+	Effect,
+	Layer,
+	Predicate,
+	Record as Rec,
+	Schema,
+} from "effect";
 import {
 	HttpMiddleware,
 	HttpRouter,
@@ -42,6 +51,8 @@ import {
 	type FailureStatus,
 } from "@sketchi/diagrams/http-endpoints";
 import { type ArtifactFormat } from "@sketchi/drawing/artifacts";
+import { ExcalidrawFile } from "@sketchi/drawing/excalidraw";
+import { withNativeArrowLabels } from "@sketchi/drawing/svg";
 import { IconDrawHttpApi } from "@sketchi/icon-draw/http-api";
 import { withTelemetryCorrelation } from "@sketchi/observability";
 
@@ -182,14 +193,19 @@ function extensionForFormat(format: ArtifactFormat): "excalidraw" | "json" | "pn
 	return format === "excalidraw" ? "excalidraw" : "json";
 }
 
+const isExcalidrawFile = Schema.is(ExcalidrawFile);
+
 function rawArtifactBody(artifact: StoredArtifactFormat): BodyInit | undefined {
 	if (artifact.format === "png") {
 		if (artifact.data instanceof ArrayBuffer) return artifact.data;
 		if (artifact.data instanceof Uint8Array) return new Uint8Array(artifact.data).buffer;
 		return undefined;
 	}
-	// @effect-diagnostics-next-line globalJson:off -- Stored artifact data has already crossed the JSON storage codec; this synchronous body projection preserves its exact bytes.
-	return JSON.stringify(artifact.data);
+	const data = isExcalidrawFile(artifact.data)
+		? withNativeArrowLabels(artifact.data)
+		: artifact.data;
+	// @effect-diagnostics-next-line globalJson:off -- Stored artifact data has already crossed the JSON storage codec; this is a synchronous body projection.
+	return JSON.stringify(data);
 }
 
 function storageReadFailed(message: string) {

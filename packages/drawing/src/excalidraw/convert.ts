@@ -46,7 +46,8 @@ const FIT_TARGET_WIDTH = 860;
 const FIT_TARGET_HEIGHT = 340;
 const MIN_INITIAL_ZOOM = 0.42;
 const DEFAULT_TEXT_COLOR = SKETCHI_DIAGRAM_PALETTE.ink;
-const DEFAULT_EXCALIDRAW_EXPORT_SOURCE = "https://sketchi.app";
+/** What a file written by Sketchi names as its writer; Excalidraw names itself when it saves one. */
+export const SKETCHI_FILE_SOURCE = "https://sketchi.app";
 const INDEX_DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 
 // Repeats go first: a bend drawn twice would otherwise read as two points on
@@ -1137,14 +1138,11 @@ export const storedAppState = (
 ): ExcalidrawScene["appState"] =>
 	Object.fromEntries(Object.entries(appState).filter(([key]) => !VIEW_STATE.has(key)));
 
-export function createExcalidrawFile(
-	scene: ExcalidrawScene,
-	options: { source?: string } = {},
-): ExcalidrawFile {
+export function createExcalidrawFile(scene: ExcalidrawScene): ExcalidrawFile {
 	return {
 		type: "excalidraw",
 		version: 2,
-		source: options.source ?? DEFAULT_EXCALIDRAW_EXPORT_SOURCE,
+		source: SKETCHI_FILE_SOURCE,
 		elements: scene.elements,
 		appState: scene.appState,
 		files: scene.files ?? {},
