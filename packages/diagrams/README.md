@@ -1,4 +1,8 @@
-# @shpitdev/sketchi
+<p align="center">
+  <img src="https://sketchi.app/icon.svg" alt="Sketchi" width="64" height="64" />
+</p>
+
+<h1 align="center">Sketchi</h1>
 
 Build, edit, and export diagrams in your own Node or browser process. The package does not call a hosted service or install model providers.
 

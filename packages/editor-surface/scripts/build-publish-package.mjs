@@ -89,6 +89,17 @@ const manifest = {
 	name: packageName,
 	version: workspaceManifest.version,
 	description: "Embed an editable Sketchi canvas in a React app.",
+	keywords: [
+		"diagram",
+		"diagram-editor",
+		"flowchart",
+		"excalidraw",
+		"canvas",
+		"editor",
+		"react",
+		"react-component",
+		"typescript",
+	],
 	license: "MIT",
 	repository: {
 		type: "git",

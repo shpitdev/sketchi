@@ -1,4 +1,8 @@
-# Sketchi editor
+<p align="center">
+  <img src="https://sketchi.app/icon.svg" alt="Sketchi" width="64" height="64" />
+</p>
+
+<h1 align="center">Sketchi Editor</h1>
 
 `@shpitdev/sketchi-editor` embeds an editable Excalidraw canvas in a React app. It uses the host's copies of React and React DOM 19, Excalidraw 0.18.1, and `@shpitdev/sketchi`. The core package also needs Effect 4.
 
