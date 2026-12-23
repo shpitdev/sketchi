@@ -34,26 +34,32 @@ Sketchi draws diagrams as editable Excalidraw scenes with a PNG. Its MCP server,
    | items placed on a 2×2 matrix                              | `sketchi.buildQuadrantChart`                   |
    | a layout no builder covers                                | `sketchi.createCanvas` (read its `docs` first) |
 
-2. Call `execute` with one async arrow function in plain JavaScript (no TypeScript or imports). The `code` parameter's description gives every builder's spec and rules. For a flowchart, also pass the user's words as `request`: the result lists anything they state that the drawing misses.
+2. Call `execute` with `code`: one async arrow function in plain JavaScript (no TypeScript or imports). Its description gives every builder's spec and rules. For a flowchart, also pass the user's words as `request`: the result lists anything they state that the drawing misses. When you call tools from JavaScript, as in Codex, write the build as a plain object and let `JSON.stringify` quote it:
 
    ```js
-   async () =>
-     sketchi.buildFlowchart({
-       request: "Draw our release approval flow: submit a release for review, ship it if approved, revise it if not.",
-       spec: {
-         title: "Release approval",
-         nodes: { submit: "Submit release", review: "Approved?", ship: "Ship release", revise: "Revise release" },
-         edges: [
-           ["submit", "review"],
-           ["review", "ship", "yes"],
-           ["review", "revise", "no"],
-         ],
-       },
-     })
+   const build = {
+     request: "Draw our release approval flow: submit a release for review, ship it if approved, revise it if not.",
+     spec: {
+       title: "Release approval",
+       nodes: { submit: "Submit release", review: "Approved?", ship: "Ship release", revise: "Revise release" },
+       edges: [
+         ["submit", "review"],
+         ["review", "ship", "yes"],
+         ["review", "revise", "no"],
+       ],
+     },
+   };
+   const sent = await tools.mcp__sketchi_code_mode__execute({
+     code: `async () => sketchi.buildFlowchart(${JSON.stringify(build)})`,
+   });
+   const r = sent.structuredContent ?? sent;
+   text(r.coverageNotice ?? r.finalResponseText ?? r);
    ```
 
+   Print that value whole, never a slice. When you call `execute` directly, `code` is `async () => sketchi.buildFlowchart({ request, spec })` with the same object written in place.
+
 3. If the result is `{ ok: false, issues }`, fix the spec as each issue's `hint` says and call `execute` again.
-4. Copy `artifactDelivery.finalResponseText` as your final answer and stop. It starts with `Sketchi artifact ready.` and gives the artifact id with the Excalidraw and PNG URLs. Do not redraw the diagram as Mermaid, Markdown or a local file, and do not fetch the `scene` format to describe it.
+4. If the result has a `coverageNotice`, make the edits it lists first. Otherwise copy `finalResponseText` as your final answer and stop. It starts with `Sketchi artifact ready.` and gives the artifact id with the Excalidraw and PNG URLs. Do not redraw the diagram as Mermaid, Markdown or a local file, and do not fetch the `scene` format to describe it.
 
 ## Change a diagram
 
@@ -61,7 +67,7 @@ Sketchi draws diagrams as editable Excalidraw scenes with a PNG. Its MCP server,
 - Any other diagram: `sketchi.applyDiagramPatch(...)`. Read its `docs` first.
 - `sketchi.getArtifact({ artifactId, format: "document" })` returns a flowchart's current document.
 
-Every change returns a new artifact; deliver its `artifactDelivery.finalResponseText` the same way.
+Every change returns a new artifact; deliver its `finalResponseText` the same way.
 
 ## Logos
 

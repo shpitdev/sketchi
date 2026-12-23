@@ -1,7 +1,6 @@
 import { FLOWCHART_NODE_COLOR_NAMES, FLOWCHART_REQUESTED_SHAPES } from "./document/diagram-schemas";
 import { FLOWCHART_RULES } from "./rules";
 const PROMPT = "the prompt";
-const DELIVERY_OPTIONS = `{ artifactFormats: ["scene", "excalidraw", "png"], inlineArtifacts: [] }`;
 const FLOWCHART_COLORS = FLOWCHART_NODE_COLOR_NAMES.map((name) => `"${name}"`).join(" | ");
 const REQUESTED_SHAPES = FLOWCHART_REQUESTED_SHAPES.map((name) => `"${name}"`).join(" | ");
 const FLOWCHART_SPEC = `spec: { title, depicts?: "components", direction?: "TB" | "LR", curved?: true, logos?: true | "exact", nodes: { [id]: label | { label, note?, shape?: "database" | "queue" | "document" | "storage" | "diamond", requestedShape?: ${REQUESTED_SHAPES} (only when asked), icon?: name | null, color?: ${FLOWCHART_COLORS} (only when asked), group?: id, lane?: id, position?: { x: number, y: number } (pinned top-left) } }, edges: [[from, to, label?]] (ends may list ids), groups?: { [id]: { label, kind?, contains?: [ids] } }, lanes?: { [id]: label } }`;
@@ -64,8 +63,7 @@ const HOSTED_APP_LOGOS_EXAMPLE = `async () => sketchi.buildFlowchart({
       done: "Return answer"
     },
     edges: [["host", "page"], ["page", "done"]]
-  },
-  options: ${DELIVERY_OPTIONS}
+  }
 })`;
 export const docs = {
 	choice: { label: "Flowchart", hint: "best for processes and decisions" },

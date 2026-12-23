@@ -2,12 +2,14 @@
 import { Buffer } from "node:buffer";
 import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "@effect/vitest";
+import { type TelemetrySpanRow } from "@sketchi/observability";
 import { Array as Arr, Effect, Layer } from "effect";
 import { McpClient, McpProtocol } from "effect/ai";
 import { FetchHttpClient } from "effect/http";
 import ts from "typescript";
 import { vi } from "vitest";
 
+import { USAGE_EVENT_ATTRIBUTE } from "../../build/usage-events.server";
 import { ExecuteResultSchema } from "../execute.server";
 import { studioCodeMode } from "../studio-operations.server";
 import { type SketchiWorkerLoader } from "../sandbox.server";
@@ -225,4 +227,131 @@ describe("Code Mode MCP docs", { timeout: 60_000 }, () => {
 			expect(failed).toEqual([]);
 		}).pipe(Effect.provide(workerClient)),
 	);
+});
+
+interface ExecuteWireResult {
+	readonly isError: boolean;
+	readonly content: ReadonlyArray<{ readonly text: string }>;
+	readonly structuredContent?: typeof ExecuteResultSchema.Type;
+}
+
+/** One raw `tools/call`, with the response as sent and the usage events the request logged. */
+async function callExecute(code: string) {
+	const rows: TelemetrySpanRow[] = [];
+	const pending: Promise<unknown>[] = [];
+	const { handleSketchiMcpRequest } = await import("../mcp.server");
+	const response = await handleSketchiMcpRequest(
+		new Request("https://studio.test/mcp", {
+			method: "POST",
+			headers: {
+				accept: "application/json, text/event-stream",
+				"content-type": "application/json",
+				"mcp-protocol-version": "2025-11-25",
+			},
+			body: JSON.stringify({
+				jsonrpc: "2.0",
+				id: 1,
+				method: "tools/call",
+				params: { name: "execute", arguments: { code } },
+			}),
+		}),
+		{
+			...env,
+			TELEMETRY_SPANS: {
+				send: async (batch) => {
+					rows.push(...(batch as TelemetrySpanRow[]));
+				},
+			},
+		},
+		(promise) => pending.push(promise),
+	);
+	const { result } = (await response.json()) as { readonly result: ExecuteWireResult };
+	await Promise.all(pending);
+	const usage = rows
+		.filter((row) => row.name === "playground.codeModeUsage.capture")
+		.map((row) => JSON.parse(row.attributes)[USAGE_EVENT_ATTRIBUTE]);
+	return { result, usage };
+}
+
+const releaseFlow = `sketchi.buildFlowchart({
+  request: 'Submit a release for review. If approved, ship it, then "Notify customers".',
+  spec: {
+    title: "Release approval",
+    nodes: { submit: "Submit release", review: "Approved?", ship: "Ship release", hold: "Hold release" },
+    edges: [["submit", "review"], ["review", "ship", "yes"], ["review", "hold", "no"]],
+  },
+})`;
+
+describe("execute delivery", () => {
+	it("sends what a script returns as JSON", async () => {
+		const { result, usage } = await callExecute(
+			"async () => ({ list: [1, undefined], gone: undefined, at: new Date(0), failed: new Error('no icon') })",
+		);
+		expect(result.structuredContent).toMatchObject({ ok: true });
+		expect(result.structuredContent?.result).toEqual({
+			list: [1, null],
+			at: "1970-01-01T00:00:00.000Z",
+			failed: { name: "Error", message: "no icon" },
+		});
+		expect(usage).toMatchObject([{ status: "ok" }]);
+	});
+
+	it.each([
+		[
+			"a Map",
+			`async () => { await ${releaseFlow}; return { byId: new Map() }; }`,
+			/type Map at "byId"/,
+		],
+		[
+			"an unawaited build",
+			`async () => ({ built: ${releaseFlow} })`,
+			/type Promise at "built".*await/i,
+		],
+		[
+			"a cycle",
+			`async () => { const a = await ${releaseFlow}; a.self = a; return a; }`,
+			/circular/i,
+		],
+		["a thrown string", `async () => { await ${releaseFlow}; throw "no icon"; }`, /^no icon$/],
+	])("answers %s with an error and keeps the build's receipt", async (_name, code, error) => {
+		const { result, usage } = await callExecute(code);
+		expect(result.structuredContent).toMatchObject({
+			ok: false,
+			error: expect.stringMatching(error),
+			builds: [{ operation: "buildFlowchart", ok: true }],
+		});
+		expect(usage).toMatchObject([
+			{ status: "error", error_message: result.structuredContent?.error, artifact_count: 1 },
+		]);
+	});
+
+	it("logs a result the MCP server could not encode as an error", async () => {
+		// The executor's log array is in script scope, so this passes the return value's own checks.
+		const { result, usage } = await callExecute(
+			`async () => { await ${releaseFlow}; __logs.push(1n); return 1; }`,
+		);
+		expect(result).toMatchObject({ isError: true });
+		expect(usage).toMatchObject([{ status: "error", operation: "execute", artifact_count: 1 }]);
+	});
+
+	it("puts the coverage notice or answer ahead of the build receipts", async () => {
+		const missing = await callExecute(`async () => ${releaseFlow}`);
+		const { content, structuredContent } = missing.result;
+		expect(content[0]?.text).toBe(structuredContent?.coverageNotice);
+		const complete = await callExecute(`async () => ${releaseFlow.replace(/request: .*\n/, "")}`);
+		expect(complete.result.content[0]?.text).toBe(
+			complete.result.structuredContent?.finalResponseText,
+		);
+		for (const [{ result }, lead] of [
+			[missing, "coverageNotice"],
+			[complete, "finalResponseText"],
+		] as const) {
+			for (const sent of [result.structuredContent, JSON.parse(result.content[1]!.text)]) {
+				const keys = Object.keys(sent);
+				expect(keys).toContain(lead);
+				expect(keys.indexOf(lead)).toBeLessThan(keys.indexOf("result"));
+				expect(keys.at(-1)).toBe("builds");
+			}
+		}
+	});
 });

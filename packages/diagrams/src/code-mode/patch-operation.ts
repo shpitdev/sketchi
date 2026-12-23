@@ -11,8 +11,6 @@ import { applyDiagramPatchDeclarations } from "./declarations/apply-diagram-patc
 import { type CodeModeOperation } from "./operation";
 import { requestTypes } from "./type-declarations";
 
-const DELIVERY_OPTIONS = `{ artifactFormats: ["scene", "excalidraw", "png"], inlineArtifacts: [] }`;
-
 const PATCH_OPERATION_SUMMARY = [
 	"- setDefaultStyle: set fallback strokeColor, fillColor, textColor, or backgroundColor for the scene.",
 	"- setStyle: style selected nodes, edges, labels, or scopes.",
@@ -47,7 +45,7 @@ const FULL_PATCH_REQUEST_EXAMPLE = `{
     { op: "setStyle", selector: { labels: ["Product"] }, style: { strokeColor: "#7c3aed", fillColor: "#ede9fe" } },
     { op: "replaceText", selector: { labels: ["Operations"] }, text: "Launch ops" }
   ],
-  options: { artifactFormats: ["scene", "excalidraw", "png"], inlineArtifacts: [], preserveConnectivity: true }
+  options: { preserveConnectivity: true }
 }`;
 
 const REPLACE_TEXT_EXAMPLE = `async () => {
@@ -70,7 +68,6 @@ const REPLACE_TEXT_EXAMPLE = `async () => {
         text: "Launch operations",
       },
     ],
-    options: ${DELIVERY_OPTIONS},
   });
 }`;
 

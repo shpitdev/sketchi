@@ -1,6 +1,5 @@
 import { ORG_CHART_RULES } from "./rules";
 const PROMPT = "the prompt";
-const DELIVERY_OPTIONS = `{ artifactFormats: ["scene", "excalidraw", "png"], inlineArtifacts: [] }`;
 
 const SPEC =
 	"spec: { id?, title, people: [{ id, name, title?, department?, manager?, assistant?, avatar? }], dottedLines?: [{ id?, report, manager, label? }], groupByDepartment?, forest? }";
@@ -58,7 +57,7 @@ export const docs = {
 			{
 				title: "A startup with an assistant and a dotted line",
 				language: "js" as const,
-				code: `async () => sketchi.buildOrgChart({ spec: { title: "Startup team", people: [{ id: "ceo", name: "Ada Lovelace", title: "CEO" }, { id: "ea", name: "Grace Hopper", title: "Executive Assistant", manager: "ceo", assistant: true }, { id: "cto", name: "Alan Turing", title: "CTO", department: "Engineering", manager: "ceo" }, { id: "dev", name: "Ken Thompson", title: "Engineer", department: "Engineering", manager: "cto" }, { id: "cpo", name: "Radia Perlman", title: "CPO", department: "Product", manager: "ceo" }], dottedLines: [{ report: "dev", manager: "cpo", label: "platform roadmap" }] }, options: ${DELIVERY_OPTIONS} })`,
+				code: `async () => sketchi.buildOrgChart({ spec: { title: "Startup team", people: [{ id: "ceo", name: "Ada Lovelace", title: "CEO" }, { id: "ea", name: "Grace Hopper", title: "Executive Assistant", manager: "ceo", assistant: true }, { id: "cto", name: "Alan Turing", title: "CTO", department: "Engineering", manager: "ceo" }, { id: "dev", name: "Ken Thompson", title: "Engineer", department: "Engineering", manager: "cto" }, { id: "cpo", name: "Radia Perlman", title: "CPO", department: "Product", manager: "ceo" }], dottedLines: [{ report: "dev", manager: "cpo", label: "platform roadmap" }] } })`,
 			},
 		],
 	}),

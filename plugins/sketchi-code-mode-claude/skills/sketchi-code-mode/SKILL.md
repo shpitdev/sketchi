@@ -57,7 +57,7 @@ Sketchi draws diagrams as editable Excalidraw scenes with a PNG. Its MCP server,
    ```
 
 3. If the result is `{ ok: false, issues }`, fix the spec as each issue's `hint` says and call `execute` again.
-4. Copy `artifactDelivery.finalResponseText` as your final answer and stop. It starts with `Sketchi artifact ready.` and gives the artifact id with the Excalidraw and PNG URLs. Do not redraw the diagram as Mermaid, Markdown or a local file, and do not fetch the `scene` format to describe it.
+4. If the result has a `coverageNotice`, make the edits it lists first. Otherwise copy `finalResponseText` as your final answer and stop. It starts with `Sketchi artifact ready.` and gives the artifact id with the Excalidraw and PNG URLs. Do not redraw the diagram as Mermaid, Markdown or a local file, and do not fetch the `scene` format to describe it.
 
 ## Change a diagram
 
@@ -65,7 +65,7 @@ Sketchi draws diagrams as editable Excalidraw scenes with a PNG. Its MCP server,
 - Any other diagram: `sketchi.applyDiagramPatch(...)`. Read its `docs` first.
 - `sketchi.getArtifact({ artifactId, format: "document" })` returns a flowchart's current document.
 
-Every change returns a new artifact; deliver its `artifactDelivery.finalResponseText` the same way.
+Every change returns a new artifact; deliver its `finalResponseText` the same way.
 
 ## Logos
 

@@ -1,6 +1,5 @@
 import { GANTT_RULES } from "./rules";
 const PROMPT = "the prompt";
-const DELIVERY_OPTIONS = `{ artifactFormats: ["scene", "excalidraw", "png"], inlineArtifacts: [] }`;
 
 const SPEC =
 	"spec: { id?, title, tasks: [{ id, label, start, end?, duration?, milestone?, phase?, dependsOn?, progress? }], phases?, today? }";
@@ -52,7 +51,7 @@ export const docs = {
 			{
 				title: "Release plan",
 				language: "js" as const,
-				code: `async () => sketchi.buildGantt({ spec: { title: "Release plan", tasks: [{ id: "design", label: "Design", start: "2026-03-02", end: "2026-03-06" }, { id: "build", label: "Build", start: "2026-03-09", duration: 10, dependsOn: ["design"] }, { id: "launch", label: "Launch", start: "2026-03-19", milestone: true, dependsOn: ["build"] }] }, options: ${DELIVERY_OPTIONS} })`,
+				code: `async () => sketchi.buildGantt({ spec: { title: "Release plan", tasks: [{ id: "design", label: "Design", start: "2026-03-02", end: "2026-03-06" }, { id: "build", label: "Build", start: "2026-03-09", duration: 10, dependsOn: ["design"] }, { id: "launch", label: "Launch", start: "2026-03-19", milestone: true, dependsOn: ["build"] }] } })`,
 			},
 		],
 	}),

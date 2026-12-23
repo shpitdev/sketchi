@@ -1,6 +1,5 @@
 import { WIREFRAME_RULES } from "./rules";
 const PROMPT = "the prompt";
-const DELIVERY_OPTIONS = `{ artifactFormats: ["scene", "excalidraw", "png"], inlineArtifacts: [] }`;
 
 const SPEC =
 	'spec: { id?, title, screens: [{ id?, name, device?: "desktop" | "tablet" | "mobile", align?, children }] }';
@@ -44,7 +43,7 @@ export const docs = {
 			{
 				title: "A phone login screen",
 				language: "js" as const,
-				code: `async () => sketchi.buildWireframe({ spec: { title: "Login", screens: [{ name: "Login", device: "mobile", children: [{ type: "heading", text: "Welcome back" }, { type: "input", label: "Email", placeholder: "you@example.com" }, { type: "input", label: "Password" }, { type: "checkbox", label: "Remember me", checked: true }, { type: "button", text: "Sign in", variant: "primary" }, { type: "link", text: "Forgot password?" }] }] }, options: ${DELIVERY_OPTIONS} })`,
+				code: `async () => sketchi.buildWireframe({ spec: { title: "Login", screens: [{ name: "Login", device: "mobile", children: [{ type: "heading", text: "Welcome back" }, { type: "input", label: "Email", placeholder: "you@example.com" }, { type: "input", label: "Password" }, { type: "checkbox", label: "Remember me", checked: true }, { type: "button", text: "Sign in", variant: "primary" }, { type: "link", text: "Forgot password?" }] }] } })`,
 			},
 		],
 	}),

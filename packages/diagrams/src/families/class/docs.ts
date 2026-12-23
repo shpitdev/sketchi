@@ -1,6 +1,5 @@
 import { CLASS_RULES } from "./rules";
 const PROMPT = "the prompt";
-const DELIVERY_OPTIONS = `{ artifactFormats: ["scene", "excalidraw", "png"], inlineArtifacts: [] }`;
 
 const SPEC =
 	"spec: { id?, title, classes: [{ id, name?, kind?, stereotype?, attributes, methods }], relationships: [{ id?, kind, from, to, fromMultiplicity?, toMultiplicity?, fromRole?, toRole?, navigable?, label? }] }";
@@ -58,7 +57,7 @@ export const docs = {
 			{
 				title: "Shapes and a canvas",
 				language: "js" as const,
-				code: `async () => sketchi.buildClassDiagram({ spec: { title: "Shapes", classes: [{ id: "Shape", kind: "abstract", attributes: ["# x: double"], methods: ["+ area(): double {abstract}"] }, { id: "Circle", attributes: ["- radius: double"], methods: ["+ area(): double"] }, { id: "Canvas", methods: ["+ add(s: Shape): void"] }], relationships: [{ kind: "inheritance", from: "Circle", to: "Shape" }, { kind: "aggregation", from: "Canvas", to: "Shape", fromMultiplicity: "1", toMultiplicity: "0..*", toRole: "shapes" }] }, options: ${DELIVERY_OPTIONS} })`,
+				code: `async () => sketchi.buildClassDiagram({ spec: { title: "Shapes", classes: [{ id: "Shape", kind: "abstract", attributes: ["# x: double"], methods: ["+ area(): double {abstract}"] }, { id: "Circle", attributes: ["- radius: double"], methods: ["+ area(): double"] }, { id: "Canvas", methods: ["+ add(s: Shape): void"] }], relationships: [{ kind: "inheritance", from: "Circle", to: "Shape" }, { kind: "aggregation", from: "Canvas", to: "Shape", fromMultiplicity: "1", toMultiplicity: "0..*", toRole: "shapes" }] } })`,
 			},
 		],
 	}),
