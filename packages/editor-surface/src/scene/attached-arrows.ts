@@ -30,6 +30,7 @@ import {
 	sharesRun,
 	type Surroundings,
 } from "./connector-routes";
+import { nativeLabelCenter } from "./native-arrow-labels";
 import {
 	type ArrowEnd,
 	type Binding,
@@ -340,14 +341,6 @@ function followedArrow(
 	return laidAlong(arrow, points, now);
 }
 
-/** The point Excalidraw centres an arrow's own label on. */
-function labelAnchor(route: Route): CanvasPoint {
-	const middle = Math.floor(route.length / 2);
-	if (route.length % 2 === 1) return route[middle]!;
-	const [from, to] = [route[middle - 1], route[middle]];
-	return from && to ? { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 } : NOWHERE;
-}
-
 /** Places each label of a changed arrow as it sat on the arrow before. */
 export function withLabelsOnArrows(
 	scene: DrawingScene,
@@ -367,7 +360,7 @@ export function withLabelsOnArrows(
 		const [was, now] = [routeOf(old), routeOf(arrow)];
 		if (was.length < 2 || now.length < 2) return label;
 		if (containerIdOf(label) !== undefined) {
-			const [from, to] = [labelAnchor(was), labelAnchor(now)];
+			const [from, to] = [nativeLabelCenter(old, label), nativeLabelCenter(arrow, label)];
 			return shifted(label, { x: to.x - from.x, y: to.y - from.y });
 		}
 		const box = boxOf(label);

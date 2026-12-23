@@ -27,7 +27,11 @@ function turnedAround([x, y]: Point, [cx, cy]: Point, angle: number): Point {
 }
 
 /** The point an element turns around, in the element's own coordinates. */
-export function turningPoint({ height, points, width }: DrawnElement): Point {
+export function turningPoint({
+	height,
+	points,
+	width,
+}: Pick<DrawnElement, "height" | "points" | "width">): Point {
 	if (!points) return [width / 2, height / 2];
 	const { bottom, left, right, top } = boundsOf(points);
 	return [(left + right) / 2, (top + bottom) / 2];
@@ -134,17 +138,54 @@ function curveMiddle(curve: Bezier): Point {
 	return curve[3];
 }
 
-/** Excalidraw centers a line's label on its middle point, or on the middle of its middle segment. */
-export function lineLabelCenter(line: DrawnElement): Point {
+type Line = Pick<DrawnElement, "angle" | "height" | "points" | "roundness" | "width" | "x" | "y">;
+
+const isCurved = ({ points = [], roundness }: Line) => points.length > 2 && roundness !== null;
+
+function placedOn(line: Line, local: Point): Point {
+	const [x, y] = turnedAround(local, turningPoint(line), line.angle ?? 0);
+	return [x + line.x, y + line.y];
+}
+
+/** The point of the scene this share of the way along a line, as it is drawn. */
+export function linePointAt(line: Line, share: number): Point {
+	const steps = 20;
+	const corners = line.points ?? [];
+	const points = isCurved(line)
+		? splineBeziers(corners).flatMap((curve) =>
+				Array.from({ length: steps + 1 }, (_, step) => alongCurve(curve, step / steps)),
+			)
+		: corners;
+	const lengths = points
+		.slice(1)
+		.map((point, index) => Math.hypot(point[0] - points[index]![0], point[1] - points[index]![1]));
+	let left = lengths.reduce((total, length) => total + length, 0) * share;
+	for (const [index, length] of lengths.entries()) {
+		const [from, to] = [points[index]!, points[index + 1]!];
+		if (left <= length && length > 0)
+			return placedOn(line, [
+				from[0] + ((to[0] - from[0]) * left) / length,
+				from[1] + ((to[1] - from[1]) * left) / length,
+			]);
+		left -= length;
+	}
+	return placedOn(line, points.at(-1)!);
+}
+
+/**
+ * Excalidraw centers a line's label at its `labelPosition` along the line. A label without one goes
+ * on the line's middle point, or on the middle of its middle segment.
+ */
+export function lineLabelCenter(line: Line, labelPosition?: number | null): Point {
+	if (typeof labelPosition === "number")
+		return linePointAt(line, Math.min(1, Math.max(0, labelPosition)));
 	const points = line.points ?? [];
 	const middle = Math.floor(points.length / 2);
 	const local = (): Point => {
 		if (points.length % 2 === 1) return points[middle]!;
 		const [from, to] = [points[middle - 1]!, points[middle]!];
-		if (points.length > 2 && line.roundness !== null)
-			return curveMiddle(splineBeziers(points)[middle - 1]!);
+		if (isCurved(line)) return curveMiddle(splineBeziers(points)[middle - 1]!);
 		return [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
 	};
-	const [x, y] = turnedAround(local(), turningPoint(line), line.angle ?? 0);
-	return [x + line.x, y + line.y];
+	return placedOn(line, local());
 }

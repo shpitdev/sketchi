@@ -1,6 +1,7 @@
 import { fnv1a32, SKETCHI_DIAGRAM_PALETTE } from "@sketchi/drawing";
 import { Predicate, Result, Schema } from "effect";
 
+import { withReadArrowLabels } from "./native-arrow-labels";
 import { unusedId } from "./scene-edits";
 import { type DrawingScene, numberOr, type SceneElement, stringOr } from "./scene-elements";
 
@@ -273,5 +274,6 @@ export function readDrawing(text: string): OpenedScene | undefined {
 	const { appState, elements, files, type } = json.success;
 	if (!Predicate.isString(type) || !DRAWING_TYPES.has(type) || !Array.isArray(elements))
 		return undefined;
-	return openedScene({ appState, elements, files });
+	const { problems, scene } = openedScene({ appState, elements, files });
+	return { problems, scene: withReadArrowLabels(scene, type !== "excalidraw") };
 }

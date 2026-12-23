@@ -223,7 +223,7 @@ function withPlacedLabels(elements: readonly DrawnElement[]): DrawnElement[] {
 	return elements.map((element) => {
 		const line = element.containerId ? lines.get(element.containerId) : undefined;
 		if (element.type !== "text" || !line) return element;
-		const [x, y] = lineLabelCenter(line);
+		const [x, y] = lineLabelCenter(line, element.labelPosition);
 		return { ...element, x: x - element.width / 2, y: y - element.height / 2 };
 	});
 }

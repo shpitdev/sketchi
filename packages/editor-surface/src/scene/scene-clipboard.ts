@@ -1,5 +1,6 @@
 import { createExcalidrawFile, storedAppState } from "@sketchi/drawing/excalidraw";
 
+import { withNativeArrowLabels } from "./native-arrow-labels";
 import { withoutElements } from "./scene-edits";
 import { copiedIds } from "./scene-insert";
 import { type DrawingScene, ownerOf } from "./scene-elements";
@@ -57,9 +58,8 @@ export function clipboardDrawing(
 			? new Set(scene.elements.map(({ id }) => id))
 			: copiedIds(scene, selection);
 	// Excalidraw would keep references to elements outside the copy pointing at nothing.
-	const copy = withoutElements(
-		scene,
-		new Set(scene.elements.flatMap(({ id }) => (ids.has(id) ? [] : [id]))),
+	const copy = withNativeArrowLabels(
+		withoutElements(scene, new Set(scene.elements.flatMap(({ id }) => (ids.has(id) ? [] : [id])))),
 	);
 	return {
 		count: copy.elements.filter((element) => ownerOf(copy, element) === undefined).length,
