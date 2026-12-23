@@ -29,6 +29,7 @@ const STYLE_FIELDS = [
 	"verticalAlign",
 	"autoResize",
 	"containerId",
+	"labelPosition",
 	"startArrowhead",
 	"endArrowhead",
 	"elbowed",
@@ -130,7 +131,7 @@ function explainedChanges(edits: ReadonlyArray<FlowchartEdit>): ExplainedChanges
 /**
  * True when every difference between the render a canvas came from and the pulled canvas is
  * one the flowchart edits reproduce: moved, relabeled, annotated, added or deleted steps and
- * arrows, and the arrows and attached elements that follow a moved step. Styling, resizing,
+ * arrows, and the arrows, their labels and attached elements that follow a moved step. Styling, resizing,
  * rotation, reshaped arrows, moved labels and reordering are not carried by edits.
  */
 export function editsExplainCanvas(
@@ -189,7 +190,7 @@ export function editsExplainCanvas(
 		});
 	};
 
-	const geometryExplained = (from: ExcalidrawElement, to: ExcalidrawElement) => {
+	const geometryExplained = (from: ExcalidrawElement, to: ExcalidrawElement): boolean => {
 		const step = stepOf(from.id);
 		if (String.startsWith(from.id, "node:") && step !== undefined && changes.moved.has(step))
 			return sameSize(from, to);
@@ -201,6 +202,12 @@ export function editsExplainCanvas(
 				boundStep(to, "startBinding") === ends[0] && boundStep(to, "endBinding") === ends[1];
 			return sameEnds && ends.some((end) => end !== undefined && changes.moved.has(end));
 		}
+		// Excalidraw places and sizes an arrow's own label when the arrow moves.
+		const container = from["containerId"];
+		const held = typeof container === "string" ? before.get(container) : undefined;
+		const holder = held && after.get(held.id);
+		if (held?.type === "arrow" && holder)
+			return !sameGeometry(held, holder) && geometryExplained(held, holder);
 		return followsMovedStep(from, to);
 	};
 

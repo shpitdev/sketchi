@@ -5,6 +5,7 @@ import { Context, Effect, Layer } from "effect";
 
 import type {
 	BuiltDiagram,
+	DiagramAuthority,
 	DiagramFormat,
 	RenderedFormat,
 	DiagramListEntry,
@@ -22,7 +23,12 @@ export class StorageRoot extends Context.Service<StorageRoot, { readonly path: s
 ) {}
 
 export type ExportSource =
-	| { readonly _tag: "StoredArtifact"; readonly bytes: Uint8Array; readonly revision: number }
+	| {
+			readonly _tag: "StoredArtifact";
+			readonly authority: DiagramAuthority;
+			readonly bytes: Uint8Array;
+			readonly revision: number;
+	  }
 	| {
 			readonly _tag: "RenderImage";
 			readonly format: RenderedFormat;

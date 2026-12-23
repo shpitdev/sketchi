@@ -13,6 +13,7 @@ import { canvasCameFrom } from "./canvas-source";
 import { ExcalidrawShare } from "./excalidraw";
 import { validateShareScene } from "./protocol";
 import { decodeSharedScene, restoredFile } from "./restored-file";
+import { exportedDrawing } from "../store/exported-drawing";
 import { DiagramStore } from "../store/service";
 
 function unsupportedPulledScene(error: { readonly message: string }): CliShareError {
@@ -66,7 +67,7 @@ const flowchartFromPulledCanvas = Effect.fn("sketchi.cli.pull.flowchartFromCanva
 	if (source._tag !== "StoredArtifact" || source.revision !== revision) return detach;
 	const stored = decodeStoredExcalidraw(new TextDecoder().decode(source.bytes));
 	if (Option.isNone(stored)) return detach;
-	const rendered = restoredFile(stored.value).elements;
+	const rendered = restoredFile(exportedDrawing(stored.value, source.authority)).elements;
 	const spec = observed.document.spec;
 	const read = flowchartEditsFromExcalidraw(spec, pulled.elements, rendered);
 	if (read.unrecognizedElements.length > 0) return detach;

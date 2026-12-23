@@ -1,7 +1,8 @@
+import { ExcalidrawFile } from "@sketchi/drawing/excalidraw";
 import { Effect } from "effect";
 
 import { resolveDiagramId } from "../diagram-catalog";
-import { parseJsonText } from "../document";
+import { decodeOr, parseJsonText } from "../document";
 import { CliShareError } from "../errors";
 import {
 	MAX_RENDER_CANVAS_AREA,
@@ -11,6 +12,7 @@ import {
 } from "../render/limits";
 import { stampCanvasSource } from "../share/canvas-source";
 import { ExcalidrawShare, LinkOpener } from "../share/excalidraw";
+import { exportedDrawing } from "../store/exported-drawing";
 import { DiagramStore } from "../store/service";
 import { Command, Flag } from "../terminal/effect-cli";
 import { OutputWriter, reportFailure, reportSuccess } from "../terminal/output";
@@ -55,12 +57,15 @@ export const shareCommand = Command.make(
 						details: [],
 					});
 				}
-				const artifact = yield* parseJsonText(
+				const stored = yield* parseJsonText(
 					new TextDecoder().decode(source.bytes),
 					unsupportedPulledScene,
-				);
+				).pipe(Effect.flatMap(decodeOr(ExcalidrawFile, unsupportedPulledScene)));
 				const result = yield* sharing.share(
-					stampCanvasSource(artifact, { diagramId: id, revision: source.revision }),
+					stampCanvasSource(exportedDrawing(stored, source.authority), {
+						diagramId: id,
+						revision: source.revision,
+					}),
 				);
 				const openResult = open
 					? yield* opener.open(result.link)

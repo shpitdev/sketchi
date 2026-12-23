@@ -310,9 +310,27 @@ describe("sketchi offline command flow", () => {
 			moved,
 		);
 
+		const branching = await shareScene("release-flow");
+		const label = placed(branching.elements, "edge:decision->approve:label");
+		assert.strictEqual(label["containerId"], "edge:decision->approve");
+		const branchDragged = withElements(branching, (element) =>
+			element.id === "node:decision" || element["containerId"] === "node:decision"
+				? { ...element, ...shift(element, -40, 0) }
+				: element.id === "edge:decision->approve"
+					? { ...element, ...shift(element, -40, 0) }
+					: element.id === label["id"]
+						? { ...element, width: Number(label["width"]) - 4 }
+						: element,
+		);
+		const link = await publish("branch-dragged", branchDragged);
+		assert.include(json(0, ["pull", "release-flow", "--link", link]).data, {
+			revision: 3,
+			authority: "canonical",
+		});
+
 		const relabel = { edits: [{ op: "set", nodes: { start: { label: "Change drafted" } } }] };
 		const edited = json(0, ["edit", "release-flow", "--json", JSON.stringify(relabel)]);
-		assert.include(edited.data, { revision: 3, authority: "canonical" });
+		assert.include(edited.data, { revision: 4, authority: "canonical" });
 		const canvasPath = join(home, ".sketchi/diagrams/release-flow/diagram.excalidraw");
 		const relabeled = Schema.decodeUnknownSync(ExcalidrawFile)(
 			JSON.parse(readFileSync(canvasPath, "utf8")),
@@ -334,7 +352,7 @@ describe("sketchi offline command flow", () => {
 		};
 		const annotated = { ...current, elements: [...current.elements, freeShape] };
 		const detached = json(0, ["pull", "release-flow", "--link", await publish("free", annotated)]);
-		assert.include(detached.data, { revision: 4, authority: "detached" });
+		assert.include(detached.data, { revision: 5, authority: "detached" });
 	});
 
 	it("detaches a pulled flowchart when the canvas has changes edits cannot carry", async () => {
@@ -361,9 +379,9 @@ describe("sketchi offline command flow", () => {
 				const last = rest.at(-1) ?? first;
 				return { points: [first, [last[0] / 2 + 30, last[1] / 2 - 40], last] };
 			}),
-			"moved arrow label": changeOne("edge:decision->approve:label", (element) =>
-				shift(element, 80, 80),
-			),
+			"moved arrow label": changeOne("edge:decision->approve:label", () => ({
+				labelPosition: 0.9,
+			})),
 			alignment: changeOne("label:approve", () => ({ textAlign: "left", verticalAlign: "top" })),
 			"arrow binding": changeOne("edge:start->review", (element) => ({
 				endBinding: { ...Object(element["endBinding"]), focus: 0.7, gap: 30 },

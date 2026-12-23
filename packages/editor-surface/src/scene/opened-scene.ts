@@ -1,4 +1,5 @@
 import { fnv1a32, SKETCHI_DIAGRAM_PALETTE } from "@sketchi/drawing";
+import { SKETCHI_FILE_SOURCE } from "@sketchi/drawing/excalidraw";
 import { Predicate, Result, Schema } from "effect";
 
 import { withReadArrowLabels } from "./native-arrow-labels";
@@ -271,9 +272,10 @@ export function readDrawing(text: string): OpenedScene | undefined {
 	if (!text.trimStart().startsWith("{")) return undefined;
 	const json = parsedJson(text);
 	if (Result.isFailure(json) || !Predicate.isObject(json.success)) return undefined;
-	const { appState, elements, files, type } = json.success;
+	const { appState, elements, files, source, type } = json.success;
 	if (!Predicate.isString(type) || !DRAWING_TYPES.has(type) || !Array.isArray(elements))
 		return undefined;
 	const { problems, scene } = openedScene({ appState, elements, files });
-	return { problems, scene: withReadArrowLabels(scene, type !== "excalidraw") };
+	const isFromSketchi = type !== "excalidraw" || source === SKETCHI_FILE_SOURCE;
+	return { problems, scene: withReadArrowLabels(scene, isFromSketchi) };
 }

@@ -3,9 +3,10 @@ import { ExcalidrawFile } from "@sketchi/drawing/excalidraw";
 import { Context, Effect, Layer, type Schema } from "effect";
 
 import type { DiagramFormat, RenderedFormat } from "../contracts";
-import { decodeOr, parseJsonText } from "../document";
+import { decodeOr, encodeJson, parseJsonText } from "../document";
 import { CliExportError, CliFilesystemError, CliStorageError } from "../errors";
 import { CliImageRenderer, type ImageRenderError } from "./image-renderer";
+import { exportedDrawing } from "../store/exported-drawing";
 import { DiagramStore } from "../store/service";
 
 export class DiagramExporter extends Context.Service<
@@ -18,14 +19,14 @@ export class DiagramExporter extends Context.Service<
 	}
 >()("@sketchi/cli/DiagramExporter") {}
 
-function renderFailed(diagramId: string, format: RenderedFormat, error?: ImageRenderError) {
+function renderFailed(diagramId: string, format: DiagramFormat, error?: ImageRenderError) {
 	const recoveryCommand = `sketchi export ${diagramId} --format ${format} --dest ${diagramId}.${format}`;
 	return CliExportError.make({
 		code: error?.code ?? "invalid_render_artifact",
 		diagramId,
 		storagePath: `~/.sketchi/diagrams/${diagramId}`,
 		recoveryCommand,
-		message: error?.message ?? "Unable to read the stored artifacts the image renders from.",
+		message: error?.message ?? "Unable to read the stored artifacts to export.",
 		hint: `The canonical record is preserved. Retry with: ${recoveryCommand}`,
 		details: error ? [`stage:${error.stage}`, ...error.details] : ["stage:artifact"],
 	});
@@ -33,7 +34,7 @@ function renderFailed(diagramId: string, format: RenderedFormat, error?: ImageRe
 
 function decodeStored<S extends Schema.Decoder<unknown>>(
 	diagramId: string,
-	format: RenderedFormat,
+	format: DiagramFormat,
 	schema: S,
 	bytes: Uint8Array,
 ) {
@@ -77,9 +78,11 @@ export const DiagramExporterLive = Layer.effect(
 			format: DiagramFormat,
 		) {
 			const source = yield* store.readExportSource(diagramId, format);
-			return source._tag === "StoredArtifact"
-				? source.bytes
-				: yield* renderStored(diagramId, source.format, source);
+			if (source._tag === "RenderImage")
+				return yield* renderStored(diagramId, source.format, source);
+			if (format !== "excalidraw") return source.bytes;
+			const file = yield* decodeStored(diagramId, format, ExcalidrawFile, source.bytes);
+			return new TextEncoder().encode(encodeJson(exportedDrawing(file, source.authority)));
 		});
 
 		return { exportArtifact };

@@ -1,6 +1,6 @@
 import { createExcalidrawFile, storedAppState } from "@sketchi/drawing/excalidraw";
+import { withNativeArrowLabels } from "@sketchi/drawing/svg";
 
-import { withNativeArrowLabels } from "./native-arrow-labels";
 import { withoutElements } from "./scene-edits";
 import { copiedIds } from "./scene-insert";
 import { type DrawingScene, ownerOf } from "./scene-elements";
@@ -34,11 +34,13 @@ export function savedScene(scene: DrawingScene, opened: DrawingScene): DrawingSc
 
 export const excalidrawFileText = (scene: DrawingScene): string =>
 	JSON.stringify(
-		createExcalidrawFile({
-			appState: storedAppState(scene.appState),
-			elements: scene.elements,
-			files: filesOf(scene),
-		}),
+		createExcalidrawFile(
+			withNativeArrowLabels({
+				appState: storedAppState(scene.appState),
+				elements: scene.elements,
+				files: filesOf(scene),
+			}),
+		),
 		null,
 		2,
 	);
