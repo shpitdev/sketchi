@@ -47,6 +47,7 @@ const DrawnElement = Schema.Struct({
 	frameId: Schema.optionalKey(Schema.NullOr(Schema.String)),
 	fontFamily: Schema.optionalKey(Schema.Finite),
 	fontSize: Schema.optionalKey(Schema.Finite),
+	labelPosition: Schema.optionalKey(Schema.NullOr(Schema.Finite)),
 	lineHeight: Schema.optionalKey(Schema.Finite),
 	name: Schema.optionalKey(Schema.NullOr(Schema.String)),
 	points: Schema.optionalKey(Schema.Array(Point)),
