@@ -6,6 +6,7 @@ import {
 	createExcalidrawFile,
 	type ExcalidrawScene,
 } from "@sketchi/drawing/excalidraw";
+import { withNativeArrowLabels } from "@sketchi/drawing/svg";
 import { DrawingEditor } from "@sketchi/editor-surface";
 import { downloadBlob } from "@sketchi/ui/lib/browser-actions";
 import { AsyncResult } from "effect/reactivity";
@@ -82,7 +83,7 @@ function ReadyEditor({ artifactId, scene }: { artifactId: string; scene: CanvasS
 	const onDownload = (event: MouseEvent<HTMLAnchorElement>) => {
 		if (!dirty) return;
 		event.preventDefault();
-		const file = createExcalidrawFile(latestScene.current, { source: window.location.origin });
+		const file = createExcalidrawFile(withNativeArrowLabels(latestScene.current));
 		downloadBlob(
 			// @effect-diagnostics-next-line globalJson:off -- Synchronous native file download serializes the Excalidraw payload during the user action.
 			new Blob([JSON.stringify(file, null, 2)], { type: "application/vnd.excalidraw+json" }),

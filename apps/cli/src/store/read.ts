@@ -39,6 +39,7 @@ export function makeRead(
 					);
 					return {
 						_tag: "StoredArtifact",
+						authority: stored.authority,
 						bytes,
 						revision: stored.manifest.revision,
 					} satisfies ExportSource;

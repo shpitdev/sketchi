@@ -102,6 +102,32 @@ function usageCaptures(spans: SpanPipeline) {
 }
 
 describe("Code Mode API handlers", () => {
+	it("binds branch labels in a downloaded Excalidraw file but not in the stored one", async () => {
+		const env: StudioEnv = { SKETCHI_ARTIFACTS: new MemoryStudioObjectBucket() };
+		const built = await handleBuildFlowchartRequest(
+			env,
+			postRequest("https://studio.test/api/v1/flowcharts/build", { spec: approvalSpec() }),
+		);
+		const artifactId = artifactIdFrom(await built.json());
+		const read = async (delivery: string) => {
+			const url = `https://studio.test/api/v1/artifacts/${artifactId}?format=excalidraw&${delivery}`;
+			return (await handleGetArtifactRequest(env, new Request(url), artifactId)).json();
+		};
+		const label = { id: "edge:approve->done:label" };
+		expect(await read("inline=true")).toMatchObject({
+			inline: {
+				elements: expect.arrayContaining([
+					expect.objectContaining({ ...label, containerId: null }),
+				]),
+			},
+		});
+		expect(await read("raw=true")).toMatchObject({
+			elements: expect.arrayContaining([
+				expect.objectContaining({ ...label, containerId: "edge:approve->done" }),
+			]),
+		});
+	});
+
 	it("rejects a canvas request past the canvas's own ceiling with a typed 413", async () => {
 		const response = await handleCreateCanvasRequest(
 			{ SKETCHI_ARTIFACTS: new MemoryStudioObjectBucket() },

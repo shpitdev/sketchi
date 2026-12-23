@@ -1,5 +1,6 @@
 import { constant } from "effect/Function";
 import { createExcalidrawFile, type ExcalidrawScene } from "@sketchi/drawing/excalidraw";
+import { withNativeArrowLabels } from "@sketchi/drawing/svg";
 import { DrawingEditor } from "@sketchi/editor-surface";
 import { downloadBlob } from "@sketchi/ui/lib/browser-actions";
 import { RegistryContext, useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react";
@@ -141,7 +142,7 @@ function useDrawingSession({
 		(fileName: string) => {
 			const scene = registry.get(session.latest);
 			if (!scene) return;
-			const file = createExcalidrawFile(scene, { source: window.location.origin });
+			const file = createExcalidrawFile(withNativeArrowLabels(scene));
 			downloadBlob(
 				// @effect-diagnostics-next-line globalJson:off -- Synchronous native file download serializes the Excalidraw payload during the user action.
 				new Blob([JSON.stringify(file, null, 2)], { type: "application/vnd.excalidraw+json" }),
