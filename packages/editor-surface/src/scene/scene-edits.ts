@@ -134,7 +134,8 @@ export const moveLabel = (scene: DrawingScene, labelId: string, delta: CanvasPoi
 
 /**
  * Joins what moved to the frame it now sits in: Excalidraw clips a frame's members to its edges.
- * What moved of a group goes by its shared middle, so a frame's edge never splits it.
+ * What moved of a group goes by its shared middle, so a frame's edge never splits it; an arrow
+ * between its shapes goes with them.
  */
 export function reframed(scene: DrawingScene, ids: ReadonlySet<string>): DrawingScene {
 	const frames = scene.elements.filter(isFrame).toReversed();
@@ -142,10 +143,14 @@ export function reframed(scene: DrawingScene, ids: ReadonlySet<string>): Drawing
 	const homes = new Map<string, string | null>();
 	const groups = new Map<string, SceneElement[]>();
 	const movedTogether: SceneElement[][] = [];
+	const joiningArrows: SceneElement[] = [];
 	for (const element of scene.elements) {
 		const wasLeftBehind = isLocked(element) && ids.has(frameIdOf(element) ?? "");
 		if (isFrame(element) || (!ids.has(element.id) && !wasLeftBehind)) continue;
-		if (isArrow(element) && ARROW_ENDS.some((end) => bindingOf(element, end))) continue;
+		if (isArrow(element) && ARROW_ENDS.some((end) => bindingOf(element, end))) {
+			if (ids.has(element.id)) joiningArrows.push(element);
+			continue;
+		}
 		const group = ids.has(element.id) ? outermostGroupOf(scene, element) : undefined;
 		const known = group === undefined ? undefined : groups.get(group);
 		known?.push(element);
@@ -161,6 +166,16 @@ export function reframed(scene: DrawingScene, ids: ReadonlySet<string>): Drawing
 			return x >= box.x && x <= box.x + box.width && y >= box.y && y <= box.y + box.height;
 		});
 		for (const { id } of members) homes.set(id, home?.id ?? null);
+	}
+	for (const arrow of joiningArrows) {
+		const group = outermostGroupOf(scene, arrow);
+		const [member] = (group === undefined ? undefined : groups.get(group)) ?? [];
+		if (!member) continue;
+		const { end, start } = joinedBy(scene, arrow);
+		const isWithinGroup = [start, end].every(
+			(shape) => !shape || (ids.has(shape.id) && outermostGroupOf(scene, shape) === group),
+		);
+		if (isWithinGroup) homes.set(arrow.id, homes.get(member.id) ?? null);
 	}
 	const inFrame = (element: SceneElement, home: string | null) =>
 		(frameIdOf(element) ?? null) === home ? element : changed(element, { frameId: home });
