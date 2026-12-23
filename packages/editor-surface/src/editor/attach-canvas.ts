@@ -19,7 +19,8 @@ const hasSelectedText = () => {
 };
 
 /**
- * Listens for what Effect UI has no events for: the canvas's size, the wheel and the clipboard.
+ * Listens for what Effect UI has no events for: the canvas's size, the wheel, the clipboard, and
+ * Space held to pan, which must leave Space to a focused button.
  * The clipboard is written inside the browser's own copy event, so no permission is needed.
  */
 export const AttachCanvas = Mount.makeStream(
@@ -92,6 +93,23 @@ export const AttachCanvas = Mount.makeStream(
 					else if (drawings.length > 0) send(EditorMessage.ChoseFiles({ files: drawings }));
 					else if (files.length > 0) send(EditorMessage.PastedNothing());
 				};
+				let isSpaceHeld = false;
+				const holdSpace = (isHeld: boolean) => {
+					if (isHeld === isSpaceHeld) return;
+					isSpaceHeld = isHeld;
+					send(EditorMessage.HeldSpace({ isHeld }));
+				};
+				const onKeyDown = (event: KeyboardEvent) => {
+					if (event.key !== " " || event.isComposing || event.defaultPrevented) return;
+					if (event.altKey || event.ctrlKey || event.metaKey) return;
+					if (!isOurs(event) || latest.isReadOnly) return;
+					if (typesText(event.target) || event.target instanceof HTMLSelectElement) return;
+					if (event.target === document.body || event.target === node) event.preventDefault();
+					holdSpace(true);
+				};
+				const onKeyUp = ({ key }: KeyboardEvent) => {
+					if (key === " ") holdSpace(false);
+				};
 				const onLeave = (event: BeforeUnloadEvent) => {
 					if (latest.isEdited && latest.keys === "page") event.preventDefault();
 				};
@@ -108,6 +126,9 @@ export const AttachCanvas = Mount.makeStream(
 						document.addEventListener("copy", onCopy, { signal });
 						document.addEventListener("cut", onCopy, { signal });
 						document.addEventListener("paste", onPaste, { signal });
+						document.addEventListener("keydown", onKeyDown, { signal });
+						document.addEventListener("keyup", onKeyUp, { signal });
+						window.addEventListener("blur", () => holdSpace(false), { signal });
 						window.addEventListener("beforeunload", onLeave, { signal });
 						return { listening, sizes };
 					}),
