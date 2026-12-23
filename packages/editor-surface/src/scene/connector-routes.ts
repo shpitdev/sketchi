@@ -111,7 +111,7 @@ const looksStraight = (off: number, along: number) =>
 	off <= AXIS_ALIGNED_EPSILON || (off <= 1 && off <= along * 0.02);
 
 /** Makes a route that looks square exactly square; one with a slope to see stays as it is. */
-function squaredOff(points: Route): Route {
+export function squaredOff(points: Route): Route {
 	const exact: CanvasPoint[] = [];
 	for (const point of points) {
 		const last = exact.at(-1);
@@ -247,7 +247,7 @@ function doublesBack(points: Route): boolean {
 
 const runLength = (from: CanvasPoint, to: CanvasPoint) => Math.hypot(from.x - to.x, from.y - to.y);
 
-const routeLength = (route: Route) =>
+export const routeLength = (route: Route) =>
 	route.slice(1).reduce((sum, point, index) => sum + runLength(route[index]!, point), 0);
 
 const isSharedBy = (run: AxisAlignedSegment, other: AxisAlignedSegment) =>
@@ -642,11 +642,12 @@ export function pointAlong(route: readonly CanvasPoint[], distance: number) {
 		}
 		const share = Math.min(1, left / (length || 1));
 		return {
+			toward: { x: (to.x - from.x) / (length || 1), y: (to.y - from.y) / (length || 1) },
 			point: { x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share },
 			upright: Math.abs(to.y - from.y) >= Math.abs(to.x - from.x),
 		};
 	}
-	return { point: route[0]!, upright: false };
+	return { point: route[0]!, toward: { x: 1, y: 0 }, upright: false };
 }
 
 export function besideRoute(point: CanvasPoint, upright: boolean, labelWidth: number): CanvasPoint {

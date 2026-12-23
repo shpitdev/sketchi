@@ -26,7 +26,7 @@ import { convertSceneToExcalidraw, validateExcalidrawScene } from "@sketchi/draw
 import { Result } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { lineOf, type Route, sharesRun } from "../src/scene/connector-routes";
+import { lineOf, nearestOnRoute, type Route, sharesRun } from "../src/scene/connector-routes";
 import { groupOf, selectable } from "../src/scene/hit-test";
 import { clipboardDrawing } from "../src/scene/scene-clipboard";
 import {
@@ -49,6 +49,8 @@ import {
 	isContainer,
 	isFrame,
 	labelOf,
+	middleOfBox,
+	rendererRoleOf,
 	routeOf,
 } from "../src/scene/scene-elements";
 import { fragmentOf, insertFragment } from "../src/scene/scene-insert";
@@ -181,6 +183,67 @@ it("keeps branches and their labels apart when their decision is dragged past bo
 				Math.abs(a.x + a.width / 2 - b.x - b.width / 2) >= (a.width + b.width) / 2 ||
 				Math.abs(a.y + a.height / 2 - b.y - b.height / 2) >= (a.height + b.height) / 2;
 			expect(isApart).toBe(true);
+		}
+});
+
+describe("a sequence diagram's bar dragged away and back", () => {
+	const original = drawn(sequenceFixture);
+	const messages = original.elements.filter(isArrow);
+	const bars = original.elements.filter(
+		(element) => rendererRoleOf(element) === "sequence-activation",
+	);
+	const heights = (scene: DrawingScene, end: 0 | -1) =>
+		messages.map(({ id }) => routeOf(elementById(scene, id)!).at(end)!.y);
+	const drags = bars.flatMap(({ id }) =>
+		[
+			[0, 60],
+			[0, 200],
+			[0, -100],
+			[-320, 10],
+		].map(([x, y]) => [id, x!, y!] as const),
+	);
+
+	it.each(drags)("puts every message back after %s moves %d, %d", (id, x, y) => {
+		const away = moveElements(original, new Set([id]), { x, y });
+		const back = moveElements(away, new Set([id]), { x: -x, y: -y });
+		for (const end of [0, -1] as const)
+			for (const [index, height] of heights(back, end).entries())
+				expect(height).toBeCloseTo(heights(original, end)[index]!, 1);
+	});
+
+	it("keeps messages level, apart and in order through a small drag", () => {
+		for (const { id } of bars) {
+			const away = moveElements(original, new Set([id]), { x: 0, y: 8 });
+			const [from, to] = [heights(away, 0), heights(away, -1)];
+			for (const [index, height] of from.entries()) {
+				expect(to[index]).toBeCloseTo(height, 1);
+				if (index > 0) expect(height - from[index - 1]!).toBeGreaterThan(20);
+			}
+		}
+	});
+});
+
+it.each([
+	["an optional table's ring", erFixture, /:optional:/u, 0],
+	["a class's multiplicities and roles", classFixture, /:(?:from|to):/u, 30],
+] as const)("keeps %s by its line when either end is dragged", (_what, diagram, marks, reach) => {
+	const original = drawn(diagram);
+	const marked = original.elements.filter(({ id }) => marks.test(id));
+	const gapsOf = (scene: DrawingScene) =>
+		marked.map(({ id }) => {
+			const middle = middleOfBox(boxOf(elementById(scene, id)!));
+			return Math.min(
+				...scene.elements.filter(isArrow).map((arrow) => {
+					const { offset } = nearestOnRoute(routeOf(arrow), middle);
+					return Math.hypot(offset.x, offset.y);
+				}),
+			);
+		});
+	expect(marked.length).toBeGreaterThan(1);
+	for (const { id } of shapesOf(original))
+		for (const y of [8, -12, 85]) {
+			const moved = moveElements(original, new Set(groupOf(original, id)), { x: 30, y });
+			for (const gap of gapsOf(moved)) expect(gap).toBeLessThanOrEqual(reach + 0.5);
 		}
 });
 

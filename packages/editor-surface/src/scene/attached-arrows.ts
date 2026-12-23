@@ -28,8 +28,11 @@ import {
 	type Route,
 	routeBetween,
 	sharesRun,
+	squaredOff,
 	type Surroundings,
 } from "./connector-routes";
+import { withEndMarksOnArrows } from "./end-marks";
+import { messageRoutes } from "./message-routes";
 import { nativeLabelCenter } from "./native-arrow-labels";
 import {
 	type ArrowEnd,
@@ -66,6 +69,7 @@ const SETTLE_PASSES = 8;
 const LARGEST_GAP = 20;
 const NEW_BINDING_GAP = 1;
 const NOWHERE: CanvasPoint = { x: 0, y: 0 };
+const SEQUENCE_ROLES = new Set(["sequence-activation", "sequence-lifeline"]);
 
 export interface Joined {
 	readonly end: SceneElement | undefined;
@@ -413,6 +417,42 @@ export function withLabelsClear(
 	return replaced(scene, (element) => cleared.get(element.id) ?? element);
 }
 
+const isOnSequence = ({ end, start }: Joined) =>
+	[start, end].every(
+		(shape) => shape && angleOf(shape) === 0 && SEQUENCE_ROLES.has(rendererRoleOf(shape) ?? ""),
+	);
+
+/** Adds the messages of a sequence diagram to `placed`, and gives back the arrows that are none. */
+function placeMessages(
+	scene: DrawingScene,
+	arrows: readonly Following[],
+	placed: Map<string, SceneElement>,
+): readonly Following[] {
+	const messages = arrows.filter(({ arrow, now }) => !isCurved(arrow) && isOnSequence(now));
+	if (messages.length === 0) return arrows;
+	const routes = messageRoutes(
+		messages.map(({ arrow, now, was }) => {
+			const label = labelOf(scene, arrow.id);
+			const route = squaredOff(routeOf(arrow));
+			const [first, last] = [route[0] ?? NOWHERE, route.at(-1) ?? NOWHERE];
+			return {
+				after: [connectorEnd(now.start, first), connectorEnd(now.end, last)],
+				before: [connectorEnd(was.start, first), connectorEnd(was.end, last)],
+				isSelfCall: label !== undefined && containerIdOf(label) === undefined,
+				route,
+			};
+		}),
+	);
+	const drawn = new Set<string>();
+	for (const [index, { arrow, now }] of messages.entries()) {
+		const route = routes[index];
+		if (!route) continue;
+		placed.set(arrow.id, laidAlong(arrow, route, now));
+		drawn.add(arrow.id);
+	}
+	return arrows.filter(({ arrow }) => !drawn.has(arrow.id));
+}
+
 /** Draws each arrow afresh and adds it to `placed`, clear of the arrows already there. */
 function reroute(
 	before: DrawingScene,
@@ -475,9 +515,12 @@ export function withArrowsFollowing(
 		if (isRouted(arrow)) rerouted.push(following);
 		else placed.set(arrow.id, withEndsFollowing(arrow, was, now, loose));
 	}
-	if (rerouted.length > 0) reroute(before, after, rerouted, placed);
+	const others = placeMessages(after, rerouted, placed);
+	if (others.length > 0) reroute(before, after, others, placed);
 	const next = replaced(after, (element) => placed.get(element.id) ?? element);
-	return withLabelsClear(withLabelsOnArrows(next, old), before, reshaped);
+	const labelled = withLabelsOnArrows(next, old);
+	const marked = withEndMarksOnArrows(labelled, before, new Set(old.keys()));
+	return withLabelsClear(marked, before, reshaped);
 }
 
 /** Keeps `arrow` in its shapes' own lists, which Excalidraw reads to find what moves with them. */
