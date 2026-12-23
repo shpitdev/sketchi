@@ -112,13 +112,16 @@ export const AttachCanvas = Mount.makeStream(
 					if (key === " ") holdSpace(false);
 				};
 				const isInEditor = (target: Node) => node.parentElement?.contains(target) === true;
+				const clearPageText = () => document.getSelection()?.removeAllRanges();
 				const onSelectAll = (event: KeyboardEvent) => {
 					if (event.key.toLowerCase() !== "a" || event.ctrlKey === event.metaKey) return;
+					if (event.target === node && !latest.isReadOnly && !event.isComposing) clearPageText();
 					if (event.altKey || event.shiftKey || event.isComposing || event.defaultPrevented) return;
 					if (latest.keys !== "page" || latest.isReadOnly || event.target !== document.body) return;
 					const lastClicked = document.getSelection()?.anchorNode;
 					if (lastClicked && !isInEditor(lastClicked)) return;
 					event.preventDefault();
+					clearPageText();
 					node.focus({ preventScroll: true });
 					send(EditorMessage.SelectedAll());
 				};
@@ -132,7 +135,9 @@ export const AttachCanvas = Mount.makeStream(
 					if (isFromKeyboard || latest.isReadOnly || !(target instanceof Element)) return;
 					const button = target.closest("button");
 					if (!button || !isInEditor(button) || button.hasAttribute("popovertarget")) return;
-					if (!typesText(document.activeElement)) node.focus({ preventScroll: true });
+					if (typesText(document.activeElement)) return;
+					clearPageText();
+					node.focus({ preventScroll: true });
 				};
 				const onMouseUp = (event: MouseEvent) => {
 					// Linux pastes the last selected text wherever the middle button is released.
