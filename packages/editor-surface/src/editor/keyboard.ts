@@ -101,7 +101,6 @@ export function canvasKeyMessage(
 	const [selected, ...others] = model.selection;
 	if ((key.ctrl || key.meta) && key.key.toLowerCase() === "a") return Message.SelectedAll();
 	if (key.ctrl || key.meta) return undefined;
-	if (key.key === " ") return Message.HeldSpace({ isHeld: true });
 	if (key.key === "Tab") {
 		const ids = steppedTo(model, key.shift ? -1 : 1);
 		return ids && Message.SteppedSelection({ ids });

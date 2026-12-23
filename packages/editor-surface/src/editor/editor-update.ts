@@ -211,7 +211,7 @@ function withSelectionInView(model: EditorModel, props: EditorProps): EditorMode
 		}),
 	);
 	if (!box || !viewport) return model;
-	const next = revealed(camera, viewport, box, marginOf(props));
+	const next = revealed(camera, viewport, box, marginOf(props, viewport));
 	return next.x === camera.x && next.y === camera.y ? model : withCamera(model, next);
 }
 
@@ -389,7 +389,7 @@ export function pressed(before: EditorModel, pointer: Pointer, props: EditorProp
 	const [first, second] = fingers;
 	if (first && second)
 		return { ...model, gesture: Gesture.Pinching({ camera, from: [first.at, second.at] }) };
-	const panning = Gesture.Panning({ pointerId: pointer.id, from: at(pointer), camera });
+	const panning = Gesture.Panning({ pointerId: pointer.id, from: at(pointer) });
 	const isPan = props.isReadOnly || model.isSpaceHeld || tool === "hand";
 	if (pointer.button === 1 || (pointer.button === 0 && isPan))
 		return { ...model, gesture: panning };
@@ -486,11 +486,10 @@ export function dragged(model: EditorModel, pointer: Pointer): EditorModel {
 	const isHovering = gesture._tag === "Connecting" && gesture.isArmed;
 	if (!isHovering && gesture.pointerId !== pointer.id) return model;
 	if (gesture._tag === "Panning")
-		return withCamera(model, {
-			...gesture.camera,
-			x: gesture.camera.x - (pointer.x - gesture.from.x) / camera.zoom,
-			y: gesture.camera.y - (pointer.y - gesture.from.y) / camera.zoom,
-		});
+		return scrolled(
+			{ ...model, gesture: { ...gesture, from: at(pointer) } },
+			{ x: gesture.from.x - pointer.x, y: gesture.from.y - pointer.y },
+		);
 	const to = toDrawing(camera, viewport, at(pointer));
 	const slop = (pointer.isTouch ? DRAG_SLOP.touch : DRAG_SLOP.mouse) / camera.zoom;
 	const isMoved = gesture.isMoved || distance(gesture.from, to) > slop;
@@ -511,7 +510,7 @@ export function released(before: EditorModel, pointer: Pointer, props: EditorPro
 	if (gesture._tag === "Pinching") {
 		const [left] = model.fingers;
 		return left
-			? { ...model, gesture: Gesture.Panning({ camera, from: left.at, pointerId: left.id }) }
+			? { ...model, gesture: Gesture.Panning({ from: left.at, pointerId: left.id }) }
 			: settled(model);
 	}
 	if (gesture.pointerId !== pointer.id) return model;

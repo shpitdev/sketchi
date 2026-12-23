@@ -314,9 +314,6 @@ const Surface = (h: H, model: EditorModel, scene: DrawingScene, props: EditorPro
 			(key) => canvasKeyMessage(model, key, isReadOnly) ?? focusedShortcut(key, props),
 			{ preventDefault: true },
 		)
-		.on("keyup", ({ key }) =>
-			key === " " && model.isSpaceHeld ? Message.HeldSpace({ isHeld: false }) : undefined,
-		)
 		.children(
 			h.svg
 				.class("sketchi-editor-svg")

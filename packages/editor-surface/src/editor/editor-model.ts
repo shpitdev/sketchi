@@ -36,7 +36,7 @@ const Drag = { pointerId: Schema.Finite, from: Position, to: Position, isMoved: 
 
 export const Gesture = UiSchema.TaggedEnum({
 	Idle: {},
-	Panning: { pointerId: Schema.Finite, from: Position, camera: Camera },
+	Panning: { pointerId: Schema.Finite, from: Position },
 	Pinching: { from: Schema.Tuple([Position, Position]), camera: Camera },
 	Moving: {
 		...Drag,

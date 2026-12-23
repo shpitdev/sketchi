@@ -15,15 +15,23 @@ export interface FitMargin {
 /** Room for the controls that float over the canvas. */
 const FIT_MARGINS = {
 	bare: { bottom: 16, side: 16, top: 16 },
-	editing: { bottom: 68, side: 28, top: 76 },
-	tools: { bottom: 16, side: 16, top: 76 },
+	editing: { bottom: 76, side: 28, top: 76 },
+	tools: { bottom: 76, side: 16, top: 76 },
 	viewing: { bottom: 68, side: 16, top: 16 },
 } as const satisfies Record<string, FitMargin>;
 
-export const marginOf = (props: { readonly isPlain: boolean; readonly isReadOnly: boolean }) =>
-	props.isReadOnly
-		? FIT_MARGINS[props.isPlain ? "bare" : "viewing"]
-		: FIT_MARGINS[props.isPlain ? "tools" : "editing"];
+/** Matches the container query in canvas.css that lifts the selection bar above the other controls. */
+const LIFTED_BAR_WIDTH = 720;
+const LIFTED_BAR_RISE = 60;
+
+export function marginOf(
+	props: { readonly isPlain: boolean; readonly isReadOnly: boolean },
+	{ width }: Viewport,
+): FitMargin {
+	if (props.isReadOnly) return FIT_MARGINS[props.isPlain ? "bare" : "viewing"];
+	const margin = FIT_MARGINS[props.isPlain ? "tools" : "editing"];
+	return width > LIFTED_BAR_WIDTH ? margin : { ...margin, bottom: margin.bottom + LIFTED_BAR_RISE };
+}
 
 const clampZoom = (zoom: number) => Math.min(MAXIMUM_ZOOM, Math.max(MINIMUM_ZOOM, zoom));
 
@@ -54,7 +62,7 @@ export function fitted(
 	viewport: Viewport,
 	props: { readonly isPlain: boolean; readonly isReadOnly: boolean },
 ): Camera {
-	const { bottom, side, top } = marginOf(props);
+	const { bottom, side, top } = marginOf(props, viewport);
 	const box = contentBox(scene) ?? { x: 0, y: 0, width: 1, height: 1 };
 	const width = Math.max(1, viewport.width - 2 * side);
 	const height = Math.max(1, viewport.height - top - bottom);
