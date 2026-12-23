@@ -355,6 +355,32 @@ describe("sketchi offline command flow", () => {
 		assert.include(detached.data, { revision: 5, authority: "detached" });
 	});
 
+	it("keeps links shared before labels were bound to arrows canonical", async () => {
+		const { home, json, shareScene, publish } = offlineCli();
+		json(0, ["create", "--json", JSON.stringify(flowchart)]);
+		const canvasPath = join(home, ".sketchi/diagrams/release-flow/diagram.excalidraw");
+		const stored = Schema.decodeUnknownSync(ExcalidrawFile)(
+			JSON.parse(readFileSync(canvasPath, "utf8")),
+		);
+		const label = placed(stored.elements, "edge:decision->approve:label");
+		assert.isNull(label["containerId"]);
+		const shared = await shareScene("release-flow");
+		const sourceStamp = placed(shared.elements, "node:decision")["customData"];
+		const loose = withElements(stored, (element) => ({ ...element, customData: sourceStamp }));
+
+		const unchanged = json(0, ["pull", "release-flow", "--link", await publish("loose", loose)]);
+		assert.include(unchanged.data, { revision: 1, authority: "canonical" });
+
+		const recolored = withElements(loose, (element) =>
+			element.id === label["id"] ? { ...element, strokeColor: "#ff0000" } : element,
+		);
+		const link = await publish("loose-recolored", recolored);
+		assert.include(json(0, ["pull", "release-flow", "--link", link]).data, {
+			revision: 2,
+			authority: "detached",
+		});
+	});
+
 	it("detaches a pulled flowchart when the canvas has changes edits cannot carry", async () => {
 		const { json, shareScene, publish } = offlineCli();
 		const changeOne =
@@ -382,6 +408,14 @@ describe("sketchi offline command flow", () => {
 			"moved arrow label": changeOne("edge:decision->approve:label", () => ({
 				labelPosition: 0.9,
 			})),
+			"unbound arrow label": (scene) =>
+				withElements(scene, (element) =>
+					element.id === "edge:decision->approve:label"
+						? { ...element, containerId: null }
+						: element.id === "edge:decision->approve"
+							? { ...element, boundElements: null }
+							: element,
+				),
 			alignment: changeOne("label:approve", () => ({ textAlign: "left", verticalAlign: "top" })),
 			"arrow binding": changeOne("edge:start->review", (element) => ({
 				endBinding: { ...Object(element["endBinding"]), focus: 0.7, gap: 30 },
