@@ -286,18 +286,21 @@ describe("a decision's branch labels", () => {
 		expect(read.elements).toEqual(scene.elements);
 	});
 
-	it("stay on their arrows in a file Excalidraw saved, which keeps ids", () => {
+	it("stay on their arrows in what Excalidraw saved or copied from a file, which keeps ids", () => {
 		const file = JSON.parse(excalidrawFileText(scene));
 		const dragged = moveElements(file, new Set([decision.id]), { x: 260, y: -20 });
 		const elements = dragged.elements.map((one) =>
 			"labelPosition" in one ? elementById(file, one.id)! : one,
 		);
-		const read = readDrawing(
-			JSON.stringify({ ...file, elements, source: "https://excalidraw.com" }),
-		)!;
-		for (const { id } of branches) {
-			expect(labelOf(read.scene, id)!["containerId"]).toBe(id);
-			expect(gapToArrow(read.scene, id)).toBeLessThan(1);
+		for (const written of [
+			{ ...file, elements, source: "https://excalidraw.com" },
+			{ type: "excalidraw/clipboard", elements, files: {} },
+		]) {
+			const read = readDrawing(JSON.stringify(written))!;
+			for (const { id } of branches) {
+				expect(labelOf(read.scene, id)!["containerId"]).toBe(id);
+				expect(gapToArrow(read.scene, id)).toBeLessThan(1);
+			}
 		}
 	});
 
