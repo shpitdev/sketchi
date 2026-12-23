@@ -3,7 +3,6 @@ import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
-import { excalidrawFonts } from "../../tools/build-config/excalidraw-fonts";
 import { viteCacheDir, workerVitePlugin } from "../../tools/build-config/worker-vite";
 
 export default defineConfig({
@@ -11,7 +10,6 @@ export default defineConfig({
 	cacheDir: viteCacheDir("web"),
 	publicDir: new URL("./public", import.meta.url).pathname,
 	plugins: [
-		excalidrawFonts(),
 		workerVitePlugin("web"),
 		tanstackStart({
 			srcDirectory: "src",

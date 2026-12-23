@@ -499,9 +499,6 @@ importers:
       '@effect/platform-browser':
         specifier: 'catalog:'
         version: 4.2.1(effect@4.2.1)
-      '@excalidraw/excalidraw':
-        specifier: 0.18.1
-        version: 0.18.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@sketchi/cloudflare':
         specifier: workspace:*
         version: link:../../packages/cloudflare
@@ -575,9 +572,6 @@ importers:
 
   apps/web:
     dependencies:
-      '@excalidraw/excalidraw':
-        specifier: 0.18.1
-        version: 0.18.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@sketchi/editor-surface':
         specifier: workspace:*
         version: link:../../packages/editor-surface
@@ -698,9 +692,6 @@ importers:
 
   packages/editor-surface:
     dependencies:
-      '@excalidraw/excalidraw':
-        specifier: 0.18.1
-        version: 0.18.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@sketchi/drawing':
         specifier: workspace:*
         version: link:../drawing
@@ -790,10 +781,6 @@ importers:
       effect:
         specifier: 'catalog:'
         version: 4.2.1
-    devDependencies:
-      '@excalidraw/excalidraw':
-        specifier: 0.18.1
-        version: 0.18.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
 
   packages/observability:
     dependencies:

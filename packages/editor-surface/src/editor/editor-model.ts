@@ -82,6 +82,8 @@ export const EditorModel = Schema.Struct({
 	/** Names a run of small edits, such as holding an arrow key, that undo takes back at once. */
 	run: Schema.NullOr(Schema.String),
 	selection: Ids,
+	/** The view the editor opened at, while it eases from there to the whole drawing. */
+	easing: Schema.NullOr(Schema.Struct({ from: Camera, elapsed: Schema.Finite })),
 	tool: Tool,
 	viewport: Schema.NullOr(Viewport),
 });
@@ -102,6 +104,8 @@ export const EditorProps = Schema.Struct({
 	resetLabel: Schema.NullOr(Schema.String),
 	/** Something the reader should know about the drawing as it opens. */
 	openingNotice: Schema.NullOr(Schema.String),
+	/** Where the view starts before it eases to the whole drawing; null shows the whole drawing at once. */
+	openingCamera: Schema.NullOr(Camera),
 });
 export interface EditorProps extends Schema.Schema.Type<typeof EditorProps> {}
 

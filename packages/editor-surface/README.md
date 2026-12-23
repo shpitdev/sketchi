@@ -4,15 +4,13 @@
 
 <h1 align="center">Sketchi Editor</h1>
 
-`@shpitdev/sketchi-editor` embeds an editor for Excalidraw drawings in a React app. It uses the host's copies of React and React DOM 19.2 or later, Effect 4.2, `@shpitdev/sketchi` and Excalidraw 0.18.1. The editor draws scenes itself and loads Excalidraw only when you call `loadExcalidraw()`.
+`@shpitdev/sketchi-editor` embeds an editor for Excalidraw drawings in a React app. It uses the host's copies of React and React DOM 19.2 or later, Effect 4.2 and `@shpitdev/sketchi`. The editor draws scenes itself and does not need Excalidraw.
 
 ## Serve the fonts
 
-Copy `node_modules/@excalidraw/excalidraw/dist/prod/fonts/` into your app's public directory as `fonts/`, keeping the family subdirectories intact. Copy `node_modules/@shpitdev/sketchi-editor/fonts/Excalifont/LICENSE` next to the `.woff2` files in `fonts/Excalifont/`. The editor package ships the Excalifont license but not the fonts.
+Copy `node_modules/@shpitdev/sketchi-editor/fonts/` into your app's public directory as `fonts/`, keeping the family subdirectories and their licenses intact. It holds Excalifont, Cascadia Code and Liberation Sans, the fonts drawings are written in.
 
-The editor reads `<asset path>/fonts/<Family>/<file>.woff2`. The asset path is `window.EXCALIDRAW_ASSET_PATH`, or `/` when unset. To use another base URL, set it to the URL **above** `fonts/` (for example, `/assets/excalidraw/`) before the first editor mounts. Without the fonts, text falls back to the browser's own.
-
-With TypeScript, use `skipLibCheck: true`: Excalidraw 0.18.1's declarations reference files it does not publish. Your app code can still use `strict: true`.
+The editor reads `<asset path>/fonts/<Family>/<file>.woff2`. The asset path is `window.EXCALIDRAW_ASSET_PATH`, or `/` when unset. To use another base URL, set it to the URL **above** `fonts/` (for example, `/assets/sketchi/`) before the first editor mounts. Without the fonts, text falls back to the browser's own.
 
 ## Read edits from the canvas
 

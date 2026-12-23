@@ -1,15 +1,13 @@
-Excalifont
-==========
+Cascadia Code
+=============
 
-Copyright (c) 2024 by Excalidraw. All rights reserved.
+Copyright (c) 2019 - Present, Microsoft Corporation,
+with Reserved Font Name Cascadia Code.
+Designer: Aaron Bell (Saja Typeworks)
+Source: https://github.com/microsoft/cascadia-code
 
-Trademark: Excalifont is a trademark of Excalidraw.
-Manufacturer and designer: Your Own Font Foundry (Virgil);
-Jan Filipek / DizajnDesign (Excalifont, modifications) - https://dizajndesign.sk
-Source: https://github.com/excalidraw/excalidraw/tree/master/packages/excalidraw/fonts/Excalifont
-
-The seven woff2 files beside this notice are cn-font-split subsets of
-Excalifont Regular, redistributed byte-for-byte unmodified.
+The woff2 file beside this notice is Cascadia Code Regular 2005.15 as
+Excalidraw 0.18.1 distributes it, redistributed byte-for-byte unmodified.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

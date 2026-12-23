@@ -10,7 +10,6 @@
 			"inputs": [
 				"production",
 				"^production",
-				"{workspaceRoot}/tools/build-config/excalidraw-fonts.ts",
 				"{workspaceRoot}/tools/build-config/workers.ts",
 				"{workspaceRoot}/tools/build-config/worker-vite.ts"
 			],

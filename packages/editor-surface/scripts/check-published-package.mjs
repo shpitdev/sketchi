@@ -1,6 +1,6 @@
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { copyFile, cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
@@ -17,8 +17,6 @@ const effect = JSON.parse(
 	await readFile(new URL(import.meta.resolve("effect/package.json")), "utf8"),
 );
 const tsc = fileURLToPath(import.meta.resolve("typescript/bin/tsc6"));
-// Excalidraw 0.18.1 references unpublished declarations, including @excalidraw/math.
-const skipLibCheck = true;
 const cwd = await mkdtemp(resolve(tmpdir(), "sketchi-editor-published-"));
 
 function run(command, args, stdout = "pipe") {
@@ -78,14 +76,8 @@ async function checkUsedDependencies(consumer, tarballs) {
 			}
 			visit(source);
 		}
-		// Shared host peers can be required by another peer (Excalidraw requires React DOM).
-		for (const name of Object.keys(manifest.peerDependencies ?? {})) {
-			if (!used.has(name)) continue;
-			const peer = await readManifest(installed[name]);
-			for (const required of Object.keys(peer.peerDependencies ?? {})) {
-				if (!peer.peerDependenciesMeta?.[required]?.optional) used.add(required);
-			}
-		}
+		// The editor renders in the browser, though only its host imports React DOM.
+		if (used.has("react")) used.add("react-dom");
 		for (const name of new Set([
 			...Object.keys(installedDependencies(pkg)),
 			...Object.keys(manifest.dependencies ?? {}),
@@ -108,7 +100,6 @@ try {
 		effect: effect.version,
 		react: oldest(editor.peerDependencies.react),
 		"react-dom": oldest(editor.peerDependencies["react-dom"]),
-		"@excalidraw/excalidraw": editor.dependencies["@excalidraw/excalidraw"],
 	};
 	const devDependencies = Object.fromEntries(
 		["vite", "@types/react", "@types/react-dom"].map((name) => [
@@ -147,7 +138,7 @@ try {
 	checkForWorkspaceDependencies(consumer);
 	await checkUsedDependencies(consumer, tarballs);
 	const editorName = "@shpitdev/sketchi-editor";
-	await checkConsumerDeclarations(cwd, editorName, { skipLibCheck });
+	await checkConsumerDeclarations(cwd, editorName);
 	const publishedEditor = installedDependencies(consumer)[editorName].path;
 	const readme = await readFile(resolve(publishedEditor, "README.md"), "utf8");
 	const example = /```tsx\n([\s\S]+?)\n```/.exec(readme)?.[1];
@@ -155,11 +146,7 @@ try {
 	await writeFile(resolve(cwd, "readme-flowchart-editor.tsx"), example);
 
 	const hostRequire = createRequire(resolve(cwd, "package.json"));
-	const excalidraw = dirname(hostRequire.resolve("@excalidraw/excalidraw"));
-	await mkdir(resolve(cwd, "public"));
-	await cp(resolve(excalidraw, "fonts"), resolve(cwd, "public/fonts"), { recursive: true });
-	const fontLicense = "fonts/Excalifont/LICENSE";
-	await copyFile(resolve(publishedEditor, fontLicense), resolve(cwd, "public", fontLicense));
+	await cp(resolve(publishedEditor, "fonts"), resolve(cwd, "public/fonts"), { recursive: true });
 	await writeFile(
 		resolve(cwd, "tsconfig.json"),
 		JSON.stringify({
@@ -170,7 +157,6 @@ try {
 				jsx: "react-jsx",
 				types: ["vite/client"],
 				strict: true,
-				skipLibCheck,
 				noUncheckedSideEffectImports: true,
 				noEmit: true,
 			},

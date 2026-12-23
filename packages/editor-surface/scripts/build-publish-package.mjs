@@ -1,4 +1,4 @@
-import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { rolldown } from "rolldown";
@@ -7,6 +7,7 @@ import { dts } from "rolldown-plugin-dts";
 const workspace = fileURLToPath(new URL("../../../", import.meta.url));
 const dist = resolve(workspace, ".memory/npm-packages/editor");
 const editor = resolve(workspace, "packages/editor-surface");
+const fonts = resolve(workspace, "packages/drawing/fonts");
 const packageName = "@shpitdev/sketchi-editor";
 const coreName = "@shpitdev/sketchi";
 const workspaceManifest = JSON.parse(await readFile(resolve(editor, "package.json"), "utf8"));
@@ -19,7 +20,6 @@ const { version: effectVersion } = JSON.parse(
 const peers = {
 	react: workspaceManifest.peerDependencies.react,
 	"react-dom": workspaceManifest.peerDependencies["react-dom"],
-	"@excalidraw/excalidraw": workspaceManifest.dependencies["@excalidraw/excalidraw"],
 	// Effect UI is experimental, so a new minor version may change it.
 	effect: `~${effectVersion}`,
 	[coreName]: `^${coreManifest.version}`,
@@ -75,8 +75,11 @@ async function writeThirdPartyNotices(chunks) {
 			}
 		}
 	}
-	if (sections.size === 1)
-		sections.add("No third-party code or assets are included. Excalidraw is a peer dependency.");
+	for (const family of await readdir(fonts)) {
+		const license = await readFile(resolve(fonts, family, "LICENSE"), "utf8");
+		if (!license.trim()) throw new Error(`Empty license for the ${family} font.`);
+		sections.add(`## ${family} (font)\n\n${license.trimEnd()}`);
+	}
 	await writeFile(resolve(dist, "THIRD-PARTY-NOTICES.md"), `${[...sections].join("\n\n")}\n`);
 }
 
@@ -118,25 +121,14 @@ const manifest = {
 		".": { types: "./index.d.ts", default: "./index.js" },
 		"./styles.css": { types: "./styles.d.ts", default: "./styles.css" },
 	},
-	files: [
-		"index.js",
-		"index.d.ts",
-		"styles.d.ts",
-		"styles.css",
-		"fonts/Excalifont/LICENSE",
-		"THIRD-PARTY-NOTICES.md",
-	],
+	files: ["index.js", "index.d.ts", "styles.d.ts", "styles.css", "fonts", "THIRD-PARTY-NOTICES.md"],
 	peerDependencies: peers,
 	publishConfig: { access: "public" },
 };
 await writeFile(resolve(dist, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 await writeFile(resolve(dist, "styles.d.ts"), "export {};\n");
 await copyFile(resolve(editor, "src/canvas.css"), resolve(dist, "styles.css"));
-await mkdir(resolve(dist, "fonts/Excalifont"), { recursive: true });
-await copyFile(
-	resolve(editor, "public/fonts/Excalifont/LICENSE"),
-	resolve(dist, "fonts/Excalifont/LICENSE"),
-);
+await cp(fonts, resolve(dist, "fonts"), { recursive: true });
 await copyFile(resolve(editor, "README.md"), resolve(dist, "README.md"));
 await copyFile(resolve(workspace, "LICENSE"), resolve(dist, "LICENSE"));
 process.stdout.write(`${dist}\n`);
