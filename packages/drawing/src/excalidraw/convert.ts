@@ -26,8 +26,6 @@ import {
 	wrapTextToWidth,
 } from "../index";
 
-import { generateKeyBetween } from "fractional-indexing";
-
 import { fixedBoundEnds, focusBoundEnds } from "./bound-ends";
 import { bindableShape, type RoutePoint, TEXT_HORIZONTAL_PADDING } from "./elements";
 import { EXCALIDRAW_BINDING_GAP, type Point } from "./excalidraw-binding";
@@ -49,6 +47,7 @@ const FIT_TARGET_HEIGHT = 340;
 const MIN_INITIAL_ZOOM = 0.42;
 const DEFAULT_TEXT_COLOR = SKETCHI_DIAGRAM_PALETTE.ink;
 const DEFAULT_EXCALIDRAW_EXPORT_SOURCE = "https://sketchi.app";
+const INDEX_DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 
 // Repeats go first: a bend drawn twice would otherwise read as two points on
 // straight runs, and both would go.
@@ -1071,13 +1070,28 @@ function applyZOrder(
 	reindexExcalidrawElements(elements);
 }
 
+// The leading letter gives the digit count (a0…az, b00…bzz, c000…), so indices sort as text.
+function sequentialExcalidrawIndex(position: number): string {
+	let offset = position;
+	let digitCount = 1;
+	let capacity = INDEX_DIGITS.length;
+	while (offset >= capacity) {
+		offset -= capacity;
+		digitCount += 1;
+		capacity *= INDEX_DIGITS.length;
+	}
+	let digits = "";
+	for (let place = 0; place < digitCount; place += 1) {
+		digits = INDEX_DIGITS.charAt(offset % INDEX_DIGITS.length) + digits;
+		offset = Math.floor(offset / INDEX_DIGITS.length);
+	}
+	return String.fromCharCode("a".charCodeAt(0) + digitCount - 1) + digits;
+}
+
 /** @public Replaces indices in place to match the array's back-to-front order. */
 export function reindexExcalidrawElements(elements: readonly ExcalidrawElement[]): void {
-	let previousIndex: string | null = null;
-	for (const element of elements) {
-		const index = generateKeyBetween(previousIndex, null);
-		element["index"] = index;
-		previousIndex = index;
+	for (const [position, element] of elements.entries()) {
+		element["index"] = sequentialExcalidrawIndex(position);
 	}
 }
 

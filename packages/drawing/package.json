@@ -23,7 +23,6 @@
 	},
 	"dependencies": {
 		"effect": "catalog:",
-		"fractional-indexing": "4.0.0",
 		"linkedom": "0.18.15"
 	}
 }

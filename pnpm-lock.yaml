@@ -716,9 +716,6 @@ importers:
       effect:
         specifier: 'catalog:'
         version: 4.2.1
-      fractional-indexing:
-        specifier: 4.0.0
-        version: 4.0.0
       linkedom:
         specifier: 0.18.15
         version: 0.18.15
@@ -7348,10 +7345,6 @@ packages:
 
   fractional-indexing@3.2.0:
     resolution: {integrity: sha512-PcOxmqwYCW7O2ovKRU8OoQQj2yqTfEB/yeTYk4gPid6dN5ODRfU1hXd9tTVZzax/0NkO7AxpHykvZnT1aYp/BQ==}
-    engines: {node: ^14.13.1 || >=16.0.0}
-
-  fractional-indexing@4.0.0:
-    resolution: {integrity: sha512-Nr2P1Yyaj2sy1Qdt/wI3GcByxrUdbSKg5+cGvw8f18hT2SkQt6V72iOjBpk7IO3UkzBsdlGRs2a4z6dLrJprgw==}
     engines: {node: ^14.13.1 || >=16.0.0}
 
   framer-motion@14.14.0:
@@ -16473,8 +16466,6 @@ snapshots:
     optional: true
 
   fractional-indexing@3.2.0: {}
-
-  fractional-indexing@4.0.0: {}
 
   framer-motion@14.14.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
