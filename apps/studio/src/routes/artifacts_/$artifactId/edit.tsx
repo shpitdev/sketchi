@@ -13,7 +13,7 @@ import { useCallback, useMemo, useRef, useState, type MouseEvent, type ReactNode
 import { IconActionBar, IconButton, IconLink } from "@/components/icon-action";
 import { StudioHeader } from "@/components/studio-header";
 import { artifactFileUrls, artifactReview } from "@/features/artifacts/artifact-view-client";
-import { drawingSignature } from "@/features/projects/diagram-drawing";
+import { isSameDrawing } from "@/features/projects/diagram-drawing";
 import { resourceError } from "@/features/projects/client";
 
 export const Route = createFileRoute("/artifacts_/$artifactId/edit")({
@@ -66,16 +66,14 @@ function EditorFrame({
 
 function ReadyEditor({ artifactId, scene }: { artifactId: string; scene: CanvasSpec }) {
 	const baseScene = useMemo(() => convertSceneToExcalidraw(scene), [scene]);
-	const baseSignature = useMemo(() => drawingSignature(baseScene), [baseScene]);
+	const openedScene = useRef<ExcalidrawScene | undefined>(undefined);
 	const latestScene = useRef<ExcalidrawScene>(baseScene);
 	const [dirty, setDirty] = useState(false);
-	const onSceneChange = useCallback(
-		(next: ExcalidrawScene) => {
-			latestScene.current = next;
-			setDirty(drawingSignature(next) !== baseSignature);
-		},
-		[baseSignature],
-	);
+	const onSceneChange = useCallback((next: ExcalidrawScene) => {
+		openedScene.current ??= next;
+		latestScene.current = next;
+		setDirty(!isSameDrawing(next, openedScene.current));
+	}, []);
 	const onDownload = (event: MouseEvent<HTMLAnchorElement>) => {
 		if (!dirty) return;
 		event.preventDefault();

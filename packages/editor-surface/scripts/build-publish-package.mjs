@@ -13,15 +13,21 @@ const workspaceManifest = JSON.parse(await readFile(resolve(editor, "package.jso
 const coreManifest = JSON.parse(
 	await readFile(resolve(workspace, ".memory/npm-packages/dist/package.json"), "utf8"),
 );
+const { version: effectVersion } = JSON.parse(
+	await readFile(new URL(import.meta.resolve("effect/package.json")), "utf8"),
+);
 const peers = {
 	react: workspaceManifest.peerDependencies.react,
 	"react-dom": workspaceManifest.peerDependencies["react-dom"],
 	"@excalidraw/excalidraw": workspaceManifest.dependencies["@excalidraw/excalidraw"],
+	// Effect UI is experimental, so a new minor version may change it.
+	effect: `~${effectVersion}`,
 	[coreName]: `^${coreManifest.version}`,
 };
 const paths = {
 	"@sketchi/drawing": `${coreName}/drawing`,
 	"@sketchi/drawing/excalidraw": `${coreName}/drawing/excalidraw`,
+	"@sketchi/drawing/svg": `${coreName}/drawing/svg`,
 };
 const external = (id) =>
 	Object.hasOwn(paths, id) ||

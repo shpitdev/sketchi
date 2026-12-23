@@ -1,72 +1,7 @@
-import { createBranchLabelSynchronizer } from "./branch-labels";
-import { measureCanvasControls, canvasFit } from "./canvas-fit";
-import { createFoldedRouteRelease } from "./route-release";
+import type { ExcalidrawScene } from "@sketchi/drawing/excalidraw";
+import { useEffect, useEffectEvent, useId, useRef } from "react";
 
-import {
-	type BinaryFiles,
-	type ExcalidrawImperativeAPI,
-	type ExcalidrawInitialDataState,
-	type ExcalidrawProps,
-} from "@excalidraw/excalidraw/types";
-import { type ExcalidrawScene } from "@sketchi/drawing/excalidraw";
-import { SKETCHI_DIAGRAM_PALETTE } from "@sketchi/drawing";
-import { loadExcalidraw } from "../../lib/load-excalidraw";
-import {
-	type ComponentType,
-	lazy,
-	Suspense,
-	useCallback,
-	useMemo,
-	useRef,
-	useSyncExternalStore,
-} from "react";
-
-function CanvasUnavailable() {
-	return (
-		<div className="sketchi-excalidraw-scene-canvas__loading" role="alert">
-			Canvas unavailable
-		</div>
-	);
-}
-
-// Excalidraw reads browser globals at import time, so the editor module is only
-// requested once the canvas renders in the browser.
-let sceneBounds: typeof import("@excalidraw/excalidraw").getCommonBounds | undefined;
-let mutateElement: typeof import("@excalidraw/excalidraw").mutateElement | undefined;
-
-const LazyExcalidraw = lazy<ComponentType<ExcalidrawProps>>(() =>
-	loadExcalidraw().then(
-		(module) => {
-			sceneBounds = module.getCommonBounds;
-			mutateElement = module.mutateElement;
-			return { default: module.Excalidraw };
-		},
-		() => ({ default: CanvasUnavailable }),
-	),
-);
-
-function fitScene(
-	root: HTMLElement | null,
-	elements: Parameters<NonNullable<ExcalidrawProps["onChange"]>>[0],
-	appState: Parameters<NonNullable<ExcalidrawProps["onChange"]>>[1],
-) {
-	const visible = elements.filter((element) => !element.isDeleted);
-	if (!root || !sceneBounds || visible.length === 0) return undefined;
-	const [x1, y1, x2, y2] = sceneBounds(visible);
-	return canvasFit(
-		appState,
-		{ height: y2 - y1, width: x2 - x1 },
-		measureCanvasControls(root, appState),
-	);
-}
-
-const subscribeToNothing = () => () => undefined;
-const inBrowser = () => true;
-const onServer = () => false;
-
-function useHydrated(): boolean {
-	return useSyncExternalStore(subscribeToNothing, inBrowser, onServer);
-}
+import { type HostedEditor, hostSceneEditor } from "./scene-editor-host";
 
 export interface DrawingEditorProps {
 	onSceneChange?: (scene: ExcalidrawScene) => void;
@@ -78,30 +13,6 @@ export interface DrawingEditorProps {
 	zenModeEnabled?: boolean;
 }
 
-type ExcalidrawChange = NonNullable<ExcalidrawProps["onChange"]>;
-
-function pickExcalidrawAppState(appState: Parameters<ExcalidrawChange>[1]) {
-	return {
-		scrollX: appState.scrollX,
-		scrollY: appState.scrollY,
-		selectedElementIds: appState.selectedElementIds,
-		viewBackgroundColor: appState.viewBackgroundColor,
-		zoom: appState.zoom,
-	};
-}
-
-function sceneFromExcalidrawChange(
-	elements: Parameters<ExcalidrawChange>[0],
-	appState: Parameters<ExcalidrawChange>[1],
-	files: Parameters<ExcalidrawChange>[2],
-): ExcalidrawScene {
-	return {
-		appState: pickExcalidrawAppState(appState),
-		elements,
-		files,
-	};
-}
-
 export function DrawingEditor({
 	onSceneChange,
 	revision = "scene",
@@ -111,119 +22,56 @@ export function DrawingEditor({
 	viewModeEnabled = false,
 	zenModeEnabled = true,
 }: DrawingEditorProps) {
-	const hydrated = useHydrated();
-	const rootRef = useRef<HTMLElement | null>(null);
-	// Excalidraw hands over its API from its constructor, while it renders, so
-	// this only records the newest instance. Each scene revision remounts the
-	// editor with a fresh API.
-	const apiRef = useRef<ExcalidrawImperativeAPI | null>(null);
-	const fittedRef = useRef<{
-		readonly api: ExcalidrawImperativeAPI;
-		readonly height: number;
-		readonly width: number;
-	} | null>(null);
-	const synchronizeLabels = useRef(createBranchLabelSynchronizer());
-	const releaseRoutes = useRef<ReturnType<typeof createFoldedRouteRelease> | undefined>(undefined);
-	const handleApiChange = useCallback((api: ExcalidrawImperativeAPI) => {
-		if (apiRef.current !== api) {
-			synchronizeLabels.current = createBranchLabelSynchronizer();
-			releaseRoutes.current = mutateElement ? createFoldedRouteRelease(mutateElement) : undefined;
-		}
-		apiRef.current = api;
-	}, []);
-	// Excalidraw reports changes only once a mounted editor has loaded its scene, and a
-	// discarded or replaced instance never matches the current API's state.
-	// An editable canvas does not refit on resize: it keeps the camera the user chose.
-	const handleChange: NonNullable<ExcalidrawProps["onChange"]> = useCallback(
-		(elements, appState, files) => {
-			const api = apiRef.current;
-			if (api && api.getAppState() === appState) {
-				const fitted = fittedRef.current;
-				const resized =
-					fitted?.api === api &&
-					(fitted.width !== appState.width || fitted.height !== appState.height);
-				if (fitted?.api !== api || (viewModeEnabled && resized)) {
-					fittedRef.current = { api, height: appState.height, width: appState.width };
-					const fit = fitScene(rootRef.current, elements, appState);
-					// Excalidraw rounds a fit's zoom down to a tenth and then clamps it to
-					// minZoom and maxZoom, so pinning both keeps the exact zoom.
-					api.scrollToContent(undefined, {
-						animate: false,
-						fitToViewport: true,
-						viewportZoomFactor: 1,
-						...(fit
-							? { canvasOffsets: fit.canvasOffsets, maxZoom: fit.zoom, minZoom: fit.zoom }
-							: {}),
-					});
-				}
-			}
-			const labeled = synchronizeLabels.current(elements);
-			if (api && labeled !== elements) api.updateScene({ elements: labeled });
-			const synchronized =
-				api && releaseRoutes.current
-					? releaseRoutes.current(api, labeled, appState.selectedElementIds)
-					: labeled;
-			onSceneChange?.(sceneFromExcalidrawChange(synchronized, appState, files));
-		},
-		[onSceneChange, viewModeEnabled],
+	const id = useId();
+	const hostRef = useRef<HTMLDivElement | null>(null);
+	const editorRef = useRef<HostedEditor | null>(null);
+	const isDark = theme === "dark";
+	const report = useEffectEvent((changed: ExcalidrawScene) => onSceneChange?.(changed));
+	const open = useEffectEvent((container: HTMLElement) =>
+		hostSceneEditor(
+			container,
+			`${id}${revision}`,
+			scene,
+			{ isDark, isPlain: zenModeEnabled, isReadOnly: viewModeEnabled, title },
+			report,
+		),
 	);
-	const initialData = useMemo<ExcalidrawInitialDataState>(() => {
-		const elements = scene.elements as unknown as NonNullable<
-			ExcalidrawInitialDataState["elements"]
-		>;
-		const appState = {
-			...scene.appState,
-			viewBackgroundColor:
-				typeof scene.appState.viewBackgroundColor === "string"
-					? scene.appState.viewBackgroundColor
-					: SKETCHI_DIAGRAM_PALETTE.card,
-		} as NonNullable<ExcalidrawInitialDataState["appState"]>;
 
-		return {
-			elements,
-			appState,
-			// Files ship with the first frame so logos paint without a reload.
-			...(scene.files ? { files: scene.files as unknown as BinaryFiles } : {}),
-			scrollToContent: true,
+	// oxlint-disable-next-line sketchi/no-react-effects -- starts and stops the Effect UI editor, which owns the element it is given
+	useEffect(() => {
+		const host = hostRef.current;
+		if (!host) return undefined;
+		const container = document.createElement("div");
+		container.className = "sketchi-excalidraw-scene-canvas__host";
+		host.append(container);
+		const editor = open(container);
+		editorRef.current = editor;
+		return () => {
+			editorRef.current = null;
+			editor.close();
+			container.remove();
 		};
-	}, [scene]);
+	}, [revision]);
 
-	const loadingCanvas = (
-		<div className="sketchi-excalidraw-scene-canvas__loading">Loading canvas</div>
-	);
+	// oxlint-disable-next-line sketchi/no-react-effects -- hands changed settings to the running editor, so its edits and undo history survive
+	useEffect(() => {
+		editorRef.current?.update({
+			isDark,
+			isPlain: zenModeEnabled,
+			isReadOnly: viewModeEnabled,
+			title,
+		});
+	}, [isDark, title, viewModeEnabled, zenModeEnabled]);
 
 	return (
 		<section
 			aria-label={title}
 			className="sketchi-excalidraw-scene-canvas"
-			ref={rootRef}
 			data-view-mode={viewModeEnabled}
 			data-testid="excalidraw-scene-canvas"
 		>
-			{hydrated ? (
-				<Suspense fallback={loadingCanvas}>
-					<LazyExcalidraw
-						key={revision}
-						onChange={handleChange}
-						autoFocus={false}
-						excalidrawAPI={handleApiChange}
-						gridModeEnabled={false}
-						initialData={initialData}
-						name={title}
-						theme={theme}
-						UIOptions={{
-							canvasActions: {
-								loadScene: false,
-								saveAsImage: true,
-							},
-						}}
-						viewModeEnabled={viewModeEnabled}
-						zenModeEnabled={zenModeEnabled}
-					/>
-				</Suspense>
-			) : (
-				loadingCanvas
-			)}
+			<div className="sketchi-excalidraw-scene-canvas__host" ref={hostRef} />
+			<div className="sketchi-excalidraw-scene-canvas__loading">Loading canvas</div>
 		</section>
 	);
 }

@@ -65,6 +65,15 @@ export default defineConfig({
 					.pathname,
 			},
 			{
+				find: "@sketchi/drawing/svg",
+				replacement: new URL("../../packages/drawing/src/svg/index.ts", import.meta.url).pathname,
+			},
+			{
+				find: "@sketchi/editor-surface/scene-image",
+				replacement: new URL("../../packages/editor-surface/src/scene-image.ts", import.meta.url)
+					.pathname,
+			},
+			{
 				find: "@sketchi/editor-surface/styles.css",
 				replacement: new URL("../../packages/editor-surface/src/styles.css", import.meta.url)
 					.pathname,

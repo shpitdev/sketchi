@@ -1,8 +1,14 @@
-import type { CanvasSpec } from "@sketchi/drawing";
-
-import { type Box, elementById, type ResizeEdges } from "../drawing/canvas-edits";
-import { elementBox } from "../drawing/hit-test";
-import type { Position } from "./workspace-model";
+import { canResize, type ResizeEdges } from "../scene/scene-edits";
+import {
+	type ArrowEnd,
+	type Box,
+	boxOf,
+	type DrawingScene,
+	elementById,
+	isArrow,
+	routeOf,
+} from "../scene/scene-elements";
+import type { Position } from "./editor-model";
 
 export const SELECTION_GAP = 6;
 const ROOM_FOR_SIDE_HANDLES = 56;
@@ -28,27 +34,28 @@ export function resizeHandles(box: Box, zoom: number): ResizeHandle[] {
 }
 
 export type Grip =
-	| { readonly end: "source" | "target"; readonly id: string; readonly type: "end" }
+	| { readonly end: ArrowEnd; readonly id: string; readonly type: "end" }
 	| { readonly edges: ResizeEdges; readonly id: string; readonly type: "edge" };
 
 /** The handle under a point, when a single shape or connector is selected. */
 export function gripAt(
-	canvas: CanvasSpec,
+	scene: DrawingScene,
 	selection: readonly string[],
 	point: Position,
 	zoom: number,
 	reach: number,
 ): Grip | undefined {
 	const [id, ...others] = selection;
-	const element = id === undefined ? undefined : elementById(canvas, id);
+	const element = id === undefined ? undefined : elementById(scene, id);
 	if (!element || others.length > 0) return undefined;
 	const isNear = (at: Position) => Math.hypot(at.x - point.x, at.y - point.y) <= reach;
-	if (element.type === "node") {
-		const handle = resizeHandles(elementBox(element), zoom).find(({ at }) => isNear(at));
+	if (canResize(element)) {
+		const handle = resizeHandles(boxOf(element), zoom).find(({ at }) => isNear(at));
 		return handle && { edges: handle.edges, id: element.id, type: "edge" };
 	}
-	if (element.type !== "arrow") return undefined;
-	const [start, end] = [element.points[0], element.points.at(-1)!];
-	if (isNear(end)) return { end: "target", id: element.id, type: "end" };
-	return isNear(start) ? { end: "source", id: element.id, type: "end" } : undefined;
+	if (!isArrow(element)) return undefined;
+	const route = routeOf(element);
+	const [start, end] = [route[0], route.at(-1)];
+	if (end && isNear(end)) return { end: "end", id: element.id, type: "end" };
+	return start && isNear(start) ? { end: "start", id: element.id, type: "end" } : undefined;
 }

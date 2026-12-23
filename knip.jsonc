@@ -47,7 +47,7 @@
 		// Every workspace package is private, so its package entry exports are checked too.
 		"packages/*": {
 			"includeEntryExports": true,
-			"entry": ["src/**/*.test.{ts,tsx}", "src/**/*.stories.tsx", "vitest*.config.{ts,mts}"]
+			"entry": ["{src,tests}/**/*.test.{ts,tsx}", "src/**/*.stories.tsx", "vitest*.config.{ts,mts}"]
 		},
 		"packages/diagrams": {
 			"includeEntryExports": true,

@@ -6,14 +6,14 @@ import { Workspace } from "../workspace/workspace";
 /** Gives the Effect UI workspace an element of its own, for as long as React keeps this one. */
 function hostWorkspace(node: HTMLDivElement) {
 	const container = document.createElement("div");
-	container.className = "editor-host";
+	container.className = "workspace-host";
 	node.append(container);
 	const running = Effect.runFork(
 		Layer.launch(
 			BrowserHost.mount(Workspace, {}, container, {
 				fallback: (_failure, h) =>
 					h.p
-						.class("editor-stopped")
+						.class("workspace-stopped")
 						.attr("role", "alert")
 						.children("The editor stopped working. Reload the page to start again."),
 				head: false,
@@ -26,4 +26,4 @@ function hostWorkspace(node: HTMLDivElement) {
 	};
 }
 
-export const WorkspaceHost = () => <div className="editor-host" ref={hostWorkspace} />;
+export const WorkspaceHost = () => <div className="workspace-host" ref={hostWorkspace} />;

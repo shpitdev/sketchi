@@ -53,7 +53,7 @@ function RootComponent() {
 
 function NotFoundComponent() {
 	return (
-		<main className="editor-not-found">
+		<main className="workspace-not-found">
 			<h1>Workspace not found</h1>
 		</main>
 	);

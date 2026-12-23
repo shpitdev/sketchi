@@ -33,6 +33,10 @@ const config: StorybookConfig = {
 				"../../../../packages/drawing/src/excalidraw/index.ts",
 				import.meta.url,
 			).pathname,
+			"@sketchi/drawing/svg": new URL(
+				"../../../../packages/drawing/src/svg/index.ts",
+				import.meta.url,
+			).pathname,
 			"@sketchi/drawing/artifacts": new URL(
 				"../../../../packages/drawing/src/artifacts.ts",
 				import.meta.url,

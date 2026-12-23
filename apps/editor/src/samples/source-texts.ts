@@ -1,8 +1,6 @@
 import type { CanonicalDiagram } from "@sketchi/diagrams/family-registry";
-import type { CanvasSpec } from "@sketchi/drawing";
+import type { DrawingScene } from "@sketchi/editor-surface/scene-editor";
 import { Predicate } from "effect";
-
-import { type EditableCanvas, withWrappedText } from "../drawing/editable-canvas";
 
 function textsIn(value: unknown): string[] {
 	if (Predicate.isString(value)) return [value];
@@ -29,15 +27,21 @@ function unwrapped(text: string, written: ReadonlyMap<string, string>): string {
 	return joined.join("\n");
 }
 
-/** Rendered samples carry only wrapped text, so look up in the document what each label says. */
-export function withSourceTexts(canvas: CanvasSpec, diagram: CanonicalDiagram): EditableCanvas {
+/**
+ * Rendered samples carry only wrapped text, so look up in the document what each label says.
+ * Excalidraw then wraps those words afresh when one is edited.
+ */
+export function withSourceTexts(scene: DrawingScene, diagram: CanonicalDiagram): DrawingScene {
 	const written = new Map(textsIn(diagram).map((text) => [withoutSpaces(text), text]));
 	return {
-		...canvas,
-		elements: canvas.elements.map((element) =>
-			element.type === "text" && element.text.includes("\n")
-				? withWrappedText(element, element.text, unwrapped(element.text, written))
-				: element,
-		),
+		...scene,
+		elements: scene.elements.map((element) => {
+			const { containerId, text } = element;
+			if (!Predicate.isString(text) || !text.includes("\n")) return element;
+			const originalText = unwrapped(text, written);
+			if (originalText === text) return element;
+			// A free text that sizes itself would unwrap to one line when edited.
+			return { ...element, originalText, ...(containerId ? {} : { autoResize: false }) };
+		}),
 	};
 }

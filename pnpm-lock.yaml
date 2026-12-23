@@ -384,6 +384,9 @@ importers:
       '@sketchi/drawing':
         specifier: workspace:*
         version: link:../../packages/drawing
+      '@sketchi/editor-surface':
+        specifier: workspace:*
+        version: link:../../packages/editor-surface
       '@sketchi/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -701,6 +704,9 @@ importers:
       '@sketchi/drawing':
         specifier: workspace:*
         version: link:../drawing
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
       react:
         specifier: ^19.0.0
         version: 19.3.1

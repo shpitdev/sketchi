@@ -3,4 +3,5 @@ export {
 	createFoldedRouteRelease,
 	type MutateElement,
 } from "./components/drawing-editor/route-release";
-export { EXCALIDRAW_ASSET_PATH, loadExcalidraw } from "./lib/load-excalidraw";
+export { EXCALIDRAW_ASSET_PATH } from "./lib/drawing-fonts";
+export { loadExcalidraw } from "./lib/load-excalidraw";

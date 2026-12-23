@@ -231,17 +231,6 @@ body {
 	min-height: 0;
 }
 
-.studio__sample-canvas
-	.sketchi-excalidraw-scene-canvas
-	.excalidraw.excalidraw--mobile
-	.main-menu-trigger,
-.studio__sample-canvas
-	.sketchi-excalidraw-scene-canvas[data-view-mode="true"]
-	.excalidraw.excalidraw--mobile
-	> .App-bottom-bar {
-	display: none;
-}
-
 .studio__thinking {
 	color: var(--accent);
 	font-style: italic;

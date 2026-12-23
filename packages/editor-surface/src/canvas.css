@@ -3,87 +3,21 @@
 	border: 1px solid var(--line-2, #d8ccb1);
 	border-radius: 8px;
 	box-sizing: border-box;
-	container-type: inline-size;
 	height: var(--sketchi-excalidraw-scene-canvas-height, min(520px, 64vh));
 	min-height: var(--sketchi-excalidraw-scene-canvas-min-height, 340px);
 	overflow: hidden;
 	width: 100%;
 }
 
-/* A read-only canvas has no tools, so its mobile menu and bottom toolbar are
-   empty chrome at every width. The bottom bar still carries Excalidraw's
-   "Scroll back to content" button once the diagram is panned out of view, so
-   the bar stays while that button is present and shows only the button. */
-.sketchi-excalidraw-scene-canvas[data-view-mode="true"]
-	.excalidraw.excalidraw--mobile
-	> .App-bottom-bar:not(:has(.scroll-back-to-content)),
-.sketchi-excalidraw-scene-canvas[data-view-mode="true"]
-	.excalidraw.excalidraw--mobile
-	> .App-bottom-bar
-	.App-toolbar-content {
+.sketchi-excalidraw-scene-canvas__host {
+	display: flex;
+	height: 100%;
+	width: 100%;
+}
+
+.sketchi-excalidraw-scene-canvas__host:empty,
+.sketchi-excalidraw-scene-canvas__host:not(:empty) + .sketchi-excalidraw-scene-canvas__loading {
 	display: none;
-}
-
-.sketchi-excalidraw-scene-canvas[data-view-mode="true"]
-	.excalidraw.excalidraw--mobile
-	> .App-bottom-bar
-	> .Island {
-	background: transparent;
-	box-shadow: none;
-	pointer-events: none;
-}
-
-.sketchi-excalidraw-scene-canvas[data-view-mode="true"]
-	.excalidraw.excalidraw--mobile
-	.scroll-back-to-content {
-	pointer-events: auto;
-}
-
-@container (min-width: 700px) {
-	.sketchi-excalidraw-scene-canvas[data-view-mode="false"]
-		.excalidraw.excalidraw--mobile
-		.main-menu-trigger {
-		display: none;
-	}
-
-	.sketchi-excalidraw-scene-canvas[data-view-mode="false"]
-		.excalidraw.excalidraw--mobile
-		> .App-bottom-bar {
-		bottom: 8px;
-		height: max-content;
-		left: 8px;
-		padding: 0;
-		right: auto;
-		top: auto;
-		width: max-content;
-	}
-
-	.sketchi-excalidraw-scene-canvas[data-view-mode="false"]
-		.excalidraw.excalidraw--mobile
-		> .App-bottom-bar
-		> .Island {
-		background: transparent;
-		box-shadow: none;
-		max-width: max-content;
-		min-width: 0;
-		width: max-content;
-	}
-
-	.sketchi-excalidraw-scene-canvas[data-view-mode="false"]
-		.excalidraw.excalidraw--mobile
-		.App-toolbar {
-		width: auto;
-	}
-
-	.sketchi-excalidraw-scene-canvas[data-view-mode="false"]
-		.excalidraw.excalidraw--mobile
-		.App-toolbar-content {
-		background: var(--card, #fffdf8);
-		border: 1px solid var(--line-2, #d8ccb1);
-		border-radius: 8px;
-		box-shadow: var(--shadow-sm, 0 1px 2px rgb(40 31 12 / 6%), 0 2px 6px rgb(40 31 12 / 5%));
-		padding: 4px;
-	}
 }
 
 .sketchi-excalidraw-scene-canvas :where(.sketchi-excalidraw-scene-canvas__loading) {
@@ -94,11 +28,402 @@
 	font-weight: 800;
 	height: 100%;
 	justify-items: center;
+	width: 100%;
 }
 
 @media (max-width: 780px) {
 	.sketchi-excalidraw-scene-canvas {
 		--sketchi-excalidraw-scene-canvas-height: min(520px, 62vh);
 		--sketchi-excalidraw-scene-canvas-min-height: 340px;
+	}
+}
+
+.sketchi-editor {
+	--editor-r-sm: var(--r-sm, 8px);
+	--editor-r-md: var(--r-md, 12px);
+	--editor-ink: var(--ink, #1a1712);
+	--editor-ink-2: var(--ink-2, #4c4639);
+	--editor-ink-3: var(--ink-3, #8a8270);
+	--editor-card: var(--card, #fffdf8);
+	--editor-paper-2: var(--paper-2, #fbf7ee);
+	--editor-line-2: var(--line-2, #d8ccb1);
+	--editor-blueprint: var(--blueprint, #1f44c9);
+	--editor-accent-wash: var(--accent-wash, #efe6ec);
+	--editor-accent-ink: var(--accent-ink, #6a4e5c);
+	--editor-danger-ink: var(--danger-ink, #9c2a20);
+	--editor-shadow-md: var(--shadow-md, 0 6px 18px rgb(40 31 12 / 8%), 0 2px 6px rgb(40 31 12 / 5%));
+
+	color: var(--editor-ink);
+	container-type: inline-size;
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	position: relative;
+}
+
+.sketchi-editor *,
+.sketchi-editor *::before,
+.sketchi-editor *::after {
+	box-sizing: border-box;
+}
+
+.sketchi-editor :focus-visible {
+	outline: 2px solid var(--editor-blueprint);
+	outline-offset: 2px;
+}
+
+.sketchi-editor--dark {
+	--editor-accent-ink: #e6cfdb;
+	--editor-accent-wash: #46393f;
+	--editor-blueprint: #9db2ff;
+	--editor-card: #25211c;
+	--editor-danger-ink: #a83a2f;
+	--editor-ink: #f1eadb;
+	--editor-ink-2: #d8d1c2;
+	--editor-ink-3: #a39a88;
+	--editor-line-2: #4b443a;
+	--editor-paper-2: #1a1712;
+}
+
+/* Excalidraw's own dark theme, which turns pictures back so they keep their colours. */
+.sketchi-editor--dark .sketchi-editor-surface {
+	filter: invert(93%) hue-rotate(180deg);
+}
+
+.sketchi-editor--dark .sketchi-editor-image {
+	filter: invert(100%) hue-rotate(180deg) saturate(1.25);
+}
+
+.sketchi-editor-hidden {
+	clip-path: inset(50%);
+	height: 1px;
+	margin: 0;
+	overflow: hidden;
+	position: absolute;
+	white-space: nowrap;
+	width: 1px;
+}
+
+.sketchi-editor-icon {
+	fill: none;
+	flex: none;
+	height: 20px;
+	stroke: currentColor;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	stroke-width: 1.6;
+	width: 20px;
+}
+
+.sketchi-editor-icon-button {
+	align-items: center;
+	background: transparent;
+	border: 0;
+	border-radius: var(--editor-r-sm);
+	color: var(--editor-ink-2);
+	cursor: pointer;
+	display: inline-flex;
+	flex: none;
+	height: 40px;
+	justify-content: center;
+	padding: 0;
+	width: 40px;
+}
+
+.sketchi-editor-icon-button:hover:not(:disabled) {
+	background: var(--editor-accent-wash);
+	color: var(--editor-ink);
+}
+
+.sketchi-editor-icon-button[aria-pressed="true"],
+.sketchi-editor-icon-button[aria-expanded="true"] {
+	background: var(--editor-accent-wash);
+	color: var(--editor-accent-ink);
+}
+
+.sketchi-editor-icon-button:disabled {
+	cursor: default;
+	opacity: 0.35;
+}
+
+.sketchi-editor-surface {
+	-webkit-tap-highlight-color: transparent;
+	-webkit-touch-callout: none;
+	cursor: default;
+	inset: 0;
+	position: absolute;
+	touch-action: none;
+	user-select: none;
+}
+
+.sketchi-editor .sketchi-editor-surface:focus-visible {
+	outline-color: color-mix(in srgb, var(--editor-blueprint) 40%, transparent);
+	outline-offset: -2px;
+}
+
+.sketchi-editor-surface--pan {
+	cursor: grab;
+}
+
+.sketchi-editor-surface--pan:active {
+	cursor: grabbing;
+}
+
+.sketchi-editor-surface--draw {
+	cursor: crosshair;
+}
+
+.sketchi-editor-svg {
+	display: block;
+	height: 100%;
+	width: 100%;
+}
+
+.sketchi-editor-drawing text {
+	white-space: pre;
+}
+
+.sketchi-editor-drawing path {
+	stroke-linecap: round;
+}
+
+.sketchi-editor-surface:not(.sketchi-editor-surface--pan, .sketchi-editor-surface--draw)
+	.sketchi-editor-drawing
+	> g
+	> g {
+	cursor: move;
+}
+
+.sketchi-editor-frame-name {
+	fill: var(--editor-ink-3);
+	font-family: inherit;
+}
+
+.sketchi-editor-selected-box,
+.sketchi-editor-selected-group,
+.sketchi-editor-selected-line {
+	fill: none;
+	pointer-events: none;
+	stroke: var(--editor-blueprint);
+}
+
+.sketchi-editor-selected-line {
+	opacity: 0.22;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.sketchi-editor-knob {
+	fill: var(--editor-card);
+	stroke: var(--editor-blueprint);
+}
+
+.sketchi-editor-knob--00,
+.sketchi-editor-knob--22 {
+	cursor: nwse-resize;
+}
+
+.sketchi-editor-knob--02,
+.sketchi-editor-knob--20 {
+	cursor: nesw-resize;
+}
+
+.sketchi-editor-knob--01,
+.sketchi-editor-knob--21 {
+	cursor: ns-resize;
+}
+
+.sketchi-editor-knob--10,
+.sketchi-editor-knob--12 {
+	cursor: ew-resize;
+}
+
+.sketchi-editor-knob--end {
+	cursor: grab;
+}
+
+.sketchi-editor-sweep {
+	fill: color-mix(in srgb, var(--editor-blueprint) 9%, transparent);
+	stroke: var(--editor-blueprint);
+}
+
+.sketchi-editor-new-mark {
+	fill: none;
+	stroke: var(--editor-blueprint);
+}
+
+.sketchi-editor-bar {
+	align-items: center;
+	background: var(--editor-card);
+	border: 1px solid var(--editor-line-2);
+	border-radius: var(--editor-r-md);
+	box-shadow: var(--editor-shadow-md);
+	display: flex;
+	gap: 2px;
+	padding: 4px;
+	position: absolute;
+}
+
+.sketchi-editor-tools {
+	left: 50%;
+	top: 12px;
+	transform: translateX(-50%);
+}
+
+.sketchi-editor-history {
+	bottom: 12px;
+	left: 12px;
+}
+
+.sketchi-editor-zoom {
+	bottom: 12px;
+	right: 12px;
+}
+
+.sketchi-editor-zoom-level {
+	background: transparent;
+	border: 0;
+	border-radius: var(--editor-r-sm);
+	color: var(--editor-ink-2);
+	cursor: pointer;
+	font: inherit;
+	font-size: 13px;
+	font-variant-numeric: tabular-nums;
+	font-weight: 600;
+	height: 40px;
+	padding: 0;
+	width: 48px;
+}
+
+.sketchi-editor-zoom-level:hover {
+	background: var(--editor-accent-wash);
+	color: var(--editor-ink);
+}
+
+.sketchi-editor-selection-bar {
+	bottom: 12px;
+	left: 50%;
+	transform: translateX(-50%);
+}
+
+.sketchi-editor-bar-button {
+	align-items: center;
+	background: transparent;
+	border: 0;
+	border-radius: var(--editor-r-sm);
+	color: var(--editor-ink-2);
+	cursor: pointer;
+	display: inline-flex;
+	font: inherit;
+	font-size: 14px;
+	font-weight: 600;
+	gap: 6px;
+	height: 40px;
+	padding: 0 11px 0 9px;
+}
+
+.sketchi-editor-bar-button:hover {
+	background: var(--editor-accent-wash);
+	color: var(--editor-ink);
+}
+
+.sketchi-editor-rename {
+	background: var(--editor-card);
+	border: 2px solid var(--editor-blueprint);
+	border-radius: var(--editor-r-sm);
+	color: var(--editor-ink);
+	font-family: "Excalifont", cursive;
+	line-height: 1.35;
+	overflow: hidden;
+	padding: 4px 6px;
+	position: absolute;
+	resize: none;
+	text-align: center;
+}
+
+.sketchi-editor .sketchi-editor-rename:focus-visible {
+	outline: none;
+}
+
+.sketchi-editor-notices {
+	top: 72px;
+	display: grid;
+	left: 12px;
+	pointer-events: none;
+	position: absolute;
+	right: 12px;
+	justify-items: center;
+}
+
+.sketchi-editor-notice {
+	background: var(--editor-ink);
+	border-radius: var(--editor-r-sm);
+	box-shadow: var(--editor-shadow-md);
+	color: var(--editor-paper-2);
+	font-size: 14px;
+	margin: 0;
+	padding: 8px 14px;
+}
+
+.sketchi-editor-notice--problem {
+	background: var(--editor-danger-ink);
+}
+
+.sketchi-editor-placeholder {
+	fill: none;
+	stroke: #8a8270;
+	stroke-dasharray: 6 6;
+}
+
+.sketchi-editor-placeholder-name {
+	fill: #8a8270;
+	text-anchor: middle;
+}
+
+.sketchi-editor-menu {
+	background: var(--editor-card);
+	border: 1px solid var(--editor-line-2);
+	border-radius: var(--editor-r-md);
+	box-shadow: var(--editor-shadow-md);
+	padding: 4px;
+}
+
+@supports (position-area: top) {
+	.sketchi-editor-menu {
+		inset: auto;
+		margin: 0 0 8px;
+		position-area: top span-right;
+		position-try-fallbacks: flip-inline;
+	}
+}
+
+.sketchi-editor-menu-item {
+	background: transparent;
+	border: 0;
+	border-radius: var(--editor-r-sm);
+	color: var(--editor-ink);
+	cursor: pointer;
+	display: block;
+	font: inherit;
+	font-size: 14px;
+	min-height: 40px;
+	padding: 0 14px;
+	text-align: left;
+	width: 100%;
+}
+
+.sketchi-editor-menu-item:hover {
+	background: var(--editor-accent-wash);
+}
+
+@container (max-width: 900px) {
+	.sketchi-editor-selection-bar {
+		bottom: 72px;
+	}
+}
+
+@container (max-width: 480px) {
+	.sketchi-editor-zoom > .sketchi-editor-icon-button:not(:last-child) {
+		display: none;
 	}
 }
