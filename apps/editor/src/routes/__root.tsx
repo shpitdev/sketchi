@@ -1,7 +1,5 @@
-import { RegistryProvider } from "@effect/atom-react";
 import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
 
-import "@sketchi/editor-surface/styles.css";
 import appStyles from "../styles/app.css?url";
 
 export const Route = createRootRoute({
@@ -10,12 +8,12 @@ export const Route = createRootRoute({
 			{ charSet: "utf-8" },
 			{
 				name: "viewport",
-				content: "width=device-width, initial-scale=1",
+				content: "width=device-width, initial-scale=1, interactive-widget=resizes-content",
 			},
 			{
 				name: "description",
 				content:
-					"A no-auth Sketchi workspace: switch sample diagrams and inspect the typed IR, validated scene, and live Excalidraw canvas.",
+					"A no-auth Sketchi workspace: open a sample diagram, edit it, and take it to Excalidraw.",
 			},
 			{ name: "theme-color", content: "#f6f1e7" },
 			{ title: "Sketchi Workspace" },
@@ -46,9 +44,7 @@ function RootComponent() {
 				<HeadContent />
 			</head>
 			<body>
-				<RegistryProvider>
-					<Outlet />
-				</RegistryProvider>
+				<Outlet />
 				<Scripts />
 			</body>
 		</html>
@@ -57,7 +53,7 @@ function RootComponent() {
 
 function NotFoundComponent() {
 	return (
-		<main className="sketchi-excalidraw-not-found">
+		<main className="editor-not-found">
 			<h1>Workspace not found</h1>
 		</main>
 	);
