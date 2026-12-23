@@ -51,8 +51,9 @@ including the size limits. An accepted build stores scene, Excalidraw and PNG
 artifacts, which `getArtifact` reads and
 `https://playground.sketchi.app/api/v1/artifacts/<artifactId>?format=excalidraw&raw=true`
 serves (`format=png` or `scene` for the others). `execute` adds
-`artifactDelivery.finalResponseText`, the text an agent should give as its
-answer.
+`finalResponseText`, the text an agent should give as its answer, or
+`coverageNotice` when a flowchart misses something its request states. Both come
+before `result`, `logs` and `builds`, which can be long.
 
 A flowchart changes through `editFlowchart`, which stores a new artifact; any
 other diagram through `applyDiagramPatch`. The same builders, `editFlowchart`,

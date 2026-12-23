@@ -10,7 +10,6 @@ import { listed } from "./operation-docs";
 import { requestTypes } from "./type-declarations";
 
 const CANVAS_SUMMARY = "hand-placed CanvasSpec, only for layouts no builder covers (illustration)";
-const DELIVERY_OPTIONS = `{ artifactFormats: ["scene", "excalidraw", "png"], inlineArtifacts: [] }`;
 
 const CREATE_CANVAS_EXAMPLE = `async () => sketchi.createCanvas({
   spec: {
@@ -26,8 +25,7 @@ const CREATE_CANVAS_EXAMPLE = `async () => sketchi.createCanvas({
     ],
     layouts: [{ type: "row", ids: ["form", "verify", "welcome"], x: 80, y: 80, gap: 80 }],
     zOrder: ["form", "verify", "welcome", "form-verify", "verify-welcome"]
-  },
-  options: ${DELIVERY_OPTIONS}
+  }
 })`;
 
 const NAMED_BUILDER_COVERS = [

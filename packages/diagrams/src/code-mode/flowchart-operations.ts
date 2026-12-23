@@ -25,8 +25,6 @@ import { requestTypes } from "./type-declarations";
 /** @public */
 export type BuildServices = ArtifactStorage | BuildRuntimeEnvironment;
 
-const DELIVERY_OPTIONS = `{ artifactFormats: ["scene", "excalidraw", "png"], inlineArtifacts: [] }`;
-
 const ACCEPTANCE_LOOP_EXAMPLE = `async () => {
   const built = await sketchi.buildFlowchart({
     spec: {
@@ -49,7 +47,6 @@ const ACCEPTANCE_LOOP_EXAMPLE = `async () => {
       { op: "insert", node: { notify: "Notify requester" }, between: ["approved", "revise"] },
       { op: "set", nodes: { approved: { color: "purple" } } },
     ],
-    options: ${DELIVERY_OPTIONS},
   });
 }`;
 
@@ -69,7 +66,6 @@ const CIRCLE_TO_DIAMOND_EXAMPLE = `async () => sketchi.buildFlowchart({
       ["choice", "no", "no"],
     ],
   },
-  options: ${DELIVERY_OPTIONS},
 })`;
 
 const INVALID_FIRST_EXAMPLE = `async () => {

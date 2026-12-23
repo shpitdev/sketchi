@@ -1,6 +1,5 @@
 import { SEQUENCE_RULES } from "./rules";
 const PROMPT = "the prompt";
-const DELIVERY_OPTIONS = `{ artifactFormats: ["scene", "excalidraw", "png"], inlineArtifacts: [] }`;
 const SEQUENCE_DIAGRAM_EXAMPLE = `async () => sketchi.buildSequenceDiagram({
   spec: {
     title: "Checkout request",
@@ -14,8 +13,7 @@ const SEQUENCE_DIAGRAM_EXAMPLE = `async () => sketchi.buildSequenceDiagram({
       { source: "store", target: "payments", label: "Authorize payment" },
       { source: "payments", target: "store", label: "Approved", type: "return" }
     ]
-  },
-  options: ${DELIVERY_OPTIONS}
+  }
 })`;
 const SEQUENCE_LOGOS_EXAMPLE = `async () => {
   const technologies = ["github", "cloudflare", "docker"];
@@ -36,8 +34,7 @@ const SEQUENCE_LOGOS_EXAMPLE = `async () => {
         { source: "docker", target: "cloudflare", label: "Image digest", type: "return" },
         { source: "cloudflare", target: "github", label: "202 Accepted", type: "return" }
       ]
-    },
-    options: ${DELIVERY_OPTIONS}
+    }
   });
 }`;
 const SPEC =

@@ -31,7 +31,7 @@ export interface CodeModeUsageContext {
 	runId: string;
 }
 
-interface CodeModeUsageCaptureInput {
+export interface CodeModeUsageCaptureInput {
 	context: CodeModeUsageContext;
 	durationMs: number;
 	operation: CodeModeUsageOperation;

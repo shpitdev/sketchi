@@ -1,6 +1,5 @@
 import { JOURNEY_RULES } from "./rules";
 const PROMPT = "the prompt";
-const DELIVERY_OPTIONS = `{ artifactFormats: ["scene", "excalidraw", "png"], inlineArtifacts: [] }`;
 
 const SPEC =
 	"spec: { id?, title, persona?, actors?, stages: [{ name, steps: [{ label, score, actor?, touchpoint? }], painPoints?, opportunities? }] }";
@@ -56,7 +55,7 @@ export const docs = {
 			{
 				title: "An online purchase with a pain point and an opportunity",
 				language: "js" as const,
-				code: `async () => sketchi.buildJourneyMap({ spec: { title: "Online purchase", persona: "Maya, a first-time buyer", stages: [{ name: "Discover", steps: [{ label: "Sees an ad", score: 4, touchpoint: "Instagram" }] }, { name: "Buy", steps: [{ label: "Creates an account", score: 2, touchpoint: "Website" }, { label: "Pays by card", score: 3, touchpoint: "Website" }], painPoints: ["Forced account creation"], opportunities: ["Offer guest checkout"] }] }, options: ${DELIVERY_OPTIONS} })`,
+				code: `async () => sketchi.buildJourneyMap({ spec: { title: "Online purchase", persona: "Maya, a first-time buyer", stages: [{ name: "Discover", steps: [{ label: "Sees an ad", score: 4, touchpoint: "Instagram" }] }, { name: "Buy", steps: [{ label: "Creates an account", score: 2, touchpoint: "Website" }, { label: "Pays by card", score: 3, touchpoint: "Website" }], painPoints: ["Forced account creation"], opportunities: ["Offer guest checkout"] }] } })`,
 			},
 		],
 	}),

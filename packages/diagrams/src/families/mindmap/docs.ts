@@ -1,5 +1,4 @@
 import { MINDMAP_RULES } from "./rules";
-const DELIVERY_OPTIONS = `{ artifactFormats: ["scene", "excalidraw", "png"], inlineArtifacts: [] }`;
 
 const SPEC =
 	'spec: { title, root: { label, children?: [{ label, children? }] }, layout?: { direction: "LR" | "RL" } }';
@@ -42,7 +41,7 @@ export const docs = {
 			{
 				title: "Product launch mindmap",
 				language: "js" as const,
-				code: `async () => sketchi.buildMindmap({\n  spec: {\n    title: "Product launch",\n    root: { label: "Launch", children: [\n      { label: "Product", children: [{ label: "Scope" }, { label: "Quality" }] },\n      { label: "Go to market", children: [{ label: "Docs" }, { label: "Enablement" }] }\n    ] }\n  },\n  options: ${DELIVERY_OPTIONS}\n})`,
+				code: `async () => sketchi.buildMindmap({\n  spec: {\n    title: "Product launch",\n    root: { label: "Launch", children: [\n      { label: "Product", children: [{ label: "Scope" }, { label: "Quality" }] },\n      { label: "Go to market", children: [{ label: "Docs" }, { label: "Enablement" }] }\n    ] }\n  }\n})`,
 			},
 		],
 	}),

@@ -1,6 +1,5 @@
 import { SANKEY_RULES } from "./rules";
 const PROMPT = "the prompt";
-const DELIVERY_OPTIONS = `{ artifactFormats: ["scene", "excalidraw", "png"], inlineArtifacts: [] }`;
 
 const SPEC =
 	"spec: { id?, title, nodes: [{ id, label, color? }], links: [{ source, target, value, label? }], unit? }";
@@ -57,7 +56,7 @@ export const docs = {
 			{
 				title: "A cloud budget from departments to services",
 				language: "js" as const,
-				code: `async () => sketchi.buildSankey({ spec: { title: "Cloud budget", unit: "$k", nodes: [{ id: "eng", label: "Engineering" }, { id: "data", label: "Data" }, { id: "compute", label: "Compute" }, { id: "storage", label: "Storage" }], links: [{ source: "eng", target: "compute", value: 310 }, { source: "eng", target: "storage", value: 45 }, { source: "data", target: "compute", value: 140 }, { source: "data", target: "storage", value: 4 }] }, options: ${DELIVERY_OPTIONS} })`,
+				code: `async () => sketchi.buildSankey({ spec: { title: "Cloud budget", unit: "$k", nodes: [{ id: "eng", label: "Engineering" }, { id: "data", label: "Data" }, { id: "compute", label: "Compute" }, { id: "storage", label: "Storage" }], links: [{ source: "eng", target: "compute", value: 310 }, { source: "eng", target: "storage", value: 45 }, { source: "data", target: "compute", value: 140 }, { source: "data", target: "storage", value: 4 }] } })`,
 			},
 		],
 	}),

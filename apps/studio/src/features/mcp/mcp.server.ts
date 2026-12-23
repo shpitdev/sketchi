@@ -9,6 +9,7 @@ import { StudioBindings, StudioRequestMetadata } from "../../server/context.serv
 import { studioRequestMetadata } from "../../server/correlation.server";
 import { StudioBuildRequestLive } from "../build/capabilities.server";
 import { StudioCodeModeUsage, StudioCodeModeUsageLive } from "../build/usage-events.server";
+import { captureUsageOnDelivery } from "./delivery-usage.server";
 import { SKETCHI_CODE_MODE_VERSION } from "./mcp-docs.server";
 import { CodeModeSandbox, CodeModeSandboxLive } from "./sandbox.server";
 import { SketchiToolkit, SketchiToolHandlers } from "./toolkit.server";
@@ -18,7 +19,7 @@ const toolCapabilities = McpServer.middleware<{
 }>()((effect) =>
 	// @effect-diagnostics-next-line strictEffectProvide:off -- MCP request boundary assembles concrete tool capabilities in this call scope.
 	Effect.provide(
-		effect,
+		captureUsageOnDelivery(effect),
 		Layer.mergeAll(StudioBuildRequestLive, StudioCodeModeUsageLive, CodeModeSandboxLive),
 	),
 );

@@ -1,6 +1,5 @@
 import { QUADRANT_RULES } from "./rules";
 const PROMPT = "the prompt";
-const DELIVERY_OPTIONS = `{ artifactFormats: ["scene", "excalidraw", "png"], inlineArtifacts: [] }`;
 
 const SPEC =
 	"spec: { id?, title, xAxis: { title, low, high }, yAxis: { title, low, high }, quadrants: { topLeft, topRight, bottomLeft, bottomRight }, points: [{ label, x, y, group? }] }";
@@ -53,7 +52,7 @@ export const docs = {
 			{
 				title: "Effort vs impact with scores out of 100",
 				language: "js" as const,
-				code: `async () => sketchi.buildQuadrantChart({ spec: { title: "Backlog: effort vs impact", xAxis: { title: "Effort", low: "Low effort", high: "High effort" }, yAxis: { title: "Impact", low: "Low impact", high: "High impact" }, quadrants: { topLeft: "Quick wins", topRight: "Major projects", bottomLeft: "Fill-ins", bottomRight: "Thankless tasks" }, points: [{ label: "Single sign-on", x: 0.3, y: 0.85 }, { label: "Dark mode", x: 0.2, y: 0.4 }, { label: "Usage-based billing", x: 0.8, y: 0.9 }] }, options: ${DELIVERY_OPTIONS} })`,
+				code: `async () => sketchi.buildQuadrantChart({ spec: { title: "Backlog: effort vs impact", xAxis: { title: "Effort", low: "Low effort", high: "High effort" }, yAxis: { title: "Impact", low: "Low impact", high: "High impact" }, quadrants: { topLeft: "Quick wins", topRight: "Major projects", bottomLeft: "Fill-ins", bottomRight: "Thankless tasks" }, points: [{ label: "Single sign-on", x: 0.3, y: 0.85 }, { label: "Dark mode", x: 0.2, y: 0.4 }, { label: "Usage-based billing", x: 0.8, y: 0.9 }] } })`,
 			},
 		],
 	}),

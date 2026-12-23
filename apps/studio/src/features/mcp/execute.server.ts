@@ -79,22 +79,26 @@ function coverageNotice(
 }
 const COVERAGE_DELIVERY_INSTRUCTION =
 	"Fix the coverage issues with editFlowchart first, then paste that result's artifactDelivery.finalResponseText as the final chat response and stop.";
+/** Encoding follows this field order; clients cut long results, so what to act on precedes the bulk. */
 const ExecuteResultContract = Schema.Struct({
-	builds: Schema.Array(buildReceiptSchema(BUILD_OPERATIONS)).pipe(Schema.mutable),
-	artifactDelivery: Schema.optionalKey(ExecuteArtifactDeliveryContract),
-	finalResponseText: Schema.optionalKey(Schema.String),
-	coverageNotice: Schema.optionalKey(Schema.String),
 	ok: Schema.Boolean,
-	result: Schema.optionalKey(Schema.Unknown),
 	error: Schema.optionalKey(Schema.String),
+	coverageNotice: Schema.optionalKey(Schema.String),
+	finalResponseText: Schema.optionalKey(Schema.String),
+	artifactDelivery: Schema.optionalKey(ExecuteArtifactDeliveryContract),
+	result: Schema.optionalKey(Schema.Unknown),
 	logs: Schema.optionalKey(Schema.Array(Schema.String).pipe(Schema.mutable)),
+	builds: Schema.Array(buildReceiptSchema(BUILD_OPERATIONS)).pipe(Schema.mutable),
 });
 export const ExecuteResultSchema = ExecuteResultContract;
 type ArtifactDelivery = typeof ExecuteArtifactDeliveryContract.Type;
 type ArtifactDeliveryFormat = ArtifactDelivery["formats"][number];
 type SketchiCodeModeExecuteOutput = typeof ExecuteResultContract.Type & Record<string, unknown>;
-/** Wait in the sandbox too: an unawaited RPC may not have reached the host yet. */
-function trackSandboxBuilds(code: string, operationNames: string): string {
+/**
+ * Wait in the sandbox too: an unawaited RPC may not have reached the host yet. The return value
+ * leaves as JSON text, so a value JSON cannot carry fails here, where the script can be told which.
+ */
+function sandboxProgram(code: string, operationNames: string): string {
 	return `async () => {
       const pendingBuilds = [];
       const trackedSketchi = new Proxy(sketchi, {
@@ -108,17 +112,32 @@ function trackSandboxBuilds(code: string, operationNames: string): string {
           };
         }
       });
+      let returned;
       try {
-        return await ((sketchi) => {
+        returned = await ((sketchi) => {
           const script = ${code};
           return script();
         })(trackedSketchi);
+      } catch (cause) {
+        if (typeof cause?.message === "string" && cause.message) throw cause;
+        throw new Error(typeof cause === "string" && cause ? cause : "The script threw a value without an error message.");
       } finally {
         for (let index = 0; index < pendingBuilds.length;) {
           const batch = pendingBuilds.slice(index);
           index = pendingBuilds.length;
           await Promise.allSettled(batch);
         }
+      }
+      const jsonKinds = ["Object", "Array", "String", "Number", "Boolean", "Null", "Undefined"];
+      try {
+        return JSON.stringify(returned, (key, value) => {
+          if (value instanceof Error) return { name: value.name, message: value.message };
+          const kind = Object.prototype.toString.call(value).slice(8, -1);
+          if (jsonKinds.includes(kind)) return value;
+          throw new Error("it holds a value of type " + kind + (key ? ' at "' + key + '"' : ""));
+        });
+      } catch (cause) {
+        throw new Error("The script ran, but its return value is not JSON: " + cause.message + ". Await promises and return plain objects, arrays, strings, numbers, booleans or null." + (pendingBuilds.length ? " builds lists what was already built; do not build it again." : ""));
       }
     }`;
 }
@@ -252,6 +271,7 @@ function artifactDeliveryFrom(
 		...(sceneUrl ? { sceneUrl } : {}),
 	};
 }
+const decodeSandboxResult = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
 export const executeSketchiCodeMode = Effect.fn("studio.mcp.execute")(function* (
 	input: typeof ExecuteRequestSchema.Type,
 ) {
@@ -277,7 +297,7 @@ export const executeSketchiCodeMode = Effect.fn("studio.mcp.execute")(function* 
 				Schema.fromJsonString(Schema.Array(Schema.String)),
 			)(BUILD_OPERATIONS).pipe(Effect.orDie);
 			const code = yield* Effect.try({
-				try: () => trackSandboxBuilds(normalizeCode(input.code), operationNames),
+				try: () => sandboxProgram(normalizeCode(input.code), operationNames),
 				catch: (cause) =>
 					new CodeModeExecutionError({
 						cause,
@@ -290,15 +310,27 @@ export const executeSketchiCodeMode = Effect.fn("studio.mcp.execute")(function* 
 			// has not reached this host. Error/timeout/cancellation closes this scope instead.
 			if (!execution.error) yield* FiberSet.awaitEmpty(fibers);
 			const receipts = yield* sketchi.builds;
-			const delivery = artifactDeliveryFrom(execution.result, { origin: metadata.origin });
+			const result =
+				execution.result === undefined
+					? undefined
+					: yield* decodeSandboxResult(execution.result).pipe(
+							Effect.mapError(
+								(cause) =>
+									new CodeModeExecutionError({
+										cause,
+										message: "The script's return value did not arrive as JSON.",
+										stage: "execute",
+									}),
+							),
+						);
+			const delivery = artifactDeliveryFrom(result, { origin: metadata.origin });
 			const selected = Opt.getOrUndefined(
 				Arr.findFirst(
 					receipts,
 					(build) => build.ok && build.artifact?.artifactId === delivery?.artifactId,
 				),
 			);
-			const selectedIssues =
-				selected?.issues ?? acceptedArtifactResultFrom(execution.result)?.issues;
+			const selectedIssues = selected?.issues ?? acceptedArtifactResultFrom(result)?.issues;
 			const pngNote = delivery
 				? Arr.isArray(selectedIssues) &&
 					Arr.some(
@@ -307,7 +339,7 @@ export const executeSketchiCodeMode = Effect.fn("studio.mcp.execute")(function* 
 					)
 					? `PNG unavailable. ${DEFAULT_PNG_UNAVAILABLE_HINT}`
 					: undefined
-				: returnedPngFailureText(execution.result);
+				: returnedPngFailureText(result);
 			const artifactDelivery =
 				delivery && pngNote
 					? { ...delivery, finalResponseText: `${delivery.finalResponseText}\n${pngNote}` }
@@ -325,9 +357,7 @@ export const executeSketchiCodeMode = Effect.fn("studio.mcp.execute")(function* 
 				...(notice ? { coverageNotice: notice } : finalResponseText ? { finalResponseText } : {}),
 				ok: !execution.error,
 				...(execution.error ? { error: execution.error } : {}),
-				...(execution.result === undefined
-					? {}
-					: { result: compactBuildResult(execution.result, receipts) }),
+				...(result === undefined ? {} : { result: compactBuildResult(result, receipts) }),
 				logs: execution.logs ?? [],
 			};
 		}),
