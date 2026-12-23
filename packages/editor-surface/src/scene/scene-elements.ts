@@ -258,6 +258,14 @@ export const labelOf = (scene: DrawingScene, ownerId: string) => indexOf(scene).
 export const ownerOf = (scene: DrawingScene, element: SceneElement) =>
 	indexOf(scene).owners.get(element.id);
 
+/** The widest group a person sees the element in; a shape's own logo or outline group is not one. */
+export const outermostGroupOf = (scene: DrawingScene, element: SceneElement) =>
+	groupIdsOf(element).findLast(
+		(name) =>
+			!NODE_PART_GROUP.test(name) ||
+			elementById(scene, name.replace(NODE_PART_GROUP, "")) === undefined,
+	);
+
 /** Whether edits leave an element alone. A label, logo or outline goes by its shape's lock. */
 export const isHeld = (scene: DrawingScene, element: SceneElement) =>
 	isLocked(elementById(scene, ownerOf(scene, element) ?? element.id) ?? element);

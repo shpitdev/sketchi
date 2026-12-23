@@ -1,7 +1,8 @@
 import type { Html } from "effect/ui/html";
 
 import { fontSizeOf, wrappedWords } from "../scene/label-layout";
-import { editableText } from "../scene/scene-edits";
+import { selectedGroup } from "../scene/hit-test";
+import { editableText, namingElement } from "../scene/scene-edits";
 import {
 	backgroundOf,
 	type Box,
@@ -258,7 +259,12 @@ function selectionText(scene: DrawingScene, selection: readonly string[]): strin
 	const [id, ...others] = selection;
 	const element = id === undefined ? undefined : elementById(scene, id);
 	if (!element) return "";
-	if (others.length > 0) return `${selection.length} elements selected`;
+	if (others.length > 0) {
+		const group = selectedGroup(scene, selection);
+		const naming = group && namingElement(scene, group);
+		const name = naming === undefined ? "" : (editableText(scene, naming) ?? "");
+		return `${group ? `group ${name}`.trimEnd() + ", " : ""}${selection.length} elements selected`;
+	}
 	const kind = isArrow(element) ? "connector" : (customShapeOf(element) ?? element.type);
 	return `${kind} ${editableText(scene, element.id) ?? ""} selected`;
 }
@@ -328,7 +334,7 @@ const Surface = (h: H, model: EditorModel, scene: DrawingScene, props: EditorPro
 
 const KEYS_HELP = {
 	editing:
-		"Tab moves between elements. Enter renames. Arrow keys move, and Alt with an arrow key resizes. Delete removes.",
+		"Tab moves between elements and groups. Enter renames an element or goes inside a group, and Escape goes back out. Arrow keys move, and Alt with an arrow key resizes. Delete removes.",
 	viewing: "Arrow keys move the view. Plus and minus zoom.",
 };
 

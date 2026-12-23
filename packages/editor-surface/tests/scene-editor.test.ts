@@ -1,6 +1,14 @@
 import { expect, it } from "@effect/vitest";
+import { classFixture } from "@sketchi/diagrams/families/class/document/sample-class-diagram";
+import { erFixture } from "@sketchi/diagrams/families/er/sample-er";
 import { pharmaBatchDispositionFlowchart } from "@sketchi/diagrams/families/flowchart/fixtures";
-import { parseCanonicalDiagram, renderDiagram } from "@sketchi/diagrams/family-registry";
+import { vennFixture } from "@sketchi/diagrams/families/venn/sample-venn";
+import { wireframeFixture } from "@sketchi/diagrams/families/wireframe/document/sample-wireframe";
+import {
+	type CanonicalDiagram,
+	parseCanonicalDiagram,
+	renderDiagram,
+} from "@sketchi/diagrams/family-registry";
 import { convertSceneToExcalidraw } from "@sketchi/drawing/excalidraw";
 import { Effect, Result } from "effect";
 import { Component } from "effect/ui";
@@ -13,16 +21,20 @@ import { CanvasRegion, RenameField } from "../src/editor/editor-commands";
 import { EditorMessage } from "../src/editor/editor-messages";
 import type { EditorProps } from "../src/editor/editor-model";
 import { SceneEditor } from "../src/editor/scene-editor";
-import { type DrawingScene, labelOf } from "../src/scene/scene-elements";
+import { groupOf, reachable } from "../src/scene/hit-test";
+import { boxOf, type DrawingScene, elementById, labelOf } from "../src/scene/scene-elements";
 
 const surface = Locator.attr("class", /sketchi-editor-surface/u);
 
-const scene: DrawingScene = parseCanonicalDiagram(pharmaBatchDispositionFlowchart).pipe(
-	Result.flatMap(renderDiagram),
-	Result.map(convertSceneToExcalidraw),
-	Result.map(({ appState, elements, files }) => ({ appState, elements, files })),
-	Result.getOrThrow,
-);
+const drawn = (diagram: CanonicalDiagram): DrawingScene =>
+	parseCanonicalDiagram(diagram).pipe(
+		Result.flatMap(renderDiagram),
+		Result.map(convertSceneToExcalidraw),
+		Result.map(({ appState, elements, files }) => ({ appState, elements, files })),
+		Result.getOrThrow,
+	);
+
+const scene = drawn(pharmaBatchDispositionFlowchart);
 
 const props: EditorProps = {
 	isDark: false,
@@ -47,6 +59,8 @@ const CTRL_Z = {
 	repeat: false,
 	shift: false,
 };
+
+const plain = (key: string, shift = false, ctrl = false) => ({ ...CTRL_Z, ctrl, key, shift });
 
 const boundId = (binding: unknown) =>
 	typeof binding === "object" && binding !== null ? Reflect.get(binding, "elementId") : undefined;
@@ -175,5 +189,179 @@ it.effect("reports words still in the label field, and takes them back on Escape
 		expect(cancelled?._tag === "Changed" && labelOf(cancelled.scene, shape.id)).toMatchObject({
 			originalText: label["originalText"],
 		});
+	}),
+);
+
+/** Presses a key on the canvas and gives what the page is told, or undefined when nothing changed. */
+function press(editor: OpenEditor, key: string, shift = false, ctrl = false) {
+	editor.fire(surface, "keydown", plain(key, shift, ctrl));
+	const change = reported(editor);
+	if (key === "Delete" || (ctrl && key === "d")) refocused(editor);
+	return change?._tag === "Changed" ? change : undefined;
+}
+
+const refocused = (editor: OpenEditor) =>
+	editor.resolve(
+		HtmlCommand.focus(CanvasRegion, () => Component.noop, { preventScroll: true }),
+		{ found: true },
+	);
+
+const placesOf = (drawing: DrawingScene, ids: readonly string[]) =>
+	ids.map((id) => {
+		const { x, y } = boxOf(elementById(drawing, id)!);
+		return { x, y };
+	});
+
+const erScene = drawn(erFixture);
+const customers = groupOf(erScene, "node:customers").toSorted();
+
+it.effect.each([classFixture, erFixture, wireframeFixture, vennFixture])(
+	"steps through whole groups with Tab, moves and deletes them whole, then lets focus leave",
+	(diagram) =>
+		Effect.gen(function* () {
+			const opening = drawn(diagram);
+			const editor = yield* opened({ scene: opening });
+			reported(editor);
+			const seen = new Set<string>();
+			const [first] = press(editor, "Tab")!.selection as [string];
+			press(editor, "Escape");
+			for (let stop = press(editor, "Tab"); stop; stop = press(editor, "Tab")) {
+				const { selection } = stop;
+				expect(selection.toSorted()).toEqual(groupOf(opening, selection[0]!).toSorted());
+				for (const id of selection) seen.add(id);
+				if (selection.length === 1) continue;
+				expect(placesOf(press(editor, "ArrowRight", true)!.scene, selection)).toEqual(
+					placesOf(opening, selection).map(({ x, y }) => ({ x: x + 25, y })),
+				);
+				press(editor, "z", false, true);
+			}
+			editor.expectIgnored();
+			expect(seen).toEqual(new Set(reachable(opening).map(({ id }) => id)));
+
+			press(editor, "a", false, true);
+			expect(press(editor, "Tab")?.selection).toEqual(groupOf(opening, first).toReversed());
+			press(editor, "a", false, true);
+			let group = press(editor, "Tab", true)!.selection;
+			while (group.length === 1) group = press(editor, "Tab", true)!.selection;
+			const { scene: left } = press(editor, "Delete")!;
+			expect(group.filter((id) => elementById(left, id))).toEqual([]);
+		}),
+);
+
+it.effect("goes inside a group to edit one text, and Escape selects the whole group again", () =>
+	Effect.gen(function* () {
+		const editor = yield* opened({ scene: erScene });
+		reported(editor);
+		press(editor, "Tab");
+		expect(press(editor, "Enter")?.selection).toEqual(["node:customers:header"]);
+		expect(press(editor, "Tab")?.selection).toEqual(["text:customers:keys"]);
+		expect(press(editor, "Tab", true)?.selection).toEqual(["node:customers:header"]);
+		press(editor, "Enter");
+		editor.resolve(
+			HtmlCommand.select(RenameField, () => Component.noop),
+			{ found: true },
+		);
+		const field = Locator.attr("aria-label", "Label");
+		editor.fire(field, "input", { value: "clients" });
+		const renamed = reported(editor);
+		editor.fire(field, "keydown", { ...plain("Enter"), editable: true });
+		reported(editor);
+		refocused(editor);
+		expect(
+			renamed?._tag === "Changed" && labelOf(renamed.scene, "node:customers:header"),
+		).toMatchObject({ originalText: "clients" });
+		expect(press(editor, "Escape")?.selection.toSorted()).toEqual(customers);
+		expect(press(editor, "Escape")?.selection).toEqual([]);
+	}),
+);
+
+it.effect("leaves locked elements alone and keeps a copied group together", () =>
+	Effect.gen(function* () {
+		const isLocked = (id: string) => id === "text:customers:keys" || /:orders(?::|$)/u.test(id);
+		const locked: DrawingScene = {
+			...erScene,
+			elements: erScene.elements.map((element) =>
+				isLocked(element.id) ? { ...element, locked: true } : element,
+			),
+		};
+		const editor = yield* opened({ scene: locked });
+		reported(editor);
+		const { selection } = press(editor, "Tab")!;
+		expect(selection.toSorted()).toEqual(customers.filter((id) => !isLocked(id)));
+		const { scene: nudged } = press(editor, "ArrowDown")!;
+		expect(elementById(nudged, "text:customers:keys")).toBe(
+			elementById(locked, "text:customers:keys"),
+		);
+		expect(press(editor, "Tab")?.selection).toContain("node:order_items");
+		press(editor, "Tab", true);
+
+		const copy = press(editor, "d", false, true)!.selection;
+		expect(copy).toHaveLength(selection.length);
+		press(editor, "Tab", true);
+		expect(press(editor, "Tab")?.selection.toSorted()).toEqual(copy.toSorted());
+		const { scene: left } = press(editor, "Delete")!;
+		expect(left.elements.map(({ id }) => id)).toEqual(locked.elements.map(({ id }) => id));
+	}),
+);
+
+it.effect("takes a whole table when a sweep misses its edge or a click narrows Select all", () =>
+	Effect.gen(function* () {
+		const editor = yield* opened({ scene: erScene });
+		const shown = reported(editor);
+		if (shown?._tag !== "Changed") throw new Error("The editor did not report its view");
+		const { camera } = shown;
+		const table = boxOf(elementById(erScene, "node:customers")!);
+		const selectedBy = (
+			...steps: (readonly [
+				event: "pointerdown" | "pointermove" | "pointerup",
+				x: number,
+				y: number,
+			])[]
+		) => {
+			let change = reported(editor);
+			for (const [event, x, y] of steps) {
+				editor.fire(surface, event, {
+					button: 0,
+					pointerId: 1,
+					pointerType: "mouse",
+					shift: false,
+					x: (x - camera.x) * camera.zoom,
+					y: (y - camera.y) * camera.zoom,
+				});
+				change = reported(editor) ?? change;
+			}
+			return change?._tag === "Changed" ? change.selection.toSorted() : undefined;
+		};
+		const [right, inside] = [table.x + table.width + 10, table.y + table.height - 4];
+		expect(
+			selectedBy(
+				["pointerdown", table.x - 10, table.y - 10],
+				["pointermove", right, inside],
+				["pointerup", right, inside],
+			),
+		).toEqual(customers);
+
+		press(editor, "a", false, true);
+		expect(
+			selectedBy(
+				["pointerdown", table.x + 8, table.y + 8],
+				["pointerup", table.x + 8, table.y + 8],
+			),
+		).toEqual(customers);
+	}),
+);
+
+it.effect("moves a group out of its frame as one", () =>
+	Effect.gen(function* () {
+		const editor = yield* opened({ scene: drawn(wireframeFixture) });
+		reported(editor);
+		while (!press(editor, "Tab")!.selection.includes("wf:login:3:box"));
+		const framesAfterNudge = () => {
+			const { scene: nudged, selection } = press(editor, "ArrowRight", true)!;
+			return selection.map((id) => elementById(nudged, id)!["frameId"]);
+		};
+		for (let nudges = 0; nudges < 7; nudges += 1)
+			expect(framesAfterNudge()).toEqual(["frame:login", "frame:login", "frame:login"]);
+		expect(framesAfterNudge()).toEqual([null, null, null]);
 	}),
 );
