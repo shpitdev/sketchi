@@ -1,14 +1,16 @@
 import type { CanvasPoint } from "@sketchi/drawing";
 
-import { besideRoute, pointAlong, type Route, routeLength } from "./connector-routes";
-import { type Box, middleOfBox } from "./scene-elements";
+import { besideRoute, nearestOnRoute, pointAlong, type Route } from "./connector-routes";
+import { type Box, middleOfBox, unionOf } from "./scene-elements";
 
 const STEP = 8;
+/** How far along its route a label may slide, which bounds the places tried on a long one. */
+const REACH = 480;
 const LINE_CLEARANCE = 2;
 
 /** What a connector's label should not cover. */
 export interface LabelSurroundings {
-	readonly boxes: readonly Box[];
+	readonly boxes: ReadonlyMap<string, Box>;
 	readonly routes: readonly Route[];
 }
 
@@ -42,7 +44,7 @@ export function coveredBy(label: Box, { boxes, routes }: LabelSurroundings): num
 		height: label.height + LINE_CLEARANCE * 2,
 	};
 	return (
-		boxes.filter((box) => overlaps(label, box)).length +
+		[...boxes.values()].filter((box) => overlaps(label, box)).length +
 		routes.filter((route) =>
 			route.slice(1).some((to, index) => passesThrough(route[index]!, to, nearLine)),
 		).length
@@ -56,34 +58,59 @@ const centredOn = ({ x, y }: CanvasPoint, { height, width }: Box): Box => ({
 	height,
 });
 
+/** The part of the surroundings that a label can touch from any of these places. */
+function nearPlaces(
+	places: readonly CanvasPoint[],
+	label: Box,
+	{ boxes, routes }: LabelSurroundings,
+): LabelSurroundings {
+	const all = unionOf(places.map((place) => centredOn(place, label)))!;
+	const area = {
+		x: all.x - LINE_CLEARANCE,
+		y: all.y - LINE_CLEARANCE,
+		width: all.width + LINE_CLEARANCE * 2,
+		height: all.height + LINE_CLEARANCE * 2,
+	};
+	return {
+		boxes: new Map([...boxes].filter(([, box]) => overlaps(area, box))),
+		routes: routes.filter((route) =>
+			route.slice(1).some((to, index) => passesThrough(route[index]!, to, area)),
+		),
+	};
+}
+
 /**
- * Where a label goes: where it is, unless it covers more things than `allowed` there, and then the
- * nearest place along its route that covers the fewest.
+ * Where a label goes: where it is, unless it covers more things there than it did before, and then
+ * the nearest place along its route that covers the fewest.
  */
 export function clearLabelPlace(
 	label: Box,
 	route: Route,
-	allowed: number,
+	coveredBefore: () => number,
 	around: LabelSurroundings,
 ): CanvasPoint {
 	const from = middleOfBox(label);
 	const covers = coveredBy(label, around);
-	if (covers <= allowed) return from;
-	let best = { away: 0, covers, place: from };
-	const length = routeLength(route);
-	for (let along = STEP; along < length; along += STEP) {
+	if (covers === 0 || covers <= coveredBefore()) return from;
+	const { along: nearest, length } = nearestOnRoute(route, from);
+	const first = Math.max(1, Math.ceil((nearest - REACH) / STEP));
+	const places: CanvasPoint[] = [];
+	for (let along = first * STEP; along < Math.min(length, nearest + REACH); along += STEP) {
 		const { point, upright } = pointAlong(route, along);
 		const beside = besideRoute(point, upright, label.width);
-		const across = { x: 2 * point.x - beside.x, y: 2 * point.y - beside.y };
-		for (const place of [beside, across]) {
-			const next = {
-				away: Math.hypot(place.x - from.x, place.y - from.y),
-				covers: coveredBy(centredOn(place, label), around),
-				place,
-			};
-			if (next.covers < best.covers || (next.covers === best.covers && next.away < best.away))
-				best = next;
-		}
+		places.push(beside, { x: 2 * point.x - beside.x, y: 2 * point.y - beside.y });
+	}
+	if (places.length === 0) return from;
+	const near = nearPlaces(places, label, around);
+	let best = { away: 0, covers, place: from };
+	for (const place of places) {
+		const next = {
+			away: Math.hypot(place.x - from.x, place.y - from.y),
+			covers: coveredBy(centredOn(place, label), near),
+			place,
+		};
+		if (next.covers < best.covers || (next.covers === best.covers && next.away < best.away))
+			best = next;
 	}
 	return best.place;
 }
