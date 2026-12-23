@@ -15,6 +15,7 @@ export interface StrokeOp {
 export type StrokeOps = readonly StrokeOp[];
 
 export interface RoughOptions {
+	readonly bowing: number;
 	readonly curveFitting?: number;
 	readonly hatchGap: number;
 	readonly preserveVertices: boolean;
@@ -70,8 +71,8 @@ function strokeOnce([x1, y1]: Point, [x2, y2]: Point, using: Pen, overlay: boole
 	const jitter = () => offset(overlay ? reach / 2 : reach, using, gain);
 	const vertex = () => (using.preserveVertices ? 0 : jitter());
 	const diverge = 0.2 + using.random() * 0.2;
-	const bowX = offset((MAX_OFFSET * (y2 - y1)) / 200, using, gain);
-	const bowY = offset((MAX_OFFSET * (x1 - x2)) / 200, using, gain);
+	const bowX = offset((using.bowing * MAX_OFFSET * (y2 - y1)) / 200, using, gain);
+	const bowY = offset((using.bowing * MAX_OFFSET * (x1 - x2)) / 200, using, gain);
 	return [
 		{ op: "move", data: [x1 + vertex(), y1 + vertex()] },
 		{
