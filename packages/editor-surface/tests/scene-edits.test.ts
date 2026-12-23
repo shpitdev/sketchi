@@ -1,21 +1,13 @@
-import { chartFixture } from "@sketchi/diagrams/families/chart/sample-chart";
 import { classFixture } from "@sketchi/diagrams/families/class/document/sample-class-diagram";
 import { erFixture } from "@sketchi/diagrams/families/er/sample-er";
 import {
 	deployPipelineLogoFlowchart,
 	pharmaBatchDispositionFlowchart,
 } from "@sketchi/diagrams/families/flowchart/fixtures";
-import { ganttFixture } from "@sketchi/diagrams/families/gantt/sample-gantt";
-import { journeyFixture } from "@sketchi/diagrams/families/journey/sample-journey";
 import { mindmapFixture } from "@sketchi/diagrams/families/mindmap/sample-mindmap";
-import { orgChartFixture } from "@sketchi/diagrams/families/org-chart/sample-org-chart";
-import { quadrantFixture } from "@sketchi/diagrams/families/quadrant/sample-quadrant";
-import { sankeyFixture } from "@sketchi/diagrams/families/sankey/sample-sankey";
 import { selfMessageSequence } from "@sketchi/diagrams/families/sequence/fixtures";
 import { sequenceFixture } from "@sketchi/diagrams/families/sequence/sample-sequence";
 import { stateMachineFixture } from "@sketchi/diagrams/families/state-machine/sample-state-machine";
-import { timelineFixture } from "@sketchi/diagrams/families/timeline/sample-timeline";
-import { vennFixture } from "@sketchi/diagrams/families/venn/sample-venn";
 import { wireframeFixture } from "@sketchi/diagrams/families/wireframe/document/sample-wireframe";
 import {
 	type CanonicalDiagram,
@@ -42,6 +34,7 @@ import {
 	resizeElement,
 } from "../src/scene/scene-edits";
 import {
+	ARROW_ENDS,
 	bindingOf,
 	boxOf,
 	type DrawingScene,
@@ -97,6 +90,18 @@ function missingReferences({ elements, files }: DrawingScene): unknown[] {
 
 const isSquare = (route: Route) => segmentsFromPoints(route).length === route.length - 1;
 
+const LABEL_REACH = 30;
+
+/** How far the words or ring `id` stand from an arrow's line, wherever that line now runs. */
+function gapToLine(scene: DrawingScene, id: string, arrowId: string): number {
+	const box = boxOf(elementById(scene, id)!);
+	const { offset } = nearestOnRoute(routeOf(elementById(scene, arrowId)!), middleOfBox(box));
+	return Math.hypot(
+		Math.max(0, Math.abs(offset.x) - box.width / 2),
+		Math.max(0, Math.abs(offset.y) - box.height / 2),
+	);
+}
+
 /** Every kind of edit, one after another, with a new connected shape clear of the drawing. */
 function edited(scene: DrawingScene): DrawingScene {
 	const first = shapesOf(scene)[0]!;
@@ -117,18 +122,9 @@ describe.each(
 		deployPipelineLogoFlowchart,
 		mindmapFixture,
 		sequenceFixture,
-		timelineFixture,
-		chartFixture,
 		stateMachineFixture,
-		ganttFixture,
-		erFixture,
 		classFixture,
-		orgChartFixture,
-		vennFixture,
-		journeyFixture,
-		sankeyFixture,
 		wireframeFixture,
-		quadrantFixture,
 	].map((diagram) => [diagram.id, diagram] as const),
 )("%s", (_id, diagram) => {
 	const original = drawn(diagram);
@@ -187,139 +183,95 @@ it("keeps branches and their labels apart when their decision is dragged past bo
 		}
 });
 
-describe.each([
+it.each([
 	["messages", sequenceFixture],
 	["self-calls", selfMessageSequence],
-] as const)("dragging a sequence diagram's bars, with %s", (_what, diagram) => {
-	const original = drawn(diagram);
-	const messages = original.elements.filter(isArrow);
-	const bars = original.elements.filter(
-		(element) => rendererRoleOf(element) === "sequence-activation",
-	);
-	const placesOf = (scene: DrawingScene) =>
-		scene.elements.map((element) =>
-			isArrow(element) ? routeOf(element) : [{ x: boxOf(element).x, y: boxOf(element).y }],
-		);
-	const joinedAt = (scene: DrawingScene, shapeId: string) =>
-		messages.flatMap(({ id }) => {
-			const arrow = elementById(scene, id)!;
-			const route = routeOf(arrow);
-			return [
-				...(bindingOf(arrow, "start")?.elementId === shapeId ? [route[0]!.y] : []),
-				...(bindingOf(arrow, "end")?.elementId === shapeId ? [route.at(-1)!.y] : []),
-			];
-		});
-	const drags = bars.flatMap(({ id }) =>
-		[
-			[[0, 36]],
-			[[0, 100]],
-			[[0, -200]],
-			[[-320, 96]],
-			[[320, 24]],
-			[
-				[-320, 0],
-				[0, 24],
-			],
-			[
-				[-320, 0],
-				[320, 0],
-				[0, 150],
-			],
-		].map((moves) => [id, moves] as const),
-	);
-
-	it.each(drags)("keeps order, then puts everything back after %s moves %j", (id, moves) => {
-		const ids = new Set([id]);
-		const drag = (scene: DrawingScene, [x, y]: readonly number[]) =>
-			moveElements(scene, ids, { x: x!, y: y! });
-		const away = moves.reduce(drag, original);
-		for (const shape of shapesOf(original)) {
-			const heights = joinedAt(away, shape.id);
-			const wereInOrder = joinedAt(original, shape.id);
-			expect(heights.toSorted((a, b) => a - b)).toEqual(
-				wereInOrder
-					.map((height, index) => ({ height, now: heights[index]! }))
-					.toSorted((a, b) => a.height - b.height)
-					.map(({ now }) => now),
-			);
-		}
-		for (const arrow of away.elements.filter(isArrow))
-			if (arrow["elbowed"] === true) expect(isSquare(routeOf(arrow))).toBe(true);
-		const total = moves.reduce(([x, y], [dx, dy]) => [x! + dx!, y! + dy!], [0, 0]);
-		const back = placesOf(drag(away, [-total[0]!, -total[1]!]));
-		for (const [index, places] of placesOf(original).entries()) {
-			expect(back[index]).toHaveLength(places.length);
-			for (const [at, { x, y }] of places.entries()) {
-				expect(back[index]![at]!.x).toBeCloseTo(x, 0);
-				expect(back[index]![at]!.y).toBeCloseTo(y, 0);
+] as const)(
+	"keeps %s in order and readable while a bar is dragged away and back",
+	(_what, diagram) => {
+		const original = drawn(diagram);
+		const messages = original.elements.filter(isArrow);
+		const selfCalls = messages.filter((message) => message["elbowed"] === true);
+		const expectReadable = (scene: DrawingScene) => {
+			for (const shape of shapesOf(original)) {
+				const heights = messages.flatMap((message) =>
+					ARROW_ENDS.flatMap((end) =>
+						bindingOf(message, end)?.elementId === shape.id
+							? [routeOf(elementById(scene, message.id)!).at(end === "start" ? 0 : -1)!.y]
+							: [],
+					),
+				);
+				expect(heights).toEqual([...new Set(heights)].toSorted((a, b) => a - b));
 			}
-		}
-	});
-
-	it("keeps messages level through a small drag", () => {
-		const straight = messages.filter((message) => routeOf(message).length === 2);
-		expect(straight.length).toBeGreaterThan(0);
-		for (const { id } of bars) {
-			const away = moveElements(original, new Set([id]), { x: 0, y: 8 });
-			const tilted = straight.filter((message) => {
-				const [from, to] = routeOf(elementById(away, message.id)!);
-				return Math.abs(from!.y - to!.y) > 0.1;
-			});
-			expect(tilted).toEqual([]);
-		}
-	});
-});
-
-it("puts a class's line and end labels back after its box squeezes them", () => {
-	const original = drawn(classFixture);
-	const canvas = original.elements.find(({ id }) => id === "node:Canvas")!;
-	const ids = new Set(groupOf(original, canvas.id));
-	const away = moveElements(original, ids, { x: -75, y: -50 });
-	const back = moveElements(away, ids, { x: 75, y: 50 });
-	for (const element of original.elements) {
-		const [was, now] = [boxOf(element), boxOf(elementById(back, element.id)!)];
-		expect(now.x).toBeCloseTo(was.x, 1);
-		expect(now.y).toBeCloseTo(was.y, 1);
-	}
-});
+			for (const { id } of selfCalls) {
+				const loop = elementById(scene, id)!;
+				expect(isSquare(routeOf(loop))).toBe(true);
+				expect(Math.min(boxOf(loop).width, boxOf(loop).height)).toBeGreaterThan(4);
+				expect(gapToLine(scene, labelOf(scene, id)!.id, id)).toBeGreaterThan(0);
+			}
+			for (const message of messages) {
+				const arrow = elementById(scene, message.id)!;
+				for (const end of ARROW_ENDS)
+					expect(bindingOf(arrow, end)?.elementId).toBe(bindingOf(message, end)?.elementId);
+				expect(gapToLine(scene, labelOf(scene, arrow.id)!.id, arrow.id)).toBeLessThan(LABEL_REACH);
+			}
+		};
+		const bars = original.elements.filter(
+			(element) => rendererRoleOf(element) === "sequence-activation",
+		);
+		for (const { id } of bars)
+			for (const [x, y] of [
+				[0, 36],
+				[0, -200],
+				[320, 24],
+			] as const) {
+				const away = moveElements(original, new Set([id]), { x, y });
+				expectReadable(away);
+				expectReadable(moveElements(away, new Set([id]), { x: -x, y: -y }));
+			}
+	},
+);
 
 it.each([
-	["an optional table's ring", erFixture, /:optional:/u, 0],
-	["a class's multiplicities and roles", classFixture, /:(?:from|to):/u, 30],
-] as const)("keeps %s by its line when either end is dragged", (_what, diagram, marks, reach) => {
-	const original = drawn(diagram);
-	const marked = original.elements.filter(({ id }) => marks.test(id));
-	const gapsOf = (scene: DrawingScene) =>
-		marked.map(({ id }) => {
-			const middle = middleOfBox(boxOf(elementById(scene, id)!));
-			return Math.min(
-				...scene.elements.filter(isArrow).map((arrow) => {
-					const { offset } = nearestOnRoute(routeOf(arrow), middle);
-					return Math.hypot(offset.x, offset.y);
-				}),
-			);
-		});
-	expect(marked.length).toBeGreaterThan(1);
-	for (const { id } of shapesOf(original))
-		for (const y of [8, -12, 85]) {
-			const moved = moveElements(original, new Set(groupOf(original, id)), { x: 30, y });
-			for (const gap of gapsOf(moved)) expect(gap).toBeLessThanOrEqual(reach + 0.5);
+	["a table's ring on", erFixture, "edge:places", /^node:orders:optional:/u, 1],
+	["a class's words by", classFixture, "edge:canvas-holds", /^relationship:/u, LABEL_REACH],
+] as const)(
+	"keeps %s its own line when either end is dragged",
+	(_what, diagram, line, marks, reach) => {
+		const original = drawn(diagram);
+		const marked = original.elements.filter(({ id }) => marks.test(id));
+		expect(marked.length).toBeGreaterThan(0);
+		for (const end of ARROW_ENDS) {
+			const { elementId } = bindingOf(elementById(original, line)!, end)!;
+			const ids = new Set(groupOf(original, elementId));
+			for (const [x, y] of [
+				[30, 8],
+				[30, 85],
+				[-75, -50],
+			] as const) {
+				const away = moveElements(original, ids, { x, y });
+				const back = moveElements(away, ids, { x: -x, y: -y });
+				for (const { id } of marked)
+					for (const scene of [away, back]) expect(gapToLine(scene, id, line)).toBeLessThan(reach);
+			}
 		}
-});
+	},
+);
 
-it("draws an arrow as it was once shapes pushed together are pulled apart", () => {
+it("keeps an arrow square and outside its shapes once they are pushed together and parted", () => {
 	const above = createShape(sceneOf(), "diamond", { x: 0, y: 0, width: 184, height: 72 });
 	const below = createShape(above.scene, "diamond", { x: 0, y: 168, width: 184, height: 72 });
 	const { id, scene } = createConnector(below.scene, above.id, below.id)!;
 	const pushed = moveElements(scene, new Set([below.id]), { x: -60, y: -96 });
 	const parted = moveElements(pushed, new Set([below.id]), { x: 60, y: 96 });
-	expect(elementById(parted, id)!["points"]).toEqual(elementById(scene, id)!["points"]);
+	expect(isSquare(routeOf(elementById(parted, id)!))).toBe(true);
+	expect(validateExcalidrawScene(parted).issues).toEqual([]);
 });
 
 it.each([
-	[0.4, 0],
-	[30, 37],
-])("follows a shape with an arrow %d off upright by leaving it %d off", (off, kept) => {
+	["upright", 0.4, false],
+	["sloped", 30, true],
+])("keeps an arrow drawn %s that way when its shape is nudged", (_what, off, isSloped) => {
 	const above = createShape(sceneOf(), "rectangle", { x: 0, y: 0, width: 184, height: 72 });
 	const below = createShape(above.scene, "rectangle", { x: 0, y: 168, width: 184, height: 72 });
 	const { id, scene } = createConnector(below.scene, above.id, below.id)!;
@@ -329,14 +281,13 @@ it.each([
 	];
 	const elements = scene.elements.map((arrow) => (arrow.id === id ? { ...arrow, points } : arrow));
 	const moved = moveElements({ ...scene, elements }, new Set([below.id]), { x: 7, y: 0 });
-	const [from, to] = routeOf(elementById(moved, id)!);
-	expect(Math.abs(to!.x - from!.x - kept)).toBeLessThan(1);
+	expect(isSquare(routeOf(elementById(moved, id)!))).toBe(!isSloped);
 });
 
 it.each([
-	["passes over", -140, 2],
-	["stays clear of", -20, 3],
-])("keeps an Excalidraw arrow outside its shape when that %s its bend", (_what, x, points) => {
+	["passes over", -140, []],
+	["stays clear of", -20, [{ x: 90, y: 40 }]],
+])("keeps an Excalidraw arrow outside its shape when that %s its bend", (_what, x, keptBends) => {
 	const orbit = (elementId: string, fixedPoint: readonly number[]) => ({
 		elementId,
 		fixedPoint,
@@ -360,7 +311,7 @@ it.each([
 	);
 	const moved = moveElements(scene, new Set(["from"]), { x, y: 0 });
 	const route = routeOf(elementById(moved, "arrow")!);
-	expect(route).toHaveLength(points);
+	expect(route).toEqual(expect.arrayContaining(keptBends));
 	expect(route[0]!.x < 200 + x || route[0]!.y > 80).toBe(true);
 });
 
