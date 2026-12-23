@@ -1,5 +1,5 @@
+import { isCI } from "ci-info";
 import { Effect } from "effect";
-import isCI from "is-ci";
 
 import type { OutputFormat } from "../contracts";
 import type { CliFailure } from "../errors";
