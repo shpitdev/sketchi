@@ -188,6 +188,17 @@ const manifest = {
 	name: "@shpitdev/sketchi",
 	version,
 	description: "Build and edit Sketchi diagrams in your own process, without model providers.",
+	keywords: [
+		"diagram",
+		"diagrams",
+		"flowchart",
+		"excalidraw",
+		"mindmap",
+		"sequence-diagram",
+		"code-mode",
+		"effect",
+		"typescript",
+	],
 	license: "MIT",
 	repository: {
 		type: "git",
