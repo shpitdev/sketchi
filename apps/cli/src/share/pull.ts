@@ -1,6 +1,6 @@
 import { applyFlowchartEdits } from "@sketchi/diagrams/families/flowchart/edits";
 import { flowchartEditsFromExcalidraw } from "@sketchi/diagrams/families/flowchart/excalidraw-edits";
-import { ExcalidrawFile } from "@sketchi/drawing/excalidraw";
+import { ExcalidrawFile, type ExcalidrawElement } from "@sketchi/drawing/excalidraw";
 import { Effect, Option, Schema } from "effect";
 
 import { DiagramBuilder } from "../builder";
@@ -49,6 +49,24 @@ type PulledFlowchart =
 const detach: PulledFlowchart = { _tag: "Detach" };
 
 /**
+ * The stored rendering, with a label in its exported form only where the pulled label is bound to
+ * the same arrow. Links shared before exports bound labels still hold them loose, as stored.
+ */
+function storedRenderingWithPulledLabelBindings(
+	stored: ReadonlyArray<ExcalidrawElement>,
+	exported: ReadonlyArray<ExcalidrawElement>,
+	pulled: ReadonlyArray<ExcalidrawElement>,
+): ReadonlyArray<ExcalidrawElement> {
+	const exportedById = new Map(exported.map((element) => [element.id, element]));
+	const pulledById = new Map(pulled.map((element) => [element.id, element]));
+	return stored.map((element) => {
+		const label = exportedById.get(element.id);
+		if (!label || label["containerId"] === element["containerId"]) return element;
+		return pulledById.get(element.id)?.["containerId"] === label["containerId"] ? label : element;
+	});
+}
+
+/**
  * Reads the pulled canvas as flowchart edits against the render it came from. The record stays
  * canonical only when the canvas started from the current revision and the edits account for
  * every change on it.
@@ -67,7 +85,11 @@ const flowchartFromPulledCanvas = Effect.fn("sketchi.cli.pull.flowchartFromCanva
 	if (source._tag !== "StoredArtifact" || source.revision !== revision) return detach;
 	const stored = decodeStoredExcalidraw(new TextDecoder().decode(source.bytes));
 	if (Option.isNone(stored)) return detach;
-	const rendered = restoredFile(exportedDrawing(stored.value, source.authority)).elements;
+	const rendered = storedRenderingWithPulledLabelBindings(
+		restoredFile(stored.value).elements,
+		restoredFile(exportedDrawing(stored.value, source.authority)).elements,
+		pulled.elements,
+	);
 	const spec = observed.document.spec;
 	const read = flowchartEditsFromExcalidraw(spec, pulled.elements, rendered);
 	if (read.unrecognizedElements.length > 0) return detach;
