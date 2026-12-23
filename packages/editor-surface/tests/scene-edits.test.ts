@@ -1,13 +1,21 @@
+import { chartFixture } from "@sketchi/diagrams/families/chart/sample-chart";
 import { classFixture } from "@sketchi/diagrams/families/class/document/sample-class-diagram";
 import { erFixture } from "@sketchi/diagrams/families/er/sample-er";
 import {
 	deployPipelineLogoFlowchart,
 	pharmaBatchDispositionFlowchart,
 } from "@sketchi/diagrams/families/flowchart/fixtures";
+import { ganttFixture } from "@sketchi/diagrams/families/gantt/sample-gantt";
+import { journeyFixture } from "@sketchi/diagrams/families/journey/sample-journey";
 import { mindmapFixture } from "@sketchi/diagrams/families/mindmap/sample-mindmap";
+import { orgChartFixture } from "@sketchi/diagrams/families/org-chart/sample-org-chart";
+import { quadrantFixture } from "@sketchi/diagrams/families/quadrant/sample-quadrant";
+import { sankeyFixture } from "@sketchi/diagrams/families/sankey/sample-sankey";
 import { selfMessageSequence } from "@sketchi/diagrams/families/sequence/fixtures";
 import { sequenceFixture } from "@sketchi/diagrams/families/sequence/sample-sequence";
 import { stateMachineFixture } from "@sketchi/diagrams/families/state-machine/sample-state-machine";
+import { timelineFixture } from "@sketchi/diagrams/families/timeline/sample-timeline";
+import { vennFixture } from "@sketchi/diagrams/families/venn/sample-venn";
 import { wireframeFixture } from "@sketchi/diagrams/families/wireframe/document/sample-wireframe";
 import {
 	type CanonicalDiagram,
@@ -42,6 +50,7 @@ import {
 	isArrow,
 	isContainer,
 	isFrame,
+	isText,
 	labelOf,
 	middleOfBox,
 	rendererRoleOf,
@@ -92,13 +101,15 @@ const isSquare = (route: Route) => segmentsFromPoints(route).length === route.le
 
 const LABEL_REACH = 30;
 
-/** How far the words or ring `id` stand from an arrow's line, wherever that line now runs. */
+/** How far the edge of some words, or the middle of a ring, is from an arrow's line. */
 function gapToLine(scene: DrawingScene, id: string, arrowId: string): number {
-	const box = boxOf(elementById(scene, id)!);
+	const mark = elementById(scene, id)!;
+	const box = boxOf(mark);
+	const { height, width } = isText(mark) ? box : { height: 0, width: 0 };
 	const { offset } = nearestOnRoute(routeOf(elementById(scene, arrowId)!), middleOfBox(box));
 	return Math.hypot(
-		Math.max(0, Math.abs(offset.x) - box.width / 2),
-		Math.max(0, Math.abs(offset.y) - box.height / 2),
+		Math.max(0, Math.abs(offset.x) - width / 2),
+		Math.max(0, Math.abs(offset.y) - height / 2),
 	);
 }
 
@@ -122,9 +133,18 @@ describe.each(
 		deployPipelineLogoFlowchart,
 		mindmapFixture,
 		sequenceFixture,
+		timelineFixture,
+		chartFixture,
 		stateMachineFixture,
+		ganttFixture,
+		erFixture,
 		classFixture,
+		orgChartFixture,
+		vennFixture,
+		journeyFixture,
+		sankeyFixture,
 		wireframeFixture,
+		quadrantFixture,
 	].map((diagram) => [diagram.id, diagram] as const),
 )("%s", (_id, diagram) => {
 	const original = drawn(diagram);
@@ -192,15 +212,20 @@ it.each([
 		const original = drawn(diagram);
 		const messages = original.elements.filter(isArrow);
 		const selfCalls = messages.filter((message) => message["elbowed"] === true);
+		const joinsFromTop = messages
+			.flatMap((message) =>
+				ARROW_ENDS.map((end) => ({
+					heightIn: (scene: DrawingScene) =>
+						routeOf(elementById(scene, message.id)!).at(end === "start" ? 0 : -1)!.y,
+					shapeId: bindingOf(message, end)?.elementId,
+				})),
+			)
+			.toSorted((a, b) => a.heightIn(original) - b.heightIn(original));
 		const expectReadable = (scene: DrawingScene) => {
 			for (const shape of shapesOf(original)) {
-				const heights = messages.flatMap((message) =>
-					ARROW_ENDS.flatMap((end) =>
-						bindingOf(message, end)?.elementId === shape.id
-							? [routeOf(elementById(scene, message.id)!).at(end === "start" ? 0 : -1)!.y]
-							: [],
-					),
-				);
+				const heights = joinsFromTop
+					.filter(({ shapeId }) => shapeId === shape.id)
+					.map(({ heightIn }) => heightIn(scene));
 				expect(heights).toEqual([...new Set(heights)].toSorted((a, b) => a - b));
 			}
 			for (const { id } of selfCalls) {
@@ -233,7 +258,8 @@ it.each([
 );
 
 it.each([
-	["a table's ring on", erFixture, "edge:places", /^node:orders:optional:/u, 1],
+	["an order's ring on", erFixture, "edge:places", /^node:orders:optional:/u, 1],
+	["an item's ring on", erFixture, "edge:ordered-as", /^node:order_items:optional:/u, 1],
 	["a class's words by", classFixture, "edge:canvas-holds", /^relationship:/u, LABEL_REACH],
 ] as const)(
 	"keeps %s its own line when either end is dragged",
