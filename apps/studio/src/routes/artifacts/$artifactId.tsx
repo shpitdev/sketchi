@@ -72,7 +72,12 @@ function ArtifactRoute() {
 						<IconButton disabled icon="scene" label="Scene file" />
 					)}
 					{available ? (
-						<IconLink href={urls.drawing} icon="drawing" label="Drawing file" />
+						<IconLink
+							download={`${artifactId}.excalidraw`}
+							href={urls.drawing}
+							icon="drawing"
+							label="Drawing file"
+						/>
 					) : (
 						<IconButton disabled icon="drawing" label="Drawing file" />
 					)}
