@@ -291,15 +291,37 @@ jobs:
             exit 1
           )
 
+          wait_for_core_on_npm() {
+            local version spec registry_version
+            local log="$RUNNER_TEMP/npm-view-core.log"
+            local deadline=$((SECONDS + 480))
+            version="$(node -p "require('./.memory/npm-packages/dist/package.json').version")"
+            spec="@shpitdev/sketchi@$version"
+
+            until registry_version="$(timeout 30 npm view "$spec" version --prefer-online --fetch-retries=0 2>"$log")"; do
+              if ! grep -Fxq 'npm error code E404' "$log"; then
+                echo "npm view failed or timed out for $spec for a non-404 reason; not publishing the editor:" >&2
+                cat "$log" >&2
+                return 1
+              fi
+              if ((SECONDS + 15 > deadline)); then
+                echo "$spec is still not visible on npm after 8 minutes; not publishing the editor. Rerun all jobs once it is approved and visible." >&2
+                return 1
+              fi
+              echo "$spec is not visible on npm yet; checking again in 15 seconds."
+              sleep 15
+            done
+            if [[ "$registry_version" != "$version" ]]; then
+              echo "npm view returned an unexpected version for $spec: '$registry_version'; not publishing the editor." >&2
+              return 1
+            fi
+            echo "$spec is visible on npm."
+          }
+
           if [[ "$PUBLISH_SKETCHI" == 'true' ]]; then
             publish_package .memory/npm-packages/dist
           fi
           if [[ "$PUBLISH_EDITOR" == 'true' ]]; then
-            core_version="$(node -p "require('./.memory/npm-packages/dist/package.json').version")"
-            if ! registry_version="$(npm view "@shpitdev/sketchi@$core_version" version)" ||
-              [[ "$registry_version" != "$core_version" ]]; then
-              echo "Cannot verify @shpitdev/sketchi@$core_version on npm. Rerun the release after the core publish is approved and visible on npm." >&2
-              exit 1
-            fi
+            wait_for_core_on_npm
             publish_package .memory/npm-packages/editor
           fi
