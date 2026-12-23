@@ -51,7 +51,7 @@ Network and options:
   Override it for preview or local testing with ${SKETCHI_CANVAS_ENDPOINT_ENV} or --endpoint URL.
   The request asks the server for scene and Excalidraw artifacts, validates the typed response,
   stores the normalized CanvasSpec plus Excalidraw output, then exports locally. --format defaults
-  to png; --dest defaults to <diagramId>.png, <diagramId>.excalidraw, or
+  to png; --dest defaults to <diagramId>.png, <diagramId>.svg, <diagramId>.excalidraw, or
   <diagramId>.scene.json. Use --dest - for artifact-only stdout and --output json for a stable
   status envelope on stderr.
 
