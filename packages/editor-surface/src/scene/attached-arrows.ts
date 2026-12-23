@@ -69,6 +69,7 @@ const SETTLE_PASSES = 8;
 const LARGEST_GAP = 20;
 const NEW_BINDING_GAP = 1;
 const NOWHERE: CanvasPoint = { x: 0, y: 0 };
+const ROW_ROLES = new Set(["class-box", "er-table"]);
 const SEQUENCE_ROLES = new Set(["sequence-activation", "sequence-lifeline"]);
 
 export interface Joined {
@@ -142,11 +143,22 @@ function mergedBinding(old: Binding | undefined, next: object | null): object | 
 	return "fixedPoint" in next ? { ...old, fixedPoint: next.fixedPoint } : old;
 }
 
+function withoutFixedPoint(binding: Binding | undefined): Binding | undefined {
+	if (!binding || isHeldToPoint(binding)) return binding;
+	const { fixedPoint: _, ...rest } = binding;
+	return { ...rest, elementId: binding.elementId };
+}
+
 /** Lays a square or curved arrow along `route`, with the bindings Excalidraw keeps it by. */
-function laidAlong(arrow: SceneElement, route: Route, { end, start }: Joined): SceneElement {
+function laidAlong(
+	arrow: SceneElement,
+	route: Route,
+	{ end, start }: Joined,
+	elbowed = isElbow(arrow),
+): SceneElement {
 	const bound = boundRoute({
 		curved: isCurved(arrow),
-		elbowed: isElbow(arrow),
+		elbowed,
 		endId: end?.id,
 		endShape: end,
 		points: route,
@@ -154,12 +166,14 @@ function laidAlong(arrow: SceneElement, route: Route, { end, start }: Joined): S
 		startShape: start,
 	});
 	const placed = routeFields(bound.points.map(([x, y]) => ({ x, y })));
+	const held = (at: ArrowEnd) =>
+		bound.elbowed ? bindingOf(arrow, at) : withoutFixedPoint(bindingOf(arrow, at));
 	return changed(arrow, {
 		...placed,
 		elbowed: bound.elbowed,
-		endBinding: mergedBinding(bindingOf(arrow, "end"), bound.endBinding),
+		endBinding: mergedBinding(held("end"), bound.endBinding),
 		roundness: isCurved(arrow) ? arrow["roundness"] : bound.roundness,
-		startBinding: mergedBinding(bindingOf(arrow, "start"), bound.startBinding),
+		startBinding: mergedBinding(held("start"), bound.startBinding),
 		...(bound.elbowed
 			? { endIsSpecial: null, fixedSegments: bound.fixedSegments, startIsSpecial: null }
 			: "fixedSegments" in arrow
@@ -335,8 +349,11 @@ function followedArrow(
 	const route = routeOf(arrow);
 	const [first, last] = [route[0]!, route.at(-1)!];
 	const moved = (point: CanvasPoint) => ({ x: point.x + loose.x, y: point.y + loose.y });
+	const holdsRows = [now.start, now.end].every(
+		(shape) => shape && ROW_ROLES.has(rendererRoleOf(shape) ?? ""),
+	);
 	const points = followedRoute(
-		{ curved: isCurved(arrow), points: route },
+		{ curved: isCurved(arrow), holdsRows, points: route },
 		[connectorEnd(was.start, first), connectorEnd(was.end, last)],
 		[connectorEnd(now.start, moved(first)), connectorEnd(now.end, moved(last))],
 		wasAround,
@@ -422,33 +439,72 @@ const isOnSequence = ({ end, start }: Joined) =>
 		(shape) => shape && angleOf(shape) === 0 && SEQUENCE_ROLES.has(rendererRoleOf(shape) ?? ""),
 	);
 
+/** A participant's message to itself has its label beside it; any other holds its label. */
+function isSelfCall(scene: DrawingScene, arrow: SceneElement): boolean {
+	const label = labelOf(scene, arrow.id);
+	return label !== undefined && containerIdOf(label) === undefined;
+}
+
+/** The middle of the side of a self-call's loop that its label stands beside. */
+const loopSide = (route: Route): CanvasPoint => ({
+	x: Math.max(...route.map(({ x }) => x)),
+	y: (route[0]!.y + route.at(-1)!.y) / 2,
+});
+
+/** How far down each shape the arrows that stay join it, and where their loops come back. */
+function fixedHeights(scene: DrawingScene, following: ReadonlySet<string>): Map<string, number[]> {
+	const heights = new Map<string, number[]>();
+	for (const arrow of scene.elements) {
+		if (!isArrow(arrow) || following.has(arrow.id)) continue;
+		const route = routeOf(arrow);
+		const [first, last] = [route[0], route.at(-1)];
+		if (!first || !last) continue;
+		const [start, end] = [bindingOf(arrow, "start"), bindingOf(arrow, "end")];
+		const isLoop = isSelfCall(scene, arrow);
+		for (const [binding, places] of [
+			[start, isLoop ? [first.y, last.y] : [first.y]],
+			[end, isLoop ? [first.y, last.y] : [last.y]],
+		] as const)
+			if (binding)
+				heights.set(binding.elementId, [...(heights.get(binding.elementId) ?? []), ...places]);
+	}
+	return heights;
+}
+
 /** Adds the messages of a sequence diagram to `placed`, and gives back the arrows that are none. */
 function placeMessages(
 	scene: DrawingScene,
 	arrows: readonly Following[],
 	placed: Map<string, SceneElement>,
 ): readonly Following[] {
-	const messages = arrows.filter(({ arrow, now }) => !isCurved(arrow) && isOnSequence(now));
+	const messages = arrows.filter(
+		({ arrow, now }) => !isCurved(arrow) && isOnSequence(now) && now.start?.id !== now.end?.id,
+	);
 	if (messages.length === 0) return arrows;
 	const routes = messageRoutes(
 		messages.map(({ arrow, now, was }) => {
-			const label = labelOf(scene, arrow.id);
 			const route = squaredOff(routeOf(arrow));
 			const [first, last] = [route[0] ?? NOWHERE, route.at(-1) ?? NOWHERE];
 			return {
 				after: [connectorEnd(now.start, first), connectorEnd(now.end, last)],
 				before: [connectorEnd(was.start, first), connectorEnd(was.end, last)],
-				isSelfCall: label !== undefined && containerIdOf(label) === undefined,
+				isSelfCall: isSelfCall(scene, arrow),
 				route,
 			};
 		}),
+		fixedHeights(scene, new Set(messages.map(({ arrow }) => arrow.id))),
 	);
 	const drawn = new Set<string>();
 	for (const [index, { arrow, now }] of messages.entries()) {
 		const route = routes[index];
 		if (!route) continue;
-		placed.set(arrow.id, laidAlong(arrow, route, now));
+		const next = laidAlong(arrow, route, now, route.length > 2 && isElbow(arrow));
+		placed.set(arrow.id, next);
 		drawn.add(arrow.id);
+		const label = labelOf(scene, arrow.id);
+		if (!label || !isSelfCall(scene, arrow)) continue;
+		const [from, to] = [loopSide(routeOf(arrow)), loopSide(routeOf(next))];
+		placed.set(label.id, shifted(label, { x: to.x - from.x, y: to.y - from.y }));
 	}
 	return arrows.filter(({ arrow }) => !drawn.has(arrow.id));
 }
@@ -518,9 +574,10 @@ export function withArrowsFollowing(
 	const others = placeMessages(after, rerouted, placed);
 	if (others.length > 0) reroute(before, after, others, placed);
 	const next = replaced(after, (element) => placed.get(element.id) ?? element);
-	const labelled = withLabelsOnArrows(next, old);
+	const isUnplaced = (id: string) => !placed.has(labelOf(after, id)?.id ?? "");
+	const labelled = withLabelsOnArrows(next, new Map([...old].filter(([id]) => isUnplaced(id))));
 	const marked = withEndMarksOnArrows(labelled, before, new Set(old.keys()));
-	return withLabelsClear(marked, before, reshaped);
+	return withLabelsClear(marked, before, new Set([...reshaped].filter(isUnplaced)));
 }
 
 /** Keeps `arrow` in its shapes' own lists, which Excalidraw reads to find what moves with them. */

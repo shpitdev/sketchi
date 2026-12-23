@@ -22,9 +22,10 @@ import {
 } from "./scene-elements";
 
 const RING_DISTANCE = 32;
-const WORDS_CLEARANCE = 4;
-const WORDS_REACH = 16;
-const LARGEST_SHARE = 0.4;
+const LARGEST_RING_SHARE = 0.4;
+/** How far a class's words stand from an upright line and from a level one. */
+const WORDS_ASIDE = { level: 6, upright: 11 } as const;
+const WORDS_REACH = 8;
 
 const isRing = (element: SceneElement) => rendererRoleOf(element) === "er-optional";
 
@@ -54,9 +55,6 @@ function endsByGroup(scene: DrawingScene): ReadonlyMap<string, readonly Markable
 	return ends;
 }
 
-const overlaps = (a: Box, b: Box) =>
-	a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
-
 /** A box's half size along a line and across it. */
 const halvesOf = ({ height, width }: Box, { x, y }: CanvasPoint) =>
 	[
@@ -64,26 +62,74 @@ const halvesOf = ({ height, width }: Box, { x, y }: CanvasPoint) =>
 		(Math.abs(y) * width + Math.abs(x) * height) / 2,
 	] as const;
 
-/** Where a mark sits by a line: how far along it, and how far to its left or right. */
-function placeBy({ route }: MarkableEnd, box: Box) {
+const fromTip = (route: Route) => {
+	const { point, toward } = pointAlong(route, 0);
+	return { tip: point, toward };
+};
+
+const asideOf = ({ x }: CanvasPoint) =>
+	Math.abs(x) < 0.5 ? WORDS_ASIDE.upright : WORDS_ASIDE.level;
+
+/**
+ * Where words sit by the first run of a line. Measured from its tip only, so the place is the same
+ * however short the run gets and wherever the line turns next.
+ */
+function wordsPlace(route: Route, box: Box) {
+	const { tip, toward } = fromTip(route);
 	const middle = middleOfBox(box);
-	const { along, length } = nearestOnRoute(route, middle);
-	const { point, toward } = pointAlong(route, along);
-	const aside = toward.x * (middle.y - point.y) - toward.y * (middle.x - point.x);
+	const [dx, dy] = [middle.x - tip.x, middle.y - tip.y];
 	const [halfAlong, halfAcross] = halvesOf(box, toward);
+	const across = toward.x * dy - toward.y * dx;
 	return {
-		along,
-		gap: Math.max(0, Math.hypot(middle.x - point.x, middle.y - point.y) - halfAcross),
-		halfAcross,
-		halfAlong,
-		aside,
-		length,
+		clear: toward.x * dx + toward.y * dy - halfAlong,
+		loose: Math.abs(across) - halfAcross - asideOf(toward),
+		side: Math.sign(across),
 	};
+}
+
+function wordsMiddle(
+	route: Route,
+	box: Box,
+	{ clear, loose, side }: ReturnType<typeof wordsPlace>,
+): CanvasPoint {
+	const { tip, toward } = fromTip(route);
+	const [halfAlong, halfAcross] = halvesOf(box, toward);
+	const [along, aside] = [clear + halfAlong, side * (loose + halfAcross + asideOf(toward))];
+	return {
+		x: tip.x + toward.x * along - toward.y * aside,
+		y: tip.y + toward.y * along + toward.x * aside,
+	};
+}
+
+/** Where a ring sits on its line, as far from its table as it was if the line is long enough. */
+function ringMiddle(was: Route, now: Route, box: Box): CanvasPoint {
+	const { along, length } = nearestOnRoute(was, middleOfBox(box));
+	// A line too short for its ring drew it in; the ring goes back out once there is room.
+	const isDrawnIn = along >= length * LARGEST_RING_SHARE - 0.5;
+	return pointAlong(
+		now,
+		Math.min(
+			isDrawnIn ? Math.max(along, RING_DISTANCE) : along,
+			routeLength(now) * LARGEST_RING_SHARE,
+		),
+	).point;
+}
+
+/** How well a mark fits the end of an arrow, from 0 for a perfect fit; undefined if it does not. */
+function misfit(mark: SceneElement, box: Box, { route, shape }: MarkableEnd): number | undefined {
+	if (isRing(mark)) {
+		const { along, offset } = nearestOnRoute(route, middleOfBox(box));
+		const gap = Math.hypot(offset.x, offset.y);
+		return gap <= box.width / 2 ? gap + along / 1000 : undefined;
+	}
+	if (rendererRoleOf(shape) !== "class-box") return undefined;
+	const { clear, loose } = wordsPlace(route, box);
+	return clear >= 0 && Math.abs(loose) <= WORDS_REACH ? Math.abs(loose) + clear / 10 : undefined;
 }
 
 /**
  * The arrow end each mark belongs to: an optional table's ring on the line, or the words a class
- * keeps beside it. Both are grouped with the shape at that end; its own rows are inside it.
+ * keeps beside it. Both are grouped with the shape at that end; its own rows are behind the end.
  */
 function markedEnds(scene: DrawingScene) {
 	const marks = scene.elements.filter(
@@ -96,23 +142,21 @@ function markedEnds(scene: DrawingScene) {
 	const ringed = new Set<string>();
 	return marks.flatMap((mark) => {
 		const box = boxOf(mark);
-		const nearest = groupIdsOf(mark)
+		const [nearest] = groupIdsOf(mark)
 			.flatMap((group) => ends.get(group) ?? [])
-			.filter(({ arrowId, end, shape }) =>
-				isRing(mark)
-					? !ringed.has(`${arrowId}:${end}`)
-					: rendererRoleOf(shape) === "class-box" && !overlaps(box, boxOf(shape)),
-			)
-			.map((at) => ({ ...at, place: placeBy(at, box) }))
-			.filter(({ place }) => place.gap <= (isRing(mark) ? 0 : WORDS_REACH))
-			.toSorted((a, b) => a.place.gap - b.place.gap || a.place.along - b.place.along)[0];
+			.flatMap((at) => {
+				const cost = misfit(mark, box, at);
+				const isTaken = isRing(mark) && ringed.has(`${at.arrowId}:${at.end}`);
+				return cost === undefined || isTaken ? [] : [{ ...at, cost }];
+			})
+			.toSorted((a, b) => a.cost - b.cost);
 		if (!nearest) return [];
 		if (isRing(mark)) ringed.add(`${nearest.arrowId}:${nearest.end}`);
 		return [{ box, mark, ...nearest }];
 	});
 }
 
-/** Keeps what marks the end of a changed arrow as far along and beside its line as it was. */
+/** Keeps what marks the end of a changed arrow where it was by that end. */
 export function withEndMarksOnArrows(
 	scene: DrawingScene,
 	before: DrawingScene,
@@ -120,22 +164,14 @@ export function withEndMarksOnArrows(
 ): DrawingScene {
 	if (changedIds.size === 0) return scene;
 	const middles = new Map<string, CanvasPoint>();
-	for (const { arrowId, box, end, mark, place } of markedEnds(before)) {
+	for (const { arrowId, box, end, mark, route: was } of markedEnds(before)) {
 		const arrow = changedIds.has(arrowId) ? elementById(scene, arrowId) : undefined;
 		if (!arrow) continue;
-		const route = fromEnd(arrow, end);
-		const { toward } = pointAlong(route, place.along);
-		const [halfAlong, halfAcross] = halvesOf(box, toward);
-		// A line too short for its mark drew it in; the mark goes back out once there is room.
-		const isDrawnIn = place.along >= place.length * LARGEST_SHARE - 0.5;
-		const least = isRing(mark) ? RING_DISTANCE : halfAlong + WORDS_CLEARANCE;
-		const kept = place.along - place.halfAlong + halfAlong;
-		const { point, toward: ahead } = pointAlong(
-			route,
-			Math.min(isDrawnIn ? Math.max(kept, least) : kept, routeLength(route) * LARGEST_SHARE),
+		const now = fromEnd(arrow, end);
+		middles.set(
+			mark.id,
+			isRing(mark) ? ringMiddle(was, now, box) : wordsMiddle(now, box, wordsPlace(was, box)),
 		);
-		const aside = Math.sign(place.aside) * (Math.abs(place.aside) - place.halfAcross + halfAcross);
-		middles.set(mark.id, { x: point.x - ahead.y * aside, y: point.y + ahead.x * aside });
 	}
 	return replaced(scene, (mark) => {
 		const to = middles.get(mark.id);
