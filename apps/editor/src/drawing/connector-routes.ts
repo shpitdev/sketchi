@@ -407,6 +407,23 @@ function follow(
 	return asRoute(obstruction(rerouted, around) < blocked ? rerouted : points);
 }
 
+const isSameRoute = (a: readonly CanvasPoint[], b: readonly CanvasPoint[]) =>
+	a.length === b.length && a.every((point, index) => runLength(point, b[index]!) < 1);
+
+/** The route a connector had, fitted to its shapes now and kept apart from a twin's. */
+export function reattachedRoute(
+	canvas: CanvasSpec,
+	connector: CanvasConnectorElement,
+	before: Ends,
+	after: Ends,
+): Route {
+	const kept = follow(canvas, connector, before, after);
+	const { routes } = surroundings(canvas, connector);
+	return routes.some((route) => isSameRoute(route, kept))
+		? routeBetween(canvas, connector, after)
+		: kept;
+}
+
 function moved(before: ConnectorEnd, after: ConnectorEnd): boolean {
 	return (
 		before.x !== after.x ||

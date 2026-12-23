@@ -1,6 +1,7 @@
-import { CanvasElement, CanvasIconAsset, CanvasSpec } from "@sketchi/drawing";
 import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
+
+import { EditableCanvas, EditableElement } from "../drawing/editable-canvas";
 
 export const Position = Schema.Struct({ x: Schema.Finite, y: Schema.Finite });
 export interface Position extends Schema.Schema.Type<typeof Position> {}
@@ -31,10 +32,10 @@ export type Tool = typeof Tool.Type;
 export const Drawing = Schema.Struct({
 	camera: Camera,
 	followsFit: Schema.Boolean,
-	future: Schema.Array(CanvasSpec),
-	original: CanvasSpec,
-	past: Schema.Array(CanvasSpec),
-	present: CanvasSpec,
+	future: Schema.Array(EditableCanvas),
+	original: EditableCanvas,
+	past: Schema.Array(EditableCanvas),
+	present: EditableCanvas,
 	/** Names a run of small edits, such as holding an arrow key, that undo takes back at once. */
 	run: Schema.NullOr(Schema.String),
 });
@@ -74,9 +75,10 @@ export type InspectorTab = typeof InspectorTab.Type;
 export const WorkspaceModel = Schema.Struct({
 	clipboard: Schema.NullOr(
 		Schema.Struct({
-			elements: Schema.Array(CanvasElement),
-			icons: Schema.Record(Schema.String, CanvasIconAsset),
+			elements: Schema.Array(EditableElement),
+			from: EditableCanvas,
 			pastes: Schema.Finite,
+			sampleId: Schema.String,
 			text: Schema.String,
 		}),
 	),

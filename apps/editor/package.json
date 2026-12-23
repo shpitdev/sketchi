@@ -4,7 +4,6 @@
 	"type": "module",
 	"dependencies": {
 		"@sketchi/drawing": "workspace:*",
-		"@sketchi/editor-surface": "workspace:*",
 		"@sketchi/ui": "workspace:*",
 		"effect": "catalog:",
 		"@sketchi/diagrams": "workspace:*",

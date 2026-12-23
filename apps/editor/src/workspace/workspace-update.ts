@@ -1,11 +1,11 @@
-import type { CanvasSpec } from "@sketchi/drawing";
-
 import {
 	createConnector,
 	createNode,
+	deletedWith,
 	deleteElements,
 	editableText,
 	elementById,
+	type Fragment,
 	fragmentOf,
 	insertFragment,
 	moveElements,
@@ -15,6 +15,7 @@ import {
 	renameElement,
 	resizeNode,
 } from "../drawing/canvas-edits";
+import type { EditableCanvas } from "../drawing/editable-canvas";
 import {
 	elementBox,
 	enclosedBy,
@@ -94,7 +95,7 @@ const withCamera = (model: WorkspaceModel, camera: Camera) =>
 /** Keeps an edit. Edits sharing a `run` undo together. */
 function edited(
 	model: WorkspaceModel,
-	canvas: CanvasSpec,
+	canvas: EditableCanvas,
 	run: string | null = null,
 ): WorkspaceModel {
 	const drawing = drawingOf(model);
@@ -259,28 +260,32 @@ export function deleted(model: WorkspaceModel): WorkspaceModel {
 	return { ...edited(settled(model), canvas), draft: null, selection: [] };
 }
 
+const leftOutText = (count: number) =>
+	count === 1
+		? "One connector was left out: a shape it joins isn't in this drawing."
+		: `${count} connectors were left out: shapes they join aren't in this drawing.`;
+
 function inserted(
 	model: WorkspaceModel,
-	elements: CanvasSpec["elements"],
+	fragment: Fragment,
 	step: number,
-	icons: NonNullable<CanvasSpec["icons"]> = {},
+	isSameDrawing: boolean,
 ): WorkspaceModel {
-	if (elements.length === 0)
-		return withNotice(model, "Select the shapes at both ends to copy a connector.", true);
 	const { present } = drawingOf(model);
-	const onto =
-		Object.keys(icons).length > 0 ? { ...present, icons: { ...icons, ...present.icons } } : present;
-	const { canvas, ids } = insertFragment(onto, elements, {
-		x: step * PASTE_STEP,
-		y: step * PASTE_STEP,
-	});
-	const placed = edited(settled(model), reframed(canvas, new Set(ids)));
+	const icons = { ...fragment.from.icons, ...present.icons };
+	const onto = Object.keys(icons).length > 0 ? { ...present, icons } : present;
+	const offset = { x: step * PASTE_STEP, y: step * PASTE_STEP };
+	const { canvas, ids, leftOut } = insertFragment(onto, fragment, offset, isSameDrawing);
+	const noticed = leftOut === 0 ? model : withNotice(model, leftOutText(leftOut), true);
+	if (ids.length === 0) return noticed;
+	const placed = edited(settled(noticed), reframed(canvas, new Set(ids)));
 	return selecting({ ...placed, tool: "select" }, ids);
 }
 
 export function duplicated(model: WorkspaceModel): WorkspaceModel {
 	if (model.selection.length === 0) return model;
-	return inserted(model, fragmentOf(drawingOf(model).present, new Set(model.selection)), 1);
+	const fragment = fragmentOf(drawingOf(model).present, new Set(model.selection));
+	return inserted(model, fragment, 1, true);
 }
 
 export function pasted(model: WorkspaceModel, text: string): WorkspaceModel {
@@ -289,18 +294,27 @@ export function pasted(model: WorkspaceModel, text: string): WorkspaceModel {
 		return withNotice(model, "Only shapes copied in this editor can be pasted here.", true);
 	const pastes = clipboard.pastes + 1;
 	const next = { ...model, clipboard: { ...clipboard, pastes } };
-	return inserted(next, [...clipboard.elements], pastes, clipboard.icons);
+	return inserted(next, clipboard, pastes, clipboard.sampleId === model.sampleId);
 }
 
-export function rememberingCopy(model: WorkspaceModel, text: string): WorkspaceModel {
+/** Keeps what a paste here needs. A cut also keeps the connectors that go with its shapes. */
+export function rememberingCopy(
+	model: WorkspaceModel,
+	text: string,
+	isCut: boolean,
+): WorkspaceModel {
 	const { present } = drawingOf(model);
-	const ids = model.selection.length > 0 ? model.selection : reachable(present).map(({ id }) => id);
+	const selection = new Set(
+		model.selection.length > 0 ? model.selection : reachable(present).map(({ id }) => id),
+	);
+	const fragment = fragmentOf(present, isCut ? deletedWith(present, selection) : selection);
 	return {
 		...model,
 		clipboard: {
-			elements: fragmentOf(present, new Set(ids)),
-			icons: present.icons ?? {},
+			elements: [...fragment.elements],
+			from: present,
 			pastes: 0,
+			sampleId: model.sampleId,
 			text,
 		},
 	};

@@ -23,13 +23,15 @@ import {
 	parseCanonicalDiagram,
 	renderDiagram,
 } from "@sketchi/diagrams/family-registry";
-import { type CanvasIconAsset, type CanvasSpec, embedCanvasIcons } from "@sketchi/drawing";
+import { type CanvasIconAsset, embedCanvasIcons } from "@sketchi/drawing";
 import { Result } from "effect";
 
+import type { EditableCanvas } from "../drawing/editable-canvas";
 import cloudflare from "./logos/cloudflare.svg?raw";
 import docker from "./logos/docker.svg?raw";
 import github from "./logos/github.svg?raw";
 import vitest from "./logos/vitest.svg?raw";
+import { withSourceTexts } from "./source-texts";
 
 const LOGOS: ReadonlyMap<string, CanvasIconAsset> = new Map([
 	["cloudflare", { name: "Cloudflare", svg: cloudflare }],
@@ -68,10 +70,11 @@ export const SAMPLE_FAMILIES = DIAGRAM_TYPES.map((type) => ({
 export const sampleDiagram = (id: string): CanonicalDiagram =>
 	DIAGRAMS.find((diagram) => diagram.id === id) ?? pharmaBatchDispositionFlowchart;
 
-export const sampleCanvas = (id: string): CanvasSpec =>
+export const sampleCanvas = (id: string): EditableCanvas =>
 	parseCanonicalDiagram(sampleDiagram(id)).pipe(
 		Result.flatMap(renderDiagram),
 		Result.map((canvas) => embedCanvasIcons(canvas, (slug) => LOGOS.get(slug)).scene),
+		Result.map((canvas) => withSourceTexts(canvas, sampleDiagram(id))),
 		// A bundled sample that does not render is a defect in the sample itself.
 		Result.getOrThrow,
 	);

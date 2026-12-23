@@ -1,7 +1,8 @@
-import { CanvasSpec } from "@sketchi/drawing";
 import { Effect, Queue, Schema, Stream } from "effect";
 import { Mount } from "effect/ui";
 
+import { deletedWith } from "../drawing/canvas-edits";
+import { EditableCanvas } from "../drawing/editable-canvas";
 import { excalidrawClipboard } from "../drawing/excalidraw-export";
 import { WorkspaceMessage } from "./workspace-messages";
 
@@ -26,7 +27,7 @@ export const AttachCanvas = Mount.makeStream(
 	"AttachCanvas",
 	{
 		args: {
-			canvas: CanvasSpec,
+			canvas: EditableCanvas,
 			isEdited: Schema.Boolean,
 			selection: Schema.Array(Schema.String),
 		},
@@ -64,7 +65,11 @@ export const AttachCanvas = Mount.makeStream(
 					const isCut = event.type === "cut";
 					if (typesText(event.target) || hasSelectedText() || !event.clipboardData) return;
 					if (isCut && latest.selection.length === 0) return;
-					const { count, text } = excalidrawClipboard(latest.canvas, new Set(latest.selection));
+					const selection = new Set(latest.selection);
+					const { count, text } = excalidrawClipboard(
+						latest.canvas,
+						isCut ? deletedWith(latest.canvas, selection) : selection,
+					);
 					event.clipboardData.setData("text/plain", text);
 					event.preventDefault();
 					send(WorkspaceMessage.WroteClipboard({ count, isCut, text }));
