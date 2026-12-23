@@ -138,22 +138,27 @@ export function reframed(scene: DrawingScene, ids: ReadonlySet<string>): Drawing
 	const frames = scene.elements.filter(isFrame).toReversed();
 	if (frames.length === 0) return scene;
 	const homes = new Map<string, string | null>();
-	const movers: (readonly [element: SceneElement, group: string | undefined])[] = [];
+	const groups = new Map<string, SceneElement[]>();
+	const movedTogether: SceneElement[][] = [];
 	for (const element of scene.elements) {
 		const wasLeftBehind = isLocked(element) && ids.has(frameIdOf(element) ?? "");
 		if (isFrame(element) || (!ids.has(element.id) && !wasLeftBehind)) continue;
 		if (isArrow(element) && ARROW_ENDS.some((end) => bindingOf(element, end))) continue;
-		movers.push([element, ids.has(element.id) ? outermostGroupOf(scene, element) : undefined]);
+		const group = ids.has(element.id) ? outermostGroupOf(scene, element) : undefined;
+		const known = group === undefined ? undefined : groups.get(group);
+		known?.push(element);
+		if (known) continue;
+		const members = [element];
+		movedTogether.push(members);
+		if (group !== undefined) groups.set(group, members);
 	}
-	const boxes = Map.groupBy(movers, ([, group]) => group);
-	for (const [element, group] of movers) {
-		const together = group === undefined ? [[element] as const] : boxes.get(group)!;
-		const { x, y } = middleOfBox(unionOf(together.map(([mover]) => drawnBoxOf(mover)))!);
+	for (const members of movedTogether) {
+		const { x, y } = middleOfBox(unionOf(members.map(drawnBoxOf))!);
 		const home = frames.find((frame) => {
 			const box = boxOf(frame);
 			return x >= box.x && x <= box.x + box.width && y >= box.y && y <= box.y + box.height;
 		});
-		homes.set(element.id, home?.id ?? null);
+		for (const { id } of members) homes.set(id, home?.id ?? null);
 	}
 	const inFrame = (element: SceneElement, home: string | null) =>
 		(frameIdOf(element) ?? null) === home ? element : changed(element, { frameId: home });
@@ -425,7 +430,8 @@ export function editableText(scene: DrawingScene, id: string): string | undefine
 
 /** The element whose text names a group, or its backmost one when none has text. */
 export function namingElement(scene: DrawingScene, group: readonly string[]): string | undefined {
-	const backToFront = scene.elements.flatMap(({ id }) => (group.includes(id) ? [id] : []));
+	const members = new Set(group);
+	const backToFront = scene.elements.flatMap(({ id }) => (members.has(id) ? [id] : []));
 	return backToFront.find((id) => editableText(scene, id)) ?? backToFront[0];
 }
 
