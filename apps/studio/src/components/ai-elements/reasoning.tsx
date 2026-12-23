@@ -47,7 +47,9 @@ export const Reasoning = memo(
     const measureWhileAttached = useCallback(() => {
       const startedAt = Date.now();
       return () =>
-        setDuration(Math.ceil((Date.now() - startedAt) / MS_IN_S));
+        setDuration(
+          Math.max(1, Math.ceil((Date.now() - startedAt) / MS_IN_S))
+        );
     }, []);
 
     const contextValue = useMemo(
@@ -76,13 +78,17 @@ export type ReasoningTriggerProps = ComponentProps<
 };
 
 const defaultGetThinkingMessage = (isStreaming: boolean, duration?: number) => {
-  if (isStreaming || duration === 0) {
+  if (isStreaming) {
     return <p className="studio__shimmer">Thinking...</p>;
   }
   if (duration === undefined) {
     return <p>Thought for a few seconds</p>;
   }
-  return <p>Thought for {duration} seconds</p>;
+  return (
+    <p>
+      Thought for {duration} {duration === 1 ? "second" : "seconds"}
+    </p>
+  );
 };
 
 export const ReasoningTrigger = memo(
