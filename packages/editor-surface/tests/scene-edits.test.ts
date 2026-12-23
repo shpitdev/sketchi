@@ -209,6 +209,37 @@ it.each([
 	expect(Math.abs(to!.x - from!.x - kept)).toBeLessThan(1);
 });
 
+it.each([
+	["passes over", -140, 2],
+	["stays clear of", -20, 3],
+])("keeps an Excalidraw arrow outside its shape when that %s its bend", (_what, x, points) => {
+	const orbit = (elementId: string, fixedPoint: readonly number[]) => ({
+		elementId,
+		fixedPoint,
+		mode: "orbit",
+	});
+	const scene = sceneOf(
+		element("from", { x: 200, width: 180, height: 80 }),
+		element("to", { x: 0, y: 260, width: 180, height: 80 }),
+		element("arrow", {
+			type: "arrow",
+			x: 195,
+			y: 40,
+			points: [
+				[0, 0],
+				[-105, 0],
+				[-105, 215],
+			],
+			startBinding: orbit("from", [0, 0.5001]),
+			endBinding: orbit("to", [0.5001, 0]),
+		}),
+	);
+	const moved = moveElements(scene, new Set(["from"]), { x, y: 0 });
+	const route = routeOf(elementById(moved, "arrow")!);
+	expect(route).toHaveLength(points);
+	expect(route[0]!.x < 200 + x || route[0]!.y > 80).toBe(true);
+});
+
 const LONG_WORD = "https://example.org/a-path-here/another-item/123456";
 
 it.each([LONG_WORD, `Read this first:\n${LONG_WORD}\n\nthen sign`])(

@@ -217,14 +217,36 @@ function boundPoint(
 	return pointOf(excalidrawBoundPoint(target, aim, asPair(neighbour), asPair(point)));
 }
 
-/** Moves only the ends of an arrow a person drew, and keeps every bend between them. */
+const isInside = (shape: SceneElement, point: CanvasPoint) => {
+	const target = bindableShape(shape);
+	return target !== undefined && (excalidrawOutlineDistance(target, asPair(point)) ?? 0) < 0;
+};
+
+/** How many bends next to an end its shape has moved over; aimed from there, the end lands inside. */
+function newlyCovered(
+	bends: Route,
+	binding: Binding | undefined,
+	was: SceneElement | undefined,
+	now: SceneElement | undefined,
+): number {
+	if (binding?.["mode"] !== "orbit" || !was || !now) return 0;
+	const clear = bends.findIndex((bend) => !isInside(now, bend) || isInside(was, bend));
+	return clear === -1 ? bends.length : clear;
+}
+
+/** Moves only the ends of an arrow a person drew, and keeps the bends its shapes do not cover. */
 function withEndsFollowing(
 	arrow: SceneElement,
 	was: Joined,
 	now: Joined,
 	loose: CanvasPoint,
 ): SceneElement {
-	const before = routeOf(arrow);
+	const route = routeOf(arrow);
+	const bends = route.slice(1, -1);
+	const fromStart = newlyCovered(bends, bindingOf(arrow, "start"), was.start, now.start);
+	const kept = bends.slice(fromStart);
+	const fromEnd = newlyCovered(kept.toReversed(), bindingOf(arrow, "end"), was.end, now.end);
+	const before = [route[0]!, ...kept.slice(0, kept.length - fromEnd), route.at(-1)!];
 	const points = [...before];
 	const last = points.length - 1;
 	const ends = [
