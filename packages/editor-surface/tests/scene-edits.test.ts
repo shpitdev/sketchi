@@ -185,3 +185,67 @@ describe("cutting part of a drawing and pasting it back", () => {
 		expect(faultsOf(back.scene)).toEqual([]);
 	});
 });
+
+const element = (id: string, fields: Record<string, unknown> = {}) => ({
+	id,
+	type: "rectangle",
+	x: 0,
+	y: 0,
+	width: 40,
+	height: 40,
+	...fields,
+});
+const sceneOf = (...elements: DrawingScene["elements"]): DrawingScene => ({
+	appState: {},
+	elements,
+	files: {},
+});
+
+it("leaves locked elements where they are when their group, frame or shape is edited", () => {
+	const scene = sceneOf(
+		element("frame", { type: "frame", width: 400, height: 400 }),
+		element("free", { frameId: "frame", groupIds: ["group"] }),
+		element("locked", { frameId: "frame", groupIds: ["group"], locked: true }),
+		element("words", { type: "text", containerId: "locked", frameId: "frame", text: "Keep" }),
+		element("arrow", {
+			type: "arrow",
+			locked: true,
+			points: [
+				[40, 20],
+				[90, 20],
+			],
+			startBinding: { elementId: "free", focus: 0, gap: 0 },
+		}),
+	);
+	const kept = ({ elements }: DrawingScene) => elements.map(({ id }) => id);
+	expect(groupOf(scene, "free")).toEqual(["free"]);
+	for (const id of ["frame", "free"]) {
+		const left = deleteElements(scene, new Set([id]));
+		expect(kept(left)).toEqual(expect.arrayContaining(["locked", "words", "arrow"]));
+		expect(missingReferences(left)).toEqual([]);
+	}
+	const moved = moveElements(scene, new Set(["frame"]), { x: 900, y: 0 });
+	expect(elementById(moved, "free")).toMatchObject({ x: 900 });
+	expect(elementById(moved, "locked")).toBe(elementById(scene, "locked"));
+	expect(elementById(moved, "words")).toBe(elementById(scene, "words"));
+});
+
+it.each([true, false])(
+	"keeps indentation when a later line changes, autoResize %s",
+	(autoResize) => {
+		const code = "    if (ready && approved && signed && released) {\n        start();\n    }";
+		const typed = code.replace("start", "stop");
+		const text = element("code", {
+			type: "text",
+			autoResize,
+			fontFamily: 3,
+			fontSize: 16,
+			originalText: code,
+			text: code,
+			width: 200,
+		});
+		const edited = elementById(renameElement(sceneOf(text), "code", typed), "code")!;
+		expect(edited["originalText"]).toBe(typed);
+		expect(edited["text"]).toMatch(/^ {4}if [^]*\n {8}stop\(\);\n {4}\}$/u);
+	},
+);

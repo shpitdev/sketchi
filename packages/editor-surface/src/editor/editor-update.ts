@@ -21,6 +21,7 @@ import {
 	drawnBoxOf,
 	type DrawingScene,
 	elementById,
+	isLocked,
 	middleOfBox,
 	unionOf,
 } from "../scene/scene-elements";
@@ -212,7 +213,8 @@ function inserted(
 	const { ids, scene } = insertFragment(model.present, fragment, offset, from);
 	if (ids.length === 0) return model;
 	const placed = edited(settled(model), reframed(scene, new Set(ids)));
-	return selecting({ ...placed, tool: "select" }, ids, props);
+	const unlocked = ids.filter((id) => !isLocked(elementById(placed.present, id)!));
+	return selecting({ ...placed, tool: "select" }, unlocked, props);
 }
 
 export function duplicated(model: EditorModel, props: EditorProps): EditorModel {
@@ -248,7 +250,7 @@ export function pasted(model: EditorModel, text: string, props: EditorProps): Ed
 		const offset = { x: Math.round(middle.x - x), y: Math.round(middle.y - y) };
 		return inserted(noticed, scene, offset, undefined, props);
 	}
-	const words = text.replaceAll("\r\n", "\n").trim();
+	const words = text.replaceAll("\r\n", "\n").replaceAll(/^(?:[ \t]*\n)+|\s+$/gu, "");
 	if (words === "") return model;
 	if (words.length > LONGEST_PASTED_TEXT)
 		return withNotice(model, "That text is too long to paste into a drawing.", true);
@@ -265,7 +267,8 @@ export function replacedBy(
 	problems: string | null,
 	props: EditorProps,
 ): EditorModel {
-	const next = edited({ ...settled(model), draft: null, selection: [], tool: "select" }, scene);
+	const kept = settled(withDraftKept(model));
+	const next = edited({ ...kept, selection: [], tool: "select" }, scene);
 	const opened = `Opened ${name}. Undo brings the last drawing back.`;
 	return fittedToView(
 		withNotice(next, problems === null ? opened : `${opened} ${problems}`, problems !== null),

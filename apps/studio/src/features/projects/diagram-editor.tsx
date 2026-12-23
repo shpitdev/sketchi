@@ -209,7 +209,6 @@ export function DiagramEditor({
 			onKeyDownCapture={(event) => {
 				if (!isSaveShortcut(event)) return;
 				event.preventDefault();
-				event.stopPropagation();
 				save();
 			}}
 		>

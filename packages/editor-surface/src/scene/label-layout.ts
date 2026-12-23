@@ -42,6 +42,18 @@ export function textSize(text: SceneElement, words: string) {
 	};
 }
 
+/** Wraps each line but keeps its indentation, which wrapping between words would drop. */
+export const wrappedWords = (words: string, maxWidth: number, fontSize: number): string =>
+	words
+		.split("\n")
+		.map((line) => {
+			const [indent] = /^[ \t]*/u.exec(line)!;
+			const room = indent === "" ? maxWidth : maxWidth - estimateTextWidth(indent, fontSize);
+			const text = line.slice(indent.length);
+			return indent + wrapTextToWidth(text, Math.max(fontSize, room), fontSize);
+		})
+		.join("\n");
+
 const HOLD = { bottom: 1, center: 0.5, left: 0, middle: 0.5, right: 1, top: 0 } as const;
 const isHold = (value: unknown): value is keyof typeof HOLD =>
 	typeof value === "string" && Object.hasOwn(HOLD, value);
@@ -123,10 +135,10 @@ export function fittedLabel(
 	const keepsWrapping = width === box.width && words === typedText(label);
 	const room = () =>
 		Math.max(fontSize, Math.min(insideOf(width, width).width + spare, width - LABEL_MARGIN));
-	let text = keepsWrapping ? shownText(label) : wrapTextToWidth(words, room(), fontSize);
+	let text = keepsWrapping ? shownText(label) : wrappedWords(words, room(), fontSize);
 	while (!keepsWrapping && estimateTextWidth(text, fontSize) > room()) {
 		width += 4;
-		text = wrapTextToWidth(words, room(), fontSize);
+		text = wrappedWords(words, room(), fontSize);
 	}
 	const measured = keepsWrapping ? boxOf(label) : textSize(label, text);
 	let height = settled(size.height, box.height);

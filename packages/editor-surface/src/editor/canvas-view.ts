@@ -1,7 +1,6 @@
-import { wrapTextToWidth } from "@sketchi/drawing";
 import type { Html } from "effect/ui/html";
 
-import { fontSizeOf } from "../scene/label-layout";
+import { fontSizeOf, wrappedWords } from "../scene/label-layout";
 import { editableText } from "../scene/scene-edits";
 import {
 	backgroundOf,
@@ -27,6 +26,7 @@ import { canvasKeyMessage, shortcutMessage, TOOL_KEYS, ZOOM_STEP } from "./keybo
 import { OverlayView } from "./overlay-view";
 import { CanvasRegion, RenameField } from "./editor-commands";
 import { EditorMessage as Message, type Pointer } from "./editor-messages";
+import { withDraftKept } from "./editor-update";
 import {
 	type Camera,
 	type EditorModel,
@@ -225,7 +225,7 @@ const RenameBox = (h: H, model: EditorModel, scene: DrawingScene) => {
 	const smallest = (model.viewport?.width ?? 0) < PHONE_WIDTH ? 16 : 13;
 	const fontSize = Math.max(smallest, (label ? fontSizeOf(label) : 14) * camera.zoom);
 	const width = Math.max(RENAME_LEAST_WIDTH, box.width);
-	const lines = wrapTextToWidth(draft.text, width - 2 * fontSize, fontSize).split("\n").length;
+	const lines = wrappedWords(draft.text, width - 2 * fontSize, fontSize).split("\n").length;
 	const height = Math.max(box.height, lines * fontSize * 1.35 + RENAME_PADDING);
 	return h.textarea
 		.key("rename")
@@ -244,10 +244,11 @@ const RenameBox = (h: H, model: EditorModel, scene: DrawingScene) => {
 		.on("blur", Message.CommittedDraft())
 		.on(
 			"keydown",
-			({ composing, key, shift }) => {
+			({ alt, composing, ctrl, key, meta, shift }) => {
 				if (composing) return undefined;
 				if (key === "Escape") return Message.CancelledDraft();
-				return key === "Enter" && !shift ? Message.CommittedDraft() : undefined;
+				const isSave = (ctrl || meta) && !alt && key.toLowerCase() === "s";
+				return isSave || (key === "Enter" && !shift) ? Message.CommittedDraft() : undefined;
 			},
 			{ preventDefault: true },
 		);
@@ -286,7 +287,7 @@ const Surface = (h: H, model: EditorModel, scene: DrawingScene, props: EditorPro
 		.style({ backgroundColor: backgroundOf(scene) })
 		.onMount(
 			AttachCanvas({
-				isEdited: isEdited(model),
+				isEdited: isEdited(withDraftKept(model)),
 				isReadOnly,
 				keys,
 				scene: model.present,

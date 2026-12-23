@@ -258,6 +258,10 @@ export const labelOf = (scene: DrawingScene, ownerId: string) => indexOf(scene).
 export const ownerOf = (scene: DrawingScene, element: SceneElement) =>
 	indexOf(scene).owners.get(element.id);
 
+/** Whether edits leave an element alone. A label, logo or outline goes by its shape's lock. */
+export const isHeld = (scene: DrawingScene, element: SceneElement) =>
+	isLocked(elementById(scene, ownerOf(scene, element) ?? element.id) ?? element);
+
 /** Returns the same scene when nothing was replaced, so an edit without effect is not an edit. */
 export function replaced(
 	scene: DrawingScene,

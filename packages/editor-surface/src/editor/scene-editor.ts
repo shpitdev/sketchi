@@ -53,9 +53,13 @@ type Step = Component.Step<EditorModel, EditorMessage, EditorEvents>;
 
 const focusCanvas = HtmlCommand.focus(CanvasRegion, () => Component.noop, { preventScroll: true });
 
-/** Moves to the next model, and starts what the change calls for: a timer, a field or a report. */
+/**
+ * Moves to the next model, and starts what the change calls for: a timer, a field or a report.
+ * A report includes the words still in the label field, so saving never misses them.
+ */
 function to($: Step, next: EditorModel): Step {
 	const { camera, draft, notice, present, selection } = $.model;
+	const shown = withDraftKept(next);
 	const step = $.set(next);
 	const noticed =
 		next.notice && next.notice.id !== notice?.id
@@ -65,14 +69,18 @@ function to($: Step, next: EditorModel): Step {
 		next.draft && next.draft.id !== draft?.id
 			? noticed.run(HtmlCommand.select(RenameField, () => Component.noop))
 			: noticed;
-	const isSame = next.present === present && next.camera === camera && next.selection === selection;
+	const isSame =
+		next.present === present &&
+		next.camera === camera &&
+		next.selection === selection &&
+		next.draft === draft;
 	return isSame
 		? naming
 		: naming.emit(
 				EditorEvents.Changed({
 					camera: next.camera,
-					isEdited: isEdited(next),
-					scene: savedScene(next.present, next.original),
+					isEdited: isEdited(shown),
+					scene: savedScene(shown.present, shown.original),
 					selection: next.selection,
 				}),
 			);
@@ -134,10 +142,10 @@ export const SceneEditor = Html.component({
 
 		StartedRename: ($, { id }) => to($, renaming($.model, id, $.props)),
 		UpdatedDraft: ($, { text }) =>
-			$.evolve({ draft: (draft) => (draft === null ? null : { ...draft, text }) }),
+			$.model.draft ? to($, { ...$.model, draft: { ...$.model.draft, text } }) : $.set($.model),
 		CommittedDraft: ($) =>
 			$.model.draft ? to($, withDraftKept($.model)).run(focusCanvas) : $.set($.model),
-		CancelledDraft: ($) => $.evolve({ draft: null }).run(focusCanvas),
+		CancelledDraft: ($) => to($, { ...$.model, draft: null }).run(focusCanvas),
 
 		WroteClipboard: ($, { count, isCut, text }) => {
 			const copied = withNotice(rememberingCopy($.model, text, isCut), copiedText(count));
