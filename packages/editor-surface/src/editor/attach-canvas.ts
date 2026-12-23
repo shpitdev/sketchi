@@ -125,6 +125,10 @@ export const AttachCanvas = Mount.makeStream(
 					node.focus({ preventScroll: true });
 					send(EditorMessage.SelectedAll());
 				};
+				const onTab = (event: KeyboardEvent) => {
+					const isStepToShape = event.target === node && event.defaultPrevented;
+					if (event.key === "Tab" && isStepToShape) clearPageText();
+				};
 				const keepFromPageText = (event: KeyboardEvent) => {
 					if (event.key !== "Delete" && event.key !== "Backspace") return;
 					if (latest.keys !== "page" || event.target === node || typesText(event.target)) return;
@@ -170,6 +174,7 @@ export const AttachCanvas = Mount.makeStream(
 						document.addEventListener("paste", onPaste, { signal });
 						document.addEventListener("keydown", onKeyDown, { signal });
 						document.addEventListener("keydown", onSelectAll, { signal });
+						document.addEventListener("keydown", onTab, { signal });
 						document.addEventListener("keydown", keepFromPageText, { capture: true, signal });
 						document.addEventListener("keyup", onKeyUp, { signal });
 						window.addEventListener("blur", () => holdSpace(false), { signal });
