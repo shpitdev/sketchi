@@ -1,121 +1,105 @@
 @import "../../../../packages/editor-surface/src/theme.css";
 
-.sketchi-excalidraw-app {
-	display: grid;
-	grid-template-rows: auto minmax(0, 1fr);
-	height: 100vh;
-	min-height: 0;
+.editor-host,
+.editor {
+	height: 100dvh;
 }
 
-.sketchi-excalidraw-not-found {
-	align-items: center;
+.editor {
 	display: grid;
-	font-family: var(--font-body);
+	grid-template-rows: auto minmax(0, 1fr);
+	overflow: hidden;
+}
+
+.editor-stopped {
+	margin: 0;
+	padding: 32px;
+}
+
+.editor-not-found {
+	display: grid;
 	min-height: 100vh;
 	place-items: center;
 }
 
-.sketchi-excalidraw-app__body {
-	display: grid;
-	gap: 14px;
-	grid-template-columns: minmax(300px, 360px) minmax(0, 1fr);
-	min-height: 0;
-	padding: 14px;
+.editor :focus-visible {
+	outline: 2px solid var(--blueprint);
+	outline-offset: 2px;
 }
 
-.sketchi-excalidraw-app__sidebar {
-	display: grid;
-	gap: 14px;
-	grid-template-rows: auto minmax(0, 1fr);
-	min-height: 0;
-}
-
-.sketchi-excalidraw-app__canvas {
-	background: var(--card);
-	border: 1px solid var(--line-2);
-	border-radius: var(--r-md);
-	box-shadow: var(--shadow-md);
-	min-height: 0;
+.editor-hidden {
+	clip-path: inset(50%);
+	height: 1px;
+	margin: 0;
 	overflow: hidden;
-	position: relative;
+	position: absolute;
+	white-space: nowrap;
+	width: 1px;
 }
 
-.sketchi-excalidraw-app__canvas .sketchi-excalidraw-scene-canvas {
-	border: 0;
-	border-radius: 0;
-	height: 100%;
-	min-height: 0;
+.editor-icon {
+	fill: none;
+	flex: none;
+	height: 20px;
+	stroke: currentColor;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	stroke-width: 1.6;
+	width: 20px;
 }
 
-.workspace-top-bar {
+.editor-top-bar {
 	align-items: center;
-	background: color-mix(in srgb, var(--paper) 88%, transparent);
-	backdrop-filter: saturate(1.2) blur(8px);
+	background: var(--paper-2);
 	border-bottom: 1px solid var(--line);
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto auto;
-	flex-wrap: wrap;
-	gap: 10px 18px;
-	justify-content: space-between;
-	padding: 11px 16px;
-}
-
-.workspace-top-bar__brand {
-	align-items: center;
 	display: flex;
 	gap: 12px;
-	min-width: 0;
+	padding: 9px 14px;
 }
 
-.workspace-top-bar__mark {
+.editor-mark {
 	border-radius: 7px;
-	display: block;
 	flex: none;
 }
 
-.workspace-top-bar__heading {
-	display: grid;
-	gap: 1px;
-	min-width: 0;
-}
-
-.workspace-top-bar__title {
-	font-family: var(--font-body);
-	font-size: 17px;
+.editor-samples {
+	appearance: none;
+	background: var(--card)
+		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234c4639' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6.6 9.4L12 14.9L17.5 9.3'/%3E%3C/svg%3E")
+		right 9px center / 18px no-repeat;
+	border: 1px solid var(--line-2);
+	border-radius: var(--r-sm);
+	color: var(--ink);
+	cursor: pointer;
+	font: inherit;
+	font-size: 15px;
 	font-weight: 700;
+	height: 40px;
+	min-width: 0;
 	overflow: hidden;
+	padding: 0 34px 0 12px;
 	text-overflow: ellipsis;
 	white-space: nowrap;
+	width: min(340px, 100%);
 }
 
-.workspace-top-bar__type {
-	background: var(--blueprint-wash);
-	border-radius: 999px;
-	color: var(--blueprint-ink);
+.editor-samples:hover {
+	border-color: var(--ink-3);
+}
+
+.editor-unsaved {
 	flex: none;
-	font-family: var(--font-mono);
-	font-size: 11px;
-	letter-spacing: 0.04em;
-	padding: 4px 10px;
-	text-transform: uppercase;
 }
 
-.workspace-top-bar__meta {
+.editor-actions {
 	align-items: center;
 	display: flex;
-	flex-wrap: wrap;
+	flex: none;
 	gap: 8px;
+	margin-left: auto;
 }
 
-.workspace-top-bar__actions {
-	align-items: center;
-	display: flex;
-	flex-wrap: wrap;
-	gap: 8px;
-	justify-content: flex-end;
-}
-
-.workspace-action {
+.editor-button {
 	align-items: center;
 	background: var(--card);
 	border: 1px solid var(--line-2);
@@ -124,191 +108,439 @@
 	cursor: pointer;
 	display: inline-flex;
 	font: inherit;
-	font-size: 13px;
-	font-weight: 700;
+	font-size: 14px;
+	font-weight: 600;
+	gap: 7px;
+	height: 40px;
 	justify-content: center;
-	min-height: 36px;
-	padding: 0 12px;
-	text-decoration: none;
+	padding: 0 13px 0 10px;
 	white-space: nowrap;
 }
 
-.workspace-action:hover {
+.editor-button:hover {
 	border-color: var(--ink);
 }
 
-.workspace-action--primary {
+.editor-button--primary {
 	background: var(--ink);
 	border-color: var(--ink);
 	color: var(--paper-2);
 }
 
-.diagram-switcher {
-	background: var(--card);
-	border: 1px solid var(--line);
-	border-radius: var(--r-md);
-	box-shadow: var(--shadow-sm);
-	padding: 14px;
+.editor-button--primary:hover {
+	background: var(--ink-surface);
 }
 
-.diagram-switcher__label {
-	color: var(--ink-3);
-	font-family: var(--font-mono);
-	font-size: 11px;
-	letter-spacing: 0.12em;
-	margin: 0 0 10px;
-	text-transform: uppercase;
+.editor-extension {
+	margin-left: -4px;
 }
 
-.diagram-switcher__list {
-	display: grid;
-	gap: 8px;
-}
-
-.diagram-switcher__item {
-	background: var(--paper-2);
-	border: 1px solid var(--line);
+.editor-icon-button {
+	align-items: center;
+	background: transparent;
+	border: 0;
 	border-radius: var(--r-sm);
+	color: var(--ink-2);
 	cursor: pointer;
-	display: grid;
-	gap: 5px;
-	font: inherit;
-	padding: 11px 13px;
-	text-align: left;
-	transition:
-		border-color 0.16s var(--ease),
-		background 0.16s var(--ease),
-		box-shadow 0.16s var(--ease);
+	display: inline-flex;
+	flex: none;
+	height: 40px;
+	justify-content: center;
+	padding: 0;
+	width: 40px;
 }
 
-.diagram-switcher__item:hover {
-	border-color: var(--line-2);
+.editor-icon-button:hover:not(:disabled) {
+	background: var(--accent-wash);
+	color: var(--ink);
 }
 
-.diagram-switcher__item[aria-pressed="true"] {
-	background: var(--card);
-	border-color: var(--accent);
-	box-shadow: inset 3px 0 0 var(--accent);
+.editor-icon-button[aria-pressed="true"],
+.editor-icon-button[aria-expanded="true"] {
+	background: var(--accent-wash);
+	color: var(--accent-ink);
 }
 
-.diagram-switcher__item:focus-visible {
-	outline: 2px solid var(--blueprint);
-	outline-offset: 2px;
+.editor-icon-button:disabled {
+	cursor: default;
+	opacity: 0.35;
 }
 
-.diagram-switcher__title {
-	font-family: var(--font-body);
-	font-size: 14.5px;
-	font-weight: 700;
-}
-
-.diagram-switcher__meta {
-	color: var(--ink-3);
+.editor-body {
 	display: flex;
-	flex-wrap: wrap;
-	font-family: var(--font-mono);
-	font-size: 11.5px;
-	gap: 4px 10px;
-}
-
-.diagram-switcher__type {
-	color: var(--blueprint-ink);
-	letter-spacing: 0.06em;
-	text-transform: uppercase;
-}
-
-.diagram-inspector {
-	background: var(--card);
-	border: 1px solid var(--line);
-	border-radius: var(--r-md);
-	box-shadow: var(--shadow-sm);
-	display: grid;
-	grid-template-rows: auto minmax(0, 1fr);
 	min-height: 0;
-	overflow: hidden;
+	position: relative;
 }
 
-.diagram-inspector__tabs {
+.editor-canvas {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	position: relative;
+}
+
+.editor-surface {
+	-webkit-tap-highlight-color: transparent;
+	-webkit-touch-callout: none;
+	cursor: default;
+	inset: 0;
+	position: absolute;
+	touch-action: none;
+	user-select: none;
+}
+
+.editor .editor-surface:focus-visible {
+	outline-color: color-mix(in srgb, var(--blueprint) 40%, transparent);
+	outline-offset: -2px;
+}
+
+.editor-surface--pan {
+	cursor: grab;
+}
+
+.editor-surface--pan:active {
+	cursor: grabbing;
+}
+
+.editor-surface--draw {
+	cursor: crosshair;
+}
+
+.editor-svg {
+	display: block;
+	height: 100%;
+	width: 100%;
+}
+
+.editor-drawing text {
+	white-space: pre;
+}
+
+.editor-drawing path {
+	stroke-linecap: round;
+}
+
+.editor-surface:not(.editor-surface--pan, .editor-surface--draw) .editor-drawing > g > g {
+	cursor: move;
+}
+
+.editor-frame-name {
+	fill: var(--ink-3);
+	font-family: var(--font-body);
+}
+
+.editor-selected-box,
+.editor-selected-group,
+.editor-selected-line {
+	fill: none;
+	pointer-events: none;
+	stroke: var(--blueprint);
+}
+
+.editor-selected-line {
+	opacity: 0.22;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.editor-knob {
+	fill: var(--card);
+	stroke: var(--blueprint);
+}
+
+.editor-knob--00,
+.editor-knob--22 {
+	cursor: nwse-resize;
+}
+
+.editor-knob--02,
+.editor-knob--20 {
+	cursor: nesw-resize;
+}
+
+.editor-knob--01,
+.editor-knob--21 {
+	cursor: ns-resize;
+}
+
+.editor-knob--10,
+.editor-knob--12 {
+	cursor: ew-resize;
+}
+
+.editor-knob--end {
+	cursor: grab;
+}
+
+.editor-sweep {
+	fill: color-mix(in srgb, var(--blueprint) 9%, transparent);
+	stroke: var(--blueprint);
+}
+
+.editor-new-mark {
+	fill: none;
+	stroke: var(--blueprint);
+}
+
+.editor-bar {
+	align-items: center;
+	background: var(--card);
+	border: 1px solid var(--line-2);
+	border-radius: var(--r-md);
+	box-shadow: var(--shadow-md);
 	display: flex;
 	gap: 2px;
-	border-bottom: 1px solid var(--line);
-	padding: 8px 8px 0;
+	padding: 4px;
+	position: absolute;
 }
 
-.diagram-inspector__tab {
+.editor-tools {
+	left: 50%;
+	top: 12px;
+	transform: translateX(-50%);
+}
+
+.editor-history {
+	bottom: 12px;
+	left: 12px;
+}
+
+.editor-zoom {
+	bottom: 12px;
+	right: 12px;
+}
+
+.editor-zoom-level {
+	background: transparent;
+	border: 0;
+	border-radius: var(--r-sm);
+	color: var(--ink-2);
+	cursor: pointer;
+	font: inherit;
+	font-size: 13px;
+	font-variant-numeric: tabular-nums;
+	font-weight: 600;
+	height: 40px;
+	padding: 0;
+	width: 48px;
+}
+
+.editor-zoom-level:hover {
+	background: var(--accent-wash);
+	color: var(--ink);
+}
+
+.editor-selection-bar {
+	bottom: 12px;
+	left: 50%;
+	transform: translateX(-50%);
+}
+
+.editor-bar-button {
+	align-items: center;
+	background: transparent;
+	border: 0;
+	border-radius: var(--r-sm);
+	color: var(--ink-2);
+	cursor: pointer;
+	display: inline-flex;
+	font: inherit;
+	font-size: 14px;
+	font-weight: 600;
+	gap: 6px;
+	height: 40px;
+	padding: 0 11px 0 9px;
+}
+
+.editor-bar-button:hover {
+	background: var(--accent-wash);
+	color: var(--ink);
+}
+
+.editor-rename {
+	background: var(--card);
+	border: 2px solid var(--blueprint);
+	border-radius: var(--r-sm);
+	color: var(--ink);
+	font-family: var(--font-script);
+	line-height: 1.35;
+	overflow: hidden;
+	padding: 4px 6px;
+	position: absolute;
+	resize: none;
+	text-align: center;
+}
+
+.editor .editor-rename:focus-visible {
+	outline: none;
+}
+
+.editor-notices {
+	top: 72px;
+	display: grid;
+	left: 12px;
+	pointer-events: none;
+	position: absolute;
+	right: 12px;
+	justify-items: center;
+}
+
+.editor-notice {
+	background: var(--ink);
+	border-radius: var(--r-sm);
+	box-shadow: var(--shadow-md);
+	color: var(--paper-2);
+	font-size: 14px;
+	margin: 0;
+	padding: 8px 14px;
+}
+
+.editor-notice--problem {
+	background: var(--danger-ink);
+}
+
+.editor-inspector {
+	background: var(--paper-2);
+	border-left: 1px solid var(--line);
+	display: grid;
+	flex: 0 0 320px;
+	grid-template-rows: auto minmax(0, 1fr);
+	min-height: 0;
+	min-width: 0;
+}
+
+.editor-inspector-head {
+	align-items: center;
+	border-bottom: 1px solid var(--line);
+	display: flex;
+	justify-content: space-between;
+	padding: 4px 6px 0 8px;
+}
+
+.editor-tabs {
+	display: flex;
+}
+
+.editor-tab {
 	background: transparent;
 	border: 0;
 	border-bottom: 2px solid transparent;
 	color: var(--ink-2);
 	cursor: pointer;
 	font: inherit;
-	font-size: 13px;
+	font-size: 14px;
 	font-weight: 600;
-	padding: 8px 10px;
-	transition:
-		color 0.16s var(--ease),
-		border-color 0.16s var(--ease);
+	height: 44px;
+	padding: 0 10px;
 }
 
-.diagram-inspector__tab:hover {
+.editor-tab:hover {
 	color: var(--ink);
 }
 
-.diagram-inspector__tab[aria-selected="true"] {
+.editor-tab[aria-selected="true"] {
 	border-bottom-color: var(--accent);
 	color: var(--ink);
 }
 
-.diagram-inspector__panel {
-	min-height: 0;
-	overflow: auto;
-	padding: 14px;
+.editor .editor-tab:focus-visible {
+	outline-offset: -3px;
 }
 
-.diagram-inspector__defs {
+.editor-inspector-panel {
+	overflow: auto;
+	padding: 6px 16px 16px;
+}
+
+.editor-panel-stack {
 	display: grid;
+	gap: 12px;
+	padding-top: 10px;
+}
+
+.editor-panel-stack > .editor-button {
+	justify-self: start;
+}
+
+.editor-facts {
 	margin: 0;
 }
 
-.diagram-inspector__defs > div {
-	border-top: 1px solid var(--line);
+.editor-facts > div {
+	border-bottom: 1px solid var(--line);
 	display: flex;
+	font-size: 14px;
 	gap: 14px;
 	justify-content: space-between;
 	padding: 9px 0;
 }
 
-.diagram-inspector__defs > div:first-child {
-	border-top: 0;
-}
-
-.diagram-inspector__defs dt {
+.editor-facts dt {
 	color: var(--ink-2);
-	font-size: 13px;
 }
 
-.diagram-inspector__defs dd {
-	color: var(--ink);
-	font-family: var(--font-mono);
-	font-size: 13px;
+.editor-facts dd {
+	font-variant-numeric: tabular-nums;
+	font-weight: 600;
 	margin: 0;
 	text-align: right;
 }
 
-.diagram-inspector__swatch-row {
+.editor-accent {
 	align-items: center;
 	display: flex;
 	gap: 8px;
 }
 
-.diagram-inspector__swatch {
-	block-size: 14px;
+.editor-swatch {
 	border: 1px solid var(--line-2);
 	border-radius: 4px;
-	inline-size: 14px;
+	height: 14px;
+	width: 14px;
 }
 
-.diagram-inspector__code {
+.editor-note,
+.editor-total,
+.editor-validity {
+	font-size: 14px;
+	line-height: 1.5;
+	margin: 0;
+}
+
+.editor-note {
+	color: var(--ink-2);
+}
+
+.editor-total {
+	font-weight: 700;
+}
+
+.editor-validity {
+	border-radius: var(--r-sm);
+	font-weight: 600;
+	padding: 8px 11px;
+}
+
+.editor-validity--ok {
+	background: var(--ok-wash);
+	color: var(--ok-ink);
+}
+
+.editor-validity--warn {
+	background: var(--warn-wash);
+	color: var(--warn-ink);
+}
+
+.editor-issues {
+	color: var(--ink-2);
+	font-size: 13px;
+	line-height: 1.5;
+	margin: 0;
+	overflow-wrap: anywhere;
+	padding-left: 18px;
+}
+
+.editor-code {
 	background: var(--ink);
 	border-radius: var(--r-sm);
 	color: var(--code-ink);
@@ -316,106 +548,55 @@
 	font-size: 12px;
 	line-height: 1.6;
 	margin: 0;
+	min-width: 0;
 	overflow: auto;
 	padding: 12px;
 	white-space: pre;
 }
 
-.diagram-inspector__scene {
-	display: grid;
-	gap: 12px;
-}
-
-.diagram-inspector__validity {
-	border-radius: var(--r-sm);
-	font-family: var(--font-mono);
-	font-size: 12.5px;
-	font-weight: 500;
-	margin: 0;
-	padding: 9px 11px;
-}
-
-.diagram-inspector__validity--ok {
-	background: var(--ok-wash);
-	color: var(--ok-ink);
-}
-
-.diagram-inspector__validity--warn {
-	background: var(--accent-wash);
-	color: var(--accent-ink);
-}
-
-.diagram-inspector__scene-total {
-	font-family: var(--font-body);
-	font-size: 15px;
-	font-weight: 700;
-	margin: 0;
-}
-
-.workspace-state {
-	align-items: center;
-	color: var(--ink-2);
-	display: grid;
-	gap: 10px;
-	height: 100%;
-	justify-items: center;
-	padding: 24px;
-	place-content: center;
-	text-align: center;
-}
-
-.workspace-state__title {
-	color: var(--ink);
-	font-family: var(--font-body);
-	font-size: 20px;
-	margin: 0;
-}
-
-.workspace-state__body {
-	color: var(--ink-2);
-	margin: 0;
-	max-width: 38ch;
-}
-
 @media (max-width: 900px) {
-	.sketchi-excalidraw-app {
-		height: auto;
-		min-height: 100vh;
+	.editor-unsaved {
+		display: none;
 	}
 
-	.sketchi-excalidraw-app__body {
-		grid-template-columns: 1fr;
+	.editor-selection-bar {
+		bottom: 72px;
 	}
 
-	.sketchi-excalidraw-app__canvas {
-		min-height: 68vh;
-		order: -1;
-	}
-
-	.sketchi-excalidraw-app__sidebar {
-		grid-template-rows: auto auto;
-	}
-
-	.diagram-inspector {
-		grid-template-rows: auto auto;
-	}
-
-	.diagram-inspector__panel {
-		max-height: 420px;
+	.editor-inspector {
+		border-left: 0;
+		border-radius: var(--r-lg) var(--r-lg) 0 0;
+		border-top: 1px solid var(--line-2);
+		bottom: 0;
+		box-shadow: var(--shadow-lg);
+		height: min(56%, 440px);
+		left: 0;
+		overflow: hidden;
+		position: absolute;
+		right: 0;
+		z-index: 1;
 	}
 }
 
-@media (max-width: 680px) {
-	.workspace-top-bar {
-		grid-template-columns: minmax(0, 1fr);
+@media (max-width: 620px) {
+	.editor-top-bar {
+		flex-wrap: wrap;
+		gap: 8px;
+		padding: 8px 10px;
 	}
 
-	.workspace-top-bar__meta,
-	.workspace-top-bar__actions {
-		justify-content: flex-start;
+	.editor-samples {
+		flex: 1;
+		font-size: 16px;
+		width: auto;
 	}
 
-	.workspace-action {
-		flex: 1 1 auto;
+	.editor-actions {
+		margin: 0;
+		width: 100%;
+	}
+
+	.editor-actions .editor-button {
+		flex: 1;
 	}
 }

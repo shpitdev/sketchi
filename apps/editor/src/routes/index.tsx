@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { ExcalidrawWorkspace } from "../components/excalidraw-workspace";
+import { WorkspaceHost } from "../components/workspace-host";
 
 export const Route = createFileRoute("/")({
-	component: ExcalidrawWorkspace,
+	component: WorkspaceHost,
 });
