@@ -120,7 +120,7 @@ export function describeCodeMode(host: {
 		`Choose the family's builder (the execute description lists them)${has("createCanvas") ? ", or createCanvas only for layouts no builder covers" : ""}.`,
 		"Inspect issues. If the build is not accepted, repair the spec and call the same build operation again.",
 		...(changeAccepted.length === 0 ? [] : [`Once accepted, ${changeAccepted.join("; ")}.`]),
-		"Return the accepted build or patch; do not fetch the scene just to summarize it. Paste artifactDelivery.finalResponseText when present, otherwise the artifactId and Excalidraw/PNG URLs. Do not create a second Markdown, Mermaid, local file, or Antigravity artifact.",
+		"Return the accepted build or patch; do not fetch the scene just to summarize it. If execute adds coverageNotice, do what it says first; otherwise paste finalResponseText when present, or the artifactId and Excalidraw/PNG URLs. Do not create a second Markdown, Mermaid, local file, or Antigravity artifact.",
 	];
 	const issueLines: readonly RankedLine[] = byRank([
 		{ rank: 0, line: "- input: the request shape is wrong; fix the referenced path." },
@@ -160,7 +160,7 @@ export function describeCodeMode(host: {
 					"Helpers:",
 					...helpers.map(({ summary }) => `- ${summary}`),
 					`search({ query }) finds other topics such as ${has("applyDiagramPatch") ? "patchOperations and " : ""}issue repair hints.`,
-					"The deliverable is the accepted Sketchi artifact: paste artifactDelivery.finalResponseText, or return the artifactId, formats, and Excalidraw/PNG URLs. Do not recreate it as Markdown, Mermaid, or prose.",
+					"The deliverable is the accepted Sketchi artifact: if execute adds coverageNotice, do what it says first; otherwise paste finalResponseText, or return the artifactId, formats, and Excalidraw/PNG URLs. Do not recreate it as Markdown, Mermaid, or prose.",
 					"Studio chat, HTTP, and MCP share these builder request and result contracts. Sketchi-managed threads and artifact lineage are outside this surface.",
 				].join("\n"),
 			},
@@ -269,7 +269,7 @@ export function describeCodeMode(host: {
 				keywords: ["non-goal", "mermaid", "markdown", "artifact", "final"],
 				snippet:
 					"When Sketchi accepts an artifact, the final result is that artifact bundle, not a recreated Markdown diagram.",
-				content: `Do not create a Markdown, Mermaid, local file, Antigravity artifact, or prose-only artifact after ${acceptedBy} succeeds.${has("getArtifact") ? " Do not call getArtifact for scene just to make a local summary." : ""} Paste execute.artifactDelivery.finalResponseText when present, or return the Sketchi artifactId, available formats, and raw Excalidraw/PNG URLs so the caller can open the actual generated artifact.`,
+				content: `Do not create a Markdown, Mermaid, local file, Antigravity artifact, or prose-only artifact after ${acceptedBy} succeeds.${has("getArtifact") ? " Do not call getArtifact for scene just to make a local summary." : ""} If execute adds coverageNotice, do what it says first; otherwise paste finalResponseText when present, or return the Sketchi artifactId, available formats, and raw Excalidraw/PNG URLs so the caller can open the actual generated artifact.`,
 			},
 		},
 		{
