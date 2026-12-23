@@ -113,12 +113,12 @@ export const enclosedBy = (scene: DrawingScene, box: Box): string[] =>
 		.filter((element) => encloses(box, drawnBoxOf(element)))
 		.map(({ id }) => id);
 
-/** Everything in the element's outermost group, or the element alone. */
+/** Everything unlocked in the element's outermost group, or the element alone. */
 export function groupOf(scene: DrawingScene, id: string): string[] {
 	const element = elementById(scene, id);
 	const group = element && groupIdsOf(element).findLast((name) => !NODE_PART_GROUP.test(name));
 	if (group === undefined) return [id];
-	return selectable(scene)
+	return reachable(scene)
 		.filter((other) => groupIdsOf(other).includes(group))
 		.map((other) => other.id);
 }

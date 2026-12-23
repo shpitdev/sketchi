@@ -6,7 +6,6 @@ import {
 	estimateTextWidth,
 	fnv1a32,
 	SKETCHI_DIAGRAM_PALETTE,
-	wrapTextToWidth,
 } from "@sketchi/drawing";
 
 import {
@@ -29,6 +28,7 @@ import {
 	shownText,
 	textSize,
 	typedText,
+	wrappedWords,
 } from "./label-layout";
 import {
 	angleOf,
@@ -52,7 +52,9 @@ import {
 	isBox,
 	isContainer,
 	isFrame,
+	isHeld,
 	isLine,
+	isLocked,
 	isNodeIcon,
 	isShapeStroke,
 	isSketchiMade,
@@ -96,13 +98,23 @@ export function withParts(scene: DrawingScene, ids: ReadonlySet<string>): Readon
 	return all;
 }
 
+/** What editing these changes: the same, without anything locked. */
+function editedWith(scene: DrawingScene, ids: ReadonlySet<string>): ReadonlySet<string> {
+	const all = withParts(scene, ids);
+	return new Set(
+		scene.elements.flatMap((element) =>
+			all.has(element.id) && !isHeld(scene, element) ? [element.id] : [],
+		),
+	);
+}
+
 export function moveElements(
 	scene: DrawingScene,
 	ids: ReadonlySet<string>,
 	delta: CanvasPoint,
 ): DrawingScene {
 	if (delta.x === 0 && delta.y === 0) return scene;
-	const moved = withParts(scene, ids);
+	const moved = editedWith(scene, ids);
 	const next = replaced(scene, (element) => {
 		if (!moved.has(element.id) || isArrow(element)) return element;
 		const owner = ownerOf(scene, element);
@@ -113,7 +125,9 @@ export function moveElements(
 }
 
 export const moveLabel = (scene: DrawingScene, labelId: string, delta: CanvasPoint) =>
-	replaced(scene, (element) => (element.id === labelId ? shifted(element, delta) : element));
+	replaced(scene, (element) =>
+		element.id === labelId && !isLocked(element) ? shifted(element, delta) : element,
+	);
 
 /** Joins what moved to the frame it now sits in: Excalidraw clips a frame's members to its edges. */
 export function reframed(scene: DrawingScene, ids: ReadonlySet<string>): DrawingScene {
@@ -121,7 +135,8 @@ export function reframed(scene: DrawingScene, ids: ReadonlySet<string>): Drawing
 	if (frames.length === 0) return scene;
 	const homes = new Map<string, string | null>();
 	for (const element of scene.elements) {
-		if (!ids.has(element.id) || isFrame(element)) continue;
+		const wasLeftBehind = isLocked(element) && ids.has(frameIdOf(element) ?? "");
+		if (isFrame(element) || (!ids.has(element.id) && !wasLeftBehind)) continue;
 		if (isArrow(element) && ARROW_ENDS.some((end) => bindingOf(element, end))) continue;
 		const { x, y } = middleOfBox(drawnBoxOf(element));
 		const home = frames.find((frame) => {
@@ -205,7 +220,8 @@ function rescaled(part: SceneElement, from: Box, to: Box): SceneElement {
 }
 
 function sitsInside(scene: DrawingScene, part: SceneElement, node: SceneElement): boolean {
-	if (part.id === node.id || isArrow(part) || !isSketchiMade(node)) return false;
+	if (part.id === node.id || isArrow(part) || isHeld(scene, part) || !isSketchiMade(node))
+		return false;
 	if (ownerOf(scene, part) === node.id) return false;
 	const groups = groupIdsOf(node);
 	if (!groupIdsOf(part).some((id) => groups.includes(id))) return false;
@@ -343,6 +359,7 @@ export interface ResizeEdges {
 
 export const canResize = (element: SceneElement) =>
 	angleOf(element) === 0 &&
+	!isLocked(element) &&
 	(isBox(element) || isFrame(element) || isLine(element) || element.type === "freedraw");
 
 const isPicture = ({ type }: SceneElement) => type === "image" || type === "freedraw";
@@ -385,14 +402,14 @@ export function resizeElement(
 	);
 }
 
-/** The text a person edits, or undefined when the element can carry none. */
+/** The text a person edits, or undefined when the element can carry none or its text is locked. */
 export function editableText(scene: DrawingScene, id: string): string | undefined {
 	const element = elementById(scene, id);
-	if (!element) return undefined;
+	if (!element || isLocked(element)) return undefined;
 	if (isText(element)) return typedText(element);
 	if (isFrame(element)) return stringOr(element["name"], "");
 	const label = labelOf(scene, id);
-	if (label) return typedText(label);
+	if (label) return isLocked(label) ? undefined : typedText(label);
 	return isArrow(element) || isContainer(element) ? "" : undefined;
 }
 
@@ -525,7 +542,7 @@ function renameContainer(scene: DrawingScene, id: string, text: string): Drawing
 
 /** Rewrites a text that no shape holds; its aligned edge stays where it is. */
 function reworded(label: SceneElement, text: string, maxWidth: number | undefined): SceneElement {
-	const words = maxWidth === undefined ? text : wrapTextToWidth(text, maxWidth, fontSizeOf(label));
+	const words = maxWidth === undefined ? text : wrappedWords(text, maxWidth, fontSizeOf(label));
 	const [size, box] = [textSize(label, words), boxOf(label)];
 	const hold = containerIdOf(label) === undefined ? holdAcross(label) : 0.5;
 	return changed(label, {
@@ -591,8 +608,9 @@ function renameText(scene: DrawingScene, id: string, text: string): DrawingScene
 
 export function renameElement(scene: DrawingScene, id: string, typed: string): DrawingScene {
 	const element = elementById(scene, id);
-	if (!element || editableText(scene, id) === typed) return scene;
-	const text = typed.trim() === "" ? "" : typed.replaceAll(/^[ \t]+|[ \t]+$/gu, "");
+	const before = editableText(scene, id);
+	if (!element || before === undefined || before === typed) return scene;
+	const text = typed.trim() === "" ? "" : typed;
 	if (isArrow(element)) return renameArrow(scene, element, text);
 	if (isContainer(element)) return renameContainer(scene, id, text);
 	if (text === "") return scene;
@@ -747,12 +765,12 @@ export function withoutElements(scene: DrawingScene, gone: ReadonlySet<string>):
 	};
 }
 
-/** Everything that deleting these takes with it: frame members, attached connectors and labels. */
+/** Everything unlocked that deleting these takes with it: frame members, connectors and labels. */
 export function deletedWith(
 	scene: DrawingScene,
 	selected: ReadonlySet<string>,
 ): ReadonlySet<string> {
-	const ids = withParts(scene, selected);
+	const ids = editedWith(scene, selected);
 	const attached = scene.elements.flatMap((element) =>
 		isArrow(element) &&
 		ARROW_ENDS.some((end) => {
@@ -762,7 +780,7 @@ export function deletedWith(
 			? [element.id]
 			: [],
 	);
-	return withParts(scene, new Set([...ids, ...attached]));
+	return editedWith(scene, new Set([...ids, ...attached]));
 }
 
 export const deleteElements = (scene: DrawingScene, selected: ReadonlySet<string>) =>
