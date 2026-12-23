@@ -1,5 +1,4 @@
 // @effect-diagnostics asyncFunction:off -- This in-memory R2 stand-in implements the platform Promise interface.
-import { nanoid } from "nanoid";
 import { Array, DateTime, String as Str } from "effect";
 
 import type {
@@ -14,6 +13,8 @@ import type {
 export class MemoryStudioObjectBucket implements StudioObjectBucket {
 	readonly objects = new Map<string, string | Uint8Array>();
 	readonly metadata = new Map<string, StudioObjectMetadata>();
+	private writes = 0;
+
 	async head(key: string) {
 		return this.objects.has(key) ? (this.metadata.get(key) ?? null) : null;
 	}
@@ -55,7 +56,11 @@ export class MemoryStudioObjectBucket implements StudioObjectBucket {
 		const expected = options?.onlyIf?.etagMatches;
 		if (expected !== undefined && this.metadata.get(key)?.etag !== expected) return null;
 		this.objects.set(key, typeof value === "string" ? value : new Uint8Array(value));
-		const metadata = { uploaded: DateTime.toDateUtc(DateTime.nowUnsafe()), etag: nanoid() };
+		this.writes += 1;
+		const metadata = {
+			uploaded: DateTime.toDateUtc(DateTime.nowUnsafe()),
+			etag: `write-${this.writes}`,
+		};
 		this.metadata.set(key, metadata);
 		return metadata;
 	}
