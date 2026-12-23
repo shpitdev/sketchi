@@ -7,11 +7,12 @@ import { DiagramBuilder } from "../builder";
 import type { BuiltDiagram, StoredDiagram } from "../contracts";
 import { encodeJson, validateStorageId } from "../document";
 import { CliShareError } from "../errors";
-import { CliPngRenderer, decodeRenderInput } from "../render/png-renderer";
+import { CliImageRenderer } from "../render/image-renderer";
 import { editsExplainCanvas } from "./canvas-changes";
 import { canvasCameFrom } from "./canvas-source";
 import { ExcalidrawShare } from "./excalidraw";
 import { validateShareScene } from "./protocol";
+import { decodeSharedScene, restoredFile } from "./restored-file";
 import { DiagramStore } from "../store/service";
 
 function unsupportedPulledScene(error: { readonly message: string }): CliShareError {
@@ -61,16 +62,11 @@ const flowchartFromPulledCanvas = Effect.fn("sketchi.cli.pull.flowchartFromCanva
 	if (!canvasCameFrom(pulled.elements, { diagramId: target.id, revision })) return detach;
 	const store = yield* DiagramStore;
 	const builder = yield* DiagramBuilder;
-	const renderer = yield* CliPngRenderer;
 	const source = yield* store.readExportSource(target.id, "excalidraw");
 	if (source._tag !== "StoredArtifact" || source.revision !== revision) return detach;
 	const stored = decodeStoredExcalidraw(new TextDecoder().decode(source.bytes));
 	if (Option.isNone(stored)) return detach;
-	const normalized = yield* renderer
-		.normalizeExcalidraw(stored.value)
-		.pipe(Effect.flatMap(decodeRenderInput), Effect.option);
-	if (Option.isNone(normalized)) return detach;
-	const rendered = normalized.value.elements;
+	const rendered = restoredFile(stored.value).elements;
 	const spec = observed.document.spec;
 	const read = flowchartEditsFromExcalidraw(spec, pulled.elements, rendered);
 	if (read.unrecognizedElements.length > 0) return detach;
@@ -94,17 +90,15 @@ export const pullIntoStore = Effect.fn("sketchi.cli.pullIntoStore")(function* (
 	const id = target.id;
 	const store = yield* DiagramStore;
 	const sharing = yield* ExcalidrawShare;
-	const renderer = yield* CliPngRenderer;
+	const renderer = yield* CliImageRenderer;
 	const raw = yield* sharing.pull(suppliedLink);
 	yield* validateShareScene(raw);
-	const normalized = yield* renderer
-		.normalizeExcalidraw(raw)
-		.pipe(Effect.mapError(unsupportedPulledScene));
-	yield* validateShareScene(normalized);
-	const pulled = yield* decodeRenderInput(normalized).pipe(
-		Effect.tap((excalidraw) => renderer.renderPng({ excalidraw })),
+	const pulled = yield* decodeSharedScene(raw).pipe(
+		Effect.map(restoredFile),
 		Effect.mapError(unsupportedPulledScene),
 	);
+	yield* validateShareScene(pulled);
+	yield* renderer.renderPng({ excalidraw: pulled }).pipe(Effect.mapError(unsupportedPulledScene));
 	const flowchart = yield* flowchartFromPulledCanvas(target, pulled);
 	const diagram =
 		flowchart._tag === "Unchanged"
@@ -117,7 +111,7 @@ export const pullIntoStore = Effect.fn("sketchi.cli.pullIntoStore")(function* (
 					)
 				: yield* store.replaceWithDetached(
 						id,
-						new TextEncoder().encode(encodeJson(normalized)),
+						new TextEncoder().encode(encodeJson(pulled)),
 						target.observed.manifest.revision,
 					);
 	const sourceIdentity = "unverified" as const;

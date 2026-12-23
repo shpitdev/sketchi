@@ -1,6 +1,6 @@
 import { Effect, FileSystem, Path } from "effect";
 
-import { initializeResvg, svgPng } from "./excalidraw-export";
+import { initializeResvg, svgPng } from "./scene-png";
 import { prepareSvg } from "./imaging";
 import { type MarkRecord, recordCost, RunStore } from "./store";
 

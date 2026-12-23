@@ -14,8 +14,9 @@ export const SCENE_FILE = "scene.json";
 export const EXCALIDRAW_FILE = "diagram.excalidraw";
 export const REVISIONS_DIRECTORY = "revisions";
 
-export type DiagramFormat = "scene" | "excalidraw" | "png";
-export type StoredFormat = Exclude<DiagramFormat, "png">;
+export type StoredFormat = "scene" | "excalidraw";
+export type RenderedFormat = "png" | "svg";
+export type DiagramFormat = StoredFormat | RenderedFormat;
 export type OutputFormat = "text" | "json";
 export type DiagramAuthority = "canonical" | "patched" | "detached";
 

@@ -25,8 +25,7 @@ flowchart LR
   retries a model POST; it only retries cost-log GETs.
 - **Imaging.** Studio's harness page draws logos on a browser canvas; here
   resvg draws them (as it did for the catalog's look-alike features) and
-  Excalidraw's own SVG export, rasterized by resvg, renders the recipes, with
-  the CLI's headless DOM.
+  the CLI's native SVG drawing, rasterized by resvg, renders the recipes.
 - **Wordmarks are not drawn.** The batch draws the catalog's node logos.
   Diagrams never put a `-text` wordmark in a node, a recipe's text is a short
   word, and 286 of the 298 wordmarks have a compact mark that is drawn.

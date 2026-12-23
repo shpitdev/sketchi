@@ -35,7 +35,7 @@ function mockBrowser() {
 		goto: vi.fn(async (_url: string) => {}),
 		waitForFunction: vi.fn(async () => {}),
 		isClosed: vi.fn(() => false),
-		evaluate: vi.fn(async (script: unknown) => (typeof script === "string" ? null : btoa("PNG"))),
+		evaluate: vi.fn(async () => btoa("PNG")),
 	};
 	const close = vi.fn(async (_options?: { reason?: string }) => {
 		connected = false;
@@ -147,11 +147,9 @@ describe("Browser Run harness page pool", () => {
 	it.effect("keeps the page and does not retry a deterministic export failure", () =>
 		Effect.gen(function* () {
 			const session = mockBrowser();
-			session.page.evaluate
-				.mockImplementationOnce(async () => null)
-				.mockImplementationOnce(async () => {
-					throw new Error("Excalidraw rejected the scene");
-				});
+			session.page.evaluate.mockImplementationOnce(async () => {
+				throw new Error("The scene was rejected");
+			});
 			launchMock.mockResolvedValue(session.browser);
 
 			const error = yield* Effect.flip(renderPng(request()));
@@ -160,7 +158,7 @@ describe("Browser Run harness page pool", () => {
 			expect(error).toMatchObject({
 				_tag: "BrowserRenderingFailure",
 				operation: "evaluate",
-				message: "Excalidraw rejected the scene",
+				message: "The scene was rejected",
 			});
 			expect(rendered.coldStart).toBe(false);
 			expect(launchMock).toHaveBeenCalledTimes(1);
@@ -173,8 +171,7 @@ describe("Browser Run harness page pool", () => {
 			const hung = mockBrowser();
 			const fresh = mockBrowser();
 			const exportStarted = Promise.withResolvers<void>();
-			hung.page.evaluate.mockImplementation(async (script: unknown) => {
-				if (typeof script === "string") return null;
+			hung.page.evaluate.mockImplementation(async () => {
 				exportStarted.resolve();
 				return new Promise<string>(() => {});
 			});

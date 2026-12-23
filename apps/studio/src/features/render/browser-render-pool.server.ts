@@ -172,21 +172,9 @@ const prepareHarnessPage = Effect.fnUntraced(function* (browser: Browser, harnes
 	const page = yield* tryBrowserPromise("newPage", () => browser.newPage());
 	yield* tryBrowserPromise("goto", () => page.goto(harnessUrl, { waitUntil: "domcontentloaded" }));
 	yield* tryBrowserPromise("waitForHarness", () =>
-		page.waitForFunction(
-			"window.sketchiExportReady === true || Boolean(window.sketchiExportError)",
-		),
+		page.waitForFunction("window.sketchiExportReady === true"),
 	);
 
-	const harnessError = yield* tryBrowserPromise("evaluate", () =>
-		page.evaluate("window.sketchiExportError || null"),
-	);
-	if (typeof harnessError === "string" && harnessError.length > 0) {
-		return yield* BrowserRenderingFailure.make({
-			cause: new Error(harnessError),
-			message: harnessError,
-			operation: "evaluate",
-		});
-	}
 	return page;
 });
 

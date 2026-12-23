@@ -16,6 +16,11 @@
 			"types": "./src/artifacts.ts",
 			"default": "./dist/artifacts.js"
 		},
+		"./svg": {
+			"types": "./src/svg/index.ts",
+			"default": "./dist/svg/index.js"
+		},
+		"./fonts/*": "./fonts/*",
 		"./headless-dom": {
 			"types": "./src/headless-dom.ts",
 			"default": "./dist/headless-dom.js"

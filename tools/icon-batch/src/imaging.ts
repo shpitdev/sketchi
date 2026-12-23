@@ -11,7 +11,7 @@ import {
 import { Resvg } from "@resvg/resvg-wasm";
 import { Effect, Layer } from "effect";
 
-import { exportScenePng, initializeResvg } from "./excalidraw-export";
+import { exportScenePng, initializeResvg } from "./scene-png";
 
 /**
  * The draw service's raster work in Node: the steps of Studio's harness page

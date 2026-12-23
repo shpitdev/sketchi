@@ -79,8 +79,8 @@ sketchi generate --prompt "Map release approval" --dest - > release.png
 sketchi generate --prompt "Map release approval" --output json
 ```
 
-`--format` accepts `png`, `excalidraw`, or `scene`; their default names are
-`<id>.png`, `<id>.excalidraw`, and `<id>.scene.json`. With `--dest -`, stdout
+`--format` accepts `png`, `svg`, `excalidraw`, or `scene`; their default names are
+`<id>.png`, `<id>.svg`, `<id>.excalidraw`, and `<id>.scene.json`. With `--dest -`, stdout
 contains artifact bytes only and the text or JSON status envelope moves to
 stderr.
 
@@ -104,7 +104,7 @@ you can paste it straight into a doc, chat, or issue. It uses `wl-copy` on Wayla
 (install `wl-clipboard`), `xclip` on X11, `osascript` on macOS, and PowerShell on
 Windows; Sketchi adds no native dependency. The copy happens whenever a desktop
 clipboard is available, including when an agent runs the CLI with piped output.
-It is skipped in CI, for `--dest -`, for `--format excalidraw|scene`, and with
+It is skipped in CI, for `--dest -`, for `--format svg|excalidraw|scene`, and with
 `--no-copy`, and nothing is printed when the session has no desktop clipboard.
 If the copy fails, one line says why; the file is still saved and the exit code
 does not change. JSON output adds `"clipboard": {"copied": true}` or
@@ -272,15 +272,17 @@ Export the stored editable artifact:
 sketchi export release-flow --format excalidraw --dest release-flow.excalidraw
 ```
 
-Or render a PNG directly from the stored scene and Excalidraw artifacts:
+Or render a PNG or an SVG directly from the stored scene and Excalidraw artifacts:
 
 ```sh
 sketchi export release-flow --format png --dest release-flow.png
+sketchi export release-flow --format svg --dest release-flow.svg
 ```
 
-PNG rendering is deterministic and fully local. Sketchi uses Excalidraw's
-headless SVG exporter, bundled Excalifont files, and a bundled WASM rasterizer;
-it does not start a browser or use the network. The rendered image is
+Rendering is deterministic and fully local. Sketchi draws the same strokes
+Excalidraw does, with bundled Excalifont files and a bundled WASM rasterizer
+for PNG; it does not start a browser or use the network. An SVG carries the
+fonts it needs, so it looks the same wherever it opens. The rendered image is
 export-only and is not added to the diagram record.
 
 Every command also supports `--output json` for a stable machine-readable
@@ -435,7 +437,8 @@ untrusted input, so neither belongs to determinism claims.
 ## License
 
 Sketchi CLI's own code is MIT-licensed. The published package also bundles
-Excalidraw, resvg-wasm, and Excalifont under their respective licenses; see
+resvg-wasm, Excalifont, and code ported from Excalidraw and its drawing
+libraries under their respective licenses; see
 the included `THIRD_PARTY_NOTICES` file for copyright, license, and source
 availability details.
 

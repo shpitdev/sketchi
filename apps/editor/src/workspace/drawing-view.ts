@@ -1,50 +1,20 @@
 import type { CanvasSpec } from "@sketchi/drawing";
+import { type DrawnElement, drawnElements, elementStrokes, textLines } from "@sketchi/drawing/svg";
 import type { Html } from "effect/ui/html";
 
-import { type DrawnElement, drawnElements } from "../drawing/drawn-element";
-import { elementStrokes } from "../drawing/element-strokes";
 import { excalidrawScene } from "../drawing/excalidraw-export";
 
-/** Ascent, descent and em size of the fonts Excalidraw writes, by its font number. */
-const FONTS: Readonly<Record<number, readonly [family: string, up: number, down: number]>> = {
-	2: ["Liberation Sans, Arial, Helvetica, sans-serif", 1577 / 2048, 471 / 2048],
-	3: ["Cascadia Code, ui-monospace, monospace", 1900 / 2048, 480 / 2048],
-	5: ["Excalifont, cursive", 886 / 1000, 374 / 1000],
-};
-const ANCHORS = { center: "middle", left: "start", right: "end" } as const;
 const FRAME_STROKE = "#bbbbbb";
 
-const DrawnText = <M>(h: Html.H<M>, element: DrawnElement) => {
-	const {
-		fontFamily = 5,
-		fontSize = 20,
-		lineHeight = 1.25,
-		text = "",
-		textAlign = "left",
-	} = element;
-	const [family, up, down] = FONTS[fontFamily] ?? FONTS[5]!;
-	const line = fontSize * lineHeight;
-	const baseline = (line - fontSize * (up + down)) / 2 + fontSize * up;
-	const x = { center: element.width / 2, left: 0, right: element.width }[textAlign];
-	return text.split("\n").map((words, index) =>
-		h.svgText
-			.attrs({
-				fill: element.strokeColor,
-				"font-family": family,
-				"font-size": `${fontSize}`,
-				"text-anchor": ANCHORS[textAlign],
-				x: `${x}`,
-				y: `${index * line + baseline}`,
-			})
-			.children(words),
-	);
-};
+const DrawnText = <M>(h: Html.H<M>, element: DrawnElement) =>
+	textLines(element).map(({ attributes, words }) => h.svgText.attrs(attributes).children(words));
 
 const DrawnStrokes = <M>(h: Html.H<M>, element: DrawnElement, paper: string) =>
 	elementStrokes(element, paper).map((path) =>
 		h.path.attrs({
 			d: path.d,
 			fill: path.fill,
+			...(path.fillRule ? { "fill-rule": path.fillRule } : {}),
 			stroke: path.stroke,
 			"stroke-width": `${path.strokeWidth}`,
 			...(path.dash ? { "stroke-dasharray": path.dash } : {}),

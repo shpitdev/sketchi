@@ -1,0 +1,6 @@
+export { type DrawnElement, drawnElements } from "./drawn-element";
+export { elementStrokes } from "./element-strokes";
+export { EXCALIFONT_FILES, fontFaceRule, fontFilesFor, glyphOutsideExcalifont } from "./font-faces";
+export { restoredElements } from "./restored-elements";
+export { sceneSvg } from "./scene-svg";
+export { textLines } from "./text-lines";
