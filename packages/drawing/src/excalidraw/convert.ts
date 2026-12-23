@@ -76,14 +76,26 @@ function holdsRows(element: ExcalidrawElement | undefined): boolean {
 	return role === "er-table" || role === "class-box";
 }
 
-function boundRoute(input: {
+export interface BoundRoute {
+	readonly elbowed: boolean;
+	readonly endBinding: object | null;
+	readonly fixedSegments: readonly object[] | null;
+	readonly points: readonly Point[];
+	readonly roundness: { readonly type: number } | null;
+	readonly startBinding: object | null;
+}
+
+/** An arrow's route and bindings as Excalidraw stores them, for a route drawn in scene coordinates. */
+export function boundRoute(input: {
 	curved: boolean;
+	/** Keeps the arrow an elbow arrow whatever its route. */
+	elbowed?: boolean;
 	endShape: ExcalidrawElement | undefined;
 	endId: string | undefined;
 	points: readonly RoutePoint[];
 	startShape: ExcalidrawElement | undefined;
 	startId: string | undefined;
-}) {
+}): BoundRoute {
 	const drawn = input.points.map((point): Point => [point.x, point.y]);
 	const route = input.curved ? drawn : withoutStraightThroughPoints(drawn);
 	const [startShape, endShape] = [bindableShape(input.startShape), bindableShape(input.endShape)];
@@ -113,7 +125,8 @@ function boundRoute(input: {
 			}),
 		};
 	};
-	if (!input.curved && [input.startShape, input.endShape].some(holdsRows)) return elbow();
+	if (input.elbowed || (!input.curved && [input.startShape, input.endShape].some(holdsRows)))
+		return elbow();
 	// Excalidraw routes an elbow arrow with no inner run to pin afresh on the
 	// first touch, and redraws one it reads leaving a shape other than drawn with
 	// a detour; those stay sharp polylines, whose bends it keeps.
@@ -1115,6 +1128,14 @@ export function convertSceneToExcalidraw(scene: CanvasSpec): ExcalidrawScene & {
 		files,
 	};
 }
+
+const VIEW_STATE = new Set(["scrollX", "scrollY", "selectedElementIds", "zoom"]);
+
+/** What belongs to a drawing itself, not to where someone was looking or what they had selected. */
+export const storedAppState = (
+	appState: ExcalidrawScene["appState"],
+): ExcalidrawScene["appState"] =>
+	Object.fromEntries(Object.entries(appState).filter(([key]) => !VIEW_STATE.has(key)));
 
 export function createExcalidrawFile(
 	scene: ExcalidrawScene,

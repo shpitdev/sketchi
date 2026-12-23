@@ -283,10 +283,11 @@ try {
 			import * as codeMode from '@shpitdev/sketchi/code-mode';
 			import * as drawing from '@shpitdev/sketchi/drawing';
 			import * as excalidraw from '@shpitdev/sketchi/drawing/excalidraw';
+			import * as svg from '@shpitdev/sketchi/drawing/svg';
 			import * as flowchart from '@shpitdev/sketchi/flowchart';
 			import effect from 'effect/package.json' with { type: 'json' };
 			for (const [name, subpath] of Object.entries({
-				Client: client, CodeMode: codeMode, Drawing: drawing, Excalidraw: excalidraw, Flowchart: flowchart,
+				Client: client, CodeMode: codeMode, Drawing: drawing, Excalidraw: excalidraw, Flowchart: flowchart, Svg: svg,
 			})) {
 				if (root[name] !== subpath) throw new Error(name + ' does not re-export its subpath');
 			}
