@@ -21,13 +21,12 @@
 			"default": "./dist/svg/index.js"
 		},
 		"./fonts/*": "./fonts/*",
-		"./headless-dom": {
-			"types": "./src/headless-dom.ts",
-			"default": "./dist/headless-dom.js"
+		"./rough-strokes": {
+			"types": "./src/svg/rough-strokes.ts",
+			"default": "./dist/svg/rough-strokes.js"
 		}
 	},
 	"dependencies": {
-		"effect": "catalog:",
-		"linkedom": "0.18.15"
+		"effect": "catalog:"
 	}
 }
