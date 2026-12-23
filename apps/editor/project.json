@@ -11,7 +11,8 @@
 				"production",
 				"^production",
 				"{workspaceRoot}/tools/build-config/workers.ts",
-				"{workspaceRoot}/tools/build-config/worker-vite.ts"
+				"{workspaceRoot}/tools/build-config/worker-vite.ts",
+				"{workspaceRoot}/packages/editor-surface/src/theme.css"
 			],
 			"outputs": ["{projectRoot}/dist"],
 			"options": {

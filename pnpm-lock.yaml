@@ -390,9 +390,6 @@ importers:
       '@sketchi/drawing':
         specifier: workspace:*
         version: link:../../packages/drawing
-      '@sketchi/editor-surface':
-        specifier: workspace:*
-        version: link:../../packages/editor-surface
       '@sketchi/ui':
         specifier: workspace:*
         version: link:../../packages/ui

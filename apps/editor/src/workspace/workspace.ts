@@ -115,7 +115,7 @@ export const Workspace = Html.component({
 		CancelledDraft: ($) => $.evolve({ draft: null }).run(focusCanvas),
 
 		WroteClipboard: ($, { count, isCut, text }) => {
-			const copied = withNotice(rememberingCopy($.model, text), copiedText(count));
+			const copied = withNotice(rememberingCopy($.model, text, isCut), copiedText(count));
 			return to($, isCut ? deleted(copied) : copied);
 		},
 		PastedText: ($, { text }) => to($, pasted($.model, text)),
@@ -125,7 +125,7 @@ export const Workspace = Html.component({
 				drawingOf(model).present,
 				new Set(model.selection),
 			);
-			const { clipboard } = rememberingCopy(model, text);
+			const { clipboard } = rememberingCopy(model, text, false);
 			return $.evolve({ clipboard }).run(CopyText.make({ done: copiedText(count), text }));
 		},
 		ClickedCopyDocument: ($) =>
