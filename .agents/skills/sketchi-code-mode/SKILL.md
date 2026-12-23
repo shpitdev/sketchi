@@ -34,7 +34,7 @@ Sketchi draws diagrams as editable Excalidraw scenes with a PNG. Its MCP server,
    | items placed on a 2×2 matrix                              | `sketchi.buildQuadrantChart`                   |
    | a layout no builder covers                                | `sketchi.createCanvas` (read its `docs` first) |
 
-2. Call `execute` with `code`: one async arrow function in plain JavaScript (no TypeScript or imports). Its description gives every builder's spec and rules; if you need more, read `docs` for the builder you chose and no other. For a flowchart, also pass the user's words as `request`: the result lists anything they state that the drawing misses. When you call tools from JavaScript, as in OpenCode, write the build as a plain object and let `JSON.stringify` quote it:
+2. Call `execute` with `code`: one async arrow function in plain JavaScript (no TypeScript or imports). In OpenCode, look up tool names only, not signatures. If you need syntax, use `docs` for the chosen builder only. For a flowchart, also pass the user's words as `request`: the result lists anything they state that the drawing misses. When you call tools from JavaScript, as in OpenCode, write the build as a plain object and let `JSON.stringify` quote it:
 
    ```js
    const build = {
