@@ -1,4 +1,12 @@
-import { bindableAt, contentBox, enclosedBy, groupOf, hitAt, reachable } from "../scene/hit-test";
+import {
+	bindableAt,
+	contentBox,
+	enclosedBy,
+	groupOf,
+	hitAt,
+	reachable,
+	selectedGroup,
+} from "../scene/hit-test";
 import { problemsText, readDrawing } from "../scene/opened-scene";
 import {
 	canResize,
@@ -167,7 +175,9 @@ export function withTool(model: EditorModel, tool: Tool): EditorModel {
 export function escaped(model: EditorModel): EditorModel {
 	if (model.gesture._tag !== "Idle") return settled(model);
 	if (model.tool !== "select") return { ...model, tool: "select" };
-	return { ...model, selection: [] };
+	const [id, ...others] = model.selection;
+	const group = id === undefined || others.length > 0 ? [] : groupOf(model.present, id);
+	return { ...model, selection: group.length > 1 ? group : [] };
 }
 
 function travelled(model: EditorModel, from: "future" | "past"): EditorModel {
@@ -510,8 +520,14 @@ export function released(before: EditorModel, pointer: Pointer, props: EditorPro
 		case "Panning":
 			return settled(model);
 		case "Moving":
-			if (!gesture.isMoved && gesture.narrowTo !== null)
-				return { ...settled(model), selection: [gesture.narrowTo] };
+			if (!gesture.isMoved && gesture.narrowTo !== null) {
+				const { narrowTo } = gesture;
+				const isInside = selectedGroup(present, gesture.ids) !== undefined;
+				return {
+					...settled(model),
+					selection: isInside ? [narrowTo] : groupOf(present, narrowTo),
+				};
+			}
 			return settled(edited(model, withGesture(present, gesture)));
 		case "Resizing":
 			return settled(edited(model, withGesture(present, gesture)));

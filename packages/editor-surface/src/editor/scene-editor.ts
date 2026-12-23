@@ -135,7 +135,7 @@ export const SceneEditor = Html.component({
 		ClickedRedo: ($) => to($, redone($.model)),
 
 		SelectedAll: ($) => to($, allSelected($.model)),
-		SteppedSelection: ($, { id }) => to($, selecting($.model, [id], $.props)),
+		SteppedSelection: ($, { ids }) => to($, selecting($.model, ids, $.props)),
 		NudgedSelection: ($, { by }) => to($, nudged($.model, by, $.props)),
 		StretchedSelection: ($, { by }) => to($, stretched($.model, by)),
 		DeletedSelection: ($) => to($, deleted($.model)).run(focusCanvas),

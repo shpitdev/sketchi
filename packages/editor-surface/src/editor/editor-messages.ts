@@ -40,7 +40,7 @@ export const EditorMessage = UiSchema.TaggedEnum({
 	ClickedRedo: {},
 
 	SelectedAll: {},
-	SteppedSelection: { id: Schema.String },
+	SteppedSelection: { ids: Schema.Array(Schema.String) },
 	NudgedSelection: { by: Position },
 	StretchedSelection: { by: Position },
 	DeletedSelection: {},
