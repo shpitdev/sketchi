@@ -280,8 +280,8 @@ sketchi export release-flow --format svg --dest release-flow.svg
 ```
 
 Rendering is deterministic and fully local. Sketchi draws the same strokes
-Excalidraw does, with bundled Excalifont files and a bundled WASM rasterizer
-for PNG; it does not start a browser or use the network. An SVG carries the
+Excalidraw does, with bundled Excalifont, Cascadia Code and Liberation Sans
+files and a bundled WASM rasterizer for PNG; it does not start a browser or use the network. An SVG carries the
 fonts it needs, so it looks the same wherever it opens. The rendered image is
 export-only and is not added to the diagram record.
 
@@ -437,7 +437,7 @@ untrusted input, so neither belongs to determinism claims.
 ## License
 
 Sketchi CLI's own code is MIT-licensed. The published package also bundles
-resvg-wasm, Excalifont, and code ported from Excalidraw and its drawing
+resvg-wasm, Excalifont, Cascadia Code, Liberation Sans, and code ported from Excalidraw and its drawing
 libraries under their respective licenses; see
 the included `THIRD_PARTY_NOTICES` file for copyright, license, and source
 availability details.

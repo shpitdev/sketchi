@@ -1,5 +1,5 @@
 import { Resvg, initWasm, type ResvgRenderOptions } from "@resvg/resvg-wasm";
-import { EXCALIFONT_FILES, fontFaceRule, fontFilesFor, sceneSvg } from "@sketchi/drawing/svg";
+import { FONT_FILES, fontFaceRule, fontFilesFor, sceneSvg } from "@sketchi/drawing/svg";
 
 import type { StoredDrawing } from "./image-renderer";
 import { PNG_EXPORT_PADDING } from "./limits";
@@ -10,7 +10,7 @@ declare const __SKETCHI_RESVG_WASM_BASE64__: string;
 const rasterOptions: ResvgRenderOptions = {
 	font: {
 		defaultFontFamily: "Excalifont",
-		fontBuffers: EXCALIFONT_FILES.map(({ file }) =>
+		fontBuffers: FONT_FILES.map(({ file }) =>
 			Uint8Array.from(Buffer.from(__SKETCHI_FONTS_BASE64__[file] ?? "", "base64")),
 		),
 	},

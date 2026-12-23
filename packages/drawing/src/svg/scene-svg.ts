@@ -88,7 +88,7 @@ function textMarkup(element: DrawnElement): string {
 	return textLines(element)
 		.filter(({ words }) => words.trim() !== "")
 		.map(({ attributes, words }) =>
-			tag("text", { ...attributes, style: "white-space: pre;" }, escaped(words)),
+			tag("text", { ...attributes, "xml:space": "preserve" }, escaped(words)),
 		)
 		.join("");
 }
@@ -326,6 +326,7 @@ export function sceneSvg(scene: ExcalidrawScene, options: SceneSvgOptions = {}):
 							"font-size": TITLE.size,
 							"text-anchor": "middle",
 							x: width / 2,
+							"xml:space": "preserve",
 							y: TITLE.height - TITLE.baseline,
 						},
 						escaped(title),
