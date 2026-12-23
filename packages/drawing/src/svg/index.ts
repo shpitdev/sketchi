@@ -1,5 +1,5 @@
 export { type DrawnElement, drawnElements } from "./drawn-element";
-export { lineLabelCenter, linePointAt } from "./element-bounds";
+export { lineLabelCenter, linePath, pointsAlong, shareNearest } from "./element-bounds";
 export { elementStrokes } from "./element-strokes";
 export {
 	EXCALIFONT_FILES,

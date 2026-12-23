@@ -31,6 +31,7 @@ import {
 	typedText,
 	wrappedWords,
 } from "./label-layout";
+import { movedLabel } from "./native-arrow-labels";
 import {
 	angleOf,
 	ARROW_ENDS,
@@ -128,7 +129,7 @@ export function moveElements(
 
 export const moveLabel = (scene: DrawingScene, labelId: string, delta: CanvasPoint) =>
 	replaced(scene, (element) =>
-		element.id === labelId && !isLocked(element) ? shifted(element, delta) : element,
+		element.id === labelId && !isLocked(element) ? movedLabel(scene, element, delta) : element,
 	);
 
 /**

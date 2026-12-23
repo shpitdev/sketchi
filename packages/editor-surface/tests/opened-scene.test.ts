@@ -1,9 +1,22 @@
-import { expect, it } from "vitest";
+import { pharmaBatchDispositionFlowchart } from "@sketchi/diagrams/families/flowchart/fixtures";
+import { parseCanonicalDiagram, renderDiagram } from "@sketchi/diagrams/family-registry";
+import { convertSceneToExcalidraw } from "@sketchi/drawing/excalidraw";
+import { Result } from "effect";
+import { describe, expect, it } from "vitest";
 
+import { nativeLabelCenter } from "../src/scene/native-arrow-labels";
 import { isUnsafeLink, openedScene, readDrawing } from "../src/scene/opened-scene";
-import { clipboardDrawing, savedScene } from "../src/scene/scene-clipboard";
-import { deleteElements, moveElements, renameElement } from "../src/scene/scene-edits";
-import { type DrawingScene, elementById, routeOf } from "../src/scene/scene-elements";
+import { clipboardDrawing, excalidrawFileText, savedScene } from "../src/scene/scene-clipboard";
+import { deleteElements, moveElements, moveLabel, renameElement } from "../src/scene/scene-edits";
+import {
+	boxOf,
+	type DrawingScene,
+	elementById,
+	isArrow,
+	labelOf,
+	middleOfBox,
+	routeOf,
+} from "../src/scene/scene-elements";
 import { insertFragment } from "../src/scene/scene-insert";
 
 const base = {
@@ -217,6 +230,71 @@ it("pastes into a drawing that already uses the same ids and image names", () =>
 		startBinding: { elementId: "box-2", unknown: "kept" },
 	});
 	expect(elementById(joined, "hologram-2")).toMatchObject({ beam: [1, 2] });
+});
+
+describe("a decision's branch labels", () => {
+	const scene: DrawingScene = parseCanonicalDiagram(pharmaBatchDispositionFlowchart).pipe(
+		Result.flatMap(renderDiagram),
+		Result.map(convertSceneToExcalidraw),
+		Result.getOrThrow,
+	);
+	const decision = scene.elements.find(({ type }) => type === "diamond")!;
+	const branches = scene.elements.filter(
+		(element) => isArrow(element) && labelOf(scene, element.id) !== undefined,
+	);
+	const { text } = clipboardDrawing(scene, new Set());
+	const idOf = (id: string) => `native${scene.elements.findIndex((one) => one.id === id)}`;
+	/** What Excalidraw keeps of the paste: everything under new ids. */
+	const pasted = (): DrawingScene => {
+		let renamed = text;
+		for (const { id } of scene.elements)
+			renamed = renamed.replaceAll(JSON.stringify(id), JSON.stringify(idOf(id)));
+		return { appState: {}, ...JSON.parse(renamed) };
+	};
+	const gapToArrow = (drawing: DrawingScene, arrowId: string) => {
+		const [arrow, label] = [elementById(drawing, arrowId)!, labelOf(drawing, arrowId)!];
+		const [middle, onArrow] = [middleOfBox(boxOf(label)), nativeLabelCenter(arrow, label)];
+		return Math.hypot(middle.x - onArrow.x, middle.y - onArrow.y);
+	};
+
+	it("come back beside their arrows, with nothing left bound, in another Sketchi editor", () => {
+		const read = readDrawing(text)!.scene;
+		expect(branches.length).toBeGreaterThan(1);
+		for (const { id } of branches) {
+			expect(elementById(read, id)).toEqual(elementById(scene, id));
+			expect(labelOf(read, id)).toEqual(labelOf(scene, id));
+		}
+	});
+
+	it("stay on their arrows through Excalidraw, which renames ids and moves only arrows", () => {
+		const before = pasted();
+		const dragged = moveElements(before, new Set([idOf(decision.id)]), { x: 260, y: -20 });
+		const written = dragged.elements.map((one) =>
+			"labelPosition" in one ? elementById(before, one.id)! : one,
+		);
+		const read = readDrawing(JSON.stringify({ type: "excalidraw/clipboard", elements: written }))!;
+		const draggedAgain = moveElements(read.scene, new Set([idOf(decision.id)]), { x: -500, y: 40 });
+		for (const id of branches.map((arrow) => idOf(arrow.id)))
+			for (const drawing of [read.scene, draggedAgain]) {
+				expect(routeOf(elementById(drawing, id)!)).not.toEqual(routeOf(elementById(before, id)!));
+				expect(gapToArrow(drawing, id)).toBeLessThan(1);
+			}
+	});
+
+	it("reopen where they were dragged once Excalidraw has bound them", () => {
+		const native = readDrawing(
+			JSON.stringify({ type: "excalidraw", elements: pasted().elements }),
+		)!;
+		for (const id of branches.map((arrow) => idOf(arrow.id))) {
+			const label = labelOf(native.scene, id)!;
+			const dragged = moveLabel(native.scene, label.id, { x: 0, y: 60 });
+			const kept = labelOf(dragged, id)!;
+			expect(kept["labelPosition"]).not.toBe(label["labelPosition"]);
+			expect(gapToArrow(dragged, id)).toBeLessThan(0.001);
+			expect(labelOf(readDrawing(excalidrawFileText(dragged))!.scene, id)).toEqual(kept);
+			expect(labelOf(openedScene(dragged).scene, id)).toEqual(kept);
+		}
+	});
 });
 
 it("refuses what could run code or fetch from elsewhere, and says so", () => {

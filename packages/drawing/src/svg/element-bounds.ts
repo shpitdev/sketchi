@@ -147,8 +147,8 @@ function placedOn(line: Line, local: Point): Point {
 	return [x + line.x, y + line.y];
 }
 
-/** The point of the scene this share of the way along a line, as it is drawn. */
-export function linePointAt(line: Line, share: number): Point {
+/** The corners of a line in the scene, as it is drawn: a curve becomes short straight pieces. */
+export function linePath(line: Line): readonly Point[] {
 	const steps = 20;
 	const corners = line.points ?? [];
 	const points = isCurved(line)
@@ -156,20 +156,45 @@ export function linePointAt(line: Line, share: number): Point {
 				Array.from({ length: steps + 1 }, (_, step) => alongCurve(curve, step / steps)),
 			)
 		: corners;
-	const lengths = points
+	return points.map((point) => placedOn(line, point));
+}
+
+const pieceLengths = (path: readonly Point[]) =>
+	path
 		.slice(1)
-		.map((point, index) => Math.hypot(point[0] - points[index]![0], point[1] - points[index]![1]));
-	let left = lengths.reduce((total, length) => total + length, 0) * share;
-	for (const [index, length] of lengths.entries()) {
-		const [from, to] = [points[index]!, points[index + 1]!];
-		if (left <= length && length > 0)
-			return placedOn(line, [
-				from[0] + ((to[0] - from[0]) * left) / length,
-				from[1] + ((to[1] - from[1]) * left) / length,
-			]);
-		left -= length;
+		.map((point, index) => Math.hypot(point[0] - path[index]![0], point[1] - path[index]![1]));
+
+/** The points these shares of the way along a path, in one walk: the shares must be ascending. */
+export function pointsAlong(path: readonly Point[], shares: readonly number[]): Point[] {
+	const lengths = pieceLengths(path);
+	const total = lengths.reduce((sum, length) => sum + length, 0);
+	let [index, walked] = [0, 0];
+	return shares.map((share) => {
+		const wanted = total * share;
+		while (index < lengths.length - 1 && walked + lengths[index]! < wanted) {
+			walked += lengths[index]!;
+			index += 1;
+		}
+		const [from, to, length] = [path[index]!, path[index + 1], lengths[index]];
+		if (!to || !length) return from;
+		const part = Math.min(1, (wanted - walked) / length);
+		return [from[0] + (to[0] - from[0]) * part, from[1] + (to[1] - from[1]) * part];
+	});
+}
+
+/** How far along a path, as a share of it, its nearest point to this one is. */
+export function shareNearest(path: readonly Point[], [x, y]: Point): number {
+	let [walked, nearest, reached] = [0, Infinity, 0];
+	for (const [index, length] of pieceLengths(path).entries()) {
+		if (length === 0) continue;
+		const [from, to] = [path[index]!, path[index + 1]!];
+		const [dx, dy] = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
+		const along = Math.min(length, Math.max(0, (x - from[0]) * dx + (y - from[1]) * dy));
+		const gap = Math.hypot(from[0] + dx * along - x, from[1] + dy * along - y);
+		if (gap < nearest) [nearest, reached] = [gap, walked + along];
+		walked += length;
 	}
-	return placedOn(line, points.at(-1)!);
+	return walked === 0 ? 0 : reached / walked;
 }
 
 /**
@@ -178,7 +203,7 @@ export function linePointAt(line: Line, share: number): Point {
  */
 export function lineLabelCenter(line: Line, labelPosition?: number | null): Point {
 	if (typeof labelPosition === "number")
-		return linePointAt(line, Math.min(1, Math.max(0, labelPosition)));
+		return pointsAlong(linePath(line), [Math.min(1, Math.max(0, labelPosition))])[0]!;
 	const points = line.points ?? [];
 	const middle = Math.floor(points.length / 2);
 	const local = (): Point => {
