@@ -1,4 +1,5 @@
 import {
+	AXIS_ALIGNED_EPSILON,
 	type CanvasComposedShapeKind,
 	type CanvasPoint,
 	type CanvasSide,
@@ -6,7 +7,6 @@ import {
 	cubicConnectorPoints,
 	isCanvasComposedShape,
 	segmentCrossesBoundsInterior,
-	segmentOverlapLength,
 	segmentsFromPoints,
 	segmentsOverlapInterior,
 } from "@sketchi/drawing";
@@ -31,11 +31,14 @@ export interface Connector {
 export interface Surroundings {
 	readonly boxes: readonly Box[];
 	readonly routes: readonly Route[];
+	/** Routes drawn along a stem with this one, which it may stay on. */
+	readonly siblings: readonly Route[];
 }
 
 const STUB = 24;
 const MINIMUM_RUN = 14;
 const CROWDED = 14;
+const READS_AS_ONE = 4;
 const SIDES = ["top", "right", "bottom", "left"] as const;
 const OUTWARD: Readonly<Record<CanvasSide, CanvasPoint>> = {
 	top: { x: 0, y: -1 },
@@ -92,6 +95,26 @@ function movedEnd(
 		? (point.x - before.x) / before.width
 		: (point.y - before.y) / before.height;
 	return outlinePoint(after, side, Math.min(0.95, Math.max(0.05, ratio)));
+}
+
+/** Whether a run strays from its axis too little to see, as float noise or a half-pixel shape does. */
+const looksStraight = (off: number, along: number) =>
+	off <= AXIS_ALIGNED_EPSILON || (off <= 1 && off <= along * 0.02);
+
+/** Makes a route that looks square exactly square; one with a slope to see stays as it is. */
+function squaredOff(points: Route): Route {
+	const exact: CanvasPoint[] = [];
+	for (const point of points) {
+		const last = exact.at(-1);
+		const [across, down] = last
+			? [Math.abs(point.x - last.x), Math.abs(point.y - last.y)]
+			: [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY];
+		exact.push({
+			x: last && looksStraight(across, down) ? last.x : point.x,
+			y: last && looksStraight(down, across) ? last.y : point.y,
+		});
+	}
+	return isSquare(exact) ? exact : points;
 }
 
 /** Drops repeated points and bends a straight run passes through; a run that doubles back keeps its. */
@@ -203,7 +226,7 @@ function folds(points: readonly CanvasPoint[], [source, target]: Ends): boolean 
 	);
 }
 
-function doublesBack(points: readonly CanvasPoint[]): boolean {
+function doublesBack(points: Route): boolean {
 	return points.slice(2).some((point, index) => {
 		const [before, middle] = [points[index]!, points[index + 1]!];
 		return (
@@ -215,17 +238,22 @@ function doublesBack(points: readonly CanvasPoint[]): boolean {
 
 const runLength = (from: CanvasPoint, to: CanvasPoint) => Math.hypot(from.x - to.x, from.y - to.y);
 
-function obstruction(points: readonly CanvasPoint[], { boxes, routes }: Surroundings): number {
+export const routeLength = (route: Route) =>
+	route.slice(1).reduce((sum, point, index) => sum + runLength(route[index]!, point), 0);
+
+function sharedRuns(points: Route, other: Route): number {
+	const runs = segmentsFromPoints(points);
+	return segmentsFromPoints(other).filter((theirs) =>
+		runs.some((run) => segmentsOverlapInterior(run, theirs, READS_AS_ONE)),
+	).length;
+}
+
+export const sharesRun = (a: Route, b: Route) => sharedRuns(a, b) > 0;
+
+function obstruction(points: Route, { boxes, routes }: Surroundings): number {
 	const runs = segmentsFromPoints(points);
 	const crossed = boxes.filter((box) => runs.some((run) => segmentCrossesBoundsInterior(run, box)));
-	const shared = routes
-		.flatMap((route) => segmentsFromPoints(route))
-		.filter((other) =>
-			runs.some(
-				(run) => segmentsOverlapInterior(run, other) && segmentOverlapLength(run, other) > 1,
-			),
-		);
-	return crossed.length * 10 + shared.length;
+	return routes.reduce((sum, route) => sum + sharedRuns(points, route), crossed.length * 10);
 }
 
 /** How many existing runs a route would hug, close enough to read as one line. */
@@ -241,7 +269,17 @@ function crowding(points: readonly CanvasPoint[], { routes }: Surroundings): num
 	).length;
 }
 
-function squareRoutes([source, target]: Ends): CanvasPoint[][] {
+/** How far along its side each end of a route sits, from 0 to 1. */
+type Ports = readonly [leaving: number, arriving: number];
+
+const MIDDLES: Ports = [0.5, 0.5];
+const BESIDE_MIDDLES: readonly Ports[] = [0.3, 0.5, 0.7].flatMap((leaving) =>
+	[0.3, 0.5, 0.7].flatMap((arriving): Ports[] =>
+		leaving === 0.5 && arriving === 0.5 ? [] : [[leaving, arriving]],
+	),
+);
+
+function squareRoutes([source, target]: Ends, [leavingAt, arrivingAt]: Ports): CanvasPoint[][] {
 	const across = [
 		Math.min(source.x, target.x) - STUB,
 		Math.max(source.x + source.width, target.x + target.width) + STUB,
@@ -253,8 +291,8 @@ function squareRoutes([source, target]: Ends): CanvasPoint[][] {
 	const between = SIDES.flatMap((leaving) =>
 		SIDES.flatMap((arriving) => {
 			const [start, end] = [
-				outlinePoint(source, leaving, 0.5),
-				outlinePoint(target, arriving, 0.5),
+				outlinePoint(source, leaving, leavingAt),
+				outlinePoint(target, arriving, arrivingAt),
 			];
 			const outside = (point: CanvasPoint, side: CanvasSide) => ({
 				x: point.x + OUTWARD[side].x * STUB,
@@ -299,24 +337,35 @@ function squareRoutes([source, target]: Ends): CanvasPoint[][] {
 	return [...straight, ...between];
 }
 
-function detour(ends: Ends, around: Surroundings): CanvasPoint[] {
-	const cost = (points: readonly CanvasPoint[]) => {
+function detour(ends: Ends, { boxes, routes, siblings }: Surroundings): CanvasPoint[] {
+	const around = { boxes, routes: [...routes, ...siblings], siblings: [] };
+	const drawn = (points: Route) =>
+		routeLength(points) +
+		points.length * 60 +
+		(doublesBack(points) || points.length < 2 ? 100_000 : 0);
+	const met = (points: Route) => {
 		const runs = segmentsFromPoints(points);
-		const length = points
-			.slice(1)
-			.reduce((sum, point, index) => sum + runLength(points[index]!, point), 0);
 		const enters = ends.some((end) => runs.some((run) => segmentCrossesBoundsInterior(run, end)));
 		return (
-			length +
-			points.length * 60 +
 			obstruction(points, around) * 400 +
 			crowding(points, around) * 300 +
-			(enters && points.length > 2 ? 100_000 : 0) +
-			(doublesBack(points) || points.length < 2 ? 100_000 : 0)
+			(enters && points.length > 2 ? 100_000 : 0)
 		);
 	};
-	const priced = squareRoutes(ends).map((points) => ({ points, cost: cost(points) }));
-	return priced.reduce((best, next) => (next.cost < best.cost ? next : best)).points;
+	const cheapest = (candidates: readonly CanvasPoint[][]) => {
+		let best = { cost: Number.POSITIVE_INFINITY, points: candidates[0]! };
+		for (const points of candidates) {
+			const least = drawn(points);
+			if (least >= best.cost) continue;
+			const cost = least + met(points);
+			if (cost < best.cost) best = { cost, points };
+		}
+		return best;
+	};
+	const central = cheapest(squareRoutes(ends, MIDDLES));
+	if (obstruction(central.points, around) === 0) return central.points;
+	const beside = cheapest(BESIDE_MIDDLES.flatMap((ports) => squareRoutes(ends, ports)));
+	return beside.cost < central.cost ? beside.points : central.points;
 }
 
 /** A curve leaving and entering square to the sides that face each other. */
@@ -350,16 +399,49 @@ function curveBetween(ends: Ends): Route {
 export const routeBetween = (curved: boolean, ends: Ends, around: Surroundings): Route =>
 	curved ? curveBetween(ends) : detour(ends, around);
 
-/** A connector's route once its ends have moved from `before` to `after`. */
+/** Whether two shapes are far enough apart to draw a connector between; one inside the other is. */
+function hasRoom([source, target]: Ends): boolean {
+	if (source.width === 0 || target.width === 0 || source.id === target.id) return true;
+	const across = Math.max(source.x, target.x);
+	const down = Math.max(source.y, target.y);
+	const right = Math.min(source.x + source.width, target.x + target.width);
+	const bottom = Math.min(source.y + source.height, target.y + target.height);
+	const holds = (box: Box) =>
+		across === box.x &&
+		down === box.y &&
+		right === box.x + box.width &&
+		bottom === box.y + box.height;
+	return Math.max(across - right, down - bottom) >= MINIMUM_RUN || holds(source) || holds(target);
+}
+
+/** Keeps a loop's bends as far outside its shape as they were when the shape is resized. */
+function loopAround(route: Route, before: ConnectorEnd, after: ConnectorEnd): CanvasPoint[] {
+	const placed = (at: number, from: number, size: number, to: number, newSize: number) => {
+		if (at <= from) return at + to - from;
+		if (at >= from + size) return at + to + newSize - from - size;
+		return to + ((at - from) / size) * newSize;
+	};
+	return route.map(({ x, y }) => ({
+		x: placed(x, before.x, before.width, after.x, after.width),
+		y: placed(y, before.y, before.height, after.y, after.height),
+	}));
+}
+
+/**
+ * A connector's route once its ends have moved from `before` to `after`. It keeps its bends while it
+ * is no more obstructed than it was.
+ */
 export function followedRoute(
 	connector: Connector,
 	before: Ends,
 	after: Ends,
+	wasAround: Surroundings,
 	around: Surroundings,
 ): Route {
-	const route = connector.curved ? connector.points : simplified(connector.points);
+	const route = connector.curved ? connector.points : simplified(squaredOff(connector.points));
 	const last = route.length - 1;
-	if (last < 1) return routeBetween(connector.curved, after, around);
+	if (last < 1 || (!hasRoom(before) && hasRoom(after)))
+		return routeBetween(connector.curved, after, around);
 	const start = movedEnd(before[0], after[0], route[0]!, route[1]!);
 	const end = movedEnd(before[1], after[1], route[last]!, route[last - 1]!);
 	const shift = { x: start.x - route[0]!.x, y: start.y - route[0]!.y };
@@ -372,18 +454,23 @@ export function followedRoute(
 		const points = bent(route, start, end);
 		return folds(points, after) ? routeBetween(true, after, around) : points;
 	}
-	const points = simplified(slid(route, start, end, after));
+	const isLoop = before[0].id !== "" && before[0].id === before[1].id;
+	const bends = isLoop ? loopAround(route, before[0], after[0]) : route;
+	const points = simplified(slid(bends, start, end, after));
 	const isSound =
 		points.length > 1 &&
 		!doublesBack(points) &&
 		runLength(points[0]!, points[1]!) >= MINIMUM_RUN &&
 		runLength(points.at(-1)!, points.at(-2)!) >= MINIMUM_RUN &&
 		!folds(points, after);
+	if (isLoop) return points;
 	const blocked = isSound ? obstruction(points, around) : Number.POSITIVE_INFINITY;
-	if (blocked === 0 || before[0].id === before[1].id) return points;
+	if (blocked <= obstruction(route, wasAround)) return points;
 	const rerouted = detour(after, around);
 	return obstruction(rerouted, around) < blocked ? rerouted : points;
 }
+
+const NOTHING_AROUND: Surroundings = { boxes: [], routes: [], siblings: [] };
 
 const isSameRoute = (a: readonly CanvasPoint[], b: readonly CanvasPoint[]) =>
 	a.length === b.length && a.every((point, index) => runLength(point, b[index]!) < 1);
@@ -395,7 +482,7 @@ export function reattachedRoute(
 	after: Ends,
 	around: Surroundings,
 ): Route {
-	const kept = followedRoute(connector, before, after, around);
+	const kept = followedRoute(connector, before, after, NOTHING_AROUND, around);
 	return around.routes.some((route) => isSameRoute(route, kept))
 		? routeBetween(connector.curved, after, around)
 		: kept;
@@ -440,7 +527,7 @@ function labelAnchor(route: readonly CanvasPoint[], label: CanvasPoint): Anchor 
 	};
 }
 
-function pointAlong(route: readonly CanvasPoint[], distance: number) {
+export function pointAlong(route: readonly CanvasPoint[], distance: number) {
 	let left = distance;
 	for (const [index, to] of route.slice(1).entries()) {
 		const from = route[index]!;
@@ -478,9 +565,4 @@ export function labelOnRoute(
 		: besideRoute(point, upright, labelWidth);
 }
 
-export function middleOfRoute(route: readonly CanvasPoint[]) {
-	const length = route
-		.slice(1)
-		.reduce((sum, point, index) => sum + runLength(route[index]!, point), 0);
-	return pointAlong(route, length / 2);
-}
+export const middleOfRoute = (route: Route) => pointAlong(route, routeLength(route) / 2);

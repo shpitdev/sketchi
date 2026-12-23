@@ -15,6 +15,7 @@ import {
 	joinedBy,
 	withArrowListed,
 	withArrowsFollowing,
+	withLabelsClear,
 	withLabelsOnArrows,
 } from "./attached-arrows";
 import { besideRoute, middleOfRoute } from "./connector-routes";
@@ -742,7 +743,11 @@ export function reconnect(
 	const redrawn = drawnBetween(scene, held, joins);
 	const next = replaced(scene, (element) => (element.id === arrowId ? redrawn : element));
 	const ends = new Set([joins.start, joins.end].flatMap((joined) => (joined ? [joined.id] : [])));
-	return withLabelsOnArrows(withArrowListed(next, arrowId, ends), new Map([[arrowId, arrow]]));
+	const placed = withLabelsOnArrows(
+		withArrowListed(next, arrowId, ends),
+		new Map([[arrowId, arrow]]),
+	);
+	return withLabelsClear(placed, scene, new Set([arrowId]));
 }
 
 /** Moves an arrow's loose end; its other end and its bends stay. */
@@ -760,7 +765,8 @@ export function moveArrowEnd(
 	const loose = changed(arrow, routeFields(points));
 	const moved = isRouted(arrow) ? drawnBetween(scene, loose, joinedBy(scene, arrow)) : loose;
 	const next = replaced(scene, (element) => (element.id === arrowId ? moved : element));
-	return withLabelsOnArrows(next, new Map([[arrowId, arrow]]));
+	const placed = withLabelsOnArrows(next, new Map([[arrowId, arrow]]));
+	return withLabelsClear(placed, scene, new Set([arrowId]));
 }
 
 /** Takes elements out and lets go of every reference to them. */

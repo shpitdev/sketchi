@@ -21,11 +21,12 @@ import {
 	parseCanonicalDiagram,
 	renderDiagram,
 } from "@sketchi/diagrams/family-registry";
-import { embedCanvasIcons } from "@sketchi/drawing";
+import { embedCanvasIcons, segmentsFromPoints } from "@sketchi/drawing";
 import { convertSceneToExcalidraw, validateExcalidrawScene } from "@sketchi/drawing/excalidraw";
 import { Result } from "effect";
 import { describe, expect, it } from "vitest";
 
+import { type Route, sharesRun } from "../src/scene/connector-routes";
 import { groupOf, selectable } from "../src/scene/hit-test";
 import { clipboardDrawing } from "../src/scene/scene-clipboard";
 import {
@@ -39,12 +40,15 @@ import {
 	resizeElement,
 } from "../src/scene/scene-edits";
 import {
+	bindingOf,
+	boxOf,
 	type DrawingScene,
 	elementById,
 	isArrow,
 	isContainer,
 	isFrame,
 	labelOf,
+	routeOf,
 } from "../src/scene/scene-elements";
 import { fragmentOf, insertFragment } from "../src/scene/scene-insert";
 
@@ -86,6 +90,8 @@ function missingReferences({ elements, files }: DrawingScene): unknown[] {
 		];
 	});
 }
+
+const isSquare = (route: Route) => segmentsFromPoints(route).length === route.length - 1;
 
 /** Every kind of edit, one after another, with a new connected shape clear of the drawing. */
 function edited(scene: DrawingScene): DrawingScene {
@@ -129,6 +135,22 @@ describe.each(
 		expect(faultsOf(scene).filter(({ message }) => !before.has(message))).toEqual([]);
 	});
 
+	it("keeps square connectors square through small drags and back", () => {
+		const slanted = (after: DrawingScene) =>
+			original.elements.filter(
+				(arrow) =>
+					isArrow(arrow) &&
+					isSquare(routeOf(arrow)) &&
+					!isSquare(routeOf(elementById(after, arrow.id)!)),
+			);
+		for (const { id } of shapesOf(original)) {
+			const ids = new Set(groupOf(original, id));
+			const moved = moveElements(original, ids, { x: 3, y: 2 });
+			expect(slanted(moved)).toEqual([]);
+			expect(slanted(moveElements(moved, ids, { x: -3, y: -2 }))).toEqual([]);
+		}
+	});
+
 	it("copies everything or a part with nothing left pointing outside the copy", () => {
 		const copied = (selection: ReadonlySet<string>): DrawingScene =>
 			JSON.parse(clipboardDrawing(scene, selection).text);
@@ -141,6 +163,50 @@ describe.each(
 			expect(missingReferences(part)).toEqual([]);
 		}
 	});
+});
+
+it("keeps branches and their labels apart when their decision is dragged past both targets", () => {
+	const original = drawn(pharmaBatchDispositionFlowchart);
+	const moved = moveElements(original, new Set(["node:passes-specs"]), { x: 400, y: 0 });
+	const branches = moved.elements.filter(
+		(arrow) => isArrow(arrow) && bindingOf(arrow, "start")?.elementId === "node:passes-specs",
+	);
+	expect(branches).toHaveLength(3);
+	for (const [index, branch] of branches.entries())
+		for (const other of branches.slice(index + 1)) {
+			expect(sharesRun(routeOf(branch), routeOf(other))).toBe(false);
+			const [a, b] = [boxOf(labelOf(moved, branch.id)!), boxOf(labelOf(moved, other.id)!)];
+			const isApart =
+				Math.abs(a.x + a.width / 2 - b.x - b.width / 2) >= (a.width + b.width) / 2 ||
+				Math.abs(a.y + a.height / 2 - b.y - b.height / 2) >= (a.height + b.height) / 2;
+			expect(isApart).toBe(true);
+		}
+});
+
+it("draws an arrow as it was once shapes pushed together are pulled apart", () => {
+	const above = createShape(sceneOf(), "diamond", { x: 0, y: 0, width: 184, height: 72 });
+	const below = createShape(above.scene, "diamond", { x: 0, y: 168, width: 184, height: 72 });
+	const { id, scene } = createConnector(below.scene, above.id, below.id)!;
+	const pushed = moveElements(scene, new Set([below.id]), { x: -60, y: -96 });
+	const parted = moveElements(pushed, new Set([below.id]), { x: 60, y: 96 });
+	expect(elementById(parted, id)!["points"]).toEqual(elementById(scene, id)!["points"]);
+});
+
+it.each([
+	[0.4, 0],
+	[30, 37],
+])("follows a shape with an arrow %d off upright by leaving it %d off", (off, kept) => {
+	const above = createShape(sceneOf(), "rectangle", { x: 0, y: 0, width: 184, height: 72 });
+	const below = createShape(above.scene, "rectangle", { x: 0, y: 168, width: 184, height: 72 });
+	const { id, scene } = createConnector(below.scene, above.id, below.id)!;
+	const points = [
+		[0, 0],
+		[off, 94],
+	];
+	const elements = scene.elements.map((arrow) => (arrow.id === id ? { ...arrow, points } : arrow));
+	const moved = moveElements({ ...scene, elements }, new Set([below.id]), { x: 7, y: 0 });
+	const [from, to] = routeOf(elementById(moved, id)!);
+	expect(Math.abs(to!.x - from!.x - kept)).toBeLessThan(1);
 });
 
 const LONG_WORD = "https://example.org/a-path-here/another-item/123456";
