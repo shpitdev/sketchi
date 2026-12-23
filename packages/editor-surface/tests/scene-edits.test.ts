@@ -36,6 +36,7 @@ import {
 	deleteElements,
 	editableText,
 	moveElements,
+	reframed,
 	renameElement,
 	resizeElement,
 } from "../src/scene/scene-edits";
@@ -325,6 +326,71 @@ it("leaves locked elements where they are when their group, frame or shape is ed
 	expect(elementById(moved, "free")).toMatchObject({ x: 900 });
 	expect(elementById(moved, "locked")).toBe(elementById(scene, "locked"));
 	expect(elementById(moved, "words")).toBe(elementById(scene, "words"));
+});
+
+it("moves a group's own arrows and their labels into the frame its shapes join", () => {
+	const joins = (elementId: string) => ({ elementId, focus: 0, gap: 0 });
+	const arrow = (id: string, fields: Record<string, unknown>) =>
+		element(id, {
+			type: "arrow",
+			frameId: "from",
+			x: 40,
+			y: 20,
+			points: [
+				[0, 0],
+				[60, 0],
+			],
+			...fields,
+		});
+	const label = (containerId: string, fields: Record<string, unknown> = {}) =>
+		element(`${containerId}-label`, { type: "text", containerId, frameId: "from", ...fields });
+	const grouped = { groupIds: ["group"] };
+	const scene = sceneOf(
+		element("from", { type: "frame", width: 400, height: 400 }),
+		element("to", { type: "frame", x: 900, width: 400, height: 400 }),
+		element("a", { frameId: "from", groupIds: ["inner", "group"] }),
+		element("b", { frameId: "from", ...grouped, x: 100 }),
+		element("stays", { frameId: "from", x: 300 }),
+		arrow("inside", { ...grouped, startBinding: joins("a"), endBinding: joins("b") }),
+		label("inside", grouped),
+		arrow("one-ended", { ...grouped, startBinding: joins("a") }),
+		label("one-ended", grouped),
+		arrow("leaving", { ...grouped, startBinding: joins("a"), endBinding: joins("stays") }),
+		label("leaving", grouped),
+		arrow("ungrouped", { startBinding: joins("a"), endBinding: joins("b") }),
+		label("ungrouped"),
+	);
+	const framed = (ids: ReadonlySet<string>) => {
+		const after = reframed(moveElements(scene, ids, { x: 900, y: 0 }), ids);
+		return Object.fromEntries(
+			after.elements.filter((part) => !isFrame(part)).map(({ frameId, id }) => [id, frameId]),
+		);
+	};
+	const outside = {
+		leaving: null,
+		"leaving-label": null,
+		stays: "from",
+		ungrouped: null,
+		"ungrouped-label": null,
+	};
+	expect(framed(new Set(groupOf(scene, "a")))).toEqual({
+		...outside,
+		a: "to",
+		b: "to",
+		inside: "to",
+		"inside-label": "to",
+		"one-ended": "to",
+		"one-ended-label": "to",
+	});
+	expect(framed(new Set(["a"]))).toEqual({
+		...outside,
+		a: "to",
+		b: "from",
+		inside: null,
+		"inside-label": null,
+		"one-ended": null,
+		"one-ended-label": null,
+	});
 });
 
 it.each([true, false])(
