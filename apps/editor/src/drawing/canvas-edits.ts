@@ -1,10 +1,7 @@
 import {
 	type CanvasConnectorElement,
-	type CanvasElement,
 	type CanvasPoint,
 	type CanvasShapeElement,
-	type CanvasSpec,
-	type CanvasTextElement,
 	canvasBoundTextBox,
 	canvasNodeIconBand,
 	connectorEndpoints,
@@ -18,10 +15,18 @@ import {
 import {
 	besideRoute,
 	followedRoutes,
+	reattachedRoute,
 	labelOnRoute,
 	middleOfRoute,
 	routeBetween,
 } from "./connector-routes";
+import {
+	type EditableCanvas,
+	type EditableElement,
+	type EditableText,
+	sourceTextOf,
+	withWrappedText,
+} from "./editable-canvas";
 
 export interface Box {
 	readonly height: number;
@@ -40,17 +45,17 @@ export const NEW_SHAPE_SIZE = { width: 184, height: 72 } as const;
 const MINIMUM_SIDE = 32;
 const FREE_TEXT_MAX_WIDTH = 320;
 
-export const elementById = (canvas: CanvasSpec, id: string) =>
+export const elementById = (canvas: EditableCanvas, id: string) =>
 	canvas.elements.find((element) => element.id === id);
 
 function replaced(
-	canvas: CanvasSpec,
-	replace: (element: CanvasElement) => CanvasElement,
-): CanvasSpec {
+	canvas: EditableCanvas,
+	replace: (element: EditableElement) => EditableElement,
+): EditableCanvas {
 	return { ...canvas, elements: canvas.elements.map(replace) };
 }
 
-function added(canvas: CanvasSpec, elements: readonly CanvasElement[]): CanvasSpec {
+function added(canvas: EditableCanvas, elements: readonly EditableElement[]): EditableCanvas {
 	return {
 		...canvas,
 		elements: [...canvas.elements, ...elements],
@@ -58,29 +63,29 @@ function added(canvas: CanvasSpec, elements: readonly CanvasElement[]): CanvasSp
 	};
 }
 
-export function labelOf(canvas: CanvasSpec, ownerId: string): CanvasTextElement | undefined {
+export function labelOf(canvas: EditableCanvas, ownerId: string): EditableText | undefined {
 	return canvas.elements.find(
-		(element): element is CanvasTextElement =>
+		(element): element is EditableText =>
 			element.type === "text" &&
 			(element.containerId === ownerId || element.id === `${ownerId}:label`),
 	);
 }
 
 /** The shape or connector a label belongs to; a free text has none. */
-export function labelOwner(canvas: CanvasSpec, text: CanvasTextElement): string | undefined {
+export function labelOwner(canvas: EditableCanvas, text: EditableText): string | undefined {
 	if (text.containerId !== undefined) return text.containerId;
 	const ownerId = text.id.endsWith(":label") ? text.id.slice(0, -":label".length) : undefined;
 	return ownerId !== undefined && elementById(canvas, ownerId) ? ownerId : undefined;
 }
 
-const labelWidth = (text: CanvasTextElement) =>
+const labelWidth = (text: EditableText) =>
 	wrappedLabelWidth(text.text, text.fontSize, text.maxWidth ?? CONNECTOR_LABEL.maxWidth);
 
-const labelHeight = ({ fontSize, lineHeight, text }: CanvasTextElement) =>
+const labelHeight = ({ fontSize, lineHeight, text }: EditableText) =>
 	Math.ceil(text.split("\n").length * fontSize * Math.max(lineHeight ?? 0, LINE_HEIGHT));
 
 /** Moves connectors and their labels to where the shapes of `after` have gone since `before`. */
-function withConnectorsFollowing(before: CanvasSpec, after: CanvasSpec): CanvasSpec {
+function withConnectorsFollowing(before: EditableCanvas, after: EditableCanvas): EditableCanvas {
 	const routes = followedRoutes(before, after);
 	if (routes.size === 0) return after;
 	return replaced(after, (element) => {
@@ -99,17 +104,17 @@ function withConnectorsFollowing(before: CanvasSpec, after: CanvasSpec): CanvasS
 }
 
 export function moveElements(
-	canvas: CanvasSpec,
+	canvas: EditableCanvas,
 	ids: ReadonlySet<string>,
 	delta: CanvasPoint,
-): CanvasSpec {
+): EditableCanvas {
 	if (delta.x === 0 && delta.y === 0) return canvas;
 	const shift = <P extends CanvasPoint>(point: P): P => ({
 		...point,
 		x: point.x + delta.x,
 		y: point.y + delta.y,
 	});
-	const moves = (element: CanvasElement): boolean =>
+	const moves = (element: EditableElement): boolean =>
 		ids.has(element.id) || (element.frameId !== undefined && ids.has(element.frameId));
 	const shifted = replaced(canvas, (element) => {
 		if (element.type === "arrow") return element;
@@ -126,7 +131,7 @@ export function moveElements(
 }
 
 /** Joins what moved to the frame it now sits in: Excalidraw clips a frame's members to its edges. */
-export function reframed(canvas: CanvasSpec, ids: ReadonlySet<string>): CanvasSpec {
+export function reframed(canvas: EditableCanvas, ids: ReadonlySet<string>): EditableCanvas {
 	const frames = canvas.elements.filter((element) => element.type === "frame").toReversed();
 	if (frames.length === 0) return canvas;
 	const homes = new Map<string, string | undefined>();
@@ -143,7 +148,7 @@ export function reframed(canvas: CanvasSpec, ids: ReadonlySet<string>): CanvasSp
 		);
 		homes.set(element.id, home?.id);
 	}
-	const inFrame = <E extends CanvasElement>(element: E, home: string | undefined): E => {
+	const inFrame = <E extends EditableElement>(element: E, home: string | undefined): E => {
 		if (element.frameId === home) return element;
 		const { frameId: _frameId, ...free } = element;
 		return (home === undefined ? free : { ...free, frameId: home }) as E;
@@ -163,7 +168,11 @@ export function reframed(canvas: CanvasSpec, ids: ReadonlySet<string>): CanvasSp
 	});
 }
 
-export function moveLabel(canvas: CanvasSpec, labelId: string, delta: CanvasPoint): CanvasSpec {
+export function moveLabel(
+	canvas: EditableCanvas,
+	labelId: string,
+	delta: CanvasPoint,
+): EditableCanvas {
 	return replaced(canvas, (element) =>
 		element.id === labelId && element.type === "text"
 			? { ...element, x: element.x + delta.x, y: element.y + delta.y }
@@ -174,22 +183,13 @@ export function moveLabel(canvas: CanvasSpec, labelId: string, delta: CanvasPoin
 /** Excalidraw re-wraps a bound label to the box inside its shape, so wrap no wider than that. */
 function wrapWidth(
 	{ icon, shape }: CanvasShapeElement,
-	{ fontSize }: CanvasTextElement,
+	{ fontSize }: EditableText,
 	width: number,
 	maxWidth: number,
 ): number {
 	const inside = canvasBoundTextBox({ shape, width, height: width }).width;
 	const spare = icon || isCanvasComposedShape(shape) ? 0 : fontSize;
 	return Math.max(fontSize, Math.min(maxWidth, inside + spare));
-}
-
-/** A renderer stores its wrapping as line breaks; undo those, but keep breaks a person typed. */
-function unwrapped(label: CanvasTextElement, node?: CanvasShapeElement): string {
-	const { fontSize, maxWidth, text } = label;
-	if (maxWidth === undefined) return text;
-	const joined = text.replaceAll("\n", " ");
-	const width = node ? wrapWidth(node, label, node.width, maxWidth) : maxWidth;
-	return wrapTextToWidth(joined, width, fontSize) === text ? joined : text;
 }
 
 /** Whole pixels for a side that changed; a side left alone keeps its exact size. */
@@ -203,17 +203,20 @@ interface FittedLabel {
 	readonly width: number;
 }
 
-/** The smallest box at least `size` that holds the label inside the shape's outline. */
+/** The smallest box at least `size` that holds the label; at the same width its wrapping stays. */
 function fitted(
 	node: CanvasShapeElement,
-	label: CanvasTextElement,
+	label: EditableText,
 	text: string,
 	size: { readonly height: number; readonly width: number },
 ): FittedLabel {
 	const padding = label.maxWidth === undefined ? LABEL_PADDING : node.width - label.maxWidth;
 	let width = Math.max(Math.min(MINIMUM_SIDE, node.width), settled(size.width, node.width));
 	const room = () => wrapWidth(node, label, width, width - padding);
-	const wrap = () => wrapTextToWidth(text, room(), label.fontSize);
+	const wrap = () =>
+		width === node.width && text === sourceTextOf(label)
+			? label.text
+			: wrapTextToWidth(text, room(), label.fontSize);
 	let wrapped = wrap();
 	while (estimateTextWidth(wrapped, label.fontSize) > room()) {
 		width += 4;
@@ -227,7 +230,7 @@ function fitted(
 }
 
 /** Carries a grouped part, such as a table's rows, along with the shape it sits inside. */
-function rescaled(part: CanvasElement, from: Box, to: Box): CanvasElement {
+function rescaled(part: EditableElement, from: Box, to: Box): EditableElement {
 	const [across, down] = [to.width / from.width, to.height / from.height];
 	const at = ({ x, y }: CanvasPoint) => ({
 		x: to.x + (x - from.x) * across,
@@ -247,7 +250,7 @@ function rescaled(part: CanvasElement, from: Box, to: Box): CanvasElement {
 	return { ...part, x: middle.x - width / 2, y: middle.y - height / 2, width, height };
 }
 
-function sitsInside(part: CanvasElement, node: CanvasShapeElement): boolean {
+function sitsInside(part: EditableElement, node: CanvasShapeElement): boolean {
 	if (part.type === "arrow" || !part.groupIds?.some((id) => node.groupIds?.includes(id)))
 		return false;
 	const inside = ({ x, y }: CanvasPoint) =>
@@ -258,18 +261,18 @@ function sitsInside(part: CanvasElement, node: CanvasShapeElement): boolean {
 }
 
 function withNodeBox(
-	canvas: CanvasSpec,
+	canvas: EditableCanvas,
 	node: CanvasShapeElement,
 	box: Box,
-	label?: { readonly text: string; readonly wrapped: string; readonly maxWidth: number },
-): CanvasSpec {
+	label?: { readonly maxWidth: number; readonly sourceText: string; readonly text: string },
+): EditableCanvas {
 	const labelId = labelOf(canvas, node.id)?.id;
 	const next = replaced(canvas, (element) => {
 		if (element.id === node.id && element.type === "node")
 			return {
 				...element,
 				...box,
-				...(label ? { label: label.text } : {}),
+
 				...(element.points
 					? {
 							points: element.points.map((point) => ({
@@ -283,10 +286,10 @@ function withNodeBox(
 			const align = element.verticalAlign ?? "middle";
 			const held = { bottom: 1, middle: 0.5, top: 0 }[align];
 			return {
-				...element,
+				...(label ? withWrappedText(element, label.text, label.sourceText) : element),
 				x: box.x + box.width / 2,
 				y: box.y + box.height * held + (element.y - node.y - node.height * held),
-				...(label ? { text: label.wrapped, maxWidth: label.maxWidth } : {}),
+				...(label ? { maxWidth: label.maxWidth } : {}),
 			};
 		}
 		return sitsInside(element, node) ? rescaled(element, node, box) : element;
@@ -295,9 +298,12 @@ function withNodeBox(
 }
 
 /** The smallest a shape can get before the text grouped inside it, such as a table's rows, spills out. */
-function smallestAround(canvas: CanvasSpec, node: CanvasShapeElement): readonly [number, number] {
+function smallestAround(
+	canvas: EditableCanvas,
+	node: CanvasShapeElement,
+): readonly [number, number] {
 	let [across, down] = [0, 0];
-	const hold = (text: CanvasTextElement, box: Box) => {
+	const hold = (text: EditableText, box: Box) => {
 		const width = labelWidth(text);
 		const height = labelHeight(text);
 		const [x, y] = [text.x - box.x, text.y - box.y];
@@ -330,12 +336,12 @@ export interface ResizeEdges {
 
 /** Drags the given edges by `delta`; the opposite edges stay where they are. */
 export function resizeNode(
-	canvas: CanvasSpec,
+	canvas: EditableCanvas,
 	nodeId: string,
 	edges: ResizeEdges,
 	delta: CanvasPoint,
 	keepRatio: boolean,
-): CanvasSpec {
+): EditableCanvas {
 	const node = elementById(canvas, nodeId);
 	if (node?.type !== "node") return canvas;
 	const [narrowest, shortest] = smallestAround(canvas, node);
@@ -352,9 +358,7 @@ export function resizeNode(
 		height = node.height * scale;
 	}
 	const label = labelOf(canvas, nodeId);
-	const text = label && unwrapped(label, node);
-	const size =
-		label && text !== undefined ? fitted(node, label, text, { width, height }) : undefined;
+	const size = label && fitted(node, label, sourceTextOf(label), { width, height });
 	width = size?.width ?? settled(width, node.width);
 	height = size?.height ?? settled(height, node.height);
 	return withNodeBox(
@@ -366,26 +370,28 @@ export function resizeNode(
 			width,
 			height,
 		},
-		size && text !== undefined ? { text, wrapped: size.text, maxWidth: size.maxWidth } : undefined,
+		label && size
+			? { maxWidth: size.maxWidth, sourceText: sourceTextOf(label), text: size.text }
+			: undefined,
 	);
 }
 
 /** The text a person edits, or undefined when the element carries no label of its own. */
-export function editableText(canvas: CanvasSpec, id: string): string | undefined {
+export function editableText(canvas: EditableCanvas, id: string): string | undefined {
 	const element = elementById(canvas, id);
-	if (element?.type === "text") return unwrapped(element);
+	if (element?.type === "text") return sourceTextOf(element);
 	if (element?.type === "frame") return element.name ?? "";
 	if (element?.type !== "node" && element?.type !== "arrow") return undefined;
 	const label = labelOf(canvas, id);
-	if (label) return unwrapped(label, element.type === "node" ? element : undefined);
+	if (label) return sourceTextOf(label);
 	return element.type === "arrow" ? "" : undefined;
 }
 
 function renameConnector(
-	canvas: CanvasSpec,
+	canvas: EditableCanvas,
 	connector: CanvasConnectorElement,
 	text: string,
-): CanvasSpec {
+): EditableCanvas {
 	const existing = labelOf(canvas, connector.id);
 	if (text === "") {
 		const { label: _label, ...unlabelled } = connector;
@@ -406,28 +412,26 @@ function renameConnector(
 		if (element.id !== existing?.id || element.type !== "text") return element;
 		const isLeftAligned = element.textAlign === "left";
 		return {
-			...element,
-			text: wrapped,
+			...withWrappedText(element, wrapped, text),
 			x: isLeftAligned ? element.x + (width - labelWidth(element)) / 2 : element.x,
 		};
 	});
 	if (existing) return labelled;
 	const { point, upright } = middleOfRoute(connector.points);
-	return added(labelled, [
-		{
-			type: "text",
-			id: `${connector.id}:label`,
-			text: wrapped,
-			fontSize,
-			maxWidth,
-			groupIds,
-			...(upright ? { textAlign: "left" as const } : {}),
-			...besideRoute(point, upright, width),
-		},
-	]);
+	const label: EditableText = {
+		type: "text",
+		id: `${connector.id}:label`,
+		text: wrapped,
+		fontSize,
+		maxWidth,
+		groupIds,
+		...(upright ? { textAlign: "left" as const } : {}),
+		...besideRoute(point, upright, width),
+	};
+	return added(labelled, [withWrappedText(label, wrapped, text)]);
 }
 
-function renameText(canvas: CanvasSpec, element: CanvasTextElement, text: string): CanvasSpec {
+function renameText(canvas: EditableCanvas, element: EditableText, text: string): EditableCanvas {
 	const { fontSize, textAlign } = element;
 	const maxWidth = Math.max(
 		element.maxWidth ?? 160,
@@ -438,15 +442,15 @@ function renameText(canvas: CanvasSpec, element: CanvasTextElement, text: string
 	const shift = { center: 0, left: grown / 2, right: -grown / 2 }[textAlign ?? "center"];
 	return replaced(canvas, (other) =>
 		other.id === element.id && other.type === "text"
-			? { ...other, text: wrapped, maxWidth, x: other.x + shift }
+			? { ...withWrappedText(other, wrapped, text), maxWidth, x: other.x + shift }
 			: other,
 	);
 }
 
-export function renameElement(canvas: CanvasSpec, id: string, input: string): CanvasSpec {
-	const text = input.trim();
+export function renameElement(canvas: EditableCanvas, id: string, input: string): EditableCanvas {
 	const element = elementById(canvas, id);
-	if (!element || editableText(canvas, id) === text) return canvas;
+	if (!element || editableText(canvas, id) === input) return canvas;
+	const text = input.trim() === "" ? "" : input.replaceAll(/^[ \t]+|[ \t]+$/gu, "");
 	if (element.type === "arrow") return renameConnector(canvas, element, text);
 	if (text === "") return canvas;
 	if (element.type === "frame")
@@ -457,8 +461,9 @@ export function renameElement(canvas: CanvasSpec, id: string, input: string): Ca
 	const label = labelOf(canvas, id);
 	if (element.type !== "node" || !label) return canvas;
 	const size = fitted(element, label, text, element);
+	const renamed = replaced(canvas, (node) => (node.id === id ? { ...element, label: text } : node));
 	return withNodeBox(
-		canvas,
+		renamed,
 		element,
 		{
 			x: element.x - (size.width - element.width) / 2,
@@ -466,7 +471,7 @@ export function renameElement(canvas: CanvasSpec, id: string, input: string): Ca
 			width: size.width,
 			height: size.height,
 		},
-		{ text, wrapped: size.text, maxWidth: size.maxWidth },
+		{ maxWidth: size.maxWidth, sourceText: text, text: size.text },
 	);
 }
 
@@ -477,7 +482,7 @@ function unusedId(taken: ReadonlySet<string>, base: string): string {
 	return `${base}-${suffix}`;
 }
 
-const takenIds = ({ elements }: CanvasSpec): Set<string> =>
+const takenIds = ({ elements }: EditableCanvas): Set<string> =>
 	new Set(
 		elements.flatMap((element) => [
 			element.id,
@@ -488,11 +493,11 @@ const takenIds = ({ elements }: CanvasSpec): Set<string> =>
 	);
 
 export interface Created {
-	readonly canvas: CanvasSpec;
+	readonly canvas: EditableCanvas;
 	readonly id: string;
 }
 
-export function createNode(canvas: CanvasSpec, shape: NewShape, box: Box): Created {
+export function createNode(canvas: EditableCanvas, shape: NewShape, box: Box): Created {
 	const nodeId = unusedId(takenIds(canvas), "shape");
 	const id = `node:${nodeId}`;
 	const node: CanvasShapeElement = {
@@ -503,21 +508,27 @@ export function createNode(canvas: CanvasSpec, shape: NewShape, box: Box): Creat
 		...box,
 		label: "New shape",
 	};
-	const label: CanvasTextElement = {
+	const blank: EditableText = {
 		type: "text",
 		id: `label:${nodeId}`,
 		containerId: id,
-		x: box.x + box.width / 2,
-		y: box.y + box.height / 2,
-		text: node.label,
+		x: box.x,
+		y: box.y,
+		text: " ",
 		fontSize: LABEL_FONT_SIZE,
 		maxWidth: box.width - LABEL_PADDING,
 	};
-	const created = added(canvas, [node, label]);
-	return { canvas: resizeNode(created, id, { x: 1, y: 1 }, { x: 0, y: 0 }, false), id };
+	const { height, maxWidth, text, width } = fitted(node, blank, node.label, box);
+	const label: EditableText = {
+		...withWrappedText(blank, text, node.label),
+		x: box.x + width / 2,
+		y: box.y + height / 2,
+		maxWidth,
+	};
+	return { canvas: added(canvas, [{ ...node, height, width }, label]), id };
 }
 
-function connectorStyle(canvas: CanvasSpec, source: CanvasElement | undefined) {
+function connectorStyle(canvas: EditableCanvas, source: EditableElement | undefined) {
 	const connectors = canvas.elements.filter((element) => element.type === "arrow");
 	const isCurved = connectors.length > 0 && connectors.every(({ curved }) => curved);
 	if (!isCurved) return {};
@@ -530,7 +541,7 @@ function connectorStyle(canvas: CanvasSpec, source: CanvasElement | undefined) {
 }
 
 export function createConnector(
-	canvas: CanvasSpec,
+	canvas: EditableCanvas,
 	sourceId: string,
 	targetId: string,
 ): Created | undefined {
@@ -555,11 +566,11 @@ export function createConnector(
 }
 
 export function reconnect(
-	canvas: CanvasSpec,
+	canvas: EditableCanvas,
 	connectorId: string,
 	end: "source" | "target",
 	nodeElementId: string,
-): CanvasSpec {
+): EditableCanvas {
 	const [connector, node] = [elementById(canvas, connectorId), elementById(canvas, nodeElementId)];
 	if (connector?.type !== "arrow" || node?.type !== "node") return canvas;
 	const next = { ...connector, [`${end}NodeId`]: node.nodeId };
@@ -577,8 +588,8 @@ export function reconnect(
 	});
 }
 
-export function deleteElements(canvas: CanvasSpec, ids: ReadonlySet<string>): CanvasSpec {
-	const nodeIds = new Set(
+const nodeIdsIn = (canvas: EditableCanvas, ids: ReadonlySet<string>): Set<string> =>
+	new Set(
 		canvas.elements.flatMap((element) =>
 			ids.has(element.id) &&
 			(element.type === "node" || element.type === "frame") &&
@@ -587,20 +598,49 @@ export function deleteElements(canvas: CanvasSpec, ids: ReadonlySet<string>): Ca
 				: [],
 		),
 	);
-	const gone = new Set(
-		canvas.elements.flatMap((element) =>
-			ids.has(element.id) ||
-			(element.frameId !== undefined && ids.has(element.frameId)) ||
-			(element.type === "arrow" &&
-				(nodeIds.has(element.sourceNodeId) || nodeIds.has(element.targetNodeId)))
-				? [element.id]
-				: [],
-		),
+
+/** A frame stands for everything drawn in it, connectors between its members included. */
+export function withFrameMembers(
+	canvas: EditableCanvas,
+	ids: ReadonlySet<string>,
+): ReadonlySet<string> {
+	const members = canvas.elements.filter(
+		({ frameId }) => frameId !== undefined && ids.has(frameId),
 	);
+	if (members.length === 0) return ids;
+	const inside = nodeIdsIn(canvas, new Set(members.map(({ id }) => id)));
+	const connectors = canvas.elements.filter(
+		(element) =>
+			element.type === "arrow" &&
+			inside.has(element.sourceNodeId) &&
+			inside.has(element.targetNodeId),
+	);
+	return new Set([...ids, ...[...members, ...connectors].map(({ id }) => id)]);
+}
+
+/** Everything that deleting these takes with it: frame members, attached connectors and labels. */
+export function deletedWith(canvas: EditableCanvas, selected: ReadonlySet<string>): Set<string> {
+	const ids = withFrameMembers(canvas, selected);
+	const nodeIds = nodeIdsIn(canvas, ids);
+	const gone = new Set(ids);
+	for (const element of canvas.elements)
+		if (
+			element.type === "arrow" &&
+			(nodeIds.has(element.sourceNodeId) || nodeIds.has(element.targetNodeId))
+		)
+			gone.add(element.id);
 	for (const element of canvas.elements) {
 		const ownerId = element.type === "text" ? labelOwner(canvas, element) : undefined;
 		if (ownerId !== undefined && gone.has(ownerId)) gone.add(element.id);
 	}
+	return gone;
+}
+
+export function deleteElements(
+	canvas: EditableCanvas,
+	selected: ReadonlySet<string>,
+): EditableCanvas {
+	const gone = deletedWith(canvas, selected);
 	const kept = withoutCanvasElements(canvas, gone);
 	return replaced(kept, (element) => {
 		if (element.type !== "line") return element;
@@ -613,48 +653,68 @@ export function deleteElements(canvas: CanvasSpec, ids: ReadonlySet<string>): Ca
 	});
 }
 
-/** A frame stands for everything drawn in it. */
-export function withFrameMembers(canvas: CanvasSpec, ids: ReadonlySet<string>): Set<string> {
-	return new Set([
-		...ids,
-		...canvas.elements.flatMap(({ frameId, id }) =>
-			frameId !== undefined && ids.has(frameId) ? [id] : [],
-		),
-	]);
+/** Elements taken from a drawing, with the drawing they came from. */
+export interface Fragment {
+	readonly elements: readonly EditableElement[];
+	readonly from: EditableCanvas;
 }
 
-/** The selected elements with their labels, ready to insert elsewhere; loose connectors stay behind. */
-export function fragmentOf(canvas: CanvasSpec, selected: ReadonlySet<string>): CanvasElement[] {
+/** The selected elements with their labels, ready to insert elsewhere. */
+export function fragmentOf(canvas: EditableCanvas, selected: ReadonlySet<string>): Fragment {
 	const ids = withFrameMembers(canvas, selected);
-	const nodeIds = new Set(
-		canvas.elements.flatMap((element) =>
-			(element.type === "node" || element.type === "frame") &&
-			element.nodeId !== undefined &&
-			ids.has(element.id)
-				? [element.nodeId]
-				: [],
-		),
-	);
-	const taken = new Set(
-		canvas.elements.flatMap((element) =>
-			ids.has(element.id) &&
-			(element.type !== "arrow" ||
-				(nodeIds.has(element.sourceNodeId) && nodeIds.has(element.targetNodeId)))
-				? [element.id]
-				: [],
-		),
-	);
-	return canvas.elements.filter((element) => {
+	const elements = canvas.elements.filter((element) => {
 		const ownerId = element.type === "text" ? labelOwner(canvas, element) : undefined;
-		return taken.has(ownerId ?? element.id);
+		return ids.has(ownerId ?? element.id);
+	});
+	return { elements, from: canvas };
+}
+
+/** Routes a copied connector between its shapes here, as it ran between them in `from`. */
+function withConnectorReattached(
+	canvas: EditableCanvas,
+	id: string,
+	from: EditableCanvas,
+	original: CanvasConnectorElement,
+): EditableCanvas {
+	const copy = elementById(canvas, id);
+	if (copy?.type !== "arrow") return canvas;
+	const [then, now] = [connectorEndpoints(from.elements), connectorEndpoints(canvas.elements)];
+	const [source, target] = [now.get(copy.sourceNodeId), now.get(copy.targetNodeId)];
+	const [oldSource, oldTarget] = [then.get(original.sourceNodeId), then.get(original.targetNodeId)];
+	if (!source || !target || !oldSource || !oldTarget) return canvas;
+	const points = reattachedRoute(
+		canvas,
+		{ ...copy, points: original.points },
+		[oldSource, oldTarget],
+		[source, target],
+	);
+	const label = labelOf(from, original.id);
+	const labelId = labelOf(canvas, id)?.id;
+	return replaced(canvas, (element) => {
+		if (element.id === id) return { ...copy, points };
+		return label && element.id === labelId && element.type === "text"
+			? { ...element, ...labelOnRoute(original.points, points, label, labelWidth(label)) }
+			: element;
 	});
 }
 
+export interface Inserted {
+	readonly canvas: EditableCanvas;
+	readonly ids: readonly string[];
+	/** Connectors left behind because a shape they join is not in this drawing. */
+	readonly leftOut: number;
+}
+
+/**
+ * Adds a copy of the fragment, moved by `offset`. In the drawing it came from, a connector whose
+ * shape was not copied joins the original shape again.
+ */
 export function insertFragment(
-	canvas: CanvasSpec,
-	fragment: readonly CanvasElement[],
+	canvas: EditableCanvas,
+	{ elements: fragment, from }: Fragment,
 	offset: CanvasPoint,
-): { readonly canvas: CanvasSpec; readonly ids: readonly string[] } {
+	isSameDrawing: boolean,
+): Inserted {
 	const taken = takenIds(canvas);
 	const renamed = new Map<string, string>();
 	const fresh = (id: string): string => {
@@ -670,15 +730,36 @@ export function insertFragment(
 		x: point.x + offset.x,
 		y: point.y + offset.y,
 	});
-	const frames = new Set(fragment.flatMap(({ id, type }) => (type === "frame" ? [id] : [])));
+	const carriedIds = new Set(fragment.map(({ id }) => id));
+	const carriedNodeIds = nodeIdsIn(from, carriedIds);
+	const present = connectorEndpoints(canvas.elements);
+	const isReachable = (nodeId: string) =>
+		carriedNodeIds.has(nodeId) || (isSameDrawing && present.has(nodeId));
+	const endOf = (nodeId: string) => (carriedNodeIds.has(nodeId) ? fresh(nodeId) : nodeId);
 	const homeOf = (frameId: string | undefined) => {
 		if (frameId === undefined) return {};
-		if (frames.has(frameId)) return { frameId: fresh(frameId) };
-		return elementById(canvas, frameId) ? { frameId } : {};
+		if (carriedIds.has(frameId)) return { frameId: fresh(frameId) };
+		return isSameDrawing && elementById(canvas, frameId) ? { frameId } : {};
 	};
-	const owners = fragment.filter(({ type }) => type !== "text");
-	const copies = [...owners, ...fragment.filter(({ type }) => type === "text")].map(
-		({ frameId, ...element }): CanvasElement => {
+	const bindingOf = (binding: { readonly elementId: string } | undefined) =>
+		binding && carriedIds.has(binding.elementId)
+			? { elementId: fresh(binding.elementId) }
+			: undefined;
+	const loose = new Set(
+		fragment.flatMap((element) =>
+			element.type === "arrow" &&
+			!(isReachable(element.sourceNodeId) && isReachable(element.targetNodeId))
+				? [element.id]
+				: [],
+		),
+	);
+	const placed = fragment.filter((element) => {
+		const ownerId = element.type === "text" ? labelOwner(from, element) : undefined;
+		return !loose.has(ownerId ?? element.id);
+	});
+	const owners = placed.filter(({ type }) => type !== "text");
+	const copies = [...owners, ...placed.filter(({ type }) => type === "text")].map(
+		({ frameId, ...element }): EditableElement => {
 			const label = element.type === "text" && element.id.endsWith(":label");
 			const ownerId = label ? renamed.get(element.id.slice(0, -":label".length)) : undefined;
 			const common = {
@@ -691,13 +772,20 @@ export function insertFragment(
 					...element,
 					...common,
 					edgeId: fresh(element.edgeId),
-					sourceNodeId: fresh(element.sourceNodeId),
-					targetNodeId: fresh(element.targetNodeId),
+					sourceNodeId: endOf(element.sourceNodeId),
+					targetNodeId: endOf(element.targetNodeId),
 					points: element.points.map(shift) as typeof element.points,
 				};
 			if (element.type === "line") {
-				const { endBinding: _end, startBinding: _start, ...line } = element;
-				return { ...line, ...common, points: line.points.map(shift) as typeof line.points };
+				const { endBinding, startBinding, ...line } = element;
+				const [start, end] = [bindingOf(startBinding), bindingOf(endBinding)];
+				return {
+					...line,
+					...common,
+					...(start ? { startBinding: start } : {}),
+					...(end ? { endBinding: end } : {}),
+					points: line.points.map(shift) as typeof line.points,
+				};
 			}
 			if (element.type === "node")
 				return { ...shift(element), ...common, nodeId: fresh(element.nodeId) };
@@ -712,8 +800,18 @@ export function insertFragment(
 			return { ...shift(element), ...common };
 		},
 	);
-	const next = added(canvas, copies);
-	const owned = (copy: CanvasElement) =>
+	let next = added(canvas, copies);
+	for (const connector of placed) {
+		if (connector.type !== "arrow") continue;
+		const { sourceNodeId, targetNodeId } = connector;
+		if (carriedNodeIds.has(sourceNodeId) && carriedNodeIds.has(targetNodeId)) continue;
+		next = withConnectorReattached(next, fresh(connector.id), from, connector);
+	}
+	const owned = (copy: EditableElement) =>
 		copy.type === "text" && labelOwner(next, copy) !== undefined;
-	return { canvas: next, ids: copies.filter((copy) => !owned(copy)).map(({ id }) => id) };
+	return {
+		canvas: next,
+		ids: copies.filter((copy) => !owned(copy)).map(({ id }) => id),
+		leftOut: loose.size,
+	};
 }

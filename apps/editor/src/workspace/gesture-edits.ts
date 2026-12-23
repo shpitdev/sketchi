@@ -1,5 +1,3 @@
-import type { CanvasSpec } from "@sketchi/drawing";
-
 import {
 	type Box,
 	moveElements,
@@ -8,6 +6,7 @@ import {
 	reframed,
 	resizeNode,
 } from "../drawing/canvas-edits";
+import type { EditableCanvas } from "../drawing/editable-canvas";
 import { Gesture, type Position } from "./workspace-model";
 
 const LEAST_DRAWN_SIDE = 24;
@@ -39,7 +38,7 @@ export function placedBox(from: Position, to: Position): Box {
 }
 
 /** The drawing as it looks mid-drag, and as it is kept when the drag ends. */
-export function withGesture(canvas: CanvasSpec, gesture: Gesture): CanvasSpec {
+export function withGesture(canvas: EditableCanvas, gesture: Gesture): EditableCanvas {
 	if ((!Gesture.is("Moving")(gesture) && !Gesture.is("Resizing")(gesture)) || !gesture.isMoved)
 		return canvas;
 	const delta = {

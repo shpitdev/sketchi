@@ -1,14 +1,9 @@
-import {
-	type CanvasElement,
-	type CanvasPoint,
-	type CanvasSpec,
-	type CanvasTextElement,
-	wrappedLabelWidth,
-} from "@sketchi/drawing";
+import { type CanvasPoint, wrappedLabelWidth } from "@sketchi/drawing";
 
 import { type Box, elementById, labelOf, labelOwner } from "./canvas-edits";
+import type { EditableCanvas, EditableElement, EditableText } from "./editable-canvas";
 
-function textBox(text: CanvasTextElement): Box {
+function textBox(text: EditableText): Box {
 	const width = wrappedLabelWidth(text.text, text.fontSize, text.maxWidth ?? 160);
 	const height = text.text.split("\n").length * text.fontSize * (text.lineHeight ?? 1.35);
 	return { x: text.x - width / 2, y: text.y - height / 2, width, height };
@@ -26,13 +21,13 @@ export function unionOf(boxes: readonly Box[]): Box | undefined {
 	};
 }
 
-export function elementBox(element: CanvasElement): Box {
+export function elementBox(element: EditableElement): Box {
 	if (element.type === "text") return textBox(element);
 	if (element.type !== "arrow" && element.type !== "line") return element;
 	return unionOf(element.points.map(({ x, y }) => ({ x, y, width: 0, height: 0 })))!;
 }
 
-export const contentBox = (canvas: CanvasSpec) => unionOf(canvas.elements.map(elementBox));
+export const contentBox = (canvas: EditableCanvas) => unionOf(canvas.elements.map(elementBox));
 
 const contains = (box: Box, { x, y }: CanvasPoint, reach = 0) =>
 	x >= box.x - reach &&
@@ -57,7 +52,7 @@ function distanceToRoute(points: readonly CanvasPoint[], { x, y }: CanvasPoint):
 }
 
 /** Elements a person can select, front to back; labels belong to what they name. */
-export function selectable(canvas: CanvasSpec): CanvasElement[] {
+export function selectable(canvas: EditableCanvas): EditableElement[] {
 	const order = new Map(canvas.zOrder.map((id, index) => [id, index]));
 	return canvas.elements
 		.filter((element) => element.type !== "text" || labelOwner(canvas, element) === undefined)
@@ -65,10 +60,10 @@ export function selectable(canvas: CanvasSpec): CanvasElement[] {
 }
 
 /** What pointing, sweeping and Select all reach: Excalidraw also leaves locked backdrops alone. */
-export const reachable = (canvas: CanvasSpec): CanvasElement[] =>
+export const reachable = (canvas: EditableCanvas): EditableElement[] =>
 	selectable(canvas).filter(({ locked }) => locked !== true);
 
-export function nodeAt(canvas: CanvasSpec, point: CanvasPoint, reach = 0): string | undefined {
+export function nodeAt(canvas: EditableCanvas, point: CanvasPoint, reach = 0): string | undefined {
 	return reachable(canvas).find(
 		(element) => element.type === "node" && contains(element, point, reach),
 	)?.id;
@@ -79,7 +74,7 @@ export interface Hit {
 	readonly labelId?: string;
 }
 
-export function hitAt(canvas: CanvasSpec, point: CanvasPoint, reach: number): Hit | undefined {
+export function hitAt(canvas: EditableCanvas, point: CanvasPoint, reach: number): Hit | undefined {
 	const elements = reachable(canvas);
 	const solid = elements.find(
 		(element) =>
@@ -104,13 +99,13 @@ export function hitAt(canvas: CanvasSpec, point: CanvasPoint, reach: number): Hi
 	return frame && { id: frame.id };
 }
 
-export const enclosedBy = (canvas: CanvasSpec, box: Box): string[] =>
+export const enclosedBy = (canvas: EditableCanvas, box: Box): string[] =>
 	reachable(canvas)
 		.filter((element) => encloses(box, elementBox(element)))
 		.map(({ id }) => id);
 
 /** Everything in the element's outermost group, or the element alone. */
-export function groupOf(canvas: CanvasSpec, id: string): string[] {
+export function groupOf(canvas: EditableCanvas, id: string): string[] {
 	const group = elementById(canvas, id)?.groupIds?.at(-1);
 	if (group === undefined) return [id];
 	return selectable(canvas)

@@ -1,4 +1,3 @@
-import type { CanvasSpec } from "@sketchi/drawing";
 import {
 	convertSceneToExcalidraw,
 	createExcalidrawFile,
@@ -8,21 +7,43 @@ import {
 import { Predicate, Schema } from "effect";
 
 import { labelOf, withFrameMembers } from "./canvas-edits";
+import type { EditableCanvas } from "./editable-canvas";
 import { selectable } from "./hit-test";
 
 type ConvertedScene = ReturnType<typeof convertSceneToExcalidraw>;
 
-const converted = new WeakMap<CanvasSpec, ConvertedScene>();
+/** Tells Excalidraw which line breaks are only wrapping, so it wraps the words afresh when edited. */
+function withSourceTexts(canvas: EditableCanvas, scene: ConvertedScene): ConvertedScene {
+	const sources = new Map(
+		canvas.elements.flatMap((element) =>
+			element.type === "text" && element.sourceText !== undefined
+				? [[element.id, element.sourceText] as const]
+				: [],
+		),
+	);
+	if (sources.size === 0) return scene;
+	return {
+		...scene,
+		elements: scene.elements.map((element) => {
+			const originalText = sources.get(element.id);
+			if (originalText === undefined) return element;
+			// A free text that sizes itself would unwrap to one line when edited.
+			return { ...element, originalText, ...(element.containerId ? {} : { autoResize: false }) };
+		}),
+	};
+}
 
-export function excalidrawScene(canvas: CanvasSpec): ConvertedScene {
+const converted = new WeakMap<EditableCanvas, ConvertedScene>();
+
+export function excalidrawScene(canvas: EditableCanvas): ConvertedScene {
 	const known = converted.get(canvas);
 	if (known) return known;
-	const scene = convertSceneToExcalidraw(canvas);
+	const scene = withSourceTexts(canvas, convertSceneToExcalidraw(canvas));
 	converted.set(canvas, scene);
 	return scene;
 }
 
-export const excalidrawFileText = (canvas: CanvasSpec): string =>
+export const excalidrawFileText = (canvas: EditableCanvas): string =>
 	JSON.stringify(createExcalidrawFile(excalidrawScene(canvas)), null, 2);
 
 const isReference = Schema.is(Schema.Struct({ id: Schema.String }));
@@ -53,7 +74,7 @@ function selfContained(element: ExcalidrawElement, copied: ReadonlySet<string>):
 const NODE_PART_GROUP = /:(?:logo|shape)$/u;
 
 /** The drawing element a converted element came from; logos, outlines and labels come from their shape. */
-function sourceIds(canvas: CanvasSpec): (element: ExcalidrawElement) => string {
+function sourceIds(canvas: EditableCanvas): (element: ExcalidrawElement) => string {
 	const ids = new Set(canvas.elements.map(({ id }) => id));
 	const icons = canvas.elements.filter(({ type }) => type === "icon");
 	return (element) => {
@@ -76,7 +97,7 @@ export interface ExcalidrawClipboard {
 
 /** What Excalidraw itself puts on the clipboard, so a paste there makes native, editable elements. */
 export function excalidrawClipboard(
-	canvas: CanvasSpec,
+	canvas: EditableCanvas,
 	selection: ReadonlySet<string>,
 ): ExcalidrawClipboard {
 	const wanted = withFrameMembers(canvas, selection);
