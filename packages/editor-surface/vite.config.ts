@@ -16,11 +16,7 @@ export default defineConfig({
 			formats: ["es"],
 		},
 		rolldownOptions: {
-			external: [
-				/^(?:effect|react|react-dom)(?:\/|$)/u,
-				/^@excalidraw\/excalidraw(?:\/|$)/u,
-				/^@sketchi\/(?:diagrams|drawing)(?:\/|$)/u,
-			],
+			external: [/^(?:effect|react)(?:\/|$)/u, /^@sketchi\/(?:diagrams|drawing)(?:\/|$)/u],
 		},
 	},
 });

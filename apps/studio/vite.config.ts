@@ -4,7 +4,6 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 import { clientServerBoundary } from "../../tools/build-config/client-server-boundary";
-import { excalidrawFonts } from "../../tools/build-config/excalidraw-fonts";
 import { viteCacheDir, workerVitePlugin } from "../../tools/build-config/worker-vite";
 
 export default defineConfig({
@@ -21,7 +20,6 @@ export default defineConfig({
 	cacheDir: viteCacheDir("studio"),
 	publicDir: new URL("./public", import.meta.url).pathname,
 	plugins: [
-		excalidrawFonts(),
 		clientServerBoundary("studio"),
 		workerVitePlugin("studio"),
 		tanstackStart({

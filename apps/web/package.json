@@ -3,7 +3,6 @@
 	"private": true,
 	"type": "module",
 	"dependencies": {
-		"@excalidraw/excalidraw": "0.18.1",
 		"@sketchi/editor-surface": "workspace:*",
 		"@sketchi/ui": "workspace:*",
 		"@tanstack/react-router": "1.170.46",

@@ -1,6 +1,5 @@
 // Positive fixtures deliberately unwrap Results: failure here is invalid test/story data, not user input.
 import { Result } from "effect";
-import { type ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { type Meta, type StoryObj } from "@storybook/react-vite";
 
 import { parseFlowchartDiagram } from "@sketchi/diagrams/families/flowchart/document/diagram-validation";
@@ -199,7 +198,7 @@ const nativeElement = {
 	width: 240,
 	x: 120,
 	y: 90,
-} as unknown as ExcalidrawElement;
+};
 
 export const NativeEditableElement: Story = {
 	args: {

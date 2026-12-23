@@ -1,20 +1,14 @@
-import {
-	type ExcalidrawInitialDataState,
-	type ExcalidrawProps,
-} from "@excalidraw/excalidraw/types";
-import type { createFoldedRouteRelease } from "@sketchi/editor-surface";
 import { Button } from "@sketchi/ui/components/button";
 import { Spinner } from "@sketchi/ui/components/spinner";
 import { Icon } from "@sketchi/ui/components/icon";
 import { type ComponentType, useRef, useState } from "react";
 
-import { HomeDiagramEditor } from "./home-diagram-editor";
 import { HOME_DIAGRAM } from "./home-diagram-data";
+import type { HomeDiagramEditorProps } from "./home-diagram-editor";
 
 interface LoadedEditor {
-	Excalidraw: ComponentType<ExcalidrawProps>;
-	releaseRoutes: () => ReturnType<typeof createFoldedRouteRelease>;
-	scene: ExcalidrawInitialDataState;
+	HomeDiagramEditor: ComponentType<HomeDiagramEditorProps>;
+	scene: HomeDiagramEditorProps["scene"];
 }
 
 let editorLoad: Promise<LoadedEditor> | undefined;
@@ -22,19 +16,15 @@ let editorLoad: Promise<LoadedEditor> | undefined;
 /** A failed load is forgotten so a retry starts over. */
 function loadEditor(): Promise<LoadedEditor> {
 	editorLoad ??= Promise.all([
-		import("@sketchi/editor-surface").then(({ loadExcalidraw }) => loadExcalidraw()),
-		import("@sketchi/editor-surface"),
-		import("@excalidraw/excalidraw/index.css"),
+		import("./home-diagram-editor"),
 		// @effect-diagnostics-next-line globalFetch:off -- The browser loads a public static scene alongside the lazy editor import and shares the in-flight preload.
 		fetch(HOME_DIAGRAM.scene).then((response) => {
 			if (!response.ok) throw new Error(`${HOME_DIAGRAM.scene} returned ${response.status}`);
-			return response.json() as Promise<ExcalidrawInitialDataState>;
+			return response.json() as Promise<LoadedEditor["scene"]>;
 		}),
-	]).then(([{ Excalidraw, mutateElement }, { createFoldedRouteRelease }, , scene]) => ({
-		Excalidraw,
-		releaseRoutes: () => createFoldedRouteRelease(mutateElement),
-		scene,
-	}));
+		// The image carries its own font; without the page's copy the words would flash in another one.
+		document.fonts.load("16px Excalifont").catch(() => []),
+	]).then(([{ HomeDiagramEditor }, scene]) => ({ HomeDiagramEditor, scene }));
 	editorLoad.catch(() => {
 		editorLoad = undefined;
 	});
@@ -105,10 +95,8 @@ export function HomeDiagram() {
 				/>
 				{editing ? (
 					<div className="home-diagram__editor">
-						<HomeDiagramEditor
-							Excalidraw={state.Excalidraw}
-							key={state.revision}
-							releaseRoutes={state.releaseRoutes}
+						<state.HomeDiagramEditor
+							revision={state.revision}
 							scene={state.scene}
 							width={state.width}
 						/>

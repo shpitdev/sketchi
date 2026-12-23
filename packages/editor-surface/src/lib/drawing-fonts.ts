@@ -7,7 +7,7 @@ declare global {
 }
 
 /** The URL above `fonts/`. A page serving its fonts elsewhere sets `window.EXCALIDRAW_ASSET_PATH`. */
-export const EXCALIDRAW_ASSET_PATH = "/";
+const EXCALIDRAW_ASSET_PATH = "/";
 
 export function fontUrl(file: string): string {
 	const [base = EXCALIDRAW_ASSET_PATH] = [window.EXCALIDRAW_ASSET_PATH ?? []].flat();

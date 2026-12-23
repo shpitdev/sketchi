@@ -1,2 +1,6 @@
+/fonts/Cascadia/*
+  Cache-Control: public, max-age=86400
 /fonts/Excalifont/*
   Cache-Control: public, max-age=31536000, immutable
+/fonts/Liberation/*
+  Cache-Control: public, max-age=86400

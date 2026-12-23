@@ -25,7 +25,6 @@
 						"ui"
 					]
 				},
-				"{workspaceRoot}/tools/build-config/excalidraw-fonts.ts",
 				"{workspaceRoot}/tools/storybook/families/**/*",
 				"{workspaceRoot}/apps/studio/package.json",
 				"{workspaceRoot}/apps/studio/src/**/*",

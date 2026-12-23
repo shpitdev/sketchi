@@ -1,13 +1,11 @@
 import { type StorybookConfig } from "@storybook/react-vite";
 
-import { excalidrawFonts } from "../../../build-config/excalidraw-fonts";
-
 const config: StorybookConfig = {
 	stories: [
 		"../../families/*.stories.tsx",
 		"../../../../packages/editor-surface/src/components/drawing-editor/*.stories.tsx",
 	],
-	staticDirs: ["../../../../packages/editor-surface/public"],
+	staticDirs: [{ from: "../../../../packages/drawing/fonts", to: "/fonts" }],
 	framework: {
 		name: "@storybook/react-vite",
 		options: {
@@ -17,7 +15,6 @@ const config: StorybookConfig = {
 		},
 	},
 	viteFinal: async (viteConfig) => {
-		viteConfig.plugins = [...(viteConfig.plugins ?? []), excalidrawFonts()];
 		viteConfig.resolve ??= {};
 		viteConfig.resolve.alias = {
 			"@sketchi/diagrams": new URL(

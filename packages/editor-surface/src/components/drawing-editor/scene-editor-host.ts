@@ -2,7 +2,7 @@ import { type ExcalidrawScene, storedAppState } from "@sketchi/drawing/excalidra
 import { Effect, Fiber } from "effect";
 import { BrowserHost } from "effect/ui/html";
 
-import type { EditorEvents, EditorProps } from "../../editor/editor-model";
+import type { Camera, EditorEvents, EditorProps } from "../../editor/editor-model";
 import { SceneEditor } from "../../editor/scene-editor";
 import { registerDrawingFonts } from "../../lib/drawing-fonts";
 import { openedScene, problemsText } from "../../scene/opened-scene";
@@ -39,6 +39,7 @@ export function hostSceneEditor(
 	container: HTMLElement,
 	key: string,
 	stored: ExcalidrawScene,
+	openingCamera: Camera | null,
 	settings: EditorSettings,
 	onSceneChange: (scene: ExcalidrawScene) => void,
 ): HostedEditor {
@@ -47,6 +48,7 @@ export function hostSceneEditor(
 	const propsFor = (current: EditorSettings): EditorProps => ({
 		...current,
 		keys: "focused",
+		openingCamera,
 		openingNotice: current.isReadOnly ? null : (problemsText(problems) ?? null),
 		opensFiles: "in-place",
 		resetLabel: null,

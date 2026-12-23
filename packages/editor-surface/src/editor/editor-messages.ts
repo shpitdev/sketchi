@@ -18,6 +18,7 @@ export type ImageFormat = typeof ImageFormat.Type;
 
 export const EditorMessage = UiSchema.TaggedEnum({
 	MeasuredCanvas: { viewport: Viewport },
+	PassedFrame: { milliseconds: Schema.Finite },
 	ScrolledCanvas: { by: Position },
 	ZoomedCanvas: { at: Position, factor: Schema.Finite },
 	ClickedZoom: { factor: Schema.Finite },

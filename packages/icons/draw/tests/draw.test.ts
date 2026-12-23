@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { describe, expect, it } from "@effect/vitest";
 import {
 	CloudflareAiGatewayBinding,

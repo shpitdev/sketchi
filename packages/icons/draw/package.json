@@ -21,8 +21,5 @@
 		"@sketchi/observability": "workspace:*",
 		"effect": "catalog:",
 		"@sketchi/cloudflare": "workspace:*"
-	},
-	"devDependencies": {
-		"@excalidraw/excalidraw": "0.18.1"
 	}
 }

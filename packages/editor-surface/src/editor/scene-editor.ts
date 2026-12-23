@@ -41,6 +41,7 @@ import {
 	scrolled,
 	selecting,
 	selectionConnected,
+	easedFurther,
 	stretched,
 	undone,
 	withDraftKept,
@@ -112,6 +113,7 @@ export const SceneEditor = Html.component({
 	},
 	update: {
 		MeasuredCanvas: ($, { viewport }) => to($, measured($.model, viewport, $.props)),
+		PassedFrame: ($, { milliseconds }) => to($, easedFurther($.model, milliseconds, $.props)),
 		ScrolledCanvas: ($, { by }) => to($, scrolled($.model, by)),
 		ZoomedCanvas: ($, { at, factor }) => to($, magnified($.model, factor, at)),
 		ClickedZoom: ($, { factor }) => to($, magnified($.model, factor)),
@@ -201,7 +203,12 @@ export const SceneEditor = Html.component({
 			$.evolve({ notice: (notice) => (notice?.id === id ? null : notice) }),
 	},
 	view: (h, model) => CanvasView(h, model, h.props),
-	subscriptions: ({ props }) => [
+	subscriptions: ({ model, props }) => [
+		model.easing !== null &&
+			model.viewport !== null &&
+			HtmlSubscription.onAnimationFrame((milliseconds) =>
+				EditorMessage.PassedFrame({ milliseconds }),
+			),
 		props.keys === "page" && !props.isReadOnly && HtmlSubscription.shortcuts(editShortcuts),
 	],
 });

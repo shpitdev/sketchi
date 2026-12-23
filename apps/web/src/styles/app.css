@@ -195,17 +195,16 @@
 	position: absolute;
 }
 
-.home-diagram__frame {
-	height: 100%;
+/* The image stays in view until the editor has drawn the diagram over it. */
+.home-diagram__editor:not(:has(.sketchi-editor-drawing, [role="alert"])) {
+	opacity: 0;
 }
 
-/* Excalidraw opens its dialogs (Export image, Save to, Help) in a container at
-   the end of <body>, placed for an editor that fills the page. Here the editor
-   sits partway down a scrolling page, so the container is pinned to the
-   viewport instead of the top of the document. */
-body > .excalidraw.excalidraw-modal-container {
-	inset: 0;
-	position: fixed;
+.home-diagram__editor .sketchi-excalidraw-scene-canvas {
+	border: 0;
+	border-radius: 0;
+	height: 100%;
+	min-height: 0;
 }
 
 .home-diagram__error {
