@@ -13,15 +13,10 @@ import { useCallback, useContext, useState, type KeyboardEvent, type ReactNode }
 import { IconActionBar, IconButton } from "@/components/icon-action";
 import { StudioHeader } from "@/components/studio-header";
 
-import { drawingFromScene, drawingSignature } from "./diagram-drawing";
+import { drawingFromScene, isSameDrawing } from "./diagram-drawing";
 import { deleteDrawingDraft, discardedDrawingDraft, drawingDraft } from "./drawing-drafts";
 
 type DrawingSaveStatus = "conflict" | "error" | "saved" | "saving" | "unsaved";
-
-interface LatestScene {
-	readonly scene: ExcalidrawScene;
-	readonly signature: string;
-}
 
 const SAVE_LABELS: Record<DrawingSaveStatus, string> = {
 	conflict: "Not saved",
@@ -31,10 +26,16 @@ const SAVE_LABELS: Record<DrawingSaveStatus, string> = {
 	unsaved: "Save",
 };
 
-function isSaveConflict(result: AsyncResult.AsyncResult<unknown, unknown>): boolean {
-	if (!AsyncResult.isFailure(result)) return false;
+interface SavedDrawing {
+	readonly revision: StudioRecordId;
+	/** "opening" until the canvas reports what it opened; "none" for a draft, until it is saved. */
+	readonly scene: ExcalidrawScene | "none" | "opening";
+}
+
+function saveRefusal(result: AsyncResult.AsyncResult<unknown, unknown>) {
+	if (!AsyncResult.isFailure(result)) return undefined;
 	const failed = Cause.squash(result.cause);
-	return Schema.is(StudioHttpFailure)(failed) && failed.body.status === 409;
+	return Schema.is(StudioHttpFailure)(failed) ? failed.body : undefined;
 }
 
 function useDrawingSession({
@@ -48,39 +49,35 @@ function useDrawingSession({
 }) {
 	const registry = useContext(RegistryContext);
 	const [session] = useState(() => {
-		// Excalidraw edits its elements in place and hands the same objects to every
-		// change, so a held scene always reads as current. Each scene keeps the
-		// signature it had when it arrived.
-		const latest = Atom.make<LatestScene | undefined>(
-			draft && { scene: draft, signature: drawingSignature(draft) },
-		);
-		const savedSignature = Atom.make<string | null>(draft ? "" : null);
+		const latest = Atom.make(draft);
 		// Every save creates a drawing revision. The next save names it, and drafts
 		// are kept per revision so one from an older revision is never applied unasked.
-		const openedRevision = Atom.make(drawingRevision);
+		const saved = Atom.make<SavedDrawing>({
+			revision: drawingRevision,
+			scene: draft ? "none" : "opening",
+		});
+		const isSaved = (scene: ExcalidrawScene, { scene: known }: SavedDrawing) =>
+			typeof known === "object" && isSameDrawing(scene, known);
 		const persistedDraft = drawingDraft(diagramId);
 		const save = projectsRuntime
 			.fn((_value: void, get) =>
 				Stream.fromEffect(
 					Effect.gen(function* () {
 						const scene = get(latest);
-						if (!scene) return;
-						const { signature } = scene;
-						if (signature === get(savedSignature)) return;
+						const { revision: previous } = get(saved);
+						if (!scene || isSaved(scene, get(saved))) return;
 						const id = yield* Schema.decodeUnknownEffect(StudioRecordIdSchema)(diagramId);
 						const api = yield* StudioApi;
-						const previous = get(openedRevision);
-						const saved = yield* api.projects.save({
+						const { diagram } = yield* api.projects.save({
 							params: { diagramId: id },
-							payload: drawingFromScene(scene.scene),
+							payload: drawingFromScene(scene),
 							query: { openedRevision: previous },
 						});
-						const revision = saved.diagram.drawingRevision;
-						get.set(openedRevision, revision);
-						get.set(savedSignature, signature);
+						const revision = diagram.drawingRevision;
+						get.set(saved, { revision, scene });
 						const current = get(latest);
-						if (current && current.signature !== signature)
-							get.set(persistedDraft, { drawing: drawingFromScene(current.scene), revision });
+						if (current && !isSameDrawing(current, scene))
+							get.set(persistedDraft, { drawing: drawingFromScene(current), revision });
 						yield* deleteDrawingDraft(diagramId, previous);
 					}),
 				),
@@ -90,20 +87,29 @@ function useDrawingSession({
 			(get) => get(latest),
 			(context, scene: ExcalidrawScene) => {
 				const previous = context.get(latest);
-				const signature = drawingSignature(scene);
-				context.set(latest, { scene, signature });
-				if (context.get(savedSignature) === null) {
-					context.set(savedSignature, signature);
+				context.set(latest, scene);
+				const known = context.get(saved);
+				if (known.scene === "opening") {
+					context.set(saved, { ...known, scene });
 					return;
 				}
-				if (previous?.signature === signature) return;
+				if (previous && isSameDrawing(previous, scene)) return;
 				context.set(persistedDraft, {
 					drawing:
-						!context.get(save).waiting && signature === context.get(savedSignature)
+						!context.get(save).waiting && isSaved(scene, known)
 							? undefined
 							: drawingFromScene(scene),
-					revision: context.get(openedRevision),
+					revision: known.revision,
 				});
+			},
+		);
+		const restore = Atom.writable(
+			(get) => get(latest),
+			(context, scene: ExcalidrawScene) => {
+				const { revision } = context.get(saved);
+				context.set(latest, scene);
+				context.set(saved, { revision, scene: "none" });
+				context.set(persistedDraft, { drawing: drawingFromScene(scene), revision });
 			},
 		);
 		const status = Atom.make((get): DrawingSaveStatus => {
@@ -111,22 +117,29 @@ function useDrawingSession({
 			// reads do not mount atoms, and a waiting-only branch would release the
 			// saved baseline before the request settles.
 			const scene = get(latest);
-			const persisted = get(savedSignature);
+			const known = get(saved);
 			const result = get(save);
 			if (result.waiting) return "saving";
-			if (isSaveConflict(result)) return "conflict";
-			if (!scene || scene.signature === persisted) return "saved";
+			if (saveRefusal(result)?.status === 409) return "conflict";
+			if (!scene || isSaved(scene, known)) return "saved";
 			return AsyncResult.isFailure(result) ? "error" : "unsaved";
 		});
-		return { latest, persistedDraft, save, change, status };
+		const refusal = Atom.make((get) => {
+			const result = get(save);
+			const refused = result.waiting ? undefined : saveRefusal(result);
+			return get(status) === "error" && refused?.status === 400 ? refused.message : undefined;
+		});
+		return { change, latest, persistedDraft, refusal, restore, save, status };
 	});
 	useAtomMount(session.persistedDraft);
 	const onSceneChange = useAtomSet(session.change);
+	const restore = useAtomSet(session.restore);
 	const save = useAtomSet(session.save);
 	const status = useAtomValue(session.status);
+	const refusal = useAtomValue(session.refusal);
 	const download = useCallback(
 		(fileName: string) => {
-			const scene = registry.get(session.latest)?.scene;
+			const scene = registry.get(session.latest);
 			if (!scene) return;
 			const file = createExcalidrawFile(scene, { source: window.location.origin });
 			downloadBlob(
@@ -140,6 +153,8 @@ function useDrawingSession({
 	return {
 		download,
 		onSceneChange,
+		refusal,
+		restore,
 		save: () => {
 			const current = registry.get(session.status);
 			if (current !== "saving" && current !== "conflict") save();
@@ -171,7 +186,7 @@ export function DiagramEditor({
 	scene: ExcalidrawScene;
 	title: string;
 }) {
-	const { download, onSceneChange, save, status } = useDrawingSession({
+	const { download, onSceneChange, refusal, restore, save, status } = useDrawingSession({
 		diagramId,
 		draft,
 		drawingRevision,
@@ -179,9 +194,12 @@ export function DiagramEditor({
 	const [canvas, setCanvas] = useState(() => ({ revision: diagramId, scene: draft ?? scene }));
 	const [offeredDraft, setOfferedDraft] = useState(olderDraft);
 	const dropOlderDraft = useAtomSet(discardedDrawingDraft);
-	const settleOlderDraft = (restore: boolean) => {
+	const settleOlderDraft = (isRestored: boolean) => {
 		if (!offeredDraft) return;
-		if (restore) setCanvas({ revision: `${diagramId}:restored`, scene: offeredDraft.scene });
+		if (isRestored) {
+			restore(offeredDraft.scene);
+			setCanvas({ revision: `${diagramId}:restored`, scene: offeredDraft.scene });
+		}
 		dropOlderDraft(offeredDraft.key);
 		setOfferedDraft(undefined);
 	};
@@ -223,6 +241,10 @@ export function DiagramEditor({
 					>
 						Reload
 					</button>
+				</div>
+			) : refusal ? (
+				<div className="artifact-view__notice" role="alert">
+					<p>{refusal} Your changes stay in this browser.</p>
 				</div>
 			) : offeredDraft ? (
 				<div className="artifact-view__notice" role="status">

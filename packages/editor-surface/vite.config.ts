@@ -1,32 +1,26 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
+const source = (path: string) => new URL(path, import.meta.url).pathname;
+
 export default defineConfig({
 	plugins: [react()],
 	build: {
 		outDir: "packages/editor-surface/dist",
 		lib: {
-			entry: "packages/editor-surface/src/index.ts",
+			entry: {
+				index: source("src/index.ts"),
+				"scene-editor": source("src/editor/index.ts"),
+				"scene-image": source("src/scene-image.ts"),
+			},
 			formats: ["es"],
-			fileName: "index",
 		},
 		rolldownOptions: {
 			external: [
-				"react",
-				"react-dom",
-				"@excalidraw/excalidraw",
-				"@excalidraw/excalidraw/types",
-
-				"@sketchi/drawing/excalidraw",
-				"@sketchi/diagrams",
+				/^(?:effect|react|react-dom)(?:\/|$)/u,
+				/^@excalidraw\/excalidraw(?:\/|$)/u,
+				/^@sketchi\/(?:diagrams|drawing)(?:\/|$)/u,
 			],
-		},
-	},
-	resolve: {
-		alias: {
-			"@sketchi/diagrams": new URL("../diagrams/src/", import.meta.url).pathname.slice(0, -1),
-			"@sketchi/drawing/excalidraw": new URL("../drawing/src/excalidraw/index.ts", import.meta.url)
-				.pathname,
 		},
 	},
 });

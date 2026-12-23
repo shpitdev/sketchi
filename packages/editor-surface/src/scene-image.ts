@@ -4,6 +4,8 @@ import { Effect, Schema } from "effect";
 import { Base64 } from "effect/encoding";
 import { FetchHttpClient, HttpClient } from "effect/http";
 
+import { fontUrl } from "./lib/drawing-fonts";
+
 export interface PngExportOptions {
 	readonly backgroundColor: string;
 	readonly padding: number;
@@ -25,7 +27,7 @@ const embeddedFonts = Effect.fnUntraced(function* ({ elements }: ExcalidrawScene
 	const rules = yield* Effect.forEach(
 		fontFilesFor(elements),
 		(font) =>
-			client.get(new URL(`/fonts/${font.file}`, window.location.origin)).pipe(
+			client.get(fontUrl(font.file)).pipe(
 				Effect.flatMap((response) => response.arrayBuffer),
 				Effect.map((bytes) => fontFaceRule(font, Base64.encode(new Uint8Array(bytes)))),
 			),
@@ -37,7 +39,9 @@ const embeddedFonts = Effect.fnUntraced(function* ({ elements }: ExcalidrawScene
 const svgBlob = (markup: string) => new Blob([markup], { type: "image/svg+xml" });
 
 /** An SVG file that carries its own fonts, so it looks the same wherever it opens. */
-export const sceneSvgFile = Effect.fn("Studio.scene.svgFile")(function* (scene: ExcalidrawScene) {
+export const sceneSvgFile = Effect.fn("EditorSurface.sceneSvgFile")(function* (
+	scene: ExcalidrawScene,
+) {
 	const fontCss = yield* embeddedFonts(scene);
 	return svgBlob(sceneSvg(scene, { fontCss }).markup());
 });
@@ -56,7 +60,7 @@ const loadedSvg = Effect.fnUntraced(function* (markup: string) {
 	return image;
 });
 
-const scenePng = Effect.fn("Studio.scene.png")(function* (
+const sceneCanvas = Effect.fnUntraced(function* (
 	scene: ExcalidrawScene,
 	{ backgroundColor, padding, scale: requestedScale }: PngExportOptions,
 ) {
@@ -73,9 +77,23 @@ const scenePng = Effect.fn("Studio.scene.png")(function* (
 	const context = canvas.getContext("2d");
 	if (!context) return yield* new CanvasFailure({ message: "Canvas 2D is unavailable." });
 	context.drawImage(yield* loadedSvg(markup(scale)), 0, 0);
-	return canvas.toDataURL("image/png").slice(PNG_DATA_URL.length);
+	return canvas;
 }, Effect.scoped);
 
+export const scenePngFile = Effect.fn("EditorSurface.scenePngFile")(function* (
+	scene: ExcalidrawScene,
+	options: PngExportOptions,
+) {
+	const canvas = yield* sceneCanvas(scene, options);
+	const png = yield* Effect.callback<Blob | null>((resume) =>
+		canvas.toBlob((blob) => resume(Effect.succeed(blob)), "image/png"),
+	);
+	return png ?? (yield* new CanvasFailure({ message: "The drawing is too large for a PNG." }));
+});
+
 export const scenePngBase64 = (scene: ExcalidrawScene, options: PngExportOptions) =>
-	// @effect-diagnostics-next-line strictEffectProvide:off -- The export harness calls this from a browser page, outside any runtime.
-	Effect.runPromise(scenePng(scene, options).pipe(Effect.provide(FetchHttpClient.layer)));
+	sceneCanvas(scene, options).pipe(
+		Effect.map((canvas) => canvas.toDataURL("image/png").slice(PNG_DATA_URL.length)),
+		Effect.provide(FetchHttpClient.layer),
+		Effect.runPromise,
+	);

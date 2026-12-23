@@ -7,7 +7,7 @@ import type {
 	PreparedIconImage,
 } from "@sketchi/icon-draw";
 
-import type { scenePngBase64 } from "../artifacts/scene-image";
+import type { scenePngBase64 } from "@sketchi/editor-surface/scene-image";
 
 /** Must match the catalog's look-alike render size, so features compare like for like. */
 const MEASURE_SIZE = 256;

@@ -1,0 +1,184 @@
+import { type CanvasPoint, fnv1a32 } from "@sketchi/drawing";
+import { Equal } from "effect";
+
+import {
+	isRouted,
+	joinedBy,
+	redrawnCopy,
+	withArrowListed,
+	withLabelsOnArrows,
+} from "./attached-arrows";
+import { takenIds, unusedId, withAdded, withParts } from "./scene-edits";
+import {
+	ARROW_ENDS,
+	bindingOf,
+	boundElementsOf,
+	changed,
+	containerIdOf,
+	type DrawingScene,
+	elementById,
+	frameIdOf,
+	groupIdsOf,
+	isArrow,
+	isSketchiMade,
+	NODE_PART_GROUP,
+	numberOr,
+	ownerOf,
+	replaced,
+	type SceneElement,
+} from "./scene-elements";
+
+/** The selected elements with everything that belongs to them, connectors inside a frame included. */
+export function copiedIds(scene: DrawingScene, selected: ReadonlySet<string>): ReadonlySet<string> {
+	const ids = withParts(scene, selected);
+	const isInside = (id: string | undefined) => {
+		const element = id === undefined ? undefined : elementById(scene, id);
+		const frameId = element && frameIdOf(element);
+		return frameId !== undefined && selected.has(frameId);
+	};
+	const arrows = scene.elements.flatMap((element) =>
+		isArrow(element) && ARROW_ENDS.every((end) => isInside(bindingOf(element, end)?.elementId))
+			? [element.id]
+			: [],
+	);
+	return withParts(scene, new Set([...ids, ...arrows]));
+}
+
+/** Part of a drawing, ready to insert elsewhere. */
+export const fragmentOf = (scene: DrawingScene, ids: ReadonlySet<string>): DrawingScene => ({
+	...scene,
+	elements: scene.elements.filter(({ id }) => ids.has(id)),
+});
+
+const LABEL = ":label";
+
+/** New names for whatever the drawing already uses; names that mark a part keep marking it. */
+function renaming(scene: DrawingScene, fragment: readonly SceneElement[]) {
+	const taken = takenIds(scene);
+	const claim = (wanted: string) => {
+		const id = unusedId(taken, wanted);
+		taken.add(id);
+		return id;
+	};
+	const ids = new Map<string, string>();
+	const isPart = ({ id }: SceneElement) => id.endsWith(LABEL);
+	for (const { id } of fragment.filter((element) => !isPart(element))) ids.set(id, claim(id));
+	for (const { id } of fragment.filter(isPart)) {
+		const owner = ids.get(id.slice(0, -LABEL.length));
+		ids.set(id, claim(owner === undefined ? id : `${owner}${LABEL}`));
+	}
+	const groups = new Map<string, string>();
+	const group = (name: string): string => {
+		const known = groups.get(name);
+		if (known !== undefined) return known;
+		const [suffix] = NODE_PART_GROUP.exec(name) ?? [];
+		const owner = suffix === undefined ? undefined : ids.get(name.slice(0, -suffix.length));
+		const next = owner === undefined ? claim(name) : `${owner}${suffix}`;
+		groups.set(name, next);
+		return next;
+	};
+	return { group, ids };
+}
+
+/** Adds a fragment's images, under a new name where the drawing has another image by the same one. */
+function withFiles(files: DrawingScene["files"], fragment: DrawingScene) {
+	const merged: Record<string, unknown> = { ...files };
+	const renamed = new Map<string, string>();
+	for (const { fileId } of fragment.elements) {
+		if (typeof fileId !== "string" || !Object.hasOwn(fragment.files, fileId)) continue;
+		const file = fragment.files[fileId];
+		const known = merged[fileId];
+		if (known === undefined || Equal.equals(known, file)) {
+			merged[fileId] = file;
+			continue;
+		}
+		if (renamed.has(fileId)) continue;
+		const id = unusedId(new Set(Object.keys(merged)), fileId);
+		renamed.set(fileId, id);
+		merged[id] = typeof file === "object" && file !== null ? { ...file, id } : file;
+	}
+	return { files: merged, renamed };
+}
+
+export interface Inserted {
+	readonly ids: readonly string[];
+	readonly scene: DrawingScene;
+}
+
+/**
+ * Adds a copy of the fragment, moved by `offset`. When it came `from` this same drawing, a
+ * connector whose shape was not copied joins the original shape again.
+ */
+export function insertFragment(
+	scene: DrawingScene,
+	fragment: DrawingScene,
+	offset: CanvasPoint,
+	from: DrawingScene | undefined,
+): Inserted {
+	const { group, ids } = renaming(scene, fragment.elements);
+	const { files, renamed } = withFiles(scene.files, fragment);
+	const isHere = (id: string) => from !== undefined && elementById(scene, id) !== undefined;
+	const rejoined = new Map<string, SceneElement>();
+
+	const bindingFor = (arrow: SceneElement, end: "end" | "start", keepsOriginals: boolean) => {
+		const binding = bindingOf(arrow, end);
+		if (!binding) return arrow[`${end}Binding`];
+		const elementId = ids.get(binding.elementId);
+		if (elementId !== undefined) return { ...binding, elementId };
+		return keepsOriginals && isHere(binding.elementId) ? binding : null;
+	};
+	const copies = fragment.elements.map((element): SceneElement => {
+		const id = ids.get(element.id)!;
+		const { fileId } = element;
+		const containerId = containerIdOf(element);
+		const frameId = frameIdOf(element);
+		const fields: Record<string, unknown> = {
+			boundElements: boundElementsOf(element).flatMap((bound) => {
+				const boundId = ids.get(bound.id);
+				return boundId === undefined ? [] : [{ ...bound, id: boundId }];
+			}),
+			groupIds: groupIdsOf(element).map(group),
+			id,
+			x: numberOr(element["x"], 0) + offset.x,
+			y: numberOr(element["y"], 0) + offset.y,
+		};
+		if (containerId !== undefined) fields["containerId"] = ids.get(containerId) ?? null;
+		if (frameId !== undefined)
+			fields["frameId"] = ids.get(frameId) ?? (isHere(frameId) ? frameId : null);
+		if (typeof fileId === "string" && renamed.has(fileId)) fields["fileId"] = renamed.get(fileId);
+		if (id !== element.id && isSketchiMade(element)) fields["seed"] = fnv1a32(id, "seed");
+		if (isArrow(element)) {
+			const ends = ARROW_ENDS.map((end) => bindingOf(element, end)?.elementId);
+			const joinsCopy = ends.some((joined) => joined !== undefined && ids.has(joined));
+			// A copy of a lone hand-drawn arrow joined to the same shapes would hide the original.
+			const keepsOriginals = joinsCopy || isRouted(element);
+			for (const end of ARROW_ENDS)
+				fields[`${end}Binding`] = bindingFor(element, end, keepsOriginals);
+			const isRejoined = ends.some(
+				(joined) => joined !== undefined && !ids.has(joined) && keepsOriginals && isHere(joined),
+			);
+			if (isRejoined) rejoined.set(id, element);
+		}
+		return changed(element, fields);
+	});
+
+	let next: DrawingScene = withAdded({ ...scene, files }, copies);
+	for (const [id, original] of rejoined) {
+		const copy = elementById(next, id)!;
+		const joins = joinedBy(next, copy);
+		const redrawn = redrawnCopy(next, copy, original, joinedBy(from!, original), offset);
+		const shapes = new Set([joins.start, joins.end].flatMap((shape) => (shape ? [shape.id] : [])));
+		next = withArrowListed(
+			withLabelsOnArrows(
+				replaced(next, (element) => (element.id === id ? redrawn : element)),
+				new Map([[id, copy]]),
+			),
+			id,
+			shapes,
+		);
+	}
+	return {
+		ids: copies.filter((copy) => ownerOf(next, copy) === undefined).map(({ id }) => id),
+		scene: next,
+	};
+}

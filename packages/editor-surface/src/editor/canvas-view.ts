@@ -1,0 +1,375 @@
+import { wrapTextToWidth } from "@sketchi/drawing";
+import type { Html } from "effect/ui/html";
+
+import { fontSizeOf } from "../scene/label-layout";
+import { editableText } from "../scene/scene-edits";
+import {
+	backgroundOf,
+	type Box,
+	boxOf,
+	customShapeOf,
+	drawnBoxOf,
+	type DrawingScene,
+	elementById,
+	isArrow,
+	isBindable,
+	isFrame,
+	isLine,
+	isText,
+	labelOf,
+	middleOfBox,
+} from "../scene/scene-elements";
+import { AttachCanvas } from "./attach-canvas";
+import { DrawingView } from "./drawing-view";
+import { withGesture } from "./gesture-edits";
+import { Icon, IconButton, type IconName } from "./icon-view";
+import { canvasKeyMessage, shortcutMessage, TOOL_KEYS, ZOOM_STEP } from "./keyboard";
+import { OverlayView } from "./overlay-view";
+import { CanvasRegion, RenameField } from "./editor-commands";
+import { EditorMessage as Message, type Pointer } from "./editor-messages";
+import {
+	type Camera,
+	type EditorModel,
+	type EditorProps,
+	isEdited,
+	type Tool,
+} from "./editor-model";
+
+type H = Html.H<Message>;
+
+const TOOLS: readonly { readonly icon: IconName; readonly label: string; readonly tool: Tool }[] = [
+	{ icon: "select", label: "Select", tool: "select" },
+	{ icon: "hand", label: "Pan", tool: "hand" },
+	{ icon: "rectangle", label: "Rectangle", tool: "rectangle" },
+	{ icon: "ellipse", label: "Ellipse", tool: "ellipse" },
+	{ icon: "diamond", label: "Diamond", tool: "diamond" },
+	{ icon: "connector", label: "Connector", tool: "connector" },
+];
+
+const RENAME_LEAST_WIDTH = 96;
+const RENAME_PADDING = 14;
+const PHONE_WIDTH = 620;
+
+const pointerOf = (payload: Html.PointerPayload): Pointer => ({
+	button: payload.button,
+	id: payload.pointerId,
+	isTouch: payload.pointerType === "touch",
+	shift: payload.shift,
+	x: payload.x,
+	y: payload.y,
+});
+
+const onScreen = (box: Box, camera: Camera): Box => ({
+	x: (box.x - camera.x) * camera.zoom,
+	y: (box.y - camera.y) * camera.zoom,
+	width: box.width * camera.zoom,
+	height: box.height * camera.zoom,
+});
+
+const ToolBar = (h: H, tool: Tool) =>
+	h.div
+		.class("sketchi-editor-bar sketchi-editor-tools")
+		.attrs({ "aria-label": "Drawing tools", role: "toolbar" })
+		.children(
+			TOOLS.map((entry) => {
+				const key = TOOL_KEYS[entry.tool].toUpperCase();
+				return IconButton(h, entry.icon, entry.label, { aria: key, shown: key })
+					.key(entry.tool)
+					.attr("aria-pressed", `${entry.tool === tool}`)
+					.on("click", Message.ChoseTool({ tool: entry.tool }));
+			}),
+		);
+
+const FileMenu = (h: H, isReadOnly: boolean) => {
+	const menu = h.id("downloads");
+	return [
+		!isReadOnly &&
+			IconButton(h, "open", "Open an Excalidraw file")
+				.key("open")
+				.on("click", Message.ClickedOpen()),
+		IconButton(h, "download", "Download").key("download").attr("popovertarget", menu),
+		h.div
+			.key("downloads")
+			.class("sketchi-editor-menu")
+			.attrs({ "aria-label": "Download as", id: menu, popover: "auto", role: "group" })
+			.children(
+				(
+					[
+						["PNG image", Message.ClickedImage({ format: "png" })],
+						["SVG image", Message.ClickedImage({ format: "svg" })],
+						["Excalidraw file", Message.ClickedDownload()],
+					] as const
+				).map(([label, message]) =>
+					h.button
+						.key(label)
+						.class("sketchi-editor-menu-item")
+						.attrs({ popovertarget: menu, popovertargetaction: "hide", type: "button" })
+						.on("click", message)
+						.children(label),
+				),
+			),
+	];
+};
+
+const HistoryBar = (h: H, model: EditorModel, { isReadOnly, resetLabel }: EditorProps) =>
+	h.div
+		.class("sketchi-editor-bar sketchi-editor-history")
+		.attrs({ "aria-label": isReadOnly ? "Drawing" : "Drawing and history", role: "toolbar" })
+		.children(
+			!isReadOnly && [
+				IconButton(h, "undo", "Undo", { aria: "Control+Z", shown: "Ctrl+Z" })
+					.key("undo")
+					.disabled(model.past.length === 0)
+					.on("click", Message.ClickedUndo()),
+				IconButton(h, "redo", "Redo", { aria: "Control+Shift+Z", shown: "Ctrl+Shift+Z" })
+					.key("redo")
+					.disabled(model.future.length === 0)
+					.on("click", Message.ClickedRedo()),
+				resetLabel !== null &&
+					IconButton(h, "reset", resetLabel)
+						.key("reset")
+						.disabled(!isEdited(model))
+						.on("click", Message.ClickedReset()),
+			],
+			FileMenu(h, isReadOnly),
+		);
+
+const ZoomBar = (h: H, zoom: number) =>
+	h.div
+		.class("sketchi-editor-bar sketchi-editor-zoom")
+		.attrs({ "aria-label": "Zoom", role: "toolbar" })
+		.children(
+			IconButton(h, "zoomOut", "Zoom out", { aria: "-", shown: "−" }).on(
+				"click",
+				Message.ClickedZoom({ factor: 1 / ZOOM_STEP }),
+			),
+			h.button
+				.class("sketchi-editor-zoom-level")
+				.attrs({
+					"aria-label": `Zoom ${Math.round(zoom * 100)}%, set to 100%`,
+					title: "Set to 100% (0)",
+					type: "button",
+				})
+				.on("click", Message.ClickedActualSize())
+				.children(`${Math.round(zoom * 100)}%`),
+			IconButton(h, "zoomIn", "Zoom in", { aria: "+", shown: "+" }).on(
+				"click",
+				Message.ClickedZoom({ factor: ZOOM_STEP }),
+			),
+			IconButton(h, "fit", "Fit drawing", { aria: "1", shown: "1" }).on(
+				"click",
+				Message.ClickedFit(),
+			),
+		);
+
+const SelectionBar = (h: H, model: EditorModel, scene: DrawingScene) => {
+	const { gesture, selection } = model;
+	if (selection.length === 0 || gesture._tag !== "Idle" || model.draft) return undefined;
+	const [first, second, ...others] = selection;
+	const canJoin = (id: string | undefined) => {
+		const element = id === undefined ? undefined : elementById(scene, id);
+		return element !== undefined && isBindable(element);
+	};
+	const canRename =
+		first !== undefined && second === undefined && editableText(scene, first) !== undefined;
+	const canConnect = canJoin(first) && canJoin(second) && others.length === 0;
+	return h.div
+		.class("sketchi-editor-bar sketchi-editor-selection-bar")
+		.attrs({ "aria-label": "Selection", role: "toolbar" })
+		.children(
+			canRename &&
+				IconButton(h, "rename", "Rename", { aria: "Enter", shown: "Enter" })
+					.key("rename")
+					.on("click", Message.StartedRename({ id: first })),
+			canConnect &&
+				IconButton(h, "connector", "Connect these shapes")
+					.key("connect")
+					.on("click", Message.ConnectedSelection()),
+			IconButton(h, "duplicate", "Duplicate", { aria: "Control+D", shown: "Ctrl+D" })
+				.key("duplicate")
+				.on("click", Message.DuplicatedSelection()),
+			h.button
+				.key("copy")
+				.class("sketchi-editor-bar-button")
+				.attrs({
+					"aria-keyshortcuts": "Control+C",
+					title: "Copy selection for Excalidraw (Ctrl+C)",
+					type: "button",
+				})
+				.on("click", Message.ClickedCopy())
+				.children(Icon(h, "copy"), "Copy"),
+			IconButton(h, "remove", "Delete", { aria: "Delete", shown: "Del" })
+				.key("remove")
+				.on("click", Message.DeletedSelection()),
+		);
+};
+
+const RenameBox = (h: H, model: EditorModel, scene: DrawingScene) => {
+	const { camera, draft } = model;
+	const element = draft && elementById(scene, draft.id);
+	if (!draft || !element) return undefined;
+	const label = isText(element) ? element : labelOf(scene, element.id);
+	const around = drawnBoxOf(element);
+	const isStroke = isArrow(element) || (isLine(element) && customShapeOf(element) !== "polygon");
+	const box = onScreen(
+		isStroke
+			? label
+				? boxOf(label)
+				: { ...middleOfBox(around), height: 0, width: 0 }
+			: isFrame(element)
+				? { ...around, height: 0 }
+				: around,
+		camera,
+	);
+	// Phones zoom the whole page into a field with text smaller than 16px.
+	const smallest = (model.viewport?.width ?? 0) < PHONE_WIDTH ? 16 : 13;
+	const fontSize = Math.max(smallest, (label ? fontSizeOf(label) : 14) * camera.zoom);
+	const width = Math.max(RENAME_LEAST_WIDTH, box.width);
+	const lines = wrapTextToWidth(draft.text, width - 2 * fontSize, fontSize).split("\n").length;
+	const height = Math.max(box.height, lines * fontSize * 1.35 + RENAME_PADDING);
+	return h.textarea
+		.key("rename")
+		.ref(RenameField)
+		.class("sketchi-editor-rename")
+		.attrs({ "aria-label": "Label", enterkeyhint: "done", spellcheck: "true" })
+		.style({
+			fontSize: `${fontSize}px`,
+			height: `${height}px`,
+			left: `${box.x + box.width / 2 - width / 2}px`,
+			top: `${box.y + box.height / 2 - height / 2}px`,
+			width: `${width}px`,
+		})
+		.value(draft.text)
+		.on("input", ({ value }) => Message.UpdatedDraft({ text: value }))
+		.on("blur", Message.CommittedDraft())
+		.on(
+			"keydown",
+			({ composing, key, shift }) => {
+				if (composing) return undefined;
+				if (key === "Escape") return Message.CancelledDraft();
+				return key === "Enter" && !shift ? Message.CommittedDraft() : undefined;
+			},
+			{ preventDefault: true },
+		);
+};
+
+function selectionText(scene: DrawingScene, selection: readonly string[]): string {
+	const [id, ...others] = selection;
+	const element = id === undefined ? undefined : elementById(scene, id);
+	if (!element) return "";
+	if (others.length > 0) return `${selection.length} elements selected`;
+	const kind = isArrow(element) ? "connector" : (customShapeOf(element) ?? element.type);
+	return `${kind} ${editableText(scene, element.id) ?? ""} selected`;
+}
+
+/** Shortcuts that work only while the focus is in the editor, whichever part of it has the focus. */
+const focusedShortcut = (key: Html.KeyPayload, { isReadOnly, keys }: EditorProps) =>
+	keys === "focused" ? shortcutMessage[isReadOnly ? "viewing" : "editing"](key) : undefined;
+
+const Surface = (h: H, model: EditorModel, scene: DrawingScene, props: EditorProps) => {
+	const { camera, draft, gesture, selection } = model;
+	const { isReadOnly, keys, title } = props;
+	const isPanning =
+		isReadOnly || model.tool === "hand" || model.isSpaceHeld || gesture._tag === "Panning";
+	const isDrawing = model.tool !== "select" && model.tool !== "hand";
+	return h.div
+		.ref(CanvasRegion)
+		.class("sketchi-editor-surface")
+		.class(isPanning && "sketchi-editor-surface--pan")
+		.class(isDrawing && !isPanning && "sketchi-editor-surface--draw")
+		.attrs({
+			"aria-describedby": h.id("keys"),
+			"aria-label": `${title} drawing`,
+			role: isReadOnly ? "group" : "application",
+			tabindex: "0",
+		})
+		.style({ backgroundColor: backgroundOf(scene) })
+		.onMount(
+			AttachCanvas({
+				isEdited: isEdited(model),
+				isReadOnly,
+				keys,
+				scene: model.present,
+				selection,
+			}),
+		)
+		.on("pointerdown", (payload) => Message.PressedCanvas({ pointer: pointerOf(payload) }), {
+			capturePointer: true,
+		})
+		.on("pointermove", (payload) =>
+			gesture._tag === "Idle" ? undefined : Message.MovedPointer({ pointer: pointerOf(payload) }),
+		)
+		.on("pointerup", (payload) => Message.ReleasedPointer({ pointer: pointerOf(payload) }))
+		.on("pointercancel", ({ pointerId }) => Message.LostPointer({ id: pointerId }))
+		.on("dblclick", ({ x, y }) => Message.DoublePressedCanvas({ at: { x, y } }))
+		.on(
+			"keydown",
+			(key) => canvasKeyMessage(model, key, isReadOnly) ?? focusedShortcut(key, props),
+			{ preventDefault: true },
+		)
+		.on("keyup", ({ key }) =>
+			key === " " && model.isSpaceHeld ? Message.HeldSpace({ isHeld: false }) : undefined,
+		)
+		.children(
+			h.svg
+				.class("sketchi-editor-svg")
+				.attr("aria-hidden", "true")
+				.children(
+					h.g
+						.attr("transform", `scale(${camera.zoom}) translate(${-camera.x} ${-camera.y})`)
+						.children(
+							model.viewport !== null && DrawingView(h, scene),
+							OverlayView(h, scene, draft ? [] : selection, gesture, camera.zoom),
+						),
+				),
+		);
+};
+
+const KEYS_HELP = {
+	editing:
+		"Tab moves between elements. Enter renames. Arrow keys move, and Alt with an arrow key resizes. Delete removes.",
+	viewing: "Arrow keys move the view. Plus and minus zoom.",
+};
+
+export const CanvasView = (h: H, model: EditorModel, props: EditorProps) => {
+	const { isDark, isPlain, isReadOnly } = props;
+	const { notice, selection } = model;
+	const scene = withGesture(model.present, model.gesture);
+	const canvas = h.section
+		.class("sketchi-editor")
+		.class(isDark && "sketchi-editor--dark")
+		.attr("aria-label", "Canvas")
+		.on("keydown", (key) => focusedShortcut(key, props), { preventDefault: true })
+		.children(
+			Surface(h, model, scene, props),
+			h.p
+				.class("sketchi-editor-hidden")
+				.attr("id", h.id("keys"))
+				.children(KEYS_HELP[isReadOnly ? "viewing" : "editing"]),
+			h.p
+				.class("sketchi-editor-hidden")
+				.attrs({ "aria-live": "polite" })
+				.children(selectionText(scene, selection)),
+			RenameBox(h, model, scene),
+			!isReadOnly && h.lazy(ToolBar, model.tool),
+			!isPlain && HistoryBar(h, model, props),
+			!isPlain && ZoomBar(h, model.camera.zoom),
+			SelectionBar(h, model, scene),
+			h.div
+				.class("sketchi-editor-notices")
+				.attr("role", "status")
+				.children(
+					notice &&
+						h.p
+							.key(`${notice.id}`)
+							.class("sketchi-editor-notice")
+							.class(notice.isProblem && "sketchi-editor-notice--problem")
+							.children(notice.text),
+				),
+		);
+	return isReadOnly
+		? canvas
+		: canvas
+				.dropTarget({ accepts: ["Files"], dropEffect: "copy" })
+				.on("drop", ({ files }) => Message.ChoseFiles({ files }));
+};

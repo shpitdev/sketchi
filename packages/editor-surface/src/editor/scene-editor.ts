@@ -1,0 +1,199 @@
+import { Component } from "effect/ui";
+import { Html, HtmlCommand, HtmlFiles, HtmlSubscription } from "effect/ui/html";
+
+import { problemsText, readDrawing } from "../scene/opened-scene";
+import { clipboardDrawing, excalidrawFileText, savedScene } from "../scene/scene-clipboard";
+import { CanvasView } from "./canvas-view";
+import {
+	CanvasRegion,
+	CopyText,
+	DownloadFile,
+	DownloadImage,
+	ExpireNotice,
+	ReadDrawingFile,
+	RenameField,
+} from "./editor-commands";
+import { EditorMessage } from "./editor-messages";
+import { EditorEvents, EditorModel, EditorProps, isEdited } from "./editor-model";
+import {
+	allSelected,
+	atActualSize,
+	deleted,
+	doublePressed,
+	dragged,
+	duplicated,
+	escaped,
+	fittedToView,
+	initialEditor,
+	lost,
+	magnified,
+	measured,
+	nudged,
+	pasted,
+	placedInView,
+	pressed,
+	redone,
+	released,
+	rememberingCopy,
+	renaming,
+	replacedBy,
+	restored,
+	scrolled,
+	selecting,
+	selectionConnected,
+	stretched,
+	undone,
+	withDraftKept,
+	withNotice,
+	withTool,
+} from "./editor-update";
+import { editShortcuts } from "./keyboard";
+
+type Step = Component.Step<EditorModel, EditorMessage, EditorEvents>;
+
+const focusCanvas = HtmlCommand.focus(CanvasRegion, () => Component.noop, { preventScroll: true });
+
+/** Moves to the next model, and starts what the change calls for: a timer, a field or a report. */
+function to($: Step, next: EditorModel): Step {
+	const { camera, draft, notice, present, selection } = $.model;
+	const step = $.set(next);
+	const noticed =
+		next.notice && next.notice.id !== notice?.id
+			? step.run(ExpireNotice.make({ id: next.notice.id, isProblem: next.notice.isProblem }))
+			: step;
+	const naming =
+		next.draft && next.draft.id !== draft?.id
+			? noticed.run(HtmlCommand.select(RenameField, () => Component.noop))
+			: noticed;
+	const isSame = next.present === present && next.camera === camera && next.selection === selection;
+	return isSame
+		? naming
+		: naming.emit(
+				EditorEvents.Changed({
+					camera: next.camera,
+					isEdited: isEdited(next),
+					scene: savedScene(next.present, next.original),
+					selection: next.selection,
+				}),
+			);
+}
+
+const elementCount = (count: number) => `${count} ${count === 1 ? "element" : "elements"}`;
+const copiedText = (count: number) => `Copied ${elementCount(count)}. Paste into Excalidraw.`;
+
+const fileName = (title: string) =>
+	title
+		.replaceAll(/[^\p{L}\p{N}]+/gu, "-")
+		.replaceAll(/^-+|-+$/gu, "")
+		.toLowerCase() || "drawing";
+
+/** Edits one stored Excalidraw drawing. */
+export const SceneEditor = Html.component({
+	name: "SceneEditor",
+	props: EditorProps,
+	model: EditorModel,
+	message: EditorMessage,
+	events: EditorEvents,
+}).make({
+	init: ($) => {
+		const model = initialEditor($.props);
+		const { notice } = model;
+		return notice
+			? $.set(model).run(ExpireNotice.make({ id: notice.id, isProblem: notice.isProblem }))
+			: $.set(model);
+	},
+	update: {
+		MeasuredCanvas: ($, { viewport }) => to($, measured($.model, viewport, $.props)),
+		ScrolledCanvas: ($, { by }) => to($, scrolled($.model, by)),
+		ZoomedCanvas: ($, { at, factor }) => to($, magnified($.model, factor, at)),
+		ClickedZoom: ($, { factor }) => to($, magnified($.model, factor)),
+		ClickedActualSize: ($) => to($, atActualSize($.model)),
+		ClickedFit: ($) => to($, fittedToView($.model, $.props)),
+
+		PressedCanvas: ($, { pointer }) => to($, pressed($.model, pointer, $.props)),
+		MovedPointer: ($, { pointer }) => to($, dragged($.model, pointer)),
+		ReleasedPointer: ($, { pointer }) => to($, released($.model, pointer, $.props)),
+		LostPointer: ($, { id }) => to($, lost($.model, id)),
+		DoublePressedCanvas: ($, { at }) => to($, doublePressed($.model, at, $.props)),
+		HeldSpace: ($, { isHeld }) => $.evolve({ isSpaceHeld: isHeld }),
+		PressedEscape: ($) => to($, escaped($.model)),
+
+		ChoseTool: ($, { tool }) => to($, withTool($.model, tool)).run(focusCanvas),
+		PlacedShape: ($) => to($, placedInView($.model, $.props)),
+		ClickedReset: ($) => to($, restored($.model)),
+		ClickedUndo: ($) => to($, undone($.model)),
+		ClickedRedo: ($) => to($, redone($.model)),
+
+		SelectedAll: ($) => to($, allSelected($.model)),
+		SteppedSelection: ($, { id }) => to($, selecting($.model, [id], $.props)),
+		NudgedSelection: ($, { by }) => to($, nudged($.model, by, $.props)),
+		StretchedSelection: ($, { by }) => to($, stretched($.model, by)),
+		DeletedSelection: ($) => to($, deleted($.model)).run(focusCanvas),
+		DuplicatedSelection: ($) => to($, duplicated($.model, $.props)).run(focusCanvas),
+		ConnectedSelection: ($) => to($, selectionConnected($.model)).run(focusCanvas),
+
+		StartedRename: ($, { id }) => to($, renaming($.model, id, $.props)),
+		UpdatedDraft: ($, { text }) =>
+			$.evolve({ draft: (draft) => (draft === null ? null : { ...draft, text }) }),
+		CommittedDraft: ($) =>
+			$.model.draft ? to($, withDraftKept($.model)).run(focusCanvas) : $.set($.model),
+		CancelledDraft: ($) => $.evolve({ draft: null }).run(focusCanvas),
+
+		WroteClipboard: ($, { count, isCut, text }) => {
+			const copied = withNotice(rememberingCopy($.model, text, isCut), copiedText(count));
+			return to($, isCut ? deleted(copied) : copied);
+		},
+		PastedText: ($, { text }) => to($, pasted($.model, text, $.props)),
+		PastedNothing: ($) =>
+			to($, withNotice($.model, "Pictures can't be pasted here. Copy shapes instead.", true)),
+		ClickedCopy: ($) => {
+			const { present, selection } = $.model;
+			const { count, text } = clipboardDrawing(present, new Set(selection));
+			return $.set(rememberingCopy($.model, text, false)).run(
+				CopyText.make({ done: copiedText(count), text }),
+			);
+		},
+		SucceededCopy: ($, { text }) => to($, withNotice($.model, text)),
+		FailedCopy: ($) =>
+			to($, withNotice($.model, "The browser blocked the clipboard. Press Ctrl+C instead.", true)),
+
+		ClickedOpen: ($) =>
+			$.run(
+				HtmlFiles.pick(({ files }) => EditorMessage.ChoseFiles({ files }), {
+					accept: [".excalidraw", ".json", "application/json"],
+				}),
+			),
+		ChoseFiles: ($, { files }) => {
+			const [file] = files;
+			return file ? $.run(ReadDrawingFile.make({ file })) : $.set($.model);
+		},
+		ReadFile: ($, { name, text }) => {
+			const opened = readDrawing(text);
+			if (!opened) return to($, withNotice($.model, `${name} isn't an Excalidraw drawing.`, true));
+			const problems = problemsText(opened.problems) ?? null;
+			if (opened.scene.elements.length === 0)
+				return to($, withNotice($.model, problems ?? `${name} is empty.`, true));
+			return $.props.opensFiles === "hand-over"
+				? $.emit(EditorEvents.OpenedDrawing({ name, problems, scene: opened.scene }))
+				: to($, replacedBy($.model, name, opened.scene, problems, $.props)).run(focusCanvas);
+		},
+		FailedFile: ($, { name }) => to($, withNotice($.model, `${name} could not be read.`, true)),
+		ClickedDownload: ($) =>
+			$.run(
+				DownloadFile.make({
+					name: `${fileName($.props.title)}.excalidraw`,
+					text: excalidrawFileText($.model.present),
+				}),
+			),
+		ClickedImage: ($, { format }) =>
+			$.run(DownloadImage.make({ format, name: fileName($.props.title), scene: $.model.present })),
+		FailedImage: ($) => to($, withNotice($.model, "The image could not be made.", true)),
+
+		ExpiredNotice: ($, { id }) =>
+			$.evolve({ notice: (notice) => (notice?.id === id ? null : notice) }),
+	},
+	view: (h, model) => CanvasView(h, model, h.props),
+	subscriptions: ({ props }) => [
+		props.keys === "page" && !props.isReadOnly && HtmlSubscription.shortcuts(editShortcuts),
+	],
+});

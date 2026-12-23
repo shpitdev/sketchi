@@ -1,167 +1,147 @@
+import type { CanonicalDiagram } from "@sketchi/diagrams/family-registry";
+import {
+	clipboardDrawing,
+	excalidrawFileText,
+	SceneEditor,
+} from "@sketchi/editor-surface/scene-editor";
 import { Component } from "effect/ui";
 import { Html, HtmlCommand, HtmlSubscription } from "effect/ui/html";
 
-import { excalidrawClipboard, excalidrawFileText } from "../drawing/excalidraw-export";
-import { sampleDiagram } from "../samples/sample-diagrams";
-import { CanvasView } from "./canvas-view";
+import { FIRST_SAMPLE, sampleDiagram, sampleScene } from "../samples/sample-diagrams";
 import { InspectorView } from "./inspector-view";
-import { pageShortcuts } from "./keyboard";
 import { TopBarView } from "./top-bar-view";
-import {
-	CanvasRegion,
-	CopyText,
-	DownloadFile,
-	ExpireNotice,
-	InspectorTabs,
-	RenameField,
-} from "./workspace-commands";
+import { CopyText, DownloadFile, ExpireCopy, InspectorTabs } from "./workspace-commands";
 import { WorkspaceMessage } from "./workspace-messages";
-import { drawingOf, WorkspaceModel } from "./workspace-model";
-import {
-	allSelected,
-	atActualSize,
-	deleted,
-	doublePressed,
-	dragged,
-	duplicated,
-	escaped,
-	fittedToView,
-	initialWorkspace,
-	lost,
-	magnified,
-	measured,
-	nudged,
-	pasted,
-	placedInView,
-	pressed,
-	redone,
-	released,
-	rememberingCopy,
-	renaming,
-	restored,
-	scrolled,
-	selecting,
-	selectionConnected,
-	stretched,
-	undone,
-	withDraftKept,
-	withNotice,
-	withSample,
-	withTool,
-} from "./workspace-update";
+import { drawingOf, isFile, nextFileId, type OpenDrawing, WorkspaceModel } from "./workspace-model";
 
-type Step = Component.Step<WorkspaceModel, WorkspaceMessage, never>;
-
-const focusCanvas = HtmlCommand.focus(CanvasRegion, () => Component.noop, { preventScroll: true });
-
-/** Moves to the next model, starting what the change calls for: a notice's timer or the label field. */
-function to($: Step, next: WorkspaceModel): Step {
-	const { draft, notice } = $.model;
-	const step = $.set(next);
-	const noticed =
-		next.notice && next.notice.id !== notice?.id
-			? step.run(ExpireNotice.make({ id: next.notice.id }))
-			: step;
-	return next.draft && next.draft.id !== draft?.id
-		? noticed.run(HtmlCommand.select(RenameField, () => Component.noop))
-		: noticed;
+function openedSample(diagram: CanonicalDiagram): OpenDrawing {
+	const scene = sampleScene(diagram);
+	return {
+		isEdited: false,
+		opened: scene,
+		openingNotice: null,
+		present: scene,
+		title: diagram.title,
+	};
 }
-
-const elementCount = (count: number) => `${count} ${count === 1 ? "element" : "elements"}`;
-const copiedText = (count: number) => `Copied ${elementCount(count)}. Paste into Excalidraw.`;
 
 export const Workspace = Html.component({
 	name: "Workspace",
 	model: WorkspaceModel,
 	message: WorkspaceMessage,
+	children: ({ model }) => ({
+		editors: Component.childMany<typeof SceneEditor, WorkspaceMessage, "Changed" | "OpenedDrawing">(
+			SceneEditor,
+			{
+				keys: Object.keys(model.drawings),
+				props: (id) => {
+					const { opened, openingNotice, title } = model.drawings[id]!;
+					return {
+						isDark: false,
+						isPlain: false,
+						isReadOnly: false,
+						keys: id === model.drawingId ? ("page" as const) : ("none" as const),
+						openingNotice,
+						opensFiles: "hand-over" as const,
+						resetLabel: isFile(id) ? "Reset file" : "Reset sample",
+						scene: opened,
+						title,
+					};
+				},
+				onEmit: {
+					Changed: ({ isEdited, scene }, id) =>
+						WorkspaceMessage.ChangedDrawing({ id, isEdited, scene }),
+					OpenedDrawing: ({ name, problems, scene }) =>
+						WorkspaceMessage.OpenedFile({ name, problems, scene }),
+				},
+			},
+		),
+	}),
 }).make({
-	init: initialWorkspace,
+	init: () => ({
+		copy: null,
+		drawingId: FIRST_SAMPLE.id,
+		drawings: { [FIRST_SAMPLE.id]: openedSample(FIRST_SAMPLE) },
+		inspectorTab: "overview",
+		isInspectorOpen: false,
+	}),
 	update: {
-		MeasuredCanvas: ($, { isWide, viewport }) => to($, measured($.model, viewport, isWide)),
-		ScrolledCanvas: ($, { by }) => to($, scrolled($.model, by)),
-		ZoomedCanvas: ($, { at, factor }) => to($, magnified($.model, factor, at)),
-		ClickedZoom: ($, { factor }) => to($, magnified($.model, factor)),
-		ClickedActualSize: ($) => to($, atActualSize($.model)),
-		ClickedFit: ($) => to($, fittedToView($.model)),
-
-		PressedCanvas: ($, { pointer }) => to($, pressed($.model, pointer)),
-		MovedPointer: ($, { pointer }) => to($, dragged($.model, pointer)),
-		ReleasedPointer: ($, { pointer }) => to($, released($.model, pointer)),
-		LostPointer: ($, { id }) => to($, lost($.model, id)),
-		DoublePressedCanvas: ($, { at }) => to($, doublePressed($.model, at)),
-		HeldSpace: ($, { isHeld }) => $.evolve({ isSpaceHeld: isHeld }),
-		PressedEscape: ($) => to($, escaped($.model)),
-
-		ChoseTool: ($, { tool }) => to($, withTool($.model, tool)).run(focusCanvas),
-		PlacedShape: ($) => to($, placedInView($.model)),
-		ChoseSample: ($, { id }) => to($, withSample($.model, id)),
-		ClickedReset: ($) => to($, restored($.model)),
-		ClickedUndo: ($) => to($, undone($.model)),
-		ClickedRedo: ($) => to($, redone($.model)),
-
-		SelectedAll: ($) => to($, allSelected($.model)),
-		SteppedSelection: ($, { id }) => to($, selecting($.model, [id])),
-		NudgedSelection: ($, { by }) => to($, nudged($.model, by)),
-		StretchedSelection: ($, { by }) => to($, stretched($.model, by)),
-		DeletedSelection: ($) => to($, deleted($.model)).run(focusCanvas),
-		DuplicatedSelection: ($) => to($, duplicated($.model)).run(focusCanvas),
-		ConnectedSelection: ($) => to($, selectionConnected($.model)).run(focusCanvas),
-
-		StartedRename: ($, { id }) => to($, renaming($.model, id)),
-		UpdatedDraft: ($, { text }) =>
-			$.evolve({ draft: (draft) => (draft === null ? null : { ...draft, text }) }),
-		CommittedDraft: ($) =>
-			$.model.draft ? to($, withDraftKept($.model)).run(focusCanvas) : $.set($.model),
-		CancelledDraft: ($) => $.evolve({ draft: null }).run(focusCanvas),
-
-		WroteClipboard: ($, { count, isCut, text }) => {
-			const copied = withNotice(rememberingCopy($.model, text, isCut), copiedText(count));
-			return to($, isCut ? deleted(copied) : copied);
+		MeasuredWindow: ($, { isWide }) => $.evolve({ isInspectorOpen: isWide }),
+		ChoseDrawing: ($, { id }) => {
+			const { drawings } = $.model;
+			const diagram = sampleDiagram(id);
+			const drawing = drawings[id] ?? (diagram && openedSample(diagram));
+			return drawing
+				? $.set({ ...$.model, drawingId: id, drawings: { ...drawings, [id]: drawing } })
+				: $.set($.model);
 		},
-		PastedText: ($, { text }) => to($, pasted($.model, text)),
-		ClickedCopy: ($, { isWholeDrawing }) => {
-			const model = isWholeDrawing ? { ...$.model, selection: [] } : $.model;
-			const { count, text } = excalidrawClipboard(
-				drawingOf(model).present,
-				new Set(model.selection),
+		ChangedDrawing: ($, { id, isEdited, scene }) => {
+			const { drawings } = $.model;
+			const drawing = drawings[id];
+			return !drawing || (drawing.present === scene && drawing.isEdited === isEdited)
+				? $.set($.model)
+				: $.set({
+						...$.model,
+						drawings: { ...drawings, [id]: { ...drawing, isEdited, present: scene } },
+					});
+		},
+		OpenedFile: ($, { name, problems, scene }) => {
+			const id = nextFileId($.model);
+			const drawing = {
+				isEdited: false,
+				opened: scene,
+				openingNotice: problems,
+				present: scene,
+				title: name.replace(/\.(?:excalidraw|json)$/iu, ""),
+			};
+			return $.set({
+				...$.model,
+				drawingId: id,
+				drawings: { ...$.model.drawings, [id]: drawing },
+				inspectorTab: $.model.inspectorTab === "document" ? "overview" : $.model.inspectorTab,
+			});
+		},
+
+		ClickedCopy: ($, { target }) => {
+			const { present } = drawingOf($.model);
+			const text =
+				target === "drawing"
+					? clipboardDrawing(present, new Set()).text
+					: JSON.stringify(sampleDiagram($.model.drawingId), null, 2);
+			return $.run(CopyText.make({ target, text }));
+		},
+		FinishedCopy: ($, copy) =>
+			$.evolve({ copy: { isDone: copy.isDone, target: copy.target } }).run(ExpireCopy.make()),
+		ExpiredCopy: ($) => $.evolve({ copy: null }),
+		ClickedDownload: ($) => {
+			const { present, title } = drawingOf($.model);
+			const name = isFile($.model.drawingId) ? title : $.model.drawingId;
+			return $.run(
+				DownloadFile.make({ name: `${name}.excalidraw`, text: excalidrawFileText(present) }),
 			);
-			const { clipboard } = rememberingCopy(model, text, false);
-			return $.evolve({ clipboard }).run(CopyText.make({ done: copiedText(count), text }));
 		},
-		ClickedCopyDocument: ($) =>
-			$.run(
-				CopyText.make({
-					done: "Copied the source document.",
-					text: JSON.stringify(sampleDiagram($.model.sampleId), null, 2),
-				}),
-			),
-		SucceededCopy: ($, { text }) => to($, withNotice($.model, text)),
-		FailedCopy: ($) =>
-			to($, withNotice($.model, "The browser blocked the clipboard. Press Ctrl+C instead.", true)),
-		ClickedDownload: ($) =>
-			$.run(
-				DownloadFile.make({
-					name: `${$.model.sampleId}.excalidraw`,
-					text: excalidrawFileText(drawingOf($.model).present),
-				}),
-			),
 
 		ToggledInspector: ($) => $.evolve({ isInspectorOpen: (isOpen) => !isOpen }),
 		ChoseInspectorTab: ($, { tab }) =>
 			$.evolve({ inspectorTab: tab }).run(
 				HtmlCommand.focus(InspectorTabs[tab], () => Component.noop),
 			),
-		ExpiredNotice: ($, { id }) =>
-			$.evolve({ notice: (notice) => (notice?.id === id ? null : notice) }),
 	},
 	view: (h, model) =>
 		h.main
-			.class("editor")
+			.class("workspace")
 			.children(
 				TopBarView(h, model),
 				h.div
-					.class("editor-body")
-					.children(CanvasView(h, model), model.isInspectorOpen && InspectorView(h, model)),
+					.class("workspace-body")
+					.children(
+						h.children.editors(model.drawingId),
+						model.isInspectorOpen && InspectorView(h, model),
+					),
 			),
-	subscriptions: () => [HtmlSubscription.shortcuts(pageShortcuts)],
+	subscriptions: () => [
+		HtmlSubscription.onMediaQuery("(min-width: 901px)", (isWide) =>
+			WorkspaceMessage.MeasuredWindow({ isWide }),
+		),
+	],
 });

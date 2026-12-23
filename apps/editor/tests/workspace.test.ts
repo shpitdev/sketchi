@@ -1,66 +1,54 @@
-import { expect, it } from "@effect/vitest";
+import { it } from "@effect/vitest";
+import {
+	type DrawingScene,
+	EditorEvents,
+	excalidrawFileText,
+	SceneEditor,
+} from "@sketchi/editor-surface/scene-editor";
 import { Effect } from "effect";
+import { Component } from "effect/ui";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
-import { Locator } from "effect/ui/testing";
 
-import { labelOf } from "../src/drawing/canvas-edits";
-import { FIRST_SAMPLE_ID, sampleCanvas } from "../src/samples/sample-diagrams";
-import { AttachCanvas } from "../src/workspace/attach-canvas";
+import { FIRST_SAMPLE, sampleScene } from "../src/samples/sample-diagrams";
+import { DownloadFile } from "../src/workspace/workspace-commands";
 import { Workspace } from "../src/workspace/workspace";
-import { WorkspaceMessage } from "../src/workspace/workspace-messages";
 
-const surface = HtmlLocator.role("application");
-const samples = HtmlLocator.role("combobox", { name: "Sample diagram" });
-const undo = HtmlLocator.role("button", { name: "Undo" });
+const drawings = HtmlLocator.role("combobox", { name: "Drawing" });
+const download = HtmlLocator.role("button", { name: "Download .excalidraw" });
 
-function connectedShape() {
-	const canvas = sampleCanvas(FIRST_SAMPLE_ID);
-	const connector = canvas.elements.find((element) => element.type === "arrow")!;
-	const shape = canvas.elements.find(
-		(element) => element.type === "node" && element.nodeId === connector.sourceNodeId,
-	);
-	if (shape?.type !== "node") throw new Error("The sample has no connected shape.");
-	return { connector, label: labelOf(canvas, shape.id)!, shape };
-}
-
-it.effect("keeps a drag and its connector through a sample switch, then undoes it", () =>
+it.effect("keeps each drawing's edits when another one or a file is opened", () =>
 	Effect.gen(function* () {
-		const { connector, label, shape } = connectedShape();
-		const scene = (yield* HtmlScene.make(Workspace, {})).mounted(
-			AttachCanvas,
-			WorkspaceMessage.MeasuredCanvas({
-				isWide: true,
-				viewport: { x: 0, y: 0, width: 1200, height: 800 },
+		const scene = sampleScene(FIRST_SAMPLE);
+		const edited: DrawingScene = { ...scene, elements: scene.elements.slice(0, 3) };
+		const file: DrawingScene = { ...scene, elements: scene.elements.slice(0, 1) };
+		const workspace = yield* HtmlScene.make(Workspace, {});
+		const expectDownload = (name: string, shown: DrawingScene) =>
+			workspace
+				.click(download)
+				.expectHas(
+					DownloadFile.make({ name: `${name}.excalidraw`, text: excalidrawFileText(shown) }),
+				)
+				.resolve(DownloadFile, Component.noop);
+
+		workspace.childEmit(
+			SceneEditor,
+			FIRST_SAMPLE.id,
+			EditorEvents.Changed({
+				camera: { x: 0, y: 0, zoom: 1 },
+				isEdited: true,
+				scene: edited,
+				selection: [],
 			}),
 		);
-		const placeOf = (id: string) =>
-			scene.get(Locator.attr("data-element", id)).attrs?.["transform"];
-		const places = () => [shape.id, label.id, connector.id].map(placeOf);
-		const camera = scene.get(Locator.attr("transform", /^scale/u)).attrs?.["transform"];
-		const [zoom, left, top] = camera!.match(/-?[\d.]+/gu)!.map(Number) as [number, number, number];
-		const at = (dx: number, dy: number) => ({
-			button: 0,
-			pointerId: 1,
-			pointerType: "mouse",
-			shift: false,
-			x: (shape.x + shape.width / 2 + left) * zoom + dx,
-			y: (shape.y + 6 + top) * zoom + dy,
-		});
+		workspace.childEmit(
+			SceneEditor,
+			FIRST_SAMPLE.id,
+			EditorEvents.OpenedDrawing({ name: "plan.excalidraw", problems: null, scene: file }),
+		);
+		expectDownload("plan", file);
 
-		const before = places();
-		scene
-			.fire(surface, "pointerdown", at(0, 0))
-			.fire(surface, "pointermove", at(-60, -40))
-			.fire(surface, "pointerup", at(-60, -40));
-		const dragged = places();
-		for (const [index, place] of dragged.entries()) expect(place).not.toBe(before[index]);
-
-		scene.change(samples, "mobile-login");
-		expect(scene.query(Locator.attr("data-element", shape.id))).toBeUndefined();
-		scene.change(samples, FIRST_SAMPLE_ID);
-		expect(places()).toEqual(dragged);
-
-		scene.click(undo);
-		expect(places()).toEqual(before);
+		workspace.change(drawings, "mobile-login");
+		workspace.change(drawings, FIRST_SAMPLE.id);
+		expectDownload(FIRST_SAMPLE.id, edited);
 	}),
 );
