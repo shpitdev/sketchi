@@ -114,7 +114,7 @@ export function unionOf(boxes: readonly Box[]): Box | undefined {
 	return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
-const boxAround = (points: readonly CanvasPoint[]) =>
+export const boxAround = (points: readonly CanvasPoint[]) =>
 	unionOf(points.map(({ x, y }) => ({ x, y, width: 0, height: 0 })));
 
 export const middleOfBox = ({ height, width, x, y }: Box): CanvasPoint => ({
