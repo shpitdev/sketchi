@@ -1,3 +1,5 @@
+import { Predicate } from "effect";
+
 import type { ExcalidrawElement } from "../excalidraw/scene";
 import { estimateTextWidth, wrapTextToWidth } from "../geometry/text-metrics";
 import { type DrawnElement, isDrawnElement, type Point } from "./drawn-element";
@@ -14,9 +16,10 @@ import {
 const NATIVE_WRAP = { arrowShare: 0.7, letters: 11 } as const;
 const STEP = 4;
 const MOST_PLACES = 240;
+const MOST_SEARCHES = 2;
 const ROOM = { arrowhead: 32, bend: 12, otherArrow: 5 } as const;
 const SHARP_TURN = Math.PI / 6;
-const LOOP_SHARE = 1 / 3;
+const LOOP_SHARE = 0.35;
 const TIGHTNESS_COST = 15;
 const COVERABLE = new Set([
 	"diamond",
@@ -46,8 +49,16 @@ interface Run {
 
 interface LooseLabel {
 	readonly arrow: Arrow;
+	readonly returns: boolean;
 	readonly label: DrawnElement;
 	readonly size: Size;
+}
+
+interface PlacedLabel {
+	readonly box: Bounds;
+	readonly candidate: LooseLabel;
+	readonly searches: number;
+	readonly share: number;
 }
 
 const boundsAt = ([x, y]: Point, { height, width }: Size): Bounds => ({
@@ -118,8 +129,20 @@ const sharpTurns = (route: readonly Point[]) =>
 		return Math.min(bend, 2 * Math.PI - bend) > SHARP_TURN;
 	});
 
-/** Whether an arrow ends near where it starts. A copy without the loop's shape has no bindings to tell by. */
-function isLoop(route: readonly Point[]): boolean {
+/** The shape an arrow's end is attached to. */
+const boundShape = (binding: unknown) =>
+	Predicate.hasProperty(binding, "elementId") && Predicate.isString(binding.elementId)
+		? binding.elementId
+		: "";
+
+/**
+ * Whether an arrow returns to the shape it leaves. One copied without that shape has no bindings,
+ * and is told by ending near where it starts.
+ */
+function returnsToStart(arrow: Arrow, { endBinding, startBinding }: ExcalidrawElement): boolean {
+	const shape = boundShape(startBinding);
+	if (shape !== "" && shape === boundShape(endBinding)) return true;
+	const route = routeOf(arrow);
 	const [from, to] = [route[0]!, route.at(-1)!];
 	return Math.hypot(to[0] - from[0], to[1] - from[1]) < lengthOf(route) * LOOP_SHARE;
 }
@@ -140,8 +163,9 @@ function sizeOnArrow(label: DrawnElement, typed: string, arrow: Arrow): Size {
 
 /** The share of its arrow at which a label reads best, or undefined where it would hide something. */
 function clearestShare(
-	{ arrow, label, size }: LooseLabel,
-	taken: readonly Bounds[],
+	{ arrow, returns, label, size }: LooseLabel,
+	shapes: readonly Bounds[],
+	words: readonly Bounds[],
 	runs: readonly Run[],
 ): number | undefined {
 	const route = routeOf(arrow);
@@ -153,7 +177,8 @@ function clearestShare(
 		right: right + size.width / 2,
 		top: top - size.height / 2,
 	};
-	const nearBoxes = taken.filter((box) => overlaps(reach, box));
+	const nearShapes = shapes.filter((box) => overlaps(reach, box));
+	const nearWords = words.filter((box) => overlaps(reach, box));
 	const nearRuns = runs.filter(
 		({ arrowId, bounds }) =>
 			arrowId !== arrow.id && overlaps(grown(reach, ROOM.otherArrow), bounds),
@@ -162,7 +187,7 @@ function clearestShare(
 	const end = route.at(-1)!;
 	const turns = sharpTurns(route);
 	const bends = [route[0]!, ...turns];
-	const loopTurns = isLoop(route) ? turns : [];
+	const loopTurns = returns ? turns : [];
 	const steps = Math.min(MOST_PLACES, Math.max(2, Math.ceil(lengthOf(route) / STEP)));
 	const shares = Array.from({ length: steps + 1 }, (_, step) => step / steps);
 	const places = pointsAlong(path, shares)
@@ -177,39 +202,46 @@ function clearestShare(
 		})
 		.toSorted((a, b) => a.cost - b.cost);
 	const isClear = (box: Bounds) =>
-		!nearBoxes.some((other) => overlaps(box, other) && !encloses(other, box)) &&
+		!nearShapes.some((shape) => overlaps(box, shape) && !encloses(shape, box)) &&
+		!nearWords.some((other) => overlaps(box, other)) &&
 		!nearRuns.some((run) => isCrossedBy(grown(box, ROOM.otherArrow), run)) &&
 		!loopTurns.some((turn) => gapTo(box, turn) < ROOM.bend);
 	return places.find(({ box }) => isClear(box))?.share;
 }
 
 /**
- * Where each label goes on its arrow, by label id. One with no clear place stays beside its arrow,
- * so the rest are placed again around it.
+ * Where each label goes on its arrow, by label id. One with no clear place stays beside its arrow
+ * and displaces the labels already placed there. Each label is searched for at most `MOST_SEARCHES`
+ * times, so labels that keep displacing each other cannot make a large drawing slow to export.
  */
 function clearPositions(
 	loose: readonly LooseLabel[],
-	covered: readonly Bounds[],
+	shapes: readonly Bounds[],
+	words: readonly Bounds[],
 	runs: readonly Run[],
 ): ReadonlyMap<string, number> {
-	const positions = new Map<string, number>();
-	const taken = [...covered];
+	const placed = new Map<string, PlacedLabel>();
 	const beside: Bounds[] = [];
-	for (const candidate of loose) {
+	const waiting = loose.map((candidate) => ({ candidate, searches: 0 }));
+	for (const { candidate, searches } of waiting) {
 		const { arrow, label, size } = candidate;
-		const position = clearestShare(candidate, taken, runs);
-		if (position === undefined) {
-			const drawn = elementBounds(label);
-			beside.push(drawn);
-			taken.push(drawn);
+		const taken = [...words, ...beside, ...Array.from(placed.values(), ({ box }) => box)];
+		const share =
+			searches < MOST_SEARCHES ? clearestShare(candidate, shapes, taken, runs) : undefined;
+		if (share !== undefined) {
+			const box = boundsAt(lineLabelCenter(arrow, share), size);
+			placed.set(label.id, { box, candidate, searches: searches + 1, share });
 			continue;
 		}
-		taken.push(boundsAt(lineLabelCenter(arrow, position), size));
-		positions.set(label.id, position);
+		const drawn = elementBounds(label);
+		beside.push(drawn);
+		for (const [id, displaced] of placed) {
+			if (!overlaps(displaced.box, drawn)) continue;
+			placed.delete(id);
+			waiting.push(displaced);
+		}
 	}
-	if (beside.length === 0) return positions;
-	const placed = loose.filter(({ label }) => positions.has(label.id));
-	return clearPositions(placed, [...covered, ...beside], runs);
+	return new Map(Array.from(placed, ([id, { share }]) => [id, share]));
 }
 
 function looseLabels(
@@ -217,13 +249,21 @@ function looseLabels(
 	drawn: ReadonlyMap<string, DrawnElement>,
 ): readonly LooseLabel[] {
 	const held = new Set(elements.map(({ containerId }) => containerId));
+	const stored = new Map(elements.map((element) => [element.id, element]));
 	return elements.flatMap(({ id, originalText }) => {
 		const label = drawn.get(id);
 		if (label?.type !== "text" || label.containerId || !id.endsWith(":label")) return [];
 		const arrow = drawn.get(id.slice(0, -":label".length));
 		if (!arrow || !isArrow(arrow) || arrow.angle || held.has(arrow.id)) return [];
 		const typed = typeof originalText === "string" ? originalText : (label.text ?? "");
-		return [{ arrow, label, size: sizeOnArrow(label, typed, arrow) }];
+		return [
+			{
+				arrow,
+				returns: returnsToStart(arrow, stored.get(arrow.id)!),
+				label,
+				size: sizeOnArrow(label, typed, arrow),
+			},
+		];
 	});
 }
 
@@ -243,14 +283,15 @@ export function withNativeArrowLabels<
 	const loose = looseLabels(scene.elements, drawn);
 	if (loose.length === 0) return scene;
 	const looseIds = new Set(loose.map(({ label }) => label.id));
-	const covered: Bounds[] = [];
+	const shapes: Bounds[] = [];
+	const words: Bounds[] = [];
 	const runs: Run[] = [];
 	for (const element of drawn.values()) {
 		if (COVERABLE.has(element.type) && !looseIds.has(element.id))
-			covered.push(elementBounds(element));
+			(element.type === "text" ? words : shapes).push(elementBounds(element));
 		if (isArrow(element)) runs.push(...runsOf(element));
 	}
-	const positions = clearPositions(loose, covered, runs);
+	const positions = clearPositions(loose, shapes, words, runs);
 	const labels = new Map(
 		loose.flatMap(({ arrow, label }) =>
 			positions.has(label.id) ? [[arrow.id, label.id] as const] : [],
