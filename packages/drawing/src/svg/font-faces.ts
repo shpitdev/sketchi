@@ -42,7 +42,22 @@ const CASCADIA_FILE: FontFile = {
 	file: "Cascadia/CascadiaCode-Regular.woff2",
 	unicodeRange: "U+0-10ffff",
 };
-const CASCADIA_NUMBER = 3;
+const LIBERATION_FILE: FontFile = {
+	family: "Liberation Sans",
+	file: "Liberation/LiberationSans-Regular.woff2",
+	unicodeRange: "U+0-10ffff",
+};
+
+/** The one-file fonts, by the font numbers Excalidraw gives them. */
+const PLAIN_FILES = [
+	{ file: CASCADIA_FILE, fontNumbers: [3] },
+	{ file: LIBERATION_FILE, fontNumbers: [2, 9] },
+];
+
+export const FONT_FILES: readonly FontFile[] = [
+	...EXCALIFONT_FILES,
+	...PLAIN_FILES.map(({ file }) => file),
+];
 
 const ranges = new Map(
 	EXCALIFONT_FILES.map(({ file, unicodeRange }) => [
@@ -76,10 +91,12 @@ export function fontFilesFor(elements: readonly TextSource[], title = ""): FontF
 		return typeof words === "string" ? [words] : [];
 	});
 	const glyphs = [...new Set([title, "Frame", ...written].join(""))];
-	const usesCascadia = elements.some(({ fontFamily }) => fontFamily === CASCADIA_NUMBER);
+	const usedNumbers = new Set(elements.map(({ fontFamily }) => fontFamily));
 	return [
 		...EXCALIFONT_FILES.filter((file) => glyphs.some((glyph) => covers(file, glyph))),
-		...(usesCascadia ? [CASCADIA_FILE] : []),
+		...PLAIN_FILES.filter(({ fontNumbers }) =>
+			fontNumbers.some((fontNumber) => usedNumbers.has(fontNumber)),
+		).map(({ file }) => file),
 	];
 }
 
