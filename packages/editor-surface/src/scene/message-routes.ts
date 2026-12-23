@@ -14,6 +14,8 @@ export interface FollowingMessage {
 const LEAST_RUN = 14;
 const LEAST_APART = 24;
 const LOOP_REACH = 24;
+const LEAST_LOOP = 8;
+const SMALL_BAR = 32;
 const SIDE_MARGIN = 4;
 
 type Pair = readonly [source: number, target: number];
@@ -74,13 +76,38 @@ function leadingEnd({ after, before }: FollowingMessage): 0 | 1 {
 	return isSameSize(before[0], after[0]) ? 0 : 1;
 }
 
-/** Fits heights, given from the top down, into a span without letting them swap or meet. */
-function fitted(heights: readonly number[], low: number, high: number): number[] {
-	const share = (high - low) / Math.max(1, heights.length - 1);
-	const apart = heights.map((height, index) =>
-		index === 0 ? 0 : Math.min(LEAST_APART, share, height - heights[index - 1]!),
+interface Slide {
+	readonly index: number;
+	readonly lead: 0 | 1;
+	readonly led: number;
+	/** How far down its shape the sliding end was. */
+	readonly was: number;
+}
+
+type Span = readonly [low: number, high: number];
+
+/** The part of a shape between the messages that stay, for the slides that were between them. */
+function spanBetween(
+	slides: readonly Slide[],
+	{ height, y }: ConnectorEnd,
+	fixed: readonly number[],
+): Span {
+	const margin = Math.min(SIDE_MARGIN, height / 4);
+	const [first, last] = [slides[0]!.was, slides.at(-1)!.was];
+	const above = Math.max(...fixed.filter((place) => place < first));
+	const below = Math.min(...fixed.filter((place) => place >= first));
+	const low = Math.max(y + margin, above + Math.min(LEAST_APART, first - above));
+	const high = Math.min(y + height - margin, below - Math.min(LEAST_APART, below - last));
+	return low <= high ? [low, high] : [(low + high) / 2, (low + high) / 2];
+}
+
+/** Fits places, given from the top down, into a span without letting them swap or meet. */
+function fitted(slides: readonly Slide[], wanted: readonly number[], [low, high]: Span): number[] {
+	const share = (high - low) / Math.max(1, slides.length - 1);
+	const apart = slides.map(({ was }, index) =>
+		index === 0 ? 0 : Math.min(LEAST_APART, share, was - slides[index - 1]!.was),
 	);
-	const placed = [...heights];
+	const placed = [...wanted];
 	let limit = high;
 	for (let index = placed.length - 1; index >= 0; index -= 1) {
 		placed[index] = Math.min(placed[index]!, limit);
@@ -94,11 +121,34 @@ function fitted(heights: readonly number[], low: number, high: number): number[]
 	return placed;
 }
 
-interface Slide {
-	readonly index: number;
-	readonly led: number;
-	readonly lead: 0 | 1;
-	readonly wanted: number;
+/** Slides whose shape keeps the same messages above and below them, from the top down. */
+function betweenFixed(slides: readonly Slide[], fixed: readonly number[]): Slide[][] {
+	const groups = new Map<number, Slide[]>();
+	for (const slide of slides.toSorted((a, b) => a.was - b.was || a.led - b.led)) {
+		const above = fixed.filter((place) => place < slide.was).length;
+		groups.set(above, [...(groups.get(above) ?? []), slide]);
+	}
+	return [...groups.values()];
+}
+
+/** Keeps a loop open: ends at one height would leave a flat line that no longer reads as one. */
+const openedFrom = (led: number, place: number, [low, high]: Span) => {
+	if (Math.abs(place - led) >= LEAST_LOOP) return place;
+	return led + LEAST_LOOP <= high || led - LEAST_LOOP < low ? led + LEAST_LOOP : led - LEAST_LOOP;
+};
+
+/**
+ * Both ends of a self-call go with their own shapes. Its return ends in the middle of a small bar,
+ * so that end can make way for the other one and still find its place again.
+ */
+function selfCallHeights({ after, before }: FollowingMessage, heights: Pair): Pair {
+	const [source, target] = heights;
+	const [from, bar] = [source + after[0].y - before[0].y, after[1]];
+	const middle = bar.y + bar.height / 2;
+	const own = target + bar.y - before[1].y;
+	const to = bar.height <= SMALL_BAR && Math.abs(own - middle) <= LEAST_LOOP ? middle : own;
+	if (Math.abs(to - from) >= LEAST_LOOP) return [from, to];
+	return [from, to >= from ? from + LEAST_LOOP : from - LEAST_LOOP];
 }
 
 function drawnMessage(message: FollowingMessage, [from, to]: Pair): Route {
@@ -122,37 +172,50 @@ function drawnMessage(message: FollowingMessage, [from, to]: Pair): Route {
 /**
  * Draws messages again after an edit. The end on a shape that moved keeps its place on it, and the
  * other slides along its own shape to stay level, so moving the shape back restores every message.
+ * It never passes a message that stays; `fixed` holds the heights of those by shape.
  * A route that is not a message's own straight line or loop is left undefined.
  */
-export function messageRoutes(messages: readonly FollowingMessage[]): (Route | undefined)[] {
+export function messageRoutes(
+	messages: readonly FollowingMessage[],
+	fixed: ReadonlyMap<string, readonly number[]>,
+): (Route | undefined)[] {
 	const routes: (Route | undefined)[] = messages.map(() => undefined);
 	const slides = new Map<string, Slide[]>();
 	for (const [index, message] of messages.entries()) {
 		const heights = heightsOf(message);
 		if (!heights) continue;
-		const { after, before } = message;
+		const { after, before, isSelfCall } = message;
+		if (isSelfCall) {
+			routes[index] = drawnMessage(message, selfCallHeights(message, heights));
+			continue;
+		}
 		const lead = leadingEnd(message);
 		const other = lead === 0 ? 1 : 0;
 		const led = heights[lead] + after[lead].y - before[lead].y;
-		const wasStraight = straightSides(message, before) !== undefined;
-		const isStraight = straightSides(message, after) !== undefined;
-		const wanted = isStraight ? led : wasStraight ? led + LOOP_REACH : heights[other];
 		const { id } = after[other];
-		slides.set(id, [...(slides.get(id) ?? []), { index, lead, led, wanted }]);
+		slides.set(id, [...(slides.get(id) ?? []), { index, lead, led, was: heights[other] }]);
 	}
-	for (const onShape of slides.values()) {
-		const inOrder = onShape.toSorted((a, b) => a.wanted - b.wanted);
-		const { after } = messages[inOrder[0]!.index]!;
-		const { height, y } = after[inOrder[0]!.lead === 0 ? 1 : 0];
-		const margin = Math.min(SIDE_MARGIN, height / 4);
-		const places = fitted(
-			inOrder.map(({ wanted }) => wanted),
-			y + margin,
-			y + height - margin,
-		);
-		for (const [at, { index, lead, led }] of inOrder.entries()) {
-			const place = places[at]!;
-			routes[index] = drawnMessage(messages[index]!, lead === 0 ? [led, place] : [place, led]);
+	for (const [id, onShape] of slides) {
+		const staying = fixed.get(id) ?? [];
+		for (const between of betweenFixed(onShape, staying)) {
+			const [{ index: first, lead: firstLead }] = between as [Slide];
+			const shape = messages[first]!.after[firstLead === 0 ? 1 : 0];
+			const span = spanBetween(between, shape, staying);
+			const isStraight = ({ index }: Slide) =>
+				straightSides(messages[index]!, messages[index]!.after) !== undefined;
+			const wanted = between.map((slide) => {
+				const { index, led, was } = slide;
+				if (isStraight(slide)) return led;
+				const wasLoop = straightSides(messages[index]!, messages[index]!.before) === undefined;
+				if (wasLoop && Math.abs(was - led) >= LEAST_LOOP) return was;
+				return led + LOOP_REACH <= span[1] ? led + LOOP_REACH : led - LOOP_REACH;
+			});
+			for (const [at, place] of fitted(between, wanted, span).entries()) {
+				const slide = between[at]!;
+				const { index, lead, led } = slide;
+				const other = isStraight(slide) ? place : openedFrom(led, place, span);
+				routes[index] = drawnMessage(messages[index]!, lead === 0 ? [led, other] : [other, led]);
+			}
 		}
 	}
 	return routes;
