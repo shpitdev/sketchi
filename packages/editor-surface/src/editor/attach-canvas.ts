@@ -139,9 +139,14 @@ export const AttachCanvas = Mount.makeStream(
 					clearPageText();
 					node.focus({ preventScroll: true });
 				};
-				const onMouseUp = (event: MouseEvent) => {
-					// Linux pastes the last selected text wherever the middle button is released.
-					if (event.button === 1) event.preventDefault();
+				const keepFromMiddlePaste = (event: MouseEvent) => {
+					// Linux pastes the last selected text wherever the middle button is released. Over a
+					// disabled button only pointerup says so.
+					if (event.button === 1 && isOurs(event) && !typesText(event.target))
+						event.preventDefault();
+				};
+				const onCanvasClick = () => {
+					if (!latest.isReadOnly && latest.selection.length > 0) clearPageText();
 				};
 				const onLeave = (event: BeforeUnloadEvent) => {
 					if (latest.isEdited && latest.keys === "page") event.preventDefault();
@@ -156,7 +161,9 @@ export const AttachCanvas = Mount.makeStream(
 						// Scrolling the page around the canvas moves it without resizing it.
 						document.addEventListener("scroll", measure, { capture: true, passive: true, signal });
 						node.addEventListener("pointerenter", measure, { signal });
-						node.addEventListener("mouseup", onMouseUp, { signal });
+						node.addEventListener("click", onCanvasClick, { signal });
+						document.addEventListener("mouseup", keepFromMiddlePaste, { signal });
+						document.addEventListener("pointerup", keepFromMiddlePaste, { signal });
 						document.addEventListener("click", focusAfterClick, { signal });
 						document.addEventListener("copy", onCopy, { signal });
 						document.addEventListener("cut", onCopy, { signal });
