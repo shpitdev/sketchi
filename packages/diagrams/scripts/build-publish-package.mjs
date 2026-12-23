@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, relative, resolve } from "node:path";
@@ -9,8 +8,9 @@ import { dts } from "rolldown-plugin-dts";
 const workspace = fileURLToPath(new URL("../../../", import.meta.url));
 const dist = resolve(workspace, ".memory/npm-packages/dist");
 const fromWorkspace = (specifier) => fileURLToPath(import.meta.resolve(specifier));
-const manifestOf = (folder) =>
-	JSON.parse(readFileSync(resolve(workspace, `packages/${folder}/package.json`), "utf8"));
+const { version } = JSON.parse(
+	await readFile(resolve(workspace, "packages/diagrams/package.json"), "utf8"),
+);
 const entries = {
 	flowchart: fromWorkspace("@sketchi/diagrams/flowchart"),
 	client: fromWorkspace("@sketchi/diagrams/client"),
@@ -25,12 +25,7 @@ const namespaces = {
 	Drawing: "drawing",
 	Excalidraw: "drawing/excalidraw",
 };
-const dependencies = {
-	"fractional-indexing": manifestOf("drawing").dependencies["fractional-indexing"],
-};
-const external = [/^effect(?:\/|$)/, ...Object.keys(dependencies)];
-const isExternal = (id) =>
-	external.some((rule) => (typeof rule === "string" ? rule === id : rule.test(id)));
+const external = /^effect(?:\/|$)/;
 
 function checkContents(output) {
 	const chunks = output.filter((asset) => asset.type === "chunk");
@@ -43,7 +38,7 @@ function checkContents(output) {
 		);
 		if (leak) throw new Error(`Unexpected published module ${leak}`);
 		for (const imported of [...chunk.imports, ...chunk.dynamicImports]) {
-			if (!byName.has(imported) && !isExternal(imported))
+			if (!byName.has(imported) && !external.test(imported))
 				throw new Error(`Unexpected external import ${imported}`);
 		}
 	}
@@ -191,7 +186,7 @@ await writeFile(resolve(dist, "index.d.ts"), rootEntry);
 
 const manifest = {
 	name: "@shpitdev/sketchi",
-	version: manifestOf("diagrams").version,
+	version,
 	description: "Build and edit Sketchi diagrams in your own process, without model providers.",
 	license: "MIT",
 	repository: {
@@ -211,7 +206,6 @@ const manifest = {
 		),
 	},
 	files: ["*.js", "*.d.ts", "chunks", "drawing", "THIRD-PARTY-NOTICES.md"],
-	dependencies,
 	peerDependencies: { effect: "^4.0" },
 	publishConfig: { access: "public" },
 };
