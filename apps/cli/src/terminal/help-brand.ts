@@ -283,7 +283,7 @@ export function renderRootHelp(options: HelpBrandOptions): string {
 		action("show", "Inspect a local diagram.", colors, width),
 		action("revise", "Change it with a request.", colors, width),
 		action("edit", "Change a flowchart by id, or replace a document.", colors, width),
-		action("export", "Write PNG, Excalidraw, or scene bytes.", colors, width),
+		action("export", "Write PNG, SVG, Excalidraw, or scene bytes.", colors, width),
 		action("share", "Create an encrypted Excalidraw link.", colors, width),
 		"",
 		wrappedLine(

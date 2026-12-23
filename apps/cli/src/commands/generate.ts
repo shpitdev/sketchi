@@ -47,8 +47,8 @@ Network and options:
   a request for any other kind of diagram gets the closest of those.
   Override the endpoint for preview or local testing with ${SKETCHI_GENERATE_ENDPOINT_ENV}
   or --endpoint URL. --format defaults to png. Without --dest, the artifact is written as
-  <generated-id>.png, <generated-id>.excalidraw, or <generated-id>.scene.json in the current
-  directory. --dest PATH|- overrides that path. --output text|json controls only the status envelope.
+  <generated-id>.png, <generated-id>.svg, <generated-id>.excalidraw, or <generated-id>.scene.json
+  in the current directory. --dest PATH|- overrides that path. --output text|json controls only the status envelope.
 
 Validation and storage:
   The returned diagram is decoded against Sketchi's canonical package schemas and atomically
