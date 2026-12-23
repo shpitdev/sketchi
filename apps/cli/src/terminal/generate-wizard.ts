@@ -1,6 +1,6 @@
 import { CANCEL_SYMBOL, cancel, intro, isCancel, select, spinner, text } from "@clack/prompts";
+import { isCI } from "ci-info";
 import { Context, Effect, Exit, Layer, type Scope } from "effect";
-import isCI from "is-ci";
 
 import type { OutputFormat } from "../contracts";
 import { CliInteractiveError } from "../errors";
