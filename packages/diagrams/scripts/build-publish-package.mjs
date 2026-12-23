@@ -17,6 +17,7 @@ const entries = {
 	"code-mode": fromWorkspace("@sketchi/diagrams/code-mode"),
 	drawing: fromWorkspace("@sketchi/drawing"),
 	"drawing/excalidraw": fromWorkspace("@sketchi/drawing/excalidraw"),
+	"drawing/svg": fromWorkspace("@sketchi/drawing/svg"),
 };
 const namespaces = {
 	Flowchart: "flowchart",
@@ -24,6 +25,7 @@ const namespaces = {
 	CodeMode: "code-mode",
 	Drawing: "drawing",
 	Excalidraw: "drawing/excalidraw",
+	Svg: "drawing/svg",
 };
 const external = /^effect(?:\/|$)/;
 
@@ -42,7 +44,7 @@ function checkContents(output) {
 				throw new Error(`Unexpected external import ${imported}`);
 		}
 	}
-	for (const entry of ["flowchart", "code-mode", "drawing", "drawing/excalidraw"]) {
+	for (const entry of ["flowchart", "code-mode", "drawing", "drawing/excalidraw", "drawing/svg"]) {
 		const seen = new Set();
 		function checkFlowchart(fileName) {
 			const chunk = byName.get(fileName);
@@ -81,6 +83,11 @@ const thirdPartySources = new Map([
 	],
 ]);
 
+const portedDrawingRules = {
+	name: "Excalidraw and its drawing libraries",
+	license: () => resolve(workspace, "packages/drawing/src/svg/LICENSE-THIRD-PARTY"),
+};
+
 async function writeThirdPartyNotices(output) {
 	const notices = new Map();
 	for (const chunk of output) {
@@ -92,6 +99,8 @@ async function writeThirdPartyNotices(output) {
 				notices.set(notice.name, notice);
 				continue;
 			}
+			if (source.startsWith("packages/drawing/dist/svg/"))
+				notices.set(portedDrawingRules.name, portedDrawingRules);
 			// Only first-party code is covered by the root LICENSE; data must be reviewed explicitly.
 			if (
 				!/^packages\/(?:diagrams|drawing|icons\/catalog|observability)\/dist\/.+\.(?:js|d\.ts)$/.test(
@@ -119,6 +128,7 @@ const declarationPaths = Object.fromEntries(
 		"@sketchi/drawing",
 		"@sketchi/drawing/artifacts",
 		"@sketchi/drawing/excalidraw",
+		"@sketchi/drawing/svg",
 		"@sketchi/icon-catalog",
 		"@sketchi/observability",
 	].map((specifier) => [specifier, [toDeclaration(fromWorkspace(specifier))]]),

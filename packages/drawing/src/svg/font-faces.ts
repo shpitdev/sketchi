@@ -1,4 +1,4 @@
-interface FontFile {
+export interface FontFile {
 	readonly family: string;
 	/** Under the `fonts` directory every surface serves. */
 	readonly file: string;

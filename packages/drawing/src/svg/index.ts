@@ -3,6 +3,7 @@ export { elementStrokes } from "./element-strokes";
 export {
 	EXCALIFONT_FILES,
 	FONT_FILES,
+	type FontFile,
 	fontFaceRule,
 	fontFilesFor,
 	glyphOutsideExcalifont,

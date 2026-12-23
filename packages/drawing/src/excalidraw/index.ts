@@ -1,5 +1,14 @@
 export * from "./convert";
-export type { BindableShape, Point as ExcalidrawPoint } from "./excalidraw-binding";
+export { bindableShape } from "./elements";
+export {
+	type BindableShape,
+	excalidrawBoundPoint,
+	excalidrawFixedGlobalPoint,
+	excalidrawFocusThrough,
+	excalidrawOutlineDistance,
+	excalidrawOutlineHit,
+	type Point as ExcalidrawPoint,
+} from "./excalidraw-binding";
 export * from "./icon-recipe";
 export { elbowFixedPointAt, routeEntersShape } from "./route-folds";
 export {

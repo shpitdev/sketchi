@@ -19,6 +19,7 @@ Import namespaces from `@shpitdev/sketchi`, or use the corresponding subpaths di
 | `CodeMode` | `/code-mode` | Describe the operations you offer to a sandbox and call them through a typed client. You supply the sandbox. |
 | `Drawing` | `/drawing` | Work with canvas scenes. |
 | `Excalidraw` | `/drawing/excalidraw` | Read, write and compose Excalidraw scenes. |
+| `Svg` | `/drawing/svg` | Draw an Excalidraw scene as SVG. |
 
 With esbuild, import from `@shpitdev/sketchi/flowchart` for the smallest bundle. In Node without a bundler, use the subpath to avoid loading the other diagram families.
 
