@@ -19,9 +19,13 @@ vi.mock("@sketchi/editor-surface", () => ({
 		return <div>Canvas</div>;
 	},
 }));
-const studio = vi.hoisted(() => ({ save: vi.fn() }));
+const studio = vi.hoisted(() => ({ openedRevisions: [] as (string | null)[], save: vi.fn() }));
 
-const drafts = vi.hoisted(() => ({ clear: vi.fn(async () => undefined), write: vi.fn() }));
+const drafts = vi.hoisted(() => ({
+	clear: vi.fn(async () => undefined),
+	revision: "",
+	write: vi.fn(),
+}));
 vi.mock("../drawing-drafts", async () => {
 	const { Atom } = await import("effect/reactivity");
 	const { Effect, Stream } = await import("effect");
@@ -29,9 +33,10 @@ vi.mock("../drawing-drafts", async () => {
 		deleteDrawingDraft: () => Effect.promise(async () => drafts.clear()),
 		discardedDrawingDraft: Atom.fn(() => Stream.empty),
 		drawingDraft: Atom.family(() =>
-			Atom.fn(({ drawing }: { drawing: unknown }) =>
+			Atom.fn(({ drawing, revision }: { drawing: unknown; revision: string }) =>
 				Stream.fromEffect(
 					Effect.promise(async () => {
+						drafts.revision = revision;
 						if (drawing === undefined) await drafts.clear();
 						else drafts.write(drawing);
 					}),
@@ -53,16 +58,14 @@ const saved: ExcalidrawScene = {
 	],
 };
 
-function edit(scene: ExcalidrawScene, id: string, version: number): ExcalidrawScene {
+function moved(id: string, x: number): ExcalidrawScene {
 	return {
-		...scene,
-		elements: scene.elements.map((element) =>
-			element.id === id ? { ...element, version, x: version * 10 } : element,
-		),
+		...saved,
+		elements: saved.elements.map((element) => (element.id === id ? { ...element, x } : element)),
 	};
 }
 
-function renderEditor(draft?: ExcalidrawScene) {
+function renderEditor(draft?: ExcalidrawScene, older?: ExcalidrawScene) {
 	render(
 		<RegistryProvider defaultIdleTTL={1} timeoutResolution={1}>
 			<DiagramEditor
@@ -70,7 +73,7 @@ function renderEditor(draft?: ExcalidrawScene) {
 				draft={draft}
 				drawingRevision={makeStudioRecordId("rev_test")}
 				headerLinks={null}
-				olderDraft={undefined}
+				olderDraft={older && { key: "diagram:dia_test@rev_older", scene: older }}
 				scene={saved}
 				title="Test diagram"
 			/>
@@ -81,11 +84,15 @@ function renderEditor(draft?: ExcalidrawScene) {
 const saveButton = (name: string) => screen.getByRole("button", { name });
 
 beforeEach(() => {
+	studio.openedRevisions.length = 0;
 	studio.save.mockResolvedValue({});
 	vi.stubGlobal(
 		"fetch",
-		vi.fn(async (_url: unknown, init: RequestInit) => {
+		vi.fn(async (url: string | URL, init: RequestInit) => {
 			const payload: unknown = await new Response(init.body).json();
+			studio.openedRevisions.push(
+				new URL(url, "http://studio.test").searchParams.get("openedRevision"),
+			);
 			await studio.save("dia_test", payload);
 			return Response.json({
 				ok: true,
@@ -116,21 +123,20 @@ describe("Studio diagram editor", () => {
 	it("saves the current drawing, then drops the draft it covered", async () => {
 		renderEditor();
 		act(() => canvas.change?.(saved));
-		const moved = edit(saved, "box", 2);
-		const removed = {
-			...moved,
-			elements: moved.elements.map((element) =>
-				element.id === "label" ? { ...element, isDeleted: true, version: 2 } : element,
-			),
-		};
-		act(() => canvas.change?.(removed));
+		const box = moved("box", 20).elements[0]!;
+		act(() =>
+			canvas.change?.({
+				appState: { ...saved.appState, gridSize: 20, scrollX: 40, zoom: { value: 2 } },
+				elements: [box],
+			}),
+		);
 
 		fireEvent.click(saveButton("Save"));
 		await waitFor(() => expect(saveButton("Saved")).toHaveProperty("disabled", true));
 
 		expect(studio.save).toHaveBeenCalledWith("dia_test", {
-			appState: { viewBackgroundColor: "#fffdf8" },
-			elements: [moved.elements[0]],
+			appState: { gridSize: 20, viewBackgroundColor: "#fffdf8" },
+			elements: [box],
 			files: {},
 		});
 		expect(drafts.clear).toHaveBeenCalledOnce();
@@ -141,17 +147,17 @@ describe("Studio diagram editor", () => {
 		studio.save.mockReturnValue(new Promise((resolve) => (finish = resolve)));
 		renderEditor();
 		act(() => canvas.change?.(saved));
-		act(() => canvas.change?.(edit(saved, "box", 2)));
+		act(() => canvas.change?.(moved("box", 20)));
 		fireEvent.click(saveButton("Save"));
 		expect(saveButton("Saving")).toHaveProperty("disabled", true);
 
-		act(() => canvas.change?.(edit(saved, "box", 3)));
+		act(() => canvas.change?.(moved("box", 30)));
 		await act(async () => finish({}));
 
 		expect(saveButton("Save")).toHaveProperty("disabled", false);
 		// The newer edit moves to the draft for the saved revision.
 		await waitFor(() =>
-			expect(drafts.write).toHaveBeenLastCalledWith(drawingFromScene(edit(saved, "box", 3))),
+			expect(drafts.write).toHaveBeenLastCalledWith(drawingFromScene(moved("box", 30))),
 		);
 	});
 
@@ -162,11 +168,11 @@ describe("Studio diagram editor", () => {
 		);
 		renderEditor();
 		act(() => canvas.change?.(saved));
-		act(() => canvas.change?.(edit(saved, "box", 2)));
+		act(() => canvas.change?.(moved("box", 20)));
 		fireEvent.click(saveButton("Save"));
 		await waitFor(() => expect(drafts.clear).toHaveBeenCalledOnce());
 
-		const newer = edit(saved, "box", 3);
+		const newer = moved("box", 30);
 		act(() => canvas.change?.(newer));
 		await act(async () => dropped());
 
@@ -174,28 +180,48 @@ describe("Studio diagram editor", () => {
 		expect(saveButton("Save")).toHaveProperty("disabled", false);
 	});
 
-	// Regression: Excalidraw hands every change the same elements, edited in place.
-	// Comparing against the previous scene then never saw an edit, so no draft was
-	// written and reload lost unsaved work.
-	it("writes a draft for edits Excalidraw makes in place", async () => {
+	it("names the revision it just saved in the next draft and the next save", async () => {
 		renderEditor();
-		const elements = saved.elements.map((element) => ({ ...element }));
-		act(() => canvas.change?.({ ...saved, elements }));
-		const drafted: unknown[] = [];
-		drafts.write.mockImplementationOnce((drawing: unknown) =>
-			drafted.push(structuredClone(drawing)),
-		);
+		act(() => canvas.change?.(saved));
+		act(() => canvas.change?.(moved("box", 20)));
+		fireEvent.click(saveButton("Save"));
+		await waitFor(() => expect(saveButton("Saved")).toHaveProperty("disabled", true));
+		await new Promise((resolve) => setTimeout(resolve, 20));
 
-		Object.assign(elements[0]!, { version: 2, x: 20 });
-		act(() => canvas.change?.({ ...saved, elements }));
+		act(() => canvas.change?.(moved("box", 30)));
+		await waitFor(() => expect(drafts.revision).toBe("rev_saved"));
+		fireEvent.click(saveButton("Save"));
+		await waitFor(() => expect(studio.openedRevisions).toEqual(["rev_test", "rev_saved"]));
+	});
 
-		await waitFor(() => expect(drafted).toHaveLength(1));
-		expect(drafted[0]).toEqual(drawingFromScene(edit(saved, "box", 2)));
+	it("counts undoing back to the saved drawing as saved, and looking around as no edit", async () => {
+		renderEditor();
+		act(() => canvas.change?.(saved));
+		act(() => canvas.change?.({ ...saved, appState: { ...saved.appState, scrollX: 90 } }));
+		expect(drafts.write).not.toHaveBeenCalled();
+		expect(saveButton("Saved")).toHaveProperty("disabled", true);
+
+		act(() => canvas.change?.(moved("box", 20)));
+		await waitFor(() => expect(drafts.write).toHaveBeenCalledOnce());
+		act(() => canvas.change?.({ ...saved, elements: structuredClone(saved.elements) }));
+
+		await waitFor(() => expect(drafts.clear).toHaveBeenCalledOnce());
+		expect(saveButton("Saved")).toHaveProperty("disabled", true);
+	});
+
+	it("writes a restored older draft under the current revision", async () => {
+		const older = moved("box", 70);
+		renderEditor(undefined, older);
+		act(() => canvas.change?.(saved));
+		fireEvent.click(saveButton("Restore"));
+
+		await waitFor(() => expect(drafts.write).toHaveBeenLastCalledWith(drawingFromScene(older)));
+		expect(canvas.initial).toBe(older);
 		expect(saveButton("Save")).toHaveProperty("disabled", false);
 	});
 
 	it("opens a restored draft as unsaved and keeps it when Save fails", async () => {
-		const draft = edit(saved, "box", 5);
+		const draft = moved("box", 50);
 		studio.save.mockRejectedValue(new Error("offline"));
 		renderEditor(draft);
 		expect(canvas.initial).toBe(draft);

@@ -10,6 +10,11 @@ export default defineConfig({
 				find: "@sketchi/drawing/excalidraw",
 				replacement: `${packages}drawing/src/excalidraw/index.ts`,
 			},
+			{ find: "@sketchi/drawing/svg", replacement: `${packages}drawing/src/svg/index.ts` },
+			{
+				find: "@sketchi/editor-surface/scene-editor",
+				replacement: `${packages}editor-surface/src/editor/index.ts`,
+			},
 		],
 	},
 	test: {

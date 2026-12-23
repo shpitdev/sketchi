@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import type { ExcalidrawScene } from "@sketchi/drawing/excalidraw";
 import { type IconImagingJob, type IconImagingResult } from "@sketchi/icon-draw";
 
-import { type PngExportOptions, scenePngBase64 } from "@/features/artifacts/scene-image";
+import { type PngExportOptions, scenePngBase64 } from "@sketchi/editor-surface/scene-image";
 import { runIconImagingJob } from "@/features/icons/icon-job";
 
 export const Route = createFileRoute("/codemode-export-harness")({

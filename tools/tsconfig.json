@@ -3,6 +3,7 @@
   "compilerOptions": {
     "paths": {
       "@sketchi/drawing/excalidraw": ["../packages/drawing/src/excalidraw/index.ts"],
+      "@sketchi/drawing/svg": ["../packages/drawing/src/svg/index.ts"],
       "@sketchi/diagram-scenarios": ["./scenarios/src/index.ts"],
       "@sketchi/icon-catalog": ["../packages/icons/catalog/src/index.ts"],
       "@sketchi/observability": ["../packages/observability/src/index.ts"],

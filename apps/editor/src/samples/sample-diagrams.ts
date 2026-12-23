@@ -24,9 +24,10 @@ import {
 	renderDiagram,
 } from "@sketchi/diagrams/family-registry";
 import { type CanvasIconAsset, embedCanvasIcons } from "@sketchi/drawing";
+import { convertSceneToExcalidraw } from "@sketchi/drawing/excalidraw";
+import type { DrawingScene } from "@sketchi/editor-surface/scene-editor";
 import { Result } from "effect";
 
-import type { EditableCanvas } from "../drawing/editable-canvas";
 import cloudflare from "./logos/cloudflare.svg?raw";
 import docker from "./logos/docker.svg?raw";
 import github from "./logos/github.svg?raw";
@@ -60,21 +61,21 @@ const DIAGRAMS: readonly CanonicalDiagram[] = [
 	quadrantFixture,
 ];
 
-export const FIRST_SAMPLE_ID = pharmaBatchDispositionFlowchart.id;
+export const FIRST_SAMPLE = pharmaBatchDispositionFlowchart;
 
 export const SAMPLE_FAMILIES = DIAGRAM_TYPES.map((type) => ({
 	diagrams: DIAGRAMS.filter((diagram) => diagram.type === type),
 	type,
 }));
 
-export const sampleDiagram = (id: string): CanonicalDiagram =>
-	DIAGRAMS.find((diagram) => diagram.id === id) ?? pharmaBatchDispositionFlowchart;
+export const sampleDiagram = (id: string): CanonicalDiagram | undefined =>
+	DIAGRAMS.find((diagram) => diagram.id === id);
 
-export const sampleCanvas = (id: string): EditableCanvas =>
-	parseCanonicalDiagram(sampleDiagram(id)).pipe(
+export const sampleScene = (diagram: CanonicalDiagram): DrawingScene =>
+	parseCanonicalDiagram(diagram).pipe(
 		Result.flatMap(renderDiagram),
 		Result.map((canvas) => embedCanvasIcons(canvas, (slug) => LOGOS.get(slug)).scene),
-		Result.map((canvas) => withSourceTexts(canvas, sampleDiagram(id))),
+		Result.map((canvas) => withSourceTexts(convertSceneToExcalidraw(canvas), diagram)),
 		// A bundled sample that does not render is a defect in the sample itself.
 		Result.getOrThrow,
 	);

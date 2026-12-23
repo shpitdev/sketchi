@@ -4,7 +4,7 @@ import { Effect, Layer, Schema } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { Atom } from "effect/reactivity";
 import { DiagramsApi, StudioRequestError } from "../projects/client";
-import { sceneSvgFile } from "./scene-image";
+import { sceneSvgFile } from "@sketchi/editor-surface/scene-image";
 
 const downloadSvg = Effect.fn("Studio.artifact.downloadSvg")(
 	function* (artifactId: string) {

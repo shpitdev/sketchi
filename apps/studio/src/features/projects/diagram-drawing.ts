@@ -1,5 +1,10 @@
-import { convertSceneToExcalidraw, type ExcalidrawScene } from "@sketchi/drawing/excalidraw";
-import { Effect, Array, Record, Schema } from "effect";
+import {
+	convertSceneToExcalidraw,
+	type ExcalidrawElement,
+	type ExcalidrawScene,
+	storedAppState,
+} from "@sketchi/drawing/excalidraw";
+import { Effect, Array, Equal, Record, Schema } from "effect";
 import { HttpApiClient } from "effect/http-api";
 import { StudioHttpApi } from "./http-api";
 import { Atom } from "effect/reactivity";
@@ -73,20 +78,24 @@ export function drawingFromScene(scene: ExcalidrawScene): StudioDrawing {
 	const files = Record.fromEntries(
 		Array.filter(Record.toEntries(scene.files ?? {}), ([fileId]) => fileIds.has(fileId)),
 	);
-	const background = scene.appState.viewBackgroundColor;
-	return {
-		appState: typeof background === "string" ? { viewBackgroundColor: background } : {},
-		elements,
-		files,
-	};
+	return { appState: storedAppState(scene.appState), elements, files };
 }
 
-/** Excalidraw bumps an element's version on every content edit and never for selection, scrolling or zoom. */
-export function drawingSignature(scene: ExcalidrawScene): string {
-	const background = scene.appState.viewBackgroundColor;
-	let signature = typeof background === "string" ? background : "";
-	for (const element of scene.elements) {
-		if (!element.isDeleted) signature += `|${element.id}:${String(element.version)}`;
-	}
-	return signature;
+const contentOf = ({ updated, version, versionNonce, ...content }: ExcalidrawElement) => content;
+
+const isSameElement = (left: ExcalidrawElement, right: ExcalidrawElement) =>
+	left === right || Equal.equals(contentOf(left), contentOf(right));
+
+/** Compares what would be saved, so undoing an edit counts as no change and moving the view never does. */
+export function isSameDrawing(left: ExcalidrawScene, right: ExcalidrawScene): boolean {
+	if (left === right) return true;
+	const [before, after] = [drawingFromScene(left), drawingFromScene(right)];
+	return (
+		Array.makeEquivalence(isSameElement)(
+			before.elements as unknown as readonly ExcalidrawElement[],
+			after.elements as unknown as readonly ExcalidrawElement[],
+		) &&
+		Equal.equals(before.appState, after.appState) &&
+		Equal.equals(before.files, after.files)
+	);
 }

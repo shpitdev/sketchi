@@ -26,6 +26,15 @@ export default defineConfig({
 				replacement: new URL("../../packages/drawing/src/excalidraw/index.ts", import.meta.url)
 					.pathname,
 			},
+			{
+				find: "@sketchi/drawing/svg",
+				replacement: new URL("../../packages/drawing/src/svg/index.ts", import.meta.url).pathname,
+			},
+			{
+				find: "@sketchi/editor-surface/scene-editor",
+				replacement: new URL("../../packages/editor-surface/src/editor/index.ts", import.meta.url)
+					.pathname,
+			},
 		],
 	},
 });

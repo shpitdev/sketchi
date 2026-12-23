@@ -1,13 +1,12 @@
 import {
-	type Box,
 	moveElements,
 	moveLabel,
 	NEW_SHAPE_SIZE,
 	reframed,
-	resizeNode,
-} from "../drawing/canvas-edits";
-import type { EditableCanvas } from "../drawing/editable-canvas";
-import { Gesture, type Position } from "./workspace-model";
+	resizeElement,
+} from "../scene/scene-edits";
+import type { Box, DrawingScene } from "../scene/scene-elements";
+import { Gesture, type Position } from "./editor-model";
 
 const LEAST_DRAWN_SIDE = 24;
 
@@ -38,17 +37,17 @@ export function placedBox(from: Position, to: Position): Box {
 }
 
 /** The drawing as it looks mid-drag, and as it is kept when the drag ends. */
-export function withGesture(canvas: EditableCanvas, gesture: Gesture): EditableCanvas {
+export function withGesture(scene: DrawingScene, gesture: Gesture): DrawingScene {
 	if ((!Gesture.is("Moving")(gesture) && !Gesture.is("Resizing")(gesture)) || !gesture.isMoved)
-		return canvas;
+		return scene;
 	const delta = {
 		x: Math.round(gesture.to.x - gesture.from.x),
 		y: Math.round(gesture.to.y - gesture.from.y),
 	};
-	if (delta.x === 0 && delta.y === 0) return canvas;
+	if (delta.x === 0 && delta.y === 0) return scene;
 	if (gesture._tag === "Resizing")
-		return resizeNode(canvas, gesture.id, gesture.edges, delta, gesture.keepsRatio);
-	if (gesture.labelId !== null) return moveLabel(canvas, gesture.labelId, delta);
+		return resizeElement(scene, gesture.id, gesture.edges, delta, gesture.isShiftHeld);
+	if (gesture.labelId !== null) return moveLabel(scene, gesture.labelId, delta);
 	const ids = new Set(gesture.ids);
-	return reframed(moveElements(canvas, ids, delta), ids);
+	return reframed(moveElements(scene, ids, delta), ids);
 }

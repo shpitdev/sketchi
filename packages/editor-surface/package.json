@@ -9,11 +9,20 @@
 			"types": "./src/index.ts",
 			"default": "./dist/index.js"
 		},
+		"./scene-editor": {
+			"types": "./src/editor/index.ts",
+			"default": "./dist/scene-editor.js"
+		},
+		"./scene-image": {
+			"types": "./src/scene-image.ts",
+			"default": "./dist/scene-image.js"
+		},
 		"./styles.css": "./dist/style.css"
 	},
 	"dependencies": {
 		"@excalidraw/excalidraw": "0.18.1",
-		"@sketchi/drawing": "workspace:*"
+		"@sketchi/drawing": "workspace:*",
+		"effect": "catalog:"
 	},
 	"devDependencies": {
 		"@sketchi/icon-catalog": "workspace:*",

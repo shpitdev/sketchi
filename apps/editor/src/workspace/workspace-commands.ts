@@ -4,9 +4,7 @@ import { Command, Component } from "effect/ui";
 import { Html, HtmlFiles } from "effect/ui/html";
 
 import { WorkspaceMessage } from "./workspace-messages";
-
-export const CanvasRegion = Html.ref("CanvasRegion", "div");
-export const RenameField = Html.ref("RenameField", "textarea");
+import { CopyTarget } from "./workspace-model";
 
 export const InspectorTabs = {
 	overview: Html.ref("OverviewTab", "button"),
@@ -16,12 +14,12 @@ export const InspectorTabs = {
 
 export const CopyText = Command.make(
 	"CopyText",
-	{ args: { done: Schema.String, text: Schema.String } },
-	({ done, text }) =>
+	{ args: { target: CopyTarget, text: Schema.String } },
+	({ target, text }) =>
 		Effect.tryPromise(() => copyText(text)).pipe(
 			Effect.match({
-				onFailure: () => WorkspaceMessage.FailedCopy(),
-				onSuccess: () => WorkspaceMessage.SucceededCopy({ text: done }),
+				onFailure: () => WorkspaceMessage.FinishedCopy({ isDone: false, target }),
+				onSuccess: () => WorkspaceMessage.FinishedCopy({ isDone: true, target }),
 			}),
 		),
 );
@@ -35,8 +33,6 @@ export const DownloadFile = Command.make(
 		),
 );
 
-export const ExpireNotice = Command.make(
-	"ExpireNotice",
-	{ args: { id: Schema.Finite }, mode: "switch" },
-	({ id }) => Effect.sleep("5 seconds").pipe(Effect.as(WorkspaceMessage.ExpiredNotice({ id }))),
+export const ExpireCopy = Command.make("ExpireCopy", { mode: "switch" }, () =>
+	Effect.sleep("4 seconds").pipe(Effect.as(WorkspaceMessage.ExpiredCopy())),
 );

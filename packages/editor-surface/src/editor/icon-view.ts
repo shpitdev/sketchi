@@ -31,6 +31,13 @@ const ICONS = {
 		"m8.2 10.4 3.8 3.7 3.8-3.7",
 		"M5.2 15.4v3c0 .8.6 1.4 1.4 1.4h10.8c.8 0 1.4-.6 1.4-1.4v-3",
 	],
+	open: [
+		"M4.4 18.2L4.3 6.6Q4.3 5 5.9 5H9.3L11.4 7.3H17.6Q19.2 7.3 19.2 8.9V10.4M4.4 18.4L7 11.6Q7.4 10.5 8.6 10.5H20.1Q21.4 10.5 21 11.7L19 17.6Q18.6 18.8 17.3 18.8H5Q4.4 18.8 4.4 18.2",
+	],
+	image: [
+		"M6.2 4.8Q4.4 4.8 4.4 6.6V17.4Q4.4 19.2 6.2 19.2H17.8Q19.6 19.2 19.6 17.4V6.6Q19.6 4.8 17.8 4.8Z",
+		"M4.6 16.6L9.2 11.8L13 15.7L15.4 13.4L19.4 17.2M15.2 9.3Q15.1 8.2 16 8.2T16.9 9.3T16 10.2T15.2 9.3",
+	],
 	rename: [
 		"M14.4 5.2c.6-.6 1.4-.6 2 0l2.3 2.3c.6.6.6 1.5 0 2L9.3 20.8l-4.4 1 1.1-4.3 8.4-8.3z",
 		"m12.9 6.7 3.7 3.7",
@@ -51,7 +58,7 @@ export type IconName = keyof typeof ICONS;
 
 export const Icon = <M>(h: Html.H<M>, name: IconName) =>
 	h.svg
-		.class("editor-icon")
+		.class("sketchi-editor-icon")
 		.attrs({ "aria-hidden": "true", viewBox: "0 0 24 24" })
 		.children(ICONS[name].map((d) => h.path.attr("d", d)));
 
@@ -63,7 +70,7 @@ export const IconButton = <M>(
 	keys?: { readonly aria: string; readonly shown: string },
 ) =>
 	h.button
-		.class("editor-icon-button")
+		.class("sketchi-editor-icon-button")
 		.attrs({
 			"aria-label": label,
 			title: keys ? `${label} (${keys.shown})` : label,

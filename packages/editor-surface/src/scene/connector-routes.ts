@@ -1,13 +1,8 @@
 import {
-	CANVAS_CROSSABLE_RENDERER_ROLES,
-	type CanvasConnectorElement,
-	type CanvasFrameElement,
+	type CanvasComposedShapeKind,
 	type CanvasPoint,
-	type CanvasShapeElement,
 	type CanvasSide,
-	type CanvasSpec,
 	canvasComposedOutlinePoint,
-	connectorEndpoints,
 	cubicConnectorPoints,
 	isCanvasComposedShape,
 	segmentCrossesBoundsInterior,
@@ -17,9 +12,26 @@ import {
 } from "@sketchi/drawing";
 import { routeEntersShape } from "@sketchi/drawing/excalidraw";
 
-type ConnectorEnd = CanvasFrameElement | CanvasShapeElement;
-export type Route = CanvasConnectorElement["points"];
+import type { Box } from "./scene-elements";
+
+/** What an end of a connector joins; an end on nothing is an empty box where the end is. */
+export interface ConnectorEnd extends Box {
+	readonly id: string;
+	readonly outline: CanvasComposedShapeKind | "diamond" | "ellipse" | "rectangle";
+}
+export type Route = readonly CanvasPoint[];
 export type Ends = readonly [source: ConnectorEnd, target: ConnectorEnd];
+
+export interface Connector {
+	readonly curved: boolean;
+	readonly points: Route;
+}
+
+/** The shapes and routes a new route should stay clear of. */
+export interface Surroundings {
+	readonly boxes: readonly Box[];
+	readonly routes: readonly Route[];
+}
 
 const STUB = 24;
 const MINIMUM_RUN = 14;
@@ -37,11 +49,11 @@ const isUpright = (side: CanvasSide) => side === "top" || side === "bottom";
 function outlinePoint(end: ConnectorEnd, side: CanvasSide, ratio: number): CanvasPoint {
 	const depth = isUpright(side) ? end.height : end.width;
 	const off = Math.abs(2 * ratio - 1);
-	const shape = end.type === "node" ? end.shape : "rectangle";
+	const { outline } = end;
 	const inset =
-		shape === "ellipse" || shape === "circle"
+		outline === "ellipse"
 			? (depth / 2) * (1 - Math.sqrt(Math.max(0, 1 - off * off)))
-			: shape === "diamond"
+			: outline === "diamond"
 				? (depth / 2) * off
 				: 0;
 	const x = end.x + end.width * ratio;
@@ -52,8 +64,8 @@ function outlinePoint(end: ConnectorEnd, side: CanvasSide, ratio: number): Canva
 		bottom: { x, y: end.y + end.height - inset },
 		left: { x: end.x + inset, y },
 	}[side];
-	return end.type === "node" && isCanvasComposedShape(end.shape)
-		? canvasComposedOutlinePoint({ ...end, shape: end.shape }, side, point)
+	return isCanvasComposedShape(outline)
+		? canvasComposedOutlinePoint({ ...end, shape: outline }, side, point)
 		: point;
 }
 
@@ -106,8 +118,6 @@ const isSquare = (points: readonly CanvasPoint[]) =>
 	points
 		.slice(1)
 		.every((point, index) => point.x === points[index]!.x || point.y === points[index]!.y);
-
-const asRoute = (points: readonly CanvasPoint[]) => points as Route;
 
 function straightBetween(
 	[source, target]: Ends,
@@ -176,25 +186,20 @@ function bent(route: readonly CanvasPoint[], start: CanvasPoint, end: CanvasPoin
 	});
 }
 
-const bindable = (end: ConnectorEnd) => ({
-	type:
-		end.type === "node" && (end.shape === "ellipse" || end.shape === "circle")
-			? "ellipse"
-			: end.type === "node" && end.shape === "diamond"
-				? "diamond"
-				: "rectangle",
-	x: end.x,
-	y: end.y,
-	width: end.width,
-	height: end.height,
+const bindable = ({ height, outline, width, x, y }: ConnectorEnd) => ({
+	type: outline === "ellipse" || outline === "diamond" ? outline : "rectangle",
+	x,
+	y,
+	width,
+	height,
 	roundness: null,
 });
 
 function folds(points: readonly CanvasPoint[], [source, target]: Ends): boolean {
 	const route = points.map(({ x, y }) => [x, y] as const);
 	return (
-		routeEntersShape(route, bindable(source), "start") ||
-		routeEntersShape(route, bindable(target), "end")
+		(source.width > 0 && routeEntersShape(route, bindable(source), "start")) ||
+		(target.width > 0 && routeEntersShape(route, bindable(target), "end"))
 	);
 }
 
@@ -209,26 +214,6 @@ function doublesBack(points: readonly CanvasPoint[]): boolean {
 }
 
 const runLength = (from: CanvasPoint, to: CanvasPoint) => Math.hypot(from.x - to.x, from.y - to.y);
-
-interface Surroundings {
-	readonly boxes: readonly ConnectorEnd[];
-	readonly routes: readonly (readonly CanvasPoint[])[];
-}
-
-function surroundings(canvas: CanvasSpec, connector: CanvasConnectorElement): Surroundings {
-	return {
-		boxes: canvas.elements.filter(
-			(element): element is CanvasShapeElement =>
-				element.type === "node" &&
-				element.nodeId !== connector.sourceNodeId &&
-				element.nodeId !== connector.targetNodeId &&
-				!CANVAS_CROSSABLE_RENDERER_ROLES.some((role) => role === element.rendererRole),
-		),
-		routes: canvas.elements.flatMap((element) =>
-			element.type === "arrow" && element.id !== connector.id ? [element.points] : [],
-		),
-	};
-}
 
 function obstruction(points: readonly CanvasPoint[], { boxes, routes }: Surroundings): number {
 	const runs = segmentsFromPoints(points);
@@ -362,25 +347,19 @@ function curveBetween(ends: Ends): Route {
 	return curves.reduce((best, next) => (next.cost < best.cost ? next : best)).points;
 }
 
-export function routeBetween(
-	canvas: CanvasSpec,
-	connector: CanvasConnectorElement,
-	ends: Ends,
-): Route {
-	return connector.curved
-		? curveBetween(ends)
-		: asRoute(detour(ends, surroundings(canvas, connector)));
-}
+export const routeBetween = (curved: boolean, ends: Ends, around: Surroundings): Route =>
+	curved ? curveBetween(ends) : detour(ends, around);
 
-function follow(
-	canvas: CanvasSpec,
-	connector: CanvasConnectorElement,
+/** A connector's route once its ends have moved from `before` to `after`. */
+export function followedRoute(
+	connector: Connector,
 	before: Ends,
 	after: Ends,
+	around: Surroundings,
 ): Route {
 	const route = connector.curved ? connector.points : simplified(connector.points);
 	const last = route.length - 1;
-	if (last < 1) return routeBetween(canvas, connector, after);
+	if (last < 1) return routeBetween(connector.curved, after, around);
 	const start = movedEnd(before[0], after[0], route[0]!, route[1]!);
 	const end = movedEnd(before[1], after[1], route[last]!, route[last - 1]!);
 	const shift = { x: start.x - route[0]!.x, y: start.y - route[0]!.y };
@@ -388,10 +367,10 @@ function follow(
 		Math.abs(end.x - route[last]!.x - shift.x) < 0.01 &&
 		Math.abs(end.y - route[last]!.y - shift.y) < 0.01
 	)
-		return asRoute(connector.points.map(({ x, y }) => ({ x: x + shift.x, y: y + shift.y })));
+		return connector.points.map(({ x, y }) => ({ x: x + shift.x, y: y + shift.y }));
 	if (connector.curved) {
 		const points = bent(route, start, end);
-		return folds(points, after) ? routeBetween(canvas, connector, after) : asRoute(points);
+		return folds(points, after) ? routeBetween(true, after, around) : points;
 	}
 	const points = simplified(slid(route, start, end, after));
 	const isSound =
@@ -400,11 +379,10 @@ function follow(
 		runLength(points[0]!, points[1]!) >= MINIMUM_RUN &&
 		runLength(points.at(-1)!, points.at(-2)!) >= MINIMUM_RUN &&
 		!folds(points, after);
-	const around = surroundings(canvas, connector);
 	const blocked = isSound ? obstruction(points, around) : Number.POSITIVE_INFINITY;
-	if (blocked === 0 || before[0].id === before[1].id) return asRoute(points);
+	if (blocked === 0 || before[0].id === before[1].id) return points;
 	const rerouted = detour(after, around);
-	return asRoute(obstruction(rerouted, around) < blocked ? rerouted : points);
+	return obstruction(rerouted, around) < blocked ? rerouted : points;
 }
 
 const isSameRoute = (a: readonly CanvasPoint[], b: readonly CanvasPoint[]) =>
@@ -412,25 +390,15 @@ const isSameRoute = (a: readonly CanvasPoint[], b: readonly CanvasPoint[]) =>
 
 /** The route a connector had, fitted to its shapes now and kept apart from a twin's. */
 export function reattachedRoute(
-	canvas: CanvasSpec,
-	connector: CanvasConnectorElement,
+	connector: Connector,
 	before: Ends,
 	after: Ends,
+	around: Surroundings,
 ): Route {
-	const kept = follow(canvas, connector, before, after);
-	const { routes } = surroundings(canvas, connector);
-	return routes.some((route) => isSameRoute(route, kept))
-		? routeBetween(canvas, connector, after)
+	const kept = followedRoute(connector, before, after, around);
+	return around.routes.some((route) => isSameRoute(route, kept))
+		? routeBetween(connector.curved, after, around)
 		: kept;
-}
-
-function moved(before: ConnectorEnd, after: ConnectorEnd): boolean {
-	return (
-		before.x !== after.x ||
-		before.y !== after.y ||
-		before.width !== after.width ||
-		before.height !== after.height
-	);
 }
 
 interface Anchor {
@@ -515,20 +483,4 @@ export function middleOfRoute(route: readonly CanvasPoint[]) {
 		.slice(1)
 		.reduce((sum, point, index) => sum + runLength(route[index]!, point), 0);
 	return pointAlong(route, length / 2);
-}
-
-/** New routes, by connector id, for every connector whose shapes moved between two drawings. */
-export function followedRoutes(before: CanvasSpec, after: CanvasSpec): ReadonlyMap<string, Route> {
-	const [old, now] = [connectorEndpoints(before.elements), connectorEndpoints(after.elements)];
-	const routes = new Map<string, Route>();
-	for (const element of after.elements) {
-		if (element.type !== "arrow") continue;
-		const { sourceNodeId, targetNodeId } = element;
-		const [oldSource, oldTarget] = [old.get(sourceNodeId), old.get(targetNodeId)];
-		const [source, target] = [now.get(sourceNodeId), now.get(targetNodeId)];
-		if (!oldSource || !oldTarget || !source || !target) continue;
-		if (!moved(oldSource, source) && !moved(oldTarget, target)) continue;
-		routes.set(element.id, follow(after, element, [oldSource, oldTarget], [source, target]));
-	}
-	return routes;
 }
