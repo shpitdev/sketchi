@@ -27,7 +27,7 @@ import { LocalFileSystemLive } from "./filesystem";
 import { cliIconCatalog } from "./icon-catalog";
 import { DiagramPatcherLive } from "./patch";
 import { DiagramExporterLive } from "./render/exporter";
-import { CliPngRendererLive } from "./render/png-renderer";
+import { CliImageRendererLive } from "./render/image-renderer";
 import { ExcalidrawShareLive, LinkOpenerLive, ShareTransportLive } from "./share/excalidraw";
 import { ShareCryptoLive } from "./share/protocol";
 import { DiagramStoreLive } from "./store/live";
@@ -117,7 +117,7 @@ function makeCliApplicationLayer({
 	);
 	const diagramExporterLayer = Layer.provide(
 		DiagramExporterLive,
-		Layer.mergeAll(diagramStoreLayer, CliPngRendererLive),
+		Layer.mergeAll(diagramStoreLayer, CliImageRendererLive),
 	);
 	return Layer.mergeAll(
 		LocalFileSystemLive,
@@ -128,7 +128,7 @@ function makeCliApplicationLayer({
 		diagramPatcherLayer,
 		diagramStoreLayer,
 		diagramExporterLayer,
-		CliPngRendererLive,
+		CliImageRendererLive,
 		excalidrawShareLayer,
 		LinkOpenerLive,
 		InputReaderLive.pipe(Layer.provide(LocalFileSystemLive)),

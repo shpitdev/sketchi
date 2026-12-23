@@ -3,7 +3,9 @@ import { mindmapTopics } from "@sketchi/diagrams/families/mindmap/document";
 import { isFamilyInvalidStatus } from "@sketchi/diagrams/family-registry";
 import { type StudioBuildResult } from "./build-result";
 import { DrawingEditor } from "@sketchi/editor-surface";
+import { useAtom } from "@effect/atom-react";
 import { useHydrated } from "@tanstack/react-router";
+import { AsyncResult } from "effect/reactivity";
 import { type ChatStatus, type ChatMessage } from "@/features/chat/chat-message";
 import { type RefObject } from "react";
 
@@ -15,10 +17,12 @@ import {
 	PromptInputSubmit,
 	PromptInputTextarea,
 } from "@/components/ai-elements/prompt-input";
-import { IconActionBar, IconLink, IconRouteLink } from "@/components/icon-action";
+import { IconActionBar, IconButton, IconLink, IconRouteLink } from "@/components/icon-action";
 import { Suggestion } from "@/components/ai-elements/suggestion";
 
 import { type ArtifactFileUrls } from "@/features/artifacts/artifact-view-client";
+import { svgDownload } from "@/features/artifacts/svg-download";
+import { resourceError } from "@/features/projects/client";
 import { DEPLOY_PIPELINE_SCENE } from "./deploy-pipeline-sample";
 
 const DEPLOY_PIPELINE_DRAWING = convertSceneToExcalidraw(DEPLOY_PIPELINE_SCENE);
@@ -62,6 +66,7 @@ export interface ReadyStudioArtifact {
 }
 
 export function ArtifactActions({ artifact }: { artifact: ReadyStudioArtifact }) {
+	const [svg, downloadSvg] = useAtom(svgDownload);
 	return (
 		<div className="studio__artifact-actions">
 			<IconActionBar aria-label="Diagram actions">
@@ -93,7 +98,19 @@ export function ArtifactActions({ artifact }: { artifact: ReadyStudioArtifact })
 					label="Download Excalidraw"
 					showLabel
 				/>
+				<IconButton
+					disabled={svg.waiting}
+					icon="download"
+					label="Download SVG"
+					onClick={() => downloadSvg(artifact.artifactId)}
+					showLabel
+				/>
 			</IconActionBar>
+			{AsyncResult.isFailure(svg) ? (
+				<p className="studio__note" role="alert">
+					{resourceError(svg, "The SVG could not be made. Try again.")}
+				</p>
+			) : null}
 			<p className="studio__note">Anyone with the link can view it · not tied to an account</p>
 		</div>
 	);

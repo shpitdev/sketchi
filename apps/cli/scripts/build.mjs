@@ -1,4 +1,4 @@
-import { chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,22 +16,16 @@ const thirdPartyNotices = await readFile(resolve(projectRoot, "THIRD_PARTY_NOTIC
 const resvgWasm = await readFile(
 	resolve(projectRoot, "node_modules/@resvg/resvg-wasm/index_bg.wasm"),
 );
-const excalifontDirectory = resolve(
-	projectRoot,
-	"node_modules/@excalidraw/excalidraw/dist/prod/fonts/Excalifont",
-);
-const excalifontFiles = [
-	"Excalifont-Regular-a88b72a24fb54c9f94e3b5fdaa7481c9.woff2",
-	"Excalifont-Regular-be310b9bcd4f1a43f571c46df7809174.woff2",
-	"Excalifont-Regular-b9dcf9d2e50a1eaf42fc664b50a3fd0d.woff2",
-	"Excalifont-Regular-41b173a47b57366892116a575a43e2b6.woff2",
-	"Excalifont-Regular-3f2c5db56cc93c5a6873b1361d730c16.woff2",
-	"Excalifont-Regular-349fac6ca4700ffec595a7150a0d1e1d.woff2",
-	"Excalifont-Regular-623ccf21b21ef6b3a0d87738f77eb071.woff2",
-];
-const excalifontBase64 = await Promise.all(
-	excalifontFiles.map(async (file) =>
-		(await readFile(resolve(excalifontDirectory, file))).toString("base64"),
+const fontsDirectory = resolve(projectRoot, "../../packages/drawing/fonts");
+const fontFiles = (await readdir(fontsDirectory, { recursive: true }))
+	.filter((file) => file.endsWith(".woff2"))
+	.sort();
+const fontsBase64 = Object.fromEntries(
+	await Promise.all(
+		fontFiles.map(async (file) => [
+			file,
+			(await readFile(resolve(fontsDirectory, file))).toString("base64"),
+		]),
 	),
 );
 
@@ -66,12 +60,6 @@ const compiler = rspack({
 	},
 	resolve: {
 		extensions: [".ts", ".js"],
-		alias: {
-			"@excalidraw/excalidraw": resolve(
-				projectRoot,
-				"node_modules/@excalidraw/excalidraw/dist/dev/index.js",
-			),
-		},
 	},
 	module: {
 		rules: [
@@ -96,7 +84,7 @@ const compiler = rspack({
 	optimization: { minimize: true },
 	plugins: [
 		new DefinePlugin({
-			__SKETCHI_EXCALIFONT_BASE64__: JSON.stringify(excalifontBase64),
+			__SKETCHI_FONTS_BASE64__: JSON.stringify(fontsBase64),
 			__SKETCHI_NODE_LOGOS_GZIP_BASE64__: JSON.stringify(nodeLogosGzipBase64),
 			__SKETCHI_RESVG_WASM_BASE64__: JSON.stringify(resvgWasm.toString("base64")),
 			__SKETCHI_VERSION__: JSON.stringify(version),

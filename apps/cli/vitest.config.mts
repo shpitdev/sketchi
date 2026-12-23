@@ -1,21 +1,9 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { gzipSync } from "node:zlib";
 import { defineConfig } from "vitest/config";
 
-const excalifontDirectory = new URL(
-	"./node_modules/@excalidraw/excalidraw/dist/prod/fonts/Excalifont/",
-	import.meta.url,
-);
-const excalifontFiles = [
-	"Excalifont-Regular-a88b72a24fb54c9f94e3b5fdaa7481c9.woff2",
-	"Excalifont-Regular-be310b9bcd4f1a43f571c46df7809174.woff2",
-	"Excalifont-Regular-b9dcf9d2e50a1eaf42fc664b50a3fd0d.woff2",
-	"Excalifont-Regular-41b173a47b57366892116a575a43e2b6.woff2",
-	"Excalifont-Regular-3f2c5db56cc93c5a6873b1361d730c16.woff2",
-	"Excalifont-Regular-349fac6ca4700ffec595a7150a0d1e1d.woff2",
-	"Excalifont-Regular-623ccf21b21ef6b3a0d87738f77eb071.woff2",
-];
+const fontsDirectory = new URL("../../packages/drawing/fonts/", import.meta.url);
 
 export default defineConfig(() => ({
 	root: import.meta.dirname,
@@ -26,10 +14,6 @@ export default defineConfig(() => ({
 				0,
 				-1,
 			),
-			"@excalidraw/excalidraw": new URL(
-				"./node_modules/@excalidraw/excalidraw/dist/dev/index.js",
-				import.meta.url,
-			).pathname,
 			"@sketchi/drawing/excalidraw": new URL(
 				"../../packages/drawing/src/excalidraw/index.ts",
 				import.meta.url,
@@ -38,9 +22,11 @@ export default defineConfig(() => ({
 		conditions: ["development"],
 	},
 	define: {
-		__SKETCHI_EXCALIFONT_BASE64__: JSON.stringify(
-			excalifontFiles.map((file) =>
-				readFileSync(new URL(file, excalifontDirectory)).toString("base64"),
+		__SKETCHI_FONTS_BASE64__: JSON.stringify(
+			Object.fromEntries(
+				readdirSync(fontsDirectory, { encoding: "utf8", recursive: true })
+					.filter((file) => file.endsWith(".woff2"))
+					.map((file) => [file, readFileSync(new URL(file, fontsDirectory)).toString("base64")]),
 			),
 		),
 		__SKETCHI_NODE_LOGOS_GZIP_BASE64__: JSON.stringify(

@@ -10,7 +10,7 @@ import { Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { attemptCeilingUsd, drawMark, type MarkAttempt } from "../src/draw-mark";
-import { initializeResvg } from "../src/excalidraw-export";
+import { initializeResvg } from "../src/scene-png";
 import { BatchWriteError, runBatch, type RunOptions } from "../src/runner";
 import { type CatalogMark } from "../src/selection";
 import { type BatchAuthor, type MarkRecord, RunStore } from "../src/store";

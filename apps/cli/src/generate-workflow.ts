@@ -44,6 +44,8 @@ function generatedDestination(id: string, format: DiagramFormat): string {
 	switch (format) {
 		case "png":
 			return `${id}.png`;
+		case "svg":
+			return `${id}.svg`;
 		case "excalidraw":
 			return `${id}.excalidraw`;
 		case "scene":

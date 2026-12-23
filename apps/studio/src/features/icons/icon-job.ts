@@ -7,14 +7,11 @@ import type {
 	PreparedIconImage,
 } from "@sketchi/icon-draw";
 
+import type { scenePngBase64 } from "../artifacts/scene-image";
+
 /** Must match the catalog's look-alike render size, so features compare like for like. */
 const MEASURE_SIZE = 256;
 const MARGIN = 0.08;
-
-export type IconScenePngExport = (
-	scene: unknown,
-	options: { backgroundColor: string; padding: number; scale: number },
-) => Promise<string>;
 
 function utf8Base64(text: string): string {
 	const bytes = new TextEncoder().encode(text);
@@ -110,7 +107,7 @@ async function prepare(item: IconImagePrepare): Promise<PreparedIconImage | unde
 
 export async function runIconImagingJob(
 	job: IconImagingJob,
-	exportPng: IconScenePngExport,
+	exportPng: typeof scenePngBase64,
 ): Promise<IconImagingResult> {
 	const prepared: Record<string, PreparedIconImage> = {};
 	for (const item of job.prepare) {

@@ -2,7 +2,7 @@ import { type IconRecipe, IconRecipeSchema } from "@sketchi/drawing";
 import { LARGE_ICON_SIZE, NODE_ICON_SIZE, previewScene } from "@sketchi/icon-draw";
 import { Effect, FileSystem, Path, Schema } from "effect";
 
-import { exportScenePng } from "./excalidraw-export";
+import { exportScenePng } from "./scene-png";
 import { SHEET_PAPER, type SheetCell, writeContactSheets } from "./sheets";
 
 export type SheetTheme = keyof typeof SHEET_PAPER;

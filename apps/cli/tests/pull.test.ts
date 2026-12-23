@@ -9,7 +9,7 @@ import { DiagramBuilder } from "../src/builder";
 import { exitCodeForFailure } from "../src/errors";
 import { localFileSystemLive, builtDiagram } from "./fixtures";
 import { LocalFileSystem } from "../src/filesystem";
-import { CliPngRenderer, HeadlessPngRenderError } from "../src/render/png-renderer";
+import { CliImageRenderer, ImageRenderError } from "../src/render/image-renderer";
 import { preflightPullTarget, pullIntoStore } from "../src/share/pull";
 import { ExcalidrawShare } from "../src/share/excalidraw";
 import { DiagramStore, makeStorageRootLayer } from "../src/store/service";
@@ -79,11 +79,11 @@ describe("pull transaction", () => {
 								share: () => Effect.die("unused share"),
 								pull: () => Effect.succeed(rendererProbeScene),
 							}),
-							Layer.succeed(CliPngRenderer, {
-								normalizeExcalidraw: () => Effect.succeed(rendererProbeScene),
+							Layer.succeed(CliImageRenderer, {
+								renderSvg: () => Effect.die("unused renderSvg"),
 								renderPng: () =>
 									Effect.fail(
-										HeadlessPngRenderError.make({
+										ImageRenderError.make({
 											cause: new Error("probe failed"),
 											code: "rasterization_failed",
 											stage: "rasterization",

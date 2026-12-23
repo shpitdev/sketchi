@@ -98,9 +98,9 @@ export const generateCommand = Command.make(
 			Flag.withMetavar("URL"),
 		),
 		format: Flag.optional(
-			Flag.Literals("format", ["png", "excalidraw", "scene"]).pipe(
+			Flag.Literals("format", ["png", "svg", "excalidraw", "scene"]).pipe(
 				Flag.withDescription("Artifact exported after generation; default png."),
-				Flag.withMetavar("png|excalidraw|scene"),
+				Flag.withMetavar("png|svg|excalidraw|scene"),
 			),
 		),
 		destination: Flag.optional(
@@ -131,7 +131,7 @@ export const generateCommand = Command.make(
 					return yield* invalidFlagValue(
 						"format",
 						suppliedFormat,
-						"png when --prompt is omitted; pass --prompt for excalidraw or scene generation",
+						"png when --prompt is omitted; pass --prompt for another format",
 					);
 				}
 				if (suppliedDestination === "-") {

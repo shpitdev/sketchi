@@ -42,9 +42,9 @@ export const reviseCommand = Command.make(
 			Flag.withMetavar("URL"),
 		),
 		format: Flag.optional(
-			Flag.Literals("format", ["png", "excalidraw", "scene"]).pipe(
+			Flag.Literals("format", ["png", "svg", "excalidraw", "scene"]).pipe(
 				Flag.withDescription("Artifact exported after the revision; default png."),
-				Flag.withMetavar("png|excalidraw|scene"),
+				Flag.withMetavar("png|svg|excalidraw|scene"),
 			),
 		),
 		destination: Flag.optional(
