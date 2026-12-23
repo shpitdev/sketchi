@@ -66,6 +66,7 @@ function fillOf({ backgroundColor, fillStyle }: DrawnElement): RoughFill {
 }
 
 const roughOptions = (element: DrawnElement, continuous = false): RoughOptions => ({
+	bowing: 1,
 	hatchGap: element.strokeWidth * 4,
 	preserveVertices: continuous || element.roughness < 2,
 	roughness: roughnessOf(element),
