@@ -135,7 +135,13 @@ await rm(dist, { force: true, recursive: true });
 await mkdir(dist, { recursive: true });
 
 const bundled = [];
-const js = await rolldown({ input: entries, external, platform: "browser", onLog });
+const js = await rolldown({
+	input: entries,
+	external,
+	platform: "browser",
+	treeshake: { moduleSideEffects: "no-external" },
+	onLog,
+});
 try {
 	const { output } = await js.write({
 		dir: dist,
