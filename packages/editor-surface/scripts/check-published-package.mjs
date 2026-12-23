@@ -41,6 +41,8 @@ function pack(folder) {
 }
 
 const installedDependencies = (entry) => ({ ...entry.dependencies, ...entry.optionalDependencies });
+/** The first version a caret range allows, so the package is checked on the oldest React it claims. */
+const oldest = (range) => range.replace(/^\^/, "");
 const readManifest = async (pkg) =>
 	JSON.parse(await readFile(resolve(pkg.path, "package.json"), "utf8"));
 
@@ -104,8 +106,8 @@ try {
 	const dependencies = {
 		...Object.fromEntries(tarballs.map(({ name, filename }) => [name, `file:./${filename}`])),
 		effect: effect.version,
-		react: workspace.devDependencies.react,
-		"react-dom": workspace.devDependencies["react-dom"],
+		react: oldest(editor.peerDependencies.react),
+		"react-dom": oldest(editor.peerDependencies["react-dom"]),
 		"@excalidraw/excalidraw": editor.dependencies["@excalidraw/excalidraw"],
 	};
 	const devDependencies = Object.fromEntries(
@@ -177,6 +179,23 @@ try {
 	);
 	run(process.execPath, [tsc], "inherit");
 	run("pnpm", ["exec", "vite", "build"], "inherit");
+	// Hooks missing from the oldest React fail only when the component renders.
+	run(
+		process.execPath,
+		[
+			"--input-type=module",
+			"-e",
+			`
+			import { createElement } from "react";
+			import { renderToString } from "react-dom/server";
+			import { DrawingEditor } from "${editorName}";
+			const scene = { appState: {}, elements: [], files: {} };
+			const html = renderToString(createElement(DrawingEditor, { scene, title: "Empty" }));
+			if (!html.includes("excalidraw-scene-canvas")) throw new Error("The editor did not render.");
+		`,
+		],
+		"inherit",
+	);
 
 	if (process.argv.includes("--preview")) {
 		const vite = resolve(dirname(hostRequire.resolve("vite/package.json")), "bin/vite.js");
