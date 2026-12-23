@@ -1,6 +1,6 @@
 import "@tanstack/react-start/server-only";
 import { env, waitUntil } from "cloudflare:workers";
-import { Cache, Context, Effect, Exit, Layer, ManagedRuntime, Schema } from "effect";
+import { Cache, Context, Effect, Exit, Layer, ManagedRuntime, Option, Schema } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { PACK_INDEX_PATH, type PackSummary, PublishedPackIndex } from "./packs";
 import { loadPackExcalidrawStates } from "./publication.server";
@@ -53,7 +53,16 @@ export const loadPackShelf = (origin: string) =>
 	runtime.runPromise(
 		Effect.gen(function* () {
 			const cache = yield* PackIndex;
-			const packs = yield* Cache.get(cache, origin);
+			// Cache.get would join another request's unfinished read, and Workers cancels this page when
+			// that request ends.
+			const packs = yield* Cache.getSuccess(cache, origin).pipe(
+				Effect.flatMap(
+					Option.match({
+						onNone: () => Cache.refresh(cache, origin),
+						onSome: Effect.succeed,
+					}),
+				),
+			);
 			return { packs, excalidraw: yield* loadPackExcalidrawStates(env, packs, { waitUntil }) };
 		}),
 	);
