@@ -494,6 +494,7 @@ const FLOWCHART_EDIT_REVISION_INSTRUCTIONS = [
 	"The scenario is a revision of the current flowchart: return only the changes it asks for, as edits applied in order to the current document. Keep diagram ids; the title stays unless the request changes it.",
 	FLOWCHART_EDIT_RULES.ops,
 	FLOWCHART_EDIT_RULES.refs,
+	FLOWCHART_EDIT_RULES.insertExample,
 	"A removed step's one way in and out are joined only when the edits do not connect around it, so to replace or split a step, remove it and connect its replacements; never disconnect an edge the edits add.",
 	FLOWCHART_EDIT_RULES.colors,
 ];

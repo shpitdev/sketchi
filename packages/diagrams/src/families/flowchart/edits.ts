@@ -613,7 +613,7 @@ function applyInsert(
 			code: "invalid_edit",
 			path: `${at}.node`,
 			message: `${at}.node must hold exactly one node; it holds ${entries.length}.`,
-			hint: 'Insert one node per edit, as { op: "insert", node: { id: "Label" }, between: [from, to] }.',
+			hint: 'Insert one node per edit, as { op: "insert", node: { [id]: label }, between: [from, to] }.',
 		});
 		return;
 	}
@@ -630,7 +630,14 @@ function applyInsert(
 			hint: "Give the new node an id of its own.",
 		});
 	}
-	if (declared === undefined && given === undefined) unknownNode(session, id, `${at}.node.id`);
+	if (declared === undefined && given === undefined) {
+		issues.push({
+			code: "unknown_edit_target",
+			path: `${at}.node.id`,
+			message: `${at}.node.id names "${id}", which is no node.`,
+			hint: `Declare the new node in this insert, its id as the key and its label as the value: node: { ${JSON.stringify(id)}: label }, not node: { id: ${JSON.stringify(id)} }.`,
+		});
+	}
 	if (!hasNode(state, from)) unknownNode(session, from, `${at}.between[0]`);
 	if (!hasNode(state, to)) unknownNode(session, to, `${at}.between[1]`);
 	if (issues.length > before) return;
