@@ -11,6 +11,7 @@ import { mindmapFixture } from "@sketchi/diagrams/families/mindmap/sample-mindma
 import { orgChartFixture } from "@sketchi/diagrams/families/org-chart/sample-org-chart";
 import { quadrantFixture } from "@sketchi/diagrams/families/quadrant/sample-quadrant";
 import { sankeyFixture } from "@sketchi/diagrams/families/sankey/sample-sankey";
+import { selfMessageSequence } from "@sketchi/diagrams/families/sequence/fixtures";
 import { sequenceFixture } from "@sketchi/diagrams/families/sequence/sample-sequence";
 import { stateMachineFixture } from "@sketchi/diagrams/families/state-machine/sample-state-machine";
 import { timelineFixture } from "@sketchi/diagrams/families/timeline/sample-timeline";
@@ -186,41 +187,100 @@ it("keeps branches and their labels apart when their decision is dragged past bo
 		}
 });
 
-describe("a sequence diagram's bar dragged away and back", () => {
-	const original = drawn(sequenceFixture);
+describe.each([
+	["messages", sequenceFixture],
+	["self-calls", selfMessageSequence],
+] as const)("dragging a sequence diagram's bars, with %s", (_what, diagram) => {
+	const original = drawn(diagram);
 	const messages = original.elements.filter(isArrow);
 	const bars = original.elements.filter(
 		(element) => rendererRoleOf(element) === "sequence-activation",
 	);
-	const heights = (scene: DrawingScene, end: 0 | -1) =>
-		messages.map(({ id }) => routeOf(elementById(scene, id)!).at(end)!.y);
+	const placesOf = (scene: DrawingScene) =>
+		scene.elements.map((element) =>
+			isArrow(element) ? routeOf(element) : [{ x: boxOf(element).x, y: boxOf(element).y }],
+		);
+	const joinedAt = (scene: DrawingScene, shapeId: string) =>
+		messages.flatMap(({ id }) => {
+			const arrow = elementById(scene, id)!;
+			const route = routeOf(arrow);
+			return [
+				...(bindingOf(arrow, "start")?.elementId === shapeId ? [route[0]!.y] : []),
+				...(bindingOf(arrow, "end")?.elementId === shapeId ? [route.at(-1)!.y] : []),
+			];
+		});
 	const drags = bars.flatMap(({ id }) =>
 		[
-			[0, 60],
-			[0, 200],
-			[0, -100],
-			[-320, 10],
-		].map(([x, y]) => [id, x!, y!] as const),
+			[[0, 36]],
+			[[0, 100]],
+			[[0, -200]],
+			[[-320, 96]],
+			[[320, 24]],
+			[
+				[-320, 0],
+				[0, 24],
+			],
+			[
+				[-320, 0],
+				[320, 0],
+				[0, 150],
+			],
+		].map((moves) => [id, moves] as const),
 	);
 
-	it.each(drags)("puts every message back after %s moves %d, %d", (id, x, y) => {
-		const away = moveElements(original, new Set([id]), { x, y });
-		const back = moveElements(away, new Set([id]), { x: -x, y: -y });
-		for (const end of [0, -1] as const)
-			for (const [index, height] of heights(back, end).entries())
-				expect(height).toBeCloseTo(heights(original, end)[index]!, 1);
-	});
-
-	it("keeps messages level, apart and in order through a small drag", () => {
-		for (const { id } of bars) {
-			const away = moveElements(original, new Set([id]), { x: 0, y: 8 });
-			const [from, to] = [heights(away, 0), heights(away, -1)];
-			for (const [index, height] of from.entries()) {
-				expect(to[index]).toBeCloseTo(height, 1);
-				if (index > 0) expect(height - from[index - 1]!).toBeGreaterThan(20);
+	it.each(drags)("keeps order, then puts everything back after %s moves %j", (id, moves) => {
+		const ids = new Set([id]);
+		const drag = (scene: DrawingScene, [x, y]: readonly number[]) =>
+			moveElements(scene, ids, { x: x!, y: y! });
+		const away = moves.reduce(drag, original);
+		for (const shape of shapesOf(original)) {
+			const heights = joinedAt(away, shape.id);
+			const wereInOrder = joinedAt(original, shape.id);
+			expect(heights.toSorted((a, b) => a - b)).toEqual(
+				wereInOrder
+					.map((height, index) => ({ height, now: heights[index]! }))
+					.toSorted((a, b) => a.height - b.height)
+					.map(({ now }) => now),
+			);
+		}
+		for (const arrow of away.elements.filter(isArrow))
+			if (arrow["elbowed"] === true) expect(isSquare(routeOf(arrow))).toBe(true);
+		const total = moves.reduce(([x, y], [dx, dy]) => [x! + dx!, y! + dy!], [0, 0]);
+		const back = placesOf(drag(away, [-total[0]!, -total[1]!]));
+		for (const [index, places] of placesOf(original).entries()) {
+			expect(back[index]).toHaveLength(places.length);
+			for (const [at, { x, y }] of places.entries()) {
+				expect(back[index]![at]!.x).toBeCloseTo(x, 0);
+				expect(back[index]![at]!.y).toBeCloseTo(y, 0);
 			}
 		}
 	});
+
+	it("keeps messages level through a small drag", () => {
+		const straight = messages.filter((message) => routeOf(message).length === 2);
+		expect(straight.length).toBeGreaterThan(0);
+		for (const { id } of bars) {
+			const away = moveElements(original, new Set([id]), { x: 0, y: 8 });
+			const tilted = straight.filter((message) => {
+				const [from, to] = routeOf(elementById(away, message.id)!);
+				return Math.abs(from!.y - to!.y) > 0.1;
+			});
+			expect(tilted).toEqual([]);
+		}
+	});
+});
+
+it("puts a class's line and end labels back after its box squeezes them", () => {
+	const original = drawn(classFixture);
+	const canvas = original.elements.find(({ id }) => id === "node:Canvas")!;
+	const ids = new Set(groupOf(original, canvas.id));
+	const away = moveElements(original, ids, { x: -75, y: -50 });
+	const back = moveElements(away, ids, { x: 75, y: 50 });
+	for (const element of original.elements) {
+		const [was, now] = [boxOf(element), boxOf(elementById(back, element.id)!)];
+		expect(now.x).toBeCloseTo(was.x, 1);
+		expect(now.y).toBeCloseTo(was.y, 1);
+	}
 });
 
 it.each([

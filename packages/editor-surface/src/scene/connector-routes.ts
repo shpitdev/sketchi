@@ -25,6 +25,8 @@ export type Ends = readonly [source: ConnectorEnd, target: ConnectorEnd];
 
 export interface Connector {
 	readonly curved: boolean;
+	/** Whether it joins tables or classes, where an end marks a row and keeps its place on it. */
+	readonly holdsRows?: boolean;
 	readonly points: Route;
 }
 
@@ -43,6 +45,7 @@ export interface Surroundings {
 }
 
 const STUB = 24;
+const ROW_MARGIN = 3;
 const MINIMUM_RUN = 14;
 const CROWDED = 14;
 const READS_AS_ONE = 4;
@@ -172,21 +175,43 @@ function straightBetween(
 	return points.map((point) => (upright ? { ...point, x: along } : { ...point, y: along }));
 }
 
+/** A straight run through the end whose shape moved, or undefined where it misses the other shape. */
+function levelWithMoved(
+	start: CanvasPoint,
+	end: CanvasPoint,
+	upright: boolean,
+	before: Ends,
+	after: Ends,
+): CanvasPoint[] | undefined {
+	const hasMoved = (index: 0 | 1) =>
+		before[index].x !== after[index].x || before[index].y !== after[index].y;
+	if (hasMoved(0) === hasMoved(1)) return undefined;
+	const [moved, still] = hasMoved(0) ? [start, after[1]] : [end, after[0]];
+	const [at, from, size] = upright
+		? [moved.x, still.x, still.width]
+		: [moved.y, still.y, still.height];
+	if (at < from + ROW_MARGIN || at > from + size - ROW_MARGIN) return undefined;
+	return [start, end].map((point) => (upright ? { ...point, x: at } : { ...point, y: at }));
+}
+
 function slid(
 	route: readonly CanvasPoint[],
 	start: CanvasPoint,
 	end: CanvasPoint,
 	ends: Ends,
+	rowsBefore?: Ends,
 ): CanvasPoint[] {
 	const last = route.length - 1;
 	if (!isSquare(route)) return [start, ...route.slice(1, -1), end];
 	const upright = route[0]!.x === route[1]!.x;
 	if (last === 1) {
 		if (upright ? start.x === end.x : start.y === end.y) return [start, end];
-		const straight = straightBetween(ends, [
-			start,
-			upright ? { x: start.x, y: end.y } : { x: end.x, y: start.y },
-		]);
+		const straight = rowsBefore
+			? levelWithMoved(start, end, upright, rowsBefore, ends)
+			: straightBetween(ends, [
+					start,
+					upright ? { x: start.x, y: end.y } : { x: end.x, y: start.y },
+				]);
 		if (straight) return straight;
 		const middle = upright ? (start.y + end.y) / 2 : (start.x + end.x) / 2;
 		return upright
@@ -554,7 +579,11 @@ export function followedRoute(
 	}
 	const isLoop = before[0].id !== "" && before[0].id === before[1].id;
 	const bends = isLoop ? loopAround(route, before[0], after[0]) : route;
-	const points = simplified(slid(bends, start, end, after));
+	const isResized = before.some(
+		({ height, width }, index) => height !== after[index]!.height || width !== after[index]!.width,
+	);
+	const rowsBefore = connector.holdsRows && !isResized ? before : undefined;
+	const points = simplified(slid(bends, start, end, after, rowsBefore));
 	const line = lineOf(points);
 	const isSound =
 		points.length > 1 &&
