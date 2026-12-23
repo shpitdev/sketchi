@@ -343,8 +343,7 @@
 				"^production",
 				"testEnvironment",
 				"{projectRoot}/src/graph/**/*",
-				"{projectRoot}/src/families/flowchart/**/*",
-				"{workspaceRoot}/packages/editor-surface/public/fonts/**/*"
+				"{projectRoot}/src/families/flowchart/**/*"
 			],
 			"cache": true,
 			"outputs": [],
@@ -355,12 +354,7 @@
 			"options": {
 				"command": "ROUTING_FUZZ=full vitest run --config packages/diagrams/vitest.routing.config.ts"
 			},
-			"inputs": [
-				"default",
-				"^production",
-				"testEnvironment",
-				"{workspaceRoot}/packages/editor-surface/public/fonts/**/*"
-			],
+			"inputs": ["default", "^production", "testEnvironment"],
 			"cache": true,
 			"outputs": [],
 			"dependsOn": ["^build"]

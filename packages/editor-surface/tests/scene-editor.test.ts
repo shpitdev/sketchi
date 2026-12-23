@@ -29,6 +29,7 @@ const props: EditorProps = {
 	isPlain: false,
 	isReadOnly: false,
 	keys: "focused",
+	openingCamera: null,
 	openingNotice: null,
 	opensFiles: "in-place",
 	resetLabel: null,

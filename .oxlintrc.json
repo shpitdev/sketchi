@@ -287,9 +287,9 @@
 						"allow": [
 							// Storybook renders families with Studio's stylesheet.
 							"^@sketchi/studio/styles\\.css$",
-							"^\\.\\./\\.\\./tools/build-config/(client-server-boundary|excalidraw-fonts|worker-vite|workers)$",
-							"^\\.\\./\\.\\./\\.\\./build-config/(excalidraw-fonts|workers)$",
-							"^\\.\\./\\.\\./build-config/(client-server-boundary|excalidraw-fonts|workers)$",
+							"^\\.\\./\\.\\./tools/build-config/(client-server-boundary|worker-vite|workers)$",
+							"^\\.\\./\\.\\./\\.\\./build-config/workers$",
+							"^\\.\\./\\.\\./build-config/(client-server-boundary|workers)$",
 							// Both published packages check their installed declarations with the same host generator.
 							"^\\.\\./\\.\\./\\.\\./tools/npm-packages/check-consumer-declarations\\.mjs$",
 							// Ops reads the telemetry resource names the Alchemy stack creates.

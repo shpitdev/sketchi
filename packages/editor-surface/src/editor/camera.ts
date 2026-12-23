@@ -67,6 +67,17 @@ export function fitted(
 	};
 }
 
+/** A view part of the way from one to another; everything drawn moves in a straight line. */
+export function between(from: Camera, to: Camera, progress: number): Camera {
+	const part = (start: number, end: number) => start + (end - start) * progress;
+	const zoom = part(from.zoom, to.zoom);
+	return {
+		x: part(from.x * from.zoom, to.x * to.zoom) / zoom,
+		y: part(from.y * from.zoom, to.y * to.zoom) / zoom,
+		zoom,
+	};
+}
+
 /** Pans just far enough to bring a box into view. */
 export function revealed(
 	camera: Camera,

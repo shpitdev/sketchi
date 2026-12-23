@@ -26,7 +26,7 @@ import {
 	unionOf,
 } from "../scene/scene-elements";
 import { copiedIds, fragmentOf, insertFragment } from "../scene/scene-insert";
-import { fitted, marginOf, middleOf, revealed, toDrawing, zoomed } from "./camera";
+import { between, fitted, marginOf, middleOf, revealed, toDrawing, zoomed } from "./camera";
 import type { Pointer } from "./editor-messages";
 import {
 	type Camera,
@@ -42,12 +42,17 @@ import { gripAt } from "./selection-handles";
 
 const HISTORY_LIMIT = 100;
 const PASTE_STEP = 24;
+const EASE_MILLISECONDS = 320;
 const LONGEST_PASTED_TEXT = 20_000;
 const DRAG_SLOP = { mouse: 3, touch: 8 } as const;
 const REACH = { mouse: 8, touch: 18 } as const;
 
-export const initialEditor = ({ openingNotice, scene }: EditorProps): EditorModel => ({
-	camera: { x: 0, y: 0, zoom: 1 },
+export const initialEditor = ({
+	openingCamera,
+	openingNotice,
+	scene,
+}: EditorProps): EditorModel => ({
+	camera: openingCamera ?? { x: 0, y: 0, zoom: 1 },
 	clipboard: null,
 	draft: null,
 	fingers: [],
@@ -61,6 +66,7 @@ export const initialEditor = ({ openingNotice, scene }: EditorProps): EditorMode
 	present: scene,
 	run: null,
 	selection: [],
+	easing: openingCamera && { elapsed: 0, from: openingCamera },
 	tool: "select",
 	viewport: null,
 });
@@ -74,6 +80,7 @@ const withCamera = (model: EditorModel, camera: Camera): EditorModel => ({
 	...model,
 	camera,
 	followsFit: false,
+	easing: null,
 });
 
 /** Keeps an edit. Edits sharing a `run` undo together. */
@@ -96,8 +103,27 @@ export function measured(model: EditorModel, viewport: Viewport, props: EditorPr
 		model.viewport?.width !== viewport.width || model.viewport.height !== viewport.height;
 	return {
 		...model,
-		camera: isResized && model.followsFit ? fitted(model.present, viewport, props) : model.camera,
+		camera:
+			isResized && model.followsFit && !model.easing
+				? fitted(model.present, viewport, props)
+				: model.camera,
 		viewport,
+	};
+}
+
+export function easedFurther(
+	model: EditorModel,
+	milliseconds: number,
+	props: EditorProps,
+): EditorModel {
+	const { present, easing, viewport } = model;
+	if (!easing || !viewport) return model;
+	const elapsed = easing.elapsed + milliseconds;
+	const left = Math.max(0, 1 - elapsed / EASE_MILLISECONDS);
+	return {
+		...model,
+		camera: between(easing.from, fitted(present, viewport, props), 1 - left ** 3),
+		easing: left === 0 ? null : { ...easing, elapsed },
 	};
 }
 
@@ -121,7 +147,12 @@ export const atActualSize = (model: EditorModel) => magnified(model, 1 / model.c
 
 export const fittedToView = (model: EditorModel, props: EditorProps): EditorModel =>
 	model.viewport
-		? { ...model, camera: fitted(model.present, model.viewport, props), followsFit: true }
+		? {
+				...model,
+				camera: fitted(model.present, model.viewport, props),
+				followsFit: true,
+				easing: null,
+			}
 		: model;
 
 export function withTool(model: EditorModel, tool: Tool): EditorModel {
@@ -340,7 +371,8 @@ const at = ({ x, y }: Pointer): Position => ({ x, y });
 export function pressed(before: EditorModel, pointer: Pointer, props: EditorProps): EditorModel {
 	const { viewport } = before;
 	if (!viewport) return before;
-	const kept = withDraftKept(before);
+	const still = before.easing ? withCamera(before, before.camera) : before;
+	const kept = withDraftKept(still);
 	const fingers = pointer.isTouch ? [...kept.fingers, { id: pointer.id, at: at(pointer) }] : [];
 	const model = { ...kept, fingers };
 	const { camera, present, tool } = model;

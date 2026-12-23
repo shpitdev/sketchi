@@ -7,7 +7,6 @@
 		"@effect/ai-anthropic": "catalog:",
 		"@effect/atom-react": "catalog:",
 		"@effect/platform-browser": "catalog:",
-		"@excalidraw/excalidraw": "0.18.1",
 		"@sketchi/cloudflare": "workspace:*",
 		"@sketchi/community-icons": "workspace:*",
 		"@sketchi/diagram-generation": "workspace:*",

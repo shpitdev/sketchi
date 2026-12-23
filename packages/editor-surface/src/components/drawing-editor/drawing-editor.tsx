@@ -4,6 +4,11 @@ import { useEffect, useEffectEvent, useId, useRef } from "react";
 import { type HostedEditor, hostSceneEditor } from "./scene-editor-host";
 
 export interface DrawingEditorProps {
+	/**
+	 * The drawing point at the top left corner, and the zoom, to open at before easing to the whole
+	 * drawing. Lets the editor take the place of a picture of the drawing without a jump.
+	 */
+	openingCamera?: { readonly x: number; readonly y: number; readonly zoom: number };
 	onSceneChange?: (scene: ExcalidrawScene) => void;
 	revision?: number | string;
 	scene: ExcalidrawScene;
@@ -14,6 +19,7 @@ export interface DrawingEditorProps {
 }
 
 export function DrawingEditor({
+	openingCamera,
 	onSceneChange,
 	revision = "scene",
 	scene,
@@ -32,6 +38,7 @@ export function DrawingEditor({
 			container,
 			`${id}${revision}`,
 			scene,
+			openingCamera ?? null,
 			{ isDark, isPlain: zenModeEnabled, isReadOnly: viewModeEnabled, title },
 			report,
 		),

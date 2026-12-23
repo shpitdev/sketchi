@@ -15,10 +15,6 @@ export default defineConfig(() => ({
 			).pathname,
 			"@sketchi/observability": new URL("../../observability/src/index.ts", import.meta.url)
 				.pathname,
-			"@excalidraw/excalidraw": new URL(
-				"./node_modules/@excalidraw/excalidraw/dist/dev/index.js",
-				import.meta.url,
-			).pathname,
 		},
 		conditions: ["development"],
 	},
@@ -32,8 +28,6 @@ export default defineConfig(() => ({
 				inline: true as const,
 			},
 		},
-		// Stubs the browser APIs Excalidraw needs; it only acts in jsdom tests.
-		setupFiles: ["./tests/setup-excalidraw.ts"],
 		include: ["tests/**/*.test.ts"],
 		reporters: ["default"],
 	},

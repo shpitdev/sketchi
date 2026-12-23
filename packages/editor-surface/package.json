@@ -17,10 +17,10 @@
 			"types": "./src/scene-image.ts",
 			"default": "./dist/scene-image.js"
 		},
-		"./styles.css": "./dist/style.css"
+		"./canvas.css": "./src/canvas.css",
+		"./styles.css": "./src/styles.css"
 	},
 	"dependencies": {
-		"@excalidraw/excalidraw": "0.18.1",
 		"@sketchi/drawing": "workspace:*",
 		"effect": "catalog:"
 	},
