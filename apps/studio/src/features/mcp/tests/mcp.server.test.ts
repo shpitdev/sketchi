@@ -2,7 +2,7 @@
 import { Buffer } from "node:buffer";
 import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "@effect/vitest";
-import { type TelemetrySpanRow } from "@sketchi/observability";
+import { SpanContent, type TelemetrySpanRow } from "@sketchi/observability";
 import { Array as Arr, Effect, Layer } from "effect";
 import { McpClient, McpProtocol } from "effect/ai";
 import { FetchHttpClient } from "effect/http";
@@ -267,10 +267,14 @@ async function callExecute(code: string) {
 	);
 	const { result } = (await response.json()) as { readonly result: ExecuteWireResult };
 	await Promise.all(pending);
-	const usage = rows
+	const captures = rows
 		.filter((row) => row.name === "playground.codeModeUsage.capture")
-		.map((row) => JSON.parse(row.attributes)[USAGE_EVENT_ATTRIBUTE]);
-	return { result, usage };
+		.map((row) => JSON.parse(row.attributes));
+	return {
+		result,
+		usage: captures.map((attributes) => attributes[USAGE_EVENT_ATTRIBUTE]),
+		logged: captures.map((attributes) => attributes[SpanContent.output]),
+	};
 }
 
 const releaseFlow = `sketchi.buildFlowchart({
@@ -325,13 +329,23 @@ describe("execute delivery", () => {
 		]);
 	});
 
-	it("logs a result the MCP server could not encode as an error", async () => {
+	it.each([
+		["a finished answer", releaseFlow.replace(/request: .*\n/, "")],
+		["a coverage notice", releaseFlow],
+	])("logs %s the MCP server could not encode as undelivered", async (_name, build) => {
 		// The executor's log array is in script scope, so this passes the return value's own checks.
-		const { result, usage } = await callExecute(
-			`async () => { await ${releaseFlow}; __logs.push(1n); return 1; }`,
+		const { result, usage, logged } = await callExecute(
+			`async () => { const built = await ${build}; __logs.push(1n); return built; }`,
 		);
 		expect(result).toMatchObject({ isError: true });
-		expect(usage).toMatchObject([{ status: "error", operation: "execute", artifact_count: 1 }]);
+		expect(usage).toMatchObject([
+			{ status: "error", operation: "execute", artifact_count: 1, artifact_delivery: false },
+		]);
+		expect(logged).toMatchObject([
+			{ ok: false, builds: [{ operation: "buildFlowchart", ok: true }] },
+		]);
+		for (const claim of ["artifactDelivery", "finalResponseText", "coverageNotice"])
+			expect(logged[0]).not.toHaveProperty(claim);
 	});
 
 	it("puts the coverage notice or answer ahead of the build receipts", async () => {

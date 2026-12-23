@@ -10,6 +10,18 @@ function deliveryFailure(exit: Exit.Exit<unknown, unknown>): string | undefined 
 		: undefined;
 }
 
+/** The receipts stay: the builds happened. The answer built from them never left the server. */
+function undeliveredResponse(responseBody: unknown, error: string): unknown {
+	if (!Predicate.isObject(responseBody)) return { ok: false, error };
+	const {
+		artifactDelivery: _artifactDelivery,
+		coverageNotice: _coverageNotice,
+		finalResponseText: _finalResponseText,
+		...kept
+	} = responseBody;
+	return { ...kept, ok: false, error };
+}
+
 /**
  * Holds a tool's usage event until the MCP server has encoded its result, so a result it could not
  * encode is logged as an error. An "ok" event says the server had a response to send, not that the
@@ -32,9 +44,9 @@ export const captureUsageOnDelivery = <A, E, R>(call: Effect.Effect<A, E, R>) =>
 						onSome: (input) => {
 							const error = deliveryFailure(exit);
 							return usage.capture(
-								error === undefined || !Predicate.isObject(input.responseBody)
+								error === undefined
 									? input
-									: { ...input, responseBody: { ...input.responseBody, ok: false, error } },
+									: { ...input, responseBody: undeliveredResponse(input.responseBody, error) },
 							);
 						},
 					}),

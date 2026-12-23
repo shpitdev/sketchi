@@ -34,7 +34,7 @@ Sketchi draws diagrams as editable Excalidraw scenes with a PNG. Its MCP server,
    | items placed on a 2×2 matrix                              | `sketchi.buildQuadrantChart`                   |
    | a layout no builder covers                                | `sketchi.createCanvas` (read its `docs` first) |
 
-2. Call `execute` with `code`: one async arrow function in plain JavaScript (no TypeScript or imports). Its description gives every builder's spec and rules. For a flowchart, also pass the user's words as `request`: the result lists anything they state that the drawing misses. When you call tools from JavaScript, as in Codex, write the build as a plain object and let `JSON.stringify` quote it:
+2. Call `execute` with `code`: one async arrow function in plain JavaScript (no TypeScript or imports). Its description gives every builder's spec and rules; if you need more, read `docs` for the builder you chose and no other. For a flowchart, also pass the user's words as `request`: the result lists anything they state that the drawing misses. When you call tools from JavaScript, as in OpenCode, write the build as a plain object and let `JSON.stringify` quote it:
 
    ```js
    const build = {
@@ -49,14 +49,13 @@ Sketchi draws diagrams as editable Excalidraw scenes with a PNG. Its MCP server,
        ],
      },
    };
-   const sent = await tools.mcp__sketchi_code_mode__execute({
+   const r = await tools["sketchi-code-mode"].execute({
      code: `async () => sketchi.buildFlowchart(${JSON.stringify(build)})`,
    });
-   const r = sent.structuredContent ?? sent;
-   text(r.coverageNotice ?? r.finalResponseText ?? r);
+   return r.coverageNotice ?? r.finalResponseText ?? r;
    ```
 
-   Print that value whole, never a slice. When you call `execute` directly, `code` is `async () => sketchi.buildFlowchart({ request, spec })` with the same object written in place.
+   Return that value whole, never a slice. When you call `execute` directly, `code` is `async () => sketchi.buildFlowchart({ request, spec })` with the same object written in place.
 
 3. If the result is `{ ok: false, issues }`, fix the spec as each issue's `hint` says and call `execute` again.
 4. If the result has a `coverageNotice`, make the edits it lists first. Otherwise copy `finalResponseText` as your final answer and stop. It starts with `Sketchi artifact ready.` and gives the artifact id with the Excalidraw and PNG URLs. Do not redraw the diagram as Mermaid, Markdown or a local file, and do not fetch the `scene` format to describe it.
