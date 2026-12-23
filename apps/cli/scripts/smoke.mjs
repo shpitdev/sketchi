@@ -211,6 +211,8 @@ try {
 		"@clack/core 1.6.0",
 		"sisteransi 2.0.0",
 		"excalidraw 0.18.1",
+		"Cascadia Code",
+		"Liberation Sans 2.1.5",
 		"roughjs 4.6.4",
 		"hachure-fill 0.5.2",
 		"points-on-path 0.2.1",

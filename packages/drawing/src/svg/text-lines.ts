@@ -79,13 +79,20 @@ export function textLines(element: DrawnElement): TextLine[] {
 		}));
 }
 
-/** Measured glyph by glyph where the face's advances are known, and estimated wide elsewhere. */
+/** The inked width, measured where the face's glyphs are known and estimated wide elsewhere. */
 export function handTextWidth(text: string, fontSize: number): number {
-	return Array.from(text).reduce((width, glyph) => {
+	const glyphs = Array.from(text);
+	const [first, last] = [
+		EXCALIFONT_GLYPHS[glyphs[0] ?? ""],
+		EXCALIFONT_GLYPHS[glyphs.at(-1) ?? ""],
+	];
+	const sideGaps = (first?.[1] ?? 0) + (last ? last[0] - last[2] : 0);
+	const advances = glyphs.reduce((width, glyph) => {
 		const advance = EXCALIFONT_GLYPHS[glyph]?.[0];
 		return (
 			width +
 			(advance === undefined ? estimateTextWidth(glyph, fontSize) : (advance * fontSize) / 1000)
 		);
 	}, 0);
+	return Math.max(0, advances - (sideGaps * fontSize) / 1000);
 }
