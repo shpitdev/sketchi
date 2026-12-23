@@ -28,6 +28,8 @@ import { describe, expect, it } from "vitest";
 
 import { lineOf, type Route, sharesRun } from "../src/scene/connector-routes";
 import { groupOf, selectable } from "../src/scene/hit-test";
+import { nativeLabelCenter } from "../src/scene/native-arrow-labels";
+import { readDrawing } from "../src/scene/opened-scene";
 import { clipboardDrawing } from "../src/scene/scene-clipboard";
 import {
 	createConnector,
@@ -48,6 +50,7 @@ import {
 	isContainer,
 	isFrame,
 	labelOf,
+	middleOfBox,
 	routeOf,
 } from "../src/scene/scene-elements";
 import { fragmentOf, insertFragment } from "../src/scene/scene-insert";
@@ -280,6 +283,42 @@ describe("cutting part of a drawing and pasting it back", () => {
 		expect(idsOf(back.scene)).toEqual(idsOf(scene));
 		expect(elementById(back.scene, id)).toBeDefined();
 		expect(faultsOf(back.scene)).toEqual([]);
+	});
+});
+
+describe("copying a decision's branch labels", () => {
+	const scene = drawn(pharmaBatchDispositionFlowchart);
+	const decision = scene.elements.find(({ type }) => type === "diamond")!;
+	const branches = scene.elements.filter(
+		({ id }) => isArrow(elementById(scene, id)!) && labelOf(scene, id) !== undefined,
+	);
+	const { text } = clipboardDrawing(scene, new Set());
+
+	it("draws them in another Sketchi editor where they were", () => {
+		const read = readDrawing(text)!.scene;
+		for (const { id } of branches) expect(labelOf(read, id)).toEqual(labelOf(scene, id));
+	});
+
+	it("keeps them on their arrows through Excalidraw, which renames ids and moves only arrows", () => {
+		let renamed = text;
+		for (const [index, { id }] of scene.elements.entries())
+			renamed = renamed.replaceAll(JSON.stringify(id), `"native${index}"`);
+		const idOf = (id: string) => `native${scene.elements.findIndex((one) => one.id === id)}`;
+		const pasted: DrawingScene = { appState: {}, ...JSON.parse(renamed) };
+		const dragged = moveElements(pasted, new Set([idOf(decision.id)]), { x: 260, y: -20 });
+		const written = dragged.elements.map((one) =>
+			"labelPosition" in one ? elementById(pasted, one.id)! : one,
+		);
+		const read = readDrawing(JSON.stringify({ type: "excalidraw/clipboard", elements: written }))!;
+		const draggedAgain = moveElements(read.scene, new Set([idOf(decision.id)]), { x: -500, y: 40 });
+		expect(branches.length).toBeGreaterThan(1);
+		for (const { id } of branches)
+			for (const drawing of [read.scene, draggedAgain]) {
+				const [arrow, label] = [elementById(drawing, idOf(id))!, labelOf(drawing, idOf(id))!];
+				const [middle, onArrow] = [middleOfBox(boxOf(label)), nativeLabelCenter(arrow, label)];
+				expect(routeOf(arrow)).not.toEqual(routeOf(elementById(pasted, arrow.id)!));
+				expect(Math.hypot(middle.x - onArrow.x, middle.y - onArrow.y)).toBeLessThan(1);
+			}
 	});
 });
 
