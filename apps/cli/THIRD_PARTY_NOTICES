@@ -84,12 +84,12 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-CI detection dependency tree
-----------------------------
+ci-info 4.4.0
+-------------
 
-The CLI bundles is-ci 4.1.0 and ci-info 4.4.0 under the MIT License.
+The MIT License (MIT)
 
-Copyright (c) Thomas Watson Steen <w@tson.dk> (https://twitter.com/wa7son)
+Copyright (c) 2016 Thomas Watson Steen
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

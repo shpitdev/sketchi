@@ -201,7 +201,7 @@ try {
 		archivedNotices.stdout.includes(Buffer.from("Mozilla Public License 2.0")) &&
 			archivedNotices.stdout.includes(Buffer.from("SIL OPEN FONT LICENSE")) &&
 			archivedNotices.stdout.includes(Buffer.from("MIT License")) &&
-			archivedNotices.stdout.includes(Buffer.from("is-ci 4.1.0")) &&
+			archivedNotices.stdout.includes(Buffer.from("ci-info 4.4.0")) &&
 			archivedNotices.stdout.includes(Buffer.from("pako 3.0.3")) &&
 			archivedNotices.stdout.includes(Buffer.from("Vitaly Puzrin and Andrei Tuputcyn")),
 		"Packaged third-party notices omit a bundled dependency license.",
