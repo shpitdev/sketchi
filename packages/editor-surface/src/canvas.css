@@ -416,7 +416,8 @@
 	background: var(--editor-accent-wash);
 }
 
-@container (max-width: 900px) {
+/* LIFTED_BAR_WIDTH in camera.ts leaves room for the lifted bar. */
+@container (max-width: 720px) {
 	.sketchi-editor-selection-bar {
 		bottom: 72px;
 	}
@@ -424,6 +425,12 @@
 
 @container (max-width: 480px) {
 	.sketchi-editor-zoom > .sketchi-editor-icon-button:not(:last-child) {
+		display: none;
+	}
+}
+
+@container (max-width: 350px) {
+	.sketchi-editor-zoom-level {
 		display: none;
 	}
 }

@@ -8,6 +8,7 @@
 
 .workspace {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	grid-template-rows: auto minmax(0, 1fr);
 	overflow: hidden;
 }
@@ -316,5 +317,15 @@
 
 	.workspace-actions .workspace-button {
 		flex: 1;
+	}
+}
+
+@media (max-width: 420px) {
+	.workspace-actions .workspace-button {
+		padding: 0 8px;
+	}
+
+	.workspace-extension {
+		display: none;
 	}
 }
