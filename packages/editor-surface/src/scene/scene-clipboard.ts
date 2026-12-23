@@ -1,4 +1,8 @@
-import { createExcalidrawFile, storedAppState } from "@sketchi/drawing/excalidraw";
+import {
+	createExcalidrawFile,
+	SKETCHI_FILE_SOURCE,
+	storedAppState,
+} from "@sketchi/drawing/excalidraw";
 import { withNativeArrowLabels } from "@sketchi/drawing/svg";
 
 import { withoutElements } from "./scene-edits";
@@ -67,6 +71,7 @@ export function clipboardDrawing(
 		count: copy.elements.filter((element) => ownerOf(copy, element) === undefined).length,
 		text: JSON.stringify({
 			type: "excalidraw/clipboard",
+			source: SKETCHI_FILE_SOURCE,
 			elements: copy.elements,
 			files: filesOf(copy),
 		}),
