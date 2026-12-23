@@ -19,8 +19,9 @@ const hasSelectedText = () => {
 };
 
 /**
- * Listens for what Effect UI has no events for: the canvas's size, the wheel, the clipboard, and
- * Space held to pan, which must leave Space to a focused button.
+ * Listens for what Effect UI has no events for: the canvas's size, the wheel, the clipboard, Space
+ * held to pan, which must leave Space to a focused button, and keys pressed outside the canvas that
+ * would otherwise act on the page's text.
  * The clipboard is written inside the browser's own copy event, so no permission is needed.
  */
 export const AttachCanvas = Mount.makeStream(
@@ -110,6 +111,33 @@ export const AttachCanvas = Mount.makeStream(
 				const onKeyUp = ({ key }: KeyboardEvent) => {
 					if (key === " ") holdSpace(false);
 				};
+				const isInEditor = (target: Node) => node.parentElement?.contains(target) === true;
+				const onSelectAll = (event: KeyboardEvent) => {
+					if (event.key.toLowerCase() !== "a" || event.ctrlKey === event.metaKey) return;
+					if (event.altKey || event.shiftKey || event.isComposing || event.defaultPrevented) return;
+					if (latest.keys !== "page" || latest.isReadOnly || event.target !== document.body) return;
+					const lastClicked = document.getSelection()?.anchorNode;
+					if (lastClicked && !isInEditor(lastClicked)) return;
+					event.preventDefault();
+					node.focus({ preventScroll: true });
+					send(EditorMessage.SelectedAll());
+				};
+				const keepFromPageText = (event: KeyboardEvent) => {
+					if (event.key !== "Delete" && event.key !== "Backspace") return;
+					if (latest.keys !== "page" || event.target === node || typesText(event.target)) return;
+					if (hasSelectedText()) event.preventDefault();
+				};
+				const focusAfterClick = ({ detail, target }: MouseEvent) => {
+					const isFromKeyboard = detail === 0;
+					if (isFromKeyboard || latest.isReadOnly || !(target instanceof Element)) return;
+					const button = target.closest("button");
+					if (!button || !isInEditor(button) || button.hasAttribute("popovertarget")) return;
+					if (!typesText(document.activeElement)) node.focus({ preventScroll: true });
+				};
+				const onMouseUp = (event: MouseEvent) => {
+					// Linux pastes the last selected text wherever the middle button is released.
+					if (event.button === 1) event.preventDefault();
+				};
 				const onLeave = (event: BeforeUnloadEvent) => {
 					if (latest.isEdited && latest.keys === "page") event.preventDefault();
 				};
@@ -123,10 +151,14 @@ export const AttachCanvas = Mount.makeStream(
 						// Scrolling the page around the canvas moves it without resizing it.
 						document.addEventListener("scroll", measure, { capture: true, passive: true, signal });
 						node.addEventListener("pointerenter", measure, { signal });
+						node.addEventListener("mouseup", onMouseUp, { signal });
+						document.addEventListener("click", focusAfterClick, { signal });
 						document.addEventListener("copy", onCopy, { signal });
 						document.addEventListener("cut", onCopy, { signal });
 						document.addEventListener("paste", onPaste, { signal });
 						document.addEventListener("keydown", onKeyDown, { signal });
+						document.addEventListener("keydown", onSelectAll, { signal });
+						document.addEventListener("keydown", keepFromPageText, { capture: true, signal });
 						document.addEventListener("keyup", onKeyUp, { signal });
 						window.addEventListener("blur", () => holdSpace(false), { signal });
 						window.addEventListener("beforeunload", onLeave, { signal });
