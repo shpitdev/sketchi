@@ -1,7 +1,7 @@
 import { type Html, HtmlKeyboard } from "effect/ui/html";
 
-import { reachable } from "../scene/hit-test";
-import { canResize } from "../scene/scene-edits";
+import { selectableTogether, selectedGroup } from "../scene/hit-test";
+import { canResize, namingElement } from "../scene/scene-edits";
 import { elementById } from "../scene/scene-elements";
 import { EditorMessage as Message } from "./editor-messages";
 import type { EditorModel, Tool } from "./editor-model";
@@ -65,14 +65,23 @@ export const shortcutMessage = {
 	viewing: HtmlKeyboard.shortcuts(viewShortcuts),
 };
 
-/** The element Tab moves to, or undefined at either end so focus can leave the canvas. */
-function steppedTo(model: EditorModel, step: 1 | -1): string | undefined {
-	const order = reachable(model.present)
-		.toReversed()
-		.map(({ id }) => id);
-	const last = model.selection.at(step === 1 ? -1 : 0);
-	if (last === undefined) return step === 1 ? order[0] : undefined;
-	return order[order.indexOf(last) + step];
+/**
+ * What Tab selects next, back to front: a whole group or an element outside one. From one element
+ * of a group it goes through the others first, and from several stops to the nearest of them.
+ * Undefined at either end lets focus leave the canvas.
+ */
+function steppedTo({ present, selection }: EditorModel, step: 1 | -1) {
+	const stops = selectableTogether(present);
+	const selected = new Set(selection);
+	const [stop, ...others] = stops.filter((ids) => ids.some((id) => selected.has(id)));
+	if (!stop) return step === 1 ? stops[0] : undefined;
+	if (others.length > 0) return step === 1 ? stop : others.at(-1);
+	if (stop.length > 1 && selected.size === 1) {
+		const next = stop[stop.findIndex((id) => selected.has(id)) + step];
+		if (next !== undefined) return [next];
+		if (step === -1) return stop;
+	}
+	return stops[stops.indexOf(stop) + step];
 }
 
 const scrolling = ([x, y]: readonly [x: number, y: number], step: number) =>
@@ -94,11 +103,14 @@ export function canvasKeyMessage(
 	if (key.ctrl || key.meta) return undefined;
 	if (key.key === " ") return Message.HeldSpace({ isHeld: true });
 	if (key.key === "Tab") {
-		const id = steppedTo(model, key.shift ? -1 : 1);
-		return id === undefined ? undefined : Message.SteppedSelection({ id });
+		const ids = steppedTo(model, key.shift ? -1 : 1);
+		return ids && Message.SteppedSelection({ ids });
 	}
 	if (key.key === "Enter" || key.key === "F2") {
 		if (model.tool !== "select" && key.key === "Enter") return Message.PlacedShape();
+		const group = selectedGroup(model.present, model.selection);
+		const inside = group && namingElement(model.present, group);
+		if (inside !== undefined) return Message.SteppedSelection({ ids: [inside] });
 		return selected === undefined || others.length > 0
 			? undefined
 			: Message.StartedRename({ id: selected });

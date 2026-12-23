@@ -8,7 +8,6 @@ import {
 	type DrawingScene,
 	drawnBoxOf,
 	elementById,
-	groupIdsOf,
 	isArrow,
 	isBindable,
 	isBox,
@@ -18,7 +17,7 @@ import {
 	isText,
 	labelOf,
 	middleOfBox,
-	NODE_PART_GROUP,
+	outermostGroupOf,
 	ownerOf,
 	routeOf,
 	type SceneElement,
@@ -108,17 +107,47 @@ export function hitAt(scene: DrawingScene, point: CanvasPoint, reach: number): H
 	return frame && { id: frame.id };
 }
 
-export const enclosedBy = (scene: DrawingScene, box: Box): string[] =>
-	reachable(scene)
-		.filter((element) => encloses(box, drawnBoxOf(element)))
-		.map(({ id }) => id);
+/** Everything unlocked, back to front, with each outermost group's elements together. */
+export function selectableTogether(scene: DrawingScene): string[][] {
+	const groups = new Map<string, string[]>();
+	return reachable(scene)
+		.toReversed()
+		.flatMap((element) => {
+			const name = outermostGroupOf(scene, element);
+			const known = name === undefined ? undefined : groups.get(name);
+			known?.push(element.id);
+			if (known) return [];
+			const ids = [element.id];
+			if (name !== undefined) groups.set(name, ids);
+			return [ids];
+		});
+}
+
+/** What a sweep selects: as in Excalidraw, reaching one element of a group takes all of it. */
+export function enclosedBy(scene: DrawingScene, box: Box): string[] {
+	const isEnclosed = (id: string) => encloses(box, drawnBoxOf(elementById(scene, id)!));
+	return selectableTogether(scene)
+		.filter((ids) => ids.some(isEnclosed))
+		.flat()
+		.toReversed();
+}
 
 /** Everything unlocked in the element's outermost group, or the element alone. */
-export function groupOf(scene: DrawingScene, id: string): string[] {
-	const element = elementById(scene, id);
-	const group = element && groupIdsOf(element).findLast((name) => !NODE_PART_GROUP.test(name));
-	if (group === undefined) return [id];
-	return reachable(scene)
-		.filter((other) => groupIdsOf(other).includes(group))
-		.map((other) => other.id);
+export const groupOf = (scene: DrawingScene, id: string): string[] =>
+	selectableTogether(scene)
+		.find((ids) => ids.includes(id))
+		?.toReversed() ?? [id];
+
+/** The one group that is selected whole, if that is all that is selected. */
+export function selectedGroup(
+	scene: DrawingScene,
+	selection: readonly string[],
+): readonly string[] | undefined {
+	const [id, ...others] = selection;
+	if (id === undefined || others.length === 0) return undefined;
+	const group = groupOf(scene, id);
+	const selected = new Set(selection);
+	return group.length === selected.size && group.every((member) => selected.has(member))
+		? group
+		: undefined;
 }
