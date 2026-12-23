@@ -16,6 +16,7 @@ import {
 } from "@sketchi/drawing/excalidraw";
 import { Predicate } from "effect";
 
+import { clearLabelPlace, coveredBy, type LabelSurroundings } from "./clear-label-place";
 import {
 	type ConnectorEnd,
 	type Ends,
@@ -24,6 +25,7 @@ import {
 	reattachedRoute,
 	type Route,
 	routeBetween,
+	sharesRun,
 	type Surroundings,
 } from "./connector-routes";
 import {
@@ -42,6 +44,7 @@ import {
 	isArrow,
 	isContainer,
 	isSketchiMade,
+	isText,
 	labelOf,
 	localPointsOf,
 	middleOfBox,
@@ -58,6 +61,8 @@ import {
 const SETTLE_PASSES = 8;
 const LARGEST_GAP = 20;
 const NEW_BINDING_GAP = 1;
+const NOWHERE: CanvasPoint = { x: 0, y: 0 };
+const NONE: ReadonlySet<string> = new Set();
 
 export interface Joined {
 	readonly end: SceneElement | undefined;
@@ -99,20 +104,37 @@ function connectorEnd(shape: SceneElement | undefined, point: CanvasPoint): Conn
 	return { ...(isTurned ? drawnBoxOf(shape) : boxOf(shape)), id: shape.id, outline };
 }
 
-function surroundingsOf(scene: DrawingScene, arrow: SceneElement, ends: Joined): Surroundings {
+/** Shapes that connectors and their labels go around; a lifeline or a group's frame is not one. */
+const isObstacle = (element: SceneElement) =>
+	isContainer(element) &&
+	!CANVAS_CROSSABLE_RENDERER_ROLES.some((role) => role === rendererRoleOf(element));
+
+/** The arrows that ran along part of this one, such as an org chart's branches from one manager. */
+function siblingsOf(scene: DrawingScene, arrow: SceneElement): ReadonlySet<string> {
+	const route = routeOf(arrow);
+	return new Set(
+		scene.elements.flatMap((other) =>
+			isArrow(other) && other.id !== arrow.id && sharesRun(route, routeOf(other)) ? [other.id] : [],
+		),
+	);
+}
+
+function surroundingsOf(
+	scene: DrawingScene,
+	arrow: SceneElement,
+	ends: Joined,
+	siblings: ReadonlySet<string> = NONE,
+): Surroundings {
+	const others = scene.elements.filter((element) => isArrow(element) && element.id !== arrow.id);
 	return {
 		boxes: scene.elements
 			.filter(
 				(element) =>
-					isContainer(element) &&
-					element.id !== ends.start?.id &&
-					element.id !== ends.end?.id &&
-					!CANVAS_CROSSABLE_RENDERER_ROLES.some((role) => role === rendererRoleOf(element)),
+					isObstacle(element) && element.id !== ends.start?.id && element.id !== ends.end?.id,
 			)
 			.map(drawnBoxOf),
-		routes: scene.elements
-			.filter((element) => isArrow(element) && element.id !== arrow.id)
-			.map(routeOf),
+		routes: others.filter(({ id }) => !siblings.has(id)).map(routeOf),
+		siblings: others.filter(({ id }) => siblings.has(id)).map(routeOf),
 	};
 }
 
@@ -271,10 +293,9 @@ function carriedBy(
 		: undefined;
 }
 
-const NOWHERE: CanvasPoint = { x: 0, y: 0 };
-
 function followedArrow(
-	scene: DrawingScene,
+	before: DrawingScene,
+	after: DrawingScene,
 	arrow: SceneElement,
 	was: Joined,
 	now: Joined,
@@ -287,13 +308,13 @@ function followedArrow(
 	if (start && end && start.x === end.x && start.y === end.y) return shifted(arrow, start);
 	if (!isRouted(arrow)) return withEndsFollowing(arrow, was, now, loose);
 	const moved = (point: CanvasPoint) => ({ x: point.x + loose.x, y: point.y + loose.y });
-	const before: Ends = [connectorEnd(was.start, first), connectorEnd(was.end, last)];
-	const after: Ends = [connectorEnd(now.start, moved(first)), connectorEnd(now.end, moved(last))];
+	const siblings = siblingsOf(before, arrow);
 	const points = followedRoute(
 		{ curved: isCurved(arrow), points: route },
-		before,
-		after,
-		surroundingsOf(scene, arrow, now),
+		[connectorEnd(was.start, first), connectorEnd(was.end, last)],
+		[connectorEnd(now.start, moved(first)), connectorEnd(now.end, moved(last))],
+		surroundingsOf(before, arrow, was, siblings),
+		surroundingsOf(after, arrow, now, siblings),
 	);
 	return laidAlong(arrow, points, now);
 }
@@ -335,6 +356,57 @@ export function withLabelsOnArrows(
 	});
 }
 
+/** The shapes, words and lines a connector's label should not cover, leaving out `unplaced` labels. */
+function aroundLabel(
+	scene: DrawingScene,
+	label: SceneElement,
+	unplaced: ReadonlySet<string>,
+): LabelSurroundings {
+	return {
+		boxes: scene.elements
+			.filter(
+				(element) =>
+					element.id !== label.id &&
+					!unplaced.has(element.id) &&
+					(isText(element) || isObstacle(element)),
+			)
+			.map(drawnBoxOf),
+		routes: scene.elements.filter(isArrow).map(routeOf),
+	};
+}
+
+/** Slides the labels of these arrows off anything they did not already cover in `before`. */
+export function withLabelsClear(
+	scene: DrawingScene,
+	before: DrawingScene,
+	arrowIds: ReadonlySet<string>,
+): DrawingScene {
+	const unplaced = new Map(
+		[...arrowIds].flatMap((id) => {
+			const [label, arrow] = [labelOf(scene, id), elementById(scene, id)];
+			return label && arrow && containerIdOf(label) === undefined
+				? [[label.id, { arrow, label }] as const]
+				: [];
+		}),
+	);
+	let next = scene;
+	for (const [id, { arrow, label }] of unplaced) {
+		const old = elementById(before, id);
+		if (!old) continue;
+		const [box, middle] = [boxOf(label), middleOfBox(boxOf(label))];
+		const place = clearLabelPlace(
+			box,
+			routeOf(arrow),
+			coveredBy(boxOf(old), aroundLabel(before, old, NONE)),
+			aroundLabel(next, label, new Set(unplaced.keys())),
+		);
+		unplaced.delete(id);
+		const clear = shifted(label, { x: place.x - middle.x, y: place.y - middle.y });
+		next = replaced(next, (element) => (element.id === id ? clear : element));
+	}
+	return next;
+}
+
 /** Moves arrows and their labels to where the shapes of `after` have gone since `before`. */
 export function withArrowsFollowing(
 	before: DrawingScene,
@@ -342,19 +414,34 @@ export function withArrowsFollowing(
 	moved: ReadonlySet<string> = new Set(),
 	delta: CanvasPoint = NOWHERE,
 ): DrawingScene {
-	const old = new Map<string, SceneElement>();
-	const next = replaced(after, (arrow) => {
-		if (!isArrow(arrow)) return arrow;
+	const following = after.elements.filter((arrow) => {
+		if (!isArrow(arrow)) return false;
 		const [was, now] = [joinedBy(before, arrow), joinedBy(after, arrow)];
-		const loose = moved.has(arrow.id) ? delta : NOWHERE;
+		const isLoose = moved.has(arrow.id) && (delta.x !== 0 || delta.y !== 0);
 		const hasMoved = (from: SceneElement | undefined, to: SceneElement | undefined) =>
-			from && to ? !isSameBox(from, to) : loose.x !== 0 || loose.y !== 0;
-		if (!hasMoved(was.start, now.start) && !hasMoved(was.end, now.end)) return arrow;
-		const followed = followedArrow(after, arrow, was, now, loose);
-		if (followed !== arrow) old.set(arrow.id, arrow);
-		return followed;
+			from && to ? !isSameBox(from, to) : isLoose;
+		return hasMoved(was.start, now.start) || hasMoved(was.end, now.end);
 	});
-	return withLabelsOnArrows(next, old);
+	const unplaced = new Set(following.map(({ id }) => id));
+	const placed = new Map<string, SceneElement>();
+	const follow = (arrow: SceneElement) => {
+		const elements = after.elements.flatMap(
+			(element) => placed.get(element.id) ?? (unplaced.has(element.id) ? [] : [element]),
+		);
+		const loose = moved.has(arrow.id) ? delta : NOWHERE;
+		const [was, now] = [joinedBy(before, arrow), joinedBy(after, arrow)];
+		placed.set(arrow.id, followedArrow(before, { ...after, elements }, arrow, was, now, loose));
+	};
+	// The first pass places each arrow clear of the ones before it, the second of them all.
+	following.forEach(follow);
+	if (following.length > 1) following.forEach(follow);
+	const next = replaced(after, (element) => placed.get(element.id) ?? element);
+	const old = new Map(
+		following.flatMap((arrow) =>
+			placed.get(arrow.id) === arrow ? [] : [[arrow.id, arrow] as const],
+		),
+	);
+	return withLabelsClear(withLabelsOnArrows(next, old), before, unplaced);
 }
 
 /** Keeps `arrow` in its shapes' own lists, which Excalidraw reads to find what moves with them. */
