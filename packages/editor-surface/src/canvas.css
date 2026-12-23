@@ -54,7 +54,7 @@
 	--editor-shadow-md: var(--shadow-md, 0 6px 18px rgb(40 31 12 / 8%), 0 2px 6px rgb(40 31 12 / 5%));
 
 	color: var(--editor-ink);
-	container-type: inline-size;
+	container-type: size;
 	flex: 1;
 	min-width: 0;
 	overflow: hidden;
@@ -416,8 +416,23 @@
 	background: var(--editor-accent-wash);
 }
 
-/* LIFTED_BAR_WIDTH in camera.ts leaves room for the lifted bar. */
-@container (max-width: 720px) {
+/* marginOf in camera.ts leaves room for the controls where the 510px, 720px and 400px queries put them. */
+@container (510px <= width <= 720px) {
+	.sketchi-editor-tools {
+		left: 12px;
+		transform: none;
+	}
+
+	.sketchi-editor-selection-bar {
+		bottom: auto;
+		left: auto;
+		right: 12px;
+		top: 12px;
+		transform: none;
+	}
+}
+
+@container (width < 510px) {
 	.sketchi-editor-selection-bar {
 		bottom: 72px;
 	}
@@ -430,7 +445,57 @@
 }
 
 @container (max-width: 350px) {
+	.sketchi-editor-history {
+		left: 8px;
+	}
+
+	.sketchi-editor-zoom {
+		right: 8px;
+	}
+
+	.sketchi-editor-history > .sketchi-editor-icon-button,
+	.sketchi-editor-zoom > .sketchi-editor-icon-button {
+		width: 36px;
+	}
+
 	.sketchi-editor-zoom-level {
-		display: none;
+		width: 44px;
+	}
+}
+
+@container (height <= 400px) {
+	.sketchi-editor-bar {
+		padding: 2px;
+	}
+
+	.sketchi-editor-tools {
+		top: 6px;
+	}
+
+	.sketchi-editor-history,
+	.sketchi-editor-zoom {
+		bottom: 6px;
+	}
+
+	.sketchi-editor-notices {
+		top: 58px;
+	}
+}
+
+@container (height <= 400px) and (510px <= width <= 720px) {
+	.sketchi-editor-selection-bar {
+		top: 6px;
+	}
+}
+
+@container (height <= 400px) and (width < 510px) {
+	.sketchi-editor-selection-bar {
+		bottom: 54px;
+	}
+}
+
+@container (height <= 400px) and (width > 720px) {
+	.sketchi-editor-selection-bar {
+		bottom: 6px;
 	}
 }
