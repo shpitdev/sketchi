@@ -1,7 +1,6 @@
 // @effect-diagnostics globalDate:off -- The UI measures elapsed wall time only for the native reasoning disclosure label.
 "use client";
 
-import { useControllableState } from "@radix-ui/react-use-controllable-state";
 import {
   Collapsible,
   CollapsibleContent,
@@ -10,25 +9,13 @@ import {
 import { cn } from "@sketchi/ui/lib/utils";
 import { Icon } from "@sketchi/ui/components/icon";
 import type { ComponentProps, ReactNode } from "react";
-import {
-  createContext,
-  memo,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { createContext, memo, useCallback, useContext, useMemo, useState } from "react";
 import { Streamdown } from "streamdown";
 
-import { Shimmer } from "./shimmer";
 import { studioStreamdownPlugins } from "./streamdown-plugins";
 
 interface ReasoningContextValue {
   isStreaming: boolean;
-  isOpen: boolean;
-  setIsOpen: (open: boolean) => void;
   duration: number | undefined;
 }
 
@@ -42,101 +29,37 @@ export const useReasoning = () => {
   return context;
 };
 
-export type ReasoningProps = ComponentProps<typeof Collapsible> & {
+export type ReasoningProps = Omit<ComponentProps<typeof Collapsible>, "ref"> & {
   isStreaming?: boolean;
-  open?: boolean;
-  defaultOpen?: boolean;
-  onOpenChange?: (open: boolean) => void;
-  duration?: number;
 };
 
-const AUTO_CLOSE_DELAY = 1000;
 const MS_IN_S = 1000;
 
 export const Reasoning = memo(
   ({
     className,
     isStreaming = false,
-    open,
-    defaultOpen,
-    onOpenChange,
-    duration: durationProp,
     children,
     ...props
   }: ReasoningProps) => {
-    const resolvedDefaultOpen = defaultOpen ?? isStreaming;
-    const isExplicitlyClosed = defaultOpen === false;
+    const [duration, setDuration] = useState<number>();
 
-    const [isOpen, setIsOpen] = useControllableState<boolean>({
-      defaultProp: resolvedDefaultOpen,
-      onChange: (value) => onOpenChange?.(value),
-      prop: open,
-    });
-    const [duration, setDuration] = useControllableState<number | undefined>({
-      defaultProp: undefined,
-      prop: durationProp,
-    });
-
-    const hasEverStreamedRef = useRef(isStreaming);
-    const [hasAutoClosed, setHasAutoClosed] = useState(false);
-    const [hasUserToggled, setHasUserToggled] = useState(false);
-    const startTimeRef = useRef<number | null>(null);
-
-    useEffect(() => {
-      if (isStreaming) {
-        hasEverStreamedRef.current = true;
-        if (startTimeRef.current === null) {
-          startTimeRef.current = Date.now();
-        }
-      } else if (startTimeRef.current !== null) {
-        setDuration(Math.ceil((Date.now() - startTimeRef.current) / MS_IN_S));
-        startTimeRef.current = null;
-      }
-    }, [isStreaming, setDuration]);
-
-    useEffect(() => {
-      if (isStreaming && !isOpen && !isExplicitlyClosed && !hasUserToggled) {
-        setIsOpen(true);
-      }
-    }, [isStreaming, isOpen, setIsOpen, isExplicitlyClosed, hasUserToggled]);
-
-    useEffect(() => {
-      if (
-        hasEverStreamedRef.current &&
-        !isStreaming &&
-        isOpen &&
-        !hasAutoClosed &&
-        !hasUserToggled
-      ) {
-        // @effect-diagnostics-next-line globalTimers:off -- The reasoning disclosure owns and clears this short presentation-only auto-close timer.
-        const timer = setTimeout(() => {
-          setIsOpen(false);
-          setHasAutoClosed(true);
-        }, AUTO_CLOSE_DELAY);
-
-        return () => clearTimeout(timer);
-      }
-    }, [isStreaming, isOpen, setIsOpen, hasAutoClosed, hasUserToggled]);
-
-    const handleOpenChange = useCallback(
-      (newOpen: boolean) => {
-        setHasUserToggled(true);
-        setIsOpen(newOpen);
-      },
-      [setIsOpen]
-    );
+    const measureWhileAttached = useCallback(() => {
+      const startedAt = Date.now();
+      return () =>
+        setDuration(Math.ceil((Date.now() - startedAt) / MS_IN_S));
+    }, []);
 
     const contextValue = useMemo(
-      () => ({ duration, isOpen, isStreaming, setIsOpen }),
-      [duration, isOpen, isStreaming, setIsOpen]
+      () => ({ duration, isStreaming }),
+      [duration, isStreaming]
     );
 
     return (
       <ReasoningContext.Provider value={contextValue}>
         <Collapsible
           className={cn("not-prose mb-4", className)}
-          onOpenChange={handleOpenChange}
-          open={isOpen}
+          ref={isStreaming ? measureWhileAttached : undefined}
           {...props}
         >
           {children}
@@ -154,7 +77,7 @@ export type ReasoningTriggerProps = ComponentProps<
 
 const defaultGetThinkingMessage = (isStreaming: boolean, duration?: number) => {
   if (isStreaming || duration === 0) {
-    return <Shimmer duration={1}>Thinking...</Shimmer>;
+    return <p className="studio__shimmer">Thinking...</p>;
   }
   if (duration === undefined) {
     return <p>Thought for a few seconds</p>;
@@ -169,12 +92,12 @@ export const ReasoningTrigger = memo(
     getThinkingMessage = defaultGetThinkingMessage,
     ...props
   }: ReasoningTriggerProps) => {
-    const { isStreaming, isOpen, duration } = useReasoning();
+    const { isStreaming, duration } = useReasoning();
 
     return (
       <CollapsibleTrigger
         className={cn(
-          "flex w-full items-center gap-2 text-muted-foreground text-sm transition-colors hover:text-foreground",
+          "group flex w-full items-center gap-2 text-muted-foreground text-sm transition-colors hover:text-foreground",
           className
         )}
         {...props}
@@ -184,10 +107,7 @@ export const ReasoningTrigger = memo(
             <Icon name="brain" className="size-4" />
             {getThinkingMessage(isStreaming, duration)}
             <Icon name="chevron-down"
-              className={cn(
-                "size-4 transition-transform",
-                isOpen ? "rotate-180" : "rotate-0"
-              )}
+              className="size-4 transition-transform group-data-[state=open]:rotate-180"
             />
           </>
         )}

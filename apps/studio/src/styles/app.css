@@ -258,6 +258,35 @@ body {
 	}
 }
 
+@media (prefers-reduced-motion: no-preference) {
+	.studio__shimmer {
+		animation: studio-shimmer 1s linear infinite;
+		background-clip: text;
+		background-image:
+			linear-gradient(
+				90deg,
+				transparent calc(50% - 24px),
+				var(--color-background),
+				transparent calc(50% + 24px)
+			),
+			linear-gradient(var(--color-muted-foreground), var(--color-muted-foreground));
+		background-repeat: no-repeat, repeat;
+		background-size:
+			250% 100%,
+			auto;
+		color: transparent;
+	}
+}
+
+@keyframes studio-shimmer {
+	from {
+		background-position: 100% center;
+	}
+	to {
+		background-position: 0% center;
+	}
+}
+
 .studio__composer {
 	padding: 12px 24px 20px;
 }
