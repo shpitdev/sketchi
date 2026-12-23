@@ -69,7 +69,7 @@ Flowchart edit example (insert a step into an edge, color another):
 Explicit network commands (one credential-free HTTPS request each):
   sketchi generate [--prompt TEXT] [--type ${DIAGRAM_TYPES.join("|")}]
   sketchi revise DIAGRAM_ID --prompt TEXT [--type TYPE]
-  sketchi canvas --file PATH|- [--format png|excalidraw|scene] [--dest PATH|-]
+  sketchi canvas --file PATH|- [--format png|svg|excalidraw|scene] [--dest PATH|-]
   sketchi share DIAGRAM_ID [--open]
   sketchi pull DIAGRAM_ID --link URL|-
   generate makes one unauthenticated HTTPS POST to the public Sketchi generate API at ${DEFAULT_GENERATE_ENDPOINT}
@@ -94,10 +94,10 @@ Input and output contracts:
   TTYs, output is text, and CI is absent. JSON, pipes, redirected streams, and CI never prompt and
   retain the missing --prompt usage error. Explicit --type and file --dest values preset and skip
   those wizard questions. The wizard is PNG-only: explicit --format png may proceed; use --prompt
-  with --format scene|excalidraw or --dest -. It saves to <cwd>/<id>.png by default, can create
+  with --format svg|excalidraw|scene or --dest -. It saves to <cwd>/<id>.png by default, can create
   <cwd>/diagrams/<id>.png after generation succeeds, or accepts a custom file path.
-  Direct generate exports PNG to <generated-id>.png by default; --format scene|excalidraw selects
-  another artifact and --dest PATH|- overrides its destination. Use --output text|json for result
+  Direct generate exports PNG to <generated-id>.png by default; --format svg|excalidraw|scene
+  selects another artifact and --dest PATH|- overrides its destination. Use --output text|json for result
   presentation on every command. Text generate output is the title and type, the saved path,
   whether the image was copied, and the id. When stdout is not a terminal, as for an agent, it
   adds a Hint row: display the saved PNG as an inline Markdown image. --output json carries the
@@ -107,8 +107,8 @@ Input and output contracts:
 Clipboard:
   After generate writes a PNG file it copies the image to the desktop clipboard: wl-copy when
   WAYLAND_DISPLAY is set, else xclip when DISPLAY is set, osascript on macOS, PowerShell on
-  Windows. It never copies in CI, for --dest -, for scene or excalidraw, or with --no-copy, and it
-  stays quiet when the session has no desktop clipboard. SKETCHI_CLIPBOARD_COMMAND replaces that
+  Windows. It never copies in CI, for --dest -, for svg, excalidraw or scene, or with --no-copy,
+  and it stays quiet when the session has no desktop clipboard. SKETCHI_CLIPBOARD_COMMAND replaces that
   detection with a command that reads the PNG on stdin, or turns copying off with "off". The tool's own daemon keeps the image
   after Sketchi exits; Sketchi releases its streams and exits promptly. A clipboard failure
   prints one line and never changes the exit code. JSON adds
@@ -149,9 +149,9 @@ Offline boundary and storage:
   while retaining document.json as provenance; a patch that only renames mindmap topics, org-chart
   names, or sequence participants and messages changes document.json instead and stays canonical.
   show/list expose these states; edit refuses patched and detached records.
-  Formats are scene, excalidraw, and png. generate and canvas persist the local record before exporting
+  Formats are scene, excalidraw, svg, and png. generate and canvas persist the local record before exporting
   the requested artifact; a later destination failure leaves that record recoverable. Records never
-  store a PNG: export renders one on demand, deterministically, from the local scene and Excalidraw
+  store a PNG or SVG: export renders either on demand, deterministically, from the local scene and Excalidraw
   artifacts, without a browser, network, or record write.
 
 Exit codes and errors:

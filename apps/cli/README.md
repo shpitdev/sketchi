@@ -334,7 +334,7 @@ the reader recognizes.
 Otherwise pull makes `diagram.excalidraw` the sole authoritative artifact. `show` and `list` then
 report `authority: "detached"` and `documentAuthoritative: false`; retained `document.json` and
 `scene.json` are provenance only. Detached `edit` refuses, scene export is
-unavailable, and on-demand PNG renders directly from `diagram.excalidraw` using
+unavailable, and on-demand PNG or SVG renders directly from `diagram.excalidraw` using
 its background without a stale canonical title. This happens for changes edits
 cannot carry (colors, fonts, alignment, resizing, rotation, reshaped arrows, moved
 arrow labels, reordering, loose shapes or text), for drawings shared from an older
