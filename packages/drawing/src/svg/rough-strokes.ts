@@ -1,11 +1,13 @@
 import type { Point } from "./drawn-element";
+import { type HatchPattern, hatchStrokes } from "./hatch-fills";
+import { cubicControls, flattenedPath, flattenedSpline, type PathSegment } from "./path-points";
 
 /*
  * Ported from rough.js 4.6.4, the version Excalidraw draws with (MIT, Copyright (c) 2019 Preet
  * Shihn). Every random draw must stay in rough.js's order, or a seed gives a different sketch.
  */
 
-interface StrokeOp {
+export interface StrokeOp {
 	readonly op: "curve" | "line" | "move";
 	readonly data: readonly number[];
 }
@@ -14,6 +16,7 @@ export type StrokeOps = readonly StrokeOp[];
 
 export interface RoughOptions {
 	readonly curveFitting?: number;
+	readonly hatchGap: number;
 	readonly preserveVertices: boolean;
 	readonly roughness: number;
 	readonly seed: number;
@@ -22,13 +25,13 @@ export interface RoughOptions {
 
 export interface RoughShape {
 	readonly fill?: StrokeOps;
+	readonly fillRule?: "evenodd";
+	/** Lines drawn in the fill color with their own pen, for a fill that is not solid. */
+	readonly hatch?: StrokeOps;
 	readonly outline: StrokeOps;
 }
 
-export type PathSegment =
-	| { readonly to: Point; readonly type: "line" }
-	| { readonly control: Point; readonly to: Point; readonly type: "quadratic" }
-	| { readonly controls: readonly [Point, Point]; readonly to: Point; readonly type: "cubic" };
+export type RoughFill = HatchPattern | "none" | "solid";
 
 const MAX_OFFSET = 2;
 const CURVE_STEPS = 9;
@@ -164,14 +167,7 @@ function pathStrokes(start: Point, segments: readonly PathSegment[], using: Pen)
 			from = to;
 			continue;
 		}
-		const toward = (end: Point, control: Point): Point => [
-			end[0] + (2 * (control[0] - end[0])) / 3,
-			end[1] + (2 * (control[1] - end[1])) / 3,
-		];
-		const [first, second] =
-			segment.type === "cubic"
-				? segment.controls
-				: [toward(from, segment.control), toward(to, segment.control)];
+		const [first, second] = cubicControls(from, segment);
 		for (const reach of using.singleStroke ? [MAX_OFFSET] : [MAX_OFFSET, MAX_OFFSET + 0.3]) {
 			const vertex = () => (using.preserveVertices ? 0 : offset(reach, using));
 			const moves =
@@ -204,6 +200,17 @@ const fillPen = (using: Pen): Pen => ({
 	singleStroke: true,
 });
 
+const hatched = (outline: readonly Point[], pattern: HatchPattern, using: Pen): StrokeOp[] =>
+	hatchStrokes(outline, pattern, {
+		gap: using.hatchGap,
+		random: using.random,
+		roughness: using.roughness,
+		strokeLine: (from, to) => [
+			...strokeOnce(from, to, using, false),
+			...strokeOnce(from, to, using, true),
+		],
+	});
+
 const asOneOutline = (ops: readonly StrokeOp[]) =>
 	ops.filter(({ op }, index) => index === 0 || op !== "move");
 
@@ -221,17 +228,19 @@ export function roughLine(points: readonly Point[], options: RoughOptions): Roug
 export function roughPolygon(
 	points: readonly Point[],
 	options: RoughOptions,
-	filled: boolean,
+	fill: RoughFill,
 ): RoughShape {
 	const using = pen(options);
 	const outline = strokesThrough(points, true, using);
-	return filled ? { fill: filledPolygon(points, using), outline } : { outline };
+	if (fill === "none") return { outline };
+	if (fill === "solid") return { fill: filledPolygon(points, using), fillRule: "evenodd", outline };
+	return { hatch: hatched(points, fill, using), outline };
 }
 
 export function roughCurve(
 	points: readonly Point[],
 	options: RoughOptions,
-	filled: boolean,
+	fill: RoughFill,
 ): RoughShape {
 	const using = pen(options);
 	const through = (drawing: Pen, again: Pen) => {
@@ -241,16 +250,22 @@ export function roughCurve(
 			: [...first, ...looseSpline(points, 1.5 * (1 + drawing.roughness * 0.22), again)];
 	};
 	const outline = through(using, pen({ ...options, seed: options.seed + 1 }));
-	return filled && points.length > 2
-		? { fill: asOneOutline(through(fillPen(using), using)), outline }
-		: { outline };
+	if (fill === "none" || points.length < 3) return { outline };
+	if (fill === "solid")
+		return {
+			fill: asOneOutline(through(fillPen(using), using)),
+			fillRule: "evenodd",
+			outline,
+		};
+	const edge = flattenedSpline(points, (1 + using.roughness) / 2);
+	return { hatch: hatched(edge, fill, using), outline };
 }
 
 export function roughEllipse(
 	center: Point,
 	[width, height]: Point,
 	options: RoughOptions,
-	filled: boolean,
+	fill: RoughFill,
 ): RoughShape {
 	const using = pen(options);
 	const spread = Math.sqrt(Math.PI * 2 * Math.sqrt(((width / 2) ** 2 + (height / 2) ** 2) / 2));
@@ -263,26 +278,33 @@ export function roughEllipse(
 	];
 	const draw = () => {
 		const overlap = step * offsetBetween(0.1, offsetBetween(0.4, 1, using), using);
-		const first = splineThrough(ellipsePoints(center, radii, step, 1, overlap, using));
-		return using.singleStroke || using.roughness === 0
-			? first
-			: [...first, ...splineThrough(ellipsePoints(center, radii, step, 1.5, 0, using))];
+		const around = ellipsePoints(center, radii, step, 1, overlap, using);
+		const first = splineThrough(around);
+		const ops =
+			using.singleStroke || using.roughness === 0
+				? first
+				: [...first, ...splineThrough(ellipsePoints(center, radii, step, 1.5, 0, using))];
+		return { edge: around.slice(1, using.roughness === 0 ? -2 : -3), ops };
 	};
-	const outline = draw();
-	return filled ? { fill: draw(), outline } : { outline };
+	const { edge, ops: outline } = draw();
+	if (fill === "none") return { outline };
+	if (fill === "solid") return { fill: draw().ops, outline };
+	return { hatch: hatched(edge, fill, using), outline };
 }
 
 export function roughPath(
 	start: Point,
 	segments: readonly PathSegment[],
 	options: RoughOptions,
-	filled: boolean,
+	fill: RoughFill,
 ): RoughShape {
 	const using = pen(options);
 	const outline = pathStrokes(start, segments, using);
-	return filled
-		? { fill: asOneOutline(pathStrokes(start, segments, fillPen(using))), outline }
-		: { outline };
+	if (fill === "none") return { outline };
+	if (fill === "solid")
+		return { fill: asOneOutline(pathStrokes(start, segments, fillPen(using))), outline };
+	const edge = flattenedPath(start, segments, (1 + using.roughness) / 2);
+	return { hatch: hatched(edge, fill, using), outline };
 }
 
 const LETTER = { curve: "C", line: "L", move: "M" } as const;

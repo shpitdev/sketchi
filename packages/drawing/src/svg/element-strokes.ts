@@ -1,9 +1,11 @@
 import type { DrawnElement, Point } from "./drawn-element";
+import { freehandOutline } from "./freehand-outline";
+import { type PathSegment, simplifiedPoints } from "./path-points";
 import {
 	pathData,
-	type PathSegment,
 	roughCurve,
 	roughEllipse,
+	type RoughFill,
 	roughLine,
 	type RoughOptions,
 	roughPath,
@@ -18,6 +20,7 @@ export interface PaintedPath {
 	readonly d: string;
 	readonly dash?: string;
 	readonly fill: string;
+	readonly fillRule?: "evenodd";
 	readonly stroke: string;
 	readonly strokeWidth: number;
 }
@@ -26,6 +29,8 @@ const PROPORTIONAL_RADIUS = 0.25;
 const ADAPTIVE_RADIUS = 32;
 const ELBOW_RADIUS = 16;
 const LOOP_DISTANCE = 8;
+const FREEHAND_SIZE = 4.25;
+const FREEHAND_SIMPLIFICATION = 0.75;
 
 const isLinear = ({ type }: DrawnElement) => type === "arrow" || type === "line";
 
@@ -49,7 +54,19 @@ function roughnessOf(element: DrawnElement): number {
 	return Math.min(element.roughness / (longest < 10 ? 3 : 2), 2.5);
 }
 
+/** `#rgba` and `#rrggbbaa` with no alpha count as transparent too. */
+export const isTransparent = (color: string) =>
+	color === "transparent" || /^#(?:.{3}0|.{6}00)$/u.test(color);
+
+function fillOf({ backgroundColor, fillStyle }: DrawnElement): RoughFill {
+	if (isTransparent(backgroundColor)) return "none";
+	return fillStyle === "cross-hatch" || fillStyle === "hachure" || fillStyle === "zigzag"
+		? fillStyle
+		: "solid";
+}
+
 const roughOptions = (element: DrawnElement, continuous = false): RoughOptions => ({
+	hatchGap: element.strokeWidth * 4,
 	preserveVertices: continuous || element.roughness < 2,
 	roughness: roughnessOf(element),
 	seed: element.seed,
@@ -57,7 +74,7 @@ const roughOptions = (element: DrawnElement, continuous = false): RoughOptions =
 	...(element.type === "ellipse" ? { curveFitting: 1 } : {}),
 });
 
-function cornerRadius(side: number, { roundness }: DrawnElement): number {
+export function cornerRadius(side: number, { roundness }: DrawnElement): number {
 	if (roundness === null) return 0;
 	if (roundness.type !== 3) return side * PROPORTIONAL_RADIUS;
 	return Math.min(side * PROPORTIONAL_RADIUS, roundness.value ?? ADAPTIVE_RADIUS);
@@ -69,9 +86,14 @@ function dashOf({ strokeStyle, strokeWidth }: DrawnElement): { readonly dash?: s
 }
 
 const line = (x: number, y: number): PathSegment => ({ type: "line", to: [x, y] });
+const cubic = (corner: Point, to: Point): PathSegment => ({
+	type: "cubic",
+	controls: [corner, corner],
+	to,
+});
 const quadratic = (control: Point, to: Point): PathSegment => ({ type: "quadratic", control, to });
 
-function roundedRectangle(element: DrawnElement, filled: boolean): RoughShape {
+function roundedRectangle(element: DrawnElement, fill: RoughFill): RoughShape {
 	const { height, width } = element;
 	const radius = cornerRadius(Math.min(width, height), element);
 	return roughPath(
@@ -87,18 +109,44 @@ function roundedRectangle(element: DrawnElement, filled: boolean): RoughShape {
 			quadratic([0, 0], [radius, 0]),
 		],
 		roughOptions(element, true),
-		filled,
+		fill,
+	);
+}
+
+function roundedDiamond(
+	element: DrawnElement,
+	[middleX, middleY]: Point,
+	fill: RoughFill,
+): RoughShape {
+	const { height, width } = element;
+	const across = cornerRadius(middleX, element);
+	const down = cornerRadius(middleY, element);
+	return roughPath(
+		[middleX + across, down],
+		[
+			line(width - across, middleY - down),
+			cubic([width, middleY], [width - across, middleY + down]),
+			line(middleX + across, height - down),
+			cubic([middleX, height], [middleX - across, height - down]),
+			line(across, middleY + down),
+			cubic([0, middleY], [across, middleY - down]),
+			line(middleX - across, down),
+			cubic([middleX, 0], [middleX + across, down]),
+		],
+		roughOptions(element, true),
+		fill,
 	);
 }
 
 function closedShape(element: DrawnElement): RoughShape {
 	const { height, type, width } = element;
-	const filled = element.backgroundColor !== "transparent";
+	const fill = fillOf(element);
 	const options = roughOptions(element);
 	if (type === "ellipse")
-		return roughEllipse([width / 2, height / 2], [width, height], options, filled);
+		return roughEllipse([width / 2, height / 2], [width, height], options, fill);
 	if (type === "diamond") {
 		const [middleX, middleY] = [Math.floor(width / 2) + 1, Math.floor(height / 2) + 1];
+		if (element.roundness !== null) return roundedDiamond(element, [middleX, middleY], fill);
 		return roughPolygon(
 			[
 				[middleX, 0],
@@ -107,10 +155,10 @@ function closedShape(element: DrawnElement): RoughShape {
 				[0, middleY],
 			],
 			options,
-			filled,
+			fill,
 		);
 	}
-	if (element.roundness !== null) return roundedRectangle(element, filled);
+	if (element.roundness !== null) return roundedRectangle(element, fill);
 	return roughPolygon(
 		[
 			[0, 0],
@@ -119,8 +167,17 @@ function closedShape(element: DrawnElement): RoughShape {
 			[0, height],
 		],
 		options,
-		filled,
+		fill,
 	);
+}
+
+function smoothOutline(outline: readonly Point[]): string {
+	const pair = ([x, y]: Point) => `${+x.toFixed(2)} ${+y.toFixed(2)}`;
+	const curves = outline.map((point, index) => {
+		const next = outline[(index + 1) % outline.length]!;
+		return `${pair(point)} ${pair([(point[0] + next[0]) / 2, (point[1] + next[1]) / 2])}`;
+	});
+	return outline[0] ? `M${pair(outline[0])}Q${curves.join(" ")}Z` : "";
 }
 
 const distance = ([ax, ay]: Point, [bx, by]: Point) => Math.hypot(ax - bx, ay - by);
@@ -138,19 +195,45 @@ function elbowPath(points: readonly Point[], options: RoughOptions): RoughShape 
 		};
 		return [{ type: "line", to: toward(before) }, quadratic(point, toward(after))];
 	});
-	return roughPath(points[0]!, [...segments, line(...points.at(-1)!)], options, false);
+	return roughPath(points[0]!, [...segments, line(...points.at(-1)!)], options, "none");
 }
 
+const isLoop = (points: readonly Point[]) =>
+	points.length > 2 && distance(points[0]!, points.at(-1)!) <= LOOP_DISTANCE;
+
+const linearFill = (element: DrawnElement, points: readonly Point[]): RoughFill =>
+	element.type === "line" && isLoop(points) ? fillOf(element) : "none";
+
 function linearShape(element: DrawnElement, points: readonly Point[]): RoughShape {
-	const loop =
-		element.type === "line" &&
-		points.length > 2 &&
-		distance(points[0]!, points.at(-1)!) <= LOOP_DISTANCE;
-	const filled = loop && element.backgroundColor !== "transparent";
 	if (element.elbowed) return elbowPath(points, roughOptions(element, true));
+	const fill = linearFill(element, points);
 	const options = roughOptions(element);
-	if (element.roundness !== null) return roughCurve(points, options, filled);
-	return filled ? roughPolygon(points, options, true) : roughLine(points, options);
+	if (element.roundness !== null) return roughCurve(points, options, fill);
+	return fill === "none" ? roughLine(points, options) : roughPolygon(points, options, fill);
+}
+
+/** Excalidraw measures an elbow arrow by its square corners, not the rounded ones it paints. */
+export function linearOutline(element: DrawnElement, points: readonly Point[]): StrokeOps {
+	return linearShape({ ...element, elbowed: false }, points).outline;
+}
+
+function freehandStrokes(element: DrawnElement, points: readonly Point[]): PaintedPath[] {
+	const outline = freehandOutline({
+		points,
+		pressures: element.simulatePressure === false ? element.pressures : undefined,
+		size: element.strokeWidth * FREEHAND_SIZE,
+	});
+	const fill = isLoop(points) ? fillOf(element) : "none";
+	const inside = roughCurve(
+		simplifiedPoints(points, FREEHAND_SIMPLIFICATION),
+		roughOptions(element),
+		fill,
+	);
+	const ink = { d: smoothOutline(outline), stroke: "none", strokeWidth: 0 };
+	return [
+		...paintedFill(inside, element, element.backgroundColor),
+		...(outline.length > 0 ? [{ ...ink, fill: element.strokeColor }] : []),
+	];
 }
 
 function rotated([x, y]: Point, [cx, cy]: Point, degrees: number): Point {
@@ -232,12 +315,12 @@ function arrowhead(
 			tip,
 			[diameter, diameter],
 			{ ...options, roughness: Math.min(0.5, options.roughness) },
-			true,
+			"solid",
 		);
 		return paintedShape(shape, element, ink, {});
 	}
 	if (head.startsWith("triangle"))
-		return paintedShape(roughPolygon([tip, ...wings, tip], calmer, true), element, ink, {});
+		return paintedShape(roughPolygon([tip, ...wings, tip], calmer, "solid"), element, ink, {});
 	if (head.startsWith("diamond")) {
 		const neighbour = end === "start" ? points[1]! : points.at(-2)!;
 		const reach = distance(tip, neighbour) || 1;
@@ -246,7 +329,7 @@ function arrowhead(
 			tip[1] + ((neighbour[1] - tip[1]) / reach) * geometry.size * 2,
 		];
 		return paintedShape(
-			roughPolygon([tip, wings[0], far, wings[1], tip], calmer, true),
+			roughPolygon([tip, wings[0], far, wings[1], tip], calmer, "solid"),
 			element,
 			ink,
 			{},
@@ -271,16 +354,36 @@ function arrowhead(
 	);
 }
 
+function paintedFill(
+	{ fill, fillRule, hatch }: Omit<RoughShape, "outline">,
+	element: DrawnElement,
+	color: string,
+): PaintedPath[] {
+	if (hatch)
+		return [
+			{ d: pathData(hatch), fill: "none", stroke: color, strokeWidth: element.strokeWidth / 2 },
+		];
+	if (!fill) return [];
+	const painted = { d: pathData(fill), fill: color, stroke: "none", strokeWidth: 0 };
+	return [fillRule ? { ...painted, fillRule } : painted];
+}
+
 function paintedShape(
-	{ fill, outline }: RoughShape,
+	shape: RoughShape,
 	element: DrawnElement,
 	fillColor: string,
 	dash: { readonly dash?: string },
 ): PaintedPath[] {
 	const strokeWidth = element.strokeWidth + (element.strokeStyle === "solid" ? 0 : 0.5);
 	return [
-		...(fill ? [{ d: pathData(fill), fill: fillColor, stroke: "none", strokeWidth: 0 }] : []),
-		{ d: pathData(outline), fill: "none", stroke: element.strokeColor, strokeWidth, ...dash },
+		...paintedFill(shape, element, fillColor),
+		{
+			d: pathData(shape.outline),
+			fill: "none",
+			stroke: element.strokeColor,
+			strokeWidth,
+			...dash,
+		},
 	];
 }
 
@@ -289,6 +392,7 @@ export function elementStrokes(element: DrawnElement, paper: string): PaintedPat
 	const dash = dashOf(element);
 	if (!points) return paintedShape(closedShape(element), element, element.backgroundColor, dash);
 	if (points.length < 2) return [];
+	if (element.type === "freedraw") return freehandStrokes(element, points);
 	const shape = linearShape(element, points);
 	const heads = (["start", "end"] as const).flatMap((end) => {
 		const head = element.type === "arrow" ? element[`${end}Arrowhead`] : null;

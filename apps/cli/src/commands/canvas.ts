@@ -73,10 +73,10 @@ export const canvasCommand = Command.make(
 			Flag.withDescription("Unauthenticated create-canvas API URL; defaults to production."),
 			Flag.withMetavar("URL"),
 		),
-		format: Flag.Literals("format", ["png", "excalidraw", "scene"]).pipe(
+		format: Flag.Literals("format", ["png", "svg", "excalidraw", "scene"]).pipe(
 			Flag.withDefault("png"),
 			Flag.withDescription("Artifact exported after the canvas is created."),
-			Flag.withMetavar("png|excalidraw|scene"),
+			Flag.withMetavar("png|svg|excalidraw|scene"),
 		),
 		destination: Flag.optional(
 			Flag.String("dest").pipe(

@@ -9,10 +9,6 @@ export default defineConfig(() => ({
 				"../../packages/cloudflare/src/",
 				import.meta.url,
 			).pathname.slice(0, -1),
-			"@excalidraw/excalidraw": new URL(
-				"./node_modules/@excalidraw/excalidraw/dist/dev/index.js",
-				import.meta.url,
-			).pathname,
 		},
 	},
 	test: {

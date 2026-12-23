@@ -26,7 +26,7 @@ export function makeRead(
 			diagramId,
 			Effect.gen(function* () {
 				const stored = yield* loadUnlocked(diagramId);
-				if (format !== "png") {
+				if (format !== "png" && format !== "svg") {
 					if (!stored.manifest.formats.includes(format)) {
 						return yield* CliExportError.make({
 							code: "format_unavailable",
@@ -45,7 +45,8 @@ export function makeRead(
 				}
 				if (stored.authority === "detached") {
 					return {
-						_tag: "RenderPng",
+						_tag: "RenderImage",
+						format,
 						excalidraw: yield* fs.readBytes(
 							join(recordPath(root.path, diagramId), artifactFile("excalidraw")),
 						),
@@ -64,7 +65,7 @@ export function makeRead(
 					fs.readBytes(join(recordPath(root.path, diagramId), artifactFile("scene"))),
 					fs.readBytes(join(recordPath(root.path, diagramId), artifactFile("excalidraw"))),
 				]);
-				return { _tag: "RenderPng", scene, excalidraw } as const;
+				return { _tag: "RenderImage", format, scene, excalidraw } as const;
 			}),
 			true,
 		);
