@@ -3,10 +3,13 @@ import { pharmaBatchDispositionFlowchart } from "@sketchi/diagrams/families/flow
 import { parseCanonicalDiagram, renderDiagram } from "@sketchi/diagrams/family-registry";
 import { convertSceneToExcalidraw } from "@sketchi/drawing/excalidraw";
 import { Effect, Result } from "effect";
+import { Component } from "effect/ui";
+import { HtmlCommand } from "effect/ui/html";
 import { HtmlScene } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";
 
 import { AttachCanvas } from "../src/editor/attach-canvas";
+import { CanvasRegion, RenameField } from "../src/editor/editor-commands";
 import { EditorMessage } from "../src/editor/editor-messages";
 import type { EditorProps } from "../src/editor/editor-model";
 import { SceneEditor } from "../src/editor/scene-editor";
@@ -136,5 +139,40 @@ it.effect("changes nothing in a read-only drawing", () =>
 		const before = place();
 		expect(drag(editor, at)).not.toMatchObject({ isEdited: true });
 		expect(place()).toBe(before);
+	}),
+);
+
+it.effect("reports words still in the label field, and takes them back on Escape", () =>
+	Effect.gen(function* () {
+		const editor = yield* opened();
+		const field = Locator.attr("aria-label", "Label");
+		const at = dragOf(
+			shape,
+			`${editor.get(Locator.attr("transform", /^scale/u)).attrs?.["transform"]}`,
+		);
+		reported(editor);
+		drag(editor, at);
+		editor.fire(surface, "keydown", { ...CTRL_Z, ctrl: false, key: "Enter" });
+		reported(editor);
+		editor.resolve(
+			HtmlCommand.select(RenameField, () => Component.noop),
+			{ found: true },
+		);
+
+		editor.fire(field, "input", { value: "Typed, not yet kept" });
+		const typed = reported(editor);
+		expect(typed?._tag === "Changed" && labelOf(typed.scene, shape.id)).toMatchObject({
+			originalText: "Typed, not yet kept",
+		});
+
+		editor.fire(field, "keydown", { ...CTRL_Z, ctrl: false, editable: true, key: "Escape" });
+		const cancelled = reported(editor);
+		editor.resolve(
+			HtmlCommand.focus(CanvasRegion, () => Component.noop, { preventScroll: true }),
+			{ found: true },
+		);
+		expect(cancelled?._tag === "Changed" && labelOf(cancelled.scene, shape.id)).toMatchObject({
+			originalText: label["originalText"],
+		});
 	}),
 );
