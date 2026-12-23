@@ -20,17 +20,37 @@ const FIT_MARGINS = {
 	viewing: { bottom: 68, side: 16, top: 16 },
 } as const satisfies Record<string, FitMargin>;
 
-/** Matches the container query in canvas.css that lifts the selection bar above the other controls. */
-const LIFTED_BAR_WIDTH = 720;
-const LIFTED_BAR_RISE = 60;
+/** These match the container queries in canvas.css that place the controls. */
+const LIFTED_BAR_BELOW_WIDTH = 510;
+const CENTRED_BAR_ABOVE_WIDTH = 720;
+const SHORT_CANVAS_HEIGHT = 400;
 
 export function marginOf(
 	props: { readonly isPlain: boolean; readonly isReadOnly: boolean },
-	{ width }: Viewport,
+	{ height, width }: Viewport,
 ): FitMargin {
 	if (props.isReadOnly) return FIT_MARGINS[props.isPlain ? "bare" : "viewing"];
-	const margin = FIT_MARGINS[props.isPlain ? "tools" : "editing"];
-	return width > LIFTED_BAR_WIDTH ? margin : { ...margin, bottom: margin.bottom + LIFTED_BAR_RISE };
+	const { side } = FIT_MARGINS[props.isPlain ? "tools" : "editing"];
+	const { lift, row } =
+		height <= SHORT_CANVAS_HEIGHT ? { lift: 48, row: 64 } : { lift: 60, row: 76 };
+	return { bottom: width < LIFTED_BAR_BELOW_WIDTH ? row + lift : row, side, top: row };
+}
+
+/** On a short canvas with the selection bar at the top, a tall drawing fits between the bottom bars. */
+const BETWEEN_BOTTOM_BARS: FitMargin = { bottom: 16, side: 240, top: 64 };
+
+function fitMargins(
+	props: { readonly isPlain: boolean; readonly isReadOnly: boolean },
+	viewport: Viewport,
+): readonly FitMargin[] {
+	const { height, width } = viewport;
+	const isBetweenOpen =
+		!props.isReadOnly &&
+		height <= SHORT_CANVAS_HEIGHT &&
+		width >= LIFTED_BAR_BELOW_WIDTH &&
+		width <= CENTRED_BAR_ABOVE_WIDTH;
+	const margin = marginOf(props, viewport);
+	return isBetweenOpen ? [margin, BETWEEN_BOTTOM_BARS] : [margin];
 }
 
 const clampZoom = (zoom: number) => Math.min(MAXIMUM_ZOOM, Math.max(MINIMUM_ZOOM, zoom));
@@ -62,17 +82,19 @@ export function fitted(
 	viewport: Viewport,
 	props: { readonly isPlain: boolean; readonly isReadOnly: boolean },
 ): Camera {
-	const { bottom, side, top } = marginOf(props, viewport);
 	const box = contentBox(scene) ?? { x: 0, y: 0, width: 1, height: 1 };
-	const width = Math.max(1, viewport.width - 2 * side);
-	const height = Math.max(1, viewport.height - top - bottom);
 	const most = props.isReadOnly ? LARGEST_FITTED_VIEW : 1;
-	const zoom = clampZoom(Math.min(most, width / (box.width || 1), height / (box.height || 1)));
-	return {
-		x: box.x + box.width / 2 - (side + width / 2) / zoom,
-		y: box.y + box.height / 2 - (top + height / 2) / zoom,
-		zoom,
-	};
+	const views = fitMargins(props, viewport).map(({ bottom, side, top }) => {
+		const width = Math.max(1, viewport.width - 2 * side);
+		const height = Math.max(1, viewport.height - top - bottom);
+		const zoom = clampZoom(Math.min(most, width / (box.width || 1), height / (box.height || 1)));
+		return {
+			x: box.x + box.width / 2 - (side + width / 2) / zoom,
+			y: box.y + box.height / 2 - (top + height / 2) / zoom,
+			zoom,
+		};
+	});
+	return views.reduce((largest, view) => (view.zoom > largest.zoom ? view : largest));
 }
 
 /** A view part of the way from one to another; everything drawn moves in a straight line. */

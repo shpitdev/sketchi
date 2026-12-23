@@ -297,7 +297,7 @@
 	}
 }
 
-@media (max-width: 620px) {
+@media (max-width: 480px), (max-width: 620px) and (min-height: 481px) {
 	.workspace-top-bar {
 		flex-wrap: wrap;
 		gap: 8px;
@@ -320,7 +320,13 @@
 	}
 }
 
-@media (max-width: 420px) {
+@media (max-height: 480px) {
+	.workspace-top-bar {
+		padding-block: 4px;
+	}
+}
+
+@media (max-width: 420px), (max-width: 620px) and (max-height: 480px) {
 	.workspace-actions .workspace-button {
 		padding: 0 8px;
 	}
