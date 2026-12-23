@@ -4,7 +4,7 @@
 
 <h1 align="center">Sketchi Editor</h1>
 
-`@shpitdev/sketchi-editor` embeds an editor for Excalidraw drawings in a React app. It uses the host's copies of React and React DOM 19, Effect 4.2, `@shpitdev/sketchi` and Excalidraw 0.18.1. The editor draws scenes itself and loads Excalidraw only when you call `loadExcalidraw()`.
+`@shpitdev/sketchi-editor` embeds an editor for Excalidraw drawings in a React app. It uses the host's copies of React and React DOM 19.2 or later, Effect 4.2, `@shpitdev/sketchi` and Excalidraw 0.18.1. The editor draws scenes itself and loads Excalidraw only when you call `loadExcalidraw()`.
 
 ## Serve the fonts
 
