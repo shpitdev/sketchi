@@ -276,6 +276,5 @@ export function readDrawing(text: string): OpenedScene | undefined {
 	if (!Predicate.isString(type) || !DRAWING_TYPES.has(type) || !Array.isArray(elements))
 		return undefined;
 	const { problems, scene } = openedScene({ appState, elements, files });
-	const isFromSketchi = type !== "excalidraw" || source === SKETCHI_FILE_SOURCE;
-	return { problems, scene: withReadArrowLabels(scene, isFromSketchi) };
+	return { problems, scene: withReadArrowLabels(scene, source === SKETCHI_FILE_SOURCE) };
 }
