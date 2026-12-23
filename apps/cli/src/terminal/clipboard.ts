@@ -131,7 +131,7 @@ export function automaticCopySkipReason(input: {
 	readonly destination: string;
 }): string | undefined {
 	if (!input.copy) return "disabled with --no-copy";
-	if (input.format !== "png") return `${input.format} is not an image`;
+	if (input.format !== "png") return "only PNG can be copied to the clipboard";
 	if (input.destination === "-") return "written to stdout";
 	if (input.continuousIntegration) return "running in CI";
 	return undefined;
