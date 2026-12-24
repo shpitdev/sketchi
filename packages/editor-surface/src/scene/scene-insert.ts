@@ -16,7 +16,7 @@ import {
 	withArrowListed,
 } from "./attached-arrows";
 import { labelAnchor } from "./connector-routes";
-import { ringedEnds, withRingsOnCopies } from "./end-marks";
+import { isRing, ringedEnds, withRingsOnCopies } from "./end-marks";
 import { isPutByHand } from "./label-places";
 import { takenIds, unusedId, withAdded, withParts } from "./scene-edits";
 import {
@@ -44,8 +44,9 @@ import {
 } from "./scene-elements";
 
 /**
- * The selected elements with everything that belongs to them, connectors inside a frame and the
- * rings on copied arrows included. A locked ring stays, as it does when its arrow is deleted.
+ * The selected elements with everything that belongs to them, connectors inside a frame included.
+ * A ring goes with the arrow it is on, not with its table. One selected by itself or locked is
+ * copied as it was selected.
  */
 export function copiedIds(scene: DrawingScene, selected: ReadonlySet<string>): ReadonlySet<string> {
 	const ids = withParts(scene, selected);
@@ -60,8 +61,15 @@ export function copiedIds(scene: DrawingScene, selected: ReadonlySet<string>): R
 			: [],
 	);
 	const copied = withParts(scene, new Set([...ids, ...arrows]));
-	const rings = ringedEnds(scene, copied).flatMap(({ ring }) => (isLocked(ring) ? [] : [ring.id]));
-	return new Set([...copied, ...rings]);
+	const isRingId = (id: string) => isRing(elementById(scene, id)!);
+	if ([...copied].every(isRingId)) return copied;
+	const onCopied = new Set(ringedEnds(scene, copied).map(({ ring }) => ring.id));
+	return new Set(
+		scene.elements.flatMap((element) => {
+			const goesWithArrow = isRing(element) && !isLocked(element);
+			return (goesWithArrow ? onCopied : copied).has(element.id) ? [element.id] : [];
+		}),
+	);
 }
 
 /** Part of a drawing, ready to insert elsewhere. */

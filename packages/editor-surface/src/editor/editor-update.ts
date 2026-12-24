@@ -335,8 +335,11 @@ const remembering = (
 
 export function copied(model: EditorModel, text: string): EditorModel {
 	const { present, selection } = model;
-	const selected = new Set(selection.length > 0 ? selection : present.elements.map(({ id }) => id));
-	return remembering(model, text, copiedIds(present, selected), null);
+	const ids =
+		selection.length > 0
+			? copiedIds(present, new Set(selection))
+			: new Set(present.elements.map(({ id }) => id));
+	return remembering(model, text, ids, null);
 }
 
 /** Unlike a copy, a cut also keeps the connectors that go with its shapes. */
