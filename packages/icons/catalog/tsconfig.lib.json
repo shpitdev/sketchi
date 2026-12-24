@@ -10,9 +10,5 @@
   },
   "exclude": ["src/**/*.test.ts", "src/icon-color-render.ts"],
   "include": ["src/**/*.ts", "src/generated/*.json"],
-  "references": [
-    {
-      "path": "../../social-card/tsconfig.lib.json"
-    }
-  ]
+  "references": []
 }

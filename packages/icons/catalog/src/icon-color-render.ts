@@ -9,7 +9,7 @@ import type { IconColor } from "./manifest";
 /** Marks are measured at this longest side: enough for thin strokes to count, fast for the whole catalog. */
 const ICON_COLOR_RENDER_SIZE = 128;
 
-/** Call `initResvg` first. */
+/** Call `initWasm` first. */
 export function measureIconColor(svg: string, name: string): IconColor {
 	const rendered = new Resvg(svg, {
 		fitTo: { mode: "width", value: ICON_COLOR_RENDER_SIZE },
