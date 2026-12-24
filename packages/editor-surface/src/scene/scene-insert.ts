@@ -17,7 +17,7 @@ import {
 	withArrowListed,
 } from "./attached-arrows";
 import { isSameRoute, labelAnchor } from "./connector-routes";
-import { copiedRingsByArrow, isRing, ringedEnds, withRingsOnCopies } from "./end-marks";
+import { isRing, ringedEnds, ringsByArrow, withRingsOnCopies } from "./end-marks";
 import { isPutByHand } from "./label-places";
 import { takenIds, unusedId, withAdded, withParts } from "./scene-edits";
 import {
@@ -275,9 +275,11 @@ export function insertFragment(
 			return id === undefined || id === element.id ? element : { ...element, id };
 		});
 	let next: DrawingScene = withAdded({ ...scene, files }, copies);
-	const copiedRings = from && copiedRingsByArrow(from, ids);
+	const copiedRings = from && ringsByArrow(from, (id) => ids.has(id));
 	const unplaced = new Set(
-		[...rejoined.values()].flatMap(({ id }) => copiedRings?.get(id)?.ringIds ?? []),
+		[...rejoined.values()].flatMap(
+			({ id }) => copiedRings?.get(id)?.ringIds.map((ringId) => ids.get(ringId)!) ?? [],
+		),
 	);
 	const ringMiddles = next.elements.flatMap((element) =>
 		isRing(element) && !unplaced.has(element.id) ? [middleOfBox(boxOf(element))] : [],
@@ -292,7 +294,11 @@ export function insertFragment(
 		const redrawn = barNow
 			? loopHeldBy(copy, original, bar, barNow)
 			: (loop?.arrow ??
-				redrawnCopy(next, copy, original, was, offset, rings && { ...rings, others: ringMiddles }));
+				redrawnCopy(next, copy, original, was, offset, {
+					ends: rings?.ends ?? new Set(),
+					middlesOn: rings?.middlesOn ?? (() => []),
+					others: ringMiddles,
+				}));
 		if (rings) ringMiddles.push(...rings.middlesOn(routeOf(redrawn)));
 		const joins = joinedBy(next, redrawn);
 		const shapes = new Set([joins.start, joins.end].flatMap((shape) => (shape ? [shape.id] : [])));

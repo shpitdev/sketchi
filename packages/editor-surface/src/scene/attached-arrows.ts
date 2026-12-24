@@ -37,12 +37,14 @@ import {
 	type Surroundings,
 } from "./connector-routes";
 import {
+	type ArrowRings,
 	crowdRings,
 	crowdsMarks,
+	crowdsStroke,
 	isLongEnoughForRings,
 	newlyCrowdedRings,
-	ringBoxAt,
 	ringedEndsByArrow,
+	ringsByArrow,
 	TOUCHING_MARKS,
 	withEndMarksOnArrows,
 } from "./end-marks";
@@ -390,6 +392,44 @@ const hasRoomForRings = (
 	isLongEnoughForRings(points, ringed.size) &&
 	!crowdsMarks(points, avoidable(boxes, ends), ringed, ends);
 
+/** The rings an arrow has and those of the arrows round it. */
+export interface RingsAround {
+	readonly ends: ReadonlySet<ArrowEnd>;
+	/** Where the arrow's own rings would be on a route. */
+	readonly middlesOn: (route: Route) => readonly CanvasPoint[];
+	/** The middles of the other arrows' rings. */
+	readonly others: readonly CanvasPoint[];
+}
+
+/** Whether a route or its rings come too near another arrow's rings, or its rings another's line. */
+function isAmongRings(
+	route: Route,
+	{ middlesOn, others }: RingsAround,
+	lines: Surroundings["lines"],
+): boolean {
+	const middles = middlesOn(route);
+	return (
+		crowdRings(middles, others) ||
+		others.some((ring) => crowdsStroke(ring, route)) ||
+		middles.some((ring) => [...lines.values()].some(({ points }) => crowdsStroke(ring, points)))
+	);
+}
+
+/** Tells the routes that keep clear of rings, their own included, and of other arrows' labels. */
+const clearAmongRings =
+	(ends: Ends, around: Surroundings, rings: RingsAround, labels: readonly Box[]) =>
+	(points: Route) =>
+		!isAmongRings(points, rings, around.lines) &&
+		!labels.some((label) => crosses(lineOf(points), label)) &&
+		hasRoomForRings(points, ends, around, rings.ends);
+
+/** The labels of a drawing's other arrows. */
+const otherLabelBoxes = (scene: DrawingScene, { id }: SceneElement): readonly Box[] =>
+	scene.elements.flatMap((element) => {
+		const label = isArrow(element) && element.id !== id && labelOf(scene, element.id);
+		return label ? [boxOf(label)] : [];
+	});
+
 /** Takes a relationship with a ring at both ends the longer way when it is too short for them. */
 function withRoomForRings(
 	next: SceneElement,
@@ -614,7 +654,7 @@ function reroute(
 			follow(following);
 	}
 	const crowded = () =>
-		newlyCrowdedRings(before, ringed, (id) => {
+		newlyCrowdedRings(before, (id) => {
 			const next = placed.get(id);
 			return next && routeOf(next);
 		});
@@ -818,6 +858,73 @@ function placeDetours(
 	return left;
 }
 
+/**
+ * Redraws a table's relationships to itself that a move brought among the rings of others, from
+ * their own rows where a way from there is clear. Those among them before stay.
+ */
+function placeLoopsClearOfRings(
+	before: DrawingScene,
+	after: DrawingScene,
+	placed: Map<string, SceneElement>,
+): readonly string[] {
+	const loops = after.elements.flatMap((old) => {
+		if (!isArrow(old) || !isSketchiMade(old) || !isRouted(old) || isCurved(old)) return [];
+		const now = joinedBy(after, old);
+		const isOnTable = now.start?.id === now.end?.id && joinsTables(now);
+		return isOnTable && !isHeld(after, old) ? [{ arrow: placed.get(old.id) ?? old, now }] : [];
+	});
+	const rings = loops.length > 0 ? ringsByArrow(before) : new Map<string, ArrowRings>();
+	if (rings.size === 0) return [];
+	const next = replaced(after, (element) => placed.get(element.id) ?? element);
+	const [wereLines, lines] = [linesOf(before.elements), linesOf(next.elements)];
+	const middlesNow = new Map(
+		[...rings].flatMap(([id, { middlesOn }]) => {
+			const line = lines.get(id);
+			return line ? [[id, middlesOn(line.points)] as const] : [];
+		}),
+	);
+	const isNewlyOn = (ringedId: string, lineId: string) => {
+		const [line, was] = [lines.get(lineId)!, wereLines.get(lineId)];
+		return (middlesNow.get(ringedId) ?? []).some(
+			(ring, index) =>
+				crowdsStroke(ring, line.points) &&
+				!(was && crowdsStroke(rings.get(ringedId)!.middles[index]!, was.points)),
+		);
+	};
+	return loops.flatMap(({ arrow, now }) => {
+		const { id } = arrow;
+		const others = [...lines.keys()].filter((other) => other !== id);
+		if (!others.some((other) => isNewlyOn(other, id) || isNewlyOn(id, other))) return [];
+		const ends: Ends = [connectorEnd(now.start, NOWHERE), connectorEnd(now.end, NOWHERE)];
+		const around = {
+			boxes: avoidable(withoutEnds(obstaclesOf(after), now), ends),
+			lines: new Map([...lines].filter(([other]) => other !== id)),
+		};
+		const itsRings = rings.get(id);
+		const isClear = clearAmongRings(
+			ends,
+			around,
+			{
+				ends: itsRings?.ends ?? NO_RINGS,
+				middlesOn: itsRings?.middlesOn ?? (() => []),
+				others: [...middlesNow].flatMap(([other, middles]) => (other === id ? [] : middles)),
+			},
+			otherLabelBoxes(next, arrow),
+		);
+		const isApart = (points: Route) =>
+			isClear(points) && !others.some((other) => sharesRun(lineOf(points), lines.get(other)!));
+		const points = routeOf(arrow);
+		const route =
+			ringedRoute(points, ends, ends, around, isApart) ?? routeOnFreePorts(ends, around, isClear);
+		if (!route) return [];
+		const drawn = laidAlong(arrow, route, now);
+		placed.set(id, drawn);
+		lines.set(id, lineOf(routeOf(drawn)));
+		if (itsRings) middlesNow.set(id, itsRings.middlesOn(routeOf(drawn)));
+		return [id];
+	});
+}
+
 /** Carries each label somebody put on a bar its own message joins along with that bar. */
 function placeLabelsOnBars(
 	scene: DrawingScene,
@@ -883,6 +990,10 @@ export function withArrowsFollowing(
 	if (others.length > 0) reroute(before, after, others, placed);
 	placeLabelsOnBars(after, others, placed, selfCallAnchors);
 	const detours = placeDetours(after, stillMet, placed);
+	for (const id of placeLoopsClearOfRings(before, after, placed)) {
+		if (!old.has(id)) old.set(id, elementById(after, id)!);
+		reshaped.add(id);
+	}
 	for (const { arrow } of passedOver) {
 		const isRedrawn = placed.has(arrow.id) && placed.get(arrow.id) !== arrow;
 		if (!isRedrawn && !detours.has(arrow.id)) continue;
@@ -1051,21 +1162,6 @@ export function drawnBetween(
 	);
 }
 
-interface RingsOnCopy {
-	readonly ends: ReadonlySet<ArrowEnd>;
-	/** Where the copy's rings would be on a route. */
-	readonly middlesOn: (route: Route) => readonly CanvasPoint[];
-	/** The middles of the rings already in place. */
-	readonly others: readonly CanvasPoint[];
-}
-
-/** The labels of the drawing's other arrows. */
-const otherLabelBoxes = (scene: DrawingScene, copy: SceneElement): readonly Box[] =>
-	scene.elements.flatMap((element) => {
-		const label = isArrow(element) && element.id !== copy.id && labelOf(scene, element.id);
-		return label ? [boxOf(label)] : [];
-	});
-
 /** Fits a copied arrow, drawn between `was`, to the shapes it joins now. */
 export function redrawnCopy(
 	scene: DrawingScene,
@@ -1073,7 +1169,7 @@ export function redrawnCopy(
 	original: SceneElement,
 	was: Joined,
 	loose: CanvasPoint,
-	rings: RingsOnCopy | undefined,
+	rings: RingsAround,
 ): SceneElement {
 	const now = joinedBy(scene, copy);
 	const from = { ...copy, ...routeFields(routeOf(original)) };
@@ -1088,22 +1184,11 @@ export function redrawnCopy(
 	const points = reattachedRoute({ curved: isCurved(copy), points: route }, before, after, around);
 	const next = laidAlong(copy, points, now);
 	if (isSameRoute(points, route)) return next;
-	if (!rings) return next;
-	const { ends, middlesOn, others } = rings;
+	const { ends } = rings;
 	const drawn = withRoomForRings(next, route, now, before, after, around, ends);
-	if (!joinsTables(now) || isCurved(copy)) return drawn;
-	if (!crowdRings(middlesOn(routeOf(drawn)), others)) return drawn;
-	const marks = [...others.map(ringBoxAt), ...otherLabelBoxes(scene, copy)];
-	const lines = [...around.lines.values()];
-	const isClear = (points: Route) => {
-		const [line, middles] = [lineOf(points), middlesOn(points)];
-		return (
-			!marks.some((mark) => crosses(line, mark)) &&
-			hasRoomForRings(points, after, around, ends) &&
-			!crowdRings(middles, others) &&
-			!middles.map(ringBoxAt).some((box) => lines.some((other) => crosses(other, box)))
-		);
-	};
+	if (!joinsTables(now) || isCurved(copy) || !isAmongRings(routeOf(drawn), rings, around.lines))
+		return drawn;
+	const isClear = clearAmongRings(after, around, rings, otherLabelBoxes(scene, copy));
 	const isPutBack = copy.id === original.id;
 	const onRows = isPutBack
 		? routesOnRows(route, routeOf(drawn), before, after, around, [
