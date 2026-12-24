@@ -11,6 +11,7 @@ const COUNTS =
 const ENDS = /\b(?:ends?|sides?)\b/iu;
 const KEYS = /\b(?:(?:primary|foreign|composite)\s+keys?|[pf]ks?)\b/iu;
 const CONSTRAINTS = /\b(?:nullable|unique(?:ness)?|uk|not[\s-]null)\b/iu;
+const MAY_BE_EMPTY = /\bnull(?:able|s)?\b/iu;
 const WHAT_CHANGED =
 	/\b(?:remov(?:e[ds]?|ing)|dropp(?:ed|ing)|gone|no longer|remains?|still (?:there|present|in place|unique|has))\b/iu;
 const ASKS_ABOUT_MARKS =
@@ -141,6 +142,7 @@ export function withoutDiagramClaims(about: {
 	readonly fields: readonly string[];
 	readonly asks: readonly string[];
 	readonly tellsUniqueness: boolean;
+	readonly tellsNullability: boolean;
 	readonly keepsOffers: boolean;
 }): (text: string) => string {
 	const stems = about.entities.map((name) => name.toLowerCase().replace(/(?<=..)(?:y|s)$/u, ""));
@@ -162,6 +164,7 @@ export function withoutDiagramClaims(about: {
 			((named || /\brelationships?\b/iu.test(sentence)) && ENDS.test(sentence)) ||
 			((named || namesField) && !asksAboutKeys && KEYS.test(sentence)) ||
 			(about.tellsUniqueness && CONSTRAINTS.test(sentence) && WHAT_CHANGED.test(sentence)) ||
+			(about.tellsNullability && !asksAboutConstraints && MAY_BE_EMPTY.test(sentence)) ||
 			((named || namesField) && !asksAboutConstraints && CONSTRAINTS.test(sentence))
 		);
 	};

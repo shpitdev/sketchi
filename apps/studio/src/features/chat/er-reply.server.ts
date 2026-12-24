@@ -13,6 +13,7 @@ import {
 import { Predicate, Result } from "effect";
 
 import {
+	foreignKeyRoles,
 	allows,
 	asksForWords,
 	type EndCardinalities,
@@ -183,6 +184,26 @@ function uniqueKeyWarning(
 	return `Warning: ${columnName(entity, field)} ${reason}, so two ${holder} rows cannot share one ${referenced}. This conflicts with ${rowCount(cardinality)} ${holder} rows per ${referenced}. The diagram shows both. To allow several, ${change}.`;
 }
 
+/** Says that a foreign key that may be empty does not ensure the row its other end requires. */
+function nullableKeyWarning(
+	diagram: ErDiagram,
+	{ from, to, fromCardinality, toCardinality }: ErRelationship,
+): string | undefined {
+	for (const [end, other, atOther] of [
+		[from, to, toCardinality],
+		[to, from, fromCardinality],
+	] as const) {
+		const [holder, referenced] = [entityOf(diagram, end), entityOf(diagram, other)];
+		const field = foreignKeyAt(diagram, end, other);
+		if (!holder || !referenced || !field?.nullable || field.pk || atOther !== "one") continue;
+		const [row, one] = [holder, referenced].map((entity) => plainText(erEntityName(entity)));
+		const role = foreignKeyRoles(diagram).find((key) => key.field === field)?.name;
+		const required = holder === referenced ? `at the ${plainText(other)} end` : `${one} per ${row}`;
+		return `Warning: ${columnName(holder, field)} is nullable, so ${row} rows can have no ${role ? plainText(role) : one}. This conflicts with exactly one ${required}. The diagram shows both. To require one, make ${columnName(holder, field)} required. To allow none, change that end to zero or one.`;
+	}
+	return undefined;
+}
+
 function savedUniqueness(
 	{ entity, field, asksTo }: ReturnType<typeof readRequest>["uniqueKeys"][number],
 	keepsForeignKey: boolean,
@@ -274,6 +295,7 @@ export function erReply(
 					fields: [],
 					asks,
 					tellsUniqueness: false,
+					tellsNullability: false,
 					keepsOffers: false,
 				}),
 			),
@@ -353,7 +375,13 @@ export function erReply(
 			user.uniqueKeys.some(({ asksTo }) => asksTo === "remove")
 				? nonuniqueKeyNote(diagram, relationship, user.nonuniqueKeys, isOnlyOne)
 				: undefined;
-		return { facts, warnings: [warning, keyNote].filter((text) => text !== undefined) };
+		const nullableWarning = nullableKeyWarning(diagram, relationship);
+		return {
+			facts,
+			tellsUniqueness: warning !== undefined || keyNote !== undefined,
+			tellsNullability: nullableWarning !== undefined,
+			warnings: [warning, nullableWarning, keyNote].filter((text) => text !== undefined),
+		};
 	});
 	// The first diagram has no earlier key the user could have seen change.
 	const correctedKeys =
@@ -390,7 +418,8 @@ export function erReply(
 		entities: diagram.entities.flatMap((entity) => [entity.id, erEntityName(entity)]),
 		fields: diagram.entities.flatMap((entity) => entity.fields.map(({ name }) => name)),
 		asks: user.asks,
-		tellsUniqueness: user.uniqueKeys.length > 0 || told.some(({ warnings }) => warnings.length > 0),
+		tellsUniqueness: user.uniqueKeys.length > 0 || told.some((about) => about.tellsUniqueness),
+		tellsNullability: told.some((about) => about.tellsNullability),
 		keepsOffers: !isSpecific || user.asks.some((ask) => ASKS_FOR_IDEAS.test(ask)),
 	});
 	const withoutTalk = withoutBuildTalk({
