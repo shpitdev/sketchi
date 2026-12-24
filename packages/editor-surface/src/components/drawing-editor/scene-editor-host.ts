@@ -9,9 +9,12 @@ import { openedScene, problemsText } from "../../scene/opened-scene";
 
 /** What the page around the editor may change while a drawing is open. */
 export interface EditorSettings {
+	readonly followsScene: boolean;
 	readonly isDark: boolean;
 	readonly isPlain: boolean;
 	readonly isReadOnly: boolean;
+	/** The drawing to show. Only an editor that follows its scene reads a later one. */
+	readonly stored: ExcalidrawScene;
 	readonly title: string;
 }
 
@@ -38,23 +41,35 @@ const reportedScene = ({ camera, scene, selection }: SceneChange): ExcalidrawSce
 export function hostSceneEditor(
 	container: HTMLElement,
 	key: string,
-	stored: ExcalidrawScene,
 	openingCamera: Camera | null,
 	settings: EditorSettings,
 	onSceneChange: (scene: ExcalidrawScene) => void,
 ): HostedEditor {
 	registerDrawingFonts();
-	const { problems, scene } = openedScene(stored);
-	const propsFor = (current: EditorSettings): EditorProps => ({
-		...current,
-		canvasId: `${key}-canvas`,
-		keys: "focused",
-		openingCamera,
-		openingNotice: current.isReadOnly ? null : (problemsText(problems) ?? null),
-		opensFiles: "in-place",
-		resetLabel: null,
-		scene,
-	});
+	let opened = { ...openedScene(settings.stored), stored: settings.stored };
+	const sceneIn = ({ followsScene, stored }: EditorSettings) => {
+		if (followsScene && stored !== opened.stored) opened = { ...openedScene(stored), stored };
+		return opened;
+	};
+	const propsFor = (current: EditorSettings): EditorProps => {
+		const { followsScene, isDark, isPlain, isReadOnly, title } = current;
+		const { problems, scene } = sceneIn(current);
+		return {
+			followsScene,
+			isAnimated: !matchMedia("(prefers-reduced-motion: reduce)").matches,
+			isDark,
+			isPlain,
+			isReadOnly,
+			title,
+			canvasId: `${key}-canvas`,
+			keys: "focused",
+			openingCamera,
+			openingNotice: isReadOnly ? null : (problemsText(problems) ?? null),
+			opensFiles: "in-place",
+			resetLabel: null,
+			scene,
+		};
+	};
 	let latest = settings;
 	let send: ((settings: EditorSettings) => void) | undefined;
 	const running = Effect.runFork(

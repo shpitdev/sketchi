@@ -42,6 +42,8 @@ export const Workspace = Html.component({
 						isPlain: false,
 						isReadOnly: false,
 						keys: id === model.drawingId ? ("page" as const) : ("none" as const),
+						followsScene: false,
+						isAnimated: false,
 						openingCamera: null,
 						openingNotice,
 						opensFiles: "hand-over" as const,

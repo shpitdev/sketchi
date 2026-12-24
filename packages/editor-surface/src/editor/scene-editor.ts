@@ -42,7 +42,8 @@ import {
 	scrolled,
 	selecting,
 	selectionConnected,
-	easedFurther,
+	passedFrame,
+	following,
 	stretched,
 	undone,
 	withDraftKept,
@@ -115,7 +116,8 @@ export const SceneEditor = Html.component({
 	},
 	update: {
 		MeasuredCanvas: ($, { viewport }) => to($, measured($.model, viewport, $.props)),
-		PassedFrame: ($, { milliseconds }) => to($, easedFurther($.model, milliseconds, $.props)),
+		PassedFrame: ($, { milliseconds }) => to($, passedFrame($.model, milliseconds, $.props)),
+		ReceivedScene: ($) => to($, following($.model, $.props)),
 		ScrolledCanvas: ($, { by }) => to($, scrolled($.model, by)),
 		ZoomedCanvas: ($, { at, factor }) => to($, magnified($.model, factor, at)),
 		ClickedZoom: ($, { factor }) => to($, magnified($.model, factor)),
@@ -202,9 +204,13 @@ export const SceneEditor = Html.component({
 		ExpiredNotice: ($, { id }) =>
 			$.evolve({ notice: (notice) => (notice?.id === id ? null : notice) }),
 	},
+	onPropsChange: (props, previous) =>
+		props.followsScene && props.scene !== previous.scene
+			? EditorMessage.ReceivedScene()
+			: undefined,
 	view: (h, model) => CanvasView(h, model, h.props),
 	subscriptions: ({ model, props }) => [
-		model.easing !== null &&
+		(model.easing !== null || model.redraw !== null) &&
 			model.viewport !== null &&
 			HtmlSubscription.onAnimationFrame((milliseconds) =>
 				EditorMessage.PassedFrame({ milliseconds }),

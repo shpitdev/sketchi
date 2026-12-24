@@ -28,7 +28,8 @@ import { canvasKeyMessage, shortcutMessage, TOOL_KEYS, ZOOM_STEP } from "./keybo
 import { OverlayView } from "./overlay-view";
 import { CanvasRegion, RenameField } from "./editor-commands";
 import { EditorMessage as Message, type Pointer } from "./editor-messages";
-import { withDraftKept } from "./editor-update";
+import { EASE_MILLISECONDS, withDraftKept } from "./editor-update";
+import { motionIn } from "./redraw";
 import { renamePlacement } from "./rename-placement";
 import {
 	type Camera,
@@ -335,7 +336,14 @@ const Surface = (h: H, model: EditorModel, scene: DrawingScene, props: EditorPro
 					h.g
 						.attr("transform", `scale(${camera.zoom}) translate(${-camera.x} ${-camera.y})`)
 						.children(
-							model.viewport !== null && DrawingView(h, scene, renamedLabel(model, scene)?.id),
+							model.viewport !== null &&
+								DrawingView(
+									h,
+									scene,
+									renamedLabel(model, scene)?.id,
+									model.redraw?.leaving ?? [],
+									motionIn(scene, model.redraw, EASE_MILLISECONDS),
+								),
 							OverlayView(h, scene, draft ? [] : selection, gesture, camera.zoom),
 						),
 				),

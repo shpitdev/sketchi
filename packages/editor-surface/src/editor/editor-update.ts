@@ -46,16 +46,20 @@ import {
 	type Viewport,
 } from "./editor-model";
 import { placedBox, spanBetween, withGesture } from "./gesture-edits";
+import { redrawBetween, redrawEnds } from "./redraw";
 import { gripAt } from "./selection-handles";
 
 const HISTORY_LIMIT = 100;
 const PASTE_STEP = 24;
-const EASE_MILLISECONDS = 320;
+/** Also how long kept elements take to slide, so they move in step with the camera. */
+export const EASE_MILLISECONDS = 320;
 const LONGEST_PASTED_TEXT = 20_000;
 const DRAG_SLOP = { mouse: 3, touch: 8 } as const;
 const REACH = { mouse: 8, touch: 18 } as const;
 
 export const initialEditor = ({
+	followsScene,
+	isAnimated,
 	openingCamera,
 	openingNotice,
 	scene,
@@ -72,6 +76,7 @@ export const initialEditor = ({
 	original: scene,
 	past: [],
 	present: scene,
+	redraw: followsScene && isAnimated ? redrawBetween(null, scene) : null,
 	run: null,
 	selection: [],
 	easing: openingCamera && { elapsed: 0, from: openingCamera },
@@ -119,11 +124,36 @@ export function measured(model: EditorModel, viewport: Viewport, props: EditorPr
 	};
 }
 
-export function easedFurther(
+/** Shows the scene the page passed in, in place of the one on the canvas. */
+export function following(model: EditorModel, props: EditorProps): EditorModel {
+	const { camera, present, viewport } = model;
+	const next = { ...initialEditor(props), viewport };
+	if (!viewport) return next;
+	return props.isAnimated
+		? {
+				...next,
+				camera,
+				easing: { elapsed: 0, from: camera },
+				redraw: redrawBetween(present, props.scene),
+			}
+		: fittedToView(next, props);
+}
+
+export const passedFrame = (
 	model: EditorModel,
 	milliseconds: number,
 	props: EditorProps,
-): EditorModel {
+): EditorModel => easedFurther(redrawnFurther(model, milliseconds), milliseconds, props);
+
+function redrawnFurther(model: EditorModel, milliseconds: number): EditorModel {
+	const { redraw, viewport } = model;
+	if (!redraw || !viewport) return model;
+	const elapsed = redraw.elapsed + milliseconds;
+	const isDone = elapsed >= redrawEnds(redraw, EASE_MILLISECONDS);
+	return { ...model, redraw: isDone ? null : { ...redraw, elapsed } };
+}
+
+function easedFurther(model: EditorModel, milliseconds: number, props: EditorProps): EditorModel {
 	const { present, easing, viewport } = model;
 	if (!easing || !viewport) return model;
 	const elapsed = easing.elapsed + milliseconds;

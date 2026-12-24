@@ -17,6 +17,7 @@ import {
 	type SceneElement,
 	stringOr,
 } from "../scene/scene-elements";
+import type { ElementMotion } from "./redraw";
 
 const FRAME_STROKE = "#bbbbbb";
 const LABEL_GAP = 5;
@@ -25,17 +26,24 @@ const FAR = 100_000;
 const DrawnText = <M>(h: Html.H<M>, element: DrawnElement) =>
 	textLines(element).map(({ attributes, words }) => h.svgText.attrs(attributes).children(words));
 
-const DrawnStrokes = <M>(h: Html.H<M>, element: DrawnElement, paper: string) =>
-	elementStrokes(element, paper).map((path) =>
-		h.path.attrs({
-			d: path.d,
-			fill: path.fill,
-			...(path.fillRule ? { "fill-rule": path.fillRule } : {}),
-			stroke: path.stroke,
-			"stroke-width": `${path.strokeWidth}`,
-			...(path.dash ? { "stroke-dasharray": path.dash } : {}),
-		}),
-	);
+const singleStrokes = (d: string) => d.split(/(?=M)/);
+
+const DrawnStrokes = <M>(h: Html.H<M>, element: DrawnElement, paper: string, arrives: boolean) =>
+	elementStrokes(element, paper).flatMap((path) => {
+		const drawsIn = arrives && !path.dash && path.fill === "none";
+		return (drawsIn ? singleStrokes(path.d) : [path.d]).map((d) =>
+			h.path.attrs({
+				// One unit long whatever its size, so one dash pattern in canvas.css draws any stroke.
+				...(drawsIn ? { pathLength: "1" } : {}),
+				d,
+				fill: path.fill,
+				...(path.fillRule ? { "fill-rule": path.fillRule } : {}),
+				stroke: path.stroke,
+				"stroke-width": `${path.strokeWidth}`,
+				...(path.dash ? { "stroke-dasharray": path.dash } : {}),
+			}),
+		);
+	});
 
 interface ImageCrop extends Box {
 	readonly naturalHeight: number;
@@ -99,7 +107,13 @@ const Placeholder = <M>(h: Html.H<M>, element: SceneElement) => {
 	];
 };
 
-const contents = <M>(h: Html.H<M>, element: SceneElement, paper: string, imageUrl: string) => {
+const contents = <M>(
+	h: Html.H<M>,
+	element: SceneElement,
+	paper: string,
+	imageUrl: string,
+	arrives: boolean,
+) => {
 	const drawn = drawnOf(element);
 	if (element.type === "image" && imageUrl !== "") return DrawnImage(h, element, imageUrl);
 	if (isFrame(element))
@@ -112,7 +126,7 @@ const contents = <M>(h: Html.H<M>, element: SceneElement, paper: string, imageUr
 			"stroke-width": "2",
 		});
 	if (!drawn || !PAINTED.has(element.type)) return Placeholder(h, element);
-	return element.type === "text" ? DrawnText(h, drawn) : DrawnStrokes(h, drawn, paper);
+	return element.type === "text" ? DrawnText(h, drawn) : DrawnStrokes(h, drawn, paper, arrives);
 };
 
 const PAINTED = new Set(["arrow", "diamond", "ellipse", "freedraw", "line", "rectangle", "text"]);
@@ -148,6 +162,8 @@ const Drawn = <M>(
 	frameClip: string,
 	labelClip: string,
 	label: SceneElement | null,
+	arrivesAfter: number | null,
+	slide: string,
 ) => {
 	const shape = h.g
 		.attrs({
@@ -155,7 +171,7 @@ const Drawn = <M>(
 			opacity: `${numberOr(element["opacity"], 100) / 100}`,
 			transform: placeOf(element),
 		})
-		.children(contents(h, element, paper, imageUrl));
+		.children(contents(h, element, paper, imageUrl, arrivesAfter !== null));
 	const parted = label
 		? [
 				h.clipPath
@@ -166,7 +182,12 @@ const Drawn = <M>(
 		: [shape];
 	return h.g
 		.key(element.id)
-		.attrs(frameClip === "" ? {} : { "clip-path": `url(#${frameClip})` })
+		.class(arrivesAfter !== null && "sketchi-editor-arriving")
+		.style(arrivesAfter === null ? {} : { "--sketchi-editor-arrives-after": `${arrivesAfter}ms` })
+		.attrs({
+			...(frameClip === "" ? {} : { "clip-path": `url(#${frameClip})` }),
+			...(slide === "" ? {} : { transform: slide }),
+		})
 		.children(parted);
 };
 
@@ -177,8 +198,20 @@ function imageUrlOf({ files }: DrawingScene, { fileId }: SceneElement): string {
 	return typeof url === "string" && url.startsWith("data:image/") ? url : "";
 }
 
+const Leaving = <M>(h: Html.H<M>, element: SceneElement, paper: string) =>
+	h.g
+		.key(element.id)
+		.attr("transform", placeOf(element))
+		.children(contents(h, element, paper, "", false));
+
 /** Paints a drawing the way Excalidraw does, from the elements it stores, but for the hidden one. */
-export const DrawingView = <M>(h: Html.H<M>, scene: DrawingScene, hiddenId: string | undefined) => {
+export const DrawingView = <M>(
+	h: Html.H<M>,
+	scene: DrawingScene,
+	hiddenId: string | undefined,
+	leaving: readonly SceneElement[],
+	motionOf: (element: SceneElement) => ElementMotion,
+) => {
 	const { elements } = scene;
 	const numbers = new Map(elements.map((element, index) => [element.id, index]));
 	const frames = elements.filter(isFrame);
@@ -203,9 +236,15 @@ export const DrawingView = <M>(h: Html.H<M>, scene: DrawingScene, hiddenId: stri
 					.children(h.rect.attrs({ height: `${height}`, width: `${width}`, x: `${x}`, y: `${y}` }));
 			}),
 		),
-		h.g(
-			elements.map((element) =>
-				h.lazy(
+		leaving.length > 0 &&
+			h.g
+				.key("leaving")
+				.class("sketchi-editor-leaving")
+				.children(leaving.map((element) => h.lazy(Leaving, element, backgroundOf(scene)))),
+		h.g.key("present").children(
+			elements.map((element) => {
+				const { arrivesAfter, slide } = motionOf(element);
+				return h.lazy(
 					Drawn,
 					element.id === hiddenId ? { ...element, opacity: 0 } : element,
 					backgroundOf(scene),
@@ -213,8 +252,10 @@ export const DrawingView = <M>(h: Html.H<M>, scene: DrawingScene, hiddenId: stri
 					clipOf(element),
 					isArrow(element) ? h.id("label", numbers.get(element.id)) : "",
 					labelOn(element),
-				),
-			),
+					arrivesAfter,
+					slide,
+				);
+			}),
 		),
 	);
 };

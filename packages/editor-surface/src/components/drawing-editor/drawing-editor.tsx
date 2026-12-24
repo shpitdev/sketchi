@@ -5,6 +5,11 @@ import { type HostedEditor, hostSceneEditor } from "./scene-editor-host";
 
 export interface DrawingEditorProps {
 	/**
+	 * Draws `scene` in, then shows each later one in the same place: what stays slides, what is new
+	 * is drawn and what is gone fades. For drawings the reader watches rather than edits.
+	 */
+	followsScene?: boolean;
+	/**
 	 * The drawing point at the top left corner, and the zoom, to open at before easing to the whole
 	 * drawing. Lets the editor take the place of a picture of the drawing without a jump.
 	 */
@@ -19,6 +24,7 @@ export interface DrawingEditorProps {
 }
 
 export function DrawingEditor({
+	followsScene = false,
 	openingCamera,
 	onSceneChange,
 	revision = "scene",
@@ -33,16 +39,19 @@ export function DrawingEditor({
 	const editorRef = useRef<HostedEditor | null>(null);
 	const isDark = theme === "dark";
 	const report = useEffectEvent((changed: ExcalidrawScene) => onSceneChange?.(changed));
+	const settings = {
+		followsScene,
+		isDark,
+		isPlain: zenModeEnabled,
+		isReadOnly: viewModeEnabled,
+		stored: scene,
+		title,
+	};
 	const open = useEffectEvent((container: HTMLElement) =>
-		hostSceneEditor(
-			container,
-			`${id}${revision}`,
-			scene,
-			openingCamera ?? null,
-			{ isDark, isPlain: zenModeEnabled, isReadOnly: viewModeEnabled, title },
-			report,
-		),
+		hostSceneEditor(container, `${id}${revision}`, openingCamera ?? null, settings, report),
 	);
+	const update = useEffectEvent(() => editorRef.current?.update(settings));
+	const followed = followsScene ? scene : null;
 
 	// oxlint-disable-next-line sketchi/no-react-effects -- starts and stops the Effect UI editor, which owns the element it is given
 	useEffect(() => {
@@ -62,13 +71,8 @@ export function DrawingEditor({
 
 	// oxlint-disable-next-line sketchi/no-react-effects -- hands changed settings to the running editor, so its edits and undo history survive
 	useEffect(() => {
-		editorRef.current?.update({
-			isDark,
-			isPlain: zenModeEnabled,
-			isReadOnly: viewModeEnabled,
-			title,
-		});
-	}, [isDark, title, viewModeEnabled, zenModeEnabled]);
+		update();
+	}, [followed, isDark, title, viewModeEnabled, zenModeEnabled]);
 
 	return (
 		<section
@@ -78,7 +82,9 @@ export function DrawingEditor({
 			data-testid="excalidraw-scene-canvas"
 		>
 			<div className="sketchi-excalidraw-scene-canvas__host" ref={hostRef} />
-			<div className="sketchi-excalidraw-scene-canvas__loading">Loading canvas</div>
+			{followsScene ? null : (
+				<div className="sketchi-excalidraw-scene-canvas__loading">Loading canvas</div>
+			)}
 		</section>
 	);
 }
