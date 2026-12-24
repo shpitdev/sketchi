@@ -11,8 +11,8 @@ import { queryRuntime, IconQueryError } from "../browser/query";
 import { catalog, selected, view } from "./catalog-state";
 import { permanentSvgUrl } from "./permanent-svg-url";
 import { useExportFeedback } from "../browser/feedback";
-import { copyText, downloadBlob } from "@sketchi/ui/lib/browser-actions";
-import { createIconZip, downloadSvg, svgDataUri, svgToJsxComponent } from "../export/actions";
+import { copyText } from "@sketchi/ui/lib/browser-actions";
+import { downloadSvg, svgDataUri, svgToJsxComponent } from "../export/actions";
 import { loadExcalidrawExport } from "../export/load-excalidraw-export";
 import { type IconDetailAction } from "./icon-detail";
 
@@ -161,7 +161,8 @@ export function useIconSources() {
 					);
 					showNotice(`Copied ${sources.length} ${sources.length === 1 ? "SVG" : "SVGs"}.`);
 				} else {
-					yield* Effect.try(() => downloadBlob(createIconZip(sources), "sketchi-icons.zip"));
+					const { downloadIconZip } = yield* Effect.tryPromise(() => import("../export/icon-zip"));
+					yield* downloadIconZip(sources);
 					showNotice(
 						`Downloaded ${sources.length} ${sources.length === 1 ? "SVG" : "SVGs"} as a zip.`,
 					);

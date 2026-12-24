@@ -447,9 +447,6 @@ importers:
       effect:
         specifier: 'catalog:'
         version: 4.2.1
-      fflate:
-        specifier: 0.8.3
-        version: 0.8.3
       radix-ui:
         specifier: 1.8.1
         version: 1.8.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
