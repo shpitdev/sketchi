@@ -124,9 +124,9 @@ export function studioReplyStream<E, R>(options: {
 								: incomplete
 									? STUDIO_RAN_OUT_REPLY
 									: turn.drawn && !calledTool && !ranOut
-										? [turn.drawn.ends, turn.drawn.withoutEnds(text)].filter(Boolean).join("\n\n")
+										? turn.drawn.reply(text)
 										: undefined;
-							const kept = turn.drawn ? editText(held, turn.drawn.withoutEnds) : held;
+							const kept = turn.drawn ? editText(held, turn.drawn.preamble) : held;
 							const released = reply
 								? [
 										...[...placed].map((id) => Response.makePart("text-end", { id })),
@@ -156,7 +156,7 @@ export function studioReplyStream<E, R>(options: {
 									? STUDIO_RAN_OUT_REPLY
 									: told
 										? undefined
-										: turn.drawn?.ends;
+										: turn.drawn?.reply("");
 						return closing ? Stream.fromIterable(textParts(closing)) : Stream.empty;
 					}),
 				),
