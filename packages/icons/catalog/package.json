@@ -40,7 +40,6 @@
 		}
 	},
 	"dependencies": {
-		"fast-xml-parser": "5.12.1",
 		"effect": "catalog:"
 	},
 	"devDependencies": {

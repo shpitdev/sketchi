@@ -1,4 +1,7 @@
-import { XMLBuilder, XMLParser, XMLValidator } from "fast-xml-parser";
+import * as Effect from "effect/Effect";
+import * as Xml from "effect/encoding/Xml";
+import * as Result from "effect/Result";
+import * as Stream from "effect/Stream";
 
 export const SVG_INPUT_MAX_BYTES = 1024 * 1024;
 const SVG_INPUT_MAX_ELEMENTS = 20_000;
@@ -160,30 +163,17 @@ const EXTERNAL_URL = /url\(\s*(?!['"]?#)[^)]*\)/giu;
 const UNSAFE_CSS =
 	/@import[^;]*;?|@font-face\s*\{[^}]*\}|expression\s*\(|behavior\s*:|-moz-binding/giu;
 
-type XmlNode = Record<string, unknown>;
+type SvgChild = Xml.Element | string;
 
-function attributesOf(node: XmlNode): Record<string, string> {
-	const raw = node[":@"];
-	if (typeof raw !== "object" || raw === null) return {};
-	return Object.fromEntries(
-		Object.entries(raw as Record<string, unknown>).map(([key, value]) => [key, String(value)]),
-	);
-}
-
-function tagOf(node: XmlNode): string | undefined {
-	return Object.keys(node).find((key) => key !== ":@");
-}
-
-function childrenOf(node: XmlNode, tag: string): XmlNode[] {
-	const children = node[tag];
-	return Array.isArray(children) ? (children as XmlNode[]) : [];
+function styleText(node: Xml.Element): string {
+	return node.children.filter((child) => typeof child === "string").join("");
 }
 
 function safeCss(value: string): string {
 	return value.replace(UNSAFE_CSS, "").replace(EXTERNAL_URL, "none");
 }
 
-function safeAttributes(tag: string, attributes: Record<string, string>): Record<string, string> {
+function safeAttributes({ name: tag, attributes }: Xml.Element): Record<string, string> {
 	const kept: Record<string, string> = {};
 	for (const [name, value] of Object.entries(attributes)) {
 		if (!ALLOWED_ATTRIBUTES.has(name)) continue;
@@ -200,46 +190,29 @@ function safeAttributes(tag: string, attributes: Record<string, string>): Record
 	return kept;
 }
 
-interface SanitizeState {
-	elements: number;
-	tooDeep: boolean;
-}
-
-function sanitizeChildren(nodes: readonly XmlNode[], state: SanitizeState, depth = 1): XmlNode[] {
-	const kept: XmlNode[] = [];
-	if (depth > SVG_INPUT_MAX_DEPTH) {
-		state.tooDeep = true;
-		return kept;
-	}
+function sanitizeChildren(
+	nodes: readonly SvgChild[],
+	state: { elements: number },
+	kept: SvgChild[] = [],
+): SvgChild[] {
 	for (const node of nodes) {
-		const tag = tagOf(node);
-		if (tag === undefined) continue;
-		if (tag === "#text") {
-			kept.push({ "#text": node["#text"] });
+		if (typeof node === "string") {
+			kept.push(node);
 			continue;
 		}
-		if (tag.startsWith("?") || tag.startsWith("!") || tag === "#comment") continue;
-		if (UNWRAPPED_ELEMENTS.has(tag)) {
-			kept.push(...sanitizeChildren(childrenOf(node, tag), state, depth + 1));
+		const { name } = node;
+		if (UNWRAPPED_ELEMENTS.has(name)) {
+			sanitizeChildren(node.children, state, kept);
 			continue;
 		}
-		if (!ALLOWED_ELEMENTS.has(tag)) continue;
+		if (!ALLOWED_ELEMENTS.has(name)) continue;
 		state.elements += 1;
 		if (state.elements > SVG_INPUT_MAX_ELEMENTS) return kept;
-		const attributes = safeAttributes(tag, attributesOf(node));
-		if (tag === "image" && attributes["href"] === undefined) continue;
+		const attributes = safeAttributes(node);
+		if (name === "image" && attributes["href"] === undefined) continue;
 		const children =
-			tag === "style"
-				? childrenOf(node, tag).flatMap((child) =>
-						typeof child["#text"] === "string" || typeof child["#text"] === "number"
-							? [{ "#text": safeCss(String(child["#text"])) }]
-							: [],
-					)
-				: sanitizeChildren(childrenOf(node, tag), state, depth + 1);
-		kept.push({
-			[tag]: children,
-			...(Object.keys(attributes).length > 0 ? { ":@": attributes } : {}),
-		});
+			name === "style" ? [safeCss(styleText(node))] : sanitizeChildren(node.children, state);
+		kept.push({ name, attributes, children });
 	}
 	return kept;
 }
@@ -288,30 +261,28 @@ export function sanitizeSvg(source: string): SanitizeSvgResult {
 			message: "The SVG declares a DOCTYPE or entities, which are not accepted.",
 		};
 	}
-	if (XMLValidator.validate(source) !== true) {
+	const parsed = Stream.make(source).pipe(
+		Stream.pipeThroughChannel(Xml.decodeString({ maxDepth: SVG_INPUT_MAX_DEPTH })),
+		Stream.pipeThroughChannelOrFail(Xml.elements(["svg"])),
+		Stream.runCollect,
+		Effect.result,
+		Effect.runSync,
+	);
+	if (Result.isFailure(parsed)) {
+		if (parsed.failure.kind === "Limit") {
+			return {
+				ok: false,
+				issue: "svg_too_complex",
+				message: `The SVG nests elements more than ${SVG_INPUT_MAX_DEPTH} levels deep.`,
+			};
+		}
 		return { ok: false, issue: "malformed_svg", message: "The SVG is not well-formed XML." };
 	}
-	const parser = new XMLParser({
-		preserveOrder: true,
-		ignoreAttributes: false,
-		attributeNamePrefix: "",
-		trimValues: false,
-		processEntities: false,
-		removeNSPrefix: false,
-	});
-	let parsed: unknown;
-	try {
-		parsed = parser.parse(source);
-	} catch {
-		return { ok: false, issue: "malformed_svg", message: "The SVG could not be parsed." };
-	}
-	const nodes = Array.isArray(parsed) ? (parsed as XmlNode[]) : [];
-	const root = nodes.find((node) => tagOf(node) === "svg");
+	const [root] = parsed.success;
 	if (!root) {
 		return { ok: false, issue: "not_svg", message: "The file has no <svg> root element." };
 	}
-	const rootAttributes = attributesOf(root);
-	const viewBox = rootViewBox(rootAttributes);
+	const viewBox = rootViewBox(root.attributes);
 	if (!viewBox) {
 		return {
 			ok: false,
@@ -319,65 +290,54 @@ export function sanitizeSvg(source: string): SanitizeSvgResult {
 			message: "The SVG has neither a viewBox nor a numeric width and height.",
 		};
 	}
-	const state: SanitizeState = { elements: 0, tooDeep: false };
-	const children = sanitizeChildren(childrenOf(root, "svg"), state);
-	if (state.elements > SVG_INPUT_MAX_ELEMENTS || state.tooDeep) {
+	const state = { elements: 0 };
+	const children = sanitizeChildren(root.children, state);
+	if (state.elements > SVG_INPUT_MAX_ELEMENTS) {
 		return {
 			ok: false,
 			issue: "svg_too_complex",
-			message: state.tooDeep
-				? `The SVG nests elements more than ${SVG_INPUT_MAX_DEPTH} levels deep.`
-				: `The SVG has more than ${SVG_INPUT_MAX_ELEMENTS} elements.`,
+			message: `The SVG has more than ${SVG_INPUT_MAX_ELEMENTS} elements.`,
 		};
 	}
-	const {
-		viewBox: _viewBox,
-		width: _width,
-		height: _height,
-		...rest
-	} = safeAttributes("svg", rootAttributes);
-	const tree: XmlNode = {
-		svg: children,
-		":@": {
+	if (!hasDrawing(children)) {
+		return { ok: false, issue: "empty_svg", message: "The SVG draws nothing." };
+	}
+	const tree: Xml.Element = {
+		name: "svg",
+		children,
+		attributes: {
 			xmlns: SVG_NAMESPACE,
 			"xmlns:xlink": XLINK_NAMESPACE,
-			...rest,
+			...safeAttributes(root),
 			viewBox: `${viewBox.minX} ${viewBox.minY} ${viewBox.width} ${viewBox.height}`,
 			width: String(viewBox.width),
 			height: String(viewBox.height),
 		},
 	};
-	const colors = svgPaintColors(tree);
-	if (!hasDrawing(children)) {
-		return { ok: false, issue: "empty_svg", message: "The SVG draws nothing." };
-	}
-	const builder = new XMLBuilder({
-		preserveOrder: true,
-		ignoreAttributes: false,
-		attributeNamePrefix: "",
-		suppressEmptyNode: true,
-		processEntities: false,
-	});
-	try {
-		return { ok: true, value: { svg: builder.build([tree]), viewBox, colors } };
-	} catch {
+	const encoded = Stream.fromArray(Xml.toEvents(tree)).pipe(
+		Stream.pipeThroughChannel(Xml.encodeString()),
+		Stream.mkString,
+		Effect.result,
+		Effect.runSync,
+	);
+	if (Result.isFailure(encoded)) {
 		return {
 			ok: false,
 			issue: "svg_too_complex",
 			message: "The SVG could not be rewritten safely.",
 		};
 	}
+	return { ok: true, value: { svg: encoded.success, viewBox, colors: svgPaintColors(tree) } };
 }
 
-function hasDrawing(nodes: readonly XmlNode[]): boolean {
+function hasDrawing(nodes: readonly SvgChild[]): boolean {
 	return nodes.some((node) => {
-		const tag = tagOf(node);
-		if (tag === undefined || tag === "#text" || REFERENCED_CONTAINERS.has(tag)) return false;
+		if (typeof node === "string" || REFERENCED_CONTAINERS.has(node.name)) return false;
 		return (
-			DRAWN_ELEMENTS.has(tag) ||
-			tag === "use" ||
-			tag === "image" ||
-			hasDrawing(childrenOf(node, tag))
+			DRAWN_ELEMENTS.has(node.name) ||
+			node.name === "use" ||
+			node.name === "image" ||
+			hasDrawing(node.children)
 		);
 	});
 }
@@ -453,18 +413,12 @@ function declarations(style: string | undefined): Record<string, string> {
 	return result;
 }
 
-function cssRules(tree: XmlNode): Map<string, Record<string, string>> {
+function cssRules(tree: Xml.Element): Map<string, Record<string, string>> {
 	const rules = new Map<string, Record<string, string>>();
-	const visit = (node: XmlNode) => {
-		const tag = tagOf(node);
-		if (tag === undefined || tag === "#text") return;
-		if (tag === "style") {
-			const text = childrenOf(node, tag)
-				.map((child) => {
-					const text = child["#text"];
-					return typeof text === "string" || typeof text === "number" ? String(text) : "";
-				})
-				.join("");
+	const visit = (node: SvgChild) => {
+		if (typeof node === "string") return;
+		if (node.name === "style") {
+			const text = styleText(node);
 			for (const match of text.matchAll(/([^{}]+)\{([^}]*)\}/gu)) {
 				const body = declarations(match[2]);
 				for (const selector of (match[1] ?? "").split(",")) {
@@ -474,7 +428,7 @@ function cssRules(tree: XmlNode): Map<string, Record<string, string>> {
 			}
 			return;
 		}
-		childrenOf(node, tag).forEach(visit);
+		node.children.forEach(visit);
 	};
 	visit(tree);
 	return rules;
@@ -503,16 +457,16 @@ function overPaper(color: string, alpha: number): string {
 	return `#${channels.map((channel) => hex2(channel * alpha + 255 * (1 - alpha))).join("")}`;
 }
 
-function svgPaintColors(tree: XmlNode): string[] {
+function svgPaintColors(tree: Xml.Element): string[] {
 	const rules = cssRules(tree);
 	const gradients = new Map<string, { readonly color: string; readonly alpha: number }[]>();
-	const collectGradients = (node: XmlNode) => {
-		const tag = tagOf(node);
-		if (tag === undefined || tag === "#text") return;
-		if (tag === "linearGradient" || tag === "radialGradient") {
-			const id = attributesOf(node)["id"];
-			const stops = childrenOf(node, tag).flatMap((stop) => {
-				const attributes = attributesOf(stop);
+	const collectGradients = (node: SvgChild) => {
+		if (typeof node === "string") return;
+		if (node.name === "linearGradient" || node.name === "radialGradient") {
+			const id = node.attributes["id"];
+			const stops = node.children.flatMap((stop) => {
+				if (typeof stop === "string") return [];
+				const { attributes } = stop;
 				const style = declarations(attributes["style"]);
 				const color = normalizeCssColor(style["stop-color"] ?? attributes["stop-color"]);
 				const alpha = opacityValue(style["stop-opacity"] ?? attributes["stop-opacity"]) ?? 1;
@@ -520,7 +474,7 @@ function svgPaintColors(tree: XmlNode): string[] {
 			});
 			if (id) gradients.set(id, stops);
 		}
-		childrenOf(node, tag).forEach(collectGradients);
+		node.children.forEach(collectGradients);
 	};
 	collectGradients(tree);
 
@@ -538,12 +492,10 @@ function svgPaintColors(tree: XmlNode): string[] {
 			counts.set(seen, (counts.get(seen) ?? 0) + 1);
 		}
 	};
-	const visit = (node: XmlNode, inherited: Paint) => {
-		const tag = tagOf(node);
-		if (tag === undefined || tag === "#text" || REFERENCED_CONTAINERS.has(tag) || tag === "style") {
-			return;
-		}
-		const attributes = attributesOf(node);
+	const visit = (node: SvgChild, inherited: Paint) => {
+		if (typeof node === "string") return;
+		const { name: tag, attributes } = node;
+		if (REFERENCED_CONTAINERS.has(tag) || tag === "style") return;
 		const classRules = (attributes["class"] ?? "")
 			.split(/\s+/u)
 			.filter(Boolean)
@@ -579,7 +531,7 @@ function svgPaintColors(tree: XmlNode): string[] {
 			}
 			count(paint.stroke, paint.currentColor, paint.inheritedOpacity * paint.strokeOpacity);
 		}
-		childrenOf(node, tag).forEach((child) => visit(child, paint));
+		node.children.forEach((child) => visit(child, paint));
 	};
 	visit(tree, {
 		fill: undefined,
