@@ -34,6 +34,7 @@ function cleanNode(node: FlowchartDocumentNode): FlowchartDocumentNode {
 		label: cleanToolString(details.label),
 		...(note ? { note } : {}),
 		...(details.shape ? { shape: details.shape } : {}),
+		...(details.requestedShape ? { requestedShape: details.requestedShape } : {}),
 		...(details.group ? { group: cleanToolString(details.group) } : {}),
 		...(details.lane ? { lane: cleanToolString(details.lane) } : {}),
 		...(details.color ? { color: details.color } : {}),

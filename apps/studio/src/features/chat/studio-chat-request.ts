@@ -1,6 +1,6 @@
 import { Predicate } from "effect";
 import type { AgUiSchema } from "effect/ai";
-import { studioRequestResult } from "./studio-model-result";
+import { studioRequestResult, type StudioRequestResult } from "./studio-model-result";
 
 export const MAX_CHAT_MESSAGES = 64;
 export const MAX_CHAT_TOTAL_CHARACTERS = 32_000;
@@ -30,7 +30,7 @@ export function isFailedToolResult(message: AgUiSchema.ToolMessage): boolean {
  * limits count that form, so a conversation keeps the history it kept then and the model reads
  * no more of it.
  */
-function countedResult(output: unknown, logos: readonly string[] | undefined): unknown {
+function countedResult(output: unknown, { logos, shapes }: StudioRequestResult): unknown {
 	if (!Predicate.isObject(output) || typeof output["ok"] !== "boolean") return output;
 	const artifact = output["artifact"];
 	const artifactId = Predicate.isObject(artifact) ? artifact["artifactId"] : undefined;
@@ -57,6 +57,7 @@ function countedResult(output: unknown, logos: readonly string[] | undefined): u
 				}
 			: {}),
 		...(logos ? { logos } : {}),
+		...(shapes ? { shapes } : {}),
 	};
 }
 
@@ -112,7 +113,7 @@ function requestConversation(messages: readonly AgUiSchema.Message[]) {
 			};
 			counted.set(sentResult, {
 				...sentResult,
-				content: JSON.stringify(countedResult(output, compact.logos)),
+				content: JSON.stringify(countedResult(output, compact)),
 			});
 			sentResults.push(sentResult);
 		}

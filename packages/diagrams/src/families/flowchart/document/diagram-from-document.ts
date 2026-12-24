@@ -160,8 +160,11 @@ function diagramNode(
 	const lane = contained.nodeLane.get(id);
 	const icon = options.nodeIcons?.get(id);
 	const kind = kinds.get(id) ?? "process";
+	const requestedShape =
+		node.requestedShape ??
+		(node.shape === "diamond" && kind !== "decision" ? "diamond" : undefined);
 	const shape =
-		node.shape === undefined && kind !== "decision"
+		node.shape === undefined && requestedShape === undefined && kind !== "decision"
 			? impliedFlowchartNodeShape(node.label)
 			: node.shape;
 	return {
@@ -170,6 +173,7 @@ function diagramNode(
 		kind,
 		...(node.note ? { description: node.note } : {}),
 		...(shape && shape !== "diamond" ? { shape } : {}),
+		...(requestedShape ? { requestedShape } : {}),
 		...(icon ? { icon: { slug: icon } } : {}),
 		...(node.color ? { color: node.color } : {}),
 		...(group ? { group } : {}),

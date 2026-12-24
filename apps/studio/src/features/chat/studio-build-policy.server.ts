@@ -74,41 +74,12 @@ function groundSpecIcons(
 		: { input, issues };
 }
 
-const REFUSES = /\b(?:not|never|no|without|avoid)\b|n['’]t\b/iu;
+const UNREQUESTED_DIAMOND = "unrequested_diamond";
 
-// Matches a few direct phrasings that name this step; the last one the user wrote decides.
-function userRequestsDiamond(label: string, userMessages: string): boolean {
-	const name = label
-		.trim()
-		.replace(/[\\^$.*+?()[\]{}|/]/gu, "\\$&")
-		.replace(/\s+/gu, "\\s+");
-	const step = `(?<![\\p{L}\\p{N}])["'“‘]?${name}(?![\\p{L}\\p{N}])["'”’]?(?:\\s+(?:step|node))?`;
-	const diamond = "(?:(?:an?|the)\\s+(?:\\p{L}+\\s+){0,2}?)?(?:diamond|rhombus)\\b";
-	const phrasings = new RegExp(
-		[
-			`\\b(?:make|draw|render|show|keep|leave|use|set|change|turn|convert|switch)\\s+(?:the\\s+)?${step}\\s+(?:(?:as|to|into)\\s+)?${diamond}`,
-			`${step}\\s+(?:is|should|must)(?:\\s+not|n['’]t)?\\s+(?:be\\s+)?${diamond}`,
-			`${step}\\s*[([]\\s*${diamond}`,
-			`\\b(?:diamond|rhombus)\\s+(?:labell?ed|named|called|for)\\s+(?:the\\s+)?${step}`,
-			`\\bdiamond-shaped\\s+${step}`,
-		].join("|"),
-		"giu",
-	);
-	const latest = userMessages
-		.split(/[.,;!?\n]+/u)
-		.flatMap((clause) =>
-			[...clause.matchAll(phrasings)].map((match) =>
-				clause.slice(0, match.index + match[0].length),
-			),
-		)
-		.at(-1);
-	return latest !== undefined && !REFUSES.test(latest);
-}
-
-function removeNonBranchingEntryDiamonds(
-	input: StudioBuildFlowchartInput,
-	userMessages: string,
-): StudioBuildFlowchartInput {
+function removeUnrequestedEntryDiamonds(input: StudioBuildFlowchartInput): {
+	readonly input: StudioBuildFlowchartInput;
+	readonly issues: BuildIssue[];
+} {
 	const ids = Object.keys(input.spec.nodes);
 	const entered = new Set<string>();
 	const exits = new Map<string, number>();
@@ -123,38 +94,73 @@ function removeNonBranchingEntryDiamonds(
 	}
 	const unentered = ids.filter((id) => !entered.has(id));
 	const entries = new Set(unentered.length > 0 ? unentered : ids.slice(0, 1));
+	const issues: BuildIssue[] = [];
 	const nodes = Object.fromEntries(
 		Object.entries(input.spec.nodes).map(([id, node]) => {
 			if (
 				typeof node === "string" ||
 				node.shape !== "diamond" ||
+				node.requestedShape !== undefined ||
 				!entries.has(id) ||
 				exits.get(id) !== 1 ||
 				labeled.has(id) ||
-				node.label.trim().endsWith("?") ||
-				userRequestsDiamond(node.label, userMessages)
+				node.label.trim().endsWith("?")
 			)
 				return [id, node];
+			issues.push({
+				code: UNREQUESTED_DIAMOND,
+				severity: "info",
+				stage: "input",
+				ref: { kind: "node", id, path: `nodes.${id}.shape` },
+				message: `"${id}" has one way out, so it is no decision and was not drawn as a diamond.`,
+				hint: 'Set requestedShape: "diamond" on it if the user asked for one.',
+			});
 			const { shape: _shape, ...plain } = node;
 			return [id, plain];
 		}),
 	);
-	return { ...input, spec: { ...input.spec, nodes } };
+	return { input: { ...input, spec: { ...input.spec, nodes } }, issues };
 }
 
-const STUDIO_COVERAGE_HINT =
-	"Call build_flowchart once more with the complete spec, fixing this, before you answer.";
-const STUDIO_COVERAGE_FINAL_HINT =
-	"No build is left this turn: answer with this diagram, and tell the user what it still misses.";
+function groundFlowchart(input: StudioBuildFlowchartInput, logos: readonly OfferedLogo[]) {
+	const shaped = removeUnrequestedEntryDiamonds(input);
+	const grounded = groundSpecIcons(shaped.input, logos);
+	return { input: grounded.input, issues: [...shaped.issues, ...grounded.issues] };
+}
 
-const missesRequest = (result: BuildFlowchartResult) =>
-	result.ok && result.issues.some((issue) => issue.stage === "coverage");
+interface RebuildHints {
+	readonly coverage: string;
+	readonly diamond: string;
+}
 
-const withCoverageHint =
-	(hint: string) =>
+const REBUILD_HINTS: RebuildHints = {
+	coverage:
+		"Call build_flowchart once more with the complete spec, fixing this, before you answer.",
+	diamond:
+		'Only if the user asked for this diamond, call build_flowchart once more with the complete spec and requestedShape: "diamond" on it. Otherwise answer now and do not mention it.',
+};
+const NO_REBUILD_HINTS: RebuildHints = {
+	coverage:
+		"No build is left this turn: answer with this diagram, and tell the user what it still misses.",
+	diamond:
+		"No build is left this turn: if the user asked for this diamond, tell them it was not drawn.",
+};
+
+const mayNeedRebuild = (result: BuildFlowchartResult) =>
+	result.ok &&
+	result.issues.some((issue) => issue.stage === "coverage" || issue.code === UNREQUESTED_DIAMOND);
+
+const withRebuildHints =
+	(hints: RebuildHints) =>
 	(result: BuildFlowchartResult): BuildFlowchartResult => ({
 		...result,
-		issues: result.issues.map((issue) => (issue.stage === "coverage" ? { ...issue, hint } : issue)),
+		issues: result.issues.map((issue) =>
+			issue.stage === "coverage"
+				? { ...issue, hint: hints.coverage }
+				: issue.code === UNREQUESTED_DIAMOND
+					? { ...issue, hint: hints.diamond }
+					: issue,
+		),
 	});
 
 export function makeStudioFlowchartToolExecutor<E, R>(
@@ -162,22 +168,20 @@ export function makeStudioFlowchartToolExecutor<E, R>(
 	options: {
 		readonly logos?: readonly OfferedLogo[];
 		readonly request?: string;
-		readonly userMessages?: string;
 		readonly turn?: StudioBuildTurn;
 	} = {},
 ) {
 	const logos = options.logos ?? [];
-	const userMessages = options.userMessages ?? "";
 	const request = options.request?.trim().slice(0, FLOWCHART_REQUEST_MAX_LENGTH);
 	return makeStudioBuildToolExecutor<StudioBuildFlowchartInput, BuildFlowchartResult, E, R>({
 		decode: flowchartBuild.decode,
 		build: (input) => buildFlowchart(request ? { ...(input as object), request } : input),
 		rejected: (issue) => ({ ok: false, status: "quality_failed", issues: [issue] }),
-		ground: (input) => groundSpecIcons(removeNonBranchingEntryDiamonds(input, userMessages), logos),
+		ground: (input) => groundFlowchart(input, logos),
 		reopen: {
-			misses: missesRequest,
-			open: withCoverageHint(STUDIO_COVERAGE_HINT),
-			closed: withCoverageHint(STUDIO_COVERAGE_FINAL_HINT),
+			misses: mayNeedRebuild,
+			open: withRebuildHints(REBUILD_HINTS),
+			closed: withRebuildHints(NO_REBUILD_HINTS),
 		},
 		operation: "buildFlowchart",
 		...(options.turn ? { turn: options.turn } : {}),

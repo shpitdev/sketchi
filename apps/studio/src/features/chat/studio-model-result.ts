@@ -1,3 +1,4 @@
+import { FlowchartNodeKindSchema } from "@sketchi/diagrams/families/flowchart/document/diagram-schemas";
 import { Predicate, Schema } from "effect";
 
 const StudioModelRef = Schema.Struct({
@@ -12,6 +13,7 @@ export const StudioModelResult = Schema.Struct({
 	status: Schema.optionalKey(Schema.String),
 	buildId: Schema.optionalKey(Schema.String),
 	artifactId: Schema.optionalKey(Schema.String),
+	shapes: Schema.optionalKey(Schema.Record(Schema.String, Schema.Array(Schema.String))),
 	issues: Schema.Array(
 		Schema.Struct({
 			code: Schema.String,
@@ -94,17 +96,44 @@ function compactQuality(quality: unknown): StudioModelResult["quality"] {
 	};
 }
 
+const isFlowchartNodeKind = Schema.is(FlowchartNodeKindSchema);
+const SHAPE_NAMES = new Map([
+	["ellipse", "oval"],
+	["cylinder", "database"],
+	["pipe", "queue"],
+	["bucket", "storage"],
+]);
+
+function drawnFlowchartShapes(result: unknown): StudioModelResult["shapes"] {
+	const formats = field(field(result, "artifact"), "formats");
+	const scene = (Array.isArray(formats) ? formats : []).find(
+		(format: unknown) => field(format, "format") === "scene",
+	);
+	const elements = field(field(scene, "inline"), "elements");
+	const shapes = new Map<string, string[]>();
+	for (const element of Array.isArray(elements) ? elements : []) {
+		const id = text(field(element, "nodeId"));
+		const shape = text(field(element, "shape"));
+		if (!id || !shape || !isFlowchartNodeKind(field(element, "kind"))) continue;
+		const name = SHAPE_NAMES.get(shape) ?? shape;
+		shapes.set(name, [...(shapes.get(name) ?? []), id]);
+	}
+	return shapes.size > 0 ? Object.fromEntries(shapes) : undefined;
+}
+
 export function studioModelResult(result: unknown): StudioModelResult {
 	const status = text(field(result, "status"));
 	const buildId = text(field(result, "buildId"));
 	const artifactId = text(field(field(result, "artifact"), "artifactId"));
 	const issues = field(result, "issues");
 	const quality = compactQuality(field(result, "quality"));
+	const shapes = drawnFlowchartShapes(result);
 	return {
 		ok: field(result, "ok") === true,
 		...(status ? { status } : {}),
 		...(buildId ? { buildId } : {}),
 		...(artifactId ? { artifactId } : {}),
+		...(shapes ? { shapes } : {}),
 		issues: (Array.isArray(issues) ? issues : []).map((issue: unknown) => {
 			const severity = text(field(issue, "severity"));
 			const stage = text(field(issue, "stage"));
