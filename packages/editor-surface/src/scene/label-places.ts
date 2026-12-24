@@ -86,6 +86,20 @@ export function isPutByHand(arrow: SceneElement, label: SceneElement): boolean {
 	return !isAsUsual && clearedLabelOf(arrow, label) === undefined;
 }
 
+/** Whether a label is where clearing put it, or as far from a run of its line as labels usually are. */
+export function isPlacedForReader(arrow: SceneElement, label: SceneElement): boolean {
+	if (!isPutByHand(arrow, label)) return true;
+	const [route, box] = [routeOf(arrow), boxOf(label)];
+	const middle = middleOfBox(box);
+	return route.slice(1).some((to, index) => {
+		const run = [route[index]!, to];
+		const { point, upright } = pointAlong(run, nearestOnRoute(run, middle).along);
+		const beside = besideRoute(point, upright, box, 0);
+		const opposite = { x: 2 * point.x - beside.x, y: 2 * point.y - beside.y };
+		return isNear(middle, beside) || isNear(middle, opposite);
+	});
+}
+
 /**
  * Where a label belongs on its arrow's new route. One put by hand beside a sequence message keeps
  * its distance also where the line now turns the other way.
