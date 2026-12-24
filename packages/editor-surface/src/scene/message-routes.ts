@@ -17,6 +17,7 @@ const LOOP_REACH = 24;
 const LEAST_LOOP = 8;
 const SMALL_BAR = 32;
 const SIDE_MARGIN = 4;
+const ROW_STEP = 4;
 
 type Pair = readonly [source: number, target: number];
 
@@ -222,4 +223,20 @@ export function messageRoutes(
 		}
 	}
 	return routes;
+}
+
+export function loopRowsOn(shape: ConnectorEnd, loop: Route): Route[] {
+	const [top, bottom] = [Math.min(...loop.map(({ y }) => y)), Math.max(...loop.map(({ y }) => y))];
+	const up = Math.floor((top - shape.y - SIDE_MARGIN) / ROW_STEP);
+	const down = Math.floor((shape.y + shape.height - SIDE_MARGIN - bottom) / ROW_STEP);
+	const rows = [
+		...Array.from({ length: Math.max(0, down) }, (_, row) => (row + 1) * ROW_STEP),
+		...Array.from({ length: Math.max(0, up) }, (_, row) => -(row + 1) * ROW_STEP),
+	];
+	return rows.map((row) =>
+		loop.map(({ x, y }, index) => ({
+			x: index === 0 || index === loop.length - 1 ? rightOf(shape) : x,
+			y: y + row,
+		})),
+	);
 }

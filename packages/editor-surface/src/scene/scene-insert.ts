@@ -2,7 +2,7 @@ import { type CanvasPoint, fnv1a32 } from "@sketchi/drawing";
 import { Equal } from "effect";
 
 import { withLabelsOnArrows } from "./arrow-labels";
-import { isRouted, joinedBy, redrawnCopy, withArrowListed } from "./attached-arrows";
+import { isRouted, joinedBy, redrawnCopy, selfCallCopy, withArrowListed } from "./attached-arrows";
 import { takenIds, unusedId, withAdded, withParts } from "./scene-edits";
 import {
 	ARROW_ENDS,
@@ -173,13 +173,15 @@ export function insertFragment(
 	let next: DrawingScene = withAdded({ ...scene, files }, copies);
 	for (const [id, original] of rejoined) {
 		const copy = elementById(next, id)!;
-		const joins = joinedBy(next, copy);
-		const redrawn = redrawnCopy(next, copy, original, joinedBy(from!, original), offset);
+		const was = joinedBy(from!, original);
+		const loop = selfCallCopy(next, copy, original, was);
+		const redrawn = loop?.arrow ?? redrawnCopy(next, copy, original, was, offset);
+		const joins = joinedBy(next, redrawn);
 		const shapes = new Set([joins.start, joins.end].flatMap((shape) => (shape ? [shape.id] : [])));
 		next = withArrowListed(
 			withLabelsOnArrows(
-				replaced(next, (element) => (element.id === id ? redrawn : element)),
-				new Map([[id, copy]]),
+				replaced(loop?.scene ?? next, (element) => (element.id === id ? redrawn : element)),
+				new Map([[id, loop?.asCopied ?? copy]]),
 			),
 			id,
 			shapes,
