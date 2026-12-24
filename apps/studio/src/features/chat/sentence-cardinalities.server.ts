@@ -8,7 +8,7 @@ import {
 	parseErEnd,
 } from "@sketchi/diagrams/families/er/document";
 
-type EndCardinalities = Partial<Record<"from" | "to", Statement["cardinality"]>>;
+export type EndCardinalities = Partial<Record<"from" | "to", Statement["cardinality"]>>;
 
 const oneOf = (...forms: readonly string[]) => `(?:${forms.join("|")})`;
 const spaced = (text: string) => text.replaceAll(" ", String.raw`\s+`);
@@ -124,6 +124,7 @@ function sentenceForms(diagram: ErDiagram) {
 		`(?:change|set) the (?:${WORD} )?(?:label|title) to ${renamed}`,
 		`add (?:an?|the) (?:${WORD} (?:field|column)|(?:field|column) (?:(?:named|called) )?${WORD})(?: of type ${WORD})? to ${entity}`,
 		`add (?:an?|the) ${entity} (?:entity|table)`,
+		`(?:do not|don't) (?:swap|change|move) the (?:visual )?(?:marker positions|markers|${PARTS})`,
 		`${HEADING}:?`,
 	];
 	const whole = (form: string, ending: string) =>
@@ -139,7 +140,7 @@ function sentenceForms(diagram: ErDiagram) {
 			"[.;!]*",
 		),
 		markedPair: whole(
-			`(?:(?:keep|change|set|put|draw) )?(?:the (?:exact )?(?:marker positions|markers|cardinalities)(?::| to)? )?${unnamed(mark)}(?:,(?: and)?| and) ${unnamed(mark)}`,
+			`(?:(?:keep|change|set|put|draw|show) )?(?:the (?:exact )?(?:marker positions|markers|cardinalities)(?::| to)? )?${unnamed(mark)}(?:,(?: and)?| and) ${unnamed(mark)}`,
 			"[.;!]*",
 		),
 		mark: new RegExp(mark, "giu"),
@@ -154,6 +155,7 @@ interface Statement {
 	readonly subject: string;
 	readonly object: string;
 	readonly cardinality: "one" | "zero-or-one" | "many";
+	readonly marked: boolean;
 }
 
 /** The cardinalities one message states, or undefined when any of it cannot be read. */
@@ -172,8 +174,18 @@ function statementsIn(
 			if (!first || !second || erNameKey(first.entity) === erNameKey(second.entity))
 				return undefined;
 			statements.push(
-				{ subject: second.entity, object: first.entity, cardinality: first.cardinality },
-				{ subject: first.entity, object: second.entity, cardinality: second.cardinality },
+				{
+					subject: second.entity,
+					object: first.entity,
+					cardinality: first.cardinality,
+					marked: true,
+				},
+				{
+					subject: first.entity,
+					object: second.entity,
+					cardinality: second.cardinality,
+					marked: true,
+				},
 			);
 			continue;
 		}
@@ -189,6 +201,7 @@ function statementsIn(
 				subject,
 				object,
 				cardinality: one ? "one" : optional ? "zero-or-one" : "many",
+				marked: false,
 			});
 		}
 	}
@@ -219,6 +232,31 @@ function endsStated(
 		}
 		return { ...earlier, ...ends };
 	}, {});
+}
+
+function readMessages(messages: readonly string[], diagram: ErDiagram) {
+	const forms = sentenceForms(diagram);
+	return messages.map((message) => statementsIn(message, forms));
+}
+
+const entityAt = (diagram: ErDiagram, end: string) =>
+	diagram.entities.find((entity) => entity.id === parseErEnd(end).entity);
+
+/** What the user stated about one relationship: in counts, in markers of the last message, and last of all. */
+export function endsStatedByUser(
+	messages: readonly string[],
+	diagram: ErDiagram,
+	relationship: Pick<ErRelationship, "from" | "to">,
+) {
+	const read = readMessages(messages, diagram);
+	const [from, to] = [entityAt(diagram, relationship.from), entityAt(diagram, relationship.to)];
+	const stated = (statements: typeof read) => (from && to ? endsStated(statements, from, to) : {});
+	return {
+		understood: read.at(-1) !== undefined,
+		counts: stated(read.map((message) => message?.filter(({ marked }) => !marked))),
+		newMarks: stated(read.slice(-1).map((message) => message?.filter(({ marked }) => marked))),
+		latest: stated(read),
+	};
 }
 
 /** What the user wrote about a column being empty, however the sentence is worded. */
@@ -268,27 +306,20 @@ export function reversedBySentences(
 	messages: readonly string[],
 	diagram: ErDiagram,
 ): (relationship: ErRelationship) => boolean {
-	let read: readonly (readonly Statement[] | undefined)[] | undefined;
-	const statements = () => {
-		if (read) return read;
-		const forms = sentenceForms(diagram);
-		read = messages.map((message) => statementsIn(message, forms));
-		return read;
-	};
-	const entityAt = (end: string) =>
-		diagram.entities.find((entity) => entity.id === parseErEnd(end).entity);
+	let read: ReturnType<typeof readMessages> | undefined;
 	return ({ from, to, fromCardinality, toCardinality }) => {
 		const isOptionalPair =
 			(fromCardinality === "one" && toCardinality === "zero-or-one") ||
 			(fromCardinality === "zero-or-one" && toCardinality === "one");
-		const [fromEntity, toEntity] = [entityAt(from), entityAt(to)];
+		const [fromEntity, toEntity] = [entityAt(diagram, from), entityAt(diagram, to)];
 		if (!isOptionalPair || !fromEntity || !toEntity || fromEntity === toEntity) return false;
 		const parallel = diagram.relationships.filter((other) => {
-			const ends = [entityAt(other.from), entityAt(other.to)];
+			const ends = [entityAt(diagram, other.from), entityAt(diagram, other.to)];
 			return ends.includes(fromEntity) && ends.includes(toEntity);
 		});
 		if (parallel.length > 1) return false;
-		const stated = endsStated(statements(), fromEntity, toEntity);
+		read ??= readMessages(messages, diagram);
+		const stated = endsStated(read, fromEntity, toEntity);
 		return (
 			stated.from === toCardinality &&
 			stated.to === fromCardinality &&

@@ -25,6 +25,7 @@ import { type BuildIssue } from "@sketchi/diagrams/build/build-issue";
 import { placeNodeLogos, type OfferedLogo } from "@sketchi/diagram-generation/offered-logos";
 import { type Effect } from "effect";
 
+import { DRAWN_MARKS, rowCount } from "./optional-pair-reply.server";
 import { reversedBySentences } from "./sentence-cardinalities.server";
 import { isAsStated, statedRelationships } from "./stated-cardinalities.server";
 import {
@@ -285,14 +286,6 @@ function keysReverseCardinalities(diagram: ErDiagram, relationship: ErRelationsh
 	return !isPlural(atForeignKey) && isPlural(atReferenced);
 }
 
-const DRAWN_MARKS: Readonly<Record<ErCardinality, string>> = {
-	one: "single bar",
-	"zero-or-one": "circle and bar",
-	many: "crow's foot",
-	"one-or-many": "bar and crow's foot",
-	"zero-or-many": "circle and crow's foot",
-};
-
 function drawnEnds(diagram: ErDiagram, relationship: ErRelationship): string {
 	const { from, to, fromCardinality, toCardinality } = relationship;
 	const nameAt = (end: string) => {
@@ -300,9 +293,7 @@ function drawnEnds(diagram: ErDiagram, relationship: ErRelationship): string {
 		const entity = diagram.entities.find((candidate) => candidate.id === id);
 		return entity ? erEntityName(entity) : id;
 	};
-	const count = (cardinality: ErCardinality) =>
-		cardinality === "one" ? "exactly one" : cardinality.replaceAll("-", " ");
-	return `${from} ${fromCardinality} (${DRAWN_MARKS[fromCardinality]}), ${to} ${toCardinality} (${DRAWN_MARKS[toCardinality]}), so each ${nameAt(from)} has ${count(toCardinality)} ${nameAt(to)}, each ${nameAt(to)} has ${count(fromCardinality)} ${nameAt(from)}`;
+	return `${from} ${fromCardinality} (${DRAWN_MARKS[fromCardinality]}), ${to} ${toCardinality} (${DRAWN_MARKS[toCardinality]}), so each ${nameAt(from)} has ${rowCount(toCardinality)} ${nameAt(to)}, each ${nameAt(to)} has ${rowCount(fromCardinality)} ${nameAt(from)}`;
 }
 
 function exchangeReversedCardinalities(
