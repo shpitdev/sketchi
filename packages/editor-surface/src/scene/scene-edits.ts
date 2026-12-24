@@ -39,6 +39,7 @@ import {
 	wrappedWords,
 } from "./label-layout";
 import { anchorOf, unclearedLabel, withoutAnchor } from "./label-places";
+import { SIDE_MARGIN } from "./message-routes";
 import { movedLabel } from "./native-arrow-labels";
 import {
 	angleOf,
@@ -411,6 +412,28 @@ export const canResize = (element: SceneElement) =>
 
 const isPicture = ({ type }: SceneElement) => type === "image" || type === "freedraw";
 
+function shortestAroundMessages(scene: DrawingScene, node: SceneElement, edges: ResizeEdges) {
+	const headerId = sequenceHeaderIdOf(node);
+	if (headerId === undefined || edges.y === 0) return 0;
+	const rows: number[] = [];
+	let hasSelfMessage = false;
+	for (const arrow of scene.elements) {
+		if (!isArrow(arrow)) continue;
+		const { end, start } = joinedBy(scene, arrow);
+		if (start?.id !== node.id && end?.id !== node.id) continue;
+		const route = routeOf(arrow);
+		if (start?.id === node.id) rows.push(route[0]!.y);
+		if (end?.id === node.id) rows.push(route.at(-1)!.y);
+		hasSelfMessage ||= [start, end].every(
+			(shape) => shape !== undefined && sequenceHeaderIdOf(shape) === headerId,
+		);
+	}
+	if (!hasSelfMessage) return 0;
+	const { height, y } = boxOf(node);
+	const reach = edges.y < 0 ? y + height - Math.min(...rows) : Math.max(...rows) - y;
+	return Math.min(height, Math.ceil(reach + SIDE_MARGIN - 0.01));
+}
+
 /** Drags the given edges by `delta`; the opposite edges stay where they are. */
 export function resizeElement(
 	scene: DrawingScene,
@@ -424,7 +447,11 @@ export function resizeElement(
 	const from = boxOf(node);
 	const [narrowest, shortest] = smallestAround(scene, node);
 	let width = Math.max(narrowest, from.width + edges.x * delta.x);
-	let height = Math.max(shortest, from.height + edges.y * delta.y);
+	let height = Math.max(
+		shortest,
+		shortestAroundMessages(scene, node, edges),
+		from.height + edges.y * delta.y,
+	);
 	// Like Excalidraw, a picture keeps its proportions unless Shift is held.
 	if (isPicture(node) !== isShiftHeld && from.width > 0 && from.height > 0) {
 		const [across, down] = [width / from.width, height / from.height];
