@@ -34,6 +34,7 @@ export const editFlowchartTool = {
 			`Changes the flowchart already saved in this chat. Any other kind of diagram is changed with its own build tool, never with this one. Name only what changes; everything else stays as it is. ${FLOWCHART_EDIT_RULES.ops}`,
 			FLOWCHART_EDIT_RULES.refs,
 			FLOWCHART_EDIT_RULES.insertExample,
+			"insert reroutes the arrow it names, so use it only when the user wants a node put on that arrow. To add a node between a part and another new part, set both and connect them; never insert into an arrow to some other part.",
 			FLOWCHART_EDIT_RULES.colors,
 		].join(" "),
 	},
