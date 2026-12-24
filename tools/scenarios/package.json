@@ -15,8 +15,11 @@
 		"@sketchi/drawing": "workspace:*",
 		"@sketchi/icon-catalog": "workspace:*",
 		"effect": "catalog:",
-		"linkedom": "0.18.15",
+		"jsdom": "31.0.1",
 		"@sketchi/diagram-generation": "workspace:*",
 		"@sketchi/diagrams": "workspace:*"
+	},
+	"devDependencies": {
+		"@types/jsdom": "30.0.0"
 	}
 }
