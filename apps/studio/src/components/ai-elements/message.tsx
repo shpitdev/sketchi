@@ -6,6 +6,7 @@ import type { ComponentProps, HTMLAttributes } from "react";
 import { memo } from "react";
 import { Streamdown } from "streamdown";
 
+import { studioStreamdownIcons } from "./streamdown-icons";
 import { studioStreamdownPlugins } from "./streamdown-plugins";
 
 export type MessageProps = HTMLAttributes<HTMLDivElement> & {
@@ -52,6 +53,7 @@ export const MessageResponse = memo(
         "size-full [&>*:first-child]:mt-0 [&>*:last-child]:mb-0",
         className
       )}
+      icons={studioStreamdownIcons}
       plugins={studioStreamdownPlugins}
       {...props}
     />
