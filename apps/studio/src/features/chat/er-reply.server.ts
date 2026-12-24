@@ -350,7 +350,16 @@ export function erReply(
 		...user.addedFields.flatMap(({ entity, ...added }) =>
 			entity ? [savedField(entity, added)] : [],
 		),
-		...[...new Set(user.addedFields.flatMap(({ entity }) => entity ?? []))]
+		...user.removedFields.map(({ entity, name, field }) =>
+			entity.fields.some((saved) => field.test(saved.name))
+				? `The saved ${plainText(erEntityName(entity))} still has ${plainText(name)}.`
+				: `${plainText(erEntityName(entity))} no longer has ${plainText(name)}.`,
+		),
+		...[
+			...new Set(
+				[...user.addedFields, ...user.removedFields].flatMap(({ entity }) => entity ?? []),
+			),
+		]
 			.filter(({ fields }) => fields.length > 1)
 			.map(allFields),
 		...user.uniqueKeys.flatMap((key) => savedUniqueness(key, user.keepsForeignKey) ?? []),
