@@ -1,3 +1,4 @@
+import { readRequestedShapes } from "@sketchi/diagrams/families/flowchart/document/requested-shape-names";
 import { Predicate } from "effect";
 import type { AgUiSchema } from "effect/ai";
 import { studioRequestResult, type StudioRequestResult } from "./studio-model-result";
@@ -94,7 +95,12 @@ function requestConversation(messages: readonly AgUiSchema.Message[]) {
 			calls.push({
 				id: call.id,
 				type: "function",
-				function: { name: call.function.name, arguments: JSON.stringify(input) },
+				function: {
+					name: call.function.name,
+					arguments: JSON.stringify(
+						call.function.name === "build_flowchart" ? readRequestedShapes(input) : input,
+					),
+				},
 			});
 			const id = `result-${call.id}`;
 			if (isFailedToolResult(result)) {

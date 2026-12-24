@@ -1,5 +1,5 @@
 import { inputIssues, formatContractSchemaError } from "../../build/request-issues";
-import { Array, Effect, Predicate, Record, Result, Schema } from "effect";
+import { Array, Effect, Record, Result, Schema } from "effect";
 import { type CanvasSpec } from "@sketchi/drawing";
 import { familyBuildContracts } from "../../build/family-build-contracts";
 import { familyBuildPipeline } from "../../build/family-build-pipeline";
@@ -27,7 +27,7 @@ import {
 	type NormalizedFlowchartSpec,
 } from "./document/normalize-spec";
 import { flowchartDiagramFromDocument } from "./document/diagram-from-document";
-import { withOutlineAsRequestedShape } from "./document/requested-shape-names";
+import { readRequestedShapes } from "./document/requested-shape-names";
 import { FlowchartValidationError } from "./document/diagram-validation";
 import {
 	FlowchartValidationIssueCodeSchema,
@@ -71,16 +71,6 @@ function moveRequestOutOfSpec(input: unknown) {
 		return Result.succeed(input);
 	const { request, ...document } = spec;
 	return Result.succeed({ ...input, spec: document, request });
-}
-
-function readRequestedShapes(input: unknown): unknown {
-	if (!Predicate.isObject(input)) return input;
-	const spec = input["spec"];
-	if (!Predicate.isObject(spec) || !Predicate.isObject(spec["nodes"])) return input;
-	return {
-		...input,
-		spec: { ...spec, nodes: Record.map(spec["nodes"], withOutlineAsRequestedShape) },
-	};
 }
 
 const resolveFlowchartIcons = Effect.fn("flowchart.resolveIcons")(function* (
