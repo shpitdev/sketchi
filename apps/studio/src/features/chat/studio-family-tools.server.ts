@@ -16,12 +16,29 @@ import {
 	wantsRebuild,
 } from "./studio-build-policy.server";
 import { makeStudioBuildToolExecutor, type StudioBuildTurn } from "./studio-build-tool.server";
-import { studioModelResult } from "./studio-model-result";
+import { EDIT_FLOWCHART_TOOL, studioModelResult } from "./studio-model-result";
 const ACCEPTED_REPLY =
 	"The user is looking at the drawing. Answer in at most two short sentences. Begin with what you assumed, left out or could not do. Never say that it is drawn, saved, set or ready, and never list what it shows.";
 
+const REFUSED_EDIT_NEXT =
+	"Nothing changed and no node was added. Send every edit of this call again in one call, corrected.";
+
+/** A call refused by the turn itself, such as one past the last attempt, is "quality_failed". */
+const isRepairable = (output: {
+	readonly ok: boolean;
+	readonly status?: string;
+	readonly issues: readonly BuildIssue[];
+}) =>
+	!output.ok &&
+	(output.status === "invalid_input" || output.status === "invalid_flowchart") &&
+	!Arr.some(output.issues, ({ code }) => code === "patch_source_unavailable");
+
 function buildTool<
-	Output extends { readonly ok: boolean; readonly issues: readonly BuildIssue[] },
+	Output extends {
+		readonly ok: boolean;
+		readonly status?: string;
+		readonly issues: readonly BuildIssue[];
+	},
 	R,
 >(
 	family: {
@@ -42,6 +59,9 @@ function buildTool<
 				text: Schema.encodeSync(Schema.fromJsonString(Schema.Unknown))({
 					...studioModelResult(output),
 					...(output.ok && !wantsRebuild(output.issues) ? { reply: ACCEPTED_REPLY } : {}),
+					...(family.docs.toolName === EDIT_FLOWCHART_TOOL && isRepairable(output)
+						? { next: REFUSED_EDIT_NEXT }
+						: {}),
 				}),
 			}),
 		],

@@ -10,11 +10,15 @@ const ER_TOOL = familyForType("er").docs.toolName;
 export const STUDIO_RAN_OUT_REPLY =
 	"I ran out of room before I could finish this diagram. Try again, or ask for a smaller diagram.";
 
+/** Any other issue names an id or a path of the call, which the user never sees. */
+const concernsWholeDiagram = ({ ref }: BuildIssue) =>
+	ref?.kind === "diagram" && ref.path === undefined;
+
 function studioRejectedReply(issues: readonly BuildIssue[]): string {
 	const reasons = [
 		...new Set(
 			issues
-				.filter((issue) => issue.severity !== "info")
+				.filter((issue) => issue.severity !== "info" && concernsWholeDiagram(issue))
 				.map((issue) => issue.message.trim())
 				.filter(Boolean),
 		),
@@ -49,13 +53,13 @@ function editText(
 }
 
 const PLANS_ALOUD =
-	/\bthe user (?:wants|asks|asked|is asking|says|said|named|gave|specified|requested|described)\b|\b(?:build|edit)_\w+|\b(?:craft|flowchart) rules\b|\bsaved (?:flowchart|diagram) (?:is|has)\b|\bspecific enough\b/iu;
+	/\bthe user (?:wants|asks|asked|is asking|says|said|named|gave|specified|requested|described)\b|\b(?:build|edit)_\w+|\b(?:craft|flowchart) rules\b|\b(?:per|by) the rules?\b|\bthe rules? (?:is|are|says?)\b|\bflowchart tool\b|\bsaved (?:flowchart|diagram) (?:is|has)\b|\bspecific enough\b/iu;
 
 /** Planning comes before the line meant for the user, so an opening that plans keeps only its last clean sentence. */
 const announcement = (text: string) =>
 	PLANS_ALOUD.test(text)
 		? (text
-				.split(/(?<=[.!?])\s+|\n+/u)
+				.split(/(?<=[.!?])\s+(?=\p{Lu})|\n+/u)
 				.filter((sentence) => sentence.trim() && !PLANS_ALOUD.test(sentence))
 				.at(-1) ?? "")
 		: text;
