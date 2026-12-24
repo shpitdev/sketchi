@@ -32,7 +32,7 @@ const FLOWCHART_CRAFT = [
 	'- An arrow says that one part reaches the other. When the user says that something must not reach, see or call something else, draw no arrow between them, not even one labeled blocked: write it as the note of the part that keeps them apart, or of the part that is protected ("No route from dev").',
 	`- ${FLOWCHART_RULES.documentLanes(USER)}`,
 	`- ${FLOWCHART_RULES.documentRequestedShape(USER)}`,
-	'- Tool-call hygiene: every field is its own clean string, and every edge end and container member names a node id exactly. A group or lane never reuses a node id: "dev-vpc" holds "dev-app". An Azure VNet is kind "vpc".',
+	'- Tool-call hygiene: every field is its own clean string, and every edge end and container member names a node id exactly. A group or lane never reuses a node id: "dev-vpc" holds "dev-app".',
 ];
 
 const SEQUENCE_CRAFT = [

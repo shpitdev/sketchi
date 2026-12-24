@@ -27,7 +27,7 @@ import {
 	placeNodeLogos,
 	type OfferedLogo,
 } from "@sketchi/diagram-generation/offered-logos";
-import { type Effect } from "effect";
+import { Array as Arr, Predicate, Record, type Effect } from "effect";
 
 import { logosWithSlugs } from "../build/icon-catalog.server";
 import { correctFieldTypes } from "./er-field-types.server";
@@ -151,6 +151,15 @@ function removeUnrequestedDiamonds(input: StudioBuildFlowchartInput): {
 	return { input: { ...input, spec: { ...input.spec, nodes } }, issues };
 }
 
+/** Azure calls its VPC a VNet, and the model names that kind whatever the prompt lists. */
+function vnetsAsVpcs(value: unknown): unknown {
+	if (Array.isArray(value)) return Arr.map(value, vnetsAsVpcs);
+	if (!Predicate.isObject(value)) return value;
+	return Record.map(value, (field, key) =>
+		key === "kind" && field === "vnet" ? "vpc" : vnetsAsVpcs(field),
+	);
+}
+
 function groundFlowchart(input: StudioBuildFlowchartInput, logos: readonly OfferedLogo[]) {
 	const shaped = removeUnrequestedDiamonds(input);
 	const grounded = groundSpecIcons(shaped.input, logos);
@@ -215,8 +224,9 @@ export function makeStudioFlowchartToolExecutor<E, R>(
 ) {
 	const logos = options.logos ?? [];
 	const request = options.request?.trim().slice(0, FLOWCHART_REQUEST_MAX_LENGTH);
+	const decode = options.decodeEdit ?? flowchartBuild.decode;
 	return makeStudioBuildToolExecutor<StudioBuildFlowchartInput, BuildFlowchartResult, E, R>({
-		decode: options.decodeEdit ?? flowchartBuild.decode,
+		decode: (input) => decode(vnetsAsVpcs(input)),
 		build: (input) => buildFlowchart(request ? { ...(input as object), request } : input),
 		rejected: (issue) => ({ ok: false, status: "quality_failed", issues: [issue] }),
 		ground: (input) =>
