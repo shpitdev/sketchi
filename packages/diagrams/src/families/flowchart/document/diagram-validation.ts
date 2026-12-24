@@ -1,4 +1,6 @@
 import { Schema, Array as Arr, Option, Result } from "effect";
+import { checkComponents } from "./component-checks";
+import { marksDecision } from "./node-kinds";
 import {
 	FLOWCHART_MAX_EDGES,
 	FLOWCHART_MAX_GROUP_DEPTH,
@@ -458,9 +460,17 @@ function getFlowchartValidationIssues(diagram: FlowchartDiagram): FlowchartValid
 	checkLanes(diagram, issues);
 	checkDuplicateIds(diagram, issues);
 	checkEdgeEnds(diagram, issues);
-	checkStartAndEnds(diagram, flow, issues);
-	checkNodeEdges(diagram, flow, issues);
-	checkReachability(diagram, flow, issues);
+	if (diagram.depicts === "components") {
+		const components = diagram.nodes.map((node) => ({
+			id: node.id,
+			role: node.kind === "process" && marksDecision(node) ? "decision" : node.kind,
+		}));
+		checkComponents(components, diagram.edges, issues);
+	} else {
+		checkStartAndEnds(diagram, flow, issues);
+		checkNodeEdges(diagram, flow, issues);
+		checkReachability(diagram, flow, issues);
+	}
 	return issues.slice(0, FLOWCHART_MAX_ISSUES);
 }
 

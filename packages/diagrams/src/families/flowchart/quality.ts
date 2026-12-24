@@ -105,7 +105,7 @@ function connectionFaults(diagram: FlowchartDiagram, tally: QualityTally): void 
 
 // Size has no penalty: the family limit decides how many steps a flowchart holds,
 function sparseFault(diagram: FlowchartDiagram, tally: QualityTally): void {
-	if (diagram.nodes.length < 3) {
+	if (diagram.nodes.length < 3 && diagram.depicts !== "components") {
 		fault(tally, 2, "too sparse — a useful flow needs at least 3 nodes", {
 			code: "graph_too_sparse",
 			refs: [{ kind: "diagram", id: diagram.id, path: "spec.nodes" }],

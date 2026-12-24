@@ -1,4 +1,5 @@
 import { SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
+import { checkComponents } from "./component-checks";
 import { containment } from "./containment";
 import {
 	FLOWCHART_MAX_EDGES,
@@ -23,7 +24,7 @@ import {
 } from "./edge-pairs";
 import { checkFlow } from "./flow-checks";
 import { impliedFlowchartNodeShape } from "./implied-shapes";
-import { deriveFlowchartKinds } from "./node-kinds";
+import { deriveFlowchartKinds, marksDecision } from "./node-kinds";
 import { normalizeFlowchartSpec } from "./normalize-spec";
 import { resolveFlowchartReferences } from "./references";
 
@@ -195,6 +196,7 @@ function diagramOf(
 	return {
 		id: flowchartDocumentId(document),
 		title: document.title,
+		...(document.depicts ? { depicts: document.depicts } : {}),
 		type: "flowchart",
 		nodes: Object.entries(document.nodes).map(([id, value]) =>
 			diagramNode(id, value, kinds, contained, options),
@@ -266,8 +268,19 @@ export function flowchartDiagramFromDocument(
 		label: flowchartNodeLabel(node),
 		diamond: flowchartNodeDetails(node).shape === "diamond",
 	}));
-	const kinds = deriveFlowchartKinds(labeled, valid);
-	checkFlow(labeled, valid, kinds, issues);
+	const components = document.depicts === "components";
+	const kinds = components
+		? new Map(
+				labeled.map((node) => [node.id, marksDecision(node) ? "decision" : "process"] as const),
+			)
+		: deriveFlowchartKinds(labeled, valid);
+	if (components)
+		checkComponents(
+			[...kinds].map(([id, role]) => ({ id, role })),
+			valid,
+			issues,
+		);
+	else checkFlow(labeled, valid, kinds, issues);
 
 	if (issues.length > 0) return { ok: false, issues: issues.slice(0, FLOWCHART_MAX_ISSUES) };
 	return { ok: true, diagram: diagramOf(document, valid, kinds, contained, options), notes };

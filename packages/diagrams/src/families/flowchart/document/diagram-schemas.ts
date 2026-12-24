@@ -70,6 +70,8 @@ const FlowchartLayout = Schema.Struct({
 
 interface FlowchartLayout extends Schema.Schema.Type<typeof FlowchartLayout> {}
 
+export const FlowchartDepictsSchema = Schema.Literal("components");
+
 export const flowchartDiagramType = "flowchart" as const;
 
 // A 60-step process with its start and ends, and room for the nodes a model adds.
@@ -115,6 +117,7 @@ export const FlowchartValidationIssueCodeSchema = Schema.Literals([
 	"overlapping_containers",
 	"node_without_lane",
 	"flowchart_too_small",
+	"workflow_role_in_components",
 ]);
 
 const FlowchartValidationIssueRef = Schema.Struct({
@@ -172,6 +175,7 @@ export interface FlowchartEdge extends Schema.Schema.Type<typeof FlowchartEdge> 
 export const FlowchartDiagram = Schema.Struct({
 	id: NonEmptyString,
 	title: NonEmptyString,
+	depicts: Schema.optional(FlowchartDepictsSchema),
 	groups: Schema.optional(Schema.Array(FlowchartGroup).pipe(Schema.mutable)),
 	lanes: Schema.optional(Schema.Array(FlowchartLane).pipe(Schema.mutable)),
 	layout: withDefault(FlowchartLayout, {

@@ -96,7 +96,7 @@ const typeRule = (value: DiagramTypeValue) => `Use diagram type "${value}".`;
 
 const FLOWCHART_INSTRUCTIONS = [
 	typeRule("flowchart"),
-	`Return diagram as the flowchart document: { "type": "flowchart", "id", "direction"?, "logos"?, "nodes", "edges", "groups"?, "lanes"? }. ${FLOWCHART_RULES.documentShape}`,
+	`Return diagram as the flowchart document: { "type": "flowchart", "id", "depicts"?, "direction"?, "logos"?, "nodes", "edges", "groups"?, "lanes"? }. ${FLOWCHART_RULES.documentShape}`,
 	FLOWCHART_RULES.documentNodeDetails,
 	FLOWCHART_RULES.documentEdgeLabels(SCENARIO),
 	FLOWCHART_RULES.documentRoles(SCENARIO),
@@ -110,6 +110,7 @@ const FLOWCHART_INSTRUCTIONS = [
 	FLOWCHART_RULES.documentBranches(SCENARIO),
 	FLOWCHART_RULES.documentFanOut,
 	FLOWCHART_RULES.documentLoops,
+	FLOWCHART_RULES.documentComponents(SCENARIO),
 	FLOWCHART_RULES.documentNoInventedSteps(SCENARIO),
 	`${FLOWCHART_RULES.documentGroups(SCENARIO)} ${FLOWCHART_RULES.zonesOutside} ${FLOWCHART_RULES.documentZonesNotNodes}`,
 	FLOWCHART_RULES.documentLanes(SCENARIO),

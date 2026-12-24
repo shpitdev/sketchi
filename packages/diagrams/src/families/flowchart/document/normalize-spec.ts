@@ -135,6 +135,7 @@ export function normalizeFlowchartSpec(
 	const cleaned: NormalizedFlowchartSpec = {
 		id: flowchartDocumentId({ title, ...(id ? { id } : {}) }),
 		title,
+		...(spec.depicts ? { depicts: spec.depicts } : {}),
 		direction: spec.direction ?? "TB",
 		...(spec.curved === true ? { curved: true } : {}),
 		...(spec.logos === undefined ? {} : { logos: spec.logos }),

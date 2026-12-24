@@ -4,7 +4,7 @@ const PROMPT = "the prompt";
 const DELIVERY_OPTIONS = `{ artifactFormats: ["scene", "excalidraw", "png"], inlineArtifacts: [] }`;
 const FLOWCHART_COLORS = FLOWCHART_NODE_COLOR_NAMES.map((name) => `"${name}"`).join(" | ");
 const REQUESTED_SHAPES = FLOWCHART_REQUESTED_SHAPES.map((name) => `"${name}"`).join(" | ");
-const FLOWCHART_SPEC = `spec: { title, direction?: "TB" | "LR", curved?: true, logos?: true | "exact", nodes: { [id]: label | { label, note?, shape?: "database" | "queue" | "document" | "storage" | "diamond", requestedShape?: ${REQUESTED_SHAPES} (only when asked), icon?: name | null, color?: ${FLOWCHART_COLORS} (only when asked), group?: id, lane?: id, position?: { x: number, y: number } (pinned top-left) } }, edges: [[from, to, label?]] (ends may list ids), groups?: { [id]: { label, kind?, contains?: [ids] } }, lanes?: { [id]: label } }`;
+const FLOWCHART_SPEC = `spec: { title, depicts?: "components", direction?: "TB" | "LR", curved?: true, logos?: true | "exact", nodes: { [id]: label | { label, note?, shape?: "database" | "queue" | "document" | "storage" | "diamond", requestedShape?: ${REQUESTED_SHAPES} (only when asked), icon?: name | null, color?: ${FLOWCHART_COLORS} (only when asked), group?: id, lane?: id, position?: { x: number, y: number } (pinned top-left) } }, edges: [[from, to, label?]] (ends may list ids), groups?: { [id]: { label, kind?, contains?: [ids] } }, lanes?: { [id]: label } }`;
 const FLOWCHART_REQUEST_RULE =
 	"Pass { spec, request }: request is the prompt, verbatim; the build lists what it misses.";
 const coverageIssues = (offered: ReadonlySet<string>) =>
@@ -22,6 +22,10 @@ const FLOWCHART_DOCUMENT_RULES = [
 	[
 		FLOWCHART_RULES.documentLoops,
 		"A loop with no way out fails with nonterminating_node; a retry loop that keeps an exit is valid.",
+	],
+	[
+		FLOWCHART_RULES.documentComponents(PROMPT),
+		"A decision, a self-loop or a component not connected to the rest still fails.",
 	],
 	[FLOWCHART_RULES.technologyLabels],
 	[FLOWCHART_RULES.documentRequestedShape(PROMPT)],
@@ -43,7 +47,7 @@ const FLOWCHART_DOCUMENT_RULES = [
 const ruleWithDetail = ([rule, detail]: readonly string[]) => (detail ? `${rule} ${detail}` : rule);
 const flowchartDocs = (requestType: string, offered: ReadonlySet<string>) =>
 	[
-		"buildFlowchart accepts the flowchart document: title, nodes and edges, with optional direction, curved, logos, groups and lanes. Builds use the fixed Sketchi palette.",
+		"buildFlowchart accepts the flowchart document: title, nodes and edges, with optional depicts, direction, curved, logos, groups and lanes. Builds use the fixed Sketchi palette.",
 		FLOWCHART_RULES.documentShape,
 		`${FLOWCHART_REQUEST_RULE} ${coverageIssues(offered)}`,
 		...FLOWCHART_DOCUMENT_RULES.map(ruleWithDetail),
@@ -73,11 +77,12 @@ export const docs = {
 	fastPathOrder: -1,
 	studioOrder: 2,
 	chatNames: ["flowchart", "flow", "process diagram"],
-	chatUse: "with { spec } (the flowchart document) for processes, decisions, and pipelines.",
+	chatUse:
+		"with { spec } (the flowchart document) for processes, decisions, pipelines, and components with arrows for the messages between them.",
 	noun: "flowchart",
 	toolName: "build_flowchart" as const,
 	toolDescription:
-		"Build and persist one canonical flowchart artifact. Pass { spec } with the flowchart document: nodes as { id: label }, edges as [from, to, label?], optional groups and lanes that list what they contain. The host supplies artifact options and the user's request. If rejected, repair every structured issue and retry, up to three total attempts.",
+		"Build and persist one canonical flowchart artifact. Pass { spec } with the flowchart document: nodes as { id: label }, edges as [from, to, label?], depicts: 'components' only for systems that message each other, optional groups and lanes that list what they contain. The host supplies artifact options and the user's request. If rejected, repair every structured issue and retry, up to three total attempts.",
 	spec: FLOWCHART_SPEC,
 	/** What a first build needs: each rule without the detail its topic adds. */
 	firstBuildRules: [
