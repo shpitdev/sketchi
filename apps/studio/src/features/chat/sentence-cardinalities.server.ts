@@ -52,6 +52,9 @@ const MARKER = spaced(
 const PARTS = "(?:entities|tables|relationships|fields|columns|keys|labels|title|cardinalities)";
 const HEADING = "(?:entities|relationships|cardinalities)";
 const POLITE = spaced("(?:(?:please|can you|could you|now|then|also|(?:yes|ok|okay|sure),?) )*");
+const UNIQUE_KEY = spaced("(?:uniqueness|uk|unique(?: (?:constraint|key|flag|marker|index))?)");
+const CLAUSE_START =
+	/(?=\b(?:remove|drop|delete|keep|leave|preserve|retain|has|have|draw|create|make|build|sketch|show)\b)/iu;
 const MAX_SENTENCE_LENGTH = 600;
 
 function namePattern(...names: readonly string[]): string {
@@ -94,11 +97,15 @@ function sentenceForms(diagram: ErDiagram) {
 	const column = wholeName(
 		String.raw`(?:(?<owner>${entityName})\.(?<named>${namePattern(...fields)})|(?<bare>${namePattern(...fields)}) (?:in|on|of) (?:the )?(?<table>${entityName}))`,
 	);
-	const removeUnique = `(?:remove|drop|delete) (?:just |only )?(?:the )?(?:uniqueness|uk|unique(?: (?:constraint|key|flag|marker|index))?) (?:from|on|of) (?:the )?${column}`;
-	const keepForeignKey = `(?:keep|leave) (?:it|${field}) (?:as )?(?:an?|the) (?:foreign key|fk)`;
+	const unnamed = (form: string) => form.replaceAll(/\?<\w+>/gu, "?:");
+	const anyColumn = oneOf(unnamed(column), field);
+	const removeUnique = `(?:remove|drop|delete) (?:just |only )?(?:the )?${UNIQUE_KEY} (?:from|on|of) (?:the )?${unnamed(column)}`;
+	const keptUnique = oneOf(
+		`(?:(?:unique )?constraints?|unique (?:constraint|key|flag|marker|index|keys)|uk|uniqueness)(?: (?:on|of|for) (?:the )?${anyColumn})?`,
+		`${anyColumn} unique`,
+	);
 	const override =
 		"(?:for this (?:drawing|diagram)(?: only)?,? )?(?:(?:explicitly )?(?:override|ignore) the (?:prose|sentences|wording)(?: above)?(?::|,? and) )?";
-	const unnamed = (form: string) => form.replaceAll(/\?<\w+>/gu, "?:");
 
 	const labels = diagram.relationships.flatMap(({ label }) => (label ? [label] : []));
 	const label = labels.length > 0 ? wholeName(namePattern(...labels)) : "(?!)";
@@ -108,6 +115,7 @@ function sentenceForms(diagram: ErDiagram) {
 	const relationship = `relationship${labeled}(?: (?:from|between) ${entity} (?:to|and) ${entity}${labeled})?`;
 	const markers = String.raw`(?:${MARKER}\s*){1,4}`;
 	const reference = String.raw`(?:\s+(?:to|referencing)\s+(?:${field}|${entity}))?`;
+	const keepForeignKey = `(?:keep|leave|preserve|retain) (?:it|${anyColumn}) (?:as )?(?:an?|the) (?:unique )?(?:foreign key|fk)${reference}`;
 	const listedColumn = String.raw`${article}${field}(?:\s+\(?${markers}\)?${reference}|\s+as (?:its|an?|the) ${markers}(?:\s+(?:and ${article})?${markers})*${reference})?`;
 	const listedEntity = String.raw`${entity}(?:\s*\(${listOf(String.raw`${field}(?:\s+${markers})?`)}\))?`;
 	const entities = `(?:(?:exactly|only) )?(?:the (?:entities|tables) )?${listOf(listedEntity)}`;
@@ -123,21 +131,21 @@ function sentenceForms(diagram: ErDiagram) {
 		`${draw} (?:where|with|so that)`,
 		HEADING,
 	);
-	const listedLabel = String.raw`(?<=(?:,|\b(?:keep|leave|preserve|and))\s+)${label}(?=\s*(?:$|[,.;!]|(?:and|unchanged|the\s+same|as)\b))`;
-	const kept = `(?:both|all|two|three|four|five|every|everything|else|other|the|rest|its|their|and|of|or|existing|(?:foreign|primary) keys?|diagram|label|relationship|(?:entity |field )?names|${WORD} label|${label} relationship|${listedLabel}|${PARTS}|${entity})`;
+	const listedLabel = String.raw`(?<=(?:,|\b(?:keep|leave|preserve|retain|and))\s+)${label}(?=\s*(?:$|[,.;!]|(?:and|unchanged|the\s+same|as)\b))`;
+	const kept = `(?:both|all|two|three|four|five|every|everything|else|other|the|rest|its|their|and|of|or|existing|(?:foreign|primary) keys?|${keptUnique}|diagram|label|relationship|(?:entity |field )?names|${WORD} label|${label} relationship|${listedLabel}|${PARTS}|${entity})`;
 	const keptThings = `${kept}(?:,? (?:as well as )?${kept}){0,12}`;
 	const renamed = String.raw`(?!${entity})${WORD}`;
 	const requests = [
 		draw,
 		`(?:each|${listOf(entity)}(?: each)?) ha(?:s|ve) (?:(?:the )?(?:fields|columns) )?${listOf(listedColumn)}`,
 		`(?:do not|don't) add (?:any )?(?:other|more|extra|new) ${PARTS}(?: (?:or|and) ${PARTS})*`,
-		String.raw`(?:keep|leave|preserve) ${keptThings}(?: (?:unchanged|the same|as (?:is|they are))(?:,? as well as ${keptThings})?)?`,
+		String.raw`(?:keep|leave|preserve|retain) ${keptThings}(?: (?:unchanged|the same|as (?:is|they are))(?:,? as well as ${keptThings})?)?`,
 		`(?:rename|relabel) (?:just |only )?${oneOf(`(?:the )?(?:${WORD} )?(?:label|relationship|title)`, `the ${WORD} (?:field|column)`, renamed)}(?: from ${renamed})?(?: to ${renamed})?(?: too)?`,
 		`(?:change|set) (?:just |only )?the (?:${WORD} )?(?:label|title)(?: from ${renamed})? to ${renamed}`,
 		`change the type of ${renamed} to ${WORD}`,
 		`(?:remove|delete) the ${WORD} (?:field|column) from ${entity}`,
 		unnamed(addField),
-		unnamed(removeUnique),
+		removeUnique,
 		keepForeignKey,
 		`(?:label|name|call) (?:it|the relationships?) (?:as )?(?:${listOf(label)}|${renamed})`,
 		`add (?:an?|the) ${entity} (?:entity|table)`,
@@ -173,10 +181,7 @@ function sentenceForms(diagram: ErDiagram) {
 			spaced(String.raw`(?<=^${POLITE}|\b(?:and|then) )${addField}(?=[\s.,;!]|$)`),
 			"giu",
 		),
-		removedUnique: new RegExp(
-			spaced(String.raw`(?<=^${POLITE}|\b(?:and|then) )${removeUnique}`),
-			"giu",
-		),
+		column: new RegExp(spaced(column), "giu"),
 		keepsForeignKey: new RegExp(spaced(String.raw`\b${keepForeignKey}`), "iu"),
 		statement: new RegExp(
 			String.raw`${statement}(?=\s*(?:$|[,.;!]|(?:and|but|while|whereas)\b))`,
@@ -292,6 +297,20 @@ const ASKS_FOR_WORDS =
 	/\?\s*$|\b(?:explain|describe|tell|write|give|list|suggest|recommend|compare|summari[sz]e|answer|provide|mention|what|why|how)\b/iu;
 const ABOUT_MARKS = /\b(?:marks?|markers?|circles?|bars?|visuals?|notation)\b/iu;
 
+/** The parts of a sentence about a unique key, by what they ask to do with it. */
+const uniqueClauses = (sentence: string) =>
+	sentence
+		.split(CLAUSE_START)
+		.filter((clause) => /\b(?:unique(?:ness)?|uk)\b/iu.test(clause))
+		.map((clause) => ({
+			clause,
+			asksTo: /^(?:remove|drop|delete)\b/iu.test(clause)
+				? ("remove" as const)
+				: /^(?:keep|leave|preserve|retain)\b/iu.test(clause)
+					? ("keep" as const)
+					: ("add" as const),
+		}));
+
 /** What the user said that the reply to an accepted diagram must answer or compare with it. */
 export function readRequest(messages: readonly string[], diagram: ErDiagram) {
 	const forms = sentenceForms(diagram);
@@ -327,10 +346,11 @@ export function readRequest(messages: readonly string[], diagram: ErDiagram) {
 				ends: stated(read),
 			};
 		},
-		removedUnique: sentences
+		uniqueKeys: sentences
 			.filter(({ statements }) => statements)
-			.flatMap(({ text }) =>
-				[...text.matchAll(forms.removedUnique)].flatMap(({ groups }) => {
+			.flatMap(({ text }) => uniqueClauses(text))
+			.flatMap(({ clause, asksTo }) =>
+				[...clause.matchAll(forms.column)].flatMap(({ groups }) => {
 					const entity = diagram.entities.find((candidate) =>
 						new RegExp(`^${entityPattern(candidate)}$`, "iu").test(
 							groups?.["owner"] ?? groups?.["table"] ?? "",
@@ -341,7 +361,7 @@ export function readRequest(messages: readonly string[], diagram: ErDiagram) {
 							groups?.["named"] ?? groups?.["bare"] ?? "",
 						),
 					);
-					return entity && field ? [{ entity, field }] : [];
+					return entity && field ? [{ entity, field, asksTo }] : [];
 				}),
 			),
 		keepsForeignKey: sentences.some(({ text }) => forms.keepsForeignKey.test(text)),
@@ -393,12 +413,9 @@ export const isUniqueColumn = (entity: ErEntity, field: ErField) =>
 
 function asksForUnique(messages: readonly string[], column: string): boolean {
 	const name = new RegExp(columnPattern(column), "iu");
-	return linesOf(messages).some(
-		(line) =>
-			name.test(line) &&
-			/\b(?:unique|uk)\b/iu.test(line) &&
-			!/\b(?:remove|drop|delete)\b/iu.test(line),
-	);
+	return linesOf(messages)
+		.flatMap(uniqueClauses)
+		.some(({ clause, asksTo }) => asksTo === "add" && name.test(clause));
 }
 
 /**

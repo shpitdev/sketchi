@@ -123,8 +123,16 @@ function uniqueKeyWarning(
 	return `Warning: ${columnName(entity, field)} ${reason}, so two ${holder} rows cannot share one ${referenced}. This conflicts with ${rowCount(cardinality)} ${holder} rows per ${referenced}. The diagram shows both. To allow several, ${change}.`;
 }
 
-function savedUniqueness(entity: ErEntity, field: ErField, keepsForeignKey: boolean): string {
+function savedUniqueness(
+	{ entity, field, asksTo }: ReturnType<typeof readRequest>["uniqueKeys"][number],
+	keepsForeignKey: boolean,
+): string | undefined {
 	const column = columnName(entity, field);
+	if (asksTo === "add") return undefined;
+	if (asksTo === "keep")
+		return field.unique
+			? undefined
+			: `You asked to keep ${column} unique, but it is not unique in the saved diagram.`;
 	const key = field.fk
 		? " It is still a foreign key."
 		: keepsForeignKey
@@ -216,9 +224,7 @@ export function erReply(
 		...user.addedFields.flatMap(({ entity, ...added }) =>
 			entity ? [savedField(entity, added)] : [],
 		),
-		...user.removedUnique.map(({ entity, field }) =>
-			savedUniqueness(entity, field, user.keepsForeignKey),
-		),
+		...user.uniqueKeys.flatMap((key) => savedUniqueness(key, user.keepsForeignKey) ?? []),
 		...told,
 	].join("\n\n");
 
@@ -228,7 +234,7 @@ export function erReply(
 	);
 	const asksAboutConstraints = user.asks.some((ask) => ASKS_ABOUT_CONSTRAINTS.test(ask));
 	const tellsUniqueness =
-		user.removedUnique.length > 0 ||
+		user.uniqueKeys.length > 0 ||
 		diagram.relationships.some((relationship) => uniqueKeyAtMany(diagram, relationship));
 	const isUnaskedOrAboutEnds = (sentence: string) => {
 		const words = sentence.toLowerCase();
