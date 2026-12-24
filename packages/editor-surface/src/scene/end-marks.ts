@@ -255,13 +255,8 @@ export function ringedEndsByArrow(
 /** From the middle of a ring to one on another line that leaves a gap between them as drawn. */
 const BESIDE_RING = 16;
 
-/** The room a ring takes as drawn. */
-export const ringBoxAt = ({ x, y }: CanvasPoint): Box => ({
-	x: x - BESIDE_RING / 2,
-	y: y - BESIDE_RING / 2,
-	width: BESIDE_RING,
-	height: BESIDE_RING,
-});
+/** From the middle of a ring to another arrow's line that leaves a gap between them as drawn. */
+const BESIDE_STROKE = 12;
 
 const crowdsRing = (a: CanvasPoint, b: CanvasPoint) =>
 	Math.hypot(a.x - b.x, a.y - b.y) < BESIDE_RING - 0.01;
@@ -270,54 +265,54 @@ const crowdsRing = (a: CanvasPoint, b: CanvasPoint) =>
 export const crowdRings = (rings: readonly CanvasPoint[], others: readonly CanvasPoint[]) =>
 	rings.some((ring) => others.some((other) => crowdsRing(ring, other)));
 
-interface CopiedRings {
+/** Whether another arrow's line comes too near a ring with this middle. */
+export function crowdsStroke(ring: CanvasPoint, route: Route): boolean {
+	const { offset } = nearestOnRoute(route, ring);
+	return Math.hypot(offset.x, offset.y) < BESIDE_STROKE - 0.01;
+}
+
+export interface ArrowRings {
 	readonly ends: ReadonlySet<ArrowEnd>;
-	/** The middles of the rings on a route of the copied arrow. */
+	readonly middles: readonly CanvasPoint[];
+	/** The middles of the rings once the arrow is drawn on another route. */
 	readonly middlesOn: (route: Route) => readonly CanvasPoint[];
 	readonly ringIds: readonly string[];
 }
 
-/** The rings copied with each arrow, by the arrow they were copied from. */
-export function copiedRingsByArrow(
-	from: DrawingScene,
-	copyIds: ReadonlyMap<string, string>,
-): ReadonlyMap<string, CopiedRings> {
+/** The rings on each arrow that has any. */
+export function ringsByArrow(
+	scene: DrawingScene,
+	isCounted: (id: string) => boolean = () => true,
+): ReadonlyMap<string, ArrowRings> {
 	const onArrows = new Map<string, ReturnType<typeof markedEnds>>();
-	for (const marked of markedEnds(from)) {
+	for (const marked of markedEnds(scene)) {
 		const { arrowId, mark } = marked;
-		if (!isRing(mark) || !copyIds.has(arrowId) || !copyIds.has(mark.id)) continue;
+		if (!isRing(mark) || !isCounted(arrowId) || !isCounted(mark.id)) continue;
 		onArrows.set(arrowId, [...(onArrows.get(arrowId) ?? []), marked]);
 	}
 	return new Map(
-		[...onArrows].map(([arrowId, rings]) => [
-			arrowId,
-			{
-				ends: new Set(rings.map(({ end }) => end)),
-				middlesOn: (route) =>
-					rings.map(({ box, end, route: was }) =>
-						ringMiddle(was, end === "start" ? route : route.toReversed(), box, rings.length === 2),
-					),
-				ringIds: rings.map(({ mark }) => copyIds.get(mark.id)!),
-			},
-		]),
+		[...onArrows].map(([arrowId, rings]) => {
+			const ends = new Set(rings.map(({ end }) => end));
+			const middlesOn = (route: Route) =>
+				rings.map(({ box, end, route: was }) =>
+					ringMiddle(was, end === "start" ? route : route.toReversed(), box, ends.size === 2),
+				);
+			const middles = rings.map(({ box }) => middleOfBox(box));
+			return [arrowId, { ends, middles, middlesOn, ringIds: rings.map(({ mark }) => mark.id) }];
+		}),
 	);
 }
 
 /** The arrows whose rings come too near another arrow's once drawn on these routes. */
 export function newlyCrowdedRings(
 	before: DrawingScene,
-	ringed: ReadonlyMap<string, ReadonlySet<ArrowEnd>>,
 	routeNow: (arrowId: string) => Route | undefined,
 ): ReadonlySet<string> {
 	const crowded = new Set<string>();
-	if (ringed.size < 2) return crowded;
-	const rings = markedEnds(before).flatMap(({ arrowId, box, mark, end, route: was }) => {
-		if (!isRing(mark)) return [];
-		const now = routeNow(arrowId);
-		const from = middleOfBox(box);
-		const drawn = now && (end === "start" ? now : now.toReversed());
-		const to = drawn ? ringMiddle(was, drawn, box, ringed.get(arrowId)?.size === 2) : from;
-		return [{ arrowId, from, to }];
+	const rings = [...ringsByArrow(before)].flatMap(([arrowId, { middles, middlesOn }]) => {
+		const route = routeNow(arrowId);
+		const now = route ? middlesOn(route) : middles;
+		return middles.map((from, index) => ({ arrowId, from, to: now[index]! }));
 	});
 	for (const [index, a] of rings.entries())
 		for (const b of rings.slice(index + 1)) {

@@ -438,9 +438,9 @@ interface Lanes {
 	readonly upright: readonly number[];
 }
 
-/** The lanes just past both ends. */
-function lanesPast(ends: Ends, stub = STUB): Lanes {
-	const { height, width, x, y } = grown(unionOf(ends)!, stub);
+/** The lanes just past all of these. */
+function lanesPast(boxes: readonly Box[], stub = STUB): Lanes {
+	const { height, width, x, y } = grown(unionOf(boxes)!, stub);
 	return { level: [y, y + height], upright: [x, x + width] };
 }
 
@@ -850,6 +850,7 @@ export function ringedRoute(
 	};
 	const showsRings = (points: Route) =>
 		points.length > 2 &&
+		!doublesBack(points) &&
 		runLength(points[0]!, points[1]!) >= RINGED_STUB &&
 		runLength(points.at(-1)!, points.at(-2)!) >= RINGED_STUB &&
 		!isFoldedOnItself(points) &&
@@ -1007,17 +1008,21 @@ export function routeOnFreePorts(
 ): Route | undefined {
 	const boxes = avoidable(around.boxes, ends);
 	const nearby = {
-		boxes: boxes.map(withClearance),
+		boxes: boxes.map((shape) => ({ shape, ...grown(shape, CROWDED) })),
 		others: new RunsByPlace([...around.lines.values()].flatMap(({ runs }) => runs)),
 	};
-	const [past, farther, between] = [
+	const drawnRound = [...around.lines.values()].flatMap(({ points }) =>
+		points.map((point) => ({ ...point, height: 0, width: 0 })),
+	);
+	const every = [
 		lanesPast(ends, RINGED_STUB),
 		lanesPast(ends, RINGED_STUB + CROWDED),
 		lanesBetween(ends),
+		lanesPast([...ends, ...boxes, ...drawnRound]),
 	];
 	const lanes = {
-		level: [...past.level, ...farther.level, ...between.level],
-		upright: [...past.upright, ...farther.upright, ...between.upright],
+		level: every.flatMap(({ level }) => level),
+		upright: every.flatMap(({ upright }) => upright),
 	};
 	const [leaving, arriving] = ends.map((end) =>
 		SIDES.flatMap((side) =>
@@ -1041,7 +1046,7 @@ export function routeOnFreePorts(
 		if (least + 2 * POINT_COST > best.cost) break;
 		const doors = { arriving: [to.side], leaving: [from.side], ports: [from.at, to.at] } as const;
 		for (const points of squareRoutes(ends, doors, lanes, best.cost, RINGED_STUB)) {
-			if (costToDraw(points) >= best.cost) continue;
+			if (costToDraw(points) >= best.cost || doublesBack(points)) continue;
 			const line = lineOf(points);
 			const drawn = costToDraw(points) + crossings(line, around.lines) * HUGGING;
 			const cost = withMeetings(drawn, line, nearby.boxes, nearby.others, MEETING, best.cost);
