@@ -904,8 +904,10 @@ export function selfCallCopy(
 		return { arrow, asCopied: shifted(arrow, back) };
 	};
 	const lines = [...linesOf(others).values()];
-	if (!lines.some((line) => sharesRun(lineOf(loop), line)))
-		return start.id === end.id ? { ...laidOn(start, loop), scene } : undefined;
+	const isTwin = lines.some((line) => sharesRun(lineOf(loop), line));
+	if (!isTwin && start.id !== end.id) return undefined;
+	const [highest, lowest] = rowsWithin(connectorEnd(start, NOWHERE), loop);
+	if (!isTwin && highest <= 0 && lowest >= 0) return { ...laidOn(start, loop), scene };
 
 	const isBar = (element: SceneElement) => rendererRoleOf(element) === "sequence-activation";
 	const inTheWay = others.filter(

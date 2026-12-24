@@ -18,7 +18,7 @@ const LEAST_APART = 24;
 const LOOP_REACH = 24;
 const LEAST_LOOP = 8;
 const SMALL_BAR = 32;
-const SIDE_MARGIN = 4;
+export const SIDE_MARGIN = 4;
 
 type Pair = readonly [source: number, target: number];
 
@@ -142,10 +142,8 @@ const openedFrom = (led: number, place: number, [low, high]: Span) => {
 	return led + LEAST_LOOP <= high || led - LEAST_LOOP < low ? led + LEAST_LOOP : led - LEAST_LOOP;
 };
 
-const heightOn = (was: ConnectorEnd, now: ConnectorEnd, height: number) => {
-	if (isSameSize(was, now)) return height + now.y - was.y;
-	return now.y === was.y ? height : Math.max(height, now.y + SIDE_MARGIN);
-};
+const heightOn = (was: ConnectorEnd, now: ConnectorEnd, height: number) =>
+	isSameSize(was, now) ? height + now.y - was.y : height;
 
 /**
  * Both ends of a self-call go with their own shapes. Its return ends in the middle of a small bar,
@@ -157,50 +155,6 @@ function selfCallHeights({ after, before }: FollowingMessage, heights: Pair): Pa
 	const middle = bar.y + bar.height / 2;
 	const own = heightOn(before[1], bar, target);
 	const to = bar.height <= SMALL_BAR && Math.abs(own - middle) <= LEAST_LOOP ? middle : own;
-	if (Math.abs(to - from) >= LEAST_LOOP) return [from, to];
-	return [from, to >= from ? from + LEAST_LOOP : from - LEAST_LOOP];
-}
-
-function sameShapeHeights(
-	messages: readonly FollowingMessage[],
-	{ after: [after], before: [before] }: FollowingMessage,
-	heights: Pair,
-): Pair {
-	if (isSameSize(before, after)) {
-		const [from, to] = heights;
-		return [heightOn(before, after, from), heightOn(before, after, to)];
-	}
-	const [top, bottom] = [after.y + SIDE_MARGIN, after.y + after.height - SIDE_MARGIN];
-	const fits = ([high, low]: Span) => high >= top && low <= bottom;
-	const spanOf = (pair: Pair): Span => [Math.min(...pair), Math.max(...pair)];
-	const [kept, moving]: [Span[], Span[]] = [[], []];
-	for (const other of messages) {
-		const isWhole = other.after.every(({ id }) => id === after.id);
-		const pair = other.after.some(({ id }) => id === after.id) ? heightsOf(other) : undefined;
-		if (!other.isSelfCall || !pair) continue;
-		const [high, low] = spanOf(pair);
-		if (isWhole && !fits([high, low])) moving.push([high, low]);
-		else if (high < bottom && low > top) kept.push([Math.max(high, top), low]);
-	}
-	if (moving.length === 0) return heights;
-	kept.sort(([one], [two]) => one - two);
-	const gaps = [...kept, [bottom + LEAST_LOOP, bottom] as const].map(([high], index): Span => [
-		index === 0 ? top : kept[index - 1]![1] + LEAST_LOOP,
-		high - LEAST_LOOP,
-	]);
-	const first = Math.min(...moving.map(([high]) => high));
-	const last = Math.max(...moving.map(([, low]) => low));
-	const isAbove = first < top;
-	const gap = (isAbove ? gaps : gaps.toReversed()).find(
-		([high, low]) => low - high >= moving.length * LEAST_LOOP,
-	);
-	if (gap && fits(spanOf(heights))) return heights;
-	const placed = (height: number) => {
-		if (!gap) return after.y + ((height - before.y) / before.height) * after.height;
-		const scale = Math.min(1, (gap[1] - gap[0]) / (last - first));
-		return isAbove ? gap[0] + (height - first) * scale : gap[1] - (last - height) * scale;
-	};
-	const [from, to] = [placed(heights[0]), placed(heights[1])];
 	if (Math.abs(to - from) >= LEAST_LOOP) return [from, to];
 	return [from, to >= from ? from + LEAST_LOOP : from - LEAST_LOOP];
 }
@@ -240,9 +194,10 @@ export function messageRoutes(
 		if (!heights) continue;
 		const { after, before, isSelfCall } = message;
 		if (isSelfCall) {
-			const placed =
+			const [from, to] = heights;
+			const placed: Pair =
 				after[0].id === after[1].id
-					? sameShapeHeights(messages, message, heights)
+					? [heightOn(before[0], after[0], from), heightOn(before[1], after[1], to)]
 					: selfCallHeights(message, heights);
 			routes[index] = drawnMessage(message, placed);
 			continue;
