@@ -26,7 +26,7 @@ export const docs = {
 	fastPathOrder: 6,
 	studioOrder: 6,
 	chatNames: ["ER diagram", "ERD", "entity-relationship diagram", "database schema"],
-	chatUse: `with { spec: ErSpec } for database schemas and entity relationships: entities (tables) with fields and keys, and the relationships between them. ${[ER_RULES.fields, ER_RULES.ids, ER_RULES.direction("the user"), ER_RULES.cardinalities, ER_RULES.cardinalityFromKeys("the user"), ER_RULES.example, ER_RULES.copy("the user")].join(" ")} The host lays out tables and crow's-foot lines.`,
+	chatUse: `with { spec: ErSpec } for database schemas and entity relationships: entities (tables) with fields and keys, and the relationships between them. ${[ER_RULES.fields, ER_RULES.ids, ER_RULES.direction("the user"), ER_RULES.cardinalities, ER_RULES.cardinalityFromKeys("the user"), ER_RULES.example, ER_RULES.copy("the user")].join(" ")} "Each A has zero or one B" puts zero-or-one, drawn as a circle, at B, not at A; build and describe it that way. The host lays out tables and crow's-foot lines.`,
 	noun: "ER diagram",
 	toolName: "build_er_diagram" as const,
 	toolDescription:

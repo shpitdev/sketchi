@@ -3,6 +3,7 @@ import {
 	type ErCardinality,
 	type ErDiagram,
 	type ErRelationship,
+	erEntityName,
 	erNameKey,
 	normalizeEr,
 	parseErEnd,
@@ -24,7 +25,7 @@ import { type BuildIssue } from "@sketchi/diagrams/build/build-issue";
 import { placeNodeLogos, type OfferedLogo } from "@sketchi/diagram-generation/offered-logos";
 import { type Effect } from "effect";
 
-import { sentencesStateReverse } from "./sentence-cardinalities.server";
+import { reversedBySentences } from "./sentence-cardinalities.server";
 import { isAsStated, statedRelationships } from "./stated-cardinalities.server";
 import {
 	groundOfferedLogos,
@@ -251,58 +252,49 @@ type BuildErResult = ErFamily["contracts"]["output"]["Type"];
 const isPlural = (cardinality: ErCardinality) =>
 	cardinality !== "one" && cardinality !== "zero-or-one";
 
-function columnAt(diagram: ErDiagram, end: string) {
-	const { entity: id, field: name } = parseErEnd(end);
-	const entity = diagram.entities.find((candidate) => candidate.id === id);
-	const field =
-		name === undefined
-			? undefined
-			: entity?.fields.find((candidate) => erNameKey(candidate.name) === erNameKey(name));
-	if (!entity || !field) return undefined;
-	const primary = field.pk === true;
-	const solePrimaryKey = primary && entity.fields.filter((candidate) => candidate.pk).length === 1;
-	return {
-		foreign: field.fk === true,
-		nullable: field.nullable === true,
-		primary,
-		unique: field.unique === true || solePrimaryKey,
-	};
-}
-
 function foreignKeyEnd(
 	diagram: ErDiagram,
 	relationship: ErRelationship,
 ): "from" | "to" | undefined {
-	const [from, to] = [columnAt(diagram, relationship.from), columnAt(diagram, relationship.to)];
+	const column = (end: string) => {
+		const { entity: id, field: name } = parseErEnd(end);
+		const entity = diagram.entities.find((candidate) => candidate.id === id);
+		const field =
+			name === undefined
+				? undefined
+				: entity?.fields.find((candidate) => erNameKey(candidate.name) === erNameKey(name));
+		if (!entity || !field) return undefined;
+		const solePrimaryKey =
+			field.pk === true && entity.fields.filter((candidate) => candidate.pk).length === 1;
+		return { foreign: field.fk === true, unique: field.unique === true || solePrimaryKey };
+	};
+	const [from, to] = [column(relationship.from), column(relationship.to)];
 	if (!from || !to || from.foreign === to.foreign) return undefined;
 	const [foreignKey, referenced] = from.foreign ? [from, to] : [to, from];
 	if (foreignKey.unique || !referenced.unique) return undefined;
 	return from.foreign ? "from" : "to";
 }
 
-function foreignKeyWithReversedCardinalities(
-	diagram: ErDiagram,
-	relationship: ErRelationship,
-): string | undefined {
+function keysReverseCardinalities(diagram: ErDiagram, relationship: ErRelationship): boolean {
 	const holder = foreignKeyEnd(diagram, relationship);
-	if (!holder) return undefined;
-	const { from, to, fromCardinality, toCardinality } = relationship;
-	const [foreignKey, atForeignKey, atReferenced] =
-		holder === "from"
-			? [from, fromCardinality, toCardinality]
-			: [to, toCardinality, fromCardinality];
+	if (!holder) return false;
+	const { fromCardinality, toCardinality } = relationship;
+	const [atForeignKey, atReferenced] =
+		holder === "from" ? [fromCardinality, toCardinality] : [toCardinality, fromCardinality];
 	// A foreign key refers to at most one row, so only an exchange can make this pair true.
-	return !isPlural(atForeignKey) && isPlural(atReferenced) ? foreignKey : undefined;
+	return !isPlural(atForeignKey) && isPlural(atReferenced);
 }
 
-function keysAllowExchange(diagram: ErDiagram, relationship: ErRelationship): boolean {
+function drawnEnds(diagram: ErDiagram, relationship: ErRelationship): string {
 	const { from, to, fromCardinality, toCardinality } = relationship;
-	const allows = (end: string, atReferenced: ErCardinality) => {
-		const column = columnAt(diagram, end);
-		if (!column?.foreign) return true;
-		return atReferenced === "one" ? !column.nullable : !column.primary;
+	const nameAt = (end: string) => {
+		const { entity: id } = parseErEnd(end);
+		const entity = diagram.entities.find((candidate) => candidate.id === id);
+		return entity ? erEntityName(entity) : id;
 	};
-	return allows(from, fromCardinality) && allows(to, toCardinality);
+	const count = (cardinality: ErCardinality) =>
+		cardinality === "one" ? "exactly one" : cardinality.replaceAll("-", " ");
+	return `${from} ${fromCardinality}, ${to} ${toCardinality} (each ${nameAt(from)} has ${count(toCardinality)} ${nameAt(to)}, each ${nameAt(to)} has ${count(fromCardinality)} ${nameAt(from)})`;
 }
 
 function exchangeReversedCardinalities(
@@ -314,23 +306,24 @@ function exchangeReversedCardinalities(
 	readonly issues: BuildIssue[];
 } {
 	const diagram = normalizeEr(input.spec);
+	const isReversedBySentences = reversedBySentences(userMessages, diagram);
 	const byKeys: string[] = [];
 	const bySentences: string[] = [];
 	const relationships = input.spec.relationships.map((authored, index) => {
 		const relationship = diagram.relationships[index];
 		if (!relationship) return authored;
-		const { from, to, fromCardinality, toCardinality } = relationship;
-		const foreignKey = foreignKeyWithReversedCardinalities(diagram, relationship);
-		if (foreignKey && !isAsStated(stated, relationship)) byKeys.push(foreignKey);
-		else if (
-			keysAllowExchange(diagram, relationship) &&
-			sentencesStateReverse(userMessages, diagram, relationship)
-		)
-			bySentences.push(`${from} to ${to}`);
+		const exchanged = {
+			fromCardinality: relationship.toCardinality,
+			toCardinality: relationship.fromCardinality,
+		};
+		const ends = drawnEnds(diagram, { ...relationship, ...exchanged });
+		if (keysReverseCardinalities(diagram, relationship) && !isAsStated(stated, relationship))
+			byKeys.push(ends);
+		else if (isReversedBySentences(relationship)) bySentences.push(ends);
 		else return authored;
-		return { ...authored, fromCardinality: toCardinality, toCardinality: fromCardinality };
+		return { ...authored, ...exchanged };
 	});
-	const exchanged = (reason: string, ends: readonly string[]): BuildIssue[] =>
+	const exchangeIssue = (reason: string, ends: readonly string[]): BuildIssue[] =>
 		ends.length === 0
 			? []
 			: [
@@ -339,13 +332,13 @@ function exchangeReversedCardinalities(
 						severity: "info",
 						stage: "input",
 						ref: { kind: "request", path: "spec.relationships" },
-						message: `${reason}, so fromCardinality and toCardinality were exchanged for ${ends.join(", ")}.`,
-						hint: "fromCardinality describes the from end and toCardinality the to end.",
+						message: `${reason}, so fromCardinality and toCardinality were exchanged.`,
+						hint: `Ends now: ${ends.join("; ")}. Describe them this way.`,
 					},
 				];
 	const issues = [
-		...exchanged("A foreign key refers to at most one row", byKeys),
-		...exchanged("The user stated these cardinalities at the opposite ends", bySentences),
+		...exchangeIssue("A foreign key refers to at most one row", byKeys),
+		...exchangeIssue("The user stated these cardinalities at the opposite ends", bySentences),
 	];
 	return issues.length === 0
 		? { input, issues }
