@@ -63,7 +63,7 @@ const UNIQUE_KEY = spaced("(?:uniqueness|uk|unique(?: (?:constraint|key|flag|mar
 const CLAUSE_START =
 	/(?=\b(?:remove|drop|delete|keep|leave|preserve|retain|has|have|draw|create|make|build|sketch|show)\b)/iu;
 const KEY_SENTENCE_WORDS = new Set(
-	"a an the its their it this that which each every both all has have is are be must should as to on in of and also too together only sole single same own composite shared share shares primary foreign key keys pk fk column columns field fields references referencing refers points use uses still remain remains stay stays nonunique nullable required optional mandatory uuid int integer text string deliberately intentionally explicitly unique uk uniqueness constraint please make mark set add remove drop delete from but while keep keeping leave leaving preserve preserving retain retaining back".split(
+	"a an the its their it this that which each every both all has have is are be must should as to on in of and also too together only sole single same own composite shared share shares primary foreign key keys pk fk column columns field fields references referencing refers points use uses still remain remains stay stays nonunique nullable required optional mandatory uuid int integer text string deliberately intentionally explicitly unique uk uniqueness constraint please make mark set change update again add remove drop delete from but while keep keeping leave leaving preserve preserving retain retaining back".split(
 		" ",
 	),
 );
@@ -141,7 +141,7 @@ function namePattern(...names: readonly string[]): string {
 }
 
 const wholeName = (name: string) => String.raw`(?<![\w.-])${name}(?!['\w-]|\.\w)`;
-const entityPattern = (entity: ErEntity) => namePattern(entity.id, erEntityName(entity));
+export const entityPattern = (entity: ErEntity) => namePattern(entity.id, erEntityName(entity));
 
 const entityAt = (diagram: ErDiagram, end: string) =>
 	diagram.entities.find((entity) => entity.id === parseErEnd(end).entity);
@@ -156,10 +156,13 @@ function labelVerb(label: string | undefined): string | undefined {
 /** The noun for whoever does what a verb says, as "manager" for "manages", without its ending. */
 const stemOf = (word: string) => word.toLowerCase().replace(/(?:e|er|or)$/u, "");
 
-/** The verb of a label as the user may write it, also in "is managed by". */
+/** The pattern for "managing", from the one for "manages". */
+const participle = (verb: string) => `${verb.replace(/e?s\?$/u, "")}e?ing`;
+
+/** The verb of a label as the user may write it, also in "is managed by" and "managing". */
 function verbForms(label: string | undefined): string {
 	const verb = labelVerb(label);
-	return verb ? oneOf(verb, verb.replace(/s\?$/u, "e?d")) : "(?!)";
+	return verb ? oneOf(verb, verb.replace(/s\?$/u, "e?d"), participle(verb)) : "(?!)";
 }
 
 interface ForeignKeyRole {
@@ -359,7 +362,7 @@ function sentenceForms(diagram: ErDiagram) {
 	];
 	const verb =
 		labelVerbs.length > 0
-			? `(?:(?<verb>${VERB})|(?<labelVerb>${oneOf(...labelVerbs)})|(?:is|are)\\s+(?<passive>${oneOf(...labelVerbs.map((stem) => stem.replace(/s\?$/u, "e?d")))})\\s+by)`
+			? `(?:(?<verb>${VERB})|(?<labelVerb>${oneOf(...labelVerbs)})|(?:is|are)\\s+(?<passive>${oneOf(...labelVerbs.map((stem) => stem.replace(/s\?$/u, "e?d")))})\\s+by|(?<doing>${oneOf(...labelVerbs.map(participle))}))`
 			: `(?<verb>${VERB})`;
 	const adverbs = String.raw`(?:(?:still|now|also|always)\s+)?(?:(?:must|should|(?<may>can|may))\s+)?`;
 	const via = String.raw`(?:\s+(?:via|through|using)\s+(?<via>${field}))?`;
@@ -452,7 +455,7 @@ function sentenceForms(diagram: ErDiagram) {
 	const linkedAs = "(?::| so(?: that)?| as| at| to| with)?";
 	const named = `(?:(?:add|change|update|make|set|fix|${KEEP}) (?:just |only )?(?:the )?|add (?:an?|the) (?:new )?relationship (?:labell?ed|called|named) )(?<link>${label})(?: relationship)?(?: back)?${linkedAs}`;
 	const keepLead = oneOf(
-		`${KEEP} (?:just |only )?(?:the )?${label}(?: relationship)?${linkedAs}`,
+		`${KEEP} (?:just |only )?(?:the )?${label}(?: relationship)?(?: ${unnamed(direction)})?,?${linkedAs}`,
 		`${KEEP}(?: (?:it|(?:the|both) (?:relationship|cardinalities))${linkedAs})?`,
 	);
 	const lead = oneOf(
@@ -731,6 +734,7 @@ function statementsInWhole(
 			groups["object"],
 			groups["labelVerb"],
 			groups["passive"],
+			groups["doing"],
 			groups["verb"],
 			groups["via"],
 		].join("|");
@@ -768,10 +772,11 @@ function countedRows(object: string, subject: string, diagram: ErDiagram) {
 
 /** Which rows "each A manages one A" counts, as far as its verb tells: a manager_id is the manager's. */
 function rowsMeant(
-	{ verb, labelVerb: active, passive, via }: Readonly<Record<string, string | undefined>>,
+	{ verb, labelVerb, doing, passive, via }: Readonly<Record<string, string | undefined>>,
 	diagram: ErDiagram,
 ): SelfRow | undefined {
-	const done = active?.replace(/s$/iu, "") ?? passive?.replace(/e?d$/iu, "");
+	const active = labelVerb?.replace(/s$/iu, "") ?? doing?.replace(/ing$/iu, "");
+	const done = active ?? passive?.replace(/e?d$/iu, "");
 	const isRole =
 		done !== undefined &&
 		foreignKeyRoles(diagram).some(({ name }) => stemOf(name) === stemOf(done));
@@ -788,7 +793,7 @@ function placeStatement(
 	diagram: ErDiagram,
 ): Pick<Statement, "subject" | "object" | "link" | "counts"> | undefined {
 	const { subject = "", passive, via } = groups;
-	const verb = groups["labelVerb"] ?? passive;
+	const verb = groups["labelVerb"] ?? groups["doing"] ?? passive;
 	const { written, isOneTable } = countedRows(groups["object"] ?? "", subject, diagram);
 	let counts: SelfRow | undefined;
 	const links: ErRelationship[] = [];
@@ -1205,7 +1210,11 @@ export function readRequest(messages: readonly string[], diagram: ErDiagram) {
 			addedFields.length > 0 ||
 			sentences.some(
 				({ text, statements }) =>
-					(statements && statements.length > 0) || forms.keepRequest.test(text),
+					(statements && statements.length > 0) ||
+					forms.keepRequest.test(text) ||
+					forms.isPreserving(text) ||
+					forms.isAboutKeys(text) ||
+					(statements && requestAfterStatements(text, forms) !== undefined),
 			),
 		asksForMore: unread.some((text) => !ASKS_FOR_WORDS.test(text) && !ABOUT_MARKS.test(text)),
 		endsOf: (relationship: Pick<ErRelationship, "from" | "to">) => {
@@ -1327,9 +1336,10 @@ function keyContradicts(
 		}
 		if (isPlural(atReferenced)) return false;
 		const stated = nullabilityStated(messages, column.name);
-		return atReferenced === "one"
-			? (column.nullable || stated.nullable) && meantNullable(column) !== true
-			: column.pk || stated.neverNull || meantNullable(column) === false;
+		const meant = meantNullable(column);
+		if (atReferenced === "one")
+			return meant === undefined ? column.nullable || stated.nullable : !meant && column.nullable;
+		return column.pk || !(meant ?? !stated.neverNull);
 	});
 }
 
