@@ -13,12 +13,12 @@ import { LoadFailure, LoadingTiles } from "../../components/load-states";
 import { DrawingDisplay, type PreviewMode } from "../browser/drawing-display";
 import { ExportFeedback, ExportReport, ExportToast } from "../browser/export-feedback";
 import { NearEndSentinel } from "../browser/near-end";
-import { failureMessage } from "../browser/query";
+import { failureMessage, loadedIcons } from "../browser/query";
 import { CopyDrawing, PreloadExportOnUse } from "../export/copy-drawing";
 import { packDescription, packImage } from "./meta";
 import { PackActions } from "./pack-actions";
 import { findPack, iconCount, type PackIcon, packPagePath } from "./packs";
-import { PackIcons, RefetchPackIcons, ShelvedPack } from "./published-packs";
+import { FirstPackIcons, PackIcons, RefetchPackPage, ShelvedPack } from "./published-packs";
 
 const PAGE_SIZE = 96;
 
@@ -72,24 +72,30 @@ export const PackPage = Html.component({
 			query: ShelvedPack,
 			args: ({ props: { id } }) => (findPack(id) ? { id } : undefined),
 		},
+		firstIcons: {
+			query: FirstPackIcons,
+			args: ({ props: { id } }) => (findPack(id) ? { id } : undefined),
+		},
 		icons: {
 			query: PackIcons,
 			args: ({ model, props: { id } }) =>
-				findPack(id) ? { id, isWhole: model.needsWholePack } : undefined,
+				model.needsWholePack && findPack(id) ? { id } : undefined,
 		},
 	},
 	restore: false,
 }).make({
 	init: () => ({ needsWholePack: false, shownCount: PAGE_SIZE }),
 	update: {
-		NearedEnd: ($) =>
-			$.evolve({
+		NearedEnd: ($) => {
+			const loadedCount = Option.getOrElse(loadedIcons($.queries), () => []).length;
+			return $.evolve({
 				needsWholePack: true,
-				shownCount: (count) => ($.model.needsWholePack ? count + PAGE_SIZE : count),
-			}),
-		ClickedRetry: ($) => $.run(RefetchPackIcons.make()),
+				shownCount: (count) => Math.min(loadedCount, count) + PAGE_SIZE,
+			});
+		},
+		ClickedRetry: ($) => $.run(RefetchPackPage.make()),
 		ClickedCopy: ($, { slug }) => {
-			const icon = AsyncResult.value($.queries.icons).pipe(
+			const icon = loadedIcons($.queries).pipe(
 				Option.flatMap(Array.findFirst((candidate) => candidate.slug === slug)),
 				Option.getOrUndefined,
 			);
@@ -113,14 +119,23 @@ export const PackPage = Html.component({
 				})
 			: [];
 	},
-	view: (h, { shownCount }) => {
+	view: (h, model) => {
 		const { display, feedback } = h.reads;
-		const { icons: iconsResult, shelved: shelvedResult } = h.queries;
+		const { firstIcons, icons: wholePack, shelved: shelvedResult } = h.queries;
 		const shelved = Option.getOrUndefined(AsyncResult.value(shelvedResult));
 		if (shelved === null || !findPack(h.props.id)) return NotFoundPage(h);
-		const icons = Option.getOrUndefined(AsyncResult.value(iconsResult));
 		const pack = shelved?.pack;
-		const errorMessage = failureMessage(shelvedResult, iconsResult);
+		const icons = Option.getOrUndefined(loadedIcons(h.queries));
+		const shownCount = Math.min(icons?.length ?? 0, model.shownCount);
+		const iconsFailure = failureMessage(wholePack, firstIcons);
+		const errorMessage = pack ? iconsFailure : (failureMessage(shelvedResult) ?? iconsFailure);
+		const failure =
+			errorMessage !== null &&
+			LoadFailure(h, {
+				message: errorMessage,
+				onRetry: PackPageMessage.ClickedRetry(),
+				title: pack ? "Could not load the icons" : "Could not load this pack",
+			});
 		return h.div
 			.class("icons-product")
 			.onMount(PreloadExportOnUse())
@@ -128,23 +143,24 @@ export const PackPage = Html.component({
 				SiteHeader(h, { props: { hasCommands: false, section: null } }),
 				h.main.class("icons-main").children(
 					h.div.class("icons-shell").children(
-						pack &&
-							h.div.class("pack-hero").children(
-								h.div
-									.class("pack-hero__heading")
-									.children(
-										h.h1.id("pack-title").class("pack-hero__title").children(pack.name),
-										h.p.class("pack-hero__count").children(iconCount(pack.count)),
-									),
-								PackActions(h, {
-									describedBy: "pack-title",
-									excalidraw: display.isNamed ? undefined : shelved.excalidraw,
-									isNamed: display.isNamed,
-									pack,
-									size: "large",
-								}),
-								h.div.class("pack-hero__view").children(NamesToggle(h, {}), PreviewToggle(h, {})),
-							),
+						pack
+							? h.div.class("pack-hero").children(
+									h.div
+										.class("pack-hero__heading")
+										.children(
+											h.h1.id("pack-title").class("pack-hero__title").children(pack.name),
+											h.p.class("pack-hero__count").children(iconCount(pack.count)),
+										),
+									PackActions(h, {
+										describedBy: "pack-title",
+										excalidraw: display.isNamed ? undefined : shelved.excalidraw,
+										isNamed: display.isNamed,
+										pack,
+										size: "large",
+									}),
+									h.div.class("pack-hero__view").children(NamesToggle(h, {}), PreviewToggle(h, {})),
+								)
+							: failure,
 						icons &&
 							h.section
 								.class("icons-grid")
@@ -160,21 +176,12 @@ export const PackPage = Html.component({
 										),
 									),
 								),
-						errorMessage !== null
-							? LoadFailure(h, {
-									message: errorMessage,
-									onRetry: PackPageMessage.ClickedRetry(),
-									title: "Could not load the icons",
-								})
-							: !icons && LoadingTiles(h),
-						pack &&
-							icons &&
-							errorMessage === null &&
-							Math.min(icons.length, shownCount) < pack.count &&
-							NearEndSentinel(h, {
-								onNear: PackPageMessage.NearedEnd(),
-								shownCount: Math.min(icons.length, shownCount),
-							}),
+						pack && failure,
+						!icons && errorMessage === null && LoadingTiles(h),
+						icons &&
+							iconsFailure === null &&
+							shownCount < (pack?.count ?? icons.length) &&
+							NearEndSentinel(h, { onNear: PackPageMessage.NearedEnd(), shownCount }),
 					),
 				),
 				SiteFooter(h),

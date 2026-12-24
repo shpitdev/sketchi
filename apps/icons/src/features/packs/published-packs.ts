@@ -1,11 +1,12 @@
-import { Array, Duration, Effect, Option, Schema } from "effect";
+import { Array, Duration, Effect, Layer, Option, Schema } from "effect";
 import { Command, Component, Query } from "effect/ui";
 
 import { IconQueryError, loadPublished, retryOnce } from "../browser/query";
 import { PackIcon, packIconsPath, PackSummary, PublishedPackIcons } from "./packs";
 import { PackExcalidrawState } from "./publication";
 
-export const PACK_SHELF_PATH = "/api/packs";
+/** For these pages only. The public pack list is `PACK_INDEX_PATH`. */
+export const PACK_SHELF_PATH = "/_pack-shelf";
 
 export const PackShelfContents = Schema.Struct({
 	excalidraw: Schema.Record(Schema.String, PackExcalidrawState),
@@ -50,14 +51,30 @@ export class ShelvedPack extends Query.Service<ShelvedPack>()("icons/ShelvedPack
 	);
 }
 
-/** The server answers with the first rows only, unless asked for the whole pack. */
+/** A whole pack. The browser asks for it once a scroll needs it. */
 export class PackIcons extends Query.Service<PackIcons>()("icons/PackIcons", {
-	args: { id: Schema.String, isWhole: Schema.Boolean },
+	args: { id: Schema.String },
+	success: Schema.Array(PackIcon),
+	error: IconQueryError,
+	staleTime: Duration.infinity,
+	server: false,
+}) {
+	static readonly layer = this.toLayer(({ id }) => loadPackIcons(id));
+}
+
+/**
+ * What a pack page opens with. The server sends the first rows; a browser that opens the page from
+ * another one has the whole pack to show.
+ */
+export class FirstPackIcons extends Query.Service<FirstPackIcons>()("icons/FirstPackIcons", {
+	args: { id: Schema.String },
 	success: Schema.Array(PackIcon),
 	error: IconQueryError,
 	staleTime: Duration.infinity,
 }) {
-	static readonly browserLayer = this.toLayer(({ id }) => loadPackIcons(id));
+	static readonly browserLayer = this.toLayer(({ id }) => PackIcons.get({ id })).pipe(
+		Layer.provide(PackIcons.layer),
+	);
 }
 
 export const loadPackIcons = (packId: string) =>
@@ -69,6 +86,8 @@ export const RefetchPackShelf = Command.make("RefetchPackShelf", {}, () =>
 	Query.invalidate(ShelvedPacks, ShelvedPack).pipe(Effect.as(Component.noop)),
 );
 
-export const RefetchPackIcons = Command.make("RefetchPackIcons", {}, () =>
-	Query.invalidate(PackIcons).pipe(Effect.as(Component.noop)),
+export const RefetchPackPage = Command.make("RefetchPackPage", {}, () =>
+	Query.invalidate(ShelvedPacks, ShelvedPack, FirstPackIcons, PackIcons).pipe(
+		Effect.as(Component.noop),
+	),
 );

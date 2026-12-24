@@ -32,7 +32,7 @@ export const catalogKeys = (model: CatalogModel, results: CatalogResults) =>
 			const copied = results.results[area === "search" ? Math.max(activeIndex, 0) : activeIndex];
 			const whileTyping = area === "search";
 			const canMove = area !== "control" && results.results.length > 0;
-			const canClear = model.query !== "" || activeIndex !== NO_HIGHLIGHT;
+			const canClear = model.query !== "" || model.highlightedIndex !== NO_HIGHLIGHT;
 			return HtmlKeyboard.shortcuts([
 				...(model.detailSlug === null
 					? [

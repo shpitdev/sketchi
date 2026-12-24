@@ -1,24 +1,39 @@
 import { IconRecipeSchema } from "@sketchi/drawing";
 import { IconManifest } from "@sketchi/icon-catalog";
-import { Duration, Effect, Schema } from "effect";
+import { Duration, Effect, Layer, Schema } from "effect";
 import { Query } from "effect/ui";
 
 import { IconQueryError, loadPublished, retryOnce } from "../browser/query";
 import { DRAWINGS_PATH, PublishedDrawings } from "./drawings";
 
-/**
- * A manifest whose `icons` can stop at the first screenful: the server sends that much with the
- * page, and the browser asks for the whole catalog once a search, filter or scroll needs it.
- */
+/** The whole catalog. The browser asks for it once a search, a filter or a scroll needs it. */
 export class CatalogIcons extends Query.Service<CatalogIcons>()("icons/CatalogIcons", {
-	args: { isWhole: Schema.Boolean },
 	success: IconManifest,
 	error: IconQueryError,
 	staleTime: Duration.infinity,
 	idleTimeToLive: Duration.infinity,
+	server: false,
 }) {
-	static readonly browserLayer = this.toLayer(() =>
+	static readonly layer = this.toLayer(() =>
 		loadPublished("/icons-manifest.json", "Icon library", IconManifest),
+	);
+}
+
+/**
+ * What the catalog opens with. The server sends the first screenful, with the whole catalog's counts;
+ * a browser that opens the catalog from another page has the whole catalog to show.
+ */
+export class FirstCatalogIcons extends Query.Service<FirstCatalogIcons>()(
+	"icons/FirstCatalogIcons",
+	{
+		success: IconManifest,
+		error: IconQueryError,
+		staleTime: Duration.infinity,
+		idleTimeToLive: Duration.infinity,
+	},
+) {
+	static readonly browserLayer = this.toLayer(() => CatalogIcons.get({})).pipe(
+		Layer.provide(CatalogIcons.layer),
 	);
 }
 

@@ -1,4 +1,4 @@
-import { Cause, Effect, Schedule, Schema } from "effect";
+import { Cause, Effect, Option, Schedule, Schema } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
 import { AsyncResult } from "effect/reactivity";
 
@@ -24,6 +24,15 @@ export const loadPublished = Effect.fn("Icons.assets.load")(
 );
 
 export const retryOnce = Schedule.spaced("1 second").pipe(Schedule.upTo({ times: 1 }));
+
+/** The whole list once it is in, and until then the part the page opened with. */
+export const loadedIcons = <A>({
+	firstIcons,
+	icons,
+}: {
+	readonly firstIcons: AsyncResult.AsyncResult<A, IconQueryError>;
+	readonly icons: AsyncResult.AsyncResult<A, IconQueryError>;
+}) => Option.orElse(AsyncResult.value(icons), () => AsyncResult.value(firstIcons));
 
 /** Why the first of these queries that failed did, or `null` while none has or it is being retried. */
 export function failureMessage(

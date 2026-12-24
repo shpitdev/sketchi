@@ -104,7 +104,7 @@ const NoResults = (h: H, { collections, query }: CatalogModel) => {
 export const ResultsList = (
 	h: H,
 	model: CatalogModel,
-	{ activeIndex, drawings, errorMessage, resultCount, results, status }: CatalogResults,
+	{ activeIndex, drawings, errorMessage, resultCount, results, shownCount, status }: CatalogResults,
 	{ isNamed, preview }: DrawingDisplayState,
 	copiedSlug: string | null,
 ) => {
@@ -129,7 +129,7 @@ export const ResultsList = (
 			.attr("aria-label", "Icon results")
 			.children(
 				results
-					.slice(0, model.shownCount)
+					.slice(0, shownCount)
 					.map((icon, index) =>
 						h.lazy(
 							IconCard,
@@ -143,8 +143,8 @@ export const ResultsList = (
 						),
 					),
 			),
-		failure,
-		model.shownCount < resultCount &&
-			NearEndSentinel(h, { onNear: CatalogMessage.NearedEnd(), shownCount: model.shownCount }),
+		failure ||
+			(shownCount < resultCount &&
+				NearEndSentinel(h, { onNear: CatalogMessage.NearedEnd(), shownCount })),
 	];
 };

@@ -3,8 +3,8 @@ import { Option } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import type { Query } from "effect/ui";
 
-import { failureMessage } from "../browser/query";
-import type { CatalogDrawings, CatalogIcons } from "./catalog-icons";
+import { failureMessage, loadedIcons } from "../browser/query";
+import type { CatalogDrawings, CatalogIcons, FirstCatalogIcons } from "./catalog-icons";
 import { type CatalogModel, NO_HIGHLIGHT } from "./catalog-model";
 import type { IconDrawings } from "./drawings";
 import { filterIcons } from "./filter";
@@ -42,18 +42,23 @@ const collectionOptionsOf = rememberLatest((manifest: IconManifest | undefined) 
 );
 export type CollectionOption = ReturnType<typeof collectionOptionsOf>[number];
 
-export function catalogResults(
-	model: CatalogModel,
-	iconsResult: Query.Result<typeof CatalogIcons>,
-	drawingsResult: Query.Result<typeof CatalogDrawings>,
-) {
-	const manifest = Option.getOrUndefined(AsyncResult.value(iconsResult));
-	const drawings = Option.getOrUndefined(AsyncResult.value(drawingsResult));
+interface CatalogQueries {
+	readonly drawings: Query.Result<typeof CatalogDrawings>;
+	readonly firstIcons: Query.Result<typeof FirstCatalogIcons>;
+	readonly icons: Query.Result<typeof CatalogIcons>;
+}
+
+export function catalogResults(model: CatalogModel, queries: CatalogQueries) {
+	const manifest = Option.getOrUndefined(loadedIcons(queries));
+	const drawings = Option.getOrUndefined(AsyncResult.value(queries.drawings));
 	const isWhole = manifest !== undefined && manifest.icons.length >= manifest.summary.totalIcons;
 	const isDrawnView = model.view === "drawn";
 	const isFiltered = model.query.trim() !== "" || model.collections.size > 0;
 	const isNarrowed = isFiltered || isDrawnView;
-	const errorMessage = failureMessage(iconsResult, ...(isDrawnView ? [drawingsResult] : []));
+	const errorMessage = failureMessage(
+		...(isWhole ? [] : [queries.icons, queries.firstIcons]),
+		...(isDrawnView ? [queries.drawings] : []),
+	);
 	const canList = manifest !== undefined && (isWhole || !isNarrowed) && (drawings || !isDrawnView);
 	const icons = manifest?.icons ?? NO_ICONS;
 	const results = canList
@@ -83,6 +88,7 @@ export function catalogResults(
 		results,
 		selectedCount,
 		selectedInResults,
+		shownCount: Math.min(results.length, model.shownCount),
 		status: canList
 			? ("ready" as const)
 			: errorMessage === null

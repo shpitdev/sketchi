@@ -5,10 +5,11 @@ import { Html } from "effect/ui/html";
 import { DrawingDisplay } from "../features/browser/drawing-display";
 import { ExportFeedback } from "../features/browser/export-feedback";
 import { CatalogPage } from "../features/catalog/catalog-page";
-import { CatalogDrawings } from "../features/catalog/catalog-icons";
+import { CatalogDrawings, CatalogIcons } from "../features/catalog/catalog-icons";
 import { iconExportsLayer } from "../features/catalog/icon-exports";
 import { communityIconsLayer } from "../features/community/community-icons";
 import { PackShelf } from "../features/packs/pack-shelf";
+import { PackIcons } from "../features/packs/published-packs";
 import { SITE_DESCRIPTION, SITE_IMAGE, SITE_TITLE } from "../shared/site";
 import { NotFoundPage } from "./not-found-page";
 import { pageHead } from "./page-head";
@@ -81,6 +82,12 @@ export const IconsApp = Html.component({
 		Component.provide([
 			DrawingDisplay,
 			ExportFeedback,
-			Layer.mergeAll(CatalogDrawings.layer, communityIconsLayer, iconExportsLayer),
+			Layer.mergeAll(
+				CatalogDrawings.layer,
+				CatalogIcons.layer,
+				PackIcons.layer,
+				communityIconsLayer,
+				iconExportsLayer,
+			),
 		]),
 	);
