@@ -34,6 +34,7 @@ import { withEndMarksOnArrows } from "./end-marks";
 import { labelInPlace, unclearedLabel } from "./label-places";
 import {
 	endlessRow,
+	isLoop,
 	loopOn,
 	messageRoutes,
 	roomyRow,
@@ -384,6 +385,28 @@ function isSelfCall(scene: DrawingScene, arrow: SceneElement): boolean {
 	return label !== undefined && containerIdOf(label) === undefined;
 }
 
+export function soleBarOfLoop(scene: DrawingScene, arrow: SceneElement): SceneElement | undefined {
+	const { end, start } = joinedBy(scene, arrow);
+	const holder = start ?? end;
+	if (!holder || (start && end) || !isOnSequence(holder) || angleOf(holder) !== 0) return undefined;
+	if (!isRouted(arrow) || isCurved(arrow) || !isSelfCall(scene, arrow)) return undefined;
+	const route = squaredOff(routeOf(arrow));
+	const [first, last] = [route[0] ?? NOWHERE, route.at(-1) ?? NOWHERE];
+	return isLoop(route, [connectorEnd(start, first), connectorEnd(end, last)]) ? holder : undefined;
+}
+
+function loopBesideResized(
+	arrow: SceneElement,
+	was: SceneElement,
+	now: SceneElement,
+	joins: Joined,
+): SceneElement {
+	const [from, to] = [boxOf(was), boxOf(now)];
+	const across = to.x + to.width - from.x - from.width;
+	const route = squaredOff(routeOf(arrow)).map(({ x, y }) => ({ x: x + across, y }));
+	return laidAlong(arrow, route, joins);
+}
+
 /** The middle of the side of a self-call's loop that its label stands beside. */
 const loopSide = (route: Route): CanvasPoint => ({
 	x: Math.max(...route.map(({ x }) => x)),
@@ -658,7 +681,15 @@ export function withArrowsFollowing(
 	for (const arrow of after.elements) {
 		if (!isArrow(arrow)) continue;
 		const [was, now] = [joinedBy(before, arrow), joinedBy(after, arrow)];
-		const loose = moved.has(arrow.id) ? delta : NOWHERE;
+		const bar = soleBarOfLoop(before, arrow);
+		const barNow = bar && elementById(after, bar.id);
+		const barShift = barNow && carriedBy(bar, barNow, NOWHERE);
+		if (barNow && !barShift) {
+			old.set(arrow.id, arrow);
+			placed.set(arrow.id, loopBesideResized(arrow, bar, barNow, now));
+			continue;
+		}
+		const loose = barShift ?? (moved.has(arrow.id) ? delta : NOWHERE);
 		const hasMoved = (from: SceneElement | undefined, to: SceneElement | undefined) =>
 			from && to ? !isSameBox(from, to) : loose.x !== 0 || loose.y !== 0;
 		if (!hasMoved(was.start, now.start) && !hasMoved(was.end, now.end)) continue;
@@ -905,6 +936,11 @@ function selfCallBars(scene: DrawingScene, headerId: string): readonly SceneElem
 	);
 	const used = bars.filter(({ id }) => left.has(id));
 	return used.length > 0 ? used : bars;
+}
+
+export function isOnOneParticipant({ end, start }: Joined): boolean {
+	const headerId = start && sequenceHeaderIdOf(start);
+	return headerId !== undefined && end !== undefined && headerId === sequenceHeaderIdOf(end);
 }
 
 export function selfCallCopy(

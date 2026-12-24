@@ -2,7 +2,15 @@ import { type CanvasPoint, fnv1a32 } from "@sketchi/drawing";
 import { Equal } from "effect";
 
 import { withLabelsOnArrows } from "./arrow-labels";
-import { isRouted, joinedBy, redrawnCopy, selfCallCopy, withArrowListed } from "./attached-arrows";
+import {
+	isOnOneParticipant,
+	isRouted,
+	joinedBy,
+	soleBarOfLoop,
+	redrawnCopy,
+	selfCallCopy,
+	withArrowListed,
+} from "./attached-arrows";
 import { takenIds, unusedId, withAdded, withParts } from "./scene-edits";
 import {
 	ARROW_ENDS,
@@ -128,6 +136,18 @@ export function insertFragment(
 	const isHere = (id: string) => from !== undefined && elementById(scene, id) !== undefined;
 	const rejoined = new Map<string, SceneElement>();
 
+	const leavesBarBehind = (arrow: SceneElement) => {
+		if (!from || !isRouted(arrow)) return false;
+		if (soleBarOfLoop(from, arrow)) return true;
+		const joined = joinedBy(from, arrow);
+		const isDuplicate = elementById(scene, arrow.id) !== undefined;
+		return (
+			isDuplicate &&
+			isOnOneParticipant(joined) &&
+			ids.has(joined.start!.id) !== ids.has(joined.end!.id)
+		);
+	};
+
 	const bindingFor = (arrow: SceneElement, end: "end" | "start", keepsOriginals: boolean) => {
 		const binding = bindingOf(arrow, end);
 		if (!binding) return arrow[`${end}Binding`];
@@ -159,7 +179,7 @@ export function insertFragment(
 			const ends = ARROW_ENDS.map((end) => bindingOf(element, end)?.elementId);
 			const joinsCopy = ends.some((joined) => joined !== undefined && ids.has(joined));
 			// A copy of a lone hand-drawn arrow joined to the same shapes would hide the original.
-			const keepsOriginals = joinsCopy || isRouted(element);
+			const keepsOriginals = (joinsCopy || isRouted(element)) && !leavesBarBehind(element);
 			for (const end of ARROW_ENDS)
 				fields[`${end}Binding`] = bindingFor(element, end, keepsOriginals);
 			const isRejoined = ends.some(

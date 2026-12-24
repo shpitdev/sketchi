@@ -38,7 +38,7 @@ const straightSides = ({ isSelfCall }: FollowingMessage, ends: Ends) =>
 const heightAt = (from: CanvasPoint, to: CanvasPoint, x: number) =>
 	from.y + ((to.y - from.y) * (x - from.x)) / (to.x - from.x);
 
-const isLoop = (route: Route, ends: Ends) => {
+export const isLoop = (route: Route, ends: Ends) => {
 	const [out, turn, back, into] = route;
 	return (
 		route.length === 4 &&
