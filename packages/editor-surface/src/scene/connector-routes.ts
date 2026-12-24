@@ -816,7 +816,7 @@ function isFoldedOnItself(points: Route): boolean {
 /**
  * A longer way between two tables that leave a line no room for its rings, or undefined when every
  * such way runs through a shape or has no room either. It leaves from the rows of `before` where it
- * can.
+ * can; a loop on one table does whenever a way from its rows is clear.
  */
 export function ringedRoute(
 	route: Route,
@@ -838,16 +838,19 @@ export function ringedRoute(
 		runLength(points.at(-1)!, points.at(-2)!) >= RINGED_STUB &&
 		!isFoldedOnItself(points) &&
 		hasRoom(points);
+	const isClear = ({ points }: Priced) =>
+		crossedBoxes(lineOf(points), [...around.boxes, ...after]).length === 0;
+	const isLoop = after[0].id === after[1].id;
+	const onRows = rowDoors(route, before);
 	let best: Priced | undefined;
-	for (const doors of [rowDoors(route, before), ...[MIDDLES, ...BESIDE_MIDDLES].map(anySideAt)]) {
+	for (const doors of [onRows, ...[MIDDLES, ...BESIDE_MIDDLES].map(anySideAt)]) {
 		const longer = squareRoutes(after, doors, lanes, undefined, RINGED_STUB).filter(showsRings);
 		if (longer.length === 0) continue;
 		best = cheapest(longer, after, { boxes, others }, FOLLOWING, best);
-		if (best.cost === costToDraw(best.points)) break;
+		if (best.cost === costToDraw(best.points) || (isLoop && doors === onRows && isClear(best)))
+			break;
 	}
-	const isClear =
-		best && crossedBoxes(lineOf(best.points), [...around.boxes, ...after]).length === 0;
-	return isClear ? best?.points : undefined;
+	return best && isClear(best) ? best.points : undefined;
 }
 
 const NOTHING_AROUND: Surroundings = { boxes: [], lines: new Map() };
