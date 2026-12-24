@@ -6,7 +6,8 @@ import {
 	type BuildFlowchartToolInput,
 } from "@sketchi/diagrams/families/flowchart/build";
 import { drawnAsRequested } from "@sketchi/diagrams/families/flowchart/coverage/requested-workflow";
-import { resolveFlowchartReferences } from "@sketchi/diagrams/families/flowchart/document/references";
+import { normalizeFlowchartSpec } from "@sketchi/diagrams/families/flowchart/document/normalize-spec";
+import { cleanToolString } from "@sketchi/diagrams/tool-text";
 import "@tanstack/react-start/server-only";
 
 import { normalizeIconSlug } from "@sketchi/diagrams/build";
@@ -81,36 +82,39 @@ function removeUnrequestedDiamonds(input: StudioBuildFlowchartInput): {
 	readonly input: StudioBuildFlowchartInput;
 	readonly issues: BuildIssue[];
 } {
-	const ids = Object.keys(input.spec.nodes);
+	const normalized = normalizeFlowchartSpec(input.spec);
+	if (!normalized.ok) return { input, issues: [] };
+	const { spec } = normalized;
+	const ids = Object.keys(spec.nodes);
 	const entered = new Set<string>();
 	const exits = new Map<string, number>();
 	const labeled = new Set<string>();
-	for (const [from, to, label] of resolveFlowchartReferences(input.spec).document.edges) {
+	for (const [from, to, label] of spec.edges) {
 		const targets = [to].flat();
 		for (const target of targets) entered.add(target);
 		for (const source of [from].flat()) {
 			exits.set(source, (exits.get(source) ?? 0) + targets.length);
-			if (label?.trim()) labeled.add(source);
+			if (label) labeled.add(source);
 		}
 	}
 	const unentered = ids.filter((id) => !entered.has(id));
 	const entries = new Set(unentered.length > 0 ? unentered : ids.slice(0, 1));
-	// An exit from a misspelled id belongs to some node here, so no node is then known to be last.
-	const exitsKnown = [...exits.keys()].every((id) => Object.hasOwn(input.spec.nodes, id));
+	const sourcesDeclared = [...exits.keys()].every((id) => Object.hasOwn(spec.nodes, id));
 	const isPlainEntry = (id: string, label: string) =>
-		entries.has(id) && exits.get(id) === 1 && !labeled.has(id) && !label.trim().endsWith("?");
+		entries.has(id) && exits.get(id) === 1 && !labeled.has(id) && !label.endsWith("?");
 	const isLastStep = (id: string) =>
-		input.spec.depicts !== "components" && exitsKnown && entered.has(id) && !exits.has(id);
+		spec.depicts !== "components" && sourcesDeclared && entered.has(id) && !exits.has(id);
 	const issues: BuildIssue[] = [];
 	const nodes = Object.fromEntries(
-		Object.entries(input.spec.nodes).map(([id, node]) => {
+		Object.entries(input.spec.nodes).map(([key, node]) => {
+			const id = cleanToolString(key);
 			if (
 				typeof node === "string" ||
 				node.shape !== "diamond" ||
 				node.requestedShape !== undefined ||
-				!(isPlainEntry(id, node.label) || isLastStep(id))
+				!(isPlainEntry(id, cleanToolString(node.label)) || isLastStep(id))
 			)
-				return [id, node];
+				return [key, node];
 			issues.push({
 				code: UNREQUESTED_DIAMOND,
 				severity: "info",
@@ -120,7 +124,7 @@ function removeUnrequestedDiamonds(input: StudioBuildFlowchartInput): {
 				hint: 'Set requestedShape: "diamond" on it if the user asked for one.',
 			});
 			const { shape: _shape, ...plain } = node;
-			return [id, plain];
+			return [key, plain];
 		}),
 	);
 	return { input: { ...input, spec: { ...input.spec, nodes } }, issues };
