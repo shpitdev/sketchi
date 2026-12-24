@@ -436,6 +436,14 @@
 			"types": "./src/families/er/rules.ts",
 			"default": "./dist/families/er/rules.js"
 		},
+		"./tool-text": {
+			"types": "./src/tool-text.ts",
+			"default": "./dist/tool-text.js"
+		},
+		"./families/flowchart/document/normalize-spec": {
+			"types": "./src/families/flowchart/document/normalize-spec.ts",
+			"default": "./dist/families/flowchart/document/normalize-spec.js"
+		},
 		"./families/flowchart/document/references": {
 			"types": "./src/families/flowchart/document/references.ts",
 			"default": "./dist/families/flowchart/document/references.js"
