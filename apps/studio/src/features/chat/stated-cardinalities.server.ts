@@ -85,6 +85,15 @@ export function statedRelationships(messages: readonly string[]): readonly State
 	}, []);
 }
 
+export function writesAsJson(
+	message: string,
+	relationship: Pick<ErRelationship, "from" | "to">,
+): boolean {
+	return relationshipsWrittenIn(message).some(
+		(written) => cardinalitiesAt(written, relationship) !== undefined,
+	);
+}
+
 export function isAsStated(
 	stated: readonly StatedRelationship[],
 	relationship: ErRelationship,

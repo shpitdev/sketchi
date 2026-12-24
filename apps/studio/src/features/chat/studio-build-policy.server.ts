@@ -24,6 +24,7 @@ import { type BuildIssue } from "@sketchi/diagrams/build/build-issue";
 import { placeNodeLogos, type OfferedLogo } from "@sketchi/diagram-generation/offered-logos";
 import { type Effect } from "effect";
 
+import { sentencesStateReverse } from "./sentence-cardinalities.server";
 import { isAsStated, statedRelationships } from "./stated-cardinalities.server";
 import {
 	groundOfferedLogos,
@@ -250,67 +251,105 @@ type BuildErResult = ErFamily["contracts"]["output"]["Type"];
 const isPlural = (cardinality: ErCardinality) =>
 	cardinality !== "one" && cardinality !== "zero-or-one";
 
+function columnAt(diagram: ErDiagram, end: string) {
+	const { entity: id, field: name } = parseErEnd(end);
+	const entity = diagram.entities.find((candidate) => candidate.id === id);
+	const field =
+		name === undefined
+			? undefined
+			: entity?.fields.find((candidate) => erNameKey(candidate.name) === erNameKey(name));
+	if (!entity || !field) return undefined;
+	const primary = field.pk === true;
+	const solePrimaryKey = primary && entity.fields.filter((candidate) => candidate.pk).length === 1;
+	return {
+		foreign: field.fk === true,
+		nullable: field.nullable === true,
+		primary,
+		unique: field.unique === true || solePrimaryKey,
+	};
+}
+
 function foreignKeyEnd(
 	diagram: ErDiagram,
 	relationship: ErRelationship,
 ): "from" | "to" | undefined {
-	const column = (end: string) => {
-		const { entity: id, field: name } = parseErEnd(end);
-		const entity = diagram.entities.find((candidate) => candidate.id === id);
-		const field =
-			name === undefined
-				? undefined
-				: entity?.fields.find((candidate) => erNameKey(candidate.name) === erNameKey(name));
-		if (!entity || !field) return undefined;
-		const solePrimaryKey =
-			field.pk === true && entity.fields.filter((candidate) => candidate.pk).length === 1;
-		return { foreign: field.fk === true, unique: field.unique === true || solePrimaryKey };
-	};
-	const [from, to] = [column(relationship.from), column(relationship.to)];
+	const [from, to] = [columnAt(diagram, relationship.from), columnAt(diagram, relationship.to)];
 	if (!from || !to || from.foreign === to.foreign) return undefined;
 	const [foreignKey, referenced] = from.foreign ? [from, to] : [to, from];
 	if (foreignKey.unique || !referenced.unique) return undefined;
 	return from.foreign ? "from" : "to";
 }
 
+function foreignKeyWithReversedCardinalities(
+	diagram: ErDiagram,
+	relationship: ErRelationship,
+): string | undefined {
+	const holder = foreignKeyEnd(diagram, relationship);
+	if (!holder) return undefined;
+	const { from, to, fromCardinality, toCardinality } = relationship;
+	const [foreignKey, atForeignKey, atReferenced] =
+		holder === "from"
+			? [from, fromCardinality, toCardinality]
+			: [to, toCardinality, fromCardinality];
+	// A foreign key refers to at most one row, so only an exchange can make this pair true.
+	return !isPlural(atForeignKey) && isPlural(atReferenced) ? foreignKey : undefined;
+}
+
+function keysAllowExchange(diagram: ErDiagram, relationship: ErRelationship): boolean {
+	const { from, to, fromCardinality, toCardinality } = relationship;
+	const allows = (end: string, atReferenced: ErCardinality) => {
+		const column = columnAt(diagram, end);
+		if (!column?.foreign) return true;
+		return atReferenced === "one" ? !column.nullable : !column.primary;
+	};
+	return allows(from, fromCardinality) && allows(to, toCardinality);
+}
+
 function exchangeReversedCardinalities(
 	input: StudioBuildErInput,
+	userMessages: readonly string[],
 	stated: ReturnType<typeof statedRelationships>,
 ): {
 	readonly input: StudioBuildErInput;
 	readonly issues: BuildIssue[];
 } {
 	const diagram = normalizeEr(input.spec);
-	const exchanged: string[] = [];
+	const byKeys: string[] = [];
+	const bySentences: string[] = [];
 	const relationships = input.spec.relationships.map((authored, index) => {
 		const relationship = diagram.relationships[index];
-		const holder = relationship && foreignKeyEnd(diagram, relationship);
-		if (!holder) return authored;
+		if (!relationship) return authored;
 		const { from, to, fromCardinality, toCardinality } = relationship;
-		const [foreignKey, atForeignKey, atReferenced] =
-			holder === "from"
-				? [from, fromCardinality, toCardinality]
-				: [to, toCardinality, fromCardinality];
-		// A foreign key refers to at most one row, so only an exchange can make this pair true.
-		if (isPlural(atForeignKey) || !isPlural(atReferenced)) return authored;
-		if (isAsStated(stated, relationship)) return authored;
-		exchanged.push(foreignKey);
+		const foreignKey = foreignKeyWithReversedCardinalities(diagram, relationship);
+		if (foreignKey && !isAsStated(stated, relationship)) byKeys.push(foreignKey);
+		else if (
+			keysAllowExchange(diagram, relationship) &&
+			sentencesStateReverse(userMessages, diagram, relationship)
+		)
+			bySentences.push(`${from} to ${to}`);
+		else return authored;
 		return { ...authored, fromCardinality: toCardinality, toCardinality: fromCardinality };
 	});
-	if (exchanged.length === 0) return { input, issues: [] };
-	return {
-		input: { ...input, spec: { ...input.spec, relationships } },
-		issues: [
-			{
-				code: "reference_resolved",
-				severity: "info",
-				stage: "input",
-				ref: { kind: "request", path: "spec.relationships" },
-				message: `A foreign key refers to at most one row, so fromCardinality and toCardinality were exchanged for ${exchanged.join(", ")}.`,
-				hint: "fromCardinality describes the from end and toCardinality the to end.",
-			},
-		],
-	};
+	const exchanged = (reason: string, ends: readonly string[]): BuildIssue[] =>
+		ends.length === 0
+			? []
+			: [
+					{
+						code: "reference_resolved",
+						severity: "info",
+						stage: "input",
+						ref: { kind: "request", path: "spec.relationships" },
+						message: `${reason}, so fromCardinality and toCardinality were exchanged for ${ends.join(", ")}.`,
+						hint: "fromCardinality describes the from end and toCardinality the to end.",
+					},
+				];
+	const issues = [
+		...exchanged("A foreign key refers to at most one row", byKeys),
+		...exchanged("The user stated these cardinalities at the opposite ends", bySentences),
+	];
+	return issues.length === 0
+		? { input, issues }
+		: { input: { ...input, spec: { ...input.spec, relationships } }, issues };
 }
 
 export function makeStudioErToolExecutor<E, R>(
@@ -318,12 +357,13 @@ export function makeStudioErToolExecutor<E, R>(
 	buildErDiagram: (input: unknown) => Effect.Effect<BuildErResult, E, R>,
 	options: { readonly turn?: StudioBuildTurn; readonly userMessages?: readonly string[] } = {},
 ) {
-	const stated = statedRelationships(options.userMessages ?? []);
+	const userMessages = options.userMessages ?? [];
+	const stated = statedRelationships(userMessages);
 	return makeStudioBuildToolExecutor<StudioBuildErInput, BuildErResult, E, R>({
 		decode: family.decode,
 		build: buildErDiagram,
 		rejected: (issue) => ({ ok: false, status: "quality_failed", issues: [issue] }),
-		ground: (input) => exchangeReversedCardinalities(input, stated),
+		ground: (input) => exchangeReversedCardinalities(input, userMessages, stated),
 		operation: family.operation,
 		...(options.turn ? { turn: options.turn } : {}),
 	});
