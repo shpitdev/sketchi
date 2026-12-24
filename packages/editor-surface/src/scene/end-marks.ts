@@ -252,6 +252,35 @@ export function ringedEndsByArrow(
 	return ringed;
 }
 
+/** From the middle of a ring to one on another line that leaves a gap between them as drawn. */
+const BESIDE_RING = 16;
+
+/** The arrows whose rings come too near another arrow's once drawn on these routes. */
+export function newlyCrowdedRings(
+	before: DrawingScene,
+	ringed: ReadonlyMap<string, ReadonlySet<ArrowEnd>>,
+	routeNow: (arrowId: string) => Route | undefined,
+): ReadonlySet<string> {
+	const crowded = new Set<string>();
+	if (ringed.size < 2) return crowded;
+	const rings = markedEnds(before).flatMap(({ arrowId, box, mark, end, route: was }) => {
+		if (!isRing(mark)) return [];
+		const now = routeNow(arrowId);
+		const from = middleOfBox(box);
+		const drawn = now && (end === "start" ? now : now.toReversed());
+		const to = drawn ? ringMiddle(was, drawn, box, ringed.get(arrowId)?.size === 2) : from;
+		return [{ arrowId, from, to }];
+	});
+	const isNear = (a: CanvasPoint, b: CanvasPoint) =>
+		Math.hypot(a.x - b.x, a.y - b.y) < BESIDE_RING - 0.01;
+	for (const [index, a] of rings.entries())
+		for (const b of rings.slice(index + 1)) {
+			if (a.arrowId === b.arrowId || !isNear(a.to, b.to) || isNear(a.from, b.from)) continue;
+			crowded.add(a.arrowId).add(b.arrowId);
+		}
+	return crowded;
+}
+
 export interface RingedEnd {
 	readonly arrowId: string;
 	readonly end: ArrowEnd;

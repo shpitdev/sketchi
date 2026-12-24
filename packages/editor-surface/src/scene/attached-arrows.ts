@@ -29,6 +29,7 @@ import {
 	type Route,
 	routeAround,
 	routeBetween,
+	routesOnRows,
 	sharesRun,
 	squaredOff,
 	type Surroundings,
@@ -36,6 +37,7 @@ import {
 import {
 	crowdsMarks,
 	isLongEnoughForRings,
+	newlyCrowdedRings,
 	ringedEndsByArrow,
 	TOUCHING_MARKS,
 	withEndMarksOnArrows,
@@ -375,6 +377,15 @@ const holdsRows = ({ end, start }: Joined) =>
 export const joinsTables = ({ end, start }: Joined) =>
 	[start, end].every((shape) => shape && rendererRoleOf(shape) === "er-table");
 
+const hasRoomForRings = (
+	points: Route,
+	ends: Ends,
+	{ boxes }: Surroundings,
+	ringed: ReadonlySet<ArrowEnd>,
+) =>
+	isLongEnoughForRings(points, ringed.size) &&
+	!crowdsMarks(points, avoidable(boxes, ends), ringed, ends);
+
 /** Takes a relationship with a ring at both ends the longer way when it is too short for them. */
 function withRoomForRings(
 	next: SceneElement,
@@ -387,25 +398,34 @@ function withRoomForRings(
 ): SceneElement {
 	const isSelf = now.start?.id === now.end?.id;
 	if (ringed.size === 0 || isSelf || !joinsTables(now) || isCurved(next)) return next;
-	const beside = avoidable(around.boxes, after);
-	const hasRoom = (points: Route) =>
-		isLongEnoughForRings(points, ringed.size) && !crowdsMarks(points, beside, ringed, after);
+	const hasRoom = (points: Route) => hasRoomForRings(points, after, around, ringed);
 	if (hasRoom(routeOf(next))) return next;
 	const longer = ringedRoute(route, before, after, around, hasRoom);
 	return longer ? laidAlong(next, longer, now) : next;
 }
 
+function endsOf({ arrow, loose, now, was }: Following): {
+	readonly after: Ends;
+	readonly before: Ends;
+} {
+	const route = routeOf(arrow);
+	const [first, last] = [route[0]!, route.at(-1)!];
+	const moved = (point: CanvasPoint) => ({ x: point.x + loose.x, y: point.y + loose.y });
+	return {
+		after: [connectorEnd(now.start, moved(first)), connectorEnd(now.end, moved(last))],
+		before: [connectorEnd(was.start, first), connectorEnd(was.end, last)],
+	};
+}
+
 function followedArrow(
-	{ arrow, loose, now, was }: Following,
+	following: Following,
 	wasAround: Surroundings,
 	around: Surroundings,
 	ringed: ReadonlySet<ArrowEnd>,
 ): SceneElement {
+	const { arrow, now } = following;
 	const route = routeOf(arrow);
-	const [first, last] = [route[0]!, route.at(-1)!];
-	const moved = (point: CanvasPoint) => ({ x: point.x + loose.x, y: point.y + loose.y });
-	const before: Ends = [connectorEnd(was.start, first), connectorEnd(was.end, last)];
-	const after: Ends = [connectorEnd(now.start, moved(first)), connectorEnd(now.end, moved(last))];
+	const { after, before } = endsOf(following);
 	const points = followedRoute(
 		{ curved: isCurved(arrow), holdsRows: holdsRows(now), points: route },
 		before,
@@ -588,6 +608,41 @@ function reroute(
 		const line = lines.get(following.arrow.id)!;
 		if (arrows.slice(index + 1).some(({ arrow }) => sharesRun(line, lines.get(arrow.id)!)))
 			follow(following);
+	}
+	const crowded = () =>
+		newlyCrowdedRings(before, ringed, (id) => {
+			const next = placed.get(id);
+			return next && routeOf(next);
+		});
+	let crowdedNow = crowded();
+	if (crowdedNow.size === 0) return;
+	// A link sent off its rows can put its ring beside another link's, where its own rows are clear.
+	for (const following of arrows) {
+		const { arrow, now } = following;
+		const drawn = placed.get(arrow.id)!;
+		const isLoopOnTable = now.start?.id === now.end?.id;
+		if (!crowdedNow.has(arrow.id) || isLoopOnTable || !joinsTables(now) || isCurved(drawn))
+			continue;
+		const ends = endsOf(following);
+		const others = new Map(lines);
+		others.delete(arrow.id);
+		const around = { boxes: withoutEnds(obstacles, now), lines: others };
+		const itsRings = ringed.get(arrow.id) ?? NO_RINGS;
+		const ways = routesOnRows(routeOf(arrow), routeOf(drawn), ends.before, ends.after, around, [
+			itsRings.has("start"),
+			itsRings.has("end"),
+		]);
+		for (const points of ways) {
+			if (!hasRoomForRings(points, ends.after, around, itsRings)) continue;
+			placed.set(arrow.id, laidAlong(arrow, points, now));
+			const crowdedThen = crowded();
+			if (!crowdedThen.has(arrow.id)) {
+				crowdedNow = crowdedThen;
+				lines.set(arrow.id, lineOf(points));
+				break;
+			}
+			placed.set(arrow.id, drawn);
+		}
 	}
 }
 

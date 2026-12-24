@@ -59,6 +59,8 @@ const CLEARANCE = 8;
 const DETOUR_PASSES = 4;
 /** The first run that shows an end's marker and an optional table's ring before the line turns. */
 const RINGED_STUB = 48;
+const BESIDE_LANES = 3;
+const SWAPPED_SIDE = 600;
 const UPRIGHT_LABEL_GAP = 8;
 const LEVEL_LABEL_GAP = 5;
 export const LOOP_LABEL_GAP = 10;
@@ -851,6 +853,86 @@ export function ringedRoute(
 			break;
 	}
 	return best && isClear(best) ? best.points : undefined;
+}
+
+const ROW_SIDES = ["left", "right"] as const;
+
+const sidesOf = (route: Route, [source, target]: Ends) => [
+	sideLeft(source, route[0]!, route[1]!),
+	sideLeft(target, route.at(-1)!, route.at(-2)!),
+];
+
+const crossings = (line: Line, others: ReadonlyMap<string, Line>) => {
+	let count = 0;
+	for (const other of others.values())
+		for (const run of line.runs)
+			for (const { max, min, orientation, staticCoordinate } of other.runs)
+				if (
+					run.orientation !== orientation &&
+					run.min < staticCoordinate &&
+					staticCoordinate < run.max &&
+					min < run.staticCoordinate &&
+					run.staticCoordinate < max
+				)
+					count += 1;
+	return count;
+};
+
+/**
+ * Ways between the rows a connector joined in `before` that turn only once between the tables, or
+ * beside both, and run straight past each end's marker and ring. There is at most one for each pair
+ * of sides, the best first, and none where the connector is on its rows `now`.
+ */
+export function routesOnRows(
+	route: Route,
+	now: Route,
+	before: Ends,
+	after: Ends,
+	around: Surroundings,
+	isRinged: readonly [boolean, boolean],
+): readonly Route[] {
+	const { arriving, leaving, ports } = rowDoors(route, before);
+	if (isUpright(leaving[0]!) || isUpright(arriving[0]!)) return [];
+	const [source, target] = after;
+	const sides = sidesOf(route, before);
+	const sidesNow = sidesOf(now, after);
+	const isOnRows = rowDoors(now, after).ports.every(
+		(port, index) =>
+			sidesNow[index] === sides[index] && Math.abs(port - ports[index]!) * after[index]!.height < 1,
+	);
+	if (isOnRows) return [];
+	const others = new RunsByPlace([...around.lines.values()].flatMap(({ runs }) => runs));
+	const boxes = avoidable(around.boxes, after).map(withClearance);
+	const limit = obstruction(lineOf(now), around);
+	const best = ROW_SIDES.flatMap((from) =>
+		ROW_SIDES.flatMap((to) => {
+			const start = outlinePoint(source, from, ports[0]);
+			const end = outlinePoint(target, to, ports[1]);
+			const [out, into] = [OUTWARD[from].x, OUTWARD[to].x];
+			const [outRun, intoRun] = isRinged.map((has) => (has ? RINGED_STUB : STUB)) as [
+				number,
+				number,
+			];
+			const [first, last] = [start.x + out * outRun, end.x + into * intoRun];
+			const beside = out > 0 ? Math.max(first, last) : Math.min(first, last);
+			const count = out === into ? BESIDE_LANES : Math.floor(((last - first) * out) / CROWDED) + 1;
+			const lanes = Array.from({ length: Math.max(0, count) }, (_, lane) =>
+				out === into ? beside + out * lane * CROWDED : first + out * lane * CROWDED,
+			);
+			const swapped = Number(from !== sides[0]) + Number(to !== sides[1]);
+			const priced = lanes.flatMap((x) => {
+				const points = simplified([start, { x, y: start.y }, { x, y: end.y }, end]);
+				const line = lineOf(points);
+				if (obstruction(line, around) > limit || entersEitherBox(line, after)) return [];
+				const drawnCost =
+					costToDraw(points) + crossings(line, around.lines) * HUGGING + swapped * SWAPPED_SIDE;
+				const cost = withMeetings(drawnCost, line, boxes, others, MEETING, Infinity);
+				return [{ cost, points }];
+			});
+			return priced.length > 0 ? [priced.reduce((a, b) => (b.cost < a.cost ? b : a))] : [];
+		}),
+	);
+	return best.toSorted((a, b) => a.cost - b.cost).map(({ points }) => points);
 }
 
 const NOTHING_AROUND: Surroundings = { boxes: [], lines: new Map() };
