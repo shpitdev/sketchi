@@ -15,7 +15,10 @@ import {
 } from "./studio-build-policy.server";
 import { makeStudioBuildToolExecutor, type StudioBuildTurn } from "./studio-build-tool.server";
 import { studioModelResult } from "./studio-model-result";
-function buildTool<Output, R>(
+const ACCEPTED_REPLY =
+	"The user is looking at the drawing. Unless a hint asks for one more call, answer in at most two short sentences. Begin with what you assumed, left out or could not do. Never say that it is drawn, saved, set or ready, and never list what it shows.";
+
+function buildTool<Output extends { readonly ok: boolean }, R>(
 	family: {
 		readonly studioInput: Schema.Top;
 		readonly contracts: { readonly output: Schema.Codec<Output, unknown> };
@@ -31,7 +34,10 @@ function buildTool<Output, R>(
 		toModelOutput: (output) => [
 			Prompt.makePart("text", {
 				// @effect-diagnostics-next-line schemaSync:off -- Tool.toModelOutput is synchronous and the compact result is JSON-safe.
-				text: Schema.encodeSync(Schema.fromJsonString(Schema.Unknown))(studioModelResult(output)),
+				text: Schema.encodeSync(Schema.fromJsonString(Schema.Unknown))({
+					...studioModelResult(output),
+					...(output.ok ? { reply: ACCEPTED_REPLY } : {}),
+				}),
 			}),
 		],
 	});
