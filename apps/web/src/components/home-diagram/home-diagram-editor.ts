@@ -1,5 +1,6 @@
 import "@sketchi/editor-surface/canvas.css";
 import {
+	type DrawingScene,
 	openedScene,
 	registerDrawingFonts,
 	SceneEditor,
@@ -11,11 +12,18 @@ import { HOME_DIAGRAM } from "./home-diagram-data";
 
 export type StoredScene = Parameters<typeof openedScene>[0];
 
+/** Throws when the file holds no drawing, so the page treats it as a failed load. */
+export function readScene(stored: StoredScene): DrawingScene {
+	const { scene } = openedScene(stored);
+	if (scene.elements.length === 0) throw new Error(`${HOME_DIAGRAM.scene} holds no drawing`);
+	return scene;
+}
+
 /**
  * Opens a fresh editor exactly where the picture drew the diagram, so nothing jumps as it takes the
  * picture's place. Returns what closes it.
  */
-export function openHomeDiagramEditor(paper: HTMLElement, stored: StoredScene): () => void {
+export function openHomeDiagramEditor(paper: HTMLElement, scene: DrawingScene): () => void {
 	registerDrawingFonts();
 	const prefersStillness = matchMedia("(prefers-reduced-motion: reduce)").matches;
 	const container = document.createElement("section");
@@ -40,7 +48,7 @@ export function openHomeDiagramEditor(paper: HTMLElement, stored: StoredScene): 
 					openingNotice: null,
 					opensFiles: "in-place",
 					resetLabel: null,
-					scene: openedScene(stored).scene,
+					scene,
 					title: HOME_DIAGRAM.title,
 				},
 				container,
