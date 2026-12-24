@@ -1043,14 +1043,9 @@ function nonuniqueClauses(sentence: string, forms: ReturnType<typeof sentenceFor
 	return nonuniqueClausesInWhole(request ?? sentence, forms);
 }
 
-function nonuniqueClausesInWhole(
-	sentence: string,
-	forms: ReturnType<typeof sentenceForms>,
-): string[] {
-	if (sentence.length > MAX_SENTENCE_LENGTH || CONDITIONS.test(sentence)) return [];
-	const plain = plainKeyWords(sentence);
-	if (!NONUNIQUE.test(plain)) return [];
-	const clauses = plain.split(forms.clauseStart).reduce<string[]>((done, part) => {
+/** The parts of a sentence about keys that each speak about their own columns. */
+const clausesOf = (plain: string, forms: ReturnType<typeof sentenceForms>): readonly string[] =>
+	plain.split(forms.clauseStart).reduce<string[]>((done, part) => {
 		const last = done.at(-1);
 		// "Both A.x and B.x are nonunique" is one clause.
 		const isOpen =
@@ -1058,6 +1053,15 @@ function nonuniqueClausesInWhole(
 			!/\b(?:is|are|as|has|have|must|should|to|keep|leave|preserve|retain)\b/iu.test(last ?? "");
 		return isOpen ? [...done.slice(0, -1), `${last} and ${part.trim()}`] : [...done, part.trim()];
 	}, []);
+
+function nonuniqueClausesInWhole(
+	sentence: string,
+	forms: ReturnType<typeof sentenceForms>,
+): string[] {
+	if (sentence.length > MAX_SENTENCE_LENGTH || CONDITIONS.test(sentence)) return [];
+	const plain = plainKeyWords(sentence);
+	if (!NONUNIQUE.test(plain)) return [];
+	const clauses = clausesOf(plain, forms);
 	return clauses.filter(
 		(clause, index) =>
 			NONUNIQUE.test(clause) &&
@@ -1291,7 +1295,8 @@ export function asksForUnique(messages: readonly string[], column: string): bool
 
 /**
  * Whether the key at one end rules out what the user stated at that end or at the other. A unique
- * key left from an earlier turn does not rule out a count the user stated after it.
+ * key left from an earlier turn does not rule out a count the user stated after it, and neither does
+ * a key the user made nullable in so many words before or beside the count.
  */
 function keyContradicts(
 	messages: readonly string[],
@@ -1300,6 +1305,7 @@ function keyContradicts(
 	end: string,
 	atHolder: ErCardinality,
 	atReferenced: ErCardinality,
+	meantNullable: (field: ErField) => boolean | undefined,
 ): boolean {
 	const { field: named } = parseErEnd(end);
 	const columns = holder.fields.filter((field) =>
@@ -1322,8 +1328,8 @@ function keyContradicts(
 		if (isPlural(atReferenced)) return false;
 		const stated = nullabilityStated(messages, column.name);
 		return atReferenced === "one"
-			? column.nullable || stated.nullable
-			: column.pk || stated.neverNull;
+			? (column.nullable || stated.nullable) && meantNullable(column) !== true
+			: column.pk || stated.neverNull || meantNullable(column) === false;
 	});
 }
 
@@ -1338,6 +1344,7 @@ export function statedCardinalities(
 	relationship: ErRelationship,
 ) => Pick<ErRelationship, "fromCardinality" | "toCardinality"> | undefined {
 	let read: ReturnType<typeof readMessages> | undefined;
+	let nullability: ReturnType<typeof keyNullability> | undefined;
 	return (relationship) => {
 		const { from, to, fromCardinality, toCardinality } = relationship;
 		const [fromEntity, toEntity] = [entityAt(diagram, from), entityAt(diagram, to)];
@@ -1346,11 +1353,33 @@ export function statedCardinalities(
 		const stated = endsStated(read, relationship, diagram);
 		const lastCounted = (end: "from" | "to") =>
 			read?.findLastIndex((message) => endsStated([message], relationship, diagram)[end]) ?? -1;
+		/** Whether the user made a key nullable no later than the count, or required, or neither. */
+		const meantNullable = (counted: "from" | "to") => (field: ErField) => {
+			nullability ??= keyNullability(messages, diagram);
+			const stated = nullability.get(field);
+			return stated?.nullable && stated.since > lastCounted(counted) ? undefined : stated?.nullable;
+		};
 		if (
 			!stated.from ||
 			!stated.to ||
-			keyContradicts(messages, lastCounted("from"), fromEntity, from, stated.from, stated.to) ||
-			keyContradicts(messages, lastCounted("to"), toEntity, to, stated.to, stated.from)
+			keyContradicts(
+				messages,
+				lastCounted("from"),
+				fromEntity,
+				from,
+				stated.from,
+				stated.to,
+				meantNullable("to"),
+			) ||
+			keyContradicts(
+				messages,
+				lastCounted("to"),
+				toEntity,
+				to,
+				stated.to,
+				stated.from,
+				meantNullable("from"),
+			)
 		)
 			return undefined;
 		// A plain "many" leaves its kind to the call, which may have put it on the other end.
@@ -1497,6 +1526,100 @@ interface StatedKey {
 	readonly foreign: boolean;
 }
 
+/** The columns a sentence lists or describes, each with the words that say what it is. */
+function columnMarks(text: string, diagram: ErDiagram, forms: ReturnType<typeof sentenceForms>) {
+	const isNamed = (name: string, pattern: string) => new RegExp(`^${pattern}$`, "iu").test(name);
+	const keysOf = (entities: readonly ErEntity[], column: string, marks: string) =>
+		entities.flatMap((entity) =>
+			entity.fields
+				.filter((field) => isNamed(column.split(".").at(-1) ?? "", namePattern(field.name)))
+				.map((field) => ({ entity, field, marks })),
+		);
+	const owners = [...text.matchAll(forms.columnOwners)];
+	const listed = owners.flatMap(({ index, 0: start, groups }, position) => {
+		const names = (groups?.["entities"] ?? groups?.["listed"] ?? "").split(
+			/\s*,\s*(?:and\s+)?|\s+and\s+/iu,
+		);
+		const isEvery = !groups?.["entities"] && !groups?.["listed"];
+		const entities = diagram.entities.filter(
+			(entity) => isEvery || names.some((name) => isNamed(name, entityPattern(entity))),
+		);
+		const columns = text.slice(index + start.length, owners[position + 1]?.index);
+		return [...columns.matchAll(forms.columnMarkers)].flatMap(({ groups: found }) =>
+			keysOf(entities, found?.["column"] ?? "", found?.["short"] ?? found?.["long"] ?? ""),
+		);
+	});
+	const linked = [...text.matchAll(forms.columnRoles)].flatMap(({ groups }) => {
+		const holder = groups?.["owner"] ?? groups?.["table"] ?? groups?.["holder"] ?? "";
+		return keysOf(
+			diagram.entities.filter((entity) => isNamed(holder, entityPattern(entity))),
+			groups?.["named"] ?? groups?.["bare"] ?? groups?.["held"] ?? "",
+			groups?.["marks"] ?? groups?.["heldMarks"] ?? "",
+		);
+	});
+	return [...listed, ...linked];
+}
+
+const MARKS_EMPTY = /\b(?:nullable|optional)\b/iu;
+const MARKS_FILLED = /\b(?:required|mandatory)\b/iu;
+const MENTIONS_NULLABILITY = /null|empty|optional|required|mandatory/iu;
+const NEGATES = /\b(?:not|never|non|no|without|remove|drop|delete)\b|n['’]t\b/iu;
+
+/**
+ * Whether the user's sentences make each foreign key nullable or required, with the message since
+ * which they do. Wording that does not say which column it means and a message Studio cannot read
+ * take it back.
+ */
+export function keyNullability(
+	messages: readonly string[],
+	diagram: ErDiagram,
+): ReadonlyMap<ErField, { readonly nullable: boolean; readonly since: number }> {
+	const stated = new Map<ErField, { readonly nullable: boolean; readonly since: number }>();
+	if (!messages.some((message) => MENTIONS_NULLABILITY.test(message))) return stated;
+	const forms = sentenceForms(diagram);
+	const isEmptyIn = (marks: string) =>
+		CONDITIONS.test(marks) ||
+		NEGATES.test(marks) ||
+		MARKS_EMPTY.test(marks) === MARKS_FILLED.test(marks)
+			? undefined
+			: MARKS_EMPTY.test(marks);
+	for (const [index, read] of readMessages(messages, diagram).entries()) {
+		if (!read) {
+			stated.clear();
+			continue;
+		}
+		const set = (field: ErField, nullable: boolean | undefined) => {
+			if (nullable === undefined) stated.delete(field);
+			else if (stated.get(field)?.nullable !== nullable)
+				stated.set(field, { nullable, since: index });
+		};
+		let before: readonly ErField[] = [];
+		for (const text of sentencesIn(messages[index] ?? "", forms.entity)) {
+			const plain = plainKeyWords(text).replaceAll(forms.statement, "");
+			const described = columnMarks(plain, diagram, forms).filter(
+				({ marks }) => MARKS_EMPTY.test(marks) || MARKS_FILLED.test(marks),
+			);
+			for (const { field, marks } of described) set(field, isEmptyIn(marks));
+			for (const clause of clausesOf(plain, forms)) {
+				const own = clause.replaceAll(forms.referencedColumn, "");
+				const named = new Set(columnsNamed(clause, diagram, forms).map(({ field }) => field));
+				const isDescribed = described.some(({ field }) => named.has(field));
+				if (!isDescribed && (MARKS_EMPTY.test(own) || MARKS_FILLED.test(own))) {
+					const meant = named.size > 0 ? [...named] : /\b(?:it|its)\b/iu.test(own) ? before : [];
+					const isClear = meant.length === 1 || (/\bare\b/iu.test(own) && !UNIQUE.test(own));
+					const unclear = diagram.entities
+						.flatMap(({ fields }) => fields)
+						.filter(({ name }) => new RegExp(wholeName(namePattern(name)), "iu").test(own));
+					for (const field of meant.length > 0 ? meant : unclear)
+						set(field, isClear && meant.length > 0 ? isEmptyIn(own) : undefined);
+				}
+				if (named.size > 0) before = [...named];
+			}
+		}
+	}
+	return new Map([...stated].filter(([{ fk, pk }]) => fk && !pk));
+}
+
 /**
  * The keys the user's sentences give each table, forgetting all of them at a message that is
  * unreadable or words a key in a way that does not say which column has it.
@@ -1515,44 +1638,15 @@ export function statedKeys(messages: readonly string[], diagram: ErDiagram): rea
 					(!NONUNIQUE.test(withNonunique(text)) || /\b(?:primary|pk|composite)\b/iu.test(text)),
 			),
 	);
-	const isNamed = (name: string, pattern: string) => new RegExp(`^${pattern}$`, "iu").test(name);
-	const keysOf = (entities: readonly ErEntity[], column: string, marks: string) =>
-		entities.flatMap((entity) =>
-			entity.fields
-				.filter((field) => isNamed(column.split(".").at(-1) ?? "", namePattern(field.name)))
-				.map((field) => ({
-					entity,
-					field,
-					primary: /\b(?:pk|primary\s+key)\b/iu.test(marks),
-					foreign: /\b(?:fk|foreign\s+key)\b/iu.test(marks),
-				})),
-		);
 	return messages
 		.slice(lastUnread + 1)
 		.flatMap((message) => sentencesIn(message, forms.entity))
-		.flatMap((text) => {
-			const owners = [...text.matchAll(forms.columnOwners)];
-			const listed = owners.flatMap(({ index, 0: start, groups }, position) => {
-				const names = (groups?.["entities"] ?? groups?.["listed"] ?? "").split(
-					/\s*,\s*(?:and\s+)?|\s+and\s+/iu,
-				);
-				const isEvery = !groups?.["entities"] && !groups?.["listed"];
-				const entities = diagram.entities.filter(
-					(entity) => isEvery || names.some((name) => isNamed(name, entityPattern(entity))),
-				);
-				const columns = text.slice(index + start.length, owners[position + 1]?.index);
-				return [...columns.matchAll(forms.columnMarkers)].flatMap(({ groups: found }) =>
-					keysOf(entities, found?.["column"] ?? "", found?.["short"] ?? found?.["long"] ?? ""),
-				);
-			});
-			const linked = [...text.matchAll(forms.columnRoles)].flatMap(({ groups }) => {
-				const holder = groups?.["owner"] ?? groups?.["table"] ?? groups?.["holder"] ?? "";
-				return keysOf(
-					diagram.entities.filter((entity) => isNamed(holder, entityPattern(entity))),
-					groups?.["named"] ?? groups?.["bare"] ?? groups?.["held"] ?? "",
-					groups?.["marks"] ?? groups?.["heldMarks"] ?? "",
-				);
-			});
-			return [...listed, ...linked];
-		});
+		.flatMap((text) =>
+			columnMarks(text, diagram, forms).map(({ entity, field, marks }) => ({
+				entity,
+				field,
+				primary: /\b(?:pk|primary\s+key)\b/iu.test(marks),
+				foreign: /\b(?:fk|foreign\s+key)\b/iu.test(marks),
+			})),
+		);
 }
