@@ -13,6 +13,28 @@
 	overflow: hidden;
 }
 
+.workspace-opening {
+	align-content: center;
+	display: grid;
+	gap: 14px;
+	justify-items: center;
+	min-height: 100%;
+	padding: 24px;
+	text-align: center;
+}
+
+.workspace-opening p {
+	color: var(--ink-2);
+	margin: 0;
+	max-width: 40ch;
+}
+
+@media (scripting: none) {
+	.workspace-opening-status {
+		display: none;
+	}
+}
+
 .workspace-stopped {
 	margin: 0;
 	padding: 32px;

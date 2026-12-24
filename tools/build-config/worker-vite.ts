@@ -1,3 +1,4 @@
+import { local as assetsBinding } from "@alchemy.run/cloudflare-runtime/core/bindings/assets/Assets";
 import cloudflare, { type CloudflareVitePluginOptions } from "@alchemy.run/cloudflare-runtime/vite";
 
 import { workerProjectConfig } from "./workers";
@@ -23,10 +24,16 @@ export function workerBuildOptions(project: string) {
  * the app (`pnpm nx dev`, `infra:deploy`), so the config adds none then.
  */
 export function workerVitePlugin(project: string) {
+	const { assets, workerName } = workerProjectConfig(project);
 	// @effect-diagnostics-next-line processEnv:off -- Vite configs load synchronously, outside Effect.
 	return process.env["ALCHEMY_CLOUDFLARE_VITE_INJECTED"] === "1"
 		? null
-		: cloudflare(workerBuildOptions(project));
+		: cloudflare({
+				...workerBuildOptions(project),
+				...(assets
+					? { worker: { name: workerName, bindings: [assetsBinding("ASSETS")], assets } }
+					: {}),
+			});
 }
 
 /** Each app's own Vite dependency cache, so apps don't invalidate each other's. */
