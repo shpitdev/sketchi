@@ -57,6 +57,8 @@ const HUGGING = 300;
 const TOUCHING = 800;
 const CLEARANCE = 8;
 const DETOUR_PASSES = 4;
+/** The first run that shows an end's marker and an optional table's ring before the line turns. */
+const RINGED_STUB = 48;
 const UPRIGHT_LABEL_GAP = 8;
 const LEVEL_LABEL_GAP = 5;
 export const LOOP_LABEL_GAP = 10;
@@ -428,8 +430,8 @@ interface Lanes {
 }
 
 /** The lanes just past both ends. */
-function lanesPast(ends: Ends): Lanes {
-	const { height, width, x, y } = grown(unionOf(ends)!, STUB);
+function lanesPast(ends: Ends, stub = STUB): Lanes {
+	const { height, width, x, y } = grown(unionOf(ends)!, stub);
 	return { level: [y, y + height], upright: [x, x + width] };
 }
 
@@ -798,9 +800,42 @@ export function routeAround(
 		: undefined;
 }
 
+/**
+ * A longer way between two tables too close for a line that has a ring at both ends, or undefined
+ * when every such way runs through a shape. It leaves from the rows of `before` where it can.
+ */
+export function ringedRoute(
+	route: Route,
+	before: Ends,
+	after: Ends,
+	around: Surroundings,
+): Route | undefined {
+	const boxes = avoidable(around.boxes, after).map(withClearance);
+	const others = new RunsByPlace([...around.lines.values()].flatMap(({ runs }) => runs));
+	const past = [0, 1, 2].map((lane) => lanesPast(after, RINGED_STUB + lane * CROWDED));
+	const lanes = {
+		level: past.flatMap(({ level }) => level),
+		upright: past.flatMap(({ upright }) => upright),
+	};
+	const showsRings = (points: Route) =>
+		points.length > 2 &&
+		runLength(points[0]!, points[1]!) >= RINGED_STUB &&
+		runLength(points.at(-1)!, points.at(-2)!) >= RINGED_STUB;
+	let best: Priced | undefined;
+	for (const doors of [rowDoors(route, before), ...[MIDDLES, ...BESIDE_MIDDLES].map(anySideAt)]) {
+		const longer = squareRoutes(after, doors, lanes).filter(showsRings);
+		if (longer.length === 0) continue;
+		best = cheapest(longer, after, { boxes, others }, FOLLOWING, best);
+		if (best.cost === costToDraw(best.points)) break;
+	}
+	const isClear =
+		best && crossedBoxes(lineOf(best.points), [...around.boxes, ...after]).length === 0;
+	return isClear ? best?.points : undefined;
+}
+
 const NOTHING_AROUND: Surroundings = { boxes: [], lines: new Map() };
 
-const isSameRoute = (a: readonly CanvasPoint[], b: readonly CanvasPoint[]) =>
+export const isSameRoute = (a: readonly CanvasPoint[], b: readonly CanvasPoint[]) =>
 	a.length === b.length && a.every((point, index) => runLength(point, b[index]!) < 1);
 
 /** The route a connector had, fitted to its shapes now and kept apart from a twin's. */

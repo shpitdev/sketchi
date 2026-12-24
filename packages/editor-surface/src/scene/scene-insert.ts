@@ -9,14 +9,15 @@ import {
 	isSelfLoop,
 	joinedBy,
 	joinsSequence,
+	joinsTables,
 	loopHeldBy,
 	redrawnCopy,
 	selfCallCopy,
 	soleBarOfLoop,
 	withArrowListed,
 } from "./attached-arrows";
-import { labelAnchor } from "./connector-routes";
-import { isRing, ringedEnds, withRingsOnCopies } from "./end-marks";
+import { isSameRoute, labelAnchor } from "./connector-routes";
+import { arrowsWithTwoRings, isRing, ringedEnds, withRingsOnCopies } from "./end-marks";
 import { isPutByHand } from "./label-places";
 import { takenIds, unusedId, withAdded, withParts } from "./scene-edits";
 import {
@@ -273,6 +274,7 @@ export function insertFragment(
 			return id === undefined || id === element.id ? element : { ...element, id };
 		});
 	let next: DrawingScene = withAdded({ ...scene, files }, copies);
+	const withTwoRings = from && arrowsWithTwoRings(from, (ringId) => ids.has(ringId));
 	for (const [id, original] of rejoined) {
 		const copy = elementById(next, id)!;
 		const was = joinedBy(from!, original);
@@ -281,7 +283,8 @@ export function insertFragment(
 		const loop = selfCallCopy(next, copy, original, was);
 		const redrawn = barNow
 			? loopHeldBy(copy, original, bar, barNow)
-			: (loop?.arrow ?? redrawnCopy(next, copy, original, was, offset));
+			: (loop?.arrow ??
+				redrawnCopy(next, copy, original, was, offset, withTwoRings!.has(original.id)));
 		const joins = joinedBy(next, redrawn);
 		const shapes = new Set([joins.start, joins.end].flatMap((shape) => (shape ? [shape.id] : [])));
 		const placed = replaced(loop?.scene ?? next, (element) =>
@@ -298,7 +301,15 @@ export function insertFragment(
 			shapes,
 		);
 	}
-	if (from) next = withRingsOnCopies(next, from, ids, new Set(rejoined.keys()));
+	if (from) {
+		next = withRingsOnCopies(next, from, ids, new Set(rejoined.keys()));
+		const redrawnLinks = [...rejoined].flatMap(([id, original]) => {
+			const copy = elementById(next, id)!;
+			const isRedrawn = !isSameRoute(routeOf(original), routeOf(copy));
+			return isRedrawn && joinsTables(joinedBy(next, copy)) ? [id] : [];
+		});
+		next = withLabelsClear(next, withPastedNames(from), new Set(redrawnLinks));
+	}
 	return {
 		ids: copies.flatMap((copy) =>
 			ownerOf(next, copy) === undefined && !regrouped.has(copy.id) ? [copy.id] : [],

@@ -23,7 +23,9 @@ import {
 	labelAnchorAt,
 	type Line,
 	lineOf,
+	isSameRoute,
 	reattachedRoute,
+	ringedRoute,
 	type Route,
 	routeAround,
 	routeBetween,
@@ -31,7 +33,7 @@ import {
 	squaredOff,
 	type Surroundings,
 } from "./connector-routes";
-import { withEndMarksOnArrows } from "./end-marks";
+import { arrowsWithTwoRings, showsBothRings, withEndMarksOnArrows } from "./end-marks";
 import { isPutByHand, labelInPlace, unclearedLabel } from "./label-places";
 import {
 	endlessRow,
@@ -362,22 +364,45 @@ function carriedWhole({ arrow, loose, now, was }: Following): SceneElement | und
 const holdsRows = ({ end, start }: Joined) =>
 	[start, end].every((shape) => shape && ROW_ROLES.has(rendererRoleOf(shape) ?? ""));
 
+/** Whether an arrow is a relationship between two tables. */
+export const joinsTables = ({ end, start }: Joined) =>
+	[start, end].every((shape) => shape && rendererRoleOf(shape) === "er-table");
+
+/** Takes a relationship with a ring at both ends the longer way when it is too short for them. */
+function withRoomForRings(
+	next: SceneElement,
+	route: Route,
+	now: Joined,
+	before: Ends,
+	after: Ends,
+	around: Surroundings,
+): SceneElement {
+	const isSelf = now.start?.id === now.end?.id;
+	if (isSelf || !joinsTables(now) || isCurved(next) || showsBothRings(routeOf(next))) return next;
+	const longer = ringedRoute(route, before, after, around);
+	return longer ? laidAlong(next, longer, now) : next;
+}
+
 function followedArrow(
 	{ arrow, loose, now, was }: Following,
 	wasAround: Surroundings,
 	around: Surroundings,
+	hasTwoRings: boolean,
 ): SceneElement {
 	const route = routeOf(arrow);
 	const [first, last] = [route[0]!, route.at(-1)!];
 	const moved = (point: CanvasPoint) => ({ x: point.x + loose.x, y: point.y + loose.y });
+	const before: Ends = [connectorEnd(was.start, first), connectorEnd(was.end, last)];
+	const after: Ends = [connectorEnd(now.start, moved(first)), connectorEnd(now.end, moved(last))];
 	const points = followedRoute(
 		{ curved: isCurved(arrow), holdsRows: holdsRows(now), points: route },
-		[connectorEnd(was.start, first), connectorEnd(was.end, last)],
-		[connectorEnd(now.start, moved(first)), connectorEnd(now.end, moved(last))],
+		before,
+		after,
 		wasAround,
 		around,
 	);
-	return laidAlong(arrow, points, now);
+	const next = laidAlong(arrow, points, now);
+	return hasTwoRings ? withRoomForRings(next, route, now, before, after, around) : next;
 }
 
 export const joinsSequence = ({ end, start }: Joined) =>
@@ -526,6 +551,7 @@ function reroute(
 ): void {
 	const [wereObstacles, obstacles] = [obstaclesOf(before), obstaclesOf(after)];
 	const wereLines = linesOf(before.elements);
+	const withTwoRings = arrowsWithTwoRings(before);
 	const unplaced = new Set(arrows.map(({ arrow }) => arrow.id));
 	const lines = linesOf(
 		after.elements.flatMap((element) =>
@@ -539,6 +565,7 @@ function reroute(
 			following,
 			{ boxes: withoutEnds(wereObstacles, was), lines: wereLines },
 			{ boxes: withoutEnds(obstacles, now), lines },
+			withTwoRings.has(arrow.id),
 		);
 		lines.set(arrow.id, lineOf(routeOf(next)));
 		placed.set(arrow.id, next);
@@ -938,6 +965,7 @@ export function redrawnCopy(
 	original: SceneElement,
 	was: Joined,
 	loose: CanvasPoint,
+	hasTwoRings: boolean,
 ): SceneElement {
 	const now = joinedBy(scene, copy);
 	const from = { ...copy, ...routeFields(routeOf(original)) };
@@ -946,16 +974,14 @@ export function redrawnCopy(
 	const [first, last] = [route[0], route.at(-1)];
 	if (!first || !last) return copy;
 	const moved = (point: CanvasPoint) => ({ x: point.x + loose.x, y: point.y + loose.y });
-	return laidAlong(
-		copy,
-		reattachedRoute(
-			{ curved: isCurved(copy), points: route },
-			[connectorEnd(was.start, first), connectorEnd(was.end, last)],
-			[connectorEnd(now.start, moved(first)), connectorEnd(now.end, moved(last))],
-			surroundingsOf(scene, copy, now),
-		),
-		now,
-	);
+	const before: Ends = [connectorEnd(was.start, first), connectorEnd(was.end, last)];
+	const after: Ends = [connectorEnd(now.start, moved(first)), connectorEnd(now.end, moved(last))];
+	const around = surroundingsOf(scene, copy, now);
+	const points = reattachedRoute({ curved: isCurved(copy), points: route }, before, after, around);
+	const next = laidAlong(copy, points, now);
+	return hasTwoRings && !isSameRoute(points, route)
+		? withRoomForRings(next, route, now, before, after, around)
+		: next;
 }
 
 const withRowGap = ({ height, width, x, y }: Box, gap: number): Box => ({

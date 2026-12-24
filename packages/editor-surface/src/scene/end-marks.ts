@@ -23,6 +23,11 @@ import {
 
 const RING_DISTANCE = 32;
 const LARGEST_RING_SHARE = 0.4;
+/** From a table to the middle of the nearest ring that leaves the marker at the end of a line bare. */
+const PAST_MARKER = 28;
+/** Between the middles of two rings that read as two. */
+const RINGS_APART = 18;
+const SMALLEST_RING_SHARE = 0.25;
 /** Two ends that fit a ring this nearly alike could each be the one it was drawn on. */
 const RING_TELLS_APART = 2;
 /** How far a class's words stand from an upright line and from a level one. */
@@ -103,25 +108,38 @@ function wordsMiddle(
 	};
 }
 
+/** Whether a line is long enough to show a ring at both its ends beside their markers. */
+export const showsBothRings = (route: Route) => routeLength(route) >= 2 * PAST_MARKER + RINGS_APART;
+
+/** How far along a line a ring may be: short of the ring at the other end, or of halfway there. */
+function farthestRing(length: number, hasOther: boolean): number {
+	const share = length * LARGEST_RING_SHARE;
+	return hasOther
+		? Math.max(length * SMALLEST_RING_SHARE, Math.min(share, (length - RINGS_APART) / 2))
+		: Math.max(share, Math.min(RING_DISTANCE, length / 2, length - PAST_MARKER));
+}
+
 /** Where a ring sits on its line, as far from its table as it was if the line is long enough. */
-function ringMiddle(was: Route, now: Route, box: Box): CanvasPoint {
+function ringMiddle(was: Route, now: Route, box: Box, hasOther: boolean): CanvasPoint {
 	const { along, length } = nearestOnRoute(was, middleOfBox(box));
+	const lengthNow = routeLength(now);
+	if (Math.abs(lengthNow - length) < 0.01) return pointAlong(now, along).point;
 	// A line too short for its ring drew it in; the ring goes back out once there is room.
-	const isDrawnIn = along >= length * LARGEST_RING_SHARE - 0.5;
-	return pointAlong(
-		now,
-		Math.min(
-			isDrawnIn ? Math.max(along, RING_DISTANCE) : along,
-			routeLength(now) * LARGEST_RING_SHARE,
-		),
-	).point;
+	const drawnInAt = Math.min(farthestRing(length, hasOther), length * LARGEST_RING_SHARE);
+	const wanted = along >= drawnInAt - 0.5 ? Math.max(along, RING_DISTANCE) : along;
+	return pointAlong(now, Math.min(wanted, farthestRing(lengthNow, hasOther))).point;
 }
 
 /** How far a ring is from a line, and along that line from where one is drawn on it. */
 function ringPlace(route: Route, box: Box) {
 	const { along, length, offset } = nearestOnRoute(route, middleOfBox(box));
-	const drawnAt = Math.min(RING_DISTANCE, length * LARGEST_RING_SHARE);
-	return { astray: Math.abs(along - drawnAt), gap: Math.hypot(offset.x, offset.y) };
+	const [nearest, farthest] = [true, false].map((hasOther) =>
+		Math.min(RING_DISTANCE, farthestRing(length, hasOther)),
+	) as [number, number];
+	return {
+		astray: Math.max(0, nearest - along, along - farthest),
+		gap: Math.hypot(offset.x, offset.y),
+	};
 }
 
 /** How well a mark fits the end of an arrow, from 0 for a perfect fit; undefined if it does not. */
@@ -163,6 +181,19 @@ function markedEnds(scene: DrawingScene, ends = endsByGroup(scene)) {
 		if (isRing(mark)) ringed.add(endKey(nearest));
 		return [{ box, mark, ...nearest }];
 	});
+}
+
+const otherEnd = ({ arrowId, end }: Pick<MarkableEnd, "arrowId" | "end">) =>
+	endKey({ arrowId, end: end === "start" ? "end" : "start" });
+
+/** The arrows with one of these rings at both ends. */
+export function arrowsWithTwoRings(
+	scene: DrawingScene,
+	isCounted: (ringId: string) => boolean = () => true,
+): ReadonlySet<string> {
+	const rings = markedEnds(scene).filter(({ mark }) => isRing(mark) && isCounted(mark.id));
+	const ringed = new Set(rings.map(endKey));
+	return new Set(rings.flatMap((at) => (ringed.has(otherEnd(at)) ? [at.arrowId] : [])));
 }
 
 export interface RingedEnd {
@@ -219,11 +250,12 @@ export function withRingsOnCopies(
 	redrawnIds: ReadonlySet<string>,
 ): DrawingScene {
 	const middles = new Map<string, CanvasPoint>();
+	const withTwo = arrowsWithTwoRings(from, (id) => copyIds.has(id));
 	for (const { arrowId, box, end, mark, route: was } of markedEnds(from)) {
 		const [arrowCopyId, ringId] = [copyIds.get(arrowId), copyIds.get(mark.id)];
 		if (!isRing(mark) || arrowCopyId === undefined || ringId === undefined) continue;
 		const arrow = redrawnIds.has(arrowCopyId) ? elementById(scene, arrowCopyId) : undefined;
-		if (arrow) middles.set(ringId, ringMiddle(was, fromEnd(arrow, end), box));
+		if (arrow) middles.set(ringId, ringMiddle(was, fromEnd(arrow, end), box, withTwo.has(arrowId)));
 	}
 	return withMarksAt(scene, middles);
 }
@@ -236,13 +268,16 @@ export function withEndMarksOnArrows(
 ): DrawingScene {
 	if (changedIds.size === 0) return scene;
 	const middles = new Map<string, CanvasPoint>();
+	const withTwo = arrowsWithTwoRings(before);
 	for (const { arrowId, box, end, mark, route: was } of markedEnds(before)) {
 		const arrow = changedIds.has(arrowId) ? elementById(scene, arrowId) : undefined;
 		if (!arrow) continue;
 		const now = fromEnd(arrow, end);
 		middles.set(
 			mark.id,
-			isRing(mark) ? ringMiddle(was, now, box) : wordsMiddle(now, box, wordsPlace(was, box)),
+			isRing(mark)
+				? ringMiddle(was, now, box, withTwo.has(arrowId))
+				: wordsMiddle(now, box, wordsPlace(was, box)),
 		);
 	}
 	return withMarksAt(scene, middles);
