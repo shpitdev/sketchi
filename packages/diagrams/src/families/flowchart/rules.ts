@@ -57,6 +57,8 @@ export const FLOWCHART_RULES = {
 	documentEdgeLabels: (source: RuleSource) =>
 		`Label an arrow with the words ${source} gives it ("write orders", "publish jobs"): ["api", "db", "write orders"].`,
 	documentZonesNotNodes: "A zone is only a group: never also a node, and never an arrow's end.",
+	documentZoneArrows: (source: RuleSource) =>
+		`A zone is only a group, never also a node. In a components drawing, end an arrow on a zone's id when ${source} connects the zone as a whole, never to stand for a part inside it and never from anything the zone holds. A workflow's arrows never end on a zone.`,
 	documentOwners: (source: RuleSource) =>
 		`A node belongs to whoever does it in ${source}, never to whoever it names or acts on: "support notifies the customer" is Support's, in its lane or group.`,
 	documentFanOut:
