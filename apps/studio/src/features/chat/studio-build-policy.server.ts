@@ -22,9 +22,14 @@ import "@tanstack/react-start/server-only";
 
 import { type BuildRejection, normalizeIconSlug } from "@sketchi/diagrams/build";
 import { type BuildIssue } from "@sketchi/diagrams/build/build-issue";
-import { placeNodeLogos, type OfferedLogo } from "@sketchi/diagram-generation/offered-logos";
+import {
+	logoNamedInLabel,
+	placeNodeLogos,
+	type OfferedLogo,
+} from "@sketchi/diagram-generation/offered-logos";
 import { type Effect } from "effect";
 
+import { logoDrawnForLabel, logosWithSlugs } from "../build/icon-catalog.server";
 import { correctFieldTypes } from "./er-field-types.server";
 import { CORRECTED_KEY_PATH, DRAWN_MARKS, rowCount } from "./er-reply.server";
 import {
@@ -41,6 +46,7 @@ import {
 	makeStudioBuildToolExecutor,
 	type StudioBuildTurn,
 } from "./studio-build-tool.server";
+import { UNREQUESTED_DIAMOND } from "./studio-model-result";
 
 export type StudioBuildFlowchartInput = BuildFlowchartToolInput;
 
@@ -54,50 +60,40 @@ function groundSpecIcons(
 	const offered = new Set(logos.map((logo) => logo.slug));
 	const fills = Boolean(input.spec.logos);
 	const issues: BuildIssue[] = [];
-	const bare = Object.entries(input.spec.nodes).flatMap(
-		([id, node]): { id: string; label: string; icon?: { slug: string } }[] =>
-			typeof node === "string"
-				? [{ id, label: node }]
-				: node.icon === undefined
-					? [{ id, label: node.label }]
-					: [],
-	);
-	const fromLabels = new Map(
-		fills
-			? placeNodeLogos(bare, logos).nodes.flatMap((node) =>
-					node.icon ? [[node.id, node.icon.slug] as const] : [],
-				)
-			: [],
-	);
-	let changed = false;
 	const nodes = Object.fromEntries(
 		Object.entries(input.spec.nodes).map(([id, node]) => {
 			const details = typeof node === "string" ? { label: node } : node;
-			if (typeof details.icon !== "string") {
-				if (!fills || details.icon === null) return [id, node];
-				changed = true;
-				return [id, { ...details, icon: fromLabels.get(id) ?? null }];
+			const { icon, ...plain } = details;
+			if (icon === null || (typeof icon !== "string" && !fills)) return [id, node];
+			const drawn = fills ? logoDrawnForLabel(plain.label) : undefined;
+			if (typeof icon !== "string") {
+				if (drawn) return [id, plain];
+				const bare: { id: string; label: string; icon?: { slug: string } } = {
+					id,
+					label: plain.label,
+				};
+				const slug = placeNodeLogos([bare], logos).nodes[0]?.icon?.slug;
+				return [id, slug ? { ...plain, icon: slug } : plain];
 			}
-			if (offered.has(normalizeIconSlug(details.icon))) return [id, node];
-			changed = true;
+			const slug = normalizeIconSlug(icon).replaceAll(" ", "-");
+			if (slug === drawn) return [id, plain];
+			const [known] = logosWithSlugs([slug]);
+			if (known && logoNamedInLabel(plain.label, known)) return [id, node];
+			if (drawn) return [id, plain];
+			if (offered.has(slug)) return [id, node];
 			issues.push({
 				code: "unknown_icon",
 				severity: "warning",
 				stage: "input",
 				ref: { kind: "node", id, path: `nodes.${id}.icon` },
-				message: `Icon "${details.icon}" on node "${id}" is not a technology the user named; the node renders without a logo.`,
-				hint: "Only use logos from the NODE LOGOS list.",
+				message: `Icon "${icon}" on node "${id}" is no technology its label or the user names; the node renders without a logo.`,
+				hint: "Name the technology in the label, or leave icon out.",
 			});
-			const { icon: _icon, ...rest } = details;
-			return [id, fills ? { ...rest, icon: null } : rest];
+			return [id, plain];
 		}),
 	);
-	return changed
-		? { input: { ...input, spec: { ...input.spec, nodes } }, issues }
-		: { input, issues };
+	return { input: { ...input, spec: { ...input.spec, nodes } }, issues };
 }
-
-const UNREQUESTED_DIAMOND = "unrequested_diamond";
 
 function removeUnrequestedDiamonds(input: StudioBuildFlowchartInput): {
 	readonly input: StudioBuildFlowchartInput;
@@ -164,7 +160,7 @@ interface RebuildHints {
 
 const REBUILD_HINTS: RebuildHints = {
 	coverage:
-		"Call build_flowchart once more with the complete spec, fixing this, before you answer.",
+		"Call build_flowchart once more with the complete spec under the same title, fixing this, before you answer.",
 	diamond:
 		'Only if the user asked for this diamond, call build_flowchart once more with the complete spec and requestedShape: "diamond" on it. Otherwise answer now and do not mention it.',
 };
@@ -179,6 +175,10 @@ const NO_REBUILD_HINTS: RebuildHints = {
 	diamond:
 		"No build is left this turn: if the user asked for this diamond, tell them it was not drawn.",
 };
+
+/** Whether an accepted flowchart still wants another call, so its reply is not due yet. */
+export const wantsRebuild = (issues: readonly BuildIssue[]): boolean =>
+	issues.some(({ hint }) => hint === REBUILD_HINTS.coverage || hint === REEDIT_HINTS.coverage);
 
 const mayNeedRebuild = (result: BuildFlowchartResult) =>
 	result.ok &&

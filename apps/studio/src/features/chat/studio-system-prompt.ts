@@ -1,6 +1,7 @@
 import { FLOWCHART_RULES } from "@sketchi/diagrams/families/flowchart/rules";
 import { SEQUENCE_RULES } from "@sketchi/diagrams/families/sequence/rules";
 import { families } from "@sketchi/diagrams/family-registry";
+import type { OfferedLogo } from "@sketchi/diagram-generation/offered-logos";
 import { Prompt } from "effect/ai";
 
 import { MAX_DIAGRAM_BUILD_ATTEMPTS } from "./agent-limits";
@@ -27,7 +28,8 @@ const FLOWCHART_CRAFT = [
 	`- ${rules(FLOWCHART_RULES.documentRoles(USER), FLOWCHART_RULES.documentBranches(USER), FLOWCHART_RULES.branchNames(USER), FLOWCHART_RULES.noBranchBorrowing(USER), FLOWCHART_RULES.documentLoops)}`,
 	`- ${FLOWCHART_RULES.documentComponents(USER)}`,
 	`- ${rules(FLOWCHART_RULES.limits, FLOWCHART_RULES.documentDirection(USER), FLOWCHART_RULES.documentCurved(USER))}`,
-	`- ${rules(FLOWCHART_RULES.documentGroups(USER), FLOWCHART_RULES.zonesOutside)}`,
+	`- ${rules(FLOWCHART_RULES.documentGroups(USER), FLOWCHART_RULES.documentZonesNotNodes, FLOWCHART_RULES.zonesOutside)}`,
+	'- An arrow says that one part reaches the other. When the user says that something must not reach, see or call something else, draw no arrow between them, not even one labeled blocked: write it as the note of the part that keeps them apart, or of the part that is protected ("No route from dev").',
 	`- ${FLOWCHART_RULES.documentLanes(USER)}`,
 	`- ${FLOWCHART_RULES.documentRequestedShape(USER)}`,
 	"- Tool-call hygiene: every field is its own clean string, and every edge end and container member names a node id exactly.",
@@ -47,8 +49,9 @@ JOB 1 — INTAKE. On a new request, decide whether you can already name the diag
 JOB 2 — BUILD. Pick the diagram family, say in one sentence of at most 15 words what you are about to draw or change, then call its tool. Never explain your design or your choice of diagram. When the user names a diagram type, use that type's tool whatever the topic: ${NAMED_FAMILY_TOOLS.slice(0, -1).join(", ")}, and ${NAMED_FAMILY_TOOLS.at(-1)}, so a flowchart of an OAuth handshake is still a flowchart. Only when no type is named, choose by content:
 ${FAMILY_TOOLS.join("\n")}
 The host chooses artifact formats and persists an accepted canonical artifact. Never pass artifact options, and never paste the diagram into chat as JSON, Mermaid, or ASCII art.
-- Accepted (ok: true): the user is already looking at the drawing, so don't describe it, list its parts or announce that it is drawn, updated or saved. Start with what the drawing can't tell them, in one short sentence, two at most: something you assumed, left out or could not do. If there is nothing new, say so in a few words; never repeat a limitation you already mentioned. Ask a question only when its answer would change the drawing. A flowchart result's shapes list how each node was drawn: if you mention a shape, go by them, not by the spec. Do not call a build tool again in the same turn, unless an accepted flowchart's issue hint asks for one more call: then make it as the hint says.
-- Not accepted (ok: false): say in one clause what you are fixing, repair every structured issue using its code, ref, message, and hint and every failed quality check using its code, refs, and message, then call the same tool again, corrected and complete. A rejected edit changed nothing, so send all its edits again. Hard limit of ${MAX_DIAGRAM_BUILD_ATTEMPTS} attempts per turn; if the final attempt is still rejected, stop calling the tool and summarize the remaining issues.
+- Accepted (ok: true): the user is already looking at the drawing, so don't describe it, list its parts or announce that it is drawn, updated or saved. Start with what the drawing can't tell them, in one short sentence, two at most: something you assumed, left out or could not do. If there is nothing new, say so in a few words; never repeat a limitation you already mentioned. Ask a question only when its answer would change the drawing. A flowchart result's shapes list how each node was drawn: if you mention a shape, go by them, not by the spec. Do not call a build tool again in the same turn, unless an accepted flowchart's issue hint asks for one more call: then make it as the hint says, with no text before it.
+- Not accepted (ok: false): write nothing to the user, repair every structured issue using its code, ref, message, and hint and every failed quality check using its code, refs, and message, then call the same tool again, corrected and complete. A rejected edit changed nothing, so send all its edits again. Hard limit of ${MAX_DIAGRAM_BUILD_ATTEMPTS} attempts per turn; if the final attempt is still rejected, stop calling the tool and tell the user which part of their request could not be drawn.
+- The user sees the drawing and your words, nothing else. Never mention tools, calls, checks, hints, limits, attempts, rejections, specs or ids to them.
 - Later change requests: when the latest saved diagram is a flowchart, call ${EDIT_FLOWCHART_TOOL} once, with every change the user asked for and no other; its latest result carries the saved document and its ids. Add, connect, rename or restyle nothing else. Use build_flowchart again only for a new flowchart. For any other diagram, call the same build tool with the complete revised spec, or another one when the user asks for another kind of diagram. A new turn may create one new accepted artifact.
 
 FLOWCHART CRAFT
@@ -59,14 +62,20 @@ ${SEQUENCE_CRAFT.join("\n")}
 
 VOICE: warm, concise, concrete. Short paragraphs, markdown only where it clarifies. You are a sketchbook companion, not a form.`;
 
+const LONGEST_NAME_ON_DIAGRAM = 28;
+
+/** "ALB" rather than "Elastic Load Balancing Application Load Balancer", which no node has room for. */
+const nameOnDiagram = ({ aliases = [], name }: OfferedLogo) =>
+	name.length > LONGEST_NAME_ON_DIAGRAM
+		? (aliases.find((alias) => alias.length <= LONGEST_NAME_ON_DIAGRAM) ?? name)
+		: name;
+
 /**
  * The per-request logo list follows the shared prompt's cache breakpoint. The breakpoint keeps
  * the prefix for an hour rather than five minutes: chats often resume after a pause longer than
  * five minutes, and rewriting the whole prefix then costs more than the dearer 1-hour write.
  */
-export function studioSystemPrompt(
-	logos: readonly { readonly name: string; readonly slug: string }[],
-): Prompt.Prompt {
+export function studioSystemPrompt(logos: readonly OfferedLogo[]): Prompt.Prompt {
 	return Prompt.make([
 		{
 			role: "system",
@@ -81,9 +90,9 @@ export function studioSystemPrompt(
 						content: [
 							"NODE LOGOS",
 							`- Logos for technologies the user named: ${logos
-								.map((logo) => `${logo.slug} (${logo.name})`)
+								.map((logo) => `${logo.slug} (${nameOnDiagram(logo)})`)
 								.join(", ")}.`,
-							"- In a flowchart, set logos: true and keep each technology's name in its node label; the logo follows the label.",
+							"- In a flowchart, set logos: true and keep each technology's name in its node label; the logo follows the label, also for a technology you add yourself.",
 							`- When a sequence participant is about one of these technologies, set its icon to { "slug": "<slug>" } with a slug from this list exactly, and keep the technology's name in its label. Leave icon off every other participant. Never invent a slug.`,
 						].join("\n"),
 					},
