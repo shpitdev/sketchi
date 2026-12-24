@@ -25,6 +25,7 @@ const appRoot = (project: WorkerProjectId) => `../apps/${project}`;
 // these another way: the theme through CSS, the card package through `sync-catalog-assets`.
 const extraUploadTriggers: Partial<Record<WorkerProjectId, readonly string[]>> = {
 	icons: ["../../packages/editor-surface/src/theme.css", "../../packages/social-card/src/**"],
+	studio: ["../../tools/build-config/client-server-boundary.ts"],
 };
 
 // A Worker Preview may not set a name, domains or workers.dev; its production parent keeps them.
@@ -48,7 +49,12 @@ const appProps = (input: AppsInput, project: WorkerProjectId, hostnames?: string
 		rootDir: appRoot(project),
 		main,
 		memo: {
-			include: ["**/*", "../../tools/build-config/**", ...(extraUploadTriggers[project] ?? [])],
+			include: [
+				"**/*",
+				"../../tsconfig.base.json",
+				"../../tools/build-config/!(client-server-boundary).ts",
+				...(extraUploadTriggers[project] ?? []),
+			],
 			// Setting `include` turns this off.
 			lockfile: true,
 		},
