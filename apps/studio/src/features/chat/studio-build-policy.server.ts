@@ -346,26 +346,32 @@ export function removeExtraPrimaryKeys(
 	return issues.length > 0 ? { spec: { ...spec, entities }, issues } : { spec, issues };
 }
 
-/** Gives a foreign key back the nullable mark that the user asked for and the call left out. */
-function keepNullableKeys(
+/** Makes a foreign key nullable, or required in a later turn, where the call missed that request. */
+function withStatedNullability(
 	spec: StudioBuildErInput["spec"],
 	userMessages: readonly string[],
 ): { readonly spec: StudioBuildErInput["spec"]; readonly issues: BuildIssue[] } {
 	const diagram = normalizeEr(spec);
 	const nullability = keyNullability(userMessages, diagram);
-	const kept: string[] = [];
+	const corrected: string[] = [];
 	const entities = spec.entities.map((authored, index) => {
 		const entity = diagram.entities[index];
 		if (!entity) return authored;
 		const fields = authored.fields.map((authoredField, position) => {
 			const field = entity.fields[position];
-			if (!field || field.nullable || !nullability.get(field)?.nullable) return authoredField;
-			kept.push(`${erEntityName(entity)}.${field.name}`);
-			return { ...field, nullable: true };
+			const { nullable: stated, since = 0 } = (field && nullability.get(field)) ?? {};
+			// A first request that calls a key required may still count zero or one.
+			const isOpen = stated === undefined || (!stated && since === 0);
+			if (!field || isOpen || stated === (field.nullable ?? false)) return authoredField;
+			corrected.push(
+				`${erEntityName(entity)}.${field.name} is ${stated ? "nullable" : "required"}`,
+			);
+			const { nullable: _nullable, ...required } = field;
+			return stated ? { ...field, nullable: true } : required;
 		});
 		return { ...authored, fields };
 	});
-	return kept.length === 0
+	return corrected.length === 0
 		? { spec, issues: [] }
 		: {
 				spec: { ...spec, entities },
@@ -375,8 +381,8 @@ function keepNullableKeys(
 						severity: "info",
 						stage: "input",
 						ref: { kind: "request", path: "spec.fields" },
-						message: "Your call left out that a foreign key is nullable, which the user asked for.",
-						hint: `Nullable in the saved diagram: ${kept.join(", ")}.`,
+						message: "Your call did not make a foreign key nullable or required as the user asked.",
+						hint: `In the saved diagram ${corrected.join("; ")}.`,
 					},
 				],
 			};
@@ -478,7 +484,7 @@ export function makeStudioErToolExecutor<E, R>(
 		ground: (input) => {
 			const typed = correctFieldTypes(input.spec, options.savedErDiagram, userMessages);
 			const keyed = removeExtraPrimaryKeys(typed.spec, userMessages);
-			const nullable = keepNullableKeys(keyed.spec, userMessages);
+			const nullable = withStatedNullability(keyed.spec, userMessages);
 			const corrected = correctCardinalities(
 				{ ...input, spec: nullable.spec },
 				userMessages,

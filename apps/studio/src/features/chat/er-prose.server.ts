@@ -18,7 +18,7 @@ const ASKS_ABOUT_MARKS =
 	/\b(?:marks?|markers?|circles?|bars?|visuals?|notation|cardinalit(?:y|ies))\b/iu;
 const ASKS_ABOUT_KEYS = /\b(?:keys?|[pf]ks?)\b/iu;
 const ASKS_ABOUT_CONSTRAINTS =
-	/\b(?:null(?:able)?|unique(?:ness)?|constraints?|suggest\w*|recommend\w*|improve\w*)\b/iu;
+	/\b(?:null(?:able)?|require[ds]?|mandatory|unique(?:ness)?|constraints?|suggest\w*|recommend\w*|improve\w*)\b/iu;
 const REFERS_BACK =
 	/^(?:(?:so|and|but|because) )?(?:that|this|it|they|these|those|which)\b|^(?:want|should|shall|would|do|can|could)\b.*\b(?:that|this|it|them|those|these)\b.*\?\s*$/iu;
 const SAYS_IT_AGREES =
@@ -47,12 +47,15 @@ const ASKS_ABOUT_THE_BUILD =
 	/\b(?:notices?|builds?|tool|calls?|results?|correct\w*|chang\w*|differ\w*|happen\w*|summar\w*)\b/iu;
 const TELLS_A_CHANGE =
 	/\b(?:add(?:ed|s)?|remov(?:ed|es)|dropped|now|kept|unchanged|updated|changed|saved)\b/iu;
-const DIAGRAM_PART = /\b(?:relationships?|entit(?:y|ies)|tables?|fields?|columns?|keys?)\b/iu;
+const DIAGRAM_PART =
+	/\b(?:canvas|relationships?|entit(?:y|ies)|tables?|fields?|columns?|keys?)\b/iu;
 const REPORT_WORDS = new Set(
-	"a an the i i've we we've you your it its is are was were be been has have had and or with to of in on as by from for both all each every other still also now new existing current so this that these those there no not any too well only just add added adds remove removed removes dropped keep kept keeps stay stays stayed remain remains unchanged same intact updated changed saved done draw drew drawn created made built include includes including contain contains consist consists show shows join joins joined link links linked connect connects connected relate relates related between through field fields column columns table tables entity entities relationship relationships label labels labeled labelled named called type types key keys foreign primary nullable required non-unique unique diagram schema erd er text date".split(
+	"a an the i i've we we've you your it its is are was were be been has have had and or with to of in on as by from for both all each every other still also now new existing current so this that these those there no not any too well only just add added adds remove removed removes dropped keep kept keeps stay stays stayed remain remains unchanged same intact updated changed saved done draw drew drawn created made built include includes including contain contains consist consists show shows join joins joined link links linked connect connects connected relate relates related between through field fields column columns table tables entity entities relationship relationships label labels labeled labelled named called type types key keys foreign primary nullable required non-unique unique diagram schema erd er text date canvas".split(
 		" ",
 	),
 );
+
+const NOTICE = /^[\s>*_-]*(?:warning|note)\b[*_]*:/iu;
 
 const wordsOf = (text: string): readonly string[] =>
 	text
@@ -61,13 +64,17 @@ const wordsOf = (text: string): readonly string[] =>
 		.replaceAll("’", "'")
 		.match(/[\p{L}\p{N}_][\p{L}\p{N}_'-]*/gu) ?? [];
 
-/** Removes sentences, and those after them that only make sense together with a removed one. */
+/**
+ * Removes sentences, and those after them that only make sense together with a removed one. The rest
+ * of a paragraph such as "Warning: ..." goes with its first sentence.
+ */
 function withoutSentences(
 	text: string,
 	isRemoved: (sentence: string) => boolean,
 	isAside: (sentence: string) => boolean = () => false,
 ): string {
 	let removedPrevious = false;
+	let inRemovedNotice = false;
 	const parts = text.split(CODE_BLOCK);
 	return parts
 		.map((part, index) => {
@@ -75,13 +82,31 @@ function withoutSentences(
 			if (isCode) return part;
 			const kept = part.replaceAll(SENTENCE, (sentence) => {
 				removedPrevious =
-					isRemoved(sentence) || (removedPrevious && REFERS_BACK.test(sentence.trim()));
+					inRemovedNotice ||
+					isRemoved(sentence) ||
+					(removedPrevious && REFERS_BACK.test(sentence.trim()));
+				inRemovedNotice =
+					removedPrevious && (inRemovedNotice || NOTICE.test(sentence)) && !sentence.includes("\n");
 				return removedPrevious || isAside(sentence) ? "" : sentence;
 			});
 			return withoutEmptyIntroductions(kept, index < parts.length - 1).trim();
 		})
 		.filter(Boolean)
 		.join("\n\n");
+}
+
+const COPIED_FROM = 0.65;
+const sentencesOf = (text: string): readonly string[] => text.match(SENTENCE) ?? [];
+
+/** How alike two sentences are, from 0 to 1, by the words they share. */
+function sharedWords(left: readonly string[], right: readonly string[]): number {
+	const rest = [...right];
+	const shared = left.filter((word) => {
+		const at = rest.indexOf(word);
+		if (at >= 0) rest.splice(at, 1);
+		return at >= 0;
+	}).length;
+	return left.length + right.length === 0 ? 0 : (2 * shared) / (left.length + right.length);
 }
 
 /**
@@ -92,6 +117,7 @@ export function withoutBuildTalk(about: {
 	readonly names: readonly string[];
 	readonly asks: readonly string[];
 	readonly report: string;
+	readonly isSpecific: boolean;
 }): (text: string) => string {
 	const names = new Set(about.names.flatMap(wordsOf));
 	const isName = (word: string) => names.has(word) || names.has(`${word}s`);
@@ -105,6 +131,7 @@ export function withoutBuildTalk(about: {
 	const isRepeated = (sentence: string) => {
 		const words = wordsOf(sentence);
 		return (
+			about.isSpecific &&
 			reported.size > 0 &&
 			(words.some(isName) || DIAGRAM_PART.test(sentence)) &&
 			words.every(
@@ -114,10 +141,24 @@ export function withoutBuildTalk(about: {
 			(TELLS_A_CHANGE.test(sentence) || !words.some((word) => asked.has(word)))
 		);
 	};
+	const statements = sentencesOf(about.report).map(wordsOf);
+	/** The model copies earlier replies. Beside an answer only full copies and warnings go. */
+	const isCopied = (sentence: string) => {
+		const words = wordsOf(sentence);
+		return statements.some((statement) => {
+			const alike = sharedWords(words, statement);
+			return (about.asks.length > 0 && !NOTICE.test(sentence)) || words.length < 5
+				? alike === 1
+				: alike >= COPIED_FROM;
+		});
+	};
 	return (text) =>
 		asksAboutTheBuild
-			? text
-			: withoutSentences(text, (sentence) => isAboutTheBuild(sentence) || isRepeated(sentence));
+			? withoutSentences(text, isCopied)
+			: withoutSentences(
+					text,
+					(sentence) => isCopied(sentence) || isAboutTheBuild(sentence) || isRepeated(sentence),
+				);
 }
 
 /** Removes introductions such as "The tables connect like this:" whose list is gone. */

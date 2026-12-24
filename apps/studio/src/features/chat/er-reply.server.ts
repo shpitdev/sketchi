@@ -16,6 +16,7 @@ import {
 	foreignKeyRoles,
 	allows,
 	asksForWords,
+	entityPattern,
 	type EndCardinalities,
 	isPlural,
 	isUniqueColumn,
@@ -198,8 +199,15 @@ function nullableKeyWarning(
 		if (!holder || !referenced || !field?.nullable || field.pk || atOther !== "one") continue;
 		const [row, one] = [holder, referenced].map((entity) => plainText(erEntityName(entity)));
 		const role = foreignKeyRoles(diagram).find((key) => key.field === field)?.name;
+		const isNoun =
+			role !== undefined && !/(?:^|[\s_-])(?:by|to|from|of|for|in|at|on|with)$/iu.test(role);
+		const isTable = new RegExp(
+			`^${entityPattern(referenced)}(?:[\\s_-]*(?:id|uuid|key|fk))?$`,
+			"iu",
+		).test(field.name);
+		const missing = isNoun ? plainText(role) : isTable ? one : `${one} in ${plainText(field.name)}`;
 		const required = holder === referenced ? `at the ${plainText(other)} end` : `${one} per ${row}`;
-		return `Warning: ${columnName(holder, field)} is nullable, so ${row} rows can have no ${role ? plainText(role) : one}. This conflicts with exactly one ${required}. The diagram shows both. To require one, make ${columnName(holder, field)} required. To allow none, change that end to zero or one.`;
+		return `Warning: ${columnName(holder, field)} is nullable, so ${row} rows can have no ${missing}. This conflicts with exactly one ${required}. The diagram shows both. To require one, make ${columnName(holder, field)} required. To allow none, change that end to zero or one.`;
 	}
 	return undefined;
 }
@@ -432,7 +440,8 @@ export function erReply(
 			...diagram.relationships.map(({ label }) => label ?? ""),
 		],
 		asks: user.asks,
-		report: isSpecific ? statement : "",
+		report: statement,
+		isSpecific,
 	});
 	return {
 		preamble: beforeBuild(user.asks, withoutClaims),
