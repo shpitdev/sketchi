@@ -1,6 +1,12 @@
 import type { CanvasPoint } from "@sketchi/drawing";
 
-import { clearLabelPlace, isClear, type LabelSurroundings, overlaps } from "./clear-label-place";
+import {
+	clearLabelPlace,
+	isClear,
+	isTightTo,
+	type LabelSurroundings,
+	overlaps,
+} from "./clear-label-place";
 import {
 	anchoredOnRoute,
 	isOnRoute,
@@ -9,7 +15,13 @@ import {
 	type Route,
 } from "./connector-routes";
 import { isRing } from "./end-marks";
-import { anchorOnRoute, isPutByHand, placedLabel, unclearedLabel } from "./label-places";
+import {
+	anchorOnRoute,
+	isPlacedForReader,
+	isPutByHand,
+	placedLabel,
+	unclearedLabel,
+} from "./label-places";
 import { nativeLabelCenter } from "./native-arrow-labels";
 import {
 	angleOf,
@@ -148,12 +160,16 @@ function surroundingsOf(
 	}
 	const met = isOnLine ? arrows.filter(({ id }) => id !== arrow.id) : arrows;
 	return {
+		rings: [],
 		shapes: [...covered, ...met.flatMap(({ id }) => heads.get(id) ?? [])],
 		routes: [...panels, ...met.map((other) => (other.id === arrow.id ? route : routeOf(other)))],
 	};
 }
 
-/** The arrows whose loose labels one of these rings is on now and was not on in `before`. */
+/**
+ * The arrows whose loose labels one of these rings is on now and was not on in `before`. A label
+ * nobody put by hand counts also when the ring is only tight to it.
+ */
 export function arrowsUnderRings(
 	scene: DrawingScene,
 	before: DrawingScene,
@@ -165,12 +181,19 @@ export function arrowsUnderRings(
 		return old && isSamePlace(old, ring) ? [] : [{ now: boxOf(ring), was: old && boxOf(old) }];
 	});
 	if (rings.length === 0) return [];
-	return scene.elements.filter(isArrow).flatMap(({ id }) => {
+	return scene.elements.filter(isArrow).flatMap((arrow) => {
+		const { id } = arrow;
 		const label = labelOf(scene, id);
 		if (!label || containerIdOf(label) !== undefined || isHeld(scene, label)) return [];
 		const old = elementById(before, label.id);
+		const meets = rings.some(({ now }) => isTightTo(boxOf(label), now))
+			? isPlacedForReader(arrow, label)
+				? isTightTo
+				: overlaps
+			: undefined;
+		if (!meets) return [];
 		const isNewlyUnder = rings.some(
-			({ now, was }) => overlaps(boxOf(label), now) && !(old && was && overlaps(boxOf(old), was)),
+			({ now, was }) => meets(boxOf(label), now) && !(old && was && meets(boxOf(old), was)),
 		);
 		return isNewlyUnder ? [id] : [];
 	});
@@ -209,6 +232,7 @@ export function withLabelsClear(
 			)
 			.map((element) => [element.id, outlinedBoxOf(element)]),
 	);
+	const rings = scene.elements.filter(isRing).map(boxOf);
 	const heads = new Map(arrows.map((arrow) => [arrow.id, arrowheadBoxes(arrow)]));
 	const cleared = new Map<string, SceneElement>();
 	for (const { arrow, label } of labels) {
@@ -224,7 +248,10 @@ export function withLabelsClear(
 			selfCallAnchor && isClear(box, surroundingsOf(coverable, arrow, uncounted, true, route));
 		const place = staysPut
 			? middleOfBox(box)
-			: clearLabelPlace(box, route, surroundingsOf(coverable, arrow, uncounted, isOnLine, route));
+			: clearLabelPlace(box, route, {
+					...surroundingsOf(coverable, arrow, uncounted, isOnLine, route),
+					rings: !old || !was || isPlacedForReader(was, old) ? rings : [],
+				});
 		const anchor =
 			selfCallAnchor ??
 			(old && was ? anchorOnRoute(scene, was, old, route) : labelAnchor(route, box));

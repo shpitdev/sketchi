@@ -220,6 +220,8 @@ function flaws(scene: CanvasSpec) {
 }
 
 const LABEL_GAP = 2;
+/** From a ring to a label moved off it: half the ring's stroke and 5 px of clear space or more. */
+const RING_GAP = 7;
 
 type Box = Pick<OptionalRing, "height" | "width" | "x" | "y">;
 
@@ -246,7 +248,7 @@ function clearOfRings(
 	const isClear = (at: TextSceneElement) => {
 		const box = boxOfLabel(at, LABEL_GAP);
 		return (
-			!isCovered(box) &&
+			!isCovered(boxOfLabel(at, RING_GAP)) &&
 			!others.some((other) => overlaps(box, other)) &&
 			!arrows.some((arrow) => {
 				const near = arrow === own ? box : boxOfLabel(at, MARK_REACH);
@@ -258,7 +260,7 @@ function clearOfRings(
 	};
 	const levels = [own.points[0].y, own.points.at(-1)!.y];
 	const [top, bottom] = [Math.min(...levels), Math.max(...levels)];
-	const outside = RING_SIZE / 2 + LABEL_GAP + 1 + boxOfLabel(label).height / 2;
+	const outside = RING_SIZE / 2 + RING_GAP + boxOfLabel(label).height / 2;
 	return (
 		[(top + bottom) / 2, top - outside, bottom + outside]
 			.map((y) => ({ ...label, y }))

@@ -18,10 +18,16 @@ const SIDESTEP_COST = 2;
 /** Away from its own line, a label this close to another connector reads as that one's. */
 const BESIDE_ANOTHER = 10;
 const MISREADING = 120;
+/** From a label to a ring: half its stroke and 5 px of clear space. */
+const RING_ROOM = 6;
+/** Room beside a ring is worth a short move, but never covering something. */
+const TIGHT = 40;
 
 /** What a connector's label should not cover. */
 export interface LabelSurroundings {
 	readonly shapes: readonly OutlinedBox[];
+	/** Those of the shapes that are rings to leave clear space beside. */
+	readonly rings: readonly Box[];
 	/** Lines to keep off; the label's own is the very route its place is looked for on. */
 	readonly routes: readonly Route[];
 }
@@ -57,7 +63,15 @@ function passesThrough(from: CanvasPoint, to: CanvasPoint, box: Box): boolean {
 const crosses = (route: Route, box: Box) =>
 	route.slice(1).some((to, index) => passesThrough(route[index]!, to, box));
 
-const within = (area: Box, { routes, shapes }: LabelSurroundings): LabelSurroundings => ({
+export function isTightTo(label: Box, ring: Box): boolean {
+	const { x, y } = middleOfBox(ring);
+	const across = Math.max(label.x - x, x - label.x - label.width, 0);
+	const down = Math.max(label.y - y, y - label.y - label.height, 0);
+	return Math.hypot(across, down) < ring.width / 2 + RING_ROOM;
+}
+
+const within = (area: Box, { rings, routes, shapes }: LabelSurroundings): LabelSurroundings => ({
+	rings: rings.filter((ring) => overlaps(area, ring)),
 	shapes: shapes.filter((shape) => entersOutline(area, shape)),
 	routes: routes.filter((route) => crosses(route, area)),
 });
@@ -106,12 +120,24 @@ const spotsBeyond = (route: Route): Spot[] =>
 
 /**
  * Where a label goes: where it is, or if it covers something there, the nearest place by its
- * route that covers the fewest. It keeps its distance from the line when it can.
+ * route that covers the fewest. It keeps its distance from the line when it can. From there it is
+ * nudged off a ring it is tight to, if that takes only a short move.
  */
 export function clearLabelPlace(label: Box, route: Route, around: LabelSurroundings): CanvasPoint {
+	const place = nearestPlace(label, route, { ...around, rings: [] });
+	const placed = centredOn(place, label);
+	return around.rings.some((ring) => isTightTo(placed, ring))
+		? nearestPlace(placed, route, around)
+		: place;
+}
+
+function nearestPlace(label: Box, route: Route, around: LabelSurroundings): CanvasPoint {
 	const from = middleOfBox(label);
 	const covered = countWithin(grown(label, CLEARANCE), around);
-	if (covered === 0) return from;
+	const tightTo = (box: Box, rings: readonly Box[]) =>
+		rings.filter((ring) => isTightTo(box, ring)).length;
+	const tight = tightTo(label, around.rings);
+	if (covered + tight === 0) return from;
 	const { along: nearest, length, offset, upright: isBesideUpright } = nearestOnRoute(route, from);
 	const besideRun = distancesNear(nearest, length).map((along): Spot => {
 		const { point, upright } = pointAlong(route, along);
@@ -134,7 +160,10 @@ export function clearLabelPlace(label: Box, route: Route, around: LabelSurroundi
 	};
 	const reach = FARTHEST_SIDESTEP + SIDESTEP + BREATHING_ROOM + Math.max(label.width, label.height);
 	const near = within(grown(tried, reach), around);
-	let best = { cost: covered * COVERING, place: from };
+	// Only a label that covers nothing is weighed against its crowding; any other has to move.
+	const crowdedHere = covered > 0 ? 0 : countWithin(grown(label, BREATHING_ROOM), around);
+	const cost = covered * COVERING + tight * TIGHT + crowdedHere * CROWDING;
+	let best = { cost, place: from };
 	const isBesideAnother = (box: Box) =>
 		near.routes.some((other) => other !== route && crosses(other, grown(box, BESIDE_ANOTHER)));
 	const consider = (place: CanvasPoint, sidestepCost: number) => {
@@ -148,6 +177,7 @@ export function clearLabelPlace(label: Box, route: Route, around: LabelSurroundi
 			leastCost +
 			covering * COVERING +
 			crowded * CROWDING +
+			tightTo(box, near.rings) * TIGHT +
 			(sidestepCost > 0 && isBesideAnother(box) ? MISREADING : 0);
 		if (cost < best.cost) best = { cost, place };
 	};
