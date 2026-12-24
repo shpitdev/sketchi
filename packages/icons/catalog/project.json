@@ -12,6 +12,13 @@
 				"command": "effect-tsgo tsc@7.0.2 -p packages/icons/catalog/tsconfig.lib.json && jiti packages/icons/catalog/scripts/build-node-logos.ts && jiti packages/icons/catalog/scripts/build-native-icons.ts"
 			}
 		},
+		"refresh-lucide": {
+			"executor": "nx:run-commands",
+			"cache": false,
+			"options": {
+				"command": "jiti packages/icons/catalog/scripts/refresh-lucide.ts"
+			}
+		},
 		"generate-catalog": {
 			"executor": "nx:run-commands",
 			"dependsOn": ["^build"],

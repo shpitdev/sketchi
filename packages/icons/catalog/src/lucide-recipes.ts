@@ -1,6 +1,10 @@
+import { Schema } from "effect";
 import { SVGPathData, SVGPathDataTransformer } from "svg-pathdata";
 
-export type LucideIconNode = readonly (readonly [string, Readonly<Record<string, string>>])[];
+export const LucideIconNode = Schema.Array(
+	Schema.Tuple([Schema.String, Schema.Record(Schema.String, Schema.String)]),
+);
+type LucideIconNode = typeof LucideIconNode.Type;
 
 type Point = readonly [number, number];
 
