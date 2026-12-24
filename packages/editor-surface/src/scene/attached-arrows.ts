@@ -19,6 +19,7 @@ import {
 	type Ends,
 	followedRoute,
 	type LabelAnchor,
+	labelAnchor,
 	labelAnchorAt,
 	type Line,
 	lineOf,
@@ -31,11 +32,12 @@ import {
 	type Surroundings,
 } from "./connector-routes";
 import { withEndMarksOnArrows } from "./end-marks";
-import { labelInPlace, unclearedLabel } from "./label-places";
+import { isPutByHand, labelInPlace, unclearedLabel } from "./label-places";
 import {
 	endlessRow,
 	isLoop,
 	loopOn,
+	loopSide,
 	messageRoutes,
 	roomyRow,
 	rowsWithin,
@@ -61,6 +63,7 @@ import {
 	type DrawingScene,
 	elementById,
 	angleOf,
+	ARROW_ENDS,
 	isActivation,
 	isArrow,
 	isHeld,
@@ -436,12 +439,6 @@ export function loopHeldBy(
 	);
 }
 
-/** The middle of the side of a self-call's loop that its label stands beside. */
-const loopSide = (route: Route): CanvasPoint => ({
-	x: Math.max(...route.map(({ x }) => x)),
-	y: (route[0]!.y + route.at(-1)!.y) / 2,
-});
-
 export function isOnOneParticipant({ end, start }: Joined): boolean {
 	const headerId = start && sequenceHeaderIdOf(start);
 	return headerId !== undefined && end !== undefined && headerId === sequenceHeaderIdOf(end);
@@ -707,6 +704,29 @@ function placeDetours(
 	return left;
 }
 
+/** Carries each label somebody put on a bar its own message joins along with that bar. */
+function placeLabelsOnBars(
+	scene: DrawingScene,
+	arrows: readonly Following[],
+	placed: Map<string, SceneElement>,
+	selfCallAnchors: Map<string, LabelAnchor>,
+): void {
+	for (const { arrow, now, was } of arrows) {
+		const [label, drawn] = [looseLabelOf(scene, arrow.id), placed.get(arrow.id)];
+		if (!label || !drawn || !joinsSequence(now) || !isPutByHand(arrow, label)) continue;
+		const shifts = ARROW_ENDS.flatMap((end) => {
+			const bar = was[end];
+			const isUnder = bar && isActivation(bar) && overlaps(boxOf(label), boxOf(bar));
+			return (isUnder && carriedBy(bar, now[end], NOWHERE)) || [];
+		});
+		const shift = shifts.find((by) => !isSamePoint(by, NOWHERE)) ?? shifts[0];
+		if (!shift) continue;
+		const carried = shifted(label, shift);
+		placed.set(label.id, carried);
+		selfCallAnchors.set(arrow.id, labelAnchor(routeOf(drawn), boxOf(carried)));
+	}
+}
+
 /** Moves arrows and their labels to where the shapes of `after` have gone since `before`. */
 export function withArrowsFollowing(
 	before: DrawingScene,
@@ -747,6 +767,7 @@ export function withArrowsFollowing(
 	const selfCallAnchors = new Map<string, LabelAnchor>();
 	const others = placeMessages(after, rerouted, placed, selfCallAnchors);
 	if (others.length > 0) reroute(before, after, others, placed);
+	placeLabelsOnBars(after, others, placed, selfCallAnchors);
 	const detours = placeDetours(after, stillMet, placed);
 	for (const { arrow } of passedOver) {
 		const isRedrawn = placed.has(arrow.id) && placed.get(arrow.id) !== arrow;

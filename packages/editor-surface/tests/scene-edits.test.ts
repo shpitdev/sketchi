@@ -529,16 +529,38 @@ describe("cutting one bar of a self-message and pasting it back", () => {
 		}
 	});
 
-	it.each(cases)("keeps the label of %s where a person put it when %s is cut", (messageId, bar) => {
-		const labelId = labelOf(original, messageId)!.id;
-		const placed = moveLabel(original, labelId, { x: 1500, y: 0 });
-		const { pasted, scene } = putBack(placed, bar);
-		const moved = nudged(scene, pasted, 5, 0);
-		const [was, back, is] = [placed, scene, moved].map((drawing) =>
-			boxOf(elementById(drawing, labelId)!),
-		);
-		expect(Math.hypot(back!.x - was!.x - 24, back!.y - was!.y - 24)).toBeLessThan(0.5);
-		expect(Math.hypot(is!.x - back!.x, is!.y - back!.y)).toBeLessThan(6);
+	it.each([
+		...cases.map(([messageId, bar]) => [messageId, bar, "in open space", 1500, 0] as const),
+		["arrow:validate", "node:idp:lifeline:activation:validate", "down its loop", 0, 5],
+		["arrow:validate", "node:idp:lifeline:activation:sign-in", "onto that bar", -60, -35],
+	] as const)(
+		"moves the label of %s with %s when a person put it %s",
+		(messageId, bar, _where, x, y) => {
+			const labelId = labelOf(original, messageId)!.id;
+			const placed = moveLabel(original, labelId, { x, y });
+			const { pasted, scene } = putBack(placed, bar);
+			const moved = nudged(scene, pasted, 5, 0);
+			const [was, back, is] = [placed, scene, moved].map((drawing) =>
+				boxOf(elementById(drawing, labelId)!),
+			);
+			expect(Math.hypot(back!.x - was!.x - 24, back!.y - was!.y - 24)).toBeLessThan(0.5);
+			expect(Math.hypot(is!.x - back!.x, is!.y - back!.y)).toBeLessThan(6);
+		},
+	);
+
+	it("carries a label a person put on a bar along with that bar", () => {
+		const labelId = labelOf(original, "arrow:validate")!.id;
+		const placed = moveLabel(original, labelId, { x: -60, y: -35 });
+		let { pasted, scene } = putBack(placed, "node:idp:lifeline:activation:sign-in");
+		const fromBar = () => {
+			const [label, bar] = [labelId, pasted].map((id) => boxOf(elementById(scene, id)!));
+			return [label!.x - bar!.x, label!.y - bar!.y].map(Math.round);
+		};
+		const put = fromBar();
+		for (let press = 0; press < 4; press += 1) {
+			scene = nudged(scene, pasted, 25, 0);
+			expect(fromBar()).toEqual(put);
+		}
 	});
 });
 

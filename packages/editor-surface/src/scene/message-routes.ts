@@ -49,6 +49,12 @@ export const isLoop = (route: Route, ends: Ends) => {
 	);
 };
 
+/** The middle of the side of a self-call's loop that its label stands beside. */
+export const loopSide = (route: Route): CanvasPoint => ({
+	x: Math.max(...route.map(({ x }) => x)),
+	y: (route[0]!.y + route.at(-1)!.y) / 2,
+});
+
 /** How far down each end of a message sits, or undefined for a route a person has bent. */
 function heightsOf(message: FollowingMessage): Pair | undefined {
 	const { before, route } = message;
