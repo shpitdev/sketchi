@@ -1,31 +1,31 @@
 "use client";
 
-import { lazyRouteComponent } from "@tanstack/react-router";
-import { Suspense } from "react";
+import { useAtom, useAtomValue } from "@effect/atom-react";
+import { cn } from "@sketchi/ui/lib/utils";
+import { Effect } from "effect";
+import { AsyncResult, Atom } from "effect/reactivity";
 import type { StreamdownProps } from "streamdown";
 
-function UnformattedMessage({ children }: StreamdownProps) {
-  return (
-    <details>
-      <summary>Formatting unavailable. Show plain text</summary>
-      <div className="whitespace-pre-wrap wrap-anywhere">{children}</div>
-    </details>
-  );
-}
+const renderer = Atom.fn(() =>
+  Effect.tryPromise(() => import("./markdown-renderer"))
+).pipe(Atom.keepAlive);
 
-const Renderer = lazyRouteComponent(
-  () => import("./markdown-renderer").catch(() => ({ MarkdownRenderer: UnformattedMessage })),
-  "MarkdownRenderer"
-);
-
-export function preloadMarkdown() {
-  void Renderer.preload?.();
+export function usePreloadMarkdown() {
+  const [current, load] = useAtom(renderer);
+  return () => {
+    if (!current.waiting && !AsyncResult.isSuccess(current)) load();
+  };
 }
 
 export function Markdown(props: StreamdownProps) {
+  const current = useAtomValue(renderer);
+  if (AsyncResult.isSuccess(current)) {
+    return <current.value.MarkdownRenderer {...props} />;
+  }
+
   return (
-    <Suspense fallback={<span className="studio__thinking">Sketching…</span>}>
-      <Renderer {...props} />
-    </Suspense>
+    <div className={cn("whitespace-pre-wrap wrap-anywhere", props.className)}>
+      {props.children}
+    </div>
   );
 }

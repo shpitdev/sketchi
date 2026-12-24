@@ -11,7 +11,7 @@ import {
 	ConversationContent,
 	ConversationScrollButton,
 } from "@/components/ai-elements/conversation";
-import { preloadMarkdown } from "@/components/ai-elements/markdown";
+import { usePreloadMarkdown } from "@/components/ai-elements/markdown";
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
 import { Reasoning, ReasoningContent, ReasoningTrigger } from "@/components/ai-elements/reasoning";
 import { StudioHeader } from "@/components/studio-header";
@@ -170,10 +170,11 @@ function StudioRoute() {
 	const { build, busy, continued, error, messages, showVersion, status, stop, submit } =
 		useStudioChat();
 
-	const send = (text: string) => {
-		const trimmed = text.trim();
-		if (trimmed && !busy) {
-			submit(trimmed);
+	const preloadMarkdown = usePreloadMarkdown();
+	const send = (message: string | { retry: true }) => {
+		const request = typeof message === "string" ? message.trim() : message;
+		if (request && !busy) {
+			submit(request);
 			preloadMarkdown();
 		}
 	};
@@ -314,7 +315,7 @@ function StudioRoute() {
 								{error ?? null}
 							</p>
 							{error ? (
-								<Button onClick={() => submit({ retry: true })} size="sm" variant="outline">
+								<Button onClick={() => send({ retry: true })} size="sm" variant="outline">
 									Try again
 								</Button>
 							) : null}
