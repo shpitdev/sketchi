@@ -4,6 +4,7 @@ import { sankeyBuild } from "./build";
 import { alwaysRenders } from "../../build/family-build-steps";
 import { isStructurallyValidSankeyMark, renderSankeyDiagram } from "./render";
 import { canonicalFamily, family, withoutTag } from "../../build/family-descriptor";
+import { writtenParts } from "../../build/written-parts";
 
 export const sankeyDescriptor = family({
 	operation: "buildSankey",
@@ -20,5 +21,5 @@ export const sankeyDescriptor = family({
 		toSpec: withoutTag,
 	}),
 	docs: sankeyFamilyDocs,
-	toolLabels: (spec) => spec.nodes.map((node) => node.label),
+	writtenParts: (spec) => writtenParts(spec["nodes"]),
 });

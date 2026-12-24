@@ -6,6 +6,7 @@ import type { CoverageIssue } from "../families/request-coverage";
 import type { BuildIssue } from "./build-issue";
 import type { familyBuildPipeline } from "./family-build-pipeline";
 import type { DiagramCounts } from "./quality-report";
+import { writtenField, writtenName, type WrittenSpec } from "./written-parts";
 
 type CanvasNodeInput = Extract<CanvasInput["elements"][number], { readonly type: "node" }>;
 type CanvasRoles = Readonly<Record<string, (scene: CanvasInput, node: CanvasNodeInput) => boolean>>;
@@ -146,12 +147,11 @@ export function family<
 >(
 	definition: F & {
 		readonly build: ReturnType<typeof familyBuildPipeline<D, N, C, E, S, T, P, Name, R>>;
-		readonly toolLabels: (spec: T["Type"]) => readonly string[];
+		readonly writtenParts: (spec: WrittenSpec) => readonly unknown[];
 	},
 ) {
 	const build = definition.build;
 	const contracts = build.contracts;
-	const decodeToolSpec = Schema.decodeUnknownResult(contracts.tool);
 	const type: F["type"] = definition.type;
 	const document = Schema.Struct({ type: Schema.Literal(type), spec: contracts.document });
 	const familyCoverage: FamilyCoverage | undefined = definition.coverage;
@@ -171,9 +171,12 @@ export function family<
 		coverage: familyCoverage,
 		studioInput: contracts.toolInput,
 		toolPart: `tool-${definition.docs.toolName}` as const,
+		/** Names of the parts in a call's input, also while the model is still writing it. */
 		toolLabels: (input: unknown): readonly string[] => {
-			const decoded = decodeToolSpec(Predicate.isObject(input) ? input["spec"] : undefined);
-			return Result.isSuccess(decoded) ? definition.toolLabels(decoded.success) : [];
+			const spec = writtenField(input, "spec");
+			return Predicate.isObject(spec)
+				? definition.writtenParts(spec).flatMap((part) => writtenName(part) ?? [])
+				: [];
 		},
 		counts: definition.canonical.counts,
 		prepare: build.prepare,

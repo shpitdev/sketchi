@@ -4,6 +4,7 @@ import { renderOrgChartDiagram } from "./render";
 import { orgChartBuild } from "./build";
 import { alwaysRenders } from "../../build/family-build-steps";
 import { canonicalFamily, family, withoutTag } from "../../build/family-descriptor";
+import { writtenParts } from "../../build/written-parts";
 
 export const orgChartDescriptor = family({
 	operation: "buildOrgChart",
@@ -19,5 +20,5 @@ export const orgChartDescriptor = family({
 		toSpec: withoutTag,
 	}),
 	docs: orgChartFamilyDocs,
-	toolLabels: (spec) => spec.people.map((person) => person.name),
+	writtenParts: (spec) => writtenParts(spec["people"]),
 });

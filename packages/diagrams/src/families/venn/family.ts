@@ -4,6 +4,7 @@ import * as vennFamily from "./document";
 import { alwaysRenders } from "../../build/family-build-steps";
 import { isStructurallyValidVennSet, renderVennDiagram } from "./render";
 import { canonicalFamily, family, withoutTag } from "../../build/family-descriptor";
+import { writtenParts } from "../../build/written-parts";
 
 export const vennDiagramDescriptor = family({
 	operation: "buildVennDiagram",
@@ -20,5 +21,5 @@ export const vennDiagramDescriptor = family({
 		toSpec: withoutTag,
 	}),
 	docs: vennFamilyDocs,
-	toolLabels: (spec) => spec.sets.map((set) => set.label),
+	writtenParts: (spec) => writtenParts(spec["sets"]),
 });

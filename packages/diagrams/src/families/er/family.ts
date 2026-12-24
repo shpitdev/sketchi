@@ -9,6 +9,7 @@ import {
 } from "./render";
 import { erCoverage } from "./coverage";
 import { canonicalFamily, coverage, family, withoutTag } from "../../build/family-descriptor";
+import { writtenParts } from "../../build/written-parts";
 
 export const erDiagramDescriptor = family({
 	operation: "buildErDiagram",
@@ -29,5 +30,5 @@ export const erDiagramDescriptor = family({
 	}),
 	coverage: coverage(erFamily.erDiagramType, erCoverage),
 	docs: erFamilyDocs,
-	toolLabels: (spec) => spec.entities.map((entity) => entity.name ?? entity.id),
+	writtenParts: (spec) => writtenParts(spec["entities"]),
 });

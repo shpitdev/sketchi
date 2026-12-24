@@ -9,6 +9,7 @@ import {
 } from "./render";
 import { sequenceCoverage } from "./coverage";
 import { canonicalFamily, coverage, family, withoutTag } from "../../build/family-descriptor";
+import { writtenParts } from "../../build/written-parts";
 
 export const sequenceDiagramDescriptor = family({
 	operation: "buildSequenceDiagram",
@@ -29,5 +30,5 @@ export const sequenceDiagramDescriptor = family({
 	}),
 	coverage: coverage(sequenceFamily.sequenceDiagramType, sequenceCoverage),
 	docs: sequenceFamilyDocs,
-	toolLabels: (spec) => spec.participants.map((participant) => participant.label),
+	writtenParts: (spec) => writtenParts(spec["participants"]),
 });
