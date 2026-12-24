@@ -1,13 +1,4 @@
-@import "../../../../packages/ui/src/styles.css";
-
-@source "../";
-@source not "../**/tests/**";
-@source not "../**/*.{spec,test}.{js,jsx,ts,tsx}";
-@source not "../**/*.stories.tsx";
-
-@theme {
-	--breakpoint-nav: 860px;
-}
+@import "../../../../packages/editor-surface/src/theme.css";
 
 :root {
 	--type-display: clamp(36px, 4.4vw, 54px);
@@ -16,13 +7,263 @@
 	--type-body: 16px;
 	--type-label: 15px;
 	--type-meta: 13px;
+	-webkit-text-size-adjust: 100%;
 }
 
-/* Preflight strips link underlines. Restore the browser default for links in
-   running text; components that style their own links set it themselves. */
-@layer base {
-	a:not([data-slot]) {
-		text-decoration: underline;
+* {
+	margin: 0;
+	padding: 0;
+}
+
+ol,
+ul {
+	list-style: none;
+}
+
+img,
+svg {
+	display: block;
+}
+
+img {
+	height: auto;
+}
+
+code,
+pre {
+	font-family: var(--font-mono);
+	font-size: 1em;
+}
+
+button {
+	background: none;
+	border: 0;
+	color: inherit;
+	font: inherit;
+}
+
+:focus-visible {
+	outline-color: var(--accent);
+}
+
+.sr-only {
+	clip-path: inset(50%);
+	height: 1px;
+	overflow: hidden;
+	position: absolute;
+	white-space: nowrap;
+	width: 1px;
+}
+
+.button {
+	align-items: center;
+	border: 0 solid var(--line);
+	border-radius: 10px;
+	cursor: default;
+	display: inline-flex;
+	flex: none;
+	font-size: 14px;
+	font-weight: 500;
+	gap: 8px;
+	justify-content: center;
+	line-height: 20px;
+	text-decoration: none;
+	transition: 0.16s var(--ease);
+	transition-property: background-color, border-color, color, translate;
+	white-space: nowrap;
+}
+
+.button:focus-visible {
+	border-color: var(--accent);
+	outline: 3px solid color-mix(in oklab, var(--accent) 50%, transparent);
+}
+
+.button--brand {
+	background: var(--accent-strong);
+	box-shadow: 0 8px 20px rgb(111 84 98 / 0.28);
+	color: var(--card);
+}
+
+.button--brand:hover {
+	translate: 0 -2px;
+}
+
+.button--brand:active {
+	translate: none;
+}
+
+.button--outline {
+	background: var(--paper);
+	border-width: 1px;
+	box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+}
+
+.button--outline:hover {
+	background: var(--accent-wash);
+	color: var(--accent-ink);
+}
+
+.button--code {
+	block-size: 32px;
+	color: color-mix(in oklab, var(--code-ink) 70%, transparent);
+	inline-size: 32px;
+}
+
+.button--code:hover {
+	background: color-mix(in oklab, var(--code-ink) 10%, transparent);
+	color: var(--code-ink);
+}
+
+.button--code:focus-visible {
+	outline-color: color-mix(in oklab, var(--code-ink) 40%, transparent);
+}
+
+.button--lg {
+	block-size: 40px;
+	padding-inline: 24px;
+}
+
+.button--xl {
+	block-size: 46px;
+	border-radius: var(--r-sm);
+	font-size: 15px;
+	font-weight: 700;
+	line-height: 24px;
+	padding-inline: 20px;
+}
+
+/* Icons and brand marks are masks filled with the text color, so they follow hover, the dark
+   footer and high-contrast themes. npm's square tile does not survive that (its n is a knockout, so
+   masking it leaves a bare frame), so npm uses its wordmark at its natural 780:250 aspect. */
+.icon,
+.gh-mark,
+.npm-mark {
+	background: currentColor;
+	display: inline-block;
+	flex: none;
+	mask: center / contain no-repeat;
+}
+
+@media (forced-colors: active) {
+	.icon,
+	.gh-mark,
+	.npm-mark {
+		background: CanvasText;
+	}
+}
+
+.icon {
+	block-size: 16px;
+	inline-size: 16px;
+}
+
+.icon--book-open {
+	mask-image: url("../../../../packages/ui/icons/book-open.svg");
+}
+
+.icon--shapes {
+	mask-image: url("../../../../packages/ui/icons/shapes.svg");
+}
+
+.gh-mark {
+	block-size: 20px;
+	inline-size: 20px;
+	mask-image: url("/brand/github.svg");
+}
+
+.npm-mark {
+	block-size: 18px;
+	inline-size: 46px;
+	mask-image: url("/brand/npm-wordmark.svg");
+}
+
+.npm-mark--sm {
+	block-size: 15px;
+	inline-size: 38px;
+}
+
+.sketchi-wordmark {
+	fill: currentColor;
+	flex: none;
+}
+
+.site-footer .sketchi-wordmark {
+	block-size: 28px;
+	inline-size: auto;
+}
+
+.badge {
+	border: 1px solid var(--line);
+	border-radius: 999px;
+	font-size: 12px;
+	font-weight: 500;
+	line-height: 16px;
+	padding: 2px 8px;
+	white-space: nowrap;
+}
+
+[data-tooltip] {
+	position: relative;
+}
+
+@media (hover) {
+	[data-tooltip]:is(:hover, :focus-visible)::before,
+	[data-tooltip]:is(:hover, :focus-visible)::after {
+		animation: tooltip-in 0.15s var(--ease);
+		background: var(--ink);
+		inset-block-end: calc(100% + 10px);
+		inset-inline-start: 50%;
+		pointer-events: none;
+		position: absolute;
+		translate: -50%;
+		z-index: 1;
+	}
+
+	[data-tooltip]:is(:hover, :focus-visible)::before {
+		block-size: 10px;
+		border-radius: 2px;
+		content: "";
+		inline-size: 10px;
+		margin-block-end: -3px;
+		rotate: 45deg;
+	}
+
+	[data-tooltip]:is(:hover, :focus-visible)::after {
+		border-radius: 10px;
+		color: var(--paper);
+		content: attr(data-tooltip);
+		font: 400 12px/16px var(--font-body);
+		padding: 6px 12px;
+		white-space: nowrap;
+	}
+
+	/* The header is at the top of the window, so its tooltips open below. */
+	.site-header [data-tooltip]:is(:hover, :focus-visible)::before,
+	.site-header [data-tooltip]:is(:hover, :focus-visible)::after {
+		inset-block: calc(100% + 16px) auto;
+	}
+
+	.site-header [data-tooltip]:is(:hover, :focus-visible)::before {
+		margin-block: -3px 0;
+	}
+
+	[data-tooltip-closed]::before,
+	[data-tooltip-closed]::after {
+		display: none;
+	}
+}
+
+@keyframes tooltip-in {
+	from {
+		opacity: 0;
+		scale: 0.95;
+	}
+}
+
+@media (scripting: none) {
+	.command-block .button,
+	.home-diagram__bar .button {
+		display: none;
 	}
 }
 
@@ -52,19 +293,54 @@
 	text-decoration: none;
 }
 
-.site-header__brand-icon {
-	block-size: 30px;
-	flex: none;
-	inline-size: 30px;
-}
-
 .site-header__actions {
 	align-items: center;
 	display: flex;
 	gap: 10px;
 }
 
-.site-header__sheet {
+.icon-link {
+	align-items: center;
+	block-size: 40px;
+	border-radius: var(--r-sm);
+	color: color-mix(in oklab, var(--ink) 75%, transparent);
+	display: inline-flex;
+	flex: none;
+	justify-content: center;
+	min-inline-size: 40px;
+	padding-inline: 8px;
+	transition: 0.16s var(--ease);
+	transition-property: background-color, color;
+}
+
+.icon-link:hover {
+	background: color-mix(in oklab, var(--card) 70%, transparent);
+	color: var(--ink);
+}
+
+.icon-link:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+
+.icon-link[aria-current="page"] {
+	background: var(--accent-wash);
+	color: var(--accent-ink);
+}
+
+@media (pointer: coarse) {
+	.icon-link {
+		block-size: 44px;
+		min-inline-size: 44px;
+	}
+}
+
+.icon-link .icon {
+	block-size: 20px;
+	inline-size: 20px;
+}
+
+.site-header__menu {
 	display: none;
 }
 
@@ -73,23 +349,40 @@
 		display: none;
 	}
 
-	.site-header__sheet {
-		border-top: 1px solid var(--line);
-		display: grid;
-		gap: 4px;
-		padding: 12px 0 18px;
+	.site-header__menu {
+		display: block;
 	}
 
-	.site-header__sheet-actions {
+	/* Sits in the bar above while its links open below, which needs no script. */
+	.site-header__menu > summary {
+		block-size: 40px;
+		inline-size: 40px;
+		inset-block-start: 14px;
+		inset-inline-end: 24px;
+		position: absolute;
+	}
+
+	.site-header__menu > summary::-webkit-details-marker {
+		display: none;
+	}
+
+	.site-header__menu > summary .icon {
+		mask-image: url("../../../../packages/ui/icons/menu.svg");
+	}
+
+	.site-header__menu[open] > summary .icon {
+		mask-image: url("../../../../packages/ui/icons/x.svg");
+	}
+
+	.site-header__menu[open] {
+		border-top: 1px solid var(--line);
+	}
+
+	.site-header__sheet {
 		display: grid;
 		gap: 10px;
-		margin-top: 8px;
+		padding-block: 20px 18px;
 	}
-}
-
-.brand-icon__img {
-	display: block;
-	object-fit: contain;
 }
 
 .brand-tile {
@@ -104,16 +397,12 @@
 	padding: 9px;
 }
 
-.home-hero__inner {
+.home-hero {
 	align-items: center;
 	display: grid;
 	gap: clamp(40px, 6vw, 80px);
 	grid-template-columns: minmax(0, 1fr) minmax(0, 516px);
 	padding-block: clamp(32px, 5vw, 56px) clamp(48px, 7vw, 80px);
-}
-
-.home-hero__copy {
-	min-width: 0;
 }
 
 .home-hero__title {
@@ -174,10 +463,30 @@
 
 /* Edit and Reset share one width, so swapping them never re-wraps the prompt
    and moves the drawing. */
-.home-diagram__bar [data-slot="button"] {
+.home-diagram__bar .button {
 	background: var(--card);
-	flex: none;
-	min-width: 5.5rem;
+	block-size: 32px;
+	gap: 6px;
+	inline-size: 5.5rem;
+}
+
+.home-diagram__bar .icon {
+	mask-image: url("../../../../packages/ui/icons/edit.svg");
+}
+
+.home-diagram[data-state="loading"] .icon {
+	animation: home-diagram-loading 1s linear infinite;
+	mask-image: url("../../../../packages/ui/icons/loader.svg");
+}
+
+.home-diagram[data-state="editing"] .icon {
+	mask-image: url("../../../../packages/ui/icons/rotate-ccw.svg");
+}
+
+@keyframes home-diagram-loading {
+	to {
+		rotate: 360deg;
+	}
 }
 
 .home-diagram__paper {
@@ -191,6 +500,8 @@
 }
 
 .home-diagram__editor {
+	background: var(--card);
+	display: flex;
 	inset: 0;
 	position: absolute;
 }
@@ -200,11 +511,11 @@
 	opacity: 0;
 }
 
-.home-diagram__editor .sketchi-excalidraw-scene-canvas {
-	border: 0;
-	border-radius: 0;
-	height: 100%;
-	min-height: 0;
+.home-diagram__stopped {
+	align-self: center;
+	padding: 24px;
+	text-align: center;
+	width: 100%;
 }
 
 .home-diagram__error {
@@ -215,34 +526,8 @@
 	padding: 10px 16px;
 }
 
-/* Both marks are recolored via mask so they inherit ink on light and paper on
-   the dark footer. npm's square tile does not survive that (its n is a
-   knockout, so masking it leaves a bare frame), so npm uses its wordmark at
-   its natural 780:250 aspect. */
-.gh-mark,
-.npm-mark {
-	background: currentColor;
-	display: inline-block;
-	flex: none;
-}
-
-.gh-mark {
-	block-size: 20px;
-	inline-size: 20px;
-	mask: url("/brand/github.svg") center / contain no-repeat;
-	-webkit-mask: url("/brand/github.svg") center / contain no-repeat;
-}
-
-.npm-mark {
-	block-size: 18px;
-	inline-size: 46px;
-	mask: url("/brand/npm-wordmark.svg") center / contain no-repeat;
-	-webkit-mask: url("/brand/npm-wordmark.svg") center / contain no-repeat;
-}
-
-.npm-mark--sm {
-	block-size: 15px;
-	inline-size: 38px;
+.home-diagram__error:empty {
+	display: none;
 }
 
 .site-footer__gh {
@@ -300,6 +585,14 @@
 
 .command-block[data-kind="prose"] .command-block__code {
 	white-space: pre-wrap;
+}
+
+.command-block .icon {
+	mask-image: url("../../../../packages/ui/icons/copy.svg");
+}
+
+.command-block [data-copied] .icon {
+	mask-image: url("../../../../packages/ui/icons/check.svg");
 }
 
 .benefit-strip {
@@ -369,32 +662,6 @@
 	stroke-width: 1;
 }
 
-.benefit__agents {
-	display: inline-flex;
-}
-
-.benefit__agent {
-	background: var(--card);
-	block-size: 30px;
-	border: 1px solid var(--line-2);
-	border-radius: 8px;
-	box-shadow: var(--shadow-sm);
-	display: inline-flex;
-	flex: none;
-	inline-size: 30px;
-	padding: 4px;
-	z-index: calc(3 - var(--n));
-}
-
-.benefit__agent + .benefit__agent {
-	margin-inline-start: -5px;
-}
-
-.benefit__agent img {
-	block-size: 100%;
-	inline-size: 100%;
-}
-
 .benefit__price {
 	color: var(--accent-ink);
 	font-size: 30px;
@@ -412,43 +679,49 @@
 	min-width: 0;
 }
 
-.agent-action__stack {
+.agent-logos {
+	--logo-size: 28px;
 	display: inline-flex;
-	margin-inline-end: 2px;
 	transition: margin 0.22s var(--ease);
 }
 
-.agent-action__logo {
+.agent-logos__logo {
 	background: var(--card);
-	block-size: 28px;
+	block-size: var(--logo-size);
 	border: 1px solid var(--line-2);
 	border-radius: 8px;
 	box-shadow: var(--shadow-sm);
 	display: inline-flex;
-	inline-size: 28px;
-	overflow: hidden;
-	padding: 3px;
+	flex: none;
+	inline-size: var(--logo-size);
+	padding: calc(var(--logo-size) / 2 - 11px);
 	transition: transform 0.22s var(--ease);
 	z-index: calc(3 - var(--n));
 }
 
-.agent-action__logo + .agent-action__logo {
-	margin-inline-start: -4px;
+.agent-logos__logo + .agent-logos__logo {
+	margin-inline-start: calc(10px - var(--logo-size) / 2);
 }
 
-.agent-action__logo img {
+.agent-logos__logo img {
 	block-size: 100%;
 	inline-size: 100%;
 }
 
-.agent-action:hover .agent-action__logo,
-.agent-action:focus-visible .agent-action__logo {
-	transform: translateX(calc(var(--n) * 6px));
+.benefit .agent-logos {
+	--logo-size: 30px;
 }
 
-.agent-action:hover .agent-action__stack,
-.agent-action:focus-visible .agent-action__stack {
+.agent-action .agent-logos {
+	margin-inline-end: 2px;
+}
+
+.agent-action:is(:hover, :focus-visible) .agent-logos {
 	margin-inline-end: 14px;
+}
+
+.agent-action:is(:hover, :focus-visible) .agent-logos__logo {
+	transform: translateX(calc(var(--n) * 6px));
 }
 
 .cli-band__title,
@@ -483,15 +756,11 @@
 	white-space: nowrap;
 }
 
-.cli-band__links {
-	align-items: center;
-	display: flex;
-	flex-wrap: wrap;
-	gap: 12px 20px;
+.cli-band__npm {
 	margin-top: 28px;
 }
 
-.cli-band__npm .brand-icon__img {
+.cli-band__npm img {
 	border-radius: 3px;
 	flex: none;
 }
@@ -504,7 +773,7 @@
 	margin-top: 0;
 }
 
-.cli-band__example {
+.cli-band__commands .command-block + .command-block {
 	margin-top: 20px;
 }
 
@@ -606,10 +875,6 @@
 }
 
 .icon-rail {
-	overflow: hidden;
-}
-
-.icon-rail__track {
 	--icon-rail-gap: 30px;
 	animation: sk-marquee 48s linear infinite;
 	display: flex;
@@ -623,7 +888,7 @@
 	gap: var(--icon-rail-gap);
 }
 
-.icon-rail__track--reverse {
+.icon-rail + .icon-rail {
 	animation-direction: reverse;
 }
 
@@ -779,19 +1044,10 @@
 	margin: 0;
 }
 
-.docs-paths {
+.docs-lanes {
 	display: grid;
 	gap: 14px;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
 	margin: 18px 0;
-}
-
-.docs-paths--three {
-	grid-template-columns: minmax(0, 1fr);
-}
-
-.docs-paths--three .docs-lane__steps {
-	padding-left: 20px;
 }
 
 .docs-lane {
@@ -842,7 +1098,7 @@
 	line-height: 1.5;
 	list-style: decimal;
 	margin: 0;
-	padding-left: 18px;
+	padding-left: 20px;
 }
 
 .docs-lane__state {
@@ -962,12 +1218,6 @@
 	gap: 14px;
 }
 
-.agent-detail__title h1 {
-	font-size: clamp(32px, 4.6vw, 48px);
-	line-height: 1.05;
-	margin: 0;
-}
-
 .agent-steps {
 	counter-reset: step;
 	display: grid;
@@ -1025,7 +1275,6 @@
 }
 
 .site-footer__brand {
-	--sketchi-wordmark-height: 28px;
 	align-items: center;
 	color: var(--paper-2);
 	display: inline-flex;
@@ -1099,7 +1348,7 @@
 }
 
 @media (max-width: 980px) {
-	.home-hero__inner {
+	.home-hero {
 		gap: 36px;
 		grid-template-columns: 1fr;
 	}
@@ -1183,7 +1432,11 @@
 		padding-inline: 16px;
 	}
 
-	.home-hero__inner {
+	.site-header__menu > summary {
+		inset-inline-end: 16px;
+	}
+
+	.home-hero {
 		padding-block: 28px 40px;
 	}
 
@@ -1252,10 +1505,6 @@
 	}
 
 	.docs-defs__row {
-		grid-template-columns: 1fr;
-	}
-
-	.docs-paths {
 		grid-template-columns: 1fr;
 	}
 

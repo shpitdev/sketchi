@@ -4,7 +4,7 @@
     "noEmit": true,
     "tsBuildInfoFile": ".output/tsconfig.tsbuildinfo"
   },
-  "include": ["src/**/*.d.ts", "src/**/*.ts", "src/**/*.tsx"],
+  "include": ["src/**/*.ts"],
   "references": [
     {
       "path": "../../packages/ui/tsconfig.lib.json"

@@ -1,5 +1,3 @@
-const SERVER_ENTRY = "@tanstack/react-start/server-entry";
-
 const OBJECT_FLAGS = ["enable_request_signal", "durable_object_io_tasks_prevent_eviction"] as const;
 
 const COMPATIBILITY_DATE = "2026-06-06";
@@ -25,7 +23,7 @@ const workerProjects = {
 		main: "./src/worker-entry.ts",
 		flags: OBJECT_FLAGS,
 	},
-	web: { workerName: "sketchi-web", devPort: 6201, main: SERVER_ENTRY, flags: [] },
+	web: { workerName: "sketchi-web", devPort: 6201, main: "./src/worker-entry.ts", flags: [] },
 } as const;
 
 export type WorkerProjectId = keyof typeof workerProjects;
