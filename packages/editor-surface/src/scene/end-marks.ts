@@ -28,6 +28,11 @@ const PAST_MARKER = 28;
 /** Between the middles of two rings that read as two. */
 const RINGS_APART = 18;
 const SMALLEST_RING_SHARE = 0.25;
+/** How far along a line the marker at its end reaches, and a ring there with its stroke. */
+const MARKER_REACH = 20;
+const RING_REACH = RING_DISTANCE + 7;
+/** From a line to a table beside it that leaves a gap to the marker or ring on the line. */
+const BESIDE_MARKS = 12;
 /** Two ends that fit a ring this nearly alike could each be the one it was drawn on. */
 const RING_TELLS_APART = 2;
 /** How far a class's words stand from an upright line and from a level one. */
@@ -108,8 +113,52 @@ function wordsMiddle(
 	};
 }
 
-/** Whether a line is long enough to show a ring at both its ends beside their markers. */
-export const showsBothRings = (route: Route) => routeLength(route) >= 2 * PAST_MARKER + RINGS_APART;
+/** Whether a line is long enough for two rings beside their markers, or for one between its tables. */
+export const isLongEnoughForRings = (route: Route, rings: number) =>
+	routeLength(route) >=
+	(rings > 1 ? 2 * PAST_MARKER + RINGS_APART : BESIDE_MARKS / LARGEST_RING_SHARE);
+
+/** The first part of a route, up to this far along it. */
+function firstPart(route: Route, reach: number): Route {
+	const part = [route[0]!];
+	let left = reach;
+	for (const [index, to] of route.slice(1).entries()) {
+		const from = route[index]!;
+		const run = Math.hypot(to.x - from.x, to.y - from.y);
+		const share = run > left ? left / run : 1;
+		part.push({ x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share });
+		left -= run;
+		if (left <= 0) break;
+	}
+	return part;
+}
+
+/** Whether a line passes so close to a table that the marker or ring at one of its ends meets it. */
+export function crowdsMarks(
+	route: Route,
+	[source, target]: readonly [Box, Box],
+	others: readonly Box[],
+	ringed: ReadonlySet<ArrowEnd>,
+): boolean {
+	const isBeside = (from: CanvasPoint, to: CanvasPoint, { height, width, x, y }: Box) =>
+		Math.min(from.x, to.x) < x + width + BESIDE_MARKS &&
+		Math.max(from.x, to.x) > x - BESIDE_MARKS &&
+		Math.min(from.y, to.y) < y + height + BESIDE_MARKS &&
+		Math.max(from.y, to.y) > y - BESIDE_MARKS;
+	return ARROW_ENDS.some((end) => {
+		const [own, other] = end === "start" ? [source, target] : [target, source];
+		const reach = Math.min(
+			ringed.has(end) ? RING_REACH : MARKER_REACH,
+			routeLength(route) / 2 - BESIDE_MARKS,
+		);
+		if (reach <= 0) return false;
+		const marked = firstPart(end === "start" ? route : route.toReversed(), reach);
+		return marked.slice(1).some((to, index) => {
+			const beside = index === 0 ? [other, ...others] : [own, other, ...others];
+			return beside.some((box) => isBeside(marked[index]!, to, box));
+		});
+	});
+}
 
 /** How far along a line a ring may be: short of the ring at the other end, or of halfway there. */
 function farthestRing(length: number, hasOther: boolean): number {
@@ -183,17 +232,17 @@ function markedEnds(scene: DrawingScene, ends = endsByGroup(scene)) {
 	});
 }
 
-const otherEnd = ({ arrowId, end }: Pick<MarkableEnd, "arrowId" | "end">) =>
-	endKey({ arrowId, end: end === "start" ? "end" : "start" });
-
-/** The arrows with one of these rings at both ends. */
-export function arrowsWithTwoRings(
+/** The ends of each arrow that have one of these rings. */
+export function ringedEndsByArrow(
 	scene: DrawingScene,
 	isCounted: (ringId: string) => boolean = () => true,
-): ReadonlySet<string> {
-	const rings = markedEnds(scene).filter(({ mark }) => isRing(mark) && isCounted(mark.id));
-	const ringed = new Set(rings.map(endKey));
-	return new Set(rings.flatMap((at) => (ringed.has(otherEnd(at)) ? [at.arrowId] : [])));
+): ReadonlyMap<string, ReadonlySet<ArrowEnd>> {
+	const ringed = new Map<string, Set<ArrowEnd>>();
+	for (const { arrowId, end, mark } of markedEnds(scene)) {
+		if (!isRing(mark) || !isCounted(mark.id)) continue;
+		ringed.set(arrowId, (ringed.get(arrowId) ?? new Set()).add(end));
+	}
+	return ringed;
 }
 
 export interface RingedEnd {
@@ -250,12 +299,14 @@ export function withRingsOnCopies(
 	redrawnIds: ReadonlySet<string>,
 ): DrawingScene {
 	const middles = new Map<string, CanvasPoint>();
-	const withTwo = arrowsWithTwoRings(from, (id) => copyIds.has(id));
+	const ringed = ringedEndsByArrow(from, (id) => copyIds.has(id));
 	for (const { arrowId, box, end, mark, route: was } of markedEnds(from)) {
 		const [arrowCopyId, ringId] = [copyIds.get(arrowId), copyIds.get(mark.id)];
 		if (!isRing(mark) || arrowCopyId === undefined || ringId === undefined) continue;
 		const arrow = redrawnIds.has(arrowCopyId) ? elementById(scene, arrowCopyId) : undefined;
-		if (arrow) middles.set(ringId, ringMiddle(was, fromEnd(arrow, end), box, withTwo.has(arrowId)));
+		if (!arrow) continue;
+		const hasOther = ringed.get(arrowId)?.size === 2;
+		middles.set(ringId, ringMiddle(was, fromEnd(arrow, end), box, hasOther));
 	}
 	return withMarksAt(scene, middles);
 }
@@ -268,7 +319,7 @@ export function withEndMarksOnArrows(
 ): DrawingScene {
 	if (changedIds.size === 0) return scene;
 	const middles = new Map<string, CanvasPoint>();
-	const withTwo = arrowsWithTwoRings(before);
+	const ringed = ringedEndsByArrow(before);
 	for (const { arrowId, box, end, mark, route: was } of markedEnds(before)) {
 		const arrow = changedIds.has(arrowId) ? elementById(scene, arrowId) : undefined;
 		if (!arrow) continue;
@@ -276,7 +327,7 @@ export function withEndMarksOnArrows(
 		middles.set(
 			mark.id,
 			isRing(mark)
-				? ringMiddle(was, now, box, withTwo.has(arrowId))
+				? ringMiddle(was, now, box, ringed.get(arrowId)?.size === 2)
 				: wordsMiddle(now, box, wordsPlace(was, box)),
 		);
 	}

@@ -441,18 +441,19 @@ function squareRoutes(
 	{ arriving: arrivingSides, leaving: leavingSides, ports }: Doors,
 	lanes: Lanes,
 	limit = Number.POSITIVE_INFINITY,
+	stub = STUB,
 ): CanvasPoint[][] {
 	const [leavingAt, arrivingAt] = ports;
 	const doorAt = (end: ConnectorEnd, side: CanvasSide, along: number) => {
 		const at = outlinePoint(end, side, along);
 		const { x, y } = OUTWARD[side];
-		return { at, outside: { x: at.x + x * STUB, y: at.y + y * STUB } };
+		return { at, outside: { x: at.x + x * stub, y: at.y + y * stub } };
 	};
 	const entries = arrivingSides.map((side) => doorAt(target, side, arrivingAt));
 	const between = leavingSides.flatMap((side) => {
 		const { at: start, outside: out } = doorAt(source, side, leavingAt);
 		return entries.flatMap(({ at: end, outside: into }) => {
-			const least = Math.abs(into.x - out.x) + Math.abs(into.y - out.y) + 2 * STUB;
+			const least = Math.abs(into.x - out.x) + Math.abs(into.y - out.y) + 2 * stub;
 			if (least + 2 * POINT_COST > limit) return [];
 			const middles: CanvasPoint[][] = [
 				[{ x: out.x, y: into.y }],
@@ -800,15 +801,29 @@ export function routeAround(
 		: undefined;
 }
 
+/** Whether the runs at both ends of a route would put their rings together or fold it into an S. */
+function isFoldedOnItself(points: Route): boolean {
+	const { runs } = lineOf(points);
+	const [first, last] = [runs[0]!, runs.at(-1)!];
+	if (first.orientation !== last.orientation) return false;
+	if (Math.min(first.max, last.max) <= Math.max(first.min, last.min)) return false;
+	const [start, out, into, end] = [points[0]!, points[1]!, points.at(-2)!, points.at(-1)!];
+	const isOpposite =
+		(out.x - start.x) * (into.x - end.x) + (out.y - start.y) * (into.y - end.y) < 0;
+	return isOpposite || Math.abs(first.staticCoordinate - last.staticCoordinate) <= CROWDED;
+}
+
 /**
- * A longer way between two tables too close for a line that has a ring at both ends, or undefined
- * when every such way runs through a shape. It leaves from the rows of `before` where it can.
+ * A longer way between two tables that leave a line no room for its rings, or undefined when every
+ * such way runs through a shape or has no room either. It leaves from the rows of `before` where it
+ * can.
  */
 export function ringedRoute(
 	route: Route,
 	before: Ends,
 	after: Ends,
 	around: Surroundings,
+	hasRoom: (route: Route) => boolean,
 ): Route | undefined {
 	const boxes = avoidable(around.boxes, after).map(withClearance);
 	const others = new RunsByPlace([...around.lines.values()].flatMap(({ runs }) => runs));
@@ -820,10 +835,12 @@ export function ringedRoute(
 	const showsRings = (points: Route) =>
 		points.length > 2 &&
 		runLength(points[0]!, points[1]!) >= RINGED_STUB &&
-		runLength(points.at(-1)!, points.at(-2)!) >= RINGED_STUB;
+		runLength(points.at(-1)!, points.at(-2)!) >= RINGED_STUB &&
+		!isFoldedOnItself(points) &&
+		hasRoom(points);
 	let best: Priced | undefined;
 	for (const doors of [rowDoors(route, before), ...[MIDDLES, ...BESIDE_MIDDLES].map(anySideAt)]) {
-		const longer = squareRoutes(after, doors, lanes).filter(showsRings);
+		const longer = squareRoutes(after, doors, lanes, undefined, RINGED_STUB).filter(showsRings);
 		if (longer.length === 0) continue;
 		best = cheapest(longer, after, { boxes, others }, FOLLOWING, best);
 		if (best.cost === costToDraw(best.points)) break;

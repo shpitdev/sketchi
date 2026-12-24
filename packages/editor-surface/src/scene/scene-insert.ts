@@ -1,7 +1,7 @@
 import { type CanvasPoint, fnv1a32 } from "@sketchi/drawing";
 import { Equal } from "effect";
 
-import { withLabelsClear, withLabelsOnArrows } from "./arrow-labels";
+import { arrowsUnderRings, withLabelsClear, withLabelsOnArrows } from "./arrow-labels";
 import {
 	isOnOneParticipant,
 	isRouted,
@@ -17,7 +17,7 @@ import {
 	withArrowListed,
 } from "./attached-arrows";
 import { isSameRoute, labelAnchor } from "./connector-routes";
-import { arrowsWithTwoRings, isRing, ringedEnds, withRingsOnCopies } from "./end-marks";
+import { isRing, ringedEnds, ringedEndsByArrow, withRingsOnCopies } from "./end-marks";
 import { isPutByHand } from "./label-places";
 import { takenIds, unusedId, withAdded, withParts } from "./scene-edits";
 import {
@@ -274,7 +274,7 @@ export function insertFragment(
 			return id === undefined || id === element.id ? element : { ...element, id };
 		});
 	let next: DrawingScene = withAdded({ ...scene, files }, copies);
-	const withTwoRings = from && arrowsWithTwoRings(from, (ringId) => ids.has(ringId));
+	const ringed = from && ringedEndsByArrow(from, (ringId) => ids.has(ringId));
 	for (const [id, original] of rejoined) {
 		const copy = elementById(next, id)!;
 		const was = joinedBy(from!, original);
@@ -283,8 +283,7 @@ export function insertFragment(
 		const loop = selfCallCopy(next, copy, original, was);
 		const redrawn = barNow
 			? loopHeldBy(copy, original, bar, barNow)
-			: (loop?.arrow ??
-				redrawnCopy(next, copy, original, was, offset, withTwoRings!.has(original.id)));
+			: (loop?.arrow ?? redrawnCopy(next, copy, original, was, offset, ringed?.get(original.id)));
 		const joins = joinedBy(next, redrawn);
 		const shapes = new Set([joins.start, joins.end].flatMap((shape) => (shape ? [shape.id] : [])));
 		const placed = replaced(loop?.scene ?? next, (element) =>
@@ -308,7 +307,11 @@ export function insertFragment(
 			const isRedrawn = !isSameRoute(routeOf(original), routeOf(copy));
 			return isRedrawn && joinsTables(joinedBy(next, copy)) ? [id] : [];
 		});
-		next = withLabelsClear(next, withPastedNames(from), new Set(redrawnLinks));
+		const rings = new Set(ringedEnds(next, new Set(rejoined.keys())).map(({ ring }) => ring.id));
+		const pasted = withPastedNames(from);
+		const known = { ...pasted, elements: [...from.elements, ...pasted.elements] };
+		const underRings = arrowsUnderRings(next, known, (id) => rings.has(id));
+		next = withLabelsClear(next, known, new Set([...redrawnLinks, ...underRings]));
 	}
 	return {
 		ids: copies.flatMap((copy) =>

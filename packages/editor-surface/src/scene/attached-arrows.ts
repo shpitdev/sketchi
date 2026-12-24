@@ -12,7 +12,7 @@ import {
 } from "@sketchi/drawing/excalidraw";
 import { Predicate } from "effect";
 
-import { withLabelsClear, withLabelsOnArrows } from "./arrow-labels";
+import { arrowsUnderRings, withLabelsClear, withLabelsOnArrows } from "./arrow-labels";
 import { overlaps } from "./clear-label-place";
 import {
 	type ConnectorEnd,
@@ -33,7 +33,12 @@ import {
 	squaredOff,
 	type Surroundings,
 } from "./connector-routes";
-import { arrowsWithTwoRings, showsBothRings, withEndMarksOnArrows } from "./end-marks";
+import {
+	crowdsMarks,
+	isLongEnoughForRings,
+	ringedEndsByArrow,
+	withEndMarksOnArrows,
+} from "./end-marks";
 import { isPutByHand, labelInPlace, unclearedLabel } from "./label-places";
 import {
 	endlessRow,
@@ -98,6 +103,7 @@ const LOOP_ROOM = 24;
 const LARGEST_OUTSET = 0.01;
 const NOWHERE: CanvasPoint = { x: 0, y: 0 };
 const ROW_ROLES = new Set(["class-box", "er-table"]);
+const NO_RINGS: ReadonlySet<ArrowEnd> = new Set();
 
 export interface Joined {
 	readonly end: SceneElement | undefined;
@@ -376,10 +382,15 @@ function withRoomForRings(
 	before: Ends,
 	after: Ends,
 	around: Surroundings,
+	ringed: ReadonlySet<ArrowEnd>,
 ): SceneElement {
 	const isSelf = now.start?.id === now.end?.id;
-	if (isSelf || !joinsTables(now) || isCurved(next) || showsBothRings(routeOf(next))) return next;
-	const longer = ringedRoute(route, before, after, around);
+	if (ringed.size === 0 || isSelf || !joinsTables(now) || isCurved(next)) return next;
+	const beside = avoidable(around.boxes, after);
+	const hasRoom = (points: Route) =>
+		isLongEnoughForRings(points, ringed.size) && !crowdsMarks(points, after, beside, ringed);
+	if (hasRoom(routeOf(next))) return next;
+	const longer = ringedRoute(route, before, after, around, hasRoom);
 	return longer ? laidAlong(next, longer, now) : next;
 }
 
@@ -387,7 +398,7 @@ function followedArrow(
 	{ arrow, loose, now, was }: Following,
 	wasAround: Surroundings,
 	around: Surroundings,
-	hasTwoRings: boolean,
+	ringed: ReadonlySet<ArrowEnd>,
 ): SceneElement {
 	const route = routeOf(arrow);
 	const [first, last] = [route[0]!, route.at(-1)!];
@@ -402,7 +413,7 @@ function followedArrow(
 		around,
 	);
 	const next = laidAlong(arrow, points, now);
-	return hasTwoRings ? withRoomForRings(next, route, now, before, after, around) : next;
+	return withRoomForRings(next, route, now, before, after, around, ringed);
 }
 
 export const joinsSequence = ({ end, start }: Joined) =>
@@ -551,7 +562,7 @@ function reroute(
 ): void {
 	const [wereObstacles, obstacles] = [obstaclesOf(before), obstaclesOf(after)];
 	const wereLines = linesOf(before.elements);
-	const withTwoRings = arrowsWithTwoRings(before);
+	const ringed = ringedEndsByArrow(before);
 	const unplaced = new Set(arrows.map(({ arrow }) => arrow.id));
 	const lines = linesOf(
 		after.elements.flatMap((element) =>
@@ -565,7 +576,7 @@ function reroute(
 			following,
 			{ boxes: withoutEnds(wereObstacles, was), lines: wereLines },
 			{ boxes: withoutEnds(obstacles, now), lines },
-			withTwoRings.has(arrow.id),
+			ringed.get(arrow.id) ?? NO_RINGS,
 		);
 		lines.set(arrow.id, lineOf(routeOf(next)));
 		placed.set(arrow.id, next);
@@ -807,7 +818,13 @@ export function withArrowsFollowing(
 	const labelled = withLabelsOnArrows(next, new Map([...old].filter(([id]) => isUnplaced(id))));
 	const marked = withEndMarksOnArrows(labelled, before, new Set(old.keys()));
 	const toClear = [...reshaped].filter((id) => isUnplaced(id) || selfCallAnchors.has(id));
-	const cleared = withLabelsClear(marked, before, new Set(toClear), selfCallAnchors);
+	const underRings = old.size > 0 ? arrowsUnderRings(marked, before) : [];
+	const cleared = withLabelsClear(
+		marked,
+		before,
+		new Set([...toClear, ...underRings]),
+		selfCallAnchors,
+	);
 	const isWhereItWas = ({ arrow, label }: DraggedOver) => {
 		const now = looseLabelOf(cleared, arrow.id);
 		return (
@@ -965,7 +982,7 @@ export function redrawnCopy(
 	original: SceneElement,
 	was: Joined,
 	loose: CanvasPoint,
-	hasTwoRings: boolean,
+	ringed: ReadonlySet<ArrowEnd> = NO_RINGS,
 ): SceneElement {
 	const now = joinedBy(scene, copy);
 	const from = { ...copy, ...routeFields(routeOf(original)) };
@@ -979,9 +996,9 @@ export function redrawnCopy(
 	const around = surroundingsOf(scene, copy, now);
 	const points = reattachedRoute({ curved: isCurved(copy), points: route }, before, after, around);
 	const next = laidAlong(copy, points, now);
-	return hasTwoRings && !isSameRoute(points, route)
-		? withRoomForRings(next, route, now, before, after, around)
-		: next;
+	return isSameRoute(points, route)
+		? next
+		: withRoomForRings(next, route, now, before, after, around, ringed);
 }
 
 const withRowGap = ({ height, width, x, y }: Box, gap: number): Box => ({
