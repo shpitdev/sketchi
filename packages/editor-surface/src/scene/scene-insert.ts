@@ -1,23 +1,28 @@
 import { type CanvasPoint, fnv1a32 } from "@sketchi/drawing";
 import { Equal } from "effect";
 
-import { withLabelsOnArrows } from "./arrow-labels";
+import { withLabelsClear, withLabelsOnArrows } from "./arrow-labels";
 import {
 	isOnOneParticipant,
 	isRouted,
+	isSelfCall,
 	isSelfLoop,
 	joinedBy,
+	joinsSequence,
 	loopHeldBy,
 	redrawnCopy,
 	selfCallCopy,
 	soleBarOfLoop,
 	withArrowListed,
 } from "./attached-arrows";
+import { labelAnchor } from "./connector-routes";
+import { isPutByHand } from "./label-places";
 import { takenIds, unusedId, withAdded, withParts } from "./scene-edits";
 import {
 	ARROW_ENDS,
 	bindingOf,
 	boundElementsOf,
+	boxOf,
 	changed,
 	containerIdOf,
 	type DrawingScene,
@@ -26,10 +31,12 @@ import {
 	groupIdsOf,
 	isArrow,
 	isSketchiMade,
+	labelOf,
 	NODE_PART_GROUP,
 	numberOr,
 	ownerOf,
 	replaced,
+	routeOf,
 	type SceneElement,
 	sequenceHeaderIdOf,
 } from "./scene-elements";
@@ -118,6 +125,26 @@ function withFiles(files: DrawingScene["files"], fragment: DrawingScene) {
 	return { files: merged, renamed };
 }
 
+/**
+ * Places the label of a self-message that a cut and a paste left as a line between two bars. One
+ * put by hand goes with the pasted bar; any other goes beside the line. Both stay off what they
+ * would cover.
+ */
+function withPutBackLabel(
+	scene: DrawingScene,
+	from: DrawingScene,
+	{ copy, original, redrawn }: Readonly<Record<"copy" | "original" | "redrawn", SceneElement>>,
+	hasPastedBar: boolean,
+): DrawingScene {
+	const [was, label] = [labelOf(from, original.id), labelOf(scene, copy.id)];
+	const arrowIds = new Set([copy.id]);
+	if (hasPastedBar && was && label && isPutByHand(original, was)) {
+		const anchors = new Map([[copy.id, labelAnchor(routeOf(redrawn), boxOf(label))]]);
+		return withLabelsClear(scene, from, arrowIds, anchors);
+	}
+	return withLabelsClear(withLabelsOnArrows(scene, new Map([[copy.id, copy]])), from, arrowIds);
+}
+
 export interface Inserted {
 	readonly ids: readonly string[];
 	readonly scene: DrawingScene;
@@ -203,11 +230,16 @@ export function insertFragment(
 			: (loop?.arrow ?? redrawnCopy(next, copy, original, was, offset));
 		const joins = joinedBy(next, redrawn);
 		const shapes = new Set([joins.start, joins.end].flatMap((shape) => (shape ? [shape.id] : [])));
+		const placed = replaced(loop?.scene ?? next, (element) =>
+			element.id === id ? redrawn : element,
+		);
+		const isPutBackAsLine =
+			isCutPutBack && joinsSequence(joins) && isSelfCall(next, copy) && !isSelfLoop(redrawn, joins);
+		const hasPastedBar = copies.some((shape) => shapes.has(shape.id));
 		next = withArrowListed(
-			withLabelsOnArrows(
-				replaced(loop?.scene ?? next, (element) => (element.id === id ? redrawn : element)),
-				new Map([[id, loop?.asCopied ?? copy]]),
-			),
+			isPutBackAsLine
+				? withPutBackLabel(placed, from!, { copy, original, redrawn }, hasPastedBar)
+				: withLabelsOnArrows(placed, new Map([[id, loop?.asCopied ?? copy]])),
 			id,
 			shapes,
 		);

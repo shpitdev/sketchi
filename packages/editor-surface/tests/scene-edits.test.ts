@@ -49,6 +49,7 @@ import {
 	deleteElements,
 	editableText,
 	moveElements,
+	moveLabel,
 	reframed,
 	renameElement,
 	resizeElement,
@@ -63,6 +64,7 @@ import {
 	isArrow,
 	isContainer,
 	isFrame,
+	isOnSequence,
 	isText,
 	labelOf,
 	middleOfBox,
@@ -71,6 +73,7 @@ import {
 	type SceneElement,
 } from "../src/scene/scene-elements";
 import { fragmentOf, insertFragment } from "../src/scene/scene-insert";
+import { moveSelection } from "../src/scene/selection-moves";
 import { runsThrough } from "../src/scene/shape-crossings";
 
 const LOGO = {
@@ -470,6 +473,72 @@ describe("cutting part of a drawing and pasting it back", () => {
 		expect(idsOf(back.scene)).toEqual(idsOf(scene));
 		expect(elementById(back.scene, id)).toBeDefined();
 		expect(faultsOf(back.scene)).toEqual([]);
+	});
+});
+
+describe("cutting one bar of a self-message and pasting it back", () => {
+	const original = drawn(selfMessageSequence);
+	const messages = original.elements.filter(isArrow);
+	const joinedBars = (arrow: SceneElement) => ARROW_ENDS.map((end) => idAt(arrow, end)!);
+	const betweenBars = messages.filter(
+		(arrow) =>
+			arrow["elbowed"] === true && joinedBars(arrow).every((id) => id.includes(":activation:")),
+	);
+	const cases = betweenBars.flatMap((message) =>
+		joinedBars(message).map((bar) => [message.id, bar] as const),
+	);
+
+	const putBack = (scene: DrawingScene, bar: string) => {
+		const gone = deletedWith(scene, new Set([bar]));
+		const left = deleteElements(scene, new Set([bar]));
+		const back = insertFragment(left, fragmentOf(scene, gone), { x: 24, y: 24 }, scene, true);
+		return { ...back, pasted: back.ids.find((id) => !gone.has(id))! };
+	};
+	const nudged = (scene: DrawingScene, bar: string, x: number, y: number) =>
+		moveSelection(scene, [bar], { x, y });
+
+	const expectClear = (scene: DrawingScene, messageId: string) => {
+		const label = labelOf(scene, messageId)!;
+		const box = boxOf(label);
+		const covered = scene.elements.filter((other) => {
+			if (other.id === label.id) return false;
+			if (isArrow(other)) return runsThrough(routeOf(other), { ...box, outline: "rectangle" });
+			return (isOnSequence(other) || isText(other)) && overlaps(box, boxOf(other));
+		});
+		expect(covered.map(({ id }) => id)).toEqual([]);
+	};
+
+	it.each(cases)("keeps the label of %s readable after %s is cut", (messageId, bar) => {
+		const { ids, pasted, scene } = putBack(original, bar);
+		expect(ids).toContain(messageId);
+		for (const message of messages)
+			expect(joinedBars(elementById(scene, message.id)!)).toEqual(
+				joinedBars(message).map((id) => (id === bar ? pasted : id)),
+			);
+		expectClear(scene, messageId);
+		for (const [x, y] of [
+			[25, 0],
+			[-25, 0],
+			[0, 25],
+		] as const) {
+			let moved = scene;
+			for (let press = 0; press < 4; press += 1) {
+				moved = nudged(moved, pasted, x, y);
+				expectClear(moved, messageId);
+			}
+		}
+	});
+
+	it.each(cases)("keeps the label of %s where a person put it when %s is cut", (messageId, bar) => {
+		const labelId = labelOf(original, messageId)!.id;
+		const placed = moveLabel(original, labelId, { x: 1500, y: 0 });
+		const { pasted, scene } = putBack(placed, bar);
+		const moved = nudged(scene, pasted, 5, 0);
+		const [was, back, is] = [placed, scene, moved].map((drawing) =>
+			boxOf(elementById(drawing, labelId)!),
+		);
+		expect(Math.hypot(back!.x - was!.x - 24, back!.y - was!.y - 24)).toBeLessThan(0.5);
+		expect(Math.hypot(is!.x - back!.x, is!.y - back!.y)).toBeLessThan(6);
 	});
 });
 

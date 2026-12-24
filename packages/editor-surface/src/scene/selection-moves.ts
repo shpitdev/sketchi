@@ -9,6 +9,7 @@ import {
 	changed,
 	type DrawingScene,
 	elementById,
+	isActivation,
 	isArrow,
 	isLocked,
 	isOnSequence,
@@ -29,8 +30,6 @@ const idsOfUnlocked = (elements: readonly SceneElement[]) =>
 	elements.flatMap((element) => (isLocked(element) ? [] : [element.id]));
 
 const isLifeline = (element: SceneElement) => rendererRoleOf(element) === "sequence-lifeline";
-
-const isActivation = (element: SceneElement) => rendererRoleOf(element) === "sequence-activation";
 
 function nestedActivationIdsOf(scene: DrawingScene, ids: ReadonlySet<string>): string[] {
 	const nestedBy = new Map<string, string[]>();

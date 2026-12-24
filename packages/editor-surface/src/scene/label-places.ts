@@ -1,12 +1,24 @@
 import type { CanvasPoint } from "@sketchi/drawing";
 import { Option, Schema } from "effect";
 
-import { anchoredOnRoute, type LabelAnchor, labelAnchor } from "./connector-routes";
+import {
+	anchoredOnRoute,
+	besideRoute,
+	type LabelAnchor,
+	labelAnchor,
+	LOOP_LABEL_GAP,
+	nearestOnRoute,
+	pointAlong,
+	type Route,
+} from "./connector-routes";
 import { customFieldsOf } from "./route-detours";
 import {
 	boxOf,
 	changed,
 	customDataOf,
+	type DrawingScene,
+	isOnSequence,
+	joinedShapes,
 	middleOfBox,
 	numberOr,
 	routeOf,
@@ -51,6 +63,35 @@ const clearedLabelOf = (arrow: SceneElement, label: SceneElement) => {
 /** Where a label belongs on its arrow: where it is, unless only an edit's clearing put it there. */
 export const anchorOf = (arrow: SceneElement, label: SceneElement): LabelAnchor =>
 	clearedLabelOf(arrow, label)?.insteadOf ?? labelAnchor(routeOf(arrow), boxOf(label));
+
+/** Whether a label is neither where clearing put it nor in a usual place beside its line or loop. */
+export function isPutByHand(arrow: SceneElement, label: SceneElement): boolean {
+	const [route, box] = [routeOf(arrow), boxOf(label)];
+	const middle = middleOfBox(box);
+	const { point, upright } = pointAlong(route, nearestOnRoute(route, middle).along);
+	const besideLoop = { x: point.x + LOOP_LABEL_GAP + box.width / 2, y: point.y };
+	const isAsUsual =
+		isNear(middle, besideRoute(point, upright, box, 0)) || (upright && isNear(middle, besideLoop));
+	return !isAsUsual && clearedLabelOf(arrow, label) === undefined;
+}
+
+/**
+ * Where a label belongs on its arrow's new route. One put by hand beside a sequence message keeps
+ * its distance also where the line now turns the other way.
+ */
+export function anchorOnRoute(
+	scene: DrawingScene,
+	was: SceneElement,
+	label: SceneElement,
+	now: Route,
+): LabelAnchor {
+	const anchor = anchorOf(was, label);
+	const joined = joinedShapes(scene, was);
+	const isMessage = joined.length === 2 && joined.every(isOnSequence);
+	if (!isMessage || !isPutByHand(was, label)) return anchor;
+	const { upright } = pointAlong(anchor.fromEnd ? now.toReversed() : now, anchor.along);
+	return { ...anchor, upright };
+}
 
 export function withoutAnchor(label: SceneElement): SceneElement {
 	if (customDataOf(label, PLACE_KEY) === undefined) return label;

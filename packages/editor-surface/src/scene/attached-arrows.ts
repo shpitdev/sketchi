@@ -61,6 +61,7 @@ import {
 	type DrawingScene,
 	elementById,
 	angleOf,
+	isActivation,
 	isArrow,
 	isHeld,
 	isLocked,
@@ -376,11 +377,11 @@ function followedArrow(
 	return laidAlong(arrow, points, now);
 }
 
-const joinsSequence = ({ end, start }: Joined) =>
+export const joinsSequence = ({ end, start }: Joined) =>
 	[start, end].every((shape) => shape && angleOf(shape) === 0 && isOnSequence(shape));
 
 /** A participant's message to itself has its label beside it; any other holds its label. */
-function isSelfCall(scene: DrawingScene, arrow: SceneElement): boolean {
+export function isSelfCall(scene: DrawingScene, arrow: SceneElement): boolean {
 	const label = labelOf(scene, arrow.id);
 	return label !== undefined && containerIdOf(label) === undefined;
 }
@@ -960,13 +961,11 @@ const messageHeightsOn = (scene: DrawingScene, headerId: string): number[] =>
 		return joined ? [joined.y] : [];
 	});
 
-const isBar = (element: SceneElement) => rendererRoleOf(element) === "sequence-activation";
-
 /** The bars a participant's messages to itself leave from, or all its bars when none does. */
 function selfCallBars(scene: DrawingScene, headerId: string): readonly SceneElement[] {
 	const isOn = (shape: SceneElement | undefined) =>
 		shape !== undefined && sequenceHeaderIdOf(shape) === headerId;
-	const bars = scene.elements.filter((element) => isBar(element) && isOn(element));
+	const bars = scene.elements.filter((element) => isActivation(element) && isOn(element));
 	const left = new Set(
 		scene.elements.filter(isArrow).flatMap((arrow) => {
 			const { end, start } = joinedBy(scene, arrow);
@@ -1019,7 +1018,7 @@ export function selfCallCopy(
 		others.filter(
 			(element) =>
 				element.id !== shape.id &&
-				(isText(element) || isObstacle(element) || isBar(element)) &&
+				(isText(element) || isObstacle(element) || isActivation(element)) &&
 				(element.id === start.id ||
 					![start, shape].some((held) => holds(drawnBoxOf(element), boxOf(held)))),
 		);
