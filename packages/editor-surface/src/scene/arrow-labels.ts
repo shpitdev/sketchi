@@ -8,6 +8,7 @@ import {
 	labelAnchor,
 	type Route,
 } from "./connector-routes";
+import { isRing } from "./end-marks";
 import { anchorOnRoute, isPutByHand, placedLabel, unclearedLabel } from "./label-places";
 import { nativeLabelCenter } from "./native-arrow-labels";
 import {
@@ -176,7 +177,10 @@ export function withLabelsClear(
 	const arrows = scene.elements.filter(isArrow);
 	const shapes = new Map(
 		scene.elements
-			.filter((element) => isText(element) || isObstacle(element) || isOnSequence(element))
+			.filter(
+				(element) =>
+					isText(element) || isObstacle(element) || isOnSequence(element) || isRing(element),
+			)
 			.map((element) => [element.id, outlinedBoxOf(element)]),
 	);
 	const heads = new Map(arrows.map((arrow) => [arrow.id, arrowheadBoxes(arrow)]));
