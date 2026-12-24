@@ -5,6 +5,7 @@ import { counts as wireframeCounts } from "./document/diagram-counts";
 import { wireframeBuild, wireframeScene } from "./build";
 import { alwaysRenders } from "../../build/family-build-steps";
 import { canonicalFamily, family, withoutTag } from "../../build/family-descriptor";
+import { writtenParts } from "../../build/written-parts";
 
 export const wireframeDescriptor = family({
 	operation: "buildWireframe",
@@ -24,5 +25,5 @@ export const wireframeDescriptor = family({
 		toSpec: withoutTag,
 	}),
 	docs: wireframeFamilyDocs,
-	toolLabels: (spec) => spec.screens.map((screen) => screen.name),
+	writtenParts: (spec) => writtenParts(spec["screens"]),
 });

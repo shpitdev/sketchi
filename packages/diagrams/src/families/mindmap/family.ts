@@ -4,11 +4,12 @@ import { renderMindmap } from "./render";
 import { docs as mindmapFamilyDocs } from "./docs";
 import { alwaysRenders } from "../../build/family-build-steps";
 import { canonicalFamily, family } from "../../build/family-descriptor";
+import { writtenField, writtenParts } from "../../build/written-parts";
 
-const topicLabels = (topic: {
-	readonly label: string;
-	readonly children?: readonly { readonly label: string }[] | undefined;
-}): string[] => [topic.label, ...(topic.children ?? []).flatMap(topicLabels)];
+const topicsUnder = (topic: unknown): readonly unknown[] => [
+	topic,
+	...writtenParts(writtenField(topic, "children")).flatMap(topicsUnder),
+];
 
 export const mindmapDescriptor = family({
 	operation: "buildMindmap",
@@ -30,5 +31,5 @@ export const mindmapDescriptor = family({
 		}),
 	}),
 	docs: mindmapFamilyDocs,
-	toolLabels: (spec) => topicLabels(spec.root),
+	writtenParts: (spec) => topicsUnder(spec["root"]),
 });

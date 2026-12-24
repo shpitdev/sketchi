@@ -5,6 +5,7 @@ import { stateMachineBuild } from "./build";
 import { renderStateMachineDiagram } from "./render";
 import { isStructurallyValidStateMarker } from "../../graph/scene-elements";
 import { canonical, documentFrom, family, withoutTag } from "../../build/family-descriptor";
+import { writtenField, writtenParts } from "../../build/written-parts";
 
 export const stateMachineDescriptor = family({
 	operation: "buildStateMachine",
@@ -23,9 +24,10 @@ export const stateMachineDescriptor = family({
 	validationError: stateMachineFamily.StateMachineValidationError,
 	toDocument: documentFrom("state-machine", withoutTag<stateMachineFamily.StateMachineDiagram>),
 	docs: stateMachineFamilyDocs,
-	toolLabels: (spec) =>
-		spec.states.flatMap((state) => {
-			const label = stateMachineFamily.stateLabel(state);
-			return label === undefined ? [] : [label];
-		}),
+	// A start, end or choice marker is drawn without a name unless it was given one.
+	writtenParts: (spec) =>
+		writtenParts(spec["states"]).filter(
+			(state) =>
+				writtenField(state, "kind") === undefined || writtenField(state, "label") !== undefined,
+		),
 });

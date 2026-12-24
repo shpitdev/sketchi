@@ -11,6 +11,7 @@ import { docs as flowchartFamilyDocs } from "./docs";
 import { renderFlowchartDiagram } from "./render";
 import { flowchartCoverage } from "./coverage/flowchart-coverage";
 import { canonical, coverage, documentFrom, family } from "../../build/family-descriptor";
+import { writtenParts } from "../../build/written-parts";
 
 export const flowchartDescriptor = family({
 	operation: "buildFlowchart",
@@ -33,6 +34,5 @@ export const flowchartDescriptor = family({
 	coverage: coverage(flowchartDiagramType, flowchartCoverage),
 	build: flowchartBuild,
 	docs: flowchartFamilyDocs,
-	toolLabels: (spec) =>
-		Object.values(spec.nodes).map((node) => (typeof node === "string" ? node : node.label)),
+	writtenParts: (spec) => writtenParts(spec["nodes"]),
 });
