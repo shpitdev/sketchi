@@ -397,6 +397,8 @@ interface EditSession {
 	readonly notes: string[];
 	readonly bridges: Set<Edge>;
 	readonly added: Set<Edge>;
+	/** Edges that went away with a removed node; also disconnecting one is not a mistake. */
+	readonly removedWithNode: Set<string>;
 }
 
 type SetEdit = Extract<FlowchartEdit, { op: "set" }>;
@@ -570,6 +572,7 @@ function removeNode(session: EditSession, id: string): void {
 			};
 	}
 	const at = state.edges.findIndex((edge) => edge === inEdge);
+	for (const edge of [...into, ...out]) session.removedWithNode.add(pairKey(...ends(edge)));
 	state.edges = state.edges.filter((edge) => edge.source !== id && edge.target !== id);
 	if (joined) {
 		session.bridges.add(joined);
@@ -842,6 +845,7 @@ function applyDisconnect(
 			for (const target of flowchartEdgeEndIds(to)) {
 				const existing = edgeIndex(state, source, target);
 				if (existing < 0) {
+					if (session.removedWithNode.has(pairKey(source, target))) continue;
 					session.issues.push({
 						code: "unknown_edit_target",
 						path: `${at}.edges[${edgeIndexAt}]`,
@@ -918,6 +922,7 @@ export function applyFlowchartEdits(
 		notes: [],
 		bridges: new Set(),
 		added: new Set(),
+		removedWithNode: new Set(),
 	};
 	edits.forEach((edit, index) => {
 		const at = `edits[${index}]`;
