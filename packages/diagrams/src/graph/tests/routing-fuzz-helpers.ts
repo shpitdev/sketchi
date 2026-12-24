@@ -821,14 +821,14 @@ const ZONE_KINDS = [
 ] as const;
 const ZONE_SHAPES = ["database", "queue", "document", "storage"] as const;
 
-function randomZonedFlowcharts(count: number, start: number) {
+function randomZonedFlowcharts(count: number, start: number, fewest = 2, most = 8) {
 	let seed = start;
 	const random = () => {
 		seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
 		return seed / 2_147_483_648;
 	};
 	return randomFlowcharts(count, start).map((spec) => {
-		const zoneCount = 2 + Math.floor(random() * 7);
+		const zoneCount = fewest + Math.floor(random() * (most - fewest + 1));
 		const parents: (number | undefined)[] = [];
 		const depthOf = (zone: number): number =>
 			parents[zone] === undefined ? 1 : 1 + depthOf(parents[zone]);
@@ -892,6 +892,15 @@ const ZONED_LABEL_DEFECTS: Readonly<Record<"TB" | "BT" | "LR" | "RL", readonly s
 	],
 	LR: [],
 	RL: [],
+};
+
+// Never more than these.
+const LARGE_ZONED_LABEL_DEFECTS: Readonly<Record<"TB" | "LR", readonly string[]>> = {
+	TB: ['18: Text "edge:e14:label" covers the label or outline of zone "group:z3".'],
+	LR: [
+		'18: Text "edge:e21:label" covers the label or outline of zone "group:z4".',
+		'19: Text "edge:e18:label" covers the label or outline of zone "group:z7".',
+	],
 };
 
 const LANE_LABELS = [
@@ -1117,6 +1126,7 @@ export {
 	randomZonedFlowcharts,
 	ZONED_ROUTING,
 	ZONED_LABEL_DEFECTS,
+	LARGE_ZONED_LABEL_DEFECTS,
 	randomLanedFlowcharts,
 	withoutLanes,
 	KNOWN_LANED_LABEL_DEFECTS,

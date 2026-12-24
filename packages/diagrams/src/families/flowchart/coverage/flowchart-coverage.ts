@@ -27,7 +27,7 @@ function flowchartIssues(
 	const { nodes, edges } = diagram;
 	const match = nodeMatcher(nodes);
 	const issues: CoverageIssue<FlowchartCoverageCode>[] = [];
-	checkConnections(request, nodes, edges, match, issues);
+	checkConnections(request, diagram, match, issues);
 	checkReturnSteps(request, nodes, edges, issues);
 	checkFoldedChecks(request, nodes, edges, issues);
 	checkBorrowedSteps(request, nodes, edges, match, issues);
