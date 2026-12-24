@@ -27,7 +27,7 @@
 			"options": {
 				"command": "effect-tsgo tsc@7.0.2 -p packages/diagrams/tsconfig.flowchart-host.json && node packages/diagrams/check-flowchart-bundle.mjs"
 			},
-			"inputs": ["production", "^production"],
+			"inputs": ["production", "^production", "{workspaceRoot}/tsconfig.effect.json"],
 			"dependsOn": ["build"],
 			"cache": true,
 			"outputs": []

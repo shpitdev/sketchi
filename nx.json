@@ -128,7 +128,7 @@
 	},
 	"targetDefaults": {
 		"build": {
-			"inputs": ["production", "^production"],
+			"inputs": ["production", "^production", "{workspaceRoot}/tsconfig.effect.json"],
 			"dependsOn": ["^build"],
 			"cache": true
 		},
@@ -138,7 +138,7 @@
 			"cache": true
 		},
 		"typecheck": {
-			"inputs": ["default", "^default"],
+			"inputs": ["default", "^default", "{workspaceRoot}/tsconfig.effect.json"],
 			"cache": true,
 			"outputs": []
 		}

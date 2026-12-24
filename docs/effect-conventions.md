@@ -59,7 +59,7 @@ Effect, `node_modules/effect/AGENTS.md`, and its runnable examples under
 ## Diagnostics
 
 `pnpm ci:local` fails on correctness and Effect boundary errors. The native
-compiler applies `tsconfig.base.json` across projects. Oxlint also checks raw
+compiler applies `tsconfig.effect.json` across projects. Oxlint also checks raw
 fetch, timers, Promise construction and Node built-in imports so scripts outside
 the TypeScript reference graph are covered. Inside-Effect variants are errors too.
 
@@ -69,7 +69,7 @@ Pure layout and geometry retain their collection and string style exemptions,
 not exemptions from correctness or I/O checks. API maturity is not a failure.
 
 Tests, build scripts and configs, and Node programs have exemption scopes, each configured
-once with its reason in `tsconfig.base.json` and `.oxlintrc.json`. Elsewhere, use
+once with its reason in `tsconfig.effect.json` and `.oxlintrc.json`. Elsewhere, use
 `@effect-diagnostics-next-line rule:off` for a necessary host call
 or deliberate synchronous boundary, and `oxlint-disable-next-line
 no-restricted-imports` for a real Node I/O module in a Node program. When one
