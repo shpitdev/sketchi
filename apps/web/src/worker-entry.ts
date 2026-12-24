@@ -1,4 +1,4 @@
-import { Cause, Effect } from "effect";
+import { Cause, Effect, Result } from "effect";
 import { HtmlServer } from "effect/ui/html";
 
 import { SiteShell } from "./components/site-shell";
@@ -12,6 +12,12 @@ const pastedFiles: Readonly<Record<string, string>> = {
 	"/install.sh": CLI_INSTALL_SCRIPT_SOURCE_URL,
 	"/skill.md": PORTABLE_SKILL_SOURCE_URL,
 };
+
+const decodedPath = (pathname: string) =>
+	Result.getOrElse(
+		Result.try(() => decodeURI(pathname)),
+		() => pathname,
+	);
 
 const clientScript = import.meta.env.DEV ? "/src/client.ts" : "/assets/client.js";
 
@@ -35,10 +41,15 @@ const pageResponse = Effect.fn("web.pageResponse")(function* (path: string, env:
 export default {
 	fetch(request: Request, env: WebSurfaceEnv): Response | Promise<Response> {
 		const { pathname, search } = new URL(request.url);
-		const path = `/${pathname.toLowerCase().split("/").filter(Boolean).join("/")}`;
+		const address = decodedPath(pathname);
+		const path = `/${address.toLowerCase().split("/").filter(Boolean).join("/")}`;
 		const source = pastedFiles[path];
-		if (source) return Response.redirect(source, 302);
-		if (sitePages[path] && path !== pathname) {
+		if (source) {
+			return request.method === "GET" || request.method === "HEAD"
+				? Response.redirect(source, 302)
+				: new Response(null, { headers: { allow: "GET, HEAD" }, status: 405 });
+		}
+		if (sitePages[path] && path !== address) {
 			return new Response(null, { headers: { location: `${path}${search}` }, status: 307 });
 		}
 		return Effect.runPromise(pageResponse(path, env));

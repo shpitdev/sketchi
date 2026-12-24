@@ -14,7 +14,10 @@ const loadParts = () =>
 		loadScene(),
 		// The picture carries its own font; without the page's copy the words would flash in another one.
 		document.fonts.load("16px Excalifont").catch(() => []),
-	]);
+	]).then(([{ openHomeDiagramEditor, readScene }, stored]) => ({
+		openHomeDiagramEditor,
+		scene: readScene(stored),
+	}));
 
 let loading: ReturnType<typeof loadParts> | undefined;
 
@@ -45,16 +48,15 @@ export function connectHomeDiagram(diagram: HTMLElement): void {
 	const openFresh = () => {
 		if (diagram.dataset["state"] === "loading") return;
 		if (!closeEditor) show("loading");
-		loadOnce().then(
-			([{ openHomeDiagramEditor }, scene]) => {
+		loadOnce()
+			.then(({ openHomeDiagramEditor, scene }) => {
 				closeEditor?.();
 				closeEditor = openHomeDiagramEditor(paper, scene);
 				picture.ariaHidden = "true";
 				action.textContent = "Reset";
 				show("editing");
-			},
-			() => show("failed"),
-		);
+			})
+			.catch(() => show("failed"));
 	};
 	const preload = () => void loadOnce();
 
