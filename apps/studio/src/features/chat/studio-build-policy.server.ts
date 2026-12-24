@@ -77,7 +77,7 @@ function groundSpecIcons(
 
 const UNREQUESTED_DIAMOND = "unrequested_diamond";
 
-function removeUnrequestedEntryDiamonds(input: StudioBuildFlowchartInput): {
+function removeUnrequestedDiamonds(input: StudioBuildFlowchartInput): {
 	readonly input: StudioBuildFlowchartInput;
 	readonly issues: BuildIssue[];
 } {
@@ -95,6 +95,12 @@ function removeUnrequestedEntryDiamonds(input: StudioBuildFlowchartInput): {
 	}
 	const unentered = ids.filter((id) => !entered.has(id));
 	const entries = new Set(unentered.length > 0 ? unentered : ids.slice(0, 1));
+	// An exit from a misspelled id belongs to some node here, so no node is then known to be last.
+	const exitsKnown = [...exits.keys()].every((id) => Object.hasOwn(input.spec.nodes, id));
+	const isPlainEntry = (id: string, label: string) =>
+		entries.has(id) && exits.get(id) === 1 && !labeled.has(id) && !label.trim().endsWith("?");
+	const isLastStep = (id: string) =>
+		input.spec.depicts !== "components" && exitsKnown && entered.has(id) && !exits.has(id);
 	const issues: BuildIssue[] = [];
 	const nodes = Object.fromEntries(
 		Object.entries(input.spec.nodes).map(([id, node]) => {
@@ -102,10 +108,7 @@ function removeUnrequestedEntryDiamonds(input: StudioBuildFlowchartInput): {
 				typeof node === "string" ||
 				node.shape !== "diamond" ||
 				node.requestedShape !== undefined ||
-				!entries.has(id) ||
-				exits.get(id) !== 1 ||
-				labeled.has(id) ||
-				node.label.trim().endsWith("?")
+				!(isPlainEntry(id, node.label) || isLastStep(id))
 			)
 				return [id, node];
 			issues.push({
@@ -113,7 +116,7 @@ function removeUnrequestedEntryDiamonds(input: StudioBuildFlowchartInput): {
 				severity: "info",
 				stage: "input",
 				ref: { kind: "node", id, path: `nodes.${id}.shape` },
-				message: `"${id}" has one way out, so it is no decision and was not drawn as a diamond.`,
+				message: `"${id}" has ${exits.has(id) ? "one" : "no"} way out, so it is no decision and was not drawn as a diamond.`,
 				hint: 'Set requestedShape: "diamond" on it if the user asked for one.',
 			});
 			const { shape: _shape, ...plain } = node;
@@ -124,7 +127,7 @@ function removeUnrequestedEntryDiamonds(input: StudioBuildFlowchartInput): {
 }
 
 function groundFlowchart(input: StudioBuildFlowchartInput, logos: readonly OfferedLogo[]) {
-	const shaped = removeUnrequestedEntryDiamonds(input);
+	const shaped = removeUnrequestedDiamonds(input);
 	const grounded = groundSpecIcons(shaped.input, logos);
 	return { input: grounded.input, issues: [...shaped.issues, ...grounded.issues] };
 }

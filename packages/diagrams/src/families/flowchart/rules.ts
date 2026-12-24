@@ -50,7 +50,7 @@ export const FLOWCHART_RULES = {
 		`Set depicts: "components" only when ${source} shows systems or services and the messages they send each other, not steps, and keep it in every later version. Every node then draws as a plain component, each message is its own labeled edge, and cycles need no start, end or exit. Work that people or programs do in steps, with reviews, rework or retries, is a workflow: leave depicts off, and never add it to pass a rejected loop.`,
 
 	documentRequestedShape: (source: RuleSource) =>
-		`When ${source} asks for a node as a rectangle, oval or diamond, set its requestedShape and keep it in every later version. Any node can take any of the three, start and end included: a requested diamond need not be a decision. Set it on no other node. shape: "diamond" marks a decision that is not a question.`,
+		`When ${source} asks for a node as a rectangle, oval or diamond, set its requestedShape and keep it in every later version. Any node can take any of the three, start and end included: a requested diamond need not be a decision. Set it on no other node. shape: "diamond" marks a decision that is not a question, never a last step.`,
 
 	documentNodeDetails:
 		'A node is "Label", or { "label", "note"?, "shape"? } when it has a subtitle or a shape; give every database, queue, bucket and file its shape.',
