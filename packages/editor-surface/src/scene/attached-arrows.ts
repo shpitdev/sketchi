@@ -477,8 +477,8 @@ const mostCrossed = (points: Route, siblings: readonly Line[]) =>
 
 /**
  * A clear way without a long detour that crosses none of these lines, or none of them twice where
- * there is no such way. It costs less than `drawn`, unless that has no room for its markers. Its ends
- * run straight for `shorterEndRun` where the usual length finds no way.
+ * there is no such way. It costs less than `drawn`, unless that has no room for its markers. A copy
+ * may cost more to keep off them where it crosses fewer lines in all, and have shorter end runs.
  */
 function routeOffLines(
 	drawn: Route,
@@ -486,24 +486,33 @@ function routeOffLines(
 	ends: Ends,
 	around: Surroundings,
 	isClear: (points: Route) => boolean,
-	shorterEndRun?: number,
+	isCopy = false,
 ): Route | undefined {
 	const longest = routeLength(drawn) + LONGEST_DETOUR;
-	const crossingAtMost = (most: number, endRun?: number) =>
+	const isApart = (points: Route, most: number) =>
+		mostCrossed(points, siblings) <= most &&
+		!hasKink(points) &&
+		routeLength(points) <= longest &&
+		isClear(points);
+	const crossingAtMost = (most: number) =>
 		routeOnFreePorts(
 			ends,
 			around,
-			(points) =>
-				mostCrossed(points, siblings) <= most &&
-				!hasKink(points) &&
-				routeLength(points) <= longest &&
-				isClear(points),
+			(points) => isApart(points, most),
 			turnsAtMarker(drawn) ? undefined : drawn,
-			endRun,
+		);
+	const crossed = crossings(lineOf(drawn), around.lines);
+	const atAnyCost = () =>
+		routeOnFreePorts(
+			ends,
+			around,
+			(points) => crossings(lineOf(points), around.lines) < crossed && isApart(points, 0),
+			undefined,
+			FULL_MARKER_RUN,
 		);
 	return (
 		crossingAtMost(0) ??
-		(shorterEndRun === undefined ? undefined : crossingAtMost(0, shorterEndRun)) ??
+		(isCopy ? atAnyCost() : undefined) ??
 		(mostCrossed(drawn, siblings) > 1 ? crossingAtMost(1) : undefined)
 	);
 }
@@ -1527,23 +1536,32 @@ export function redrawnCopy(
 	const { ends } = rings;
 	const drawn = withRoomForRings(next, route, now, before, after, around, ends);
 	if (!joinsTables(now) || isCurved(copy)) return drawn;
+	const isClear = clearAmongRings(after, around, rings, otherLabelBoxes(scene, copy));
+	const offRings = () => {
+		const isPutBack = copy.id === original.id;
+		const onRows = isPutBack
+			? routesOnRows(route, routeOf(drawn), before, after, around, [
+					ends.has("start"),
+					ends.has("end"),
+				])
+			: [];
+		return onRows.find(isClear) ?? routeOnFreePorts(after, around, isClear);
+	};
 	const isAmong = isAmongRings(routeOf(drawn), rings, around.lines);
+	const clearOfRings = isAmong ? offRings() : undefined;
+	const apart = clearOfRings ?? routeOf(drawn);
 	const siblings =
-		!isAmong && countSame(scene, copy, scene.elements) > 0
+		countSame(scene, copy, scene.elements) > 0
 			? linesBetweenSame(scene, copy, now, around.lines)
 			: [];
-	if (!isAmong && mostCrossed(routeOf(drawn), siblings) === 0) return drawn;
-	const isClear = clearAmongRings(after, around, rings, otherLabelBoxes(scene, copy));
-	const isPutBack = copy.id === original.id;
-	const onRows = isPutBack
-		? routesOnRows(route, routeOf(drawn), before, after, around, [
-				ends.has("start"),
-				ends.has("end"),
-			])
-		: [];
-	const clear = isAmong
-		? (onRows.find(isClear) ?? routeOnFreePorts(after, around, isClear))
-		: routeOffLines(routeOf(drawn), siblings, after, around, isClear, FULL_MARKER_RUN);
+	const offLines =
+		mostCrossed(apart, siblings) === 0
+			? undefined
+			: (routeOffLines(apart, siblings, after, around, isClear, true) ??
+				(isClear(apart)
+					? undefined
+					: routeCrossingFewer(apart, siblings, after, around, isClear, true)));
+	const clear = offLines ?? clearOfRings;
 	return clear ? laidAlong(copy, clear, now) : drawn;
 }
 
