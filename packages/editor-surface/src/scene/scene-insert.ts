@@ -1,8 +1,14 @@
 import { type CanvasPoint, fnv1a32 } from "@sketchi/drawing";
 import { Equal } from "effect";
 
-import { arrowsUnderRings, withLabelsClear, withLabelsOnArrows } from "./arrow-labels";
 import {
+	arrowsUnderRings,
+	withLabelsClear,
+	withLabelsOnArrows,
+	withLabelsOnLongestRuns,
+} from "./arrow-labels";
+import {
+	copyThroughGap,
 	isOnOneParticipant,
 	isRouted,
 	isSelfCall,
@@ -22,6 +28,7 @@ import { isPutByHand } from "./label-places";
 import { takenIds, unusedId, withAdded, withParts } from "./scene-edits";
 import {
 	ARROW_ENDS,
+	type ArrowEnd,
 	bindingOf,
 	boundElementsOf,
 	boxOf,
@@ -284,6 +291,7 @@ export function insertFragment(
 	const ringMiddles = next.elements.flatMap((element) =>
 		isRing(element) && !unplaced.has(element.id) ? [middleOfBox(boxOf(element))] : [],
 	);
+	const throughGaps: string[] = [];
 	for (const [id, original] of rejoined) {
 		const copy = elementById(next, id)!;
 		const was = joinedBy(from!, original);
@@ -291,14 +299,17 @@ export function insertFragment(
 		const barNow = bar && elementById(next, bar.id);
 		const loop = selfCallCopy(next, copy, original, was);
 		const rings = copiedRings?.get(original.id);
-		const redrawn = barNow
+		const ringsAround = {
+			ends: rings?.ends ?? new Set<ArrowEnd>(),
+			middlesOn: rings?.middlesOn ?? (() => []),
+			others: ringMiddles,
+		};
+		const fitted = barNow
 			? loopHeldBy(copy, original, bar, barNow)
-			: (loop?.arrow ??
-				redrawnCopy(next, copy, original, was, offset, {
-					ends: rings?.ends ?? new Set(),
-					middlesOn: rings?.middlesOn ?? (() => []),
-					others: ringMiddles,
-				}));
+			: (loop?.arrow ?? redrawnCopy(next, copy, original, was, offset, ringsAround));
+		const throughGap = copyThroughGap(next, fitted, original, ringsAround);
+		if (throughGap) throughGaps.push(id);
+		const redrawn = throughGap ?? fitted;
 		if (rings) ringMiddles.push(...rings.middlesOn(routeOf(redrawn)));
 		const joins = joinedBy(next, redrawn);
 		const shapes = new Set([joins.start, joins.end].flatMap((shape) => (shape ? [shape.id] : [])));
@@ -328,6 +339,7 @@ export function insertFragment(
 		const known = { ...pasted, elements: [...from.elements, ...pasted.elements] };
 		const underRings = arrowsUnderRings(next, known, (id) => rings.has(id));
 		next = withLabelsClear(next, known, new Set([...redrawnLinks, ...underRings]));
+		next = withLabelsOnLongestRuns(next, known, throughGaps);
 	}
 	return {
 		ids: copies.flatMap((copy) =>
