@@ -962,8 +962,17 @@ export function routesOnRows(
 	return best.toSorted((a, b) => a.cost - b.cost).map(({ points }) => points);
 }
 
-/** The middles of the stretches along a side where no line ends, wide enough for one more. */
-function freePorts(end: ConnectorEnd, side: CanvasSide, lines: Surroundings["lines"]): number[] {
+const freeParts = (room: number) =>
+	room >= 6 * CROWDED ? [0.25, 0.5, 0.75] : room >= 2 * CROWDED ? [0.5] : [];
+const foldedParts = (room: number) => (room >= 4 * CROWDED ? [0.25, 0.5, 0.75] : []);
+
+/** Parts of the stretches along a side where no line ends: where one more may, given their length. */
+function freePorts(
+	end: ConnectorEnd,
+	side: CanvasSide,
+	lines: Surroundings["lines"],
+	partsOf = freeParts,
+): number[] {
 	const [from, size] = isUpright(side) ? [end.x, end.width] : [end.y, end.height];
 	const edge = outlinePoint(end, side, 0.5);
 	const joined = [...lines.values()].flatMap(({ points }) =>
@@ -977,8 +986,7 @@ function freePorts(end: ConnectorEnd, side: CanvasSide, lines: Surroundings["lin
 	return stops.slice(1).flatMap((stop, index) => {
 		const start = stops[index]!;
 		const room = stop - start;
-		const parts = room >= 6 * CROWDED ? [0.25, 0.5, 0.75] : room >= 2 * CROWDED ? [0.5] : [];
-		return parts.map((part) => (start + room * part - from) / size);
+		return partsOf(room).map((part) => (start + room * part - from) / size);
 	});
 }
 
@@ -1111,6 +1119,79 @@ export function routeOnFreePorts(
 		}
 	}
 	return best.points.length > 0 ? best.points : undefined;
+}
+
+/** How far the runs of two lines stay from each other. */
+const roomBetween = (line: Line) => (other: Line) => {
+	const spanOf = ({ max, min, orientation, staticCoordinate: at }: AxisAlignedSegment) =>
+		orientation === "vertical" ? { x: [at, at], y: [min, max] } : { x: [min, max], y: [at, at] };
+	const apart = ([from, to]: number[], [start, end]: number[]) =>
+		Math.max(0, start! - to!, from! - end!);
+	return Math.min(
+		...line.runs
+			.map(spanOf)
+			.flatMap((run) =>
+				other.runs
+					.map(spanOf)
+					.map((beside) => Math.hypot(apart(run.x, beside.x), apart(run.y, beside.y))),
+			),
+	);
+};
+/** Space beside a line past which more makes it no clearer. */
+const ROOMY = 20;
+
+/** The sides two shapes can face each other with. */
+const FACING = [
+	["left", "right"],
+	["right", "left"],
+	["top", "bottom"],
+	["bottom", "top"],
+] as const;
+/** From a line in a gap between two shapes to either of them. */
+const BESIDE_SHAPES = 12;
+/** The shortest run of a folded route beside the turn in its middle, which keeps a ring off that. */
+const FOLDED_LEG = 20;
+
+/**
+ * An S in the gap between two shapes too close for any other way, with end runs of at least
+ * `shortestRun`. Its legs run along the gap, each nearer the shape it does not end at.
+ */
+export function foldedRoute(
+	ends: Ends,
+	around: Surroundings,
+	shortestRun: number,
+	isClear: (route: Route) => boolean,
+): Route | undefined {
+	const [source, target] = ends;
+	const boxes = avoidable(around.boxes, ends);
+	const folded = FACING.flatMap(([leaving, arriving]) => {
+		const [from, to] = [outlinePoint(source, leaving, 0), outlinePoint(target, arriving, 0)];
+		const outward = OUTWARD[leaving];
+		const gap = (to.x - from.x) * outward.x + (to.y - from.y) * outward.y;
+		const run = gap - BESIDE_SHAPES;
+		if (run < shortestRun - 0.01 || run > 2 * shortestRun) return [];
+		const along = isUpright(leaving) ? "x" : "y";
+		const turnAt = (point: CanvasPoint, side: CanvasSide) => ({
+			x: point.x + OUTWARD[side].x * run,
+			y: point.y + OUTWARD[side].y * run,
+		});
+		return freePorts(source, leaving, around.lines, foldedParts).flatMap((leavingAt) =>
+			freePorts(target, arriving, around.lines, foldedParts).flatMap((arrivingAt) => {
+				const start = outlinePoint(source, leaving, leavingAt);
+				const end = outlinePoint(target, arriving, arrivingAt);
+				if (Math.abs(start[along] - end[along]) < 2 * FOLDED_LEG) return [];
+				const [out, into] = [turnAt(start, leaving), turnAt(end, arriving)];
+				const middle = (start[along] + end[along]) / 2;
+				const turn = (at: CanvasPoint) => ({ ...at, [along]: middle });
+				return [[start, out, turn(out), turn(into), into, end]];
+			}),
+		);
+	}).filter((points) => obstruction(lineOf(points), { ...around, boxes }) === 0 && isClear(points));
+	const lines = [...around.lines.values()];
+	const roomBeside = (points: Route) => Math.min(ROOMY, ...lines.map(roomBetween(lineOf(points))));
+	return folded
+		.map((points) => ({ length: routeLength(points), points, room: roomBeside(points) }))
+		.toSorted((a, b) => b.room - a.room || a.length - b.length)[0]?.points;
 }
 
 const NOTHING_AROUND: Surroundings = { boxes: [], lines: new Map() };
