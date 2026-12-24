@@ -3,7 +3,7 @@ import { Array as Arr } from "effect";
 import { type IconRecipe } from "@sketchi/drawing";
 import { Icon } from "@sketchi/ui/components/icon";
 import { useRef } from "react";
-import { Dialog as Modal } from "radix-ui";
+import * as Modal from "@radix-ui/react-dialog";
 
 import { formatCollectionLabel, type SketchiIcon } from "@sketchi/icon-catalog";
 
