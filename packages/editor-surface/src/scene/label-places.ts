@@ -10,7 +10,9 @@ import {
 	nearestOnRoute,
 	pointAlong,
 	type Route,
+	squaredOff,
 } from "./connector-routes";
+import { isLoop, loopSide } from "./message-routes";
 import { customFieldsOf } from "./route-detours";
 import {
 	boxOf,
@@ -64,12 +66,21 @@ const clearedLabelOf = (arrow: SceneElement, label: SceneElement) => {
 export const anchorOf = (arrow: SceneElement, label: SceneElement): LabelAnchor =>
 	clearedLabelOf(arrow, label)?.insteadOf ?? labelAnchor(routeOf(arrow), boxOf(label));
 
+const isLoopShaped = (route: Route): boolean => {
+	const [first, last] = [route[0], route.at(-1)];
+	if (!first || !last) return false;
+	const endAt = (point: CanvasPoint) =>
+		({ ...point, height: 0, id: "", outline: "rectangle", width: 0 }) as const;
+	return isLoop(route, [endAt(first), endAt(last)]);
+};
+
 /** Whether a label is neither where clearing put it nor in a usual place beside its line or loop. */
 export function isPutByHand(arrow: SceneElement, label: SceneElement): boolean {
 	const [route, box] = [routeOf(arrow), boxOf(label)];
 	const middle = middleOfBox(box);
 	const { point, upright } = pointAlong(route, nearestOnRoute(route, middle).along);
-	const besideLoop = { x: point.x + LOOP_LABEL_GAP + box.width / 2, y: point.y };
+	const side = isLoopShaped(squaredOff(route)) ? loopSide(route) : point;
+	const besideLoop = { x: side.x + LOOP_LABEL_GAP + box.width / 2, y: side.y };
 	const isAsUsual =
 		isNear(middle, besideRoute(point, upright, box, 0)) || (upright && isNear(middle, besideLoop));
 	return !isAsUsual && clearedLabelOf(arrow, label) === undefined;

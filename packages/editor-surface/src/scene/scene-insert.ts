@@ -128,21 +128,23 @@ function withFiles(files: DrawingScene["files"], fragment: DrawingScene) {
 /**
  * Places the label of a self-message that a cut and a paste left as a line between two bars. One
  * put by hand goes with the pasted bar; any other goes beside the line. Both stay off what they
- * would cover.
+ * would cover, apart from a bar somebody put the label on. `before` names what was cut as pasted.
  */
 function withPutBackLabel(
 	scene: DrawingScene,
-	from: DrawingScene,
-	{ copy, original, redrawn }: Readonly<Record<"copy" | "original" | "redrawn", SceneElement>>,
+	before: DrawingScene,
+	copy: SceneElement,
+	redrawn: SceneElement,
 	hasPastedBar: boolean,
 ): DrawingScene {
-	const [was, label] = [labelOf(from, original.id), labelOf(scene, copy.id)];
+	const [original, was] = [elementById(before, copy.id), labelOf(before, copy.id)];
+	const label = labelOf(scene, copy.id);
 	const arrowIds = new Set([copy.id]);
-	if (hasPastedBar && was && label && isPutByHand(original, was)) {
+	if (hasPastedBar && original && was && label && isPutByHand(original, was)) {
 		const anchors = new Map([[copy.id, labelAnchor(routeOf(redrawn), boxOf(label))]]);
-		return withLabelsClear(scene, from, arrowIds, anchors);
+		return withLabelsClear(scene, before, arrowIds, anchors);
 	}
-	return withLabelsClear(withLabelsOnArrows(scene, new Map([[copy.id, copy]])), from, arrowIds);
+	return withLabelsClear(withLabelsOnArrows(scene, new Map([[copy.id, copy]])), before, arrowIds);
 }
 
 export interface Inserted {
@@ -218,6 +220,11 @@ export function insertFragment(
 		return changed(element, fields);
 	});
 
+	const withPastedNames = (drawing: DrawingScene) =>
+		replaced(drawing, (element) => {
+			const id = ids.get(element.id);
+			return id === undefined || id === element.id ? element : { ...element, id };
+		});
 	let next: DrawingScene = withAdded({ ...scene, files }, copies);
 	for (const [id, original] of rejoined) {
 		const copy = elementById(next, id)!;
@@ -238,7 +245,7 @@ export function insertFragment(
 		const hasPastedBar = copies.some((shape) => shapes.has(shape.id));
 		next = withArrowListed(
 			isPutBackAsLine
-				? withPutBackLabel(placed, from!, { copy, original, redrawn }, hasPastedBar)
+				? withPutBackLabel(placed, withPastedNames(from!), copy, redrawn, hasPastedBar)
 				: withLabelsOnArrows(placed, new Map([[id, loop?.asCopied ?? copy]])),
 			id,
 			shapes,
