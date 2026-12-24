@@ -16,6 +16,7 @@ import { arrowsUnderRings, withLabelsClear, withLabelsOnArrows } from "./arrow-l
 import { overlaps } from "./clear-label-place";
 import {
 	type ConnectorEnd,
+	crosses,
 	type Ends,
 	followedRoute,
 	type LabelAnchor,
@@ -29,15 +30,18 @@ import {
 	type Route,
 	routeAround,
 	routeBetween,
+	routeOnFreePorts,
 	routesOnRows,
 	sharesRun,
 	squaredOff,
 	type Surroundings,
 } from "./connector-routes";
 import {
+	crowdRings,
 	crowdsMarks,
 	isLongEnoughForRings,
 	newlyCrowdedRings,
+	ringBoxAt,
 	ringedEndsByArrow,
 	TOUCHING_MARKS,
 	withEndMarksOnArrows,
@@ -1047,6 +1051,21 @@ export function drawnBetween(
 	);
 }
 
+interface RingsOnCopy {
+	readonly ends: ReadonlySet<ArrowEnd>;
+	/** Where the copy's rings would be on a route. */
+	readonly middlesOn: (route: Route) => readonly CanvasPoint[];
+	/** The middles of the rings already in place. */
+	readonly others: readonly CanvasPoint[];
+}
+
+/** The labels of the drawing's other arrows. */
+const otherLabelBoxes = (scene: DrawingScene, copy: SceneElement): readonly Box[] =>
+	scene.elements.flatMap((element) => {
+		const label = isArrow(element) && element.id !== copy.id && labelOf(scene, element.id);
+		return label ? [boxOf(label)] : [];
+	});
+
 /** Fits a copied arrow, drawn between `was`, to the shapes it joins now. */
 export function redrawnCopy(
 	scene: DrawingScene,
@@ -1054,7 +1073,7 @@ export function redrawnCopy(
 	original: SceneElement,
 	was: Joined,
 	loose: CanvasPoint,
-	ringed: ReadonlySet<ArrowEnd> = NO_RINGS,
+	rings: RingsOnCopy | undefined,
 ): SceneElement {
 	const now = joinedBy(scene, copy);
 	const from = { ...copy, ...routeFields(routeOf(original)) };
@@ -1068,9 +1087,32 @@ export function redrawnCopy(
 	const around = surroundingsOf(scene, copy, now);
 	const points = reattachedRoute({ curved: isCurved(copy), points: route }, before, after, around);
 	const next = laidAlong(copy, points, now);
-	return isSameRoute(points, route)
-		? next
-		: withRoomForRings(next, route, now, before, after, around, ringed);
+	if (isSameRoute(points, route)) return next;
+	if (!rings) return next;
+	const { ends, middlesOn, others } = rings;
+	const drawn = withRoomForRings(next, route, now, before, after, around, ends);
+	if (!joinsTables(now) || isCurved(copy)) return drawn;
+	if (!crowdRings(middlesOn(routeOf(drawn)), others)) return drawn;
+	const marks = [...others.map(ringBoxAt), ...otherLabelBoxes(scene, copy)];
+	const lines = [...around.lines.values()];
+	const isClear = (points: Route) => {
+		const [line, middles] = [lineOf(points), middlesOn(points)];
+		return (
+			!marks.some((mark) => crosses(line, mark)) &&
+			hasRoomForRings(points, after, around, ends) &&
+			!crowdRings(middles, others) &&
+			!middles.map(ringBoxAt).some((box) => lines.some((other) => crosses(other, box)))
+		);
+	};
+	const isPutBack = copy.id === original.id;
+	const onRows = isPutBack
+		? routesOnRows(route, routeOf(drawn), before, after, around, [
+				ends.has("start"),
+				ends.has("end"),
+			])
+		: [];
+	const clear = onRows.find(isClear) ?? routeOnFreePorts(after, around, isClear);
+	return clear ? laidAlong(copy, clear, now) : drawn;
 }
 
 const withRowGap = ({ height, width, x, y }: Box, gap: number): Box => ({

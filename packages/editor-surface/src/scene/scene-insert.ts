@@ -17,7 +17,7 @@ import {
 	withArrowListed,
 } from "./attached-arrows";
 import { isSameRoute, labelAnchor } from "./connector-routes";
-import { isRing, ringedEnds, ringedEndsByArrow, withRingsOnCopies } from "./end-marks";
+import { copiedRingsByArrow, isRing, ringedEnds, withRingsOnCopies } from "./end-marks";
 import { isPutByHand } from "./label-places";
 import { takenIds, unusedId, withAdded, withParts } from "./scene-edits";
 import {
@@ -35,6 +35,7 @@ import {
 	isLocked,
 	isSketchiMade,
 	labelOf,
+	middleOfBox,
 	NODE_PART_GROUP,
 	numberOr,
 	ownerOf,
@@ -274,16 +275,25 @@ export function insertFragment(
 			return id === undefined || id === element.id ? element : { ...element, id };
 		});
 	let next: DrawingScene = withAdded({ ...scene, files }, copies);
-	const ringed = from && ringedEndsByArrow(from, (ringId) => ids.has(ringId));
+	const copiedRings = from && copiedRingsByArrow(from, ids);
+	const unplaced = new Set(
+		[...rejoined.values()].flatMap(({ id }) => copiedRings?.get(id)?.ringIds ?? []),
+	);
+	const ringMiddles = next.elements.flatMap((element) =>
+		isRing(element) && !unplaced.has(element.id) ? [middleOfBox(boxOf(element))] : [],
+	);
 	for (const [id, original] of rejoined) {
 		const copy = elementById(next, id)!;
 		const was = joinedBy(from!, original);
 		const bar = soleBarOfLoop(from!, original);
 		const barNow = bar && elementById(next, bar.id);
 		const loop = selfCallCopy(next, copy, original, was);
+		const rings = copiedRings?.get(original.id);
 		const redrawn = barNow
 			? loopHeldBy(copy, original, bar, barNow)
-			: (loop?.arrow ?? redrawnCopy(next, copy, original, was, offset, ringed?.get(original.id)));
+			: (loop?.arrow ??
+				redrawnCopy(next, copy, original, was, offset, rings && { ...rings, others: ringMiddles }));
+		if (rings) ringMiddles.push(...rings.middlesOn(routeOf(redrawn)));
 		const joins = joinedBy(next, redrawn);
 		const shapes = new Set([joins.start, joins.end].flatMap((shape) => (shape ? [shape.id] : [])));
 		const placed = replaced(loop?.scene ?? next, (element) =>
