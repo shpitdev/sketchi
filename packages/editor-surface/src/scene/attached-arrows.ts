@@ -32,7 +32,7 @@ import {
 } from "./connector-routes";
 import { withEndMarksOnArrows } from "./end-marks";
 import { labelInPlace, unclearedLabel } from "./label-places";
-import { messageRoutes } from "./message-routes";
+import { loopRowsOn, messageRoutes } from "./message-routes";
 import {
 	type EarlierRoute,
 	routeBeforeDetour,
@@ -55,9 +55,11 @@ import {
 	angleOf,
 	isArrow,
 	isHeld,
+	isLocked,
 	isObstacle,
 	isOnSequence,
 	isSketchiMade,
+	isText,
 	labelOf,
 	localPointsOf,
 	middleOfBox,
@@ -67,14 +69,18 @@ import {
 	routeFields,
 	routeOf,
 	type SceneElement,
+	sequenceHeaderIdOf,
 	shifted,
 	stringOr,
+	unionOf,
 } from "./scene-elements";
-import { avoidable, runsThrough } from "./shape-crossings";
+import { avoidable, holds, runsThrough } from "./shape-crossings";
 
 const SETTLE_PASSES = 8;
 const LARGEST_GAP = 20;
 const NEW_BINDING_GAP = 1;
+const ROW_GAP = 8;
+const LOOP_ROOM = 24;
 const NOWHERE: CanvasPoint = { x: 0, y: 0 };
 const ROW_ROLES = new Set(["class-box", "er-table"]);
 
@@ -836,6 +842,96 @@ export function redrawnCopy(
 		),
 		now,
 	);
+}
+
+const withRowGap = ({ height, width, x, y }: Box): ConnectorEnd => ({
+	id: "",
+	outline: "rectangle",
+	x,
+	y: y - ROW_GAP,
+	width,
+	height: height + ROW_GAP * 2,
+});
+
+const bottomOf = (boxes: readonly Box[]) => Math.max(...boxes.map(({ height, y }) => y + height));
+
+export function selfCallCopy(
+	scene: DrawingScene,
+	copy: SceneElement,
+	original: SceneElement,
+	was: Joined,
+) {
+	const { end, start } = joinedBy(scene, copy);
+	if (!was.start || !was.end || !start || !end) return undefined;
+	const headerId = sequenceHeaderIdOf(start);
+	if (headerId === undefined || headerId !== sequenceHeaderIdOf(end)) return undefined;
+	if (!isRouted(copy) || isCurved(copy)) return undefined;
+	const [loop] = messageRoutes(
+		[
+			{
+				after: [connectorEnd(start, NOWHERE), connectorEnd(end, NOWHERE)],
+				before: [connectorEnd(was.start, NOWHERE), connectorEnd(was.end, NOWHERE)],
+				isSelfCall: true,
+				route: squaredOff(routeOf(original)),
+			},
+		],
+		new Map(),
+	);
+	const label = labelOf(scene, copy.id);
+	const others = scene.elements.filter(({ id }) => id !== copy.id && id !== label?.id);
+	const lines = [...linesOf(others).values()];
+	if (!loop || !lines.some((line) => sharesRun(lineOf(loop), line))) return undefined;
+
+	const corner = routeOf(copy)[1]!;
+	const fromCopy = (route: Route) => ({ x: route[1]!.x - corner.x, y: route[1]!.y - corner.y });
+	const boxesAt = (route: Route) => [
+		boxOf({ ...copy, ...routeFields(route) }),
+		...(label ? [boxOf(shifted(label, fromCopy(route)))] : []),
+	];
+	const isBar = (element: SceneElement) => rendererRoleOf(element) === "sequence-activation";
+	const inTheWay = others.filter(
+		(element) =>
+			(isText(element) || isObstacle(element) || isBar(element)) &&
+			(element.id === start.id || !holds(drawnBoxOf(element), boxOf(start))),
+	);
+	const clearRowOn = (shape: SceneElement) => {
+		const shapes = inTheWay.filter(({ id }) => id !== shape.id).map(drawnBoxOf);
+		return loopRowsOn(connectorEnd(shape, NOWHERE), loop).find((route) =>
+			boxesAt(route)
+				.map(withRowGap)
+				.every(
+					(box) =>
+						!shapes.some((other) => overlaps(box, other)) &&
+						!lines.some(({ points }) => runsThrough(points, box)),
+				),
+		);
+	};
+	const laidOn = (shape: SceneElement, route: Route) => {
+		const arrow = laidAlong(copy, route, { end: shape, start: shape });
+		const { x, y } = fromCopy(route);
+		return { arrow, asCopied: shifted(arrow, { x: -x, y: -y }) };
+	};
+	const lifeline =
+		others.find(
+			(element) =>
+				rendererRoleOf(element) === "sequence-lifeline" &&
+				sequenceHeaderIdOf(element) === headerId &&
+				!isLocked(element),
+		) ?? start;
+	for (const shape of [start, lifeline]) {
+		const route = clearRowOn(shape);
+		if (route) return { ...laidOn(shape, route), scene };
+	}
+	const { y: top } = boxOf(lifeline);
+	const room = unionOf(boxesAt(loop))!.height + LOOP_ROOM;
+	const height = bottomOf(others.map(drawnBoxOf)) - top + room;
+	const route = clearRowOn(changed(lifeline, { height }));
+	if (!route) return undefined;
+	const grown = changed(lifeline, {
+		height: bottomOf([boxOf({ ...copy, ...routeFields(route) })]) - top + LOOP_ROOM,
+	});
+	const next = replaced(scene, (element) => (element.id === grown.id ? grown : element));
+	return { ...laidOn(grown, route), scene: withRoutesHeld(scene, next, grown.id) };
 }
 
 /** The line colour most arrows of a drawing use, for the ones added to it. */
