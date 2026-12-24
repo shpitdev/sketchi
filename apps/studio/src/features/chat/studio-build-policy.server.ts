@@ -25,7 +25,7 @@ import { placeNodeLogos, type OfferedLogo } from "@sketchi/diagram-generation/of
 import { type Effect } from "effect";
 
 import { DRAWN_MARKS, rowCount } from "./er-reply.server";
-import { isPlural, statedCardinalities } from "./sentence-cardinalities.server";
+import { isPlural, isUniqueColumn, statedCardinalities } from "./sentence-cardinalities.server";
 import { isAsStated, statedRelationships } from "./stated-cardinalities.server";
 import {
 	groundOfferedLogos,
@@ -261,9 +261,7 @@ function foreignKeyEnd(
 				? undefined
 				: entity?.fields.find((candidate) => erNameKey(candidate.name) === erNameKey(name));
 		if (!entity || !field) return undefined;
-		const solePrimaryKey =
-			field.pk === true && entity.fields.filter((candidate) => candidate.pk).length === 1;
-		return { foreign: field.fk === true, unique: field.unique === true || solePrimaryKey };
+		return { foreign: field.fk === true, unique: isUniqueColumn(entity, field) };
 	};
 	const [from, to] = [column(relationship.from), column(relationship.to)];
 	if (!from || !to || from.foreign === to.foreign) return undefined;

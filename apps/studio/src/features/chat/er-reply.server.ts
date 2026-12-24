@@ -3,7 +3,10 @@ import {
 	type ErCardinality,
 	type ErDiagram,
 	type ErEntity,
+	type ErField,
+	type ErRelationship,
 	erEntityName,
+	erNameKey,
 	parseErDiagram,
 	parseErEnd,
 } from "@sketchi/diagrams/families/er/document";
@@ -13,6 +16,7 @@ import {
 	allows,
 	type EndCardinalities,
 	isPlural,
+	isUniqueColumn,
 	readRequest,
 } from "./sentence-cardinalities.server";
 import { type StudioTurnOutcome } from "./studio-build-tool.server";
@@ -72,13 +76,74 @@ function savedField(
 	return `${owner} now has ${plainText(saved.name)} ${type}${asAsked ? "" : `, not ${plainText(added.type ?? "")}`}.`;
 }
 
+const columnName = (entity: ErEntity, field: ErField) =>
+	plainText(`${erEntityName(entity)}.${field.name}`);
+
+/** The foreign key at one end that is unique although that end is drawn with many rows. */
+function uniqueKeyAtMany(diagram: ErDiagram, { from, to, ...drawn }: ErRelationship) {
+	const entityOf = (end: string) =>
+		diagram.entities.find(({ id }) => id === parseErEnd(end).entity);
+	const keyAt = (end: string, other: string): ErField | undefined => {
+		const [entity, referenced] = [entityOf(end), entityOf(other)];
+		const { field: named } = parseErEnd(end);
+		const { field: otherNamed } = parseErEnd(other);
+		const keys = entity?.fields.filter(({ fk }) => fk) ?? [];
+		// Two unique keys in one table are often meant as one constraint on the pair.
+		if (keys.filter(({ unique }) => unique).length > 1) return undefined;
+		if (named !== undefined) {
+			const otherIsKey = referenced?.fields.some(
+				({ name, fk }) =>
+					fk && otherNamed !== undefined && erNameKey(name) === erNameKey(otherNamed),
+			);
+			return otherIsKey ? undefined : keys.find(({ name }) => erNameKey(name) === erNameKey(named));
+		}
+		const joined = diagram.relationships.filter((relationship) =>
+			[relationship.from, relationship.to].some((side) => entityOf(side) === entity),
+		);
+		const isOnlyKey =
+			keys.length === 1 && joined.length === 1 && !referenced?.fields.some(({ fk }) => fk);
+		return isOnlyKey ? keys[0] : undefined;
+	};
+	const [end, other, cardinality] = isPlural(drawn.fromCardinality)
+		? [from, to, drawn.fromCardinality]
+		: [to, from, drawn.toCardinality];
+	const [entity, field] = [entityOf(end), keyAt(end, other)];
+	return entity && field && isPlural(cardinality) && isUniqueColumn(entity, field)
+		? { entity, field, cardinality }
+		: undefined;
+}
+
+function uniqueKeyWarning(
+	{ entity, field, cardinality }: NonNullable<ReturnType<typeof uniqueKeyAtMany>>,
+	[holder, referenced]: readonly [string, string],
+): string {
+	const [reason, change] = field.unique
+		? ["is unique", "remove the unique constraint"]
+		: ["is the whole primary key", "choose another primary key"];
+	return `Warning: ${columnName(entity, field)} ${reason}, so two ${holder} rows cannot share one ${referenced}. This conflicts with ${rowCount(cardinality)} ${holder} rows per ${referenced}. The diagram shows both. To allow several, ${change}.`;
+}
+
+function savedUniqueness(entity: ErEntity, field: ErField, keepsForeignKey: boolean): string {
+	const column = columnName(entity, field);
+	const key = field.fk
+		? " It is still a foreign key."
+		: keepsForeignKey
+			? " It is not marked as a foreign key."
+			: "";
+	return field.unique
+		? `${column} is still unique in the saved diagram.${key}`
+		: `${column} has no unique constraint now.${key}`;
+}
+
 const SENTENCE = /\S.*?(?:[.!?](?=\s|$)|$)\s*/gmu;
-const CODE_BLOCK = /(```[\s\S]*?(?:```|$))/u;
+const CODE_BLOCK = /(```[\s\S]*?(?:```|$(?![\s\S]))|^[{[][\s\S]*[}\]][ \t]*$)/mu;
 const TELLS_MARKS =
 	/\b(?:circles?|bars?|crow['’]?s[\s-]f(?:oo|ee)t|markers?|cardinalit(?:y|ies)|consistent|conflict)\b/iu;
 const TELLS_COUNTS =
 	/\b(?:each|every|one|many|multiple|zero|single|optional|mandatory|required|must|may|can)\b/iu;
-const TELLS_CONSTRAINTS = /\b(?:nullable|unique(?:ness)?|not[\s-]null)\b/iu;
+const TELLS_CONSTRAINTS = /\b(?:nullable|unique(?:ness)?|uk|not[\s-]null)\b/iu;
+const TELLS_WHAT_CHANGED =
+	/\b(?:remov(?:e[ds]?|ing)|dropp(?:ed|ing)|gone|no longer|remains?|still (?:there|present|in place|unique|has))\b/iu;
 const ASKS_ABOUT_CONSTRAINTS =
 	/\b(?:null(?:able)?|unique(?:ness)?|constraints?|suggest\w*|recommend\w*|improve\w*)\b/iu;
 
@@ -132,16 +197,27 @@ export function erReply(
 				: stated && !isDrawn(stated)
 					? `This differs from your request, which puts ${marks(stated)}.`
 					: undefined;
+		const conflict = uniqueKeyAtMany(diagram, relationship);
+		const warning =
+			conflict &&
+			uniqueKeyWarning(
+				conflict,
+				conflict.entity.id === parseErEnd(relationship.from).entity ? [from, to] : [to, from],
+			);
 		const label = relationship.label ? ` with “${plainText(relationship.label)}”` : "";
 		return [
 			`The diagram joins ${from} and ${to}${label}.`,
 			`${line(to, from, drawn.from)}\n${line(from, to, drawn.to)}`,
 			...(note ? [note] : []),
+			...(warning ? [warning] : []),
 		].join("\n\n");
 	});
 	const statement = [
 		...user.addedFields.flatMap(({ entity, ...added }) =>
 			entity ? [savedField(entity, added)] : [],
+		),
+		...user.removedUnique.map(({ entity, field }) =>
+			savedUniqueness(entity, field, user.keepsForeignKey),
 		),
 		...told,
 	].join("\n\n");
@@ -151,6 +227,9 @@ export function erReply(
 		diagram.entities.flatMap((entity) => entity.fields.map(({ name }) => name.toLowerCase())),
 	);
 	const asksAboutConstraints = user.asks.some((ask) => ASKS_ABOUT_CONSTRAINTS.test(ask));
+	const tellsUniqueness =
+		user.removedUnique.length > 0 ||
+		diagram.relationships.some((relationship) => uniqueKeyAtMany(diagram, relationship));
 	const isUnaskedOrAboutEnds = (sentence: string) => {
 		const words = sentence.toLowerCase();
 		const named = names.some((name) => words.includes(name));
@@ -158,19 +237,21 @@ export function erReply(
 		return (
 			(TELLS_MARKS.test(sentence) && (named || !user.asksAboutMarks)) ||
 			(named && TELLS_COUNTS.test(sentence)) ||
+			(tellsUniqueness && TELLS_CONSTRAINTS.test(sentence) && TELLS_WHAT_CHANGED.test(sentence)) ||
 			((named || namesField) && !asksAboutConstraints && TELLS_CONSTRAINTS.test(sentence))
 		);
 	};
 	const withoutEnds = (text: string) =>
 		text
 			.split(CODE_BLOCK)
-			.map((part) =>
-				part.startsWith("```")
+			.map((part, index) => {
+				const isCode = index % 2 === 1;
+				return isCode
 					? part
 					: part
 							.replaceAll(SENTENCE, (sentence) => (isUnaskedOrAboutEnds(sentence) ? "" : sentence))
-							.trim(),
-			)
+							.trim();
+			})
 			.filter(Boolean)
 			.join("\n\n");
 	const asked = new Set(user.asks.flatMap((ask) => ask.toLowerCase().match(/\p{L}{5,}/gu) ?? []));
