@@ -59,6 +59,7 @@ const CLEARANCE = 8;
 const DETOUR_PASSES = 4;
 const UPRIGHT_LABEL_GAP = 8;
 const LEVEL_LABEL_GAP = 5;
+export const LOOP_LABEL_GAP = 10;
 const SIDES = ["top", "right", "bottom", "left"] as const;
 const OUTWARD: Readonly<Record<CanvasSide, CanvasPoint>> = {
 	top: { x: 0, y: -1 },

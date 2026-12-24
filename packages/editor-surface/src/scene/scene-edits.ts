@@ -23,6 +23,7 @@ import {
 	anchoredOnRoute,
 	besideRoute,
 	labelAnchorAt,
+	LOOP_LABEL_GAP,
 	middleOfRoute,
 	nearestOnRoute,
 	type Route,
@@ -97,7 +98,6 @@ const NEW_LABEL = { fontSize: 14, lineHeight: 1.35 } as const;
 const CONNECTOR_LABEL = { fontSize: 13, nativeWidth: 80 } as const;
 /** A label beside its line is as wide as one Sketchi draws, but no wider than the level run it is over. */
 const BESIDE_LABEL = { endRoom: 16, maxWidth: 160, minWidth: 80 } as const;
-const LOOP_LABEL_GAP = 10;
 const NEW_TEXT_SIZE = 20;
 const HANDWRITTEN = 5;
 const INDEX_DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";

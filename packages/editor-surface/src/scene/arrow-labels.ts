@@ -1,6 +1,6 @@
 import type { CanvasPoint } from "@sketchi/drawing";
 
-import { clearLabelPlace, isClear, type LabelSurroundings } from "./clear-label-place";
+import { clearLabelPlace, isClear, type LabelSurroundings, overlaps } from "./clear-label-place";
 import {
 	anchoredOnRoute,
 	isOnRoute,
@@ -8,7 +8,7 @@ import {
 	labelAnchor,
 	type Route,
 } from "./connector-routes";
-import { anchorOf, placedLabel, unclearedLabel } from "./label-places";
+import { anchorOnRoute, isPutByHand, placedLabel, unclearedLabel } from "./label-places";
 import { nativeLabelCenter } from "./native-arrow-labels";
 import {
 	angleOf,
@@ -23,6 +23,7 @@ import {
 	elementById,
 	isArrow,
 	isObstacle,
+	isOnSequence,
 	isText,
 	labelOf,
 	middleOfBox,
@@ -76,7 +77,7 @@ export function withLabelsOnArrows(
 		if (carried) return shifted(label, carried);
 		const box = boxOf(label);
 		const middle = middleOfBox(box);
-		const place = anchoredOnRoute(now, anchorOf(old, label), box);
+		const place = anchoredOnRoute(now, anchorOnRoute(scene, old, label, now), box);
 		const by = { x: place.x - middle.x, y: place.y - middle.y };
 		return shifted(unclearedLabel(old, label), by);
 	});
@@ -127,7 +128,7 @@ interface Coverable {
 function surroundingsOf(
 	{ arrows, heads, shapes }: Coverable,
 	arrow: SceneElement,
-	labelId: string,
+	uncounted: ReadonlySet<string>,
 	isOnLine: boolean,
 	route: Route,
 ): LabelSurroundings {
@@ -137,7 +138,7 @@ function surroundingsOf(
 		!ends.includes(id) && endBoxes.some((end) => holds(box, end));
 	const [covered, panels]: [OutlinedBox[], Route[]] = [[], []];
 	for (const [id, box] of shapes) {
-		if (id === labelId) continue;
+		if (uncounted.has(id)) continue;
 		if (isPanel(id, box)) panels.push(edgeOf(box));
 		else covered.push(box);
 	}
@@ -148,10 +149,16 @@ function surroundingsOf(
 	};
 }
 
+const partsUnder = (scene: DrawingScene, label: SceneElement): string[] =>
+	scene.elements.flatMap((part) =>
+		isOnSequence(part) && overlaps(boxOf(label), boxOf(part)) ? [part.id] : [],
+	);
+
 /**
  * Moves the labels of these arrows off anything they cover. A label somebody centred on its own line
- * in `before` stays on it. `selfCallAnchors` holds where the labels of redrawn self-calls belong, by
- * arrow; such a label leaves its place only for something other than its own loop.
+ * or put on a bar or lifeline in `before` stays on it. `selfCallAnchors` holds where the labels of
+ * redrawn self-calls belong, by arrow; such a label leaves its place only for something other than
+ * its own loop.
  */
 export function withLabelsClear(
 	scene: DrawingScene,
@@ -169,7 +176,7 @@ export function withLabelsClear(
 	const arrows = scene.elements.filter(isArrow);
 	const shapes = new Map(
 		scene.elements
-			.filter((element) => isText(element) || isObstacle(element))
+			.filter((element) => isText(element) || isObstacle(element) || isOnSequence(element))
 			.map((element) => [element.id, outlinedBoxOf(element)]),
 	);
 	const heads = new Map(arrows.map((arrow) => [arrow.id, arrowheadBoxes(arrow)]));
@@ -179,14 +186,18 @@ export function withLabelsClear(
 		const isOnLine = Boolean(old && was && isOnRoute(routeOf(was), boxOf(old)));
 		const route = routeOf(arrow);
 		const coverable = { arrows, heads, shapes };
+		const chosenParts = old && was && isPutByHand(was, old) ? partsUnder(before, old) : [];
+		const uncounted = new Set([label.id, ...chosenParts]);
 		const box = boxOf(label);
 		const selfCallAnchor = selfCallAnchors.get(arrow.id);
 		const staysPut =
-			selfCallAnchor && isClear(box, surroundingsOf(coverable, arrow, label.id, true, route));
+			selfCallAnchor && isClear(box, surroundingsOf(coverable, arrow, uncounted, true, route));
 		const place = staysPut
 			? middleOfBox(box)
-			: clearLabelPlace(box, route, surroundingsOf(coverable, arrow, label.id, isOnLine, route));
-		const anchor = selfCallAnchor ?? (old && was ? anchorOf(was, old) : labelAnchor(route, box));
+			: clearLabelPlace(box, route, surroundingsOf(coverable, arrow, uncounted, isOnLine, route));
+		const anchor =
+			selfCallAnchor ??
+			(old && was ? anchorOnRoute(scene, was, old, route) : labelAnchor(route, box));
 		const clear = placedLabel(arrow, label, anchor, place);
 		shapes.set(label.id, outlinedBoxOf(clear));
 		cleared.set(label.id, clear);

@@ -71,6 +71,8 @@ export const rendererRoleOf = (element: SceneElement) =>
 	idOrUndefined(customDataOf(element, "sketchiRendererRole"));
 export const isOnSequence = (element: SceneElement) =>
 	SEQUENCE_ROLES.has(rendererRoleOf(element) ?? "");
+export const isActivation = (element: SceneElement) =>
+	rendererRoleOf(element) === "sequence-activation";
 export const sequenceHeaderIdOf = (element: SceneElement) =>
 	isOnSequence(element) && PARTICIPANT_PART.test(element.id)
 		? element.id.replace(PARTICIPANT_PART, "")
