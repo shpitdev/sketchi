@@ -282,6 +282,14 @@ it("asks the model to resend a finished call whose input is not valid JSON", asy
 		{ ok: false, status: "invalid_input" },
 	]);
 });
+it("draws a finished call that only has a closing bracket too many", async () => {
+	const result = await runWire((round) =>
+		wireResponse(round === 1 ? toolRound(`${JSON.stringify({ spec })}}`, round) : terminal()),
+	);
+	expect(buildResults(result.body, familyForType("flowchart").contracts.output)).toMatchObject([
+		{ ok: true },
+	]);
+});
 it("explains exhaustion after the second truncated output-limit call", async () => {
 	const result = await runWire((round) =>
 		wireResponse([...toolEvents(partial, round), ...terminal("max_tokens")]),

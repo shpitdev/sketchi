@@ -6,6 +6,16 @@ type Event = AnthropicClient.MessageStreamEvent;
 type ToolCallStart = Extract<Event, { type: "content_block_start" }>;
 const UNREADABLE_INPUT = '{"error":"The input was not valid JSON."}';
 const json = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Unknown));
+const MAX_EXTRA_BRACKETS = 3;
+
+function withoutExtraBrackets(input: string): string | undefined {
+	let text = input.trimEnd();
+	for (let extra = 0; extra < MAX_EXTRA_BRACKETS && /[}\]]$/u.test(text); extra += 1) {
+		text = text.slice(0, -1).trimEnd();
+		if (Result.isSuccess(json(text))) return text;
+	}
+	return undefined;
+}
 
 /**
  * Effect Anthropic 4.1.4 parses a tool call's input at content_block_stop, before
@@ -14,8 +24,9 @@ const json = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Unknown));
  * the partial call never runs. EOF replays it to the native parser, which fails the run.
  * This adapter does not retry: Studio's reply policy owns the single empty-length retry.
  *
- * With eager input streaming the provider no longer checks a finished call's JSON. Such a call
- * is sent again with an input no tool accepts, so the model hears about it and can resend.
+ * With eager input streaming the provider no longer checks a finished call's JSON. A call that is
+ * whole apart from extra closing brackets is sent again without them. Any other is sent again
+ * with an input no tool accepts, so the model hears about it and can resend.
  */
 export function preserveOutputLimit<E, R>(source: Stream.Stream<Event, E, R>) {
 	return Stream.suspend(() => {
@@ -37,13 +48,14 @@ export function preserveOutputLimit<E, R>(source: Stream.Stream<Event, E, R>) {
 			const start = event.type === "content_block_stop" ? starts.get(event.index) : undefined;
 			if (start?.content_block.type !== "tool_use" || !malformed(event)) return [event];
 			const { index } = start;
-			const id = `${start.content_block.id}_unreadable`;
+			const repaired = withoutExtraBrackets(inputs.get(index) ?? "");
+			const id = `${start.content_block.id}_${repaired === undefined ? "unreadable" : "repaired"}`;
 			return [
 				{ ...start, content_block: { ...start.content_block, id } },
 				{
 					type: "content_block_delta",
 					index,
-					delta: { type: "input_json_delta", partial_json: UNREADABLE_INPUT },
+					delta: { type: "input_json_delta", partial_json: repaired ?? UNREADABLE_INPUT },
 				},
 				event,
 			];
