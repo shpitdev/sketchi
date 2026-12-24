@@ -21,6 +21,12 @@ import {
 // re-upload every Worker.
 const appRoot = (project: WorkerProjectId) => `../apps/${project}`;
 
+// Alchemy uploads an app when its folder or a package its JavaScript imports changes. Icons reads
+// these another way: the theme through CSS, the card package through `sync-catalog-assets`.
+const extraUploadTriggers: Partial<Record<WorkerProjectId, readonly string[]>> = {
+	icons: ["../../packages/editor-surface/src/theme.css", "../../packages/social-card/src/**"],
+};
+
 // A Worker Preview may not set a name, domains or workers.dev; its production parent keeps them.
 const workerPlacement = (stage: string, project: WorkerProjectId, hostnames?: string) => {
 	if (deploysWorkerPreviews(stage)) {
@@ -41,6 +47,11 @@ const appProps = (input: AppsInput, project: WorkerProjectId, hostnames?: string
 	return {
 		rootDir: appRoot(project),
 		main,
+		memo: {
+			include: ["**/*", "../../tools/build-config/**", ...(extraUploadTriggers[project] ?? [])],
+			// Setting `include` turns this off.
+			lockfile: true,
+		},
 		...(assets ? { assets } : {}),
 		...workerPlacement(input.stage, project, hostnames),
 		compatibility,
