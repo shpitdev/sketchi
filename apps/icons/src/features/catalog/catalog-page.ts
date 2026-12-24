@@ -10,7 +10,8 @@ import { ModalLayer } from "../../components/modal-layer";
 import { DrawingDisplay, DrawingDisplayMessage } from "../browser/drawing-display";
 import { ExportFeedback, ExportReport, ExportToast } from "../browser/export-feedback";
 import { PackShelf } from "../packs/pack-shelf";
-import { CatalogDrawings, CatalogIcons } from "./catalog-icons";
+import { ShelvedPacks } from "../packs/published-packs";
+import { CatalogDrawings, CatalogIcons, FirstCatalogIcons } from "./catalog-icons";
 import { catalogKeys } from "./catalog-keys";
 import { CatalogMessage, CatalogModel, NO_HIGHLIGHT, PAGE_SIZE } from "./catalog-model";
 import { catalogResults, type CatalogResults } from "./catalog-results";
@@ -31,7 +32,9 @@ const CommandPalette = Component.lazy("CommandPalette", () =>
 const PageNavigation = Router.navigable(PageRoute);
 
 const RefetchCatalog = Command.make("RefetchCatalog", {}, () =>
-	Query.invalidate(CatalogIcons, CatalogDrawings).pipe(Effect.as(Component.noop)),
+	Query.invalidate(FirstCatalogIcons, CatalogIcons, CatalogDrawings, ShelvedPacks).pipe(
+		Effect.as(Component.noop),
+	),
 );
 
 const OpenLink = Command.make(
@@ -67,10 +70,15 @@ export const CatalogPage = Html.component({
 	message: CatalogMessage,
 	reads: { display: DrawingDisplay, feedback: ExportFeedback },
 	queries: {
+		firstIcons: {
+			query: FirstCatalogIcons,
+			args: ({ props }) => (props.isShown ? {} : undefined),
+		},
 		icons: {
 			query: CatalogIcons,
-			args: ({ model, props }) =>
-				props.isShown ? { isWhole: model.needsWholeCatalog } : undefined,
+			args: ({ model, props }) => (props.isShown && model.needsWholeCatalog ? {} : undefined),
+			onChange: (result) =>
+				AsyncResult.isSuccess(result) ? CatalogMessage.LoadedWholeCatalog() : undefined,
 		},
 		drawings: {
 			query: CatalogDrawings,
@@ -79,7 +87,7 @@ export const CatalogPage = Html.component({
 	},
 	restore: false,
 }).make({
-	init: ($) => ({
+	init: () => ({
 		busyDetailAction: null,
 		collections: new Set<string>(),
 		copyingSlug: null,
@@ -87,9 +95,7 @@ export const CatalogPage = Html.component({
 		highlightedIndex: NO_HIGHLIGHT,
 		isMenuOpen: false,
 		isPaletteOpen: false,
-		// The server sends the first screenful only with this page. Opened from another page, the
-		// browser fetches the published catalog, which is one file.
-		needsWholeCatalog: !$.props.isShown,
+		needsWholeCatalog: false,
 		query: "",
 		selected: new Set<string>(),
 		selectionExport: null,
@@ -100,7 +106,7 @@ export const CatalogPage = Html.component({
 		previous.isShown && !isShown ? CatalogMessage.LeftPage() : undefined,
 	update: ($, message) => {
 		const { model } = $;
-		const results = () => catalogResults(model, $.queries.icons, $.queries.drawings);
+		const results = () => catalogResults(model, $.queries);
 		const iconOf = (slug: string) => results().icons.find((icon) => icon.slug === slug);
 		const drawnOf = (slug: string) => {
 			const recipe = results().drawings[slug];
@@ -113,6 +119,17 @@ export const CatalogPage = Html.component({
 			return notice ? next.send(ExportFeedback, announce(describeSelectionNotice(notice))) : next;
 		};
 		const resultSlugs = () => results().results.map((icon) => icon.slug);
+		const revealHighlight = (next: CatalogModel) => {
+			const { activeIndex, results: list } = catalogResults(next, $.queries);
+			const slug = list[activeIndex]?.slug;
+			if (slug === undefined) return next;
+			return $.set(next).run(
+				HtmlCommand.ScrollIntoView.make({
+					options: { block: "nearest" },
+					ref: CopyButtons.at(slug),
+				}).pipe(Command.asNoop),
+			);
+		};
 		return CatalogMessage.match(message, {
 			LeftPage: () => ({ ...model, detailSlug: null, isMenuOpen: false, isPaletteOpen: false }),
 
@@ -135,30 +152,27 @@ export const CatalogPage = Html.component({
 			NearedEnd: () => ({
 				...model,
 				needsWholeCatalog: true,
-				shownCount: model.shownCount + PAGE_SIZE,
+				shownCount: Math.max(model.shownCount, results().shownCount + PAGE_SIZE),
 			}),
+			// The arrow keys can move past the first screenful before the rest is in.
+			LoadedWholeCatalog: () =>
+				model.highlightedIndex >= PAGE_SIZE ? revealHighlight(model) : model,
 			ClickedRetry: () => $.run(RefetchCatalog.make()),
 
 			PressedArrow: ({ step }) => {
-				const { activeIndex, results: list } = results();
-				const fromNone = step === 1 ? 0 : list.length - 1;
+				const { resultCount } = results();
+				if (resultCount === 0) return model;
+				const fromNone = step === 1 ? 0 : resultCount - 1;
 				const index =
-					activeIndex === NO_HIGHLIGHT
+					model.highlightedIndex === NO_HIGHLIGHT
 						? fromNone
-						: (activeIndex + step + list.length) % list.length;
-				const slug = list[index]?.slug;
-				if (slug === undefined) return model;
-				return $.set({
+						: (model.highlightedIndex + step + resultCount) % resultCount;
+				return revealHighlight({
 					...model,
 					highlightedIndex: index,
 					needsWholeCatalog: true,
 					shownCount: Math.max(model.shownCount, index + 1),
-				}).run(
-					HtmlCommand.ScrollIntoView.make({
-						options: { block: "nearest" },
-						ref: CopyButtons.at(slug),
-					}).pipe(Command.asNoop),
-				);
+				});
 			},
 			PressedSearchKey: () => $.run(focusSearch),
 			PressedEscape: () =>
@@ -198,7 +212,7 @@ export const CatalogPage = Html.component({
 			ClickedClearSelection: () => select({ type: "clear" }),
 			ClickedSelectionAction: ({ action }) => {
 				const icons = results().icons.filter((icon) => model.selected.has(icon.slug));
-				if (icons.length === 0 || model.selectionExport) return model;
+				if (model.selectionExport) return model;
 				return $.set({
 					...model,
 					selectionExport: { action, doneCount: 0, totalCount: icons.length },
@@ -261,11 +275,11 @@ export const CatalogPage = Html.component({
 		});
 	},
 	subscriptions: ({ model, props, queries }) => [
-		props.isShown && catalogKeys(model, catalogResults(model, queries.icons, queries.drawings)),
+		props.isShown && catalogKeys(model, catalogResults(model, queries)),
 	],
 	view: (h, model) => {
 		const { display, feedback } = h.reads;
-		const results: CatalogResults = catalogResults(model, h.queries.icons, h.queries.drawings);
+		const results: CatalogResults = catalogResults(model, h.queries);
 		const detailIcon = results.icons.find((icon) => icon.slug === model.detailSlug);
 		const drawing = detailIcon && results.drawings[detailIcon.slug];
 		return h.div.class("icons-product").children(

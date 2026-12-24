@@ -8,9 +8,9 @@ import { PACK_INDEX_PATH, PublishedPackIndex } from "./packs";
 import { loadPackExcalidrawStates } from "./publication.server";
 import {
 	findOnShelf,
+	FirstPackIcons,
 	loadPackIcons,
 	PACK_SHELF_PATH,
-	PackIcons,
 	PackShelfContents,
 	ShelvedPack,
 	ShelvedPacks,
@@ -35,7 +35,7 @@ export const publishedPacksServerLayer = Layer.mergeAll(
 	ShelvedPacks.toLayer(() => loadShelf),
 	// `ShelvedPacks.get` would send the whole shelf along with the page.
 	ShelvedPack.toLayer(({ id }) => Effect.map(loadShelf, findOnShelf(id))),
-	PackIcons.toLayer(({ id, isWhole }) => (isWhole ? loadPackIcons(id) : loadFirstRows(id))),
+	FirstPackIcons.toLayer(({ id }) => loadFirstRows(id)),
 );
 
 export const packShelfRoute = HttpRouter.add(

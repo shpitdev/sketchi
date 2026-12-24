@@ -43,6 +43,7 @@ export const CatalogMessage = UiSchema.TaggedEnum({
 	ClickedClearFilters: {},
 	ChoseView: { view: IconView },
 	NearedEnd: {},
+	LoadedWholeCatalog: {},
 	ClickedRetry: {},
 
 	PressedArrow: { step: Schema.Literals([1, -1]) },

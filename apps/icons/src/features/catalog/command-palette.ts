@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { RegExp, Schema } from "effect";
 import { Command, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { Autocomplete } from "effect/ui/kit";
@@ -27,12 +27,19 @@ const CommandPaletteEvents = UiSchema.TaggedEnum({ Chose: { id: Schema.String } 
 
 const QueryField = Html.ref("PaletteQuery", "input");
 
+/** As "gcld" matches "Google Cloud": the first letter starts a word and the rest follow in order. */
+const looseMatch = (word: string) =>
+	new globalThis.RegExp(`\\b${Array.from(word, RegExp.escape).join(".*")}`, "iu");
+
+/** Entries that contain every typed word or, when none does, whose name matches each one loosely. */
 function matchingEntries(entries: readonly PaletteEntry[], query: string) {
 	const words = query.toLowerCase().split(/\s+/u).filter(Boolean);
-	return entries.filter(({ searchText }) => {
-		const text = searchText.toLowerCase();
-		return words.every((word) => text.includes(word));
-	});
+	const containing = entries.filter(({ searchText }) =>
+		words.every((word) => searchText.toLowerCase().includes(word)),
+	);
+	if (containing.length > 0) return containing;
+	const patterns = words.map(looseMatch);
+	return entries.filter(({ name }) => patterns.every((pattern) => pattern.test(name)));
 }
 
 const GRID_KEYS = [
