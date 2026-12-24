@@ -51,9 +51,12 @@ import {
 	crowdsMarks,
 	crowdsStroke,
 	isLongEnoughForRings,
+	type MarkerStrokes,
+	markerStrokes,
 	newlyCrowdedRings,
 	ringedEndsByArrow,
 	ringsByArrow,
+	roomForMarkers,
 	squeezesRings,
 	turnsAtMarker,
 	TOUCHING_MARKS,
@@ -574,6 +577,50 @@ function routeCrossingFewer(
 	}
 	return undefined;
 }
+
+/** Where the marker at one end of a relationship stands on a side of its table. */
+interface TableMarker extends MarkerStrokes {
+	readonly along: number;
+	readonly arrowId: string;
+	readonly end: ArrowEnd;
+	/** The table and which way the line leaves it. */
+	readonly side: string;
+}
+
+function tableMarker(
+	arrow: SceneElement,
+	end: ArrowEnd,
+	route: Route,
+	table: SceneElement,
+): TableMarker {
+	const outward = end === "start" ? route : route.toReversed();
+	const [tip, bend] = [outward[0]!, outward[1]!];
+	const isUpright = Math.abs(bend.y - tip.y) > Math.abs(bend.x - tip.x);
+	const way = isUpright ? `y${Math.sign(bend.y - tip.y)}` : `x${Math.sign(bend.x - tip.x)}`;
+	return {
+		...markerStrokes(outward, arrow[`${end}Arrowhead`]),
+		along: isUpright ? tip.x : tip.y,
+		arrowId: arrow.id,
+		end,
+		side: `${table.id} ${way}`,
+	};
+}
+
+/** The markers at the ends of all relationships that stand on tables. */
+function tableMarkers(
+	scene: DrawingScene,
+	lines: ReadonlyMap<string, Line>,
+): readonly TableMarker[] {
+	return scene.elements.flatMap((arrow) => {
+		const route = isArrow(arrow) && lines.get(arrow.id)?.points;
+		const now = route && joinedBy(scene, arrow);
+		if (!now || route.length < 2 || !joinsTables(now)) return [];
+		return ARROW_ENDS.map((end) => tableMarker(arrow, end, route, now[end]!));
+	});
+}
+
+const markersMeet = (a: TableMarker, b: TableMarker, gap = 0) =>
+	a.side === b.side && Math.abs(a.along - b.along) < roomForMarkers(a, b) + gap - 0.01;
 
 /** Takes a relationship with a ring at both ends the longer way when it is too short for them. */
 function withRoomForRings(
@@ -1306,6 +1353,107 @@ function placeLinksWithRoom(
 	);
 }
 
+/** A route with its end, and what runs straight on from it, moved along the side it is on. */
+function slidAlongSide(route: Route, end: ArrowEnd, by: number): Route {
+	const points = end === "start" ? route : route.toReversed();
+	const [tip, bend] = [points[0]!, points[1]!];
+	const axis = Math.abs(bend.y - tip.y) > Math.abs(bend.x - tip.x) ? "x" : "y";
+	const turn = points.findIndex((point) => Math.abs(point[axis] - tip[axis]) > 0.5);
+	const slid = points.map((point, index) =>
+		turn < 0 || index < turn ? { ...point, [axis]: point[axis] + by } : point,
+	);
+	return end === "start" ? slid : slid.toReversed();
+}
+
+/** The runs at both ends of a route, as far as they matter to the size of its markers. */
+const endRuns = (route: Route) =>
+	[route, route.toReversed()].map(([tip, bend]) =>
+		Math.min(FULL_MARKER_RUN, Math.hypot(bend!.x - tip!.x, bend!.y - tip!.y)),
+	);
+
+const FARTHEST_SLIDE = 30;
+/** Clear space between two markers moved apart, where the side has room for it. */
+const MARKERS_APART = 2;
+const SLIDES = Array.from({ length: FARTHEST_SLIDE }, (_, step) => [-step - 1, step + 1]).flat();
+
+/**
+ * Moves an end of a redrawn relationship along its table's side where a move left its marker on
+ * another's, by as little as parts them. One that came to that side gives way first.
+ */
+function placeMarkersApart(
+	before: DrawingScene,
+	after: DrawingScene,
+	finished: DrawingScene,
+	redrawn: ReadonlySet<string>,
+	placed: Map<string, SceneElement>,
+): boolean {
+	const lines = linesOf(finished.elements);
+	const markers = tableMarkers(finished, lines);
+	const meeting = markers.flatMap((a, index) =>
+		markers.slice(index + 1).flatMap((b) => (markersMeet(a, b) ? [[a, b] as const] : [])),
+	);
+	if (meeting.length === 0) return false;
+	const were = new Map(
+		tableMarkers(before, linesOf(before.elements)).map((was) => [`${was.arrowId} ${was.end}`, was]),
+	);
+	const markerBefore = ({ arrowId, end }: TableMarker) => were.get(`${arrowId} ${end}`);
+	const placing = { after, lines, placed, rings: ringsByArrow(before) };
+	let hasMoved = false;
+	for (const pair of meeting) {
+		const [wasOne, wasOther] = pair.map(markerBefore);
+		if (wasOne && wasOther && markersMeet(wasOne, wasOther)) continue;
+		const cameFirst = pair.toSorted(
+			(a, b) => Number(markerBefore(a)?.side === a.side) - Number(markerBefore(b)?.side === b.side),
+		);
+		hasMoved =
+			cameFirst.some((marker) => slideMarker(marker, finished, redrawn, placing)) || hasMoved;
+	}
+	return hasMoved;
+}
+
+/** Moves one marker off those beside it, where its line then still runs clear. */
+function slideMarker(
+	{ arrowId, end }: TableMarker,
+	finished: DrawingScene,
+	redrawn: ReadonlySet<string>,
+	placing: PlacingLinks,
+): boolean {
+	const arrow = elementById(finished, arrowId)!;
+	const now = joinedBy(placing.after, arrow);
+	if (!redrawn.has(arrowId) || !isLinkToPlace(placing.after, arrow, now)) return false;
+	const others = tableMarkers(finished, placing.lines).filter(
+		(other) => other.arrowId !== arrowId || other.end !== end,
+	);
+	return placeLink({ id: arrowId, now }, placing, finished, (drawn, ends, around, isClear) => {
+		const crossed = crossings(lineOf(drawn), around.lines);
+		const runsWere = endRuns(drawn);
+		const stands = (points: Route, gap: number) => (at: ArrowEnd) => {
+			const [marker, was] = [points, drawn].map((route) =>
+				tableMarker(arrow, at, route, now[at]!),
+			) as [TableMarker, TableMarker];
+			const { height, width, x, y } = ends[at === "start" ? 0 : 1];
+			const [from, size] = marker.side.includes(" y") ? [x, width] : [y, height];
+			const isOnSide =
+				marker.along >= from + TOUCHING_MARKS && marker.along <= from + size - TOUCHING_MARKS;
+			// A straight line takes its other end along, which must not land on a marker there.
+			const isMet = (other: TableMarker) =>
+				at === end
+					? markersMeet(marker, other, gap)
+					: other.arrowId !== arrowId && markersMeet(marker, other) && !markersMeet(was, other);
+			return isOnSide && !others.some(isMet);
+		};
+		const slid = SLIDES.map((by) => slidAlongSide(drawn, end, by)).filter(
+			(points) =>
+				!hasKink(points) &&
+				endRuns(points).every((run, index) => run >= runsWere[index]! - 0.01) &&
+				crossings(lineOf(points), around.lines) <= crossed,
+		);
+		const nearest = (gap: number) =>
+			slid.find((points) => ARROW_ENDS.every(stands(points, gap)) && isClear(points));
+		return nearest(MARKERS_APART) ?? nearest(0);
+	});
+}
+
 /** Carries each label somebody put on a bar its own message joins along with that bar. */
 function placeLabelsOnBars(
 	scene: DrawingScene,
@@ -1399,7 +1547,10 @@ export function withArrowsFollowing(
 	};
 	const drawnOnce = finished([]);
 	const underLines = placeLinksWithRoom(before, after, drawnOnce, reshaped, placed);
-	const cleared = underLines ? finished(underLines) : drawnOnce;
+	const withRoom = underLines ? finished(underLines) : drawnOnce;
+	const cleared = placeMarkersApart(before, after, withRoom, reshaped, placed)
+		? finished(underLines ?? [])
+		: withRoom;
 	const isWhereItWas = ({ arrow, label }: DraggedOver) => {
 		const now = looseLabelOf(cleared, arrow.id);
 		return (
