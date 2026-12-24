@@ -358,18 +358,22 @@ export function readRequest(messages: readonly string[], diagram: ErDiagram) {
 	};
 }
 
+const columnPattern = (column: string) =>
+	String.raw`(?<![\w-])${column.replaceAll(/[^\p{L}\p{N}]+/gu, String.raw`[\s_-]*`)}(?![\w-])`;
+
+const linesOf = (messages: readonly string[]) =>
+	messages.flatMap((message) => message.replaceAll(/[*`"]/gu, "").split(/[.;!?]\s|\n+/u));
+
 /** What the user wrote about a column being empty, however the sentence is worded. */
 function nullabilityStated(messages: readonly string[], column: string) {
-	const name = String.raw`(?<![\w-])${column.replaceAll(/[^\p{L}\p{N}]+/gu, String.raw`[\s_-]*`)}(?![\w-])`;
+	const name = columnPattern(column);
 	const near = (marker: string) => `${name}.{0,200}${marker}|${marker}.{0,200}${name}`;
 	const neverNull = new RegExp(
 		String.raw`${near(String.raw`\b(?:not[\s_-]+null|non-?null)`)}|${name}(?:\s+(?!and\b)[\w()]+){0,4}?\s+\(?(?:pk\b|primary\s+key)|primary\s+key\s*\([^)]{0,200}${name}`,
 		"iu",
 	);
 	const nullable = new RegExp(near(String.raw`\bnullable\b`), "iu");
-	const lines = messages.flatMap((message) =>
-		message.replaceAll(/[*`"]/gu, "").split(/[.;!?]\s|\n+/u),
-	);
+	const lines = linesOf(messages);
 	return {
 		neverNull: lines.some((line) => neverNull.test(line)),
 		nullable: lines.some((line) => nullable.test(line)),
@@ -387,9 +391,23 @@ export const allows = (stated: ErCardinality, drawn: ErCardinality) =>
 export const isUniqueColumn = (entity: ErEntity, field: ErField) =>
 	field.unique === true || (field.pk === true && entity.fields.filter(({ pk }) => pk).length === 1);
 
-/** Whether the key at one end rules out what the user stated at that end or at the other. */
+function asksForUnique(messages: readonly string[], column: string): boolean {
+	const name = new RegExp(columnPattern(column), "iu");
+	return linesOf(messages).some(
+		(line) =>
+			name.test(line) &&
+			/\b(?:unique|uk)\b/iu.test(line) &&
+			!/\b(?:remove|drop|delete)\b/iu.test(line),
+	);
+}
+
+/**
+ * Whether the key at one end rules out what the user stated at that end or at the other. A unique
+ * key left from an earlier turn does not rule out a count the user stated after it.
+ */
 function keyContradicts(
 	messages: readonly string[],
+	countedInMessage: number,
 	holder: ErEntity,
 	end: string,
 	atHolder: ErCardinality,
@@ -403,7 +421,14 @@ function keyContradicts(
 	);
 	return columns.some((column) => {
 		if (named !== undefined && column.fk) {
-			if (isPlural(atReferenced) || (isPlural(atHolder) && isUniqueColumn(holder, column)))
+			const isLeftFromEarlier =
+				!column.pk &&
+				countedInMessage > 0 &&
+				!asksForUnique(messages.slice(countedInMessage), column.name);
+			if (
+				isPlural(atReferenced) ||
+				(isPlural(atHolder) && isUniqueColumn(holder, column) && !isLeftFromEarlier)
+			)
 				return true;
 		}
 		if (isPlural(atReferenced)) return false;
@@ -435,11 +460,13 @@ export function statedCardinalities(
 		if (parallel.length > 1) return undefined;
 		read ??= readMessages(messages, diagram);
 		const stated = endsStated(read, fromEntity, toEntity);
+		const lastCounted = (end: "from" | "to") =>
+			read?.findLastIndex((message) => endsStated([message], fromEntity, toEntity)[end]) ?? -1;
 		if (
 			!stated.from ||
 			!stated.to ||
-			keyContradicts(messages, fromEntity, from, stated.from, stated.to) ||
-			keyContradicts(messages, toEntity, to, stated.to, stated.from)
+			keyContradicts(messages, lastCounted("from"), fromEntity, from, stated.from, stated.to) ||
+			keyContradicts(messages, lastCounted("to"), toEntity, to, stated.to, stated.from)
 		)
 			return undefined;
 		// A plain "many" leaves its kind to the call, which may have put it on the other end.
