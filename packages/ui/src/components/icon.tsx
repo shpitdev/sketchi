@@ -19,6 +19,7 @@ import drawing from "../../icons/drawing.svg?raw"
 import edit from "../../icons/edit.svg?raw"
 import info from "../../icons/info.svg?raw"
 import loader from "../../icons/loader.svg?raw"
+import maximize from "../../icons/maximize.svg?raw"
 import menu from "../../icons/menu.svg?raw"
 import messageSquare from "../../icons/message-square.svg?raw"
 import moon from "../../icons/moon.svg?raw"
@@ -37,6 +38,8 @@ import upload from "../../icons/upload.svg?raw"
 import wrench from "../../icons/wrench.svg?raw"
 import x from "../../icons/x.svg?raw"
 import xCircle from "../../icons/x-circle.svg?raw"
+import zoomIn from "../../icons/zoom-in.svg?raw"
+import zoomOut from "../../icons/zoom-out.svg?raw"
 
 // Only each file's path `d` attributes are drawn, so an icon in packages/ui/icons
 // must be paths only, on the 24 by 24 grid.
@@ -59,6 +62,7 @@ const sources = {
   edit: edit,
   info: info,
   loader: loader,
+  maximize: maximize,
   menu: menu,
   "message-square": messageSquare,
   moon: moon,
@@ -77,6 +81,8 @@ const sources = {
   wrench: wrench,
   x: x,
   "x-circle": xCircle,
+  "zoom-in": zoomIn,
+  "zoom-out": zoomOut,
 }
 
 export type IconName = keyof typeof sources

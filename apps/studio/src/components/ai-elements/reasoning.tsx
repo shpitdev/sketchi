@@ -12,6 +12,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { createContext, memo, useCallback, useContext, useMemo, useState } from "react";
 import { Streamdown } from "streamdown";
 
+import { studioStreamdownIcons } from "./streamdown-icons";
 import { studioStreamdownPlugins } from "./streamdown-plugins";
 
 interface ReasoningContextValue {
@@ -138,7 +139,9 @@ export const ReasoningContent = memo(
       )}
       {...props}
     >
-      <Streamdown plugins={studioStreamdownPlugins}>{children}</Streamdown>
+      <Streamdown icons={studioStreamdownIcons} plugins={studioStreamdownPlugins}>
+        {children}
+      </Streamdown>
     </CollapsibleContent>
   )
 );

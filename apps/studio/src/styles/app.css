@@ -2,6 +2,7 @@
 @import "katex/dist/katex.min.css";
 
 @source "../";
+@source "../../node_modules/streamdown/dist/*.js";
 @source not "../**/tests/**";
 @source not "../**/*.{spec,test}.{js,jsx,ts,tsx}";
 @source not "../**/*.stories.tsx";
