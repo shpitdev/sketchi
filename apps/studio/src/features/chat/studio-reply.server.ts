@@ -8,7 +8,14 @@ export const STUDIO_RAN_OUT_REPLY =
 	"I ran out of room before I could finish this diagram. Try again, or ask for a smaller diagram.";
 
 function studioRejectedReply(issues: readonly BuildIssue[]): string {
-	const reasons = [...new Set(issues.map((issue) => issue.message.trim()).filter(Boolean))];
+	const reasons = [
+		...new Set(
+			issues
+				.filter((issue) => issue.severity !== "info")
+				.map((issue) => issue.message.trim())
+				.filter(Boolean),
+		),
+	];
 	const shown = reasons.slice(0, 3).join(" ");
 	return `I couldn't save a diagram for this request.${shown ? ` The last attempt was rejected: ${shown}` : ""}${reasons.length > 3 ? ` (${reasons.length - 3} more issues.)` : ""} Try simplifying or rephrasing the request.`;
 }
