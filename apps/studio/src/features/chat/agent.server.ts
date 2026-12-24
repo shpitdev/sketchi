@@ -78,8 +78,14 @@ const handle = Effect.fn("playground.http.chat")(function* (request: Request) {
 			(logo) => !named.some((known) => known.slug === logo.slug),
 		),
 	];
-	const turn = yield* makeStudioBuildTurn(requestedWorkflow(users.map(messageText)));
-	const toolkit = yield* makeStudioFamilyTools({ turn, logos, request: messageText(users.at(-1)) });
+	const userMessages = users.map(messageText);
+	const turn = yield* makeStudioBuildTurn(requestedWorkflow(userMessages));
+	const toolkit = yield* makeStudioFamilyTools({
+		turn,
+		logos,
+		request: messageText(users.at(-1)),
+		userMessages,
+	});
 	const chat = yield* Chat.fromPrompt(Prompt.concat(studioSystemPrompt(logos), compact));
 	const events = studioReplyStream({
 		runId: body.runId,

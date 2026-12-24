@@ -24,6 +24,7 @@ import { type BuildIssue } from "@sketchi/diagrams/build/build-issue";
 import { placeNodeLogos, type OfferedLogo } from "@sketchi/diagram-generation/offered-logos";
 import { type Effect } from "effect";
 
+import { isAsStated, statedRelationships } from "./stated-cardinalities.server";
 import {
 	groundOfferedLogos,
 	makeStudioBuildToolExecutor,
@@ -272,7 +273,10 @@ function foreignKeyEnd(
 	return from.foreign ? "from" : "to";
 }
 
-function exchangeReversedCardinalities(input: StudioBuildErInput): {
+function exchangeReversedCardinalities(
+	input: StudioBuildErInput,
+	stated: ReturnType<typeof statedRelationships>,
+): {
 	readonly input: StudioBuildErInput;
 	readonly issues: BuildIssue[];
 } {
@@ -289,6 +293,7 @@ function exchangeReversedCardinalities(input: StudioBuildErInput): {
 				: [to, toCardinality, fromCardinality];
 		// A foreign key refers to at most one row, so only an exchange can make this pair true.
 		if (isPlural(atForeignKey) || !isPlural(atReferenced)) return authored;
+		if (isAsStated(stated, relationship)) return authored;
 		exchanged.push(foreignKey);
 		return { ...authored, fromCardinality: toCardinality, toCardinality: fromCardinality };
 	});
@@ -302,7 +307,7 @@ function exchangeReversedCardinalities(input: StudioBuildErInput): {
 				stage: "input",
 				ref: { kind: "request", path: "spec.relationships" },
 				message: `A foreign key refers to at most one row, so fromCardinality and toCardinality were exchanged for ${exchanged.join(", ")}.`,
-				hint: "The saved diagram has this correction; do not build it again.",
+				hint: "fromCardinality describes the from end and toCardinality the to end.",
 			},
 		],
 	};
@@ -311,13 +316,14 @@ function exchangeReversedCardinalities(input: StudioBuildErInput): {
 export function makeStudioErToolExecutor<E, R>(
 	family: ErFamily,
 	buildErDiagram: (input: unknown) => Effect.Effect<BuildErResult, E, R>,
-	options: { readonly turn?: StudioBuildTurn } = {},
+	options: { readonly turn?: StudioBuildTurn; readonly userMessages?: readonly string[] } = {},
 ) {
+	const stated = statedRelationships(options.userMessages ?? []);
 	return makeStudioBuildToolExecutor<StudioBuildErInput, BuildErResult, E, R>({
 		decode: family.decode,
 		build: buildErDiagram,
 		rejected: (issue) => ({ ok: false, status: "quality_failed", issues: [issue] }),
-		ground: exchangeReversedCardinalities,
+		ground: (input) => exchangeReversedCardinalities(input, stated),
 		operation: family.operation,
 		...(options.turn ? { turn: options.turn } : {}),
 	});
