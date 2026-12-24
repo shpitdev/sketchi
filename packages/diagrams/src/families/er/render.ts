@@ -1,6 +1,8 @@
 import {
 	type CanvasArrowhead,
 	estimateTextWidth,
+	segmentCrossesBoundsInterior,
+	segmentsFromPoints,
 	routingQualityFindings,
 	routingQualityScale,
 	type CanvasConnectorElement as ArrowSceneElement,
@@ -215,6 +217,53 @@ function flaws(scene: CanvasSpec) {
 		marksOnLabels: marksOnLabels(scene, arrows),
 		length: Math.max(scene.width, scene.height),
 	};
+}
+
+const LABEL_GAP = 2;
+
+type Box = Pick<OptionalRing, "height" | "width" | "x" | "y">;
+
+const boxOfLabel = ({ fontSize, maxWidth, text, x, y }: TextSceneElement, by = 0): Box => {
+	const width = Math.min(maxWidth ?? Infinity, estimateTextWidth(text, fontSize)) + 2 * by;
+	const height = fontSize * 1.25 + 2 * by;
+	return { x: x - width / 2, y: y - height / 2, width, height };
+};
+
+const overlaps = (a: Box, b: Box) =>
+	a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+/** Moves a self-link's label that a ring covers to the middle of its loop, or just outside it. */
+function clearOfRings(
+	label: TextSceneElement,
+	arrows: readonly ArrowSceneElement[],
+	rings: readonly OptionalRing[],
+	others: readonly Box[],
+): TextSceneElement {
+	const own = arrows.find(({ id }) => label.id === `${id}:label`);
+	if (!own || own.sourceNodeId !== own.targetNodeId) return label;
+	const isCovered = (box: Box) => rings.some((ring) => overlaps(box, ring));
+	if (!isCovered(boxOfLabel(label))) return label;
+	const isClear = (at: TextSceneElement) => {
+		const box = boxOfLabel(at, LABEL_GAP);
+		return (
+			!isCovered(box) &&
+			!others.some((other) => overlaps(box, other)) &&
+			!arrows.some((arrow) => {
+				const near = arrow === own ? box : boxOfLabel(at, MARK_REACH);
+				return segmentsFromPoints(arrow.points).some((run) =>
+					segmentCrossesBoundsInterior(run, near),
+				);
+			})
+		);
+	};
+	const levels = [own.points[0].y, own.points.at(-1)!.y];
+	const [top, bottom] = [Math.min(...levels), Math.max(...levels)];
+	const outside = RING_SIZE / 2 + LABEL_GAP + 1 + boxOfLabel(label).height / 2;
+	return (
+		[(top + bottom) / 2, top - outside, bottom + outside]
+			.map((y) => ({ ...label, y }))
+			.find(isClear) ?? label
+	);
 }
 
 function marksOnLabels(scene: CanvasSpec, arrows: readonly ArrowSceneElement[]): number {
@@ -475,9 +524,15 @@ export function renderErDiagram(diagram: ErDiagram): CanvasSpec {
 			endArrowhead: ER_ARROWHEADS[link.child.cardinality],
 		};
 	});
-	const labels = scene.elements.filter(
+	const placedLabels = scene.elements.filter(
 		(element): element is TextSceneElement =>
 			element.type === "text" && element.containerId === undefined,
+	);
+	const labels = placedLabels.map((label) =>
+		clearOfRings(label, arrows, layout.rings, [
+			...frames.values(),
+			...placedLabels.flatMap((other) => (other === label ? [] : [boxOfLabel(other)])),
+		]),
 	);
 	const elements: SceneElement[] = [
 		...drawnTables.flatMap((table) => [...table.nodes, ...table.texts]),

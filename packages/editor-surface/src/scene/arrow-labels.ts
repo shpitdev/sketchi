@@ -23,6 +23,7 @@ import {
 	type DrawingScene,
 	elementById,
 	isArrow,
+	isHeld,
 	isObstacle,
 	isOnSequence,
 	isText,
@@ -37,6 +38,8 @@ import {
 import { holds, type OutlinedBox } from "./shape-crossings";
 
 const ARROWHEAD = { halfWidth: 9, length: 25, shareOfRun: 0.5 } as const;
+
+const isSamePlace = (a: SceneElement, b: SceneElement) => a["x"] === b["x"] && a["y"] === b["y"];
 
 /** How far a route was carried without changing its shape, or undefined when it was redrawn. */
 function carriedRoute(was: Route, now: Route): CanvasPoint | undefined {
@@ -148,6 +151,29 @@ function surroundingsOf(
 		shapes: [...covered, ...met.flatMap(({ id }) => heads.get(id) ?? [])],
 		routes: [...panels, ...met.map((other) => (other.id === arrow.id ? route : routeOf(other)))],
 	};
+}
+
+/** The arrows whose loose labels one of these rings is on now and was not on in `before`. */
+export function arrowsUnderRings(
+	scene: DrawingScene,
+	before: DrawingScene,
+	isCounted: (ringId: string) => boolean = () => true,
+): readonly string[] {
+	const rings = scene.elements.flatMap((ring) => {
+		if (!isRing(ring) || !isCounted(ring.id)) return [];
+		const old = elementById(before, ring.id);
+		return old && isSamePlace(old, ring) ? [] : [{ now: boxOf(ring), was: old && boxOf(old) }];
+	});
+	if (rings.length === 0) return [];
+	return scene.elements.filter(isArrow).flatMap(({ id }) => {
+		const label = labelOf(scene, id);
+		if (!label || containerIdOf(label) !== undefined || isHeld(scene, label)) return [];
+		const old = elementById(before, label.id);
+		const isNewlyUnder = rings.some(
+			({ now, was }) => overlaps(boxOf(label), now) && !(old && was && overlaps(boxOf(old), was)),
+		);
+		return isNewlyUnder ? [id] : [];
+	});
 }
 
 const partsUnder = (scene: DrawingScene, label: SceneElement): string[] =>
