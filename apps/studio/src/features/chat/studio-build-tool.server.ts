@@ -60,6 +60,11 @@ export interface StudioTurnOutcome {
 	readonly attempts: number;
 	readonly saved: boolean;
 	readonly rejected: readonly BuildIssue[];
+	readonly accepted?: { readonly operation: StudioBuildOperation; readonly result: object };
+	/** The ends as drawn, and the model's text without its own account of them. */
+	readonly drawn?:
+		| { readonly ends: string; readonly withoutEnds: (text: string) => string }
+		| undefined;
 }
 
 export function studioTurnOutcome(turn: StudioBuildTurn): Effect.Effect<StudioTurnOutcome> {
@@ -68,6 +73,7 @@ export function studioTurnOutcome(turn: StudioBuildTurn): Effect.Effect<StudioTu
 			attempts: value.attempts,
 			saved: value.accepted !== undefined,
 			rejected: value.rejected ?? [],
+			...(value.accepted ? { accepted: value.accepted } : {}),
 		})),
 	);
 }

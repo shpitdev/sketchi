@@ -29,6 +29,22 @@ function textParts(text: string): Response.AnyPart[] {
 		Response.makePart("text-end", { id }),
 	];
 }
+
+function editText(
+	blocks: readonly Response.AnyPart[],
+	edit: (text: string) => string,
+): Response.AnyPart[] {
+	const texts = new Map<string, string>();
+	for (const block of blocks)
+		if (block.type === "text-delta") texts.set(block.id, (texts.get(block.id) ?? "") + block.delta);
+	return blocks.flatMap((block): readonly Response.AnyPart[] => {
+		if (block.type !== "text-delta") return [block];
+		const delta = edit(texts.get(block.id) ?? "");
+		texts.delete(block.id);
+		return delta ? [{ ...block, delta }] : [];
+	});
+}
+
 /**
  * Anthropic names text and reasoning blocks by their index in one response, so every
  * step and every turn repeats "0". The client keys messages by id across the whole
@@ -107,13 +123,16 @@ export function studioReplyStream<E, R>(options: {
 								? studioRejectedReply(turn.rejected)
 								: incomplete
 									? STUDIO_RAN_OUT_REPLY
-									: undefined;
+									: turn.drawn && !calledTool && !ranOut
+										? [turn.drawn.ends, turn.drawn.withoutEnds(text)].filter(Boolean).join("\n\n")
+										: undefined;
+							const kept = turn.drawn ? editText(held, turn.drawn.withoutEnds) : held;
 							const released = reply
 								? [
 										...[...placed].map((id) => Response.makePart("text-end", { id })),
 										...textParts(reply),
 									]
-								: held.filter((block) => !(block.type === "text-start" && placed.has(block.id)));
+								: kept.filter((block) => !(block.type === "text-start" && placed.has(block.id)));
 							told ||= reply !== undefined;
 							held = [];
 							placed.clear();
@@ -135,7 +154,9 @@ export function studioReplyStream<E, R>(options: {
 								? studioRejectedReply(turn.rejected)
 								: ranOut && !turn.saved
 									? STUDIO_RAN_OUT_REPLY
-									: undefined;
+									: told
+										? undefined
+										: turn.drawn?.ends;
 						return closing ? Stream.fromIterable(textParts(closing)) : Stream.empty;
 					}),
 				),
