@@ -37,10 +37,11 @@ const workerPlacement = (stage: string, project: WorkerProjectId, hostnames?: st
 
 // Deployed stages leave `dev` out, so their Worker props stay as deployed.
 const appProps = (input: AppsInput, project: WorkerProjectId, hostnames?: string) => {
-	const { main, compatibility, devPort } = workerProjectConfig(project);
+	const { assets, main, compatibility, devPort } = workerProjectConfig(project);
 	return {
 		rootDir: appRoot(project),
 		main,
+		...(assets ? { assets } : {}),
 		...workerPlacement(input.stage, project, hostnames),
 		compatibility,
 		observability: { enabled: true },

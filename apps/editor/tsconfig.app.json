@@ -5,7 +5,7 @@
     "rootDir": ".",
     "tsBuildInfoFile": ".output/tsconfig.tsbuildinfo"
   },
-  "include": ["src/**/*.d.ts", "src/**/*.ts", "src/**/*.tsx", "tests/**/*.ts"],
+  "include": ["src/**/*.d.ts", "src/**/*.ts", "tests/**/*.ts"],
   "references": [
     {
       "path": "../../packages/diagrams/tsconfig.lib.json"

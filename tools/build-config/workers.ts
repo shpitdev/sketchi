@@ -6,7 +6,13 @@ const COMPATIBILITY_DATE = "2026-06-06";
 
 /** Vite configs read this synchronously, so it throws instead of returning Effects. */
 const workerProjects = {
-	editor: { workerName: "sketchi-excalidraw", devPort: 6202, main: SERVER_ENTRY, flags: [] },
+	editor: {
+		workerName: "sketchi-excalidraw",
+		devPort: 6202,
+		main: "./src/worker-entry.ts",
+		flags: [],
+		assets: { notFoundHandling: "404-page" },
+	},
 	icons: {
 		workerName: "sketchi-icons",
 		devPort: 6203,
@@ -33,6 +39,7 @@ export interface WorkerProject {
 	readonly devPort: number;
 	readonly main: string;
 	readonly compatibility: { readonly date: string; readonly flags: string[] };
+	readonly assets?: { readonly notFoundHandling: "404-page" };
 }
 
 export function isWorkerProjectId(value: string): value is WorkerProjectId {
