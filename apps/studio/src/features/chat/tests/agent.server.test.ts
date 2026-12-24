@@ -272,6 +272,16 @@ it.each([true, false])(
 		expect(JSON.stringify(result.calls[1]?.query)).not.toContain("toolu_1");
 	},
 );
+it("asks the model to resend a finished call whose input is not valid JSON", async () => {
+	const result = await runWire((round) =>
+		wireResponse(round === 1 ? toolRound(partial, round) : terminal()),
+	);
+	expect(result.calls).toHaveLength(2);
+	expect(result.body).not.toContain('"type":"RUN_ERROR"');
+	expect(buildResults(result.body, familyForType("flowchart").contracts.output)).toMatchObject([
+		{ ok: false, status: "invalid_input" },
+	]);
+});
 it("explains exhaustion after the second truncated output-limit call", async () => {
 	const result = await runWire((round) =>
 		wireResponse([...toolEvents(partial, round), ...terminal("max_tokens")]),

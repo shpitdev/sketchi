@@ -3,18 +3,24 @@ import type { AnthropicClient } from "@effect/ai-anthropic";
 import { Result, Schema, Stream } from "effect";
 
 type Event = AnthropicClient.MessageStreamEvent;
+type ToolCallStart = Extract<Event, { type: "content_block_start" }>;
+const UNREADABLE_INPUT = '{"error":"The input was not valid JSON."}';
 const json = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Unknown));
 
 /**
  * Effect Anthropic 4.1.4 parses a tool call's input at content_block_stop, before
  * message_delta reports max_tokens, and fails the run on a truncated call. Hold a stop
  * whose input does not parse until the stop reason arrives: at max_tokens drop it, so
- * the partial call never runs; any other reason (or EOF) replays it to the native parser.
+ * the partial call never runs. EOF replays it to the native parser, which fails the run.
  * This adapter does not retry: Studio's reply policy owns the single empty-length retry.
+ *
+ * With eager input streaming the provider no longer checks a finished call's JSON. Such a call
+ * is sent again with an input no tool accepts, so the model hears about it and can resend.
  */
 export function preserveOutputLimit<E, R>(source: Stream.Stream<Event, E, R>) {
 	return Stream.suspend(() => {
 		const inputs = new Map<number, string>();
+		const starts = new Map<number, ToolCallStart>();
 		let pending: Event[] = [];
 		const flush = () => {
 			const events = pending;
@@ -27,10 +33,27 @@ export function preserveOutputLimit<E, R>(source: Stream.Stream<Event, E, R>) {
 			// The native parser reads an empty input as {}.
 			return input !== undefined && input !== "" && Result.isFailure(json(input));
 		};
+		const refusable = (event: Event): Event[] => {
+			const start = event.type === "content_block_stop" ? starts.get(event.index) : undefined;
+			if (start?.content_block.type !== "tool_use" || !malformed(event)) return [event];
+			const { index } = start;
+			const id = `${start.content_block.id}_unreadable`;
+			return [
+				{ ...start, content_block: { ...start.content_block, id } },
+				{
+					type: "content_block_delta",
+					index,
+					delta: { type: "input_json_delta", partial_json: UNREADABLE_INPUT },
+				},
+				event,
+			];
+		};
 		return source.pipe(
 			Stream.map((event): Event[] => {
-				if (event.type === "content_block_start" && event.content_block.type === "tool_use")
+				if (event.type === "content_block_start" && event.content_block.type === "tool_use") {
 					inputs.set(event.index, "");
+					starts.set(event.index, event);
+				}
 				if (event.type === "content_block_delta" && event.delta.type === "input_json_delta") {
 					const input = inputs.get(event.index);
 					if (input !== undefined) inputs.set(event.index, input + event.delta.partial_json);
@@ -39,7 +62,7 @@ export function preserveOutputLimit<E, R>(source: Stream.Stream<Event, E, R>) {
 					return [
 						...(event.delta.stop_reason === "max_tokens"
 							? flush().filter((held) => !malformed(held))
-							: flush()),
+							: flush().flatMap(refusable)),
 						event,
 					];
 				if (pending.length > 0 || malformed(event)) {
