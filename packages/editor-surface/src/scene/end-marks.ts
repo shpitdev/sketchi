@@ -115,10 +115,19 @@ function wordsMiddle(
 	};
 }
 
-/** Whether a line is long enough for two rings beside their markers, or for one between its tables. */
+/** The shortest line that keeps one ring off its tables, though not off the markers. */
+const SHORTEST_RINGED = BESIDE_MARKS / LARGEST_RING_SHARE;
+/** The shortest line that shows one ring between bare markers; its ends stand just off the tables. */
+const ROOM_FOR_ONE_RING = 2 * PAST_MARKER - 0.01;
+const ROOM_FOR_TWO_RINGS = 2 * PAST_MARKER + RINGS_APART;
+
+/** Whether a line is long enough for its rings to stand clear of the markers at both its ends. */
 export const isLongEnoughForRings = (route: Route, rings: number) =>
-	routeLength(route) >=
-	(rings > 1 ? 2 * PAST_MARKER + RINGS_APART : BESIDE_MARKS / LARGEST_RING_SHARE);
+	routeLength(route) >= ([SHORTEST_RINGED, ROOM_FOR_ONE_RING][rings] ?? ROOM_FOR_TWO_RINGS);
+
+/** Whether a line is too short for two rings, or puts its only one against a table. */
+export const squeezesRings = (route: Route, rings: number) =>
+	rings > 1 ? !isLongEnoughForRings(route, rings) : routeLength(route) < SHORTEST_RINGED;
 
 /** Whether a line turns before it is past the marker at one of its ends, which is then drawn small. */
 export const turnsAtMarker = (route: Route) =>
