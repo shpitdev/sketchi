@@ -1,6 +1,8 @@
 import type { CanvasPoint } from "@sketchi/drawing";
 
+import { overlaps } from "./clear-label-place";
 import type { ConnectorEnd, Ends, Route } from "./connector-routes";
+import type { Box } from "./scene-elements";
 
 /** A sequence diagram's message, with the lifelines or bars it joins before and after an edit. */
 export interface FollowingMessage {
@@ -17,7 +19,6 @@ const LOOP_REACH = 24;
 const LEAST_LOOP = 8;
 const SMALL_BAR = 32;
 const SIDE_MARGIN = 4;
-const ROW_STEP = 4;
 
 type Pair = readonly [source: number, target: number];
 
@@ -155,6 +156,28 @@ function selfCallHeights({ after, before }: FollowingMessage, heights: Pair): Pa
 	return [from, to >= from ? from + LEAST_LOOP : from - LEAST_LOOP];
 }
 
+function sameShapeHeights(
+	messages: readonly FollowingMessage[],
+	{ after: [after], before: [before] }: FollowingMessage,
+	heights: Pair,
+): Pair {
+	if (isSameSize(before, after)) {
+		const [from, to] = heights;
+		return [from + after.y - before.y, to + after.y - before.y];
+	}
+	const isFitting = messages.every(({ after: [start, end], before: was, route }) => {
+		if (start.id !== after.id || end.id !== after.id || !isLoop(route, was)) return true;
+		const [up, down] = rowsWithin(after, route);
+		return up <= 0 && down >= 0;
+	});
+	if (isFitting) return heights;
+	const [from, to] = heights.map(
+		(height) => after.y + ((height - before.y) / before.height) * after.height,
+	) as [number, number];
+	if (Math.abs(to - from) >= LEAST_LOOP) return [from, to];
+	return [from, to >= from ? from + LEAST_LOOP : from - LEAST_LOOP];
+}
+
 function drawnMessage(message: FollowingMessage, [from, to]: Pair): Route {
 	const { after, before, route } = message;
 	const sides = straightSides(message, after);
@@ -190,7 +213,11 @@ export function messageRoutes(
 		if (!heights) continue;
 		const { after, before, isSelfCall } = message;
 		if (isSelfCall) {
-			routes[index] = drawnMessage(message, selfCallHeights(message, heights));
+			const placed =
+				after[0].id === after[1].id
+					? sameShapeHeights(messages, message, heights)
+					: selfCallHeights(message, heights);
+			routes[index] = drawnMessage(message, placed);
 			continue;
 		}
 		const lead = leadingEnd(message);
@@ -225,18 +252,39 @@ export function messageRoutes(
 	return routes;
 }
 
-export function loopRowsOn(shape: ConnectorEnd, loop: Route): Route[] {
-	const [top, bottom] = [Math.min(...loop.map(({ y }) => y)), Math.max(...loop.map(({ y }) => y))];
-	const up = Math.floor((top - shape.y - SIDE_MARGIN) / ROW_STEP);
-	const down = Math.floor((shape.y + shape.height - SIDE_MARGIN - bottom) / ROW_STEP);
-	const rows = [
-		...Array.from({ length: Math.max(0, down) }, (_, row) => (row + 1) * ROW_STEP),
-		...Array.from({ length: Math.max(0, up) }, (_, row) => -(row + 1) * ROW_STEP),
-	];
-	return rows.map((row) =>
-		loop.map(({ x, y }, index) => ({
-			x: index === 0 || index === loop.length - 1 ? rightOf(shape) : x,
-			y: y + row,
-		})),
-	);
+export const loopOn = (shape: ConnectorEnd, loop: Route, down: number): Route =>
+	loop.map(({ x, y }, index) => ({
+		x: index === 0 || index === loop.length - 1 ? rightOf(shape) : x,
+		y: y + down,
+	}));
+
+export function clearRow(
+	parts: readonly Box[],
+	blockers: readonly Box[],
+	toward: -1 | 1,
+	from: number,
+	limit: number,
+): number | undefined {
+	let row = from;
+	while (toward * row <= toward * limit) {
+		let next = row;
+		for (const part of parts)
+			for (const blocker of blockers) {
+				if (!overlaps({ ...part, y: part.y + row }, blocker)) continue;
+				const past =
+					toward === 1
+						? Math.ceil(blocker.y + blocker.height - part.y)
+						: Math.floor(blocker.y - part.y - part.height);
+				if (toward * past <= toward * row) return undefined;
+				if (toward * past > toward * next) next = past;
+			}
+		if (next === row) return row;
+		row = next;
+	}
+	return undefined;
+}
+
+export function rowsWithin({ height, y }: ConnectorEnd, loop: Route): Pair {
+	const heights = loop.map((point) => point.y);
+	return [y + SIDE_MARGIN - Math.min(...heights), y + height - SIDE_MARGIN - Math.max(...heights)];
 }

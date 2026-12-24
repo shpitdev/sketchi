@@ -32,7 +32,7 @@ import {
 } from "./connector-routes";
 import { withEndMarksOnArrows } from "./end-marks";
 import { labelInPlace, unclearedLabel } from "./label-places";
-import { loopRowsOn, messageRoutes } from "./message-routes";
+import { clearRow, loopOn, messageRoutes, rowsWithin } from "./message-routes";
 import {
 	type EarlierRoute,
 	routeBeforeDetour,
@@ -72,15 +72,16 @@ import {
 	sequenceHeaderIdOf,
 	shifted,
 	stringOr,
-	unionOf,
 } from "./scene-elements";
 import { avoidable, holds, runsThrough } from "./shape-crossings";
 
 const SETTLE_PASSES = 8;
 const LARGEST_GAP = 20;
 const NEW_BINDING_GAP = 1;
-const ROW_GAP = 8;
+const SHAPE_GAP = 8;
+const LINE_GAP = 16;
 const LOOP_ROOM = 24;
+const LARGEST_OUTSET = 0.01;
 const NOWHERE: CanvasPoint = { x: 0, y: 0 };
 const ROW_ROLES = new Set(["class-box", "er-table"]);
 
@@ -413,7 +414,10 @@ function placeMessages(
 	selfCallAnchors: Map<string, LabelAnchor>,
 ): readonly Following[] {
 	const messages = arrows.filter(
-		({ arrow, now }) => !isCurved(arrow) && joinsSequence(now) && now.start?.id !== now.end?.id,
+		({ arrow, now, was }) =>
+			!isCurved(arrow) &&
+			joinsSequence(now) &&
+			(now.start?.id !== now.end?.id || was.start?.id === was.end?.id),
 	);
 	if (messages.length === 0) return arrows;
 	const routes = messageRoutes(
@@ -423,7 +427,7 @@ function placeMessages(
 			return {
 				after: [connectorEnd(now.start, first), connectorEnd(now.end, last)],
 				before: [connectorEnd(was.start, first), connectorEnd(was.end, last)],
-				isSelfCall: isSelfCall(scene, arrow),
+				isSelfCall: isSelfCall(scene, arrow) || now.start?.id === now.end?.id,
 				route,
 			};
 		}),
@@ -710,6 +714,11 @@ function heldBinding(
 	return focus === undefined ? binding : { ...binding, focus };
 }
 
+function withoutOutset({ x, y }: CanvasPoint, { width, x: left }: Box): CanvasPoint {
+	const side = [left, left + width].find((edge) => Math.abs(x - edge) < LARGEST_OUTSET);
+	return { x: side ?? x, y };
+}
+
 export function withRoutesHeld(
 	before: DrawingScene,
 	after: DrawingScene,
@@ -723,7 +732,13 @@ export function withRoutesHeld(
 		const route = routeOf(arrow);
 		if (route.length < 2) return arrow;
 		if (isRouted(arrow)) {
-			const laid = laidAlong(arrow, route, joinedBy(after, arrow));
+			const drawn = route.map((point, index) => {
+				const binding = index === 0 ? start : index === route.length - 1 ? end : undefined;
+				return isElbow(arrow) && binding?.elementId === stretchedId
+					? withoutOutset(point, boxOf(now))
+					: point;
+			});
+			const laid = laidAlong(arrow, drawn, joinedBy(after, arrow));
 			return "customData" in arrow ? { ...laid, customData: arrow["customData"] } : laid;
 		}
 		return changed(arrow, {
@@ -844,16 +859,17 @@ export function redrawnCopy(
 	);
 }
 
-const withRowGap = ({ height, width, x, y }: Box): ConnectorEnd => ({
-	id: "",
-	outline: "rectangle",
+const withRowGap = ({ height, width, x, y }: Box, gap: number): Box => ({
 	x,
-	y: y - ROW_GAP,
+	y: y - gap,
 	width,
-	height: height + ROW_GAP * 2,
+	height: height + gap * 2,
 });
 
-const bottomOf = (boxes: readonly Box[]) => Math.max(...boxes.map(({ height, y }) => y + height));
+const runBoxesOf = (route: Route): Box[] =>
+	route
+		.slice(1)
+		.map((to, index) => boxOf({ id: "", type: "line", ...routeFields([route[index]!, to]) }));
 
 export function selfCallCopy(
 	scene: DrawingScene,
@@ -879,57 +895,60 @@ export function selfCallCopy(
 	);
 	const label = labelOf(scene, copy.id);
 	const others = scene.elements.filter(({ id }) => id !== copy.id && id !== label?.id);
-	const lines = [...linesOf(others).values()];
-	if (!loop || !lines.some((line) => sharesRun(lineOf(loop), line))) return undefined;
+	if (!loop) return undefined;
 
 	const corner = routeOf(copy)[1]!;
-	const fromCopy = (route: Route) => ({ x: route[1]!.x - corner.x, y: route[1]!.y - corner.y });
-	const boxesAt = (route: Route) => [
-		boxOf({ ...copy, ...routeFields(route) }),
-		...(label ? [boxOf(shifted(label, fromCopy(route)))] : []),
-	];
+	const laidOn = (shape: SceneElement | undefined, route: Route) => {
+		const arrow = laidAlong(copy, route, { end: shape, start: shape });
+		const back = { x: corner.x - route[1]!.x, y: corner.y - route[1]!.y };
+		return { arrow, asCopied: shifted(arrow, back) };
+	};
+	const lines = [...linesOf(others).values()];
+	if (!lines.some((line) => sharesRun(lineOf(loop), line)))
+		return start.id === end.id ? { ...laidOn(start, loop), scene } : undefined;
+
 	const isBar = (element: SceneElement) => rendererRoleOf(element) === "sequence-activation";
 	const inTheWay = others.filter(
 		(element) =>
 			(isText(element) || isObstacle(element) || isBar(element)) &&
 			(element.id === start.id || !holds(drawnBoxOf(element), boxOf(start))),
 	);
-	const clearRowOn = (shape: SceneElement) => {
-		const shapes = inTheWay.filter(({ id }) => id !== shape.id).map(drawnBoxOf);
-		return loopRowsOn(connectorEnd(shape, NOWHERE), loop).find((route) =>
-			boxesAt(route)
-				.map(withRowGap)
-				.every(
-					(box) =>
-						!shapes.some((other) => overlaps(box, other)) &&
-						!lines.some(({ points }) => runsThrough(points, box)),
-				),
-		);
+	const runs = lines.flatMap(({ points }) =>
+		runBoxesOf(points).map((box) => withRowGap(box, LINE_GAP)),
+	);
+	const rowOn = (shape: SceneElement, isEndless: boolean) => {
+		const box = connectorEnd(shape, NOWHERE);
+		const route = loopOn(box, loop, 0);
+		const aside = { x: route[1]!.x - corner.x, y: route[1]!.y - corner.y };
+		const parts = [
+			boxOf({ ...copy, ...routeFields(route) }),
+			...(label ? [boxOf(shifted(label, aside))] : []),
+		];
+		const blockers = [
+			...runs,
+			...inTheWay
+				.filter(({ id }) => id !== shape.id)
+				.map((element) => withRowGap(drawnBoxOf(element), SHAPE_GAP)),
+		];
+		const [highest, lowest] = rowsWithin(box, loop);
+		const row =
+			clearRow(parts, blockers, 1, Math.max(0, highest), isEndless ? Infinity : lowest) ??
+			(isEndless ? undefined : clearRow(parts, blockers, -1, Math.min(0, lowest), highest));
+		return row === undefined ? undefined : loopOn(box, loop, row);
 	};
-	const laidOn = (shape: SceneElement, route: Route) => {
-		const arrow = laidAlong(copy, route, { end: shape, start: shape });
-		const { x, y } = fromCopy(route);
-		return { arrow, asCopied: shifted(arrow, { x: -x, y: -y }) };
-	};
-	const lifeline =
-		others.find(
-			(element) =>
-				rendererRoleOf(element) === "sequence-lifeline" &&
-				sequenceHeaderIdOf(element) === headerId &&
-				!isLocked(element),
-		) ?? start;
+	const lifeline = others.find(
+		(element) =>
+			rendererRoleOf(element) === "sequence-lifeline" && sequenceHeaderIdOf(element) === headerId,
+	);
 	for (const shape of [start, lifeline]) {
-		const route = clearRowOn(shape);
+		const route = shape && rowOn(shape, false);
 		if (route) return { ...laidOn(shape, route), scene };
 	}
-	const { y: top } = boxOf(lifeline);
-	const room = unionOf(boxesAt(loop))!.height + LOOP_ROOM;
-	const height = bottomOf(others.map(drawnBoxOf)) - top + room;
-	const route = clearRowOn(changed(lifeline, { height }));
+	const route = rowOn(lifeline ?? start, true);
 	if (!route) return undefined;
-	const grown = changed(lifeline, {
-		height: bottomOf([boxOf({ ...copy, ...routeFields(route) })]) - top + LOOP_ROOM,
-	});
+	if (!lifeline || isLocked(lifeline)) return { ...laidOn(undefined, route), scene };
+	const bottom = Math.max(...route.map(({ y }) => y));
+	const grown = changed(lifeline, { height: bottom + LOOP_ROOM - boxOf(lifeline).y });
 	const next = replaced(scene, (element) => (element.id === grown.id ? grown : element));
 	return { ...laidOn(grown, route), scene: withRoutesHeld(scene, next, grown.id) };
 }
