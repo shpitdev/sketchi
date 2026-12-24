@@ -23,6 +23,8 @@ const ZERO_OR_ONE = spaced(
 		"(?:at most|no more than) (?:one|1)",
 	),
 );
+const CIRCLE_AND_BAR = spaced("(?:a )?circle and (?:a )?bar");
+const SINGLE_BAR = spaced("(?:a )?single bar");
 const MANY = spaced(
 	oneOf(
 		String.raw`(?:zero|0|one|1)[\s-]or[\s-](?:many|more)`,
@@ -85,7 +87,8 @@ function sentenceForms(diagram: ErDiagram) {
 	const fields = diagram.entities.flatMap((owner) => owner.fields.map(({ name }) => name));
 	const field = wholeName(String.raw`(?:${entityName}\.)?${namePattern(...fields)}`);
 	const statement = String.raw`(?:each|every|any|an?)\s+(?<subject>${entity})\s+(?:(?:still|now|also|always)\s+)?(?:(?:must|should|(?<may>can|may))\s+)?${VERB}\s+(?:(?<one>${EXACTLY_ONE})|(?<optional>${ZERO_OR_ONE})|${MANY})\s+(?<object>${entity})`;
-	const unnamed = statement.replaceAll(/\?<\w+>/gu, "?:");
+	const mark = String.raw`(?:${CIRCLE_AND_BAR}|${ZERO_OR_ONE}|(?<one>${SINGLE_BAR}|${EXACTLY_ONE}))\s+(?:at|on)\s+(?:the\s+)?(?<entity>${entity})(?:\s+(?:end|side))?`;
+	const unnamed = (form: string) => form.replaceAll(/\?<\w+>/gu, "?:");
 
 	const article = "(?:(?:an?|the|one) )?";
 	const diagramNoun = String.raw`(?:er diagram|erd|entity[\s-]relationship diagram|(?:database )?schema|diagram)`;
@@ -107,7 +110,9 @@ function sentenceForms(diagram: ErDiagram) {
 	const markers = String.raw`(?:${MARKER}\s*){1,4}`;
 	const reference = String.raw`(?:\s+(?:and ${article})?${markers})*(?:\s+(?:to|referencing)\s+(?:${field}|${entity}))?`;
 	const column = String.raw`${article}${field}(?:\s+\(?${markers}\)?|\s+as (?:its|an?|the) ${markers}${reference})?`;
-	const kept = `(?:both|all|every|everything|else|other|the|rest|its|and|of|or|existing|diagram|label|relationship|${WORD} label|${PARTS}|${entity})`;
+	const labels = diagram.relationships.flatMap(({ label }) => (label ? [label] : []));
+	const label = labels.length > 0 ? wholeName(namePattern(...labels)) : "(?!)";
+	const kept = `(?:both|all|every|everything|else|other|the|rest|its|and|of|or|existing|diagram|label|relationship|${WORD} label|${label} relationship|${PARTS}|${entity})`;
 	const renamed = String.raw`(?!${entity})${WORD}`;
 	const requests = [
 		draw,
@@ -116,7 +121,7 @@ function sentenceForms(diagram: ErDiagram) {
 		String.raw`(?:keep|leave|preserve) ${kept}(?:,? ${kept}){0,12}(?: (?:unchanged|the same|as (?:is|they are)))?`,
 		`(?:rename|relabel) ${oneOf(`(?:the )?(?:${WORD} )?(?:label|relationship|title)`, renamed)}(?: to ${renamed})?(?: too)?`,
 		`(?:change|set) the (?:${WORD} )?(?:label|title) to ${renamed}`,
-		`add (?:an?|the) ${WORD} (?:field|column) to ${entity}`,
+		`add (?:an?|the) (?:${WORD} (?:field|column)|(?:field|column) (?:(?:named|called) )?${WORD})(?: of type ${WORD})? to ${entity}`,
 		`add (?:an?|the) ${entity} (?:entity|table)`,
 		`${HEADING}:?`,
 	];
@@ -129,9 +134,14 @@ function sentenceForms(diagram: ErDiagram) {
 			"[.;!?]*",
 		),
 		statements: whole(
-			String.raw`(?:${lead}:? )?${unnamed}(?:(?:\s*,\s*|\s+)(?:(?:and|but|while|whereas) )?${unnamed})*`,
+			String.raw`(?:${lead}:? )?${unnamed(statement)}(?:(?:\s*,\s*|\s+)(?:(?:and|but|while|whereas) )?${unnamed(statement)})*`,
 			"[.;!]*",
 		),
+		markedPair: whole(
+			`(?:(?:keep|change|set|put|draw) )?(?:the (?:exact )?(?:marker positions|markers|cardinalities)(?::| to)? )?${unnamed(mark)}(?:,(?: and)?| and) ${unnamed(mark)}`,
+			"[.;!]*",
+		),
+		mark: new RegExp(mark, "giu"),
 		statement: new RegExp(
 			String.raw`${statement}(?=\s*(?:$|[,.;!]|(?:and|but|while|whereas)\b))`,
 			"giu",
@@ -153,6 +163,19 @@ function statementsIn(
 	const statements: Statement[] = [];
 	for (const sentence of sentencesIn(message, forms.entity)) {
 		if (sentence.length > MAX_SENTENCE_LENGTH) return undefined;
+		if (forms.markedPair.test(sentence)) {
+			const [first, second] = [...sentence.matchAll(forms.mark)].map(({ groups }) => ({
+				entity: groups?.["entity"] ?? "",
+				cardinality: groups?.["one"] ? ("one" as const) : ("zero-or-one" as const),
+			}));
+			if (!first || !second || erNameKey(first.entity) === erNameKey(second.entity))
+				return undefined;
+			statements.push(
+				{ subject: second.entity, object: first.entity, cardinality: first.cardinality },
+				{ subject: first.entity, object: second.entity, cardinality: second.cardinality },
+			);
+			continue;
+		}
 		if (!forms.statements.test(sentence)) {
 			if (forms.request.test(sentence)) continue;
 			return undefined;
