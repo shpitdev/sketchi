@@ -1,11 +1,20 @@
 import { sequenceBuild } from "@sketchi/diagrams/families/sequence/build";
 import {
+	type ErCardinality,
+	type ErDiagram,
+	type ErRelationship,
+	erNameKey,
+	normalizeEr,
+	parseErEnd,
+} from "@sketchi/diagrams/families/er/document";
+import {
 	flowchartBuild,
 	FLOWCHART_REQUEST_MAX_LENGTH,
 	type BuildFlowchartResult,
 	type BuildFlowchartToolInput,
 } from "@sketchi/diagrams/families/flowchart/build";
 import { drawnAsRequested } from "@sketchi/diagrams/families/flowchart/coverage/requested-workflow";
+import { type DiagramFamily } from "@sketchi/diagrams/family-registry";
 import { normalizeFlowchartSpec } from "@sketchi/diagrams/families/flowchart/document/normalize-spec";
 import { cleanToolString } from "@sketchi/diagrams/tool-text";
 import "@tanstack/react-start/server-only";
@@ -229,6 +238,87 @@ export function makeStudioSequenceToolExecutor<E, R>(
 				: { input, issues: grounded.issues };
 		},
 		operation: "buildSequenceDiagram",
+		...(options.turn ? { turn: options.turn } : {}),
+	});
+}
+
+type ErFamily = Extract<DiagramFamily, { readonly type: "er" }>;
+type StudioBuildErInput = ErFamily["request"]["Type"];
+type BuildErResult = ErFamily["contracts"]["output"]["Type"];
+
+const isPlural = (cardinality: ErCardinality) =>
+	cardinality !== "one" && cardinality !== "zero-or-one";
+
+function foreignKeyEnd(
+	diagram: ErDiagram,
+	relationship: ErRelationship,
+): "from" | "to" | undefined {
+	const column = (end: string) => {
+		const { entity: id, field: name } = parseErEnd(end);
+		const entity = diagram.entities.find((candidate) => candidate.id === id);
+		const field =
+			name === undefined
+				? undefined
+				: entity?.fields.find((candidate) => erNameKey(candidate.name) === erNameKey(name));
+		if (!entity || !field) return undefined;
+		const solePrimaryKey =
+			field.pk === true && entity.fields.filter((candidate) => candidate.pk).length === 1;
+		return { foreign: field.fk === true, unique: field.unique === true || solePrimaryKey };
+	};
+	const [from, to] = [column(relationship.from), column(relationship.to)];
+	if (!from || !to || from.foreign === to.foreign) return undefined;
+	const [foreignKey, referenced] = from.foreign ? [from, to] : [to, from];
+	if (foreignKey.unique || !referenced.unique) return undefined;
+	return from.foreign ? "from" : "to";
+}
+
+function exchangeReversedCardinalities(input: StudioBuildErInput): {
+	readonly input: StudioBuildErInput;
+	readonly issues: BuildIssue[];
+} {
+	const diagram = normalizeEr(input.spec);
+	const exchanged: string[] = [];
+	const relationships = input.spec.relationships.map((authored, index) => {
+		const relationship = diagram.relationships[index];
+		const holder = relationship && foreignKeyEnd(diagram, relationship);
+		if (!holder) return authored;
+		const { from, to, fromCardinality, toCardinality } = relationship;
+		const [foreignKey, atForeignKey, atReferenced] =
+			holder === "from"
+				? [from, fromCardinality, toCardinality]
+				: [to, toCardinality, fromCardinality];
+		// A foreign key refers to at most one row, so only an exchange can make this pair true.
+		if (isPlural(atForeignKey) || !isPlural(atReferenced)) return authored;
+		exchanged.push(foreignKey);
+		return { ...authored, fromCardinality: toCardinality, toCardinality: fromCardinality };
+	});
+	if (exchanged.length === 0) return { input, issues: [] };
+	return {
+		input: { ...input, spec: { ...input.spec, relationships } },
+		issues: [
+			{
+				code: "reference_resolved",
+				severity: "info",
+				stage: "input",
+				ref: { kind: "request", path: "spec.relationships" },
+				message: `A foreign key refers to at most one row, so fromCardinality and toCardinality were exchanged for ${exchanged.join(", ")}.`,
+				hint: "The saved diagram has this correction; do not build it again.",
+			},
+		],
+	};
+}
+
+export function makeStudioErToolExecutor<E, R>(
+	family: ErFamily,
+	buildErDiagram: (input: unknown) => Effect.Effect<BuildErResult, E, R>,
+	options: { readonly turn?: StudioBuildTurn } = {},
+) {
+	return makeStudioBuildToolExecutor<StudioBuildErInput, BuildErResult, E, R>({
+		decode: family.decode,
+		build: buildErDiagram,
+		rejected: (issue) => ({ ok: false, status: "quality_failed", issues: [issue] }),
+		ground: exchangeReversedCardinalities,
+		operation: family.operation,
 		...(options.turn ? { turn: options.turn } : {}),
 	});
 }
