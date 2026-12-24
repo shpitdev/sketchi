@@ -112,7 +112,8 @@ function sentenceForms(diagram: ErDiagram) {
 	const column = String.raw`${article}${field}(?:\s+\(?${markers}\)?|\s+as (?:its|an?|the) ${markers}${reference})?`;
 	const labels = diagram.relationships.flatMap(({ label }) => (label ? [label] : []));
 	const label = labels.length > 0 ? wholeName(namePattern(...labels)) : "(?!)";
-	const kept = `(?:both|all|every|everything|else|other|the|rest|its|and|of|or|existing|diagram|label|relationship|${WORD} label|${label} relationship|${PARTS}|${entity})`;
+	const listedLabel = String.raw`(?<=(?:,|\b(?:keep|leave|preserve|and))\s+)${label}(?=\s*(?:$|[,.;!]|(?:and|unchanged|the\s+same|as)\b))`;
+	const kept = `(?:both|all|every|everything|else|other|the|rest|its|and|of|or|existing|diagram|label|relationship|${WORD} label|${label} relationship|${listedLabel}|${PARTS}|${entity})`;
 	const renamed = String.raw`(?!${entity})${WORD}`;
 	const requests = [
 		draw,

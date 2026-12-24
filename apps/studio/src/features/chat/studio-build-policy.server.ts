@@ -285,6 +285,14 @@ function keysReverseCardinalities(diagram: ErDiagram, relationship: ErRelationsh
 	return !isPlural(atForeignKey) && isPlural(atReferenced);
 }
 
+const DRAWN_MARKS: Readonly<Record<ErCardinality, string>> = {
+	one: "single bar",
+	"zero-or-one": "circle and bar",
+	many: "crow's foot",
+	"one-or-many": "bar and crow's foot",
+	"zero-or-many": "circle and crow's foot",
+};
+
 function drawnEnds(diagram: ErDiagram, relationship: ErRelationship): string {
 	const { from, to, fromCardinality, toCardinality } = relationship;
 	const nameAt = (end: string) => {
@@ -294,7 +302,7 @@ function drawnEnds(diagram: ErDiagram, relationship: ErRelationship): string {
 	};
 	const count = (cardinality: ErCardinality) =>
 		cardinality === "one" ? "exactly one" : cardinality.replaceAll("-", " ");
-	return `${from} ${fromCardinality}, ${to} ${toCardinality} (each ${nameAt(from)} has ${count(toCardinality)} ${nameAt(to)}, each ${nameAt(to)} has ${count(fromCardinality)} ${nameAt(from)})`;
+	return `${from} ${fromCardinality} (${DRAWN_MARKS[fromCardinality]}), ${to} ${toCardinality} (${DRAWN_MARKS[toCardinality]}), so each ${nameAt(from)} has ${count(toCardinality)} ${nameAt(to)}, each ${nameAt(to)} has ${count(fromCardinality)} ${nameAt(from)}`;
 }
 
 function exchangeReversedCardinalities(
@@ -332,13 +340,13 @@ function exchangeReversedCardinalities(
 						severity: "info",
 						stage: "input",
 						ref: { kind: "request", path: "spec.relationships" },
-						message: `${reason}, so fromCardinality and toCardinality were exchanged.`,
-						hint: `Ends now: ${ends.join("; ")}. Describe them this way.`,
+						message: `Your call had fromCardinality and toCardinality on each other's ends. ${reason}.`,
+						hint: `Final ends: ${ends.join("; ")}. Go by these, not by your call.`,
 					},
 				];
 	const issues = [
-		...exchangeIssue("A foreign key refers to at most one row", byKeys),
-		...exchangeIssue("The user stated these cardinalities at the opposite ends", bySentences),
+		...exchangeIssue("A foreign key refers to at most one row, so they were exchanged", byKeys),
+		...exchangeIssue("They now match what the user last stated", bySentences),
 	];
 	return issues.length === 0
 		? { input, issues }
