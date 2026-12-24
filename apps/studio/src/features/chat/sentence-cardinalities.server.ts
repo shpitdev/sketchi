@@ -103,21 +103,33 @@ const REQUEST_TAIL =
 	/(?<!\b(?:without|not)|n['’]t)(?:\s*,)?(?:\s+(?:and|but|while))?(?:\s+(?:also|then))?\s+(?=(?:keep(?:ing)?|leav(?:e|ing)|preserv(?:e|ing)|retain(?:ing)?|do\s+not|don['’]t|without|mak(?:e|ing)|mark|set|change|update|add|remove|drop|delete|label|name|call|represent|draw|show|model|depict|(?<!^keep\s+(?:the\s+)?[\w-]+\s+(?:relationship\s+)?)(?:represented|drawn|shown|modelled|depicted|going|running|pointing|directed))\s)/iu;
 const UNIQUE_CONSTRAINT = String.raw`unique (?:constraint|key|index)`;
 const KEY_WORDS =
-	"(?:(?:an?|the|being|and|nullable|required|optional|mandatory|integer|int|uuid|text|string|foreign|primary|key|fk|constraint),? )*";
-const IS_NOT_UNIQUE = "(?:non[ -]?unique|not (?:an? |being )?unique)";
-const NOT_UNIQUE: readonly (readonly [RegExp, string])[] = [
-	// "From unique to non-unique" asks only for what comes last.
+	"(?:(?:an?|the|being|and|nullable|required|optional|mandatory|integer|int|uuid|text|string|foreign|primary|key|fk|constraint),? ){0,8}";
+const KEY_STATE =
+	"(?:(?:non[ -]?|not (?:an? |being )?)?unique|(?:non[ -]?|not[ -])?null(?:able)?|(?:not )?(?:required|optional|mandatory))(?![\\w-])";
+/** Words such as "from unique to non-unique" and "required instead of nullable" ask for one state. */
+const FORMER_STATE: readonly (readonly [RegExp, string])[] = [
 	[
 		new RegExp(
-			`\\bfrom ${KEY_WORDS}(?:unique ${KEY_WORDS}to (?=${KEY_WORDS}${IS_NOT_UNIQUE}\\b)|${IS_NOT_UNIQUE} ${KEY_WORDS}to (?=${KEY_WORDS}unique\\b))`,
+			`\\bfrom ${KEY_WORDS}${KEY_STATE},? ${KEY_WORDS}to (?=${KEY_WORDS}${KEY_STATE})`,
 			"giu",
 		),
 		"to ",
 	],
 	[
-		new RegExp(`(\\b${IS_NOT_UNIQUE}),? (?:instead of|rather than) (?:being )?unique\\b`, "giu"),
+		new RegExp(
+			`(\\b${KEY_STATE}),? (?:instead of|rather than) (?:an? |being )?${KEY_STATE}`,
+			"giu",
+		),
 		"$1",
 	],
+	[new RegExp(`^(?:instead of|rather than) (?:being )?${KEY_STATE}, `, "iu"), ""],
+];
+const withoutFormerState = (sentence: string) =>
+	FORMER_STATE.reduce(
+		(text, [wording, replacement]) => text.replace(wording, replacement),
+		sentence,
+	);
+const NOT_UNIQUE: readonly (readonly [RegExp, string])[] = [
 	[/\b(is|are)n['’]t\b/giu, "$1 not"],
 	[/\bnone\b((?:(?!\b(?:none|unique)\b).)*?)\b(is|are) unique\b/giu, "all$1$2 nonunique"],
 	[/\bneither\b((?:(?!\b(?:neither|unique)\b).)*?)\b(is|are) unique\b/giu, "both$1$2 nonunique"],
@@ -142,7 +154,7 @@ const NOT_UNIQUE: readonly (readonly [RegExp, string])[] = [
 const withNonunique = (sentence: string) =>
 	NOT_UNIQUE.reduce(
 		(text, [wording, replacement]) => text.replaceAll(wording, replacement),
-		sentence,
+		withoutFormerState(sentence),
 	).replaceAll(/\bboth\b.*\bnonunique\b/giu, (text) => text.replaceAll(/\bnor\b/giu, "and"));
 const CAN_BE_NULL = /\b(?:can|may) be (?:null|empty)\b/giu;
 const NOT_NULL = /\bnot[\s-]null(?:able)?\b/giu;
@@ -197,16 +209,23 @@ const stemOf = (word: string) => word.toLowerCase().replace(/(?:e|er|or)$/u, "")
 /** The pattern for "managing", from the one for "manages". */
 const participle = (verb: string) => `${verb.replace(/e?s\?$/u, "")}e?ing`;
 
-/** The verb of a label as the user may write it, also in "is managed by" and "managing". */
-function verbForms(label: string | undefined): string {
-	const verb = labelVerb(label);
-	return verb ? oneOf(verb, verb.replace(/s\?$/u, "e?d"), participle(verb)) : "(?!)";
-}
+/** A verb as the user may write it, also in "is managed by" and "managing". */
+const formsOfVerb = (verb: string | undefined) =>
+	verb ? oneOf(verb, verb.replace(/s\?$/u, "e?d"), participle(verb)) : "(?!)";
+
+const doneBy = (role: string) => /^(\p{L}+)ed[\s_-]+by$/iu.exec(role)?.[1]?.toLowerCase();
+
+/** "Reviews" for "reviewed by". */
+const roleVerb = (role: string) => {
+	const stem = doneBy(role);
+	const isKnown = [`${stem}s`, `${stem}es`].some((verb) => isNamedAs(verb, VERB));
+	return stem && !isKnown ? `${stem}e?s?` : undefined;
+};
 
 /** "Reviewer" for "reviewed by". */
 const agentNoun = (role: string): readonly string[] => {
-	const stem = /^(\p{L}+)ed[\s_-]+by$/iu.exec(role)?.[1];
-	return stem ? [`${stem.toLowerCase()}[eo]rs?`] : [];
+	const stem = doneBy(role);
+	return stem ? [`${stem}[eo]rs?`] : [];
 };
 
 interface ForeignKeyRole {
@@ -405,9 +424,14 @@ function sentenceForms(diagram: ErDiagram) {
 	const isShared = (name: string) =>
 		fields.filter((other) => erNameKey(other) === erNameKey(name)).length > 1;
 	// A verb listed twice would double the matching time with every statement in a sentence.
-	const labelVerbs = [
-		...new Set(diagram.relationships.flatMap(({ label }) => labelVerb(label) ?? [])),
-	];
+	const ownVerbs = new Set(diagram.relationships.flatMap(({ label }) => labelVerb(label) ?? []));
+	const roleVerbs = foreignKeyRoles(diagram).flatMap(({ name }) => {
+		const isLabel = [...ownVerbs].some((verb) =>
+			isNamedAs(`${doneBy(name)}`, verb.replace(/e?s\?$/u, "")),
+		);
+		return isLabel ? [] : (roleVerb(name) ?? []);
+	});
+	const labelVerbs = [...new Set([...ownVerbs, ...roleVerbs])];
 	const verb =
 		labelVerbs.length > 0
 			? `(?:(?<verb>${VERB})|(?<labelVerb>${oneOf(...labelVerbs)})|(?:is|are)\\s+(?<passive>${oneOf(...labelVerbs.map((stem) => stem.replace(/s\?$/u, "e?d")))})\\s+by|(?<doing>${oneOf(...labelVerbs.map(participle))}))`
@@ -983,11 +1007,17 @@ function placeStatement(
 		links.push(link);
 	}
 	if (verb !== undefined) {
-		const labelled = diagram.relationships.filter(
-			(relationship) =>
-				isNamedAs(verb, verbForms(relationship.label)) &&
-				joins(diagram, relationship, [subject, object]),
+		const joined = diagram.relationships.filter((link) => joins(diagram, link, [subject, object]));
+		const named = joined.filter(({ label }) => isNamedAs(verb, formsOfVerb(labelVerb(label))));
+		const keys = foreignKeyRoles(diagram).filter(({ name }) =>
+			isNamedAs(verb, formsOfVerb(roleVerb(name))),
 		);
+		const labelled =
+			named.length > 0
+				? named
+				: joined.filter((link) =>
+						keys.some(({ owner, field }) => relationshipOf(diagram, owner, field) === link),
+					);
 		if (labelled.length === 0) return undefined;
 		if (labelled.length === 1) links.push(...labelled);
 	}
@@ -1497,7 +1527,7 @@ export function nullabilityStated(messages: readonly string[], column: string) {
 		"iu",
 	);
 	const stated = messages.map((message) => {
-		const lines = linesOf([message]);
+		const lines = linesOf([message]).map(withoutFormerState);
 		return {
 			neverNull: lines.some((line) => neverNull.test(line)),
 			nullable: lines.some((line) => nullable.test(line)),
