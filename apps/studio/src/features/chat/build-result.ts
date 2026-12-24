@@ -7,7 +7,7 @@ import {
 	type FamilyBuildResult,
 } from "@sketchi/diagrams/family-registry";
 
-import type { NamedPart } from "@sketchi/diagrams/build/written-parts";
+import { type NamedPart, writtenField } from "@sketchi/diagrams/build/written-parts";
 import { Predicate, Result, Schema } from "effect";
 import {
 	FlowchartDocumentSchema,
@@ -190,6 +190,17 @@ function changesBetween(before: DiagramToolPart, after: DiagramToolPart): readon
 	return partChanges(namedParts(before.input), namedParts(after.input));
 }
 
+function incomingParts(part: DiagramToolPart): readonly string[] {
+	const parts = buildTool(part).namedParts(part.input);
+	const last = parts.at(-1);
+	// Many parts are written id first, so the last one may still be about to get its name.
+	const hasOnlyId = last !== undefined && last.name === writtenField(last.part, "id");
+	return (part.state === "input-streaming" && hasOnlyId ? parts.slice(0, -1) : parts)
+		.map(({ name }) => name.trim())
+		.filter((name) => name.length > 0)
+		.slice(0, 24);
+}
+
 export function deriveBuildState(options: {
 	readonly messages: readonly ChatMessage[];
 	readonly busy: boolean;
@@ -249,13 +260,7 @@ export function deriveBuildState(options: {
 	return {
 		activePart,
 		activeNoun: activePart && buildTool(activePart).noun,
-		incomingParts: activePart
-			? buildTool(activePart)
-					.namedParts(activePart.input)
-					.map(({ name }) => name.trim())
-					.filter((name) => name.length > 0)
-					.slice(0, 24)
-			: [],
+		incomingParts: activePart ? incomingParts(activePart) : [],
 		failures,
 		versions,
 		current,
