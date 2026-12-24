@@ -9,10 +9,13 @@ import {
 } from "./clear-label-place";
 import {
 	anchoredOnRoute,
+	besideRoute,
 	isOnRoute,
 	type LabelAnchor,
 	labelAnchor,
+	pointAlong,
 	type Route,
+	routeLength,
 } from "./connector-routes";
 import { isRing } from "./end-marks";
 import {
@@ -21,6 +24,7 @@ import {
 	isPutByHand,
 	placedLabel,
 	unclearedLabel,
+	withoutAnchor,
 } from "./label-places";
 import { nativeLabelCenter } from "./native-arrow-labels";
 import {
@@ -97,6 +101,14 @@ export function withLabelsOnArrows(
 		const by = { x: place.x - middle.x, y: place.y - middle.y };
 		return shifted(unclearedLabel(old, label), by);
 	});
+}
+
+/** Where a label goes beside the middle of a route's longest run. */
+function besideLongestRun(route: Route, label: Box): CanvasPoint {
+	const runs = route.slice(1).map((to, index): Route => [route[index]!, to]);
+	const longest = runs.reduce((a, b) => (routeLength(b) > routeLength(a) ? b : a));
+	const { point, upright } = pointAlong(longest, routeLength(longest) / 2);
+	return besideRoute(point, upright, label, 0);
 }
 
 /** The upright boxes that hold an arrow's heads as they are drawn. */
@@ -260,4 +272,32 @@ export function withLabelsClear(
 		cleared.set(label.id, clear);
 	}
 	return replaced(scene, (element) => cleared.get(element.id) ?? element);
+}
+
+/**
+ * Puts the labels of these copies beside the middle of their longest runs. One whose original's was
+ * put by hand in `before` stays.
+ */
+export function withLabelsOnLongestRuns(
+	scene: DrawingScene,
+	before: DrawingScene,
+	copyIds: readonly string[],
+): DrawingScene {
+	const places = new Map(
+		copyIds.flatMap((id) => {
+			const [arrow, label] = [elementById(scene, id)!, labelOf(scene, id)];
+			const [was, old] = [elementById(before, id), label && elementById(before, label.id)];
+			if (!label || !was || !old || containerIdOf(label) !== undefined) return [];
+			if (!isPlacedForReader(was, old)) return [];
+			return [[label.id, besideLongestRun(routeOf(arrow), boxOf(label))] as const];
+		}),
+	);
+	if (places.size === 0) return scene;
+	const moved = replaced(scene, (label) => {
+		const place = places.get(label.id);
+		if (!place) return label;
+		const middle = middleOfBox(boxOf(label));
+		return withoutAnchor(shifted(label, { x: place.x - middle.x, y: place.y - middle.y }));
+	});
+	return withLabelsClear(moved, moved, new Set(copyIds));
 }

@@ -437,7 +437,7 @@ function rowDoors(route: Route, [source, target]: Ends): Doors {
 }
 
 /** Where a route may run between its ends: upright lanes by their x, level ones by their y. */
-interface Lanes {
+export interface Lanes {
 	readonly level: readonly number[];
 	readonly upright: readonly number[];
 }
@@ -1006,6 +1006,39 @@ function lanesBetween([source, target]: Ends): Lanes {
 	};
 }
 
+/** The middles of gaps between a label and a line beside it that have room for one more line. */
+export function lanesBesideLabels(labels: readonly Box[], lines: Surroundings["lines"]): Lanes {
+	const runs = [...lines.values()].flatMap((line) => line.runs);
+	const besideOne = (label: Box, orientation: AxisAlignedSegment["orientation"]) => {
+		const [near, size, from, length] =
+			orientation === "vertical"
+				? [label.x, label.width, label.y, label.height]
+				: [label.y, label.height, label.x, label.width];
+		const passing = runs.filter(
+			(run) => run.orientation === orientation && run.min < from + length && run.max > from,
+		);
+		const gapTo = (edge: number, past: 1 | -1) =>
+			Math.min(
+				...passing
+					.map(({ staticCoordinate }) => (staticCoordinate - edge) * past)
+					.filter((gap) => gap >= 0),
+			);
+		return (
+			[
+				[near, -1],
+				[near + size, 1],
+			] as const
+		).flatMap(([edge, past]) => {
+			const gap = gapTo(edge, past);
+			return Number.isFinite(gap) && gap >= 2 * LEVEL_LABEL_GAP ? [edge + (past * gap) / 2] : [];
+		});
+	};
+	return {
+		level: labels.flatMap((label) => besideOne(label, "horizontal")),
+		upright: labels.flatMap((label) => besideOne(label, "vertical")),
+	};
+}
+
 /**
  * The cheapest way between free stretches of two shapes' sides that is clear of every other shape
  * and line and `isClear`, if there is one. It costs less than a route it is to be drawn `insteadOf`.
@@ -1016,6 +1049,7 @@ export function routeOnFreePorts(
 	isClear: (route: Route) => boolean,
 	insteadOf?: Route,
 	endRun = RINGED_STUB,
+	extraLanes: Lanes = { level: [], upright: [] },
 ): Route | undefined {
 	const boxes = avoidable(around.boxes, ends);
 	const nearby = {
@@ -1030,6 +1064,7 @@ export function routeOnFreePorts(
 		lanesPast(ends, RINGED_STUB + CROWDED),
 		lanesBetween(ends),
 		lanesPast([...ends, ...boxes, ...drawnRound]),
+		extraLanes,
 	];
 	const lanes = {
 		level: every.flatMap(({ level }) => level),

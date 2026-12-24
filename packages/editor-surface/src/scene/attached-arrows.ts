@@ -24,6 +24,8 @@ import {
 	hasKink,
 	type LabelAnchor,
 	labelAnchor,
+	type Lanes,
+	lanesBesideLabels,
 	labelAnchorAt,
 	type Line,
 	lineOf,
@@ -530,6 +532,7 @@ function routeCrossingFewer(
 	around: Surroundings,
 	isClear: (points: Route) => boolean,
 	isOnMark: boolean,
+	extraLanes?: Lanes,
 ): Route | undefined {
 	const longest = routeLength(drawn) + LONGEST_DETOUR;
 	const crossedMost = mostCrossed(drawn, siblings);
@@ -546,6 +549,7 @@ function routeCrossingFewer(
 				isClear(points),
 			isOnMark ? undefined : drawn,
 			endRun,
+			extraLanes,
 		);
 	return clearWay() ?? (isOnMark ? clearWay(FULL_MARKER_RUN) : undefined);
 }
@@ -1578,6 +1582,30 @@ export function redrawnCopy(
 			: undefined);
 	const clear = offLines ?? clearOfRings;
 	return clear ? laidAlong(copy, clear, now) : drawn;
+}
+
+/**
+ * A copied relationship still too short for its ring, drawn through a gap between another's label
+ * and line; undefined where it is long enough, was put back in place or finds no such way.
+ */
+export function copyThroughGap(
+	scene: DrawingScene,
+	copy: SceneElement,
+	original: SceneElement,
+	rings: RingsAround,
+): SceneElement | undefined {
+	const now = joinedBy(scene, copy);
+	const drawn = routeOf(copy);
+	if (rings.ends.size === 0 || isLongEnoughForRings(drawn, rings.ends.size)) return undefined;
+	if (!isRouted(copy) || isCurved(copy) || !joinsTables(now)) return undefined;
+	if (now.start?.id === now.end?.id || isSameRoute(drawn, routeOf(original))) return undefined;
+	const ends: Ends = [connectorEnd(now.start, NOWHERE), connectorEnd(now.end, NOWHERE)];
+	const around = surroundingsOf(scene, copy, now);
+	const labels = otherLabelBoxes(scene, copy);
+	const isClear = clearAmongRings(ends, around, rings, labels);
+	const gaps = lanesBesideLabels(labels, around.lines);
+	const route = routeCrossingFewer(drawn, [], ends, around, isClear, true, gaps);
+	return route && laidAlong(copy, route, now);
 }
 
 const withRowGap = ({ height, width, x, y }: Box, gap: number): Box => ({
