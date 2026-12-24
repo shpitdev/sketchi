@@ -23,6 +23,8 @@ import {
 
 const RING_DISTANCE = 32;
 const LARGEST_RING_SHARE = 0.4;
+/** Two ends that fit a ring this nearly alike could each be the one it was drawn on. */
+const RING_TELLS_APART = 2;
 /** How far a class's words stand from an upright line and from a level one. */
 const WORDS_ASIDE = { level: 6, upright: 11 } as const;
 const WORDS_REACH = 8;
@@ -115,30 +117,37 @@ function ringMiddle(was: Route, now: Route, box: Box): CanvasPoint {
 	).point;
 }
 
+/** How far a ring is from a line, and along that line from where one is drawn on it. */
+function ringPlace(route: Route, box: Box) {
+	const { along, length, offset } = nearestOnRoute(route, middleOfBox(box));
+	const drawnAt = Math.min(RING_DISTANCE, length * LARGEST_RING_SHARE);
+	return { astray: Math.abs(along - drawnAt), gap: Math.hypot(offset.x, offset.y) };
+}
+
 /** How well a mark fits the end of an arrow, from 0 for a perfect fit; undefined if it does not. */
 function misfit(mark: SceneElement, box: Box, { route, shape }: MarkableEnd): number | undefined {
 	if (isRing(mark)) {
-		const { along, offset } = nearestOnRoute(route, middleOfBox(box));
-		const gap = Math.hypot(offset.x, offset.y);
-		return gap <= box.width / 2 ? gap + along / 1000 : undefined;
+		const { astray, gap } = ringPlace(route, box);
+		return gap <= box.width / 2 ? gap + astray / 1000 : undefined;
 	}
 	if (rendererRoleOf(shape) !== "class-box") return undefined;
 	const { clear, loose } = wordsPlace(route, box);
 	return clear >= 0 && Math.abs(loose) <= WORDS_REACH ? Math.abs(loose) + clear / 10 : undefined;
 }
 
+const endKey = ({ arrowId, end }: Pick<MarkableEnd, "arrowId" | "end">) => `${arrowId}:${end}`;
+
 /**
  * The arrow end each mark belongs to: an optional table's ring on the line, or the words a class
  * keeps beside it. Both are grouped with the shape at that end; its own rows are behind the end.
  */
-function markedEnds(scene: DrawingScene) {
+function markedEnds(scene: DrawingScene, ends = endsByGroup(scene)) {
 	const marks = scene.elements.filter(
 		(element) =>
 			groupIdsOf(element).length > 0 &&
 			(isRing(element) || (isText(element) && containerIdOf(element) === undefined)),
 	);
 	if (marks.length === 0) return [];
-	const ends = endsByGroup(scene);
 	const ringed = new Set<string>();
 	return marks.flatMap((mark) => {
 		const box = boxOf(mark);
@@ -146,12 +155,12 @@ function markedEnds(scene: DrawingScene) {
 			.flatMap((group) => ends.get(group) ?? [])
 			.flatMap((at) => {
 				const cost = misfit(mark, box, at);
-				const isTaken = isRing(mark) && ringed.has(`${at.arrowId}:${at.end}`);
+				const isTaken = isRing(mark) && ringed.has(endKey(at));
 				return cost === undefined || isTaken ? [] : [{ ...at, cost }];
 			})
 			.toSorted((a, b) => a.cost - b.cost);
 		if (!nearest) return [];
-		if (isRing(mark)) ringed.add(`${nearest.arrowId}:${nearest.end}`);
+		if (isRing(mark)) ringed.add(endKey(nearest));
 		return [{ box, mark, ...nearest }];
 	});
 }
@@ -163,14 +172,35 @@ export interface RingedEnd {
 	readonly table: SceneElement;
 }
 
-/** The rings on the ends of these arrows, each with the optional table it is grouped with. */
-export const ringedEnds = (
+/**
+ * The rings on the ends of these arrows, each with the optional table it is grouped with. A ring
+ * that could as well be on another arrow's end that has none is left out.
+ */
+export function ringedEnds(
 	scene: DrawingScene,
 	arrowIds: ReadonlySet<string>,
-): readonly RingedEnd[] =>
-	markedEnds(scene).flatMap(({ arrowId, end, mark, shape }) =>
-		isRing(mark) && arrowIds.has(arrowId) ? [{ arrowId, end, ring: mark, table: shape }] : [],
-	);
+): readonly RingedEnd[] {
+	const ends = endsByGroup(scene);
+	const rings = markedEnds(scene, ends).filter(({ mark }) => isRing(mark));
+	const ringed = new Set(rings.map(endKey));
+	return rings.flatMap(({ arrowId, box, end, mark, route, shape }) => {
+		if (!arrowIds.has(arrowId)) return [];
+		const place = ringPlace(route, box);
+		const other = groupIdsOf(mark)
+			.flatMap((group) => ends.get(group) ?? [])
+			.find((at) => {
+				if (arrowIds.has(at.arrowId) || ringed.has(endKey(at))) return false;
+				const { astray, gap } = ringPlace(at.route, box);
+				return (
+					Math.abs(gap - place.gap) <= RING_TELLS_APART &&
+					Math.abs(astray - place.astray) <= RING_TELLS_APART
+				);
+			});
+		if (!other) return [{ arrowId, end, ring: mark, table: shape }];
+		ringed.add(endKey(other));
+		return [];
+	});
+}
 
 const withMarksAt = (scene: DrawingScene, middles: ReadonlyMap<string, CanvasPoint>) =>
 	replaced(scene, (mark) => {

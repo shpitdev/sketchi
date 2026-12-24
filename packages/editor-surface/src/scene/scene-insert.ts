@@ -31,6 +31,7 @@ import {
 	frameIdOf,
 	groupIdsOf,
 	isArrow,
+	isLocked,
 	isSketchiMade,
 	labelOf,
 	NODE_PART_GROUP,
@@ -42,7 +43,10 @@ import {
 	sequenceHeaderIdOf,
 } from "./scene-elements";
 
-/** The selected elements with everything that belongs to them, connectors inside a frame included. */
+/**
+ * The selected elements with everything that belongs to them, connectors inside a frame and the
+ * rings on copied arrows included. A locked ring stays, as it does when its arrow is deleted.
+ */
 export function copiedIds(scene: DrawingScene, selected: ReadonlySet<string>): ReadonlySet<string> {
 	const ids = withParts(scene, selected);
 	const isInside = (id: string | undefined) => {
@@ -55,7 +59,9 @@ export function copiedIds(scene: DrawingScene, selected: ReadonlySet<string>): R
 			? [element.id]
 			: [],
 	);
-	return withParts(scene, new Set([...ids, ...arrows]));
+	const copied = withParts(scene, new Set([...ids, ...arrows]));
+	const rings = ringedEnds(scene, copied).flatMap(({ ring }) => (isLocked(ring) ? [] : [ring.id]));
+	return new Set([...copied, ...rings]);
 }
 
 /** Part of a drawing, ready to insert elsewhere. */
