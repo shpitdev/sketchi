@@ -91,12 +91,17 @@ word that crowds its frame, or redraw the mark.
 
 `src/concepts.ts` lists generic concepts diagrams draw by hand: a database, a
 queue, a user. They are not brand marks and have no SVG. The build transcribes
-each concept's Lucide icon (`lucide-static`, ISC) into a recipe, primitive by
-primitive, squaring small rounded corners. A concept Lucide draws poorly at
-node-logo size has its own recipe under `recipes/concepts/` instead. The build
-fails when a concept needs more than a recipe's 8 parts or shares a mark's slug.
+each concept's Lucide icon into a recipe, primitive by primitive, squaring
+small rounded corners. When a Lucide icon loses detail at node-logo size,
+the concept uses its own recipe under `recipes/concepts/`. The build fails
+when a concept needs more than a recipe's 8 parts or shares a mark's slug.
 Icon search returns concepts so an agent can attach one by slug, but no label
 fills one in.
+
+When you change a Lucide reference, run `pnpm nx run icon-catalog:refresh-lucide`.
+It downloads `lucide-static@1.74.0` and saves the referenced geometry and the
+[Lucide and Feather licenses](./pipeline-output/lucide/LICENSE) in
+`pipeline-output/lucide/`. Commit the changes so builds can run offline.
 
 Every concept and brand recipe must stay readable at 28 px with the scene's
 2-unit pen. Fewer, bolder strokes beat detail: cut parts or drop a concept

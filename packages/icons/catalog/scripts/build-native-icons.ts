@@ -1,10 +1,10 @@
+import { Schema } from "effect";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { resolve } from "node:path";
 
 import { getIconBySlug } from "../src/catalog";
 import { CONCEPT_ICONS } from "../src/concepts";
-import { transcribeLucideIcon, type LucideIconNode } from "../src/lucide-recipes";
+import { LucideIconNode, transcribeLucideIcon } from "../src/lucide-recipes";
 
 // Diagram packages own the recipe format and check every entry draws.
 const packageRoot = resolve(import.meta.dirname, "..");
@@ -26,9 +26,10 @@ function readRecipe(directory: string, slug: string): unknown {
 
 const recipes: Record<string, unknown> = {};
 
-const lucideNodes = JSON.parse(
-	readFileSync(createRequire(import.meta.url).resolve("lucide-static/icon-nodes.json"), "utf8"),
-) as Record<string, LucideIconNode>;
+const LucideNodes = Schema.fromJsonString(Schema.Record(Schema.String, LucideIconNode));
+const lucideNodes = Schema.decodeUnknownSync(LucideNodes)(
+	readFileSync(resolve(packageRoot, "pipeline-output/lucide/icon-nodes.json"), "utf8"),
+);
 const conceptsRoot = resolve(recipesRoot, "concepts");
 const drawnConcepts = jsonSlugs(conceptsRoot);
 for (const concept of CONCEPT_ICONS) {
@@ -40,7 +41,11 @@ for (const concept of CONCEPT_ICONS) {
 	}
 	if (concept.lucide) {
 		const node = lucideNodes[concept.lucide];
-		if (!node) throw new Error(`Concept ${concept.slug} names no Lucide icon ${concept.lucide}.`);
+		if (!node) {
+			throw new Error(
+				`Missing Lucide icon ${concept.lucide} for ${concept.slug}. Run pnpm nx run icon-catalog:refresh-lucide.`,
+			);
+		}
 		recipes[concept.slug] = transcribeLucideIcon(concept.lucide, node);
 	} else if (drawnConcepts.includes(concept.slug)) {
 		recipes[concept.slug] = readRecipe(conceptsRoot, concept.slug);
