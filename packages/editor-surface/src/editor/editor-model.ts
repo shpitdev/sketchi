@@ -91,6 +91,8 @@ export const EditorModel = Schema.Struct({
 export interface EditorModel extends Schema.Schema.Type<typeof EditorModel> {}
 
 export const EditorProps = Schema.Struct({
+	/** The canvas element's id, which no other element on the page may have. */
+	canvasId: Schema.String,
 	/** Read when the editor starts; later edits live in the editor itself. */
 	scene: DrawingScene,
 	title: Schema.String,

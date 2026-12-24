@@ -37,6 +37,7 @@ export const Workspace = Html.component({
 				props: (id) => {
 					const { opened, openingNotice, title } = model.drawings[id]!;
 					return {
+						canvasId: `canvas-${id}`,
 						isDark: false,
 						isPlain: false,
 						isReadOnly: false,

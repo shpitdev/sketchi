@@ -50,6 +50,7 @@ import {
 	withTool,
 } from "./editor-update";
 import { editShortcuts } from "./keyboard";
+import { pageEdits } from "./page-edits";
 
 type Step = Component.Step<EditorModel, EditorMessage, EditorEvents>;
 
@@ -209,5 +210,13 @@ export const SceneEditor = Html.component({
 				EditorMessage.PassedFrame({ milliseconds }),
 			),
 		props.keys === "page" && !props.isReadOnly && HtmlSubscription.shortcuts(editShortcuts),
+		props.keys !== "none" &&
+			!props.isReadOnly &&
+			pageEdits({
+				canvasId: props.canvasId,
+				keys: props.keys,
+				scene: model.present,
+				selection: model.selection,
+			}),
 	],
 });

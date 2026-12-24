@@ -47,6 +47,7 @@ export function hostSceneEditor(
 	const { problems, scene } = openedScene(stored);
 	const propsFor = (current: EditorSettings): EditorProps => ({
 		...current,
+		canvasId: `${key}-canvas`,
 		keys: "focused",
 		openingCamera,
 		openingNotice: current.isReadOnly ? null : (problemsText(problems) ?? null),

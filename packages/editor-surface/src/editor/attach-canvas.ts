@@ -1,28 +1,15 @@
 import { Effect, Queue, Schema, Stream } from "effect";
 import { Mount } from "effect/ui";
 
-import { clipboardDrawing } from "../scene/scene-clipboard";
-import { deletedWith } from "../scene/scene-edits";
-import { DrawingScene } from "../scene/scene-elements";
 import { EditorMessage } from "./editor-messages";
+import { clearPageText, hasSelectedText, isInEditor, takesKeys, typesText } from "./page-focus";
 
 const WHEEL_LINE = 16;
 
-const typesText = (target: EventTarget | null) =>
-	target instanceof HTMLInputElement ||
-	target instanceof HTMLTextAreaElement ||
-	(target instanceof HTMLElement && target.isContentEditable);
-
-const hasSelectedText = () => {
-	const selection = document.getSelection();
-	return selection !== null && !selection.isCollapsed;
-};
-
 /**
- * Listens for what Effect UI has no events for: the canvas's size, the wheel, the clipboard, Space
- * held to pan, which must leave Space to a focused button, and keys pressed outside the canvas that
- * would otherwise act on the page's text.
- * The clipboard is written inside the browser's own copy event, so no permission is needed.
+ * Listens for what Effect UI has no events for: the canvas's size, the wheel, Space held to pan,
+ * which must leave Space to a focused button, and keys pressed outside the canvas that would
+ * otherwise act on the page's text.
  */
 export const AttachCanvas = Mount.makeStream(
 	"AttachCanvas",
@@ -31,7 +18,6 @@ export const AttachCanvas = Mount.makeStream(
 			isEdited: Schema.Boolean,
 			isReadOnly: Schema.Boolean,
 			keys: Schema.Literals(["focused", "none", "page"]),
-			scene: DrawingScene,
 			selection: Schema.Array(Schema.String),
 		},
 	},
@@ -63,37 +49,6 @@ export const AttachCanvas = Mount.makeStream(
 								}),
 					);
 				};
-				const isOurs = ({ target }: Event) =>
-					latest.keys === "page" ||
-					(latest.keys === "focused" &&
-						target instanceof Node &&
-						node.parentElement !== null &&
-						node.parentElement.contains(document.activeElement));
-				const onCopy = (event: ClipboardEvent) => {
-					const isCut = event.type === "cut";
-					if (!isOurs(event) || latest.isReadOnly || !event.clipboardData) return;
-					if (typesText(event.target) || hasSelectedText()) return;
-					if (isCut && latest.selection.length === 0) return;
-					const selection = new Set(latest.selection);
-					const { count, text } = clipboardDrawing(
-						latest.scene,
-						isCut ? deletedWith(latest.scene, selection) : selection,
-					);
-					event.clipboardData.setData("text/plain", text);
-					event.preventDefault();
-					send(EditorMessage.WroteClipboard({ count, isCut, text }));
-				};
-				const onPaste = (event: ClipboardEvent) => {
-					if (!isOurs(event) || latest.isReadOnly || !event.clipboardData) return;
-					if (typesText(event.target)) return;
-					event.preventDefault();
-					const text = event.clipboardData.getData("text/plain");
-					const files = [...event.clipboardData.files];
-					const drawings = files.filter(({ name }) => name.endsWith(".excalidraw"));
-					if (text !== "") send(EditorMessage.PastedText({ text }));
-					else if (drawings.length > 0) send(EditorMessage.ChoseFiles({ files: drawings }));
-					else if (files.length > 0) send(EditorMessage.PastedNothing());
-				};
 				let isSpaceHeld = false;
 				const holdSpace = (isHeld: boolean) => {
 					if (isHeld === isSpaceHeld) return;
@@ -103,27 +58,13 @@ export const AttachCanvas = Mount.makeStream(
 				const onKeyDown = (event: KeyboardEvent) => {
 					if (event.key !== " " || event.isComposing || event.defaultPrevented) return;
 					if (event.altKey || event.ctrlKey || event.metaKey) return;
-					if (!isOurs(event) || latest.isReadOnly) return;
+					if (!takesKeys(node, latest.keys) || latest.isReadOnly) return;
 					if (typesText(event.target) || event.target instanceof HTMLSelectElement) return;
 					if (event.target === document.body || event.target === node) event.preventDefault();
 					holdSpace(true);
 				};
 				const onKeyUp = ({ key }: KeyboardEvent) => {
 					if (key === " ") holdSpace(false);
-				};
-				const isInEditor = (target: Node) => node.parentElement?.contains(target) === true;
-				const clearPageText = () => document.getSelection()?.removeAllRanges();
-				const onSelectAll = (event: KeyboardEvent) => {
-					if (event.key.toLowerCase() !== "a" || event.ctrlKey === event.metaKey) return;
-					if (event.target === node && !latest.isReadOnly && !event.isComposing) clearPageText();
-					if (event.altKey || event.shiftKey || event.isComposing || event.defaultPrevented) return;
-					if (latest.keys !== "page" || latest.isReadOnly || event.target !== document.body) return;
-					const lastClicked = document.getSelection()?.anchorNode;
-					if (lastClicked && !isInEditor(lastClicked)) return;
-					event.preventDefault();
-					clearPageText();
-					node.focus({ preventScroll: true });
-					send(EditorMessage.SelectedAll());
 				};
 				const onTab = (event: KeyboardEvent) => {
 					const isStepToShape = event.target === node && event.defaultPrevented;
@@ -138,7 +79,7 @@ export const AttachCanvas = Mount.makeStream(
 					const isFromKeyboard = detail === 0;
 					if (isFromKeyboard || latest.isReadOnly || !(target instanceof Element)) return;
 					const button = target.closest("button");
-					if (!button || !isInEditor(button) || button.hasAttribute("popovertarget")) return;
+					if (!button || !isInEditor(node, button) || button.hasAttribute("popovertarget")) return;
 					if (typesText(document.activeElement)) return;
 					clearPageText();
 					node.focus({ preventScroll: true });
@@ -146,7 +87,7 @@ export const AttachCanvas = Mount.makeStream(
 				const keepFromMiddlePaste = (event: MouseEvent) => {
 					// Linux pastes the last selected text wherever the middle button is released. Over a
 					// disabled button only pointerup says so.
-					if (event.button === 1 && isOurs(event) && !typesText(event.target))
+					if (event.button === 1 && takesKeys(node, latest.keys) && !typesText(event.target))
 						event.preventDefault();
 				};
 				const onCanvasClick = () => {
@@ -170,11 +111,7 @@ export const AttachCanvas = Mount.makeStream(
 						document.addEventListener("mouseup", keepFromMiddlePaste, { signal });
 						document.addEventListener("pointerup", keepFromMiddlePaste, { signal });
 						document.addEventListener("click", focusAfterClick, { signal });
-						document.addEventListener("copy", onCopy, { signal });
-						document.addEventListener("cut", onCopy, { signal });
-						document.addEventListener("paste", onPaste, { signal });
 						document.addEventListener("keydown", onKeyDown, { signal });
-						document.addEventListener("keydown", onSelectAll, { signal });
 						document.addEventListener("keydown", onTab, { signal });
 						document.addEventListener("keydown", keepFromPageText, { capture: true, signal });
 						document.addEventListener("keyup", onKeyUp, { signal });

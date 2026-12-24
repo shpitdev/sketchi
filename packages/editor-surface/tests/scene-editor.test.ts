@@ -37,6 +37,7 @@ const drawn = (diagram: CanonicalDiagram): DrawingScene =>
 const scene = drawn(pharmaBatchDispositionFlowchart);
 
 const props: EditorProps = {
+	canvasId: "canvas",
 	isDark: false,
 	isPlain: false,
 	isReadOnly: false,
