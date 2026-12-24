@@ -189,6 +189,9 @@ export function bindingOf(element: SceneElement, end: ArrowEnd): Binding | undef
 	return isBinding(binding) ? binding : undefined;
 }
 
+export const joinedShapes = (scene: DrawingScene, arrow: SceneElement): SceneElement[] =>
+	ARROW_ENDS.flatMap((end) => elementById(scene, bindingOf(arrow, end)?.elementId ?? "") ?? []);
+
 export interface BoundReference {
 	readonly id: string;
 	readonly type: string;

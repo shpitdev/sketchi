@@ -686,6 +686,51 @@ export function withArrowsFollowing(
 	});
 }
 
+function heldBinding(
+	binding: Binding,
+	was: SceneElement,
+	now: SceneElement,
+	neighbour: CanvasPoint,
+	point: CanvasPoint,
+): Binding {
+	const { fixedPoint } = binding;
+	if (isFixedPoint(fixedPoint)) {
+		const [from, to] = [boxOf(was), boxOf(now)];
+		const held = (from.y + fixedPoint[1] * from.height - to.y) / to.height;
+		return { ...binding, fixedPoint: [fixedPoint[0], held] };
+	}
+	const target = bindableShape(now);
+	const focus = target && excalidrawFocusThrough(target, asPair(neighbour), asPair(point));
+	return focus === undefined ? binding : { ...binding, focus };
+}
+
+export function withRoutesHeld(
+	before: DrawingScene,
+	after: DrawingScene,
+	stretchedId: string,
+): DrawingScene {
+	const [was, now] = [elementById(before, stretchedId), elementById(after, stretchedId)];
+	if (!was || !now) return after;
+	return replaced(after, (arrow) => {
+		const [start, end] = [bindingOf(arrow, "start"), bindingOf(arrow, "end")];
+		if (![start, end].some((binding) => binding?.elementId === stretchedId)) return arrow;
+		const route = routeOf(arrow);
+		if (route.length < 2) return arrow;
+		if (isRouted(arrow)) {
+			const laid = laidAlong(arrow, route, joinedBy(after, arrow));
+			return "customData" in arrow ? { ...laid, customData: arrow["customData"] } : laid;
+		}
+		return changed(arrow, {
+			...(start?.elementId === stretchedId
+				? { startBinding: heldBinding(start, was, now, route[1]!, route[0]!) }
+				: {}),
+			...(end?.elementId === stretchedId
+				? { endBinding: heldBinding(end, was, now, route.at(-2)!, route.at(-1)!) }
+				: {}),
+		});
+	});
+}
+
 /** Keeps `arrow` in its shapes' own lists, which Excalidraw reads to find what moves with them. */
 export function withArrowListed(
 	scene: DrawingScene,

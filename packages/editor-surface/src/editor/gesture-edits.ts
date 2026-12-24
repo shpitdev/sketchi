@@ -1,5 +1,6 @@
-import { moveLabel, moveSelection, NEW_SHAPE_SIZE, resizeElement } from "../scene/scene-edits";
+import { moveLabel, NEW_SHAPE_SIZE, resizeElement } from "../scene/scene-edits";
 import type { Box, DrawingScene } from "../scene/scene-elements";
+import { moveSelection } from "../scene/selection-moves";
 import { Gesture, type Position } from "./editor-model";
 
 const LEAST_DRAWN_SIDE = 24;

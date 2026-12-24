@@ -113,7 +113,7 @@ export function withParts(scene: DrawingScene, ids: ReadonlySet<string>): Readon
 }
 
 /** What editing these changes: the same, without anything locked. */
-function editedWith(scene: DrawingScene, ids: ReadonlySet<string>): ReadonlySet<string> {
+export function editedWith(scene: DrawingScene, ids: ReadonlySet<string>): ReadonlySet<string> {
 	const all = withParts(scene, ids);
 	return new Set(
 		scene.elements.flatMap((element) =>
@@ -136,22 +136,6 @@ export function moveElements(
 		return isOnArrow ? element : shifted(element, delta);
 	});
 	return withArrowsFollowing(scene, next, moved, delta);
-}
-
-const participantPartsOf = (scene: DrawingScene, headerIds: ReadonlySet<string>) =>
-	scene.elements.flatMap((element) =>
-		headerIds.has(sequenceHeaderIdOf(element) ?? "") && !isLocked(element) ? [element.id] : [],
-	);
-
-export function moveSelection(
-	scene: DrawingScene,
-	selection: readonly string[],
-	delta: CanvasPoint,
-): DrawingScene {
-	const selected = new Set(selection);
-	const carried = participantPartsOf(scene, editedWith(scene, selected));
-	const moved = moveElements(scene, new Set([...selection, ...carried]), delta);
-	return reframed(moved, new Set([...selection, ...participantPartsOf(scene, selected)]));
 }
 
 export const moveLabel = (scene: DrawingScene, labelId: string, delta: CanvasPoint) =>
