@@ -159,6 +159,8 @@ function nonuniqueKeyNote(
 		if (!holder || !referenced || !field || isPlural(cardinality)) continue;
 		if (isUniqueColumn(holder, field) || !nonunique.some((key) => key.field === field)) continue;
 		const [row, one] = [plainText(erEntityName(holder)), plainText(erEntityName(referenced))];
+		if (holder === referenced)
+			return `Note: ${columnName(holder, field)} is not unique, as you asked, so the key alone does not stop two ${row} rows from holding the same ${plainText(field.name)}. The diagram shows ${rowCount(cardinality)} row at the ${plainText(end)} end.`;
 		// Another relationship between the same tables may allow several rows.
 		const [shared, shows] = isOnlyOne
 			? [`sharing one ${one}`, "The diagram"]
@@ -314,8 +316,12 @@ export function erReply(
 		const [from, to] = [nameAt(relationship.from), nameAt(relationship.to)];
 		const drawn = { from: relationship.fromCardinality, to: relationship.toCardinality };
 		const isDrawn = (ends: BothEnds) => allows(ends.from, drawn.from) && allows(ends.to, drawn.to);
+		const joinsItself = parseErEnd(relationship.from).entity === parseErEnd(relationship.to).entity;
+		const [atFrom, atTo] = joinsItself
+			? [plainText(relationship.from), plainText(relationship.to)]
+			: [from, to];
 		const marks = (ends: BothEnds) =>
-			`a ${DRAWN_MARKS[ends.from]} at ${from} and a ${DRAWN_MARKS[ends.to]} at ${to}`;
+			`a ${DRAWN_MARKS[ends.from]} at ${atFrom} and a ${DRAWN_MARKS[ends.to]} at ${atTo}`;
 		const line = (each: string, other: string, atOther: ErCardinality) =>
 			`- Each ${each} has ${rowCount(atOther)} ${other}${isPlural(atOther) ? " rows" : ""}, with a ${DRAWN_MARKS[atOther]} at the ${other} end.`;
 		const note =
@@ -332,7 +338,6 @@ export function erReply(
 				conflict.entity.id === parseErEnd(relationship.from).entity ? [from, to] : [to, from],
 			);
 		const label = relationship.label ? ` with “${plainText(relationship.label)}”` : "";
-		const joinsItself = parseErEnd(relationship.from).entity === parseErEnd(relationship.to).entity;
 		const endLine = (end: string, cardinality: ErCardinality) =>
 			`- The ${plainText(end)} end has ${rowCount(cardinality)}${isPlural(cardinality) ? " rows" : " row"}, with a ${DRAWN_MARKS[cardinality]}.`;
 		const facts = [
