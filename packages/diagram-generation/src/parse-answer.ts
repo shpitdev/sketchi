@@ -1,3 +1,4 @@
+import { withOutlineAsRequestedShape } from "@sketchi/diagrams/families/flowchart/document/requested-shape-names";
 import { slug, withMissingIds } from "@sketchi/diagrams/ids";
 import { isDiagramIconSlug, SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
 import { Array as Arr, Predicate, Result, Schema, SchemaIssue } from "effect";
@@ -57,7 +58,6 @@ import { repeatedJsonKeys } from "./repeated-json-keys";
 import {
 	type DiagramStyle,
 	flowchartStylesAsNodeColors,
-	requestedShapeNamed,
 	generatedStyles,
 } from "./requested-styles";
 
@@ -118,13 +118,12 @@ function sanitizeGeneratedNodeIcons(
 	});
 }
 
-function withKnownShape(id: string, node: unknown, diagnostics: string[]): unknown {
+function withKnownShape(id: string, authored: unknown, diagnostics: string[]): unknown {
+	const node = withOutlineAsRequestedShape(authored);
 	if (!Predicate.isObject(node) || node["shape"] === undefined) return node;
 	if (node["shape"] === "diamond" || Schema.is(FlowchartNodeShapeSchema)(node["shape"]))
 		return node;
 	const { shape, ...withoutShape } = node;
-	const requestedShape = requestedShapeNamed(shape);
-	if (requestedShape) return { requestedShape, ...withoutShape };
 	diagnostics.push(
 		`shape_dropped: node "${id}" shape ${JSON.stringify(shape)} is not a Sketchi shape; the node draws plain.`,
 	);

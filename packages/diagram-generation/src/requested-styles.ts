@@ -2,26 +2,15 @@ import {
 	flowchartNodeDetails,
 	type FlowchartDocument,
 } from "@sketchi/diagrams/families/flowchart/document/document-schemas";
+import { requestedShapeNamed } from "@sketchi/diagrams/families/flowchart/document/requested-shape-names";
 import { resolveFlowchartReference } from "@sketchi/diagrams/families/flowchart/document/references";
 import {
 	FLOWCHART_NODE_COLORS,
 	type FlowchartNodeColor,
-	type FlowchartRequestedShape,
 } from "@sketchi/diagrams/families/flowchart/document/diagram-schemas";
 import { Result, Schema, Predicate } from "effect";
 
 const DIAGRAM_STYLE_SHAPES = ["rectangle", "diamond", "ellipse", "circle"] as const;
-
-const REQUESTED_SHAPES = new Map<unknown, FlowchartRequestedShape>([
-	["rectangle", "rectangle"],
-	["diamond", "diamond"],
-	["oval", "oval"],
-	["ellipse", "oval"],
-]);
-
-export function requestedShapeNamed(name: unknown): FlowchartRequestedShape | undefined {
-	return REQUESTED_SHAPES.get(name);
-}
 
 const HexColor = Schema.String.check(Schema.isPattern(/^#[0-9a-fA-F]{6}$/u));
 

@@ -436,6 +436,10 @@
 			"types": "./src/families/flowchart/document/references.ts",
 			"default": "./dist/families/flowchart/document/references.js"
 		},
+		"./families/flowchart/document/requested-shape-names": {
+			"types": "./src/families/flowchart/document/requested-shape-names.ts",
+			"default": "./dist/families/flowchart/document/requested-shape-names.js"
+		},
 		"./families/gantt/rules": {
 			"types": "./src/families/gantt/rules.ts",
 			"default": "./dist/families/gantt/rules.js"
