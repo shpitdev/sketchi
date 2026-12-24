@@ -72,6 +72,7 @@ const KEEP_SENTENCE_WORDS = new Set([
 const UNIQUE_CONSTRAINT = String.raw`unique (?:constraint|key|index)`;
 const NOT_UNIQUE: readonly (readonly [RegExp, string])[] = [
 	[/\b(is|are)n['’]t\b/giu, "$1 not"],
+	[/\bnone\b((?:(?!\b(?:none|unique)\b).)*?)\b(is|are) unique\b/giu, "all$1$2 nonunique"],
 	[/\bneither\b((?:(?!\b(?:neither|unique)\b).)*?)\b(is|are) unique\b/giu, "both$1$2 nonunique"],
 	[/^(?:do not|don['’]t) (?:make|mark|set) (.+?) (?:as )?unique\b/giu, "$1 is nonunique"],
 	[
@@ -90,6 +91,13 @@ const withNonunique = (sentence: string) =>
 		(text, [wording, replacement]) => text.replaceAll(wording, replacement),
 		sentence,
 	).replaceAll(/\bboth\b.*\bnonunique\b/giu, (text) => text.replaceAll(/\bnor\b/giu, "and"));
+/** Words that may stand beside "nonunique" and say nothing about it. */
+const NULLABILITY_WORDS = "nullable required optional mandatory uuid int integer text string".split(
+	" ",
+);
+const CAN_BE_NULL = /\b(?:can|may) be (?:null|empty)\b/giu;
+const NOT_NULL = /\bnot[\s-]null(?:able)?\b/giu;
+const CONDITIONS = /\?|\b(?:if|unless|until|except|maybe|perhaps|whether|or)\b/iu;
 const NONUNIQUE = /\bnonunique\b/iu;
 const MAX_SENTENCE_LENGTH = 600;
 
@@ -136,7 +144,11 @@ function sentencesIn(message: string, entity: string): string[] {
  * Whether a sentence is built only from table names, column names and words about keys. However it is
  * worded, it cannot state a cardinality, unless a table is the object, as in "Person has a Profile".
  */
-function keySentenceTest(entityName: string, field: string): (sentence: string) => boolean {
+function keySentenceTest(
+	entityName: string,
+	field: string,
+	alsoKnown: readonly string[] = [],
+): (sentence: string) => boolean {
 	const columns = new RegExp(field, "giu");
 	const owners = new RegExp(String.raw`(?<![\w.-])${entityName}['’]s?(?!\w)`, "giu");
 	const tables = new RegExp(wholeName(entityName), "giu");
@@ -155,7 +167,7 @@ function keySentenceTest(entityName: string, field: string): (sentence: string) 
 		const text = words.join(" ");
 		return (
 			/\b(?:keys?|pk|fk|nonunique)\b/u.test(text) &&
-			words.every((word) => word.startsWith("@") || known.has(word)) &&
+			words.every((word) => word.startsWith("@") || known.has(word) || alsoKnown.includes(word)) &&
 			!/\b(?:has|have|is|are|as|use|uses|an?|its|their|only|sole|single|same|own)(?: (?:the|both|each|every|all|also))* @table/u.test(
 				text,
 			)
@@ -261,6 +273,20 @@ function sentenceForms(diagram: ErDiagram) {
 	return {
 		entity,
 		isAboutKeys: keySentenceTest(entityName, field),
+		isAboutNonunique: keySentenceTest(entityName, field, NULLABILITY_WORDS),
+		table: new RegExp(entity, "giu"),
+		clauseStart: new RegExp(
+			spaced(
+				String.raw`(?:,\s*)?\b(?:and|but|while|whereas) (?=${unnamed(column)} (?:is|are|must|should)\b)|(?=\b(?:keep|leave|preserve|retain)\b)`,
+			),
+			"iu",
+		),
+		startsRequestOrColumn: new RegExp(
+			spaced(
+				String.raw`^${POLITE}(?:$|(?:and )?(?:add|change|update|set|label|rename|keep|leave|preserve|retain)\b|${unnamed(column)} (?:is|are|must|should)\b)`,
+			),
+			"iu",
+		),
 		isLabelOf: (verb: string, subject: string, object: string) =>
 			diagram.relationships.some(({ from, to, label: of }) => {
 				const form = labelVerb(of);
@@ -502,6 +528,35 @@ function columnsNamed(
 	);
 }
 
+/** The clauses of a sentence that say a key is not unique, or none when the sentence may not mean it. */
+function nonuniqueClauses(sentence: string, forms: ReturnType<typeof sentenceForms>): string[] {
+	if (sentence.length > MAX_SENTENCE_LENGTH || CONDITIONS.test(sentence)) return [];
+	const plain = withNonunique(sentence)
+		.replaceAll(CAN_BE_NULL, "is nullable")
+		.replaceAll(NOT_NULL, "required");
+	if (!NONUNIQUE.test(plain)) return [];
+	const clauses = plain.split(forms.clauseStart).reduce<string[]>((done, part) => {
+		const last = done.at(-1);
+		// "Both A.x and B.x are nonunique" is one clause.
+		const isOpen =
+			/\.[\w-]+$/u.test(last ?? "") &&
+			!/\b(?:is|are|as|has|have|must|should|to|keep|leave|preserve|retain)\b/iu.test(last ?? "");
+		return isOpen ? [...done.slice(0, -1), `${last} and ${part.trim()}`] : [...done, part.trim()];
+	}, []);
+	return clauses.filter(
+		(clause, index) =>
+			NONUNIQUE.test(clause) &&
+			forms.isAboutNonunique(clause) &&
+			clauses
+				.slice(0, index)
+				.every(
+					(earlier) =>
+						forms.startsRequestOrColumn.test(`${earlier} `) &&
+						!/\b(?:not|never)$|n['’]t$/iu.test(earlier),
+				),
+	);
+}
+
 /** The columns the user said are not unique and has not since asked to make unique. */
 function nonuniqueKeys(
 	messages: readonly string[],
@@ -512,21 +567,42 @@ function nonuniqueKeys(
 	const foreignKeys = diagram.entities.flatMap((entity) =>
 		entity.fields.filter(({ fk }) => fk).map((field) => ({ entity, field })),
 	);
+	/** The foreign keys a text names, by table and column or by a column of the tables in it. */
+	const keysIn = (text: string) => {
+		const own = text.replaceAll(forms.referencedColumn, "");
+		const named = columnsNamed(own, diagram, forms);
+		if (named.length > 0) return named;
+		const tables = own.match(forms.table) ?? [];
+		const sameName = foreignKeys.filter(({ field }) =>
+			new RegExp(wholeName(namePattern(field.name)), "iu").test(own),
+		);
+		const inTables = sameName.filter(({ entity }) =>
+			tables.some((table) => new RegExp(`^${entityPattern(entity)}$`, "iu").test(table)),
+		);
+		return inTables.length > 0 ? inTables : sameName;
+	};
+	/** The keys a clause such as "it is nonunique" or "both are nonunique" speaks about. */
+	const keysMeant = (clause: string, sentenceBefore: string) => {
+		const named = keysIn(clause);
+		if (named.length > 0) return named;
+		if (/\b(?:all|every|each)\b/iu.test(clause)) return foreignKeys;
+		const count = /\bboth\b/iu.test(clause) ? 2 : 1;
+		const before = keysIn(sentenceBefore).filter(({ field }) => field.fk);
+		return [before, foreignKeys].find((keys) => keys.length === count) ?? [];
+	};
 	return messages
 		.slice(read.slice(0, -1).lastIndexOf(undefined) + 1)
-		.flatMap((message) => sentencesIn(message, forms.entity))
-		.reduce<readonly NamedColumn[]>((earlier, text) => {
-			if (!statementsIn(text, forms)) return earlier;
-			const plain = withNonunique(text);
-			if (NONUNIQUE.test(plain)) {
-				const named = columnsNamed(plain, diagram, forms);
-				if (named.length > 0) return [...earlier, ...named];
-				const own = plain.replaceAll(forms.referencedColumn, "");
-				const sameName = foreignKeys.filter(({ field }) =>
-					new RegExp(wholeName(namePattern(field.name)), "iu").test(own),
-				);
-				return [...earlier, ...(sameName.length > 0 ? sameName : foreignKeys)];
-			}
+		.map((message) => sentencesIn(message, forms.entity))
+		.flatMap((sentences) =>
+			sentences.map((text, index) => ({ text, before: sentences[index - 1] ?? "" })),
+		)
+		.reduce<readonly NamedColumn[]>((earlier, { text, before }) => {
+			const clauses = nonuniqueClauses(text, forms);
+			if (clauses.length > 0)
+				return [...earlier, ...clauses.flatMap((clause) => keysMeant(clause, before))];
+			// An unread "That was the old model." may take back what was said before it.
+			if (!statementsIn(text, forms))
+				return /^(?:that|this|it|they|these|those)\b/iu.test(text) ? [] : earlier;
 			const unique = uniqueClauses(text)
 				.filter(({ asksTo }) => asksTo !== "remove")
 				.flatMap(({ clause }) => columnsNamed(clause, diagram, forms));
@@ -606,9 +682,7 @@ export function readRequest(messages: readonly string[], diagram: ErDiagram) {
 				columnsNamed(clause, diagram, forms).map((column) => ({ ...column, asksTo })),
 			),
 		nonuniqueKeys: nonuniqueKeys(messages, read, diagram, forms),
-		statesNonunique: sentences.some(
-			({ text, statements }) => statements && NONUNIQUE.test(withNonunique(text)),
-		),
+		statesNonunique: sentences.some(({ text }) => nonuniqueClauses(text, forms).length > 0),
 		statesCounts: sentences.some(({ statements }) => statements && statements.length > 0),
 		keepsForeignKey: sentences.some(({ text }) => forms.keepsForeignKey.test(text)),
 	};
