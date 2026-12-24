@@ -288,7 +288,7 @@ const focusedShortcut = (key: Html.KeyPayload, { isReadOnly, keys }: EditorProps
 
 const Surface = (h: H, model: EditorModel, scene: DrawingScene, props: EditorProps) => {
 	const { camera, draft, gesture, selection } = model;
-	const { isReadOnly, keys, title } = props;
+	const { canvasId, isReadOnly, keys, title } = props;
 	const isPanning =
 		isReadOnly || model.tool === "hand" || model.isSpaceHeld || gesture._tag === "Panning";
 	const isDrawing = model.tool !== "select" && model.tool !== "hand";
@@ -300,6 +300,7 @@ const Surface = (h: H, model: EditorModel, scene: DrawingScene, props: EditorPro
 		.attrs({
 			"aria-describedby": h.id("keys"),
 			"aria-label": `${title} drawing`,
+			id: canvasId,
 			role: isReadOnly ? "group" : "application",
 			tabindex: "0",
 		})
@@ -309,7 +310,6 @@ const Surface = (h: H, model: EditorModel, scene: DrawingScene, props: EditorPro
 				isEdited: isEdited(withDraftKept(model)),
 				isReadOnly,
 				keys,
-				scene: model.present,
 				selection,
 			}),
 		)
