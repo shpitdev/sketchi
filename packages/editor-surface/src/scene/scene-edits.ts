@@ -14,6 +14,7 @@ import {
 	drawnBetween,
 	isRouted,
 	joinedBy,
+	selfMessageSide,
 	soleBarOfLoop,
 	withArrowListed,
 	withArrowsFollowing,
@@ -21,6 +22,7 @@ import {
 import {
 	anchoredOnRoute,
 	besideRoute,
+	labelAnchorAt,
 	middleOfRoute,
 	nearestOnRoute,
 	type Route,
@@ -95,6 +97,7 @@ const NEW_LABEL = { fontSize: 14, lineHeight: 1.35 } as const;
 const CONNECTOR_LABEL = { fontSize: 13, nativeWidth: 80 } as const;
 /** A label beside its line is as wide as one Sketchi draws, but no wider than the level run it is over. */
 const BESIDE_LABEL = { endRoom: 16, maxWidth: 160, minWidth: 80 } as const;
+const LOOP_LABEL_GAP = 10;
 const NEW_TEXT_SIZE = 20;
 const HANDWRITTEN = 5;
 const INDEX_DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
@@ -664,12 +667,20 @@ function renameArrow(scene: DrawingScene, arrow: SceneElement, text: string): Dr
 		const worded = replaced(scene, (element) => (element.id === existing.id ? next : element));
 		return withLabelsClear(worded, scene, new Set([arrow.id]));
 	}
-	const { point, upright } = middleOfRoute(route);
-	const isBeside = arrow.id.startsWith("edge:");
+	const isEdge = arrow.id.startsWith("edge:");
+	const loopSide = isEdge ? undefined : selfMessageSide(scene, arrow);
+	const isBeside = isEdge || loopSide !== undefined;
+	const { point, upright } = loopSide ? { point: loopSide, upright: true } : middleOfRoute(route);
 	const groupIds = groupIdsOf(arrow);
 	// Excalidraw moves an arrow and a label beside it together only when they share a group.
 	const group =
-		isBeside && groupIds.length === 0 ? [`branch:${arrow.id.slice("edge:".length)}`] : groupIds;
+		isBeside && groupIds.length === 0
+			? [
+					isEdge
+						? `branch:${arrow.id.slice("edge:".length)}`
+						: `message:${arrow.id.replace(/^arrow:/u, "")}`,
+				]
+			: groupIds;
 	const blank = newText(
 		isBeside ? `${arrow.id}:label` : labelIdFor(scene, arrow.id),
 		CONNECTOR_LABEL.fontSize,
@@ -679,7 +690,7 @@ function renameArrow(scene: DrawingScene, arrow: SceneElement, text: string): Dr
 			frameId: arrow["frameId"] ?? null,
 			groupIds: group,
 			...point,
-			...(isBeside && upright ? { textAlign: "left" } : {}),
+			...(isEdge && upright ? { textAlign: "left" } : {}),
 		},
 	);
 	const room = isBeside
@@ -687,14 +698,21 @@ function renameArrow(scene: DrawingScene, arrow: SceneElement, text: string): Dr
 		: CONNECTOR_LABEL.nativeWidth;
 	const worded = reworded(blank, text, room);
 	const { height, width } = boxOf(worded);
-	const middle = isBeside ? besideRoute(point, upright, { height, width }, 0) : point;
+	const middle = loopSide
+		? { x: loopSide.x + LOOP_LABEL_GAP + width / 2, y: loopSide.y }
+		: isBeside
+			? besideRoute(point, upright, { height, width }, 0)
+			: point;
 	const label = { ...worded, version: 1, x: middle.x - width / 2, y: middle.y - height / 2 };
 	const listed = replaced(scene, (element) => {
 		if (element.id !== arrow.id) return element;
 		const grouped = group === groupIds ? element : changed(element, { groupIds: group });
-		return withListed(grouped, label.id, "text");
+		return loopSide ? grouped : withListed(grouped, label.id, "text");
 	});
-	return withLabelsClear(withAdded(listed, [label]), scene, new Set([arrow.id]));
+	const anchors = new Map(
+		loopSide ? [[arrow.id, labelAnchorAt(route, loopSide, boxOf(label))]] : [],
+	);
+	return withLabelsClear(withAdded(listed, [label]), scene, new Set([arrow.id]), anchors);
 }
 
 function renameText(scene: DrawingScene, id: string, text: string): DrawingScene {

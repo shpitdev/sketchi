@@ -388,7 +388,7 @@ function isSelfCall(scene: DrawingScene, arrow: SceneElement): boolean {
 const rightEdgeOf = (shape: SceneElement) => boxOf(shape).x + boxOf(shape).width;
 
 export function isSelfLoop(arrow: SceneElement, { end, start }: Joined): boolean {
-	if ((!start && !end) || !isRouted(arrow) || isCurved(arrow)) return false;
+	if (!isRouted(arrow) || isCurved(arrow)) return false;
 	const route = squaredOff(routeOf(arrow));
 	const [first, last] = [route[0] ?? NOWHERE, route.at(-1) ?? NOWHERE];
 	const leavesRightEdge = (shape: SceneElement | undefined, { x }: CanvasPoint) =>
@@ -440,6 +440,17 @@ const loopSide = (route: Route): CanvasPoint => ({
 	x: Math.max(...route.map(({ x }) => x)),
 	y: (route[0]!.y + route.at(-1)!.y) / 2,
 });
+
+export function isOnOneParticipant({ end, start }: Joined): boolean {
+	const headerId = start && sequenceHeaderIdOf(start);
+	return headerId !== undefined && end !== undefined && headerId === sequenceHeaderIdOf(end);
+}
+
+export function selfMessageSide(scene: DrawingScene, arrow: SceneElement): CanvasPoint | undefined {
+	const joined = joinedBy(scene, arrow);
+	const crossesOver = joined.start && joined.end && !isOnOneParticipant(joined);
+	return !crossesOver && isSelfLoop(arrow, joined) ? loopSide(routeOf(arrow)) : undefined;
+}
 
 /** How far down each shape the arrows that stay join it, and where their loops come back. */
 function fixedHeights(scene: DrawingScene, following: ReadonlySet<string>): Map<string, number[]> {
@@ -964,11 +975,6 @@ function selfCallBars(scene: DrawingScene, headerId: string): readonly SceneElem
 	);
 	const used = bars.filter(({ id }) => left.has(id));
 	return used.length > 0 ? used : bars;
-}
-
-export function isOnOneParticipant({ end, start }: Joined): boolean {
-	const headerId = start && sequenceHeaderIdOf(start);
-	return headerId !== undefined && end !== undefined && headerId === sequenceHeaderIdOf(end);
 }
 
 export function selfCallCopy(
