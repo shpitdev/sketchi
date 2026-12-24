@@ -74,7 +74,7 @@ function AssistantParts({
 		return part.toolCallId === build.activePart?.toolCallId && build.activeNoun ? (
 			<DrawingProgress
 				incomingParts={build.incomingParts}
-				isChange={build.current !== undefined}
+				isChange={build.isChange}
 				key={key}
 				noun={build.activeNoun}
 			/>
@@ -197,10 +197,7 @@ function StudioRoute() {
 		!latestTurn?.messages
 			.slice(1)
 			.some(({ parts }) => parts.some((part) => part.type !== "text" || part.text.trim() !== ""));
-	const versionBehind = (turn: string) => {
-		const from = continued.get(turn);
-		return [...build.versions.values()].find((version) => version.turn === from);
-	};
+	const versionBehind = (turn: string) => build.versions.get(continued.get(turn)?.drawnBy ?? "");
 
 	return (
 		<TooltipProvider delayDuration={300}>

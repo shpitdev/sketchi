@@ -41,12 +41,22 @@ export const editFlowchartTool = {
 	},
 };
 
-/** The document of the latest build in the conversation, if that is a flowchart. */
+/** The flowchart that the latest turn with a drawing left, also when it drew another kind after it. */
 export const savedFlowchartDocument = Effect.fn("playground.chat.flowchartEdit.read")(
-	function* (builds: readonly { readonly tool: string; readonly result: StudioRequestResult }[]) {
+	function* (
+		builds: readonly {
+			readonly tool: string;
+			readonly turn: number;
+			readonly result: StudioRequestResult;
+		}[],
+	) {
 		const latest = builds.findLast(({ result }) => result.ok);
-		const artifactId = latest?.result.artifactId;
-		if (!artifactId || !FLOWCHART_TOOLS.includes(latest.tool)) return undefined;
+		const flowchart = builds.findLast(
+			({ result, tool, turn }) =>
+				result.ok && turn === latest?.turn && FLOWCHART_TOOLS.includes(tool),
+		);
+		const artifactId = flowchart?.result.artifactId;
+		if (!artifactId) return undefined;
 		const stored = yield* (yield* ArtifactStorage).read(artifactId, "document");
 		const data = Predicate.isObject(stored?.data) ? stored.data : undefined;
 		if (data?.["type"] !== "flowchart") return undefined;
@@ -128,10 +138,8 @@ export function decodeFlowchartEdit(
 					refusedEdit([...inputIssues(formatContractSchemaError(edits.failure))]),
 				);
 			const { accepted } = yield* Ref.get(turn.state);
-			const drawnThisTurn =
-				accepted?.operation === "buildFlowchart"
-					? (accepted.result as BuildFlowchartResult).normalizedSpec
-					: undefined;
+			const flowchart = accepted.findLast(({ operation }) => operation === "buildFlowchart");
+			const drawnThisTurn = flowchart && (flowchart.result as BuildFlowchartResult).normalizedSpec;
 			const document = drawnThisTurn ?? saved;
 			if (!document) return yield* Effect.fail(refusedEdit([nothingToEdit(latestTool)]));
 			const edited = applyFlowchartEdits(

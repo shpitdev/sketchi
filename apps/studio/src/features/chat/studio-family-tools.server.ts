@@ -18,7 +18,7 @@ import {
 import { makeStudioBuildToolExecutor, type StudioBuildTurn } from "./studio-build-tool.server";
 import { EDIT_FLOWCHART_TOOL, studioModelResult } from "./studio-model-result";
 const ACCEPTED_REPLY =
-	"The user is looking at the drawing. Answer in at most two short sentences. Begin with what you assumed, left out or could not do. Never say that it is drawn, saved, set or ready, and never list what it shows.";
+	"If the user's message asks for another diagram that you have not drawn, draw it now, under a title of its own. Otherwise the user is looking at the drawing: answer in at most two short sentences. Begin with what you assumed, left out or could not do. Never say that it is drawn, saved, set or ready, and never list what it shows.";
 
 const REFUSED_EDIT_NEXT =
 	"Nothing changed and no node was added. Send every edit of this call again in one call, corrected.";

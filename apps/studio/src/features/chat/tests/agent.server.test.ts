@@ -235,6 +235,38 @@ it("shares invalid-input attempts across families and caps later prepared shorth
 	expect(result.body).toContain("I couldn't save a diagram");
 });
 
+it("draws several diagrams in one turn within the same attempts, and refuses the next one", async () => {
+	const titles = ["Happy path", "Failure path", "happy path ", "Refunds", "Returns"];
+	const result = await runWire((round) => {
+		const title = titles[round - 1];
+		return wireResponse(
+			title ? toolRound(JSON.stringify({ spec: { ...spec, title } }), round) : terminal(),
+		);
+	});
+	const results = buildResults(result.body, familyForType("flowchart").contracts.output);
+	expect(results.map(({ ok }) => ok)).toEqual([true, true, true, true, false]);
+	expect(results[2]).toEqual(results[0]);
+	expect(new Set(results.map((drawn) => drawn.ok && drawn.artifact.artifactId)).size).toBe(4);
+	expect(results.at(-1)?.issues[0]?.message).toContain("not drawn");
+});
+
+it("stops asking for a rebuild once the turn has no attempt left", async () => {
+	const steps = { "Happy path": "Ship it", "Failure path": "Roll back" };
+	const titles = ["Happy path", "Failure path", "Happy path", "Failure path"] as const;
+	const result = await runWire((round) => {
+		const title = titles[round - 1];
+		if (!title) return wireResponse(terminal());
+		const nodes = { start: "Start review", step: steps[title] };
+		return wireResponse(
+			toolRound(JSON.stringify({ spec: { title, nodes, edges: [["start", "step"]] } }), round),
+		);
+	}, 'Draw two flowcharts: a happy path with a step labeled "Ship it" and a failure path with a step labeled "Roll back".');
+	const hints = buildResults(result.body, familyForType("flowchart").contracts.output).map(
+		(drawn) => drawn.issues.some(({ hint }) => hint?.includes("once more")),
+	);
+	expect(hints).toEqual([true, true, false, false]);
+});
+
 it("bounds repeated invalid tool arguments by the native Chat step limit", async () => {
 	const result = await runWire((round) =>
 		wireResponse(toolRound('{"spec":{"title":"Missing nodes"}}', round)),
