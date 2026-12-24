@@ -51,7 +51,9 @@ const MARKER = spaced(
 );
 const PARTS = "(?:entities|tables|relationships|fields|columns|keys|labels|title|cardinalities)";
 const HEADING = "(?:entities|relationships|cardinalities)";
-const POLITE = spaced("(?:(?:please|can you|could you|now|then|also|(?:yes|ok|okay|sure),?) )*");
+const POLITE = spaced(
+	"(?:(?:please|can you|could you|now|then|also|still|(?:yes|ok|okay|sure),?) )*",
+);
 const UNIQUE_KEY = spaced("(?:uniqueness|uk|unique(?: (?:constraint|key|flag|marker|index))?)");
 const CLAUSE_START =
 	/(?=\b(?:remove|drop|delete|keep|leave|preserve|retain|has|have|draw|create|make|build|sketch|show)\b)/iu;
@@ -135,32 +137,36 @@ function sentenceForms(diagram: ErDiagram) {
 	const kept = `(?:both|all|two|three|four|five|every|everything|else|other|the|rest|its|their|and|of|or|existing|(?:foreign|primary) keys?|${keptUnique}|diagram|label|relationship|(?:entity |field )?names|${WORD} label|${label} relationship|${listedLabel}|${PARTS}|${entity})`;
 	const keptThings = `${kept}(?:,? (?:as well as )?${kept}){0,12}`;
 	const renamed = String.raw`(?!${entity})${WORD}`;
+	const keepRequests = [
+		`(?:do not|don't) add (?:any )?(?:other|more|extra|new) ${PARTS}(?: (?:or|and) ${PARTS})*`,
+		String.raw`(?:keep|leave|preserve|retain) ${keptThings}(?: (?:unchanged|the same|as (?:is|they are))(?:,? as well as ${keptThings})?)?`,
+		keepForeignKey,
+		`(?:do not|don't) change ${keptThings}`,
+		`(?:do not|don't) (?:swap|change|move) the (?:visual )?(?:marker positions|markers|${PARTS})`,
+	];
 	const requests = [
 		draw,
 		`(?:each|${listOf(entity)}(?: each)?) ha(?:s|ve) (?:(?:the )?(?:fields|columns) )?${listOf(listedColumn)}`,
-		`(?:do not|don't) add (?:any )?(?:other|more|extra|new) ${PARTS}(?: (?:or|and) ${PARTS})*`,
-		String.raw`(?:keep|leave|preserve|retain) ${keptThings}(?: (?:unchanged|the same|as (?:is|they are))(?:,? as well as ${keptThings})?)?`,
+		`${unnamed(column)} (?:is|must be|should be) (?:an? )?unique(?: (?:foreign key|fk)${reference})?`,
+		...keepRequests,
 		`(?:rename|relabel) (?:just |only )?${oneOf(`(?:the )?(?:${WORD} )?(?:label|relationship|title)`, `the ${WORD} (?:field|column)`, renamed)}(?: from ${renamed})?(?: to ${renamed})?(?: too)?`,
 		`(?:change|set) (?:just |only )?the (?:${WORD} )?(?:label|title)(?: from ${renamed})? to ${renamed}`,
 		`change the type of ${renamed} to ${WORD}`,
 		`(?:remove|delete) the ${WORD} (?:field|column) from ${entity}`,
 		unnamed(addField),
 		removeUnique,
-		keepForeignKey,
 		`(?:label|name|call) (?:it|the relationships?) (?:as )?(?:${listOf(label)}|${renamed})`,
 		`add (?:an?|the) ${entity} (?:entity|table)`,
-		`(?:do not|don't) change ${keptThings}`,
-		`(?:do not|don't) (?:swap|change|move) the (?:visual )?(?:marker positions|markers|${PARTS})`,
 		`${HEADING}:?`,
 	];
 	const whole = (form: string, ending: string) =>
 		new RegExp(`^${POLITE}${spaced(form)}${ending}$`, "iu");
+	const several = (forms: readonly string[]) =>
+		String.raw`${oneOf(...forms)}(?:,? (?:and|then) ${oneOf(...forms)})*`;
 	return {
 		entity,
-		request: whole(
-			String.raw`${oneOf(...requests)}(?:,? (?:and|then) ${oneOf(...requests)})*`,
-			"[.;!?]*",
-		),
+		request: whole(several(requests), "[.;!?]*"),
+		keepRequest: whole(several(keepRequests), "[.;!]*"),
 		statements: whole(
 			String.raw`(?:${lead}:? )?${unnamed(statement)}(?:(?:\s*,\s*|\s+)(?:(?:and|but|while|whereas) )?${unnamed(statement)})*`,
 			"[.;!]*",
@@ -495,4 +501,74 @@ export function statedCardinalities(
 		const atTo = settled(stated.to, toCardinality, fromCardinality);
 		return atFrom && atTo ? { fromCardinality: atFrom, toCardinality: atTo } : undefined;
 	};
+}
+
+/**
+ * The diagram with the cardinalities the latest message gives its relationships, or undefined when
+ * that message asks for anything else or leaves a relationship, an end or a value open.
+ */
+export function withStatedCardinalities(
+	messages: readonly string[],
+	diagram: ErDiagram,
+): ErDiagram | undefined {
+	const forms = sentenceForms(diagram);
+	const sentences = sentencesIn(messages.at(-1) ?? "", forms.entity).map((text) => ({
+		text,
+		statements: statementsIn(text, forms),
+	}));
+	const asksForMore = sentences.some(
+		({ text, statements }) =>
+			!statements || (statements.length === 0 && !forms.keepRequest.test(text)),
+	);
+	const statements = sentences.flatMap((sentence) => sentence.statements ?? []);
+	if (asksForMore || statements.length === 0) return undefined;
+	if (statements.some(({ cardinality }) => cardinality === "many")) return undefined;
+
+	const edits = diagram.relationships.map((relationship) => {
+		const [from, to] = [entityAt(diagram, relationship.from), entityAt(diagram, relationship.to)];
+		if (!from || !to || from === to) return { relationship, edited: relationship, count: 0 };
+		const count = statements.filter((statement) => {
+			const names = [statement.subject, statement.object];
+			return [from, to].every((entity) => {
+				const isEntity = new RegExp(`^${entityPattern(entity)}$`, "iu");
+				return names.some((name) => isEntity.test(name));
+			});
+		}).length;
+		const ends = endsStated([statements], from, to);
+		const edited = {
+			...relationship,
+			fromCardinality: ends.from ?? relationship.fromCardinality,
+			toCardinality: ends.to ?? relationship.toCardinality,
+		};
+		return { relationship, edited, count, isContradicted: count > 0 && !ends.from && !ends.to };
+	});
+	const stated = edits.filter(({ count }) => count > 0);
+	const placed = stated.reduce((total, { count }) => total + count, 0);
+	if (placed !== statements.length || stated.some(({ isContradicted }) => isContradicted))
+		return undefined;
+
+	const sameEnds = (
+		left: ErRelationship,
+		right: ReturnType<ReturnType<typeof statedCardinalities>>,
+	) =>
+		left.fromCardinality === right?.fromCardinality && left.toCardinality === right.toCardinality;
+	const hasLabel = ({ label }: ErRelationship, form: (name: string) => string, text: string) =>
+		label !== undefined && new RegExp(form(namePattern(label)), "iu").test(text);
+	const namesOtherRelationship = sentences.some(({ text, statements: inSentence }) => {
+		if (!inSentence?.length)
+			return stated.some(
+				({ relationship, edited }) =>
+					!sameEnds(relationship, edited) && hasLabel(relationship, wholeName, text),
+			);
+		const named = /\bthe\s+([\p{L}\p{N}\s_-]+?)\s+relationship\b/iu.exec(text)?.[1];
+		return (
+			named !== undefined &&
+			!stated.some(({ relationship }) => hasLabel(relationship, (name) => `^${name}$`, named))
+		);
+	});
+	if (namesOtherRelationship) return undefined;
+
+	const changed = { ...diagram, relationships: edits.map(({ edited }) => edited) };
+	const statedFor = statedCardinalities(messages, changed);
+	return stated.every(({ edited }) => sameEnds(edited, statedFor(edited))) ? changed : undefined;
 }
