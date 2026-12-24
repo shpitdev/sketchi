@@ -48,6 +48,18 @@ function editText(
 	});
 }
 
+const PLANS_ALOUD =
+	/\bthe user (?:wants|asks|asked|is asking|says|said|named|gave|specified|requested|described)\b|\b(?:build|edit)_\w+|\b(?:craft|flowchart) rules\b|\bsaved (?:flowchart|diagram) (?:is|has)\b|\bspecific enough\b/iu;
+
+/** Planning comes before the line meant for the user, so an opening that plans keeps only its last clean sentence. */
+const announcement = (text: string) =>
+	PLANS_ALOUD.test(text)
+		? (text
+				.split(/(?<=[.!?])\s+|\n+/u)
+				.filter((sentence) => sentence.trim() && !PLANS_ALOUD.test(sentence))
+				.at(-1) ?? "")
+		: text;
+
 /**
  * Anthropic names text and reasoning blocks by their index in one response, so every
  * step and every turn repeats "0". The client keys messages by id across the whole
@@ -85,6 +97,7 @@ export function studioReplyStream<E, R>(options: {
 	return Stream.suspend(() => {
 		let told = false;
 		let ranOut = false;
+		let called = false;
 		const relay = () =>
 			Stream.suspend(() => {
 				let held: Response.AnyPart[] = [];
@@ -109,13 +122,13 @@ export function studioReplyStream<E, R>(options: {
 								const turn = yield* options.outcome;
 								if (part.name !== ER_TOOL && !turn.drawn) {
 									// Between two builds the model only talks about why it builds again.
-									const before =
-										turn.attempts > 0
-											? []
-											: held.filter(
-													(block) => !(block.type === "text-start" && placed.has(block.id)),
-												);
+									const before = called
+										? []
+										: editText(held, announcement).filter(
+												(block) => !(block.type === "text-start" && placed.has(block.id)),
+											);
 									held = [];
+									called = true;
 									return [...before, part];
 								}
 								// The text stays held until the saved diagram decides it, but a tool card
