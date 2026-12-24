@@ -50,6 +50,7 @@ const MARKER = spaced(
 	String.raw`(?:uuid|int|integer|text|string|date|timestamp|pk|fk|uk|unique|nullable|not[\s-]null|primary key|foreign key)`,
 );
 const PARTS = "(?:entities|tables|relationships|fields|columns|keys|labels|title|cardinalities)";
+const ITS = "(?:its|their|an?|the)(?: (?:sole|only|single))?";
 const HEADING = "(?:entities|relationships|cardinalities)";
 const POLITE = spaced(
 	"(?:(?:please|can you|could you|now|then|also|still|(?:yes|ok|okay|sure),?) )*",
@@ -118,7 +119,13 @@ function sentenceForms(diagram: ErDiagram) {
 	const markers = String.raw`(?:${MARKER}\s*){1,4}`;
 	const reference = String.raw`(?:\s+(?:to|referencing)\s+(?:${field}|${entity}))?`;
 	const keepForeignKey = `(?:keep|leave|preserve|retain) (?:it|${anyColumn}) (?:as )?(?:an?|the) (?:unique )?(?:foreign key|fk)${reference}`;
-	const listedColumn = String.raw`${article}${field}(?:\s+\(?${markers}\)?${reference}|\s+as (?:its|an?|the) ${markers}(?:\s+(?:and ${article})?${markers})*${reference})?`;
+	const roles = String.raw`${MARKER}(?:\s+(?:and ${article})?${MARKER})*`;
+	const listedColumn = String.raw`${article}${field}(?:\s+\(?${markers}\)?${reference}|\s+as ${ITS} ${roles}${reference})?`;
+	const linked = (link: string) =>
+		oneOf(
+			`${column} ${link} (?:both )?${ITS} (?<marks>${roles})${reference}`,
+			String.raw`(?<held>${field}) ${link} (?:both )?(?<holder>${entityName})['’]s? (?:(?:sole|only|single) )?(?<heldMarks>${roles})${reference}`,
+		);
 	const listedEntity = String.raw`${entity}(?:\s*\(${listOf(String.raw`${field}(?:\s+${markers})?`)}\))?`;
 	const entities = `(?:(?:exactly|only) )?(?:the (?:entities|tables) )?${listOf(listedEntity)}`;
 	const draw = `(?:draw|create|make|build|sketch|show) (?:me )?${oneOf(
@@ -138,7 +145,7 @@ function sentenceForms(diagram: ErDiagram) {
 	const keptThings = `${kept}(?:,? (?:as well as )?${kept}){0,12}`;
 	const renamed = String.raw`(?!${entity})${WORD}`;
 	const keepRequests = [
-		`(?:do not|don't) add (?:any )?(?:other|more|extra|new) ${PARTS}(?: (?:or|and) ${PARTS})*`,
+		`(?:do not|don't) add (?:any )?(?:other|more|extra|new) ${PARTS}(?:(?:,? (?:or|and)|,) ${PARTS})*`,
 		String.raw`(?:keep|leave|preserve|retain) ${keptThings}(?: (?:unchanged|the same|as (?:is|they are))(?:(?:,? as well as|,(?: and)?) ${keptThings})?)?`,
 		keepForeignKey,
 		`(?:do not|don't) change ${keptThings}`,
@@ -147,6 +154,8 @@ function sentenceForms(diagram: ErDiagram) {
 	const requests = [
 		draw,
 		`(?:each|${listOf(entity)}(?: each)?) ha(?:s|ve) (?:(?:the )?(?:fields|columns) )?${listOf(listedColumn)}`,
+		unnamed(linked("(?:is|must be|should be)")),
+		`(?:keep|leave|preserve|retain) ${unnamed(linked("as"))}`,
 		`${unnamed(column)} (?:is|must be|should be) (?:an? )?unique(?: (?:foreign key|fk)${reference})?`,
 		...keepRequests,
 		`(?:rename|relabel) (?:just |only )?${oneOf(`(?:the )?(?:${WORD} )?(?:label|relationship|title)`, `the ${WORD} (?:field|column)`, renamed)}(?: from ${renamed})?(?: to ${renamed})?(?: too)?`,
@@ -196,10 +205,11 @@ function sentenceForms(diagram: ErDiagram) {
 		),
 		columnMarkers: new RegExp(
 			spaced(
-				String.raw`(?<column>${field})(?:\s+\(?(?<short>${markers})\)?${reference}|\s+as (?:its|an?|the) (?<long>${markers}(?:\s+(?:and ${article})?${markers})*)${reference})`,
+				String.raw`(?<column>${field})(?:\s+\(?(?<short>${markers})\)?${reference}|\s+as ${ITS} (?<long>${roles})${reference})`,
 			),
 			"giu",
 		),
+		columnRoles: new RegExp(spaced(linked("(?:is|must be|should be|as)")), "giu"),
 		keepsForeignKey: new RegExp(spaced(String.raw`\b${keepForeignKey}`), "iu"),
 		statement: new RegExp(
 			String.raw`${statement}(?=\s*(?:$|[,.;!]|(?:and|but|while|whereas)\b))`,
@@ -600,12 +610,23 @@ export function statedKeys(messages: readonly string[], diagram: ErDiagram): rea
 	const forms = sentenceForms(diagram);
 	const lastUnread = readMessages(messages, diagram).lastIndexOf(undefined);
 	const isNamed = (name: string, pattern: string) => new RegExp(`^${pattern}$`, "iu").test(name);
+	const keysOf = (entities: readonly ErEntity[], column: string, marks: string) =>
+		entities.flatMap((entity) =>
+			entity.fields
+				.filter((field) => isNamed(column.split(".").at(-1) ?? "", namePattern(field.name)))
+				.map((field) => ({
+					entity,
+					field,
+					primary: /\b(?:pk|primary\s+key)\b/iu.test(marks),
+					foreign: /\b(?:fk|foreign\s+key)\b/iu.test(marks),
+				})),
+		);
 	return messages
 		.slice(lastUnread + 1)
 		.flatMap((message) => sentencesIn(message, forms.entity))
 		.flatMap((text) => {
 			const owners = [...text.matchAll(forms.columnOwners)];
-			return owners.flatMap(({ index, 0: start, groups }, position) => {
+			const listed = owners.flatMap(({ index, 0: start, groups }, position) => {
 				const names = (groups?.["entities"] ?? groups?.["listed"] ?? "").split(
 					/\s*,\s*(?:and\s+)?|\s+and\s+/iu,
 				);
@@ -614,20 +635,18 @@ export function statedKeys(messages: readonly string[], diagram: ErDiagram): rea
 					(entity) => isEvery || names.some((name) => isNamed(name, entityPattern(entity))),
 				);
 				const columns = text.slice(index + start.length, owners[position + 1]?.index);
-				return [...columns.matchAll(forms.columnMarkers)].flatMap(({ groups: found }) => {
-					const marks = found?.["short"] ?? found?.["long"] ?? "";
-					const name = (found?.["column"] ?? "").split(".").at(-1) ?? "";
-					return entities.flatMap((entity) =>
-						entity.fields
-							.filter((field) => isNamed(name, namePattern(field.name)))
-							.map((field) => ({
-								entity,
-								field,
-								primary: /\b(?:pk|primary\s+key)\b/iu.test(marks),
-								foreign: /\b(?:fk|foreign\s+key)\b/iu.test(marks),
-							})),
-					);
-				});
+				return [...columns.matchAll(forms.columnMarkers)].flatMap(({ groups: found }) =>
+					keysOf(entities, found?.["column"] ?? "", found?.["short"] ?? found?.["long"] ?? ""),
+				);
 			});
+			const linked = [...text.matchAll(forms.columnRoles)].flatMap(({ groups }) => {
+				const holder = groups?.["owner"] ?? groups?.["table"] ?? groups?.["holder"] ?? "";
+				return keysOf(
+					diagram.entities.filter((entity) => isNamed(holder, entityPattern(entity))),
+					groups?.["named"] ?? groups?.["bare"] ?? groups?.["held"] ?? "",
+					groups?.["marks"] ?? groups?.["heldMarks"] ?? "",
+				);
+			});
+			return [...listed, ...linked];
 		});
 }
