@@ -877,7 +877,8 @@ const sidesOf = (route: Route, [source, target]: Ends) => [
 	sideLeft(target, route.at(-1)!, route.at(-2)!),
 ];
 
-const crossings = (line: Line, others: ReadonlyMap<string, Line>) => {
+/** How often a line crosses these others. */
+export const crossings = (line: Line, others: Surroundings["lines"]) => {
 	let count = 0;
 	for (const other of others.values())
 		for (const run of line.runs)
@@ -999,12 +1000,13 @@ function lanesBetween([source, target]: Ends): Lanes {
 
 /**
  * The cheapest way between free stretches of two shapes' sides that is clear of every other shape
- * and line and `isClear`, if there is one.
+ * and line and `isClear`, if there is one. It costs less than a route it is to be drawn `insteadOf`.
  */
 export function routeOnFreePorts(
 	ends: Ends,
 	around: Surroundings,
 	isClear: (route: Route) => boolean,
+	insteadOf?: Route,
 ): Route | undefined {
 	const boxes = avoidable(around.boxes, ends);
 	const nearby = {
@@ -1041,15 +1043,20 @@ export function routeOnFreePorts(
 			to,
 		}))
 		.toSorted((a, b) => a.least - b.least);
-	let best: Priced = { cost: Number.POSITIVE_INFINITY, points: [] };
+	const priced = (points: Route, limit: number) => {
+		const line = lineOf(points);
+		const drawn = costToDraw(points) + crossings(line, around.lines) * HUGGING;
+		return withMeetings(drawn, line, nearby.boxes, nearby.others, MEETING, limit);
+	};
+	const limit = insteadOf ? priced(insteadOf, Number.POSITIVE_INFINITY) : Number.POSITIVE_INFINITY;
+	let best: Priced = { cost: limit, points: [] };
 	for (const { from, least, to } of pairs) {
 		if (least + 2 * POINT_COST > best.cost) break;
 		const doors = { arriving: [to.side], leaving: [from.side], ports: [from.at, to.at] } as const;
 		for (const points of squareRoutes(ends, doors, lanes, best.cost, RINGED_STUB)) {
 			if (costToDraw(points) >= best.cost || doublesBack(points)) continue;
 			const line = lineOf(points);
-			const drawn = costToDraw(points) + crossings(line, around.lines) * HUGGING;
-			const cost = withMeetings(drawn, line, nearby.boxes, nearby.others, MEETING, best.cost);
+			const cost = priced(points, best.cost);
 			if (cost >= best.cost || isFoldedOnItself(points) || entersEitherBox(line, ends)) continue;
 			if (obstruction(line, { ...around, boxes }) > 0) continue;
 			if (isClear(points)) best = { cost, points };
