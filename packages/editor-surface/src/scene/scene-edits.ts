@@ -138,21 +138,20 @@ export function moveElements(
 	return withArrowsFollowing(scene, next, moved, delta);
 }
 
-function withParticipantsWhole(scene: DrawingScene, ids: ReadonlySet<string>): ReadonlySet<string> {
-	const moved = editedWith(scene, ids);
-	const parts = scene.elements.filter(
-		(element) => moved.has(sequenceHeaderIdOf(element) ?? "") && !isLocked(element),
+const participantPartsOf = (scene: DrawingScene, headerIds: ReadonlySet<string>) =>
+	scene.elements.flatMap((element) =>
+		headerIds.has(sequenceHeaderIdOf(element) ?? "") && !isLocked(element) ? [element.id] : [],
 	);
-	return new Set([...ids, ...parts.map(({ id }) => id)]);
-}
 
 export function moveSelection(
 	scene: DrawingScene,
 	selection: readonly string[],
 	delta: CanvasPoint,
 ): DrawingScene {
-	const ids = withParticipantsWhole(scene, new Set(selection));
-	return reframed(moveElements(scene, ids, delta), ids);
+	const selected = new Set(selection);
+	const carried = participantPartsOf(scene, editedWith(scene, selected));
+	const moved = moveElements(scene, new Set([...selection, ...carried]), delta);
+	return reframed(moved, new Set([...selection, ...participantPartsOf(scene, selected)]));
 }
 
 export const moveLabel = (scene: DrawingScene, labelId: string, delta: CanvasPoint) =>
@@ -171,7 +170,7 @@ export function reframed(scene: DrawingScene, ids: ReadonlySet<string>): Drawing
 	const frames = scene.elements.filter(isFrame).toReversed();
 	if (frames.length === 0) return scene;
 	const homes = new Map<string, string | null>();
-	const groups = new Map<string, SceneElement[]>();
+	const groups = new Map<SceneElement | string, SceneElement[]>();
 	const movedTogether: SceneElement[][] = [];
 	const joiningArrows: SceneElement[] = [];
 	for (const element of scene.elements) {
@@ -183,7 +182,7 @@ export function reframed(scene: DrawingScene, ids: ReadonlySet<string>): Drawing
 		}
 		const headerId = sequenceHeaderIdOf(element) ?? element.id;
 		const lead = (ids.has(headerId) && elementById(scene, headerId)) || element;
-		const group = ids.has(element.id) ? (outermostGroupOf(scene, lead) ?? lead.id) : undefined;
+		const group = ids.has(element.id) ? (outermostGroupOf(scene, lead) ?? lead) : undefined;
 		const known = group === undefined ? undefined : groups.get(group);
 		known?.push(element);
 		if (known) continue;
