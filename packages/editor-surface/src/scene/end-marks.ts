@@ -29,7 +29,7 @@ const RING_TELLS_APART = 2;
 const WORDS_ASIDE = { level: 6, upright: 11 } as const;
 const WORDS_REACH = 8;
 
-const isRing = (element: SceneElement) => rendererRoleOf(element) === "er-optional";
+export const isRing = (element: SceneElement) => rendererRoleOf(element) === "er-optional";
 
 interface MarkableEnd {
 	readonly arrowId: string;
