@@ -142,15 +142,20 @@ const openedFrom = (led: number, place: number, [low, high]: Span) => {
 	return led + LEAST_LOOP <= high || led - LEAST_LOOP < low ? led + LEAST_LOOP : led - LEAST_LOOP;
 };
 
+const heightOn = (was: ConnectorEnd, now: ConnectorEnd, height: number) => {
+	if (isSameSize(was, now)) return height + now.y - was.y;
+	return now.y === was.y ? height : Math.max(height, now.y + SIDE_MARGIN);
+};
+
 /**
  * Both ends of a self-call go with their own shapes. Its return ends in the middle of a small bar,
  * so that end can make way for the other one and still find its place again.
  */
 function selfCallHeights({ after, before }: FollowingMessage, heights: Pair): Pair {
 	const [source, target] = heights;
-	const [from, bar] = [source + after[0].y - before[0].y, after[1]];
+	const [from, bar] = [heightOn(before[0], after[0], source), after[1]];
 	const middle = bar.y + bar.height / 2;
-	const own = target + bar.y - before[1].y;
+	const own = heightOn(before[1], bar, target);
 	const to = bar.height <= SMALL_BAR && Math.abs(own - middle) <= LEAST_LOOP ? middle : own;
 	if (Math.abs(to - from) >= LEAST_LOOP) return [from, to];
 	return [from, to >= from ? from + LEAST_LOOP : from - LEAST_LOOP];
@@ -163,17 +168,39 @@ function sameShapeHeights(
 ): Pair {
 	if (isSameSize(before, after)) {
 		const [from, to] = heights;
-		return [from + after.y - before.y, to + after.y - before.y];
+		return [heightOn(before, after, from), heightOn(before, after, to)];
 	}
-	const isFitting = messages.every(({ after: [start, end], before: was, route }) => {
-		if (start.id !== after.id || end.id !== after.id || !isLoop(route, was)) return true;
-		const [up, down] = rowsWithin(after, route);
-		return up <= 0 && down >= 0;
-	});
-	if (isFitting) return heights;
-	const [from, to] = heights.map(
-		(height) => after.y + ((height - before.y) / before.height) * after.height,
-	) as [number, number];
+	const [top, bottom] = [after.y + SIDE_MARGIN, after.y + after.height - SIDE_MARGIN];
+	const fits = ([high, low]: Span) => high >= top && low <= bottom;
+	const spanOf = (pair: Pair): Span => [Math.min(...pair), Math.max(...pair)];
+	const [kept, moving]: [Span[], Span[]] = [[], []];
+	for (const other of messages) {
+		const isWhole = other.after.every(({ id }) => id === after.id);
+		const pair = other.after.some(({ id }) => id === after.id) ? heightsOf(other) : undefined;
+		if (!other.isSelfCall || !pair) continue;
+		const [high, low] = spanOf(pair);
+		if (isWhole && !fits([high, low])) moving.push([high, low]);
+		else if (high < bottom && low > top) kept.push([Math.max(high, top), low]);
+	}
+	if (moving.length === 0) return heights;
+	kept.sort(([one], [two]) => one - two);
+	const gaps = [...kept, [bottom + LEAST_LOOP, bottom] as const].map(([high], index): Span => [
+		index === 0 ? top : kept[index - 1]![1] + LEAST_LOOP,
+		high - LEAST_LOOP,
+	]);
+	const first = Math.min(...moving.map(([high]) => high));
+	const last = Math.max(...moving.map(([, low]) => low));
+	const isAbove = first < top;
+	const gap = (isAbove ? gaps : gaps.toReversed()).find(
+		([high, low]) => low - high >= moving.length * LEAST_LOOP,
+	);
+	if (gap && fits(spanOf(heights))) return heights;
+	const placed = (height: number) => {
+		if (!gap) return after.y + ((height - before.y) / before.height) * after.height;
+		const scale = Math.min(1, (gap[1] - gap[0]) / (last - first));
+		return isAbove ? gap[0] + (height - first) * scale : gap[1] - (last - height) * scale;
+	};
+	const [from, to] = [placed(heights[0]), placed(heights[1])];
 	if (Math.abs(to - from) >= LEAST_LOOP) return [from, to];
 	return [from, to >= from ? from + LEAST_LOOP : from - LEAST_LOOP];
 }
