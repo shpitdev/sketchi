@@ -156,6 +156,48 @@ function markedEnds(scene: DrawingScene) {
 	});
 }
 
+export interface RingedEnd {
+	readonly arrowId: string;
+	readonly end: ArrowEnd;
+	readonly ring: SceneElement;
+	readonly table: SceneElement;
+}
+
+/** The rings on the ends of these arrows, each with the optional table it is grouped with. */
+export const ringedEnds = (
+	scene: DrawingScene,
+	arrowIds: ReadonlySet<string>,
+): readonly RingedEnd[] =>
+	markedEnds(scene).flatMap(({ arrowId, end, mark, shape }) =>
+		isRing(mark) && arrowIds.has(arrowId) ? [{ arrowId, end, ring: mark, table: shape }] : [],
+	);
+
+const withMarksAt = (scene: DrawingScene, middles: ReadonlyMap<string, CanvasPoint>) =>
+	replaced(scene, (mark) => {
+		const to = middles.get(mark.id);
+		if (!to) return mark;
+		const from = middleOfBox(boxOf(mark));
+		const shift = { x: to.x - from.x, y: to.y - from.y };
+		return Math.hypot(shift.x, shift.y) < 0.01 ? mark : shifted(mark, shift);
+	});
+
+/** Puts rings copied with an arrow as far along its redrawn copy as they were along the arrow. */
+export function withRingsOnCopies(
+	scene: DrawingScene,
+	from: DrawingScene,
+	copyIds: ReadonlyMap<string, string>,
+	redrawnIds: ReadonlySet<string>,
+): DrawingScene {
+	const middles = new Map<string, CanvasPoint>();
+	for (const { arrowId, box, end, mark, route: was } of markedEnds(from)) {
+		const [arrowCopyId, ringId] = [copyIds.get(arrowId), copyIds.get(mark.id)];
+		if (!isRing(mark) || arrowCopyId === undefined || ringId === undefined) continue;
+		const arrow = redrawnIds.has(arrowCopyId) ? elementById(scene, arrowCopyId) : undefined;
+		if (arrow) middles.set(ringId, ringMiddle(was, fromEnd(arrow, end), box));
+	}
+	return withMarksAt(scene, middles);
+}
+
 /** Keeps what marks the end of a changed arrow where it was by that end. */
 export function withEndMarksOnArrows(
 	scene: DrawingScene,
@@ -173,11 +215,5 @@ export function withEndMarksOnArrows(
 			isRing(mark) ? ringMiddle(was, now, box) : wordsMiddle(now, box, wordsPlace(was, box)),
 		);
 	}
-	return replaced(scene, (mark) => {
-		const to = middles.get(mark.id);
-		if (!to) return mark;
-		const from = middleOfBox(boxOf(mark));
-		const shift = { x: to.x - from.x, y: to.y - from.y };
-		return Math.hypot(shift.x, shift.y) < 0.01 ? mark : shifted(mark, shift);
-	});
+	return withMarksAt(scene, middles);
 }
