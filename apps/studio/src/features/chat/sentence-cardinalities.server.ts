@@ -89,6 +89,8 @@ function sentenceForms(diagram: ErDiagram) {
 	const statement = String.raw`(?:each|every|any|an?)\s+(?<subject>${entity})\s+(?:(?:still|now|also|always)\s+)?(?:(?:must|should|(?<may>can|may))\s+)?${VERB}\s+(?:(?<one>${EXACTLY_ONE})|(?<optional>${ZERO_OR_ONE})|${MANY})\s+(?<object>${entity})`;
 	const mark = String.raw`(?:${CIRCLE_AND_BAR}|${ZERO_OR_ONE}|(?<one>${SINGLE_BAR}|${EXACTLY_ONE}))\s+(?:at|on)\s+(?:the\s+)?(?<entity>${entity})(?:\s+(?:end|side))?`;
 	const addField = String.raw`add (?:an?|the) (?:(?<before>${WORD}) (?:field|column)|(?:field|column) (?:(?:named|called) )?(?<after>${WORD}))(?: of type (?<type>${WORD}))? to (?<entity>${entity})`;
+	const override =
+		"(?:for this (?:drawing|diagram)(?: only)?,? )?(?:(?:explicitly )?(?:override|ignore) the (?:prose|sentences|wording)(?: above)?(?::|,? and) )?";
 	const unnamed = (form: string) => form.replaceAll(/\?<\w+>/gu, "?:");
 
 	const article = "(?:(?:an?|the|one) )?";
@@ -143,7 +145,7 @@ function sentenceForms(diagram: ErDiagram) {
 			"[.;!]*",
 		),
 		markedPair: whole(
-			`(?:(?:keep|change|set|put|draw|show) )?(?:the (?:exact )?(?:marker positions|markers|cardinalities)(?::| to)? )?${unnamed(mark)}(?:,(?: and)?| and) ${unnamed(mark)}`,
+			`${override}(?:(?:keep|change|set|put|draw|show) )?(?:the (?:exact )?(?:marker positions|markers|cardinalities)(?::| to)? )?${unnamed(mark)}(?:,(?: and)?| and) ${unnamed(mark)}`,
 			"[.;!]*",
 		),
 		mark: new RegExp(mark, "giu"),
