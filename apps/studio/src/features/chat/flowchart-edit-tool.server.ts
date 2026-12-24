@@ -86,6 +86,32 @@ function nothingToEdit(latestTool: string | undefined): BuildIssue {
 	};
 }
 
+/** A logo left out for the old label says nothing about the new one. */
+function withoutStaleLogoChoices(
+	document: FlowchartDocument,
+	edits: typeof FlowchartEditsSchema.Type,
+): FlowchartDocument {
+	const relabeled = new Set(
+		edits.flatMap((edit) =>
+			edit.op === "set"
+				? Object.entries(edit.nodes ?? {}).flatMap(([id, change]) =>
+						typeof change === "string" || change?.label !== undefined ? [id] : [],
+					)
+				: [],
+		),
+	);
+	return {
+		...document,
+		nodes: Object.fromEntries(
+			Object.entries(document.nodes).map(([id, node]) => {
+				if (typeof node === "string" || node.icon !== null || !relabeled.has(id)) return [id, node];
+				const { icon: _icon, ...rest } = node;
+				return [id, rest];
+			}),
+		),
+	};
+}
+
 /** Reads edits as the whole flowchart they make, so an edit is checked and drawn as a build is. */
 export function decodeFlowchartEdit(
 	turn: StudioBuildTurn,
@@ -108,7 +134,10 @@ export function decodeFlowchartEdit(
 					: undefined;
 			const document = drawnThisTurn ?? saved;
 			if (!document) return yield* Effect.fail(refusedEdit([nothingToEdit(latestTool)]));
-			const edited = applyFlowchartEdits(document, edits.success);
+			const edited = applyFlowchartEdits(
+				withoutStaleLogoChoices(document, edits.success),
+				edits.success,
+			);
 			if (!edited.ok)
 				return yield* Effect.fail(
 					refusedEdit(
