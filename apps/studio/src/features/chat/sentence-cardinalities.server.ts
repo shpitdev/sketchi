@@ -70,7 +70,7 @@ const UNIQUE_KEY = spaced("(?:uniqueness|uk|unique(?: (?:constraint|key|flag|mar
 const CLAUSE_START =
 	/(?=\b(?:remove|drop|delete|keep|leave|preserve|retain|has|have|draw|create|make|build|sketch|show)\b)/iu;
 const KEY_SENTENCE_WORDS = new Set(
-	"a an the its their it this that which each every both all has have is are be must should as to on in of and also too together only sole single same own composite shared share shares primary foreign key keys pk fk column columns field fields references referencing refers points use uses still remain remains stay stays nonunique nullable required optional mandatory uuid int integer text string deliberately intentionally explicitly unique uk uniqueness constraint please make mark set change update again add remove drop delete from but while keep keeping leave leaving preserve preserving retain retaining back".split(
+	"a an the its their it this that which each every both all has have is are be must should being as to on in of and also too together only sole single same own composite shared share shares primary foreign key keys pk fk column columns field fields references referencing refers points use uses still remain remains stay stays nonunique nullable required optional mandatory uuid int integer text string deliberately intentionally explicitly unique uk uniqueness constraint please make mark set change update switch convert turn again add remove drop delete from but while keep keeping leave leaving preserve preserving retain retaining back".split(
 		" ",
 	),
 );
@@ -102,7 +102,22 @@ const THAT_RELATIONSHIP =
 const REQUEST_TAIL =
 	/(?<!\b(?:without|not)|n['’]t)(?:\s*,)?(?:\s+(?:and|but|while))?(?:\s+(?:also|then))?\s+(?=(?:keep(?:ing)?|leav(?:e|ing)|preserv(?:e|ing)|retain(?:ing)?|do\s+not|don['’]t|without|mak(?:e|ing)|mark|set|change|update|add|remove|drop|delete|label|name|call|represent|draw|show|model|depict|(?<!^keep\s+(?:the\s+)?[\w-]+\s+(?:relationship\s+)?)(?:represented|drawn|shown|modelled|depicted|going|running|pointing|directed))\s)/iu;
 const UNIQUE_CONSTRAINT = String.raw`unique (?:constraint|key|index)`;
+const KEY_WORDS =
+	"(?:(?:an?|the|being|and|nullable|required|optional|mandatory|integer|int|uuid|text|string|foreign|primary|key|fk|constraint),? )*";
+const IS_NOT_UNIQUE = "(?:non[ -]?unique|not (?:an? |being )?unique)";
 const NOT_UNIQUE: readonly (readonly [RegExp, string])[] = [
+	// "From unique to non-unique" asks only for what comes last.
+	[
+		new RegExp(
+			`\\bfrom ${KEY_WORDS}(?:unique ${KEY_WORDS}to (?=${KEY_WORDS}${IS_NOT_UNIQUE}\\b)|${IS_NOT_UNIQUE} ${KEY_WORDS}to (?=${KEY_WORDS}unique\\b))`,
+			"giu",
+		),
+		"to ",
+	],
+	[
+		new RegExp(`(\\b${IS_NOT_UNIQUE}),? (?:instead of|rather than) (?:being )?unique\\b`, "giu"),
+		"$1",
+	],
 	[/\b(is|are)n['’]t\b/giu, "$1 not"],
 	[/\bnone\b((?:(?!\b(?:none|unique)\b).)*?)\b(is|are) unique\b/giu, "all$1$2 nonunique"],
 	[/\bneither\b((?:(?!\b(?:neither|unique)\b).)*?)\b(is|are) unique\b/giu, "both$1$2 nonunique"],
@@ -1290,6 +1305,9 @@ function nonuniqueClausesInWhole(
 	);
 }
 
+const EDITS_ONE_COLUMN =
+	/^(?:please )?(?:change|switch|convert|turn|update|make|mark|set)\b(?!.*\b(?:both|all|every|each)\b)/iu;
+
 /** The columns the user said are not unique and has not since asked to make unique. */
 function nonuniqueKeys(
 	messages: readonly string[],
@@ -1312,7 +1330,8 @@ function nonuniqueKeys(
 		const inTables = sameName.filter(({ entity }) =>
 			tables.some((table) => new RegExp(`^${entityPattern(entity)}$`, "iu").test(table)),
 		);
-		return inTables.length > 0 ? inTables : sameName;
+		if (inTables.length > 0) return inTables;
+		return EDITS_ONE_COLUMN.test(own) && sameName.length > 1 ? [] : sameName;
 	};
 	/** The keys a clause such as "it is nonunique" or "both are nonunique" speaks about. */
 	const keysMeant = (clause: string, sentence: string, sentenceBefore: string) => {
