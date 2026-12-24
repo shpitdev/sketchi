@@ -8,6 +8,7 @@ import * as Option from "effect/Option";
 import { workerProjectConfig, type WorkerProjectId } from "../../tools/build-config/workers";
 import type { AppData } from "./data";
 import {
+	deploysWorkerPreviews,
 	isProduction,
 	PRODUCTION_STAGE,
 	pullRequestNumber,
@@ -22,9 +23,10 @@ const appRoot = (project: WorkerProjectId) => `../apps/${project}`;
 
 // A Worker Preview may not set a name, domains or workers.dev; its production parent keeps them.
 const workerPlacement = (stage: string, project: WorkerProjectId, hostnames?: string) => {
-	const pr = pullRequestNumber(stage);
-	if (pr) {
-		return { preview: { of: workerName(PRODUCTION_STAGE, project), message: `PR #${pr}` } };
+	if (deploysWorkerPreviews(stage)) {
+		const pr = pullRequestNumber(stage);
+		const message = pr ? `PR #${pr}` : "main";
+		return { preview: { of: workerName(PRODUCTION_STAGE, project), message } };
 	}
 	return {
 		name: workerName(stage, project),
@@ -113,7 +115,7 @@ export const Apps = Effect.fn("infra.apps")(function* (input: AppsInput) {
 	const web = yield* Cloudflare.Website.Vite("Web", {
 		...appProps(input, "web", input.webHostnames),
 		env: {
-			...(pullRequestNumber(stage)
+			...(deploysWorkerPreviews(stage)
 				? {
 						SKETCHI_ICONS_URL: Output.map(icons.url, (url) => url ?? ""),
 						SKETCHI_PLAYGROUND_URL: Output.map(studio.url, (url) => url ?? ""),

@@ -28,8 +28,8 @@ export const Data = Effect.fn("infra.data")(function* (stage: string) {
 	return { ...(yield* DevData(stage)), spans: telemetry.spans } satisfies AppData;
 });
 
-// Every PR preview binds this shared data instead of creating its own, so it never reaches
-// production data.
+// Staging and every PR preview bind this shared data instead of creating their own, so they never
+// reach production data.
 export const PreviewData = Effect.gen(function* () {
 	const from = { stage: PREVIEW_DATA_STAGE };
 	return {

@@ -40,7 +40,7 @@ or schema and wording restatements. Prefer a lint rule or local check to a test 
 - One fresh author per PR, in an isolated worktree. The author pushes, opens the PR to `main` and signs off the pushed head; authors never merge.
 - Use a fresh, read-only reviewer on a model the author did not use. Review against the PR base; try to break the change and see the tests fail. Return findings to the author once; the primary decides after recheck.
 - Messages between agents: at most five lines plus a file path.
-- Take production work and failed pre-deploy checks to Fable first. Only the user or Fable starts a production deploy, dispatches `release.yml` or merges a change that triggers either.
+- Take production work and failed pre-deploy checks to Fable first.
 
 ## Proof
 
@@ -50,14 +50,16 @@ or schema and wording restatements. Prefer a lint rule or local check to a test 
 - For layout, drawing or graph changes, retain artifact identity, affected fuzz results and timing. The `*-fuzz` targets on `diagrams` are the full local suites (timeline's runs in `test-timeline`; flowchart groups, lanes, zones and state machines in `routing-fuzz`); list them with `pnpm nx show project diagrams`.
 - For a single workspace check, run `pnpm nx run ops:check-lint`, `pnpm nx run ops:check-format` or `pnpm nx run ops:check-tools`.
 - Declare external fixtures and environment inputs on the target. Do not clear or relocate the shared Nx cache for routine gates.
-- `nx build` stops at Vite; Cloudflare first bundles a Worker for upload on deploy. A PR that changes Worker dependencies, entries or Vite config needs the `preview` label and a passing `deploy-preview` before merge.
-- Verify rendering at the product entrypoint. For UI changes use headless `agent-browser` on the PR preview or production; never open a visible browser. See [Worker previews](docs/preview-deploys.md) for routing and rendering proof.
+- `nx build` stops at Vite; Cloudflare first bundles a Worker for upload on deploy. A PR that changes Worker dependencies, entries or Vite config needs a passing `sync-preview` before merge; it runs once the PR is out of draft.
+- Verify rendering at the product entrypoint. For UI changes use headless `agent-browser` on the PR preview, staging or production; never open a visible browser. See [Worker previews](docs/preview-deploys.md) for routing and rendering proof.
 
 ## Deploy and release triggers
 
-- A push to `main` deploys Worker apps whose build inputs it reaches, without approval. Root Markdown and `docs/` alone do not trigger a production deploy.
-- On `main`, `.changeset/` changes run `changesets.yml`, which merges and dispatches `release.yml` only if there is a Version Packages PR.
-- Changing `apps/cli/package.json` on `main` triggers `release.yml` directly. It submits `npm publish` only for an untagged, unpublished CLI version; npm may require 2FA approval.
-- Bump `@shpitdev/sketchi` and `@shpitdev/sketchi-editor` by hand in `packages/diagrams/package.json` and `packages/editor-surface/package.json`; Changesets ignores both, and `release.yml` publishes new versions on `main`.
+- Merging to `main` never deploys production or publishes to npm. Each has its own manual workflow, dispatched from `main`: `app-production-deploy.yml` and `release.yml`.
+- A push to `main` that reaches a Worker app's build inputs or `infra/` deploys staging and the shared preview data (`staging-deploy.yml`). Root Markdown and `docs/` alone do not.
+- Every ready same-repository PR, stacked or not, gets previews (`app-preview.yml`); drafts and closed PRs lose theirs.
+- On `main`, `.changeset/` changes run `changesets.yml`, which prepares and merges the Version Packages PR and publishes nothing.
+- `release.yml` submits `npm publish` only for versions npm lacks, and for the CLI only when its version is also untagged; npm may require 2FA approval.
+- Bump `@shpitdev/sketchi` and `@shpitdev/sketchi-editor` by hand in `packages/diagrams/package.json` and `packages/editor-surface/package.json`; Changesets ignores both.
 
 Keep temporary notes, logs and screenshots in `.memory/`. Git ignores it; `.ignore` keeps notes searchable. Never copy checkouts, snapshots or `node_modules` into it; retire worktrees with `git worktree remove`.

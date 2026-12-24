@@ -1,21 +1,25 @@
 name: app-preview
 
-# Previews are opt-in. A same-repository PR to `main` labelled `preview` gets a Worker Preview of
-# each of the four apps, redeployed on every push, as the Alchemy stage `pr-<n>`; a dispatch
-# previews any open same-repository PR, including a stacked one, and labels it. Closing any PR
-# destroys its stage whenever it has the label or a preview comment, whatever its base.
+# Every ready same-repository PR, stacked ones included, gets a Worker Preview of each of the four
+# apps as the Alchemy stage `pr-<n>`. Drafts, closed PRs and forks have none.
+#
+# Each run reads the PR once it holds the deploy lock and makes the previews match: it deploys an
+# open, ready PR at its current head and destroys the stage of a draft or closed one. The event
+# only says that something changed, so the order runs finish in doesn't matter, and a dispatch
+# retries either half.
 on:
   pull_request:
     types:
       - opened
-      - synchronize
       - reopened
-      - labeled
+      - synchronize
+      - ready_for_review
+      - converted_to_draft
       - closed
   workflow_dispatch:
     inputs:
       pr_number:
-        description: Open same-repository PR number to preview.
+        description: Same-repository PR number whose previews to deploy or clean up.
         required: true
 
 permissions:
@@ -29,27 +33,28 @@ env:
   DO_NOT_TRACK: "1"
 
 jobs:
-  resolve-preview-pr:
-    # Without the label, only closing runs (cleanup). Adding some other label runs nothing.
+  sync-preview:
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
         (github.event.action == 'closed' ||
-          (contains(github.event.pull_request.labels.*.name, 'preview') &&
-            (github.event.action != 'labeled' || github.event.label.name == 'preview'))))
+          github.event.action == 'converted_to_draft' ||
+          !github.event.pull_request.draft))
     runs-on: ubuntu-latest
-    outputs:
-      pr_number: ${{ steps.pr.outputs.pr_number }}
-      sha: ${{ steps.pr.outputs.sha }}
-      cleanup: ${{ steps.existing.outputs.cleanup }}
+    environment: staging
+    timeout-minutes: 15
+    concurrency:
+      # One Alchemy deploy at a time in this account, shared with production; pending runs queue.
+      group: cloudflare-pipeline-bound-upload
+      cancel-in-progress: false
+      queue: max
     steps:
-      - name: Resolve preview PR identity
+      # Read under the lock: a later change to the PR starts a run that queues behind this one.
+      - name: Read the PR's current state
         id: pr
         env:
           GITHUB_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
-          PREVIEW_ACTION: ${{ github.event.action == 'closed' && 'cleanup' || 'deploy' }}
-          EVENT_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
           node --input-type=module <<'NODE'
@@ -75,81 +80,21 @@ jobs:
           if (pr.head?.repo?.full_name !== repository) {
             throw new Error("Preview operations require a same-repository PR.");
           }
-          if (process.env.PREVIEW_ACTION === "deploy" && pr.state !== "open") {
-            throw new Error("Preview deploy requires an open PR.");
-          }
-          const sha = process.env.EVENT_HEAD_SHA || pr.head.sha;
+          const action = pr.state === "open" && !pr.draft ? "deploy" : "destroy";
+          const sha = pr.head.sha;
           if (typeof sha !== "string" || !/^[a-f0-9]{40}$/.test(sha)) {
             throw new Error("PR head SHA is missing or invalid.");
           }
           appendFileSync(
             process.env.GITHUB_OUTPUT,
-            `pr_number=${prNumber}\nsha=${sha}\n`,
+            `pr_number=${prNumber}\nsha=${sha}\naction=${action}\n`,
           );
+          console.log(`PR #${prNumber} at ${sha}: ${action} its previews.`);
           NODE
 
-      # A dispatched Preview labels its PR before anything uploads, so a close always finds the
-      # label, even one before the first Preview comment. The deploy re-checks that the PR is
-      # open after this. A label added with the workflow token starts no run of its own.
-      - name: Label the PR for cleanup
-        if: github.event_name == 'workflow_dispatch'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ steps.pr.outputs.pr_number }}
-        run: gh api --method POST "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/labels" -f "labels[]=preview" --silent
-
-      # Previews are opt-in, so most closed PRs have none. One may exist when the PR carries the
-      # `preview` label or a preview comment, however it was deployed (including before opt-in).
-      - name: Detect an existing Preview
-        id: existing
-        if: github.event.action == 'closed'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          HAS_PREVIEW_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'preview') }}
-          PR_NUMBER: ${{ steps.pr.outputs.pr_number }}
-        run: |
-          set -euo pipefail
-          if [ "$HAS_PREVIEW_LABEL" = true ]; then
-            echo "cleanup=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          export COMMENTS_FILE="$RUNNER_TEMP/preview-comments.json"
-          gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" > "$COMMENTS_FILE"
-          node --input-type=module <<'NODE'
-          import { appendFileSync, readFileSync } from "node:fs";
-
-          // The sticky comment the preview-comment action owns.
-          const marker = "<!-- sketchi-preview -->";
-          const found = JSON.parse(readFileSync(process.env.COMMENTS_FILE, "utf8"))
-            .flat()
-            .some(({ user, body }) => user?.login === "github-actions[bot]" && (body ?? "").startsWith(marker));
-          if (!found) {
-            console.log(`PR #${process.env.PR_NUMBER} never had a Preview; nothing to clean up.`);
-          }
-          appendFileSync(process.env.GITHUB_OUTPUT, `cleanup=${found}\n`);
-          NODE
-
-  deploy-preview:
-    needs: resolve-preview-pr
-    # Pushes deploy PRs to `main`; a dispatch deploys any open PR, including a stacked one.
-    if: >-
-      github.event.action != 'closed' &&
-      (github.event_name == 'workflow_dispatch' || github.event.pull_request.base.ref == 'main')
-    runs-on: ubuntu-latest
-    environment: staging
-    timeout-minutes: 15
-    concurrency:
-      # One Alchemy deploy at a time in this account, shared with production; pending runs queue.
-      group: cloudflare-pipeline-bound-upload
-      cancel-in-progress: false
-      queue: max
-    env:
-      PR_NUMBER: ${{ needs.resolve-preview-pr.outputs.pr_number }}
-      PREVIEW_SHA: ${{ needs.resolve-preview-pr.outputs.sha }}
-    steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          ref: ${{ needs.resolve-preview-pr.outputs.sha }}
+          ref: ${{ steps.pr.outputs.sha }}
 
       # A PR branched before Alchemy previews would deploy its own copy of every resource as
       # stage `pr-<n>`, and the shared preview data as Workers.
@@ -162,37 +107,18 @@ jobs:
 
       - uses: ./.github/actions/setup-workspace
 
-      - name: Re-check the PR is open at this commit
-        id: still-open
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          # This job holds the deploy lock now. If the PR closed while it was queued, cleanup may
-          # already have run, so deploying would recreate the previews. If it moved on, a newer
-          # run is queued, and deploying this commit after it would leave the previews stale.
-          read -r state head < <(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --jq '"\(.state) \(.head.sha)"')
-          if [ "$state" != open ]; then
-            echo "open=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::PR #${PR_NUMBER} is ${state}; skipping the preview deploy."
-          elif [ "$head" != "$PREVIEW_SHA" ]; then
-            echo "open=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::PR #${PR_NUMBER} moved on to ${head:0:12}; its own run deploys that."
-          else
-            echo "open=true" >> "$GITHUB_OUTPUT"
-          fi
-
       # Stage `pr-<n>`: a Worker Preview named `pr-<n>` of each production Worker, bound to the
       # shared data of the `preview` stage, which deploys from `main`, and no secrets. Alchemy
-      # rebuilds and uploads only the apps that changed. Only this step gets the Cloudflare token,
-      # which can upload Workers and read Alchemy's state, and nothing else.
+      # rebuilds and uploads only the apps that changed. Only this step and the destroy get the
+      # Cloudflare token, which can upload Workers and read Alchemy's state, and nothing else.
       - name: Deploy PR previews
-        if: steps.still-open.outputs.open == 'true'
+        if: steps.pr.outputs.action == 'deploy'
         id: deploy
         env:
-          ALCHEMY_STAGE: pr-${{ needs.resolve-preview-pr.outputs.pr_number }}
+          ALCHEMY_STAGE: pr-${{ steps.pr.outputs.pr_number }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.ALCHEMY_CLOUDFLARE_API_TOKEN }}
+          PR_NUMBER: ${{ steps.pr.outputs.pr_number }}
         run: |
           set -euo pipefail
           pnpm nx run infra:deploy | tee "$RUNNER_TEMP/deploy.log"
@@ -206,57 +132,34 @@ jobs:
           { echo "urls<<URLS"; printf '%s\n' "$urls"; echo "URLS"; } >> "$GITHUB_OUTPUT"
 
       - name: Comment preview URLs
-        if: steps.still-open.outputs.open == 'true'
+        if: steps.pr.outputs.action == 'deploy'
         uses: ./.github/actions/preview-comment
         with:
-          pr-number: ${{ env.PR_NUMBER }}
+          pr-number: ${{ steps.pr.outputs.pr_number }}
           status: ready
-          sha: ${{ env.PREVIEW_SHA }}
+          sha: ${{ steps.pr.outputs.sha }}
           urls: ${{ steps.deploy.outputs.urls }}
 
-      - name: Comment preview failure
-        if: failure()
-        uses: ./.github/actions/preview-comment
-        with:
-          pr-number: ${{ env.PR_NUMBER }}
-          status: failed
-          sha: ${{ env.PREVIEW_SHA }}
-
-  cleanup-preview:
-    # Runs on a close whenever a preview can exist, so none outlives its PR. A failed destroy
-    # leaves the stage behind; remove it by hand (docs/preview-deploys.md).
-    needs: resolve-preview-pr
-    if: >-
-      github.event_name == 'pull_request' &&
-      github.event.action == 'closed' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      needs.resolve-preview-pr.outputs.cleanup == 'true'
-    runs-on: ubuntu-latest
-    environment: staging
-    timeout-minutes: 15
-    concurrency:
-      # Same queue as deploy-preview, which re-checks the PR state once it holds the lock.
-      group: cloudflare-pipeline-bound-upload
-      cancel-in-progress: false
-      queue: max
-    env:
-      PR_NUMBER: ${{ needs.resolve-preview-pr.outputs.pr_number }}
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          ref: ${{ needs.resolve-preview-pr.outputs.sha }}
-
-      - uses: ./.github/actions/setup-workspace
-
+      # A stage with nothing in it is a no-op, so this needs no record of whether a preview exists.
       - name: Destroy the PR's previews
+        if: steps.pr.outputs.action == 'destroy'
         env:
-          ALCHEMY_STAGE: pr-${{ needs.resolve-preview-pr.outputs.pr_number }}
+          ALCHEMY_STAGE: pr-${{ steps.pr.outputs.pr_number }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.ALCHEMY_CLOUDFLARE_API_TOKEN }}
         run: pnpm nx run infra:destroy
 
       - name: Comment preview cleanup
+        if: steps.pr.outputs.action == 'destroy'
         uses: ./.github/actions/preview-comment
         with:
-          pr-number: ${{ env.PR_NUMBER }}
+          pr-number: ${{ steps.pr.outputs.pr_number }}
           status: deleted
+
+      - name: Comment preview failure
+        if: failure() && steps.pr.outputs.pr_number != ''
+        uses: ./.github/actions/preview-comment
+        with:
+          pr-number: ${{ steps.pr.outputs.pr_number }}
+          status: failed
+          sha: ${{ steps.pr.outputs.sha }}

@@ -53,6 +53,6 @@ runs:
           --jq ".[] | select(.user.login == \"github-actions[bot]\" and ((.body // \"\") | startswith(\"${marker}\"))) | .id" | head -n 1)"
         if [ -n "$id" ]; then
           gh api --method PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${id}" -F "body=@$RUNNER_TEMP/preview-comment.md" --silent
-        else
+        elif [ "$PREVIEW_STATUS" != deleted ]; then
           gh api --method POST "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" -F "body=@$RUNNER_TEMP/preview-comment.md" --silent
         fi

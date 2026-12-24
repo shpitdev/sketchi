@@ -15,8 +15,6 @@ concurrency:
 permissions:
   contents: write
   pull-requests: write
-  # actions: write dispatches release.yml once the Version Packages PR is merged.
-  actions: write
 
 jobs:
   version:
@@ -34,9 +32,9 @@ jobs:
 
       # The Version Packages PR only restates what the source changesets already
       # said, and those changes passed pnpm ci:local on their own PRs, so it is
-      # merged unattended. release.yml runs only the packaging smoke before
-      # publishing.
-      - name: Merge the Version Packages PR and start the release
+      # merged unattended. Merging publishes nothing; release.yml is dispatched
+      # by hand.
+      - name: Merge the Version Packages PR
         if: ${{ steps.changesets.outputs.pullRequestNumber != '' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -47,11 +45,3 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --squash \
             --delete-branch
-
-          # Merging with GITHUB_TOKEN raises no push event, so release.yml would
-          # never see this commit. workflow_dispatch is the documented exception
-          # to that rule and is what keeps the chain alive. This is also why the
-          # merge cannot loop back into this workflow.
-          gh workflow run release.yml \
-            --repo "$GITHUB_REPOSITORY" \
-            --ref main

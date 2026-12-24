@@ -8,7 +8,13 @@ import * as Option from "effect/Option";
 
 import { Apps } from "./src/apps";
 import { Data, DevData, PreviewData } from "./src/data";
-import { isProduction, PREVIEW_DATA_STAGE, pullRequestNumber, stageRefusal } from "./src/stage";
+import {
+	deploysWorkerPreviews,
+	isProduction,
+	PREVIEW_DATA_STAGE,
+	stageRefusal,
+	STAGING_STAGE,
+} from "./src/stage";
 
 const optional = (name: string) =>
 	Config.String(name).pipe(Config.option, Effect.map(Option.getOrUndefined));
@@ -35,8 +41,8 @@ export default Alchemy.Stack(
 		const refusal = stageRefusal(stage, allowProduction === "1", dev);
 		if (refusal) return yield* Effect.die(new Error(refusal));
 		// Alchemy silently adopts a same-named D1 database or bucket it can't prove it owns, and
-		// deletes what leaves the stack. Production and the shared preview data refuse any plan that
-		// deletes or replaces.
+		// deletes what leaves the stack. Production, staging and the shared preview data refuse any
+		// plan that deletes or replaces.
 		if (!dev && stage === PREVIEW_DATA_STAGE) {
 			yield* Data(stage).pipe(RemovalPolicy.protect(true));
 			return {};
@@ -44,11 +50,11 @@ export default Alchemy.Stack(
 		const apps = yield* Effect.gen(function* () {
 			const data = dev
 				? yield* DevData(stage)
-				: pullRequestNumber(stage)
+				: deploysWorkerPreviews(stage)
 					? yield* PreviewData
 					: yield* Data(stage);
 			return yield* Apps({ stage, dev, data, webHostnames: yield* optional("SKETCHI_WEB_DOMAIN") });
-		}).pipe(RemovalPolicy.protect(!dev && isProduction(stage)));
+		}).pipe(RemovalPolicy.protect(!dev && (isProduction(stage) || stage === STAGING_STAGE)));
 		return {
 			web: apps.web.url,
 			editor: apps.editor.url,
