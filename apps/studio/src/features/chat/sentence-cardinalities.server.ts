@@ -185,7 +185,7 @@ const refersToRow = ({ relationships }: ErDiagram, owner: ErEntity, field: ErFie
 		));
 
 /** Words such as "reviewer" for the row that a foreign key reviewer_id refers to. */
-function foreignKeyRoles(diagram: ErDiagram): readonly ForeignKeyRole[] {
+export function foreignKeyRoles(diagram: ErDiagram): readonly ForeignKeyRole[] {
 	const { entities } = diagram;
 	return entities.flatMap((owner) =>
 		owner.fields.flatMap((field) => {
