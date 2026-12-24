@@ -20,6 +20,7 @@ import {
 	crowdsLabel,
 	crossings,
 	type Ends,
+	foldedRoute,
 	followedRoute,
 	FULL_MARKER_RUN,
 	hasKink,
@@ -622,6 +623,47 @@ function tableMarkers(
 const markersMeet = (a: TableMarker, b: TableMarker, gap = 0) =>
 	a.side === b.side && Math.abs(a.along - b.along) < roomForMarkers(a, b) + gap - 0.01;
 
+/** Whether a route ends with its marker on another's. */
+function meetsMarkers(
+	scene: DrawingScene,
+	arrow: SceneElement,
+	route: Route,
+	now: Joined,
+	lines: Surroundings["lines"],
+): boolean {
+	const others = tableMarkers(scene, lines);
+	return ARROW_ENDS.some((end) => {
+		const marker = tableMarker(arrow, end, route, now[end]!);
+		return others.some((other) => markersMeet(marker, other));
+	});
+}
+
+/** End runs for one with no other way, longest first. Under 40 px a marker is drawn smaller. */
+const SHORT_END_RUNS = [32, 28, 24, 21] as const;
+
+/**
+ * A way for a relationship too short for its ring where none has the usual end runs: one with
+ * shorter runs, or folded in the gap between its tables. It crosses no more lines than `drawn`.
+ */
+function routeWithShortEnds(
+	drawn: Route,
+	ends: Ends,
+	around: Surroundings,
+	isClear: (points: Route) => boolean,
+	gaps?: Lanes,
+): Route | undefined {
+	const crossed = crossings(lineOf(drawn), around.lines);
+	return (
+		routeCrossingFewer(drawn, [], ends, around, isClear, true, gaps, SHORT_END_RUNS) ??
+		foldedRoute(
+			ends,
+			around,
+			SHORT_END_RUNS.at(-1)!,
+			(points) => crossings(lineOf(points), around.lines) <= crossed && isClear(points),
+		)
+	);
+}
+
 /** Takes a relationship with a ring at both ends the longer way when it is too short for them. */
 function withRoomForRings(
 	next: SceneElement,
@@ -1145,6 +1187,7 @@ function placeLink(
 		ends: Ends,
 		around: Surroundings,
 		isClear: (points: Route) => boolean,
+		isClearOfMarks: (points: Route) => boolean,
 	) => Route | undefined,
 ): boolean {
 	const arrow = placed.get(id) ?? elementById(after, id)!;
@@ -1158,13 +1201,18 @@ function placeLink(
 		const line = lines.get(other);
 		return other === id ? [] : line ? middlesOn(line.points) : middles;
 	});
-	const isClear = clearAmongRings(
-		ends,
-		around,
-		{ ends: itsRings?.ends ?? NO_RINGS, middlesOn: itsRings?.middlesOn ?? (() => []), others },
-		otherLabelBoxes(labelled, arrow),
-	);
-	const route = wayFor(routeOf(arrow), ends, around, isClear);
+	const ringsAround = {
+		ends: itsRings?.ends ?? NO_RINGS,
+		middlesOn: itsRings?.middlesOn ?? (() => []),
+		others,
+	};
+	const labels = otherLabelBoxes(labelled, arrow);
+	const isClear = clearAmongRings(ends, around, ringsAround, labels);
+	const isClearOfMarks = (points: Route) =>
+		isClear(points) &&
+		!crowdsLabels(points, ringsAround, labels) &&
+		!meetsMarkers(after, arrow, points, now, around.lines);
+	const route = wayFor(routeOf(arrow), ends, around, isClear, isClearOfMarks);
 	if (!route) return false;
 	const drawn = laidAlong(arrow, route, now);
 	placed.set(id, drawn);
@@ -1251,9 +1299,12 @@ function placeLinksApart(
 		labelled: DrawingScene,
 	) => {
 		const offLines = apartFrom.map((other) => lines.get(other)!);
-		return placeLink(link, placing, labelled, (drawn, ends, around, isClear) =>
-			routeOffLines(drawn, offLines, ends, around, isClear),
-		);
+		return placeLink(link, placing, labelled, (drawn, ends, around, isClear, isClearOfMarks) => {
+			const way = routeOffLines(drawn, offLines, ends, around, isClear);
+			const crossed = (points: Route) => crossings(lineOf(points), around.lines);
+			if (!way || !turnsAtMarker(drawn) || crossed(way) <= crossed(drawn)) return way;
+			return routeWithShortEnds(drawn, ends, around, isClearOfMarks) ?? way;
+		});
 	};
 	for (const link of misplaced) {
 		const beside = links.filter(({ id }) => link.apartFrom.includes(id));
@@ -1337,8 +1388,13 @@ function placeLinksWithRoom(
 		(link) =>
 			redrawn.has(link.id) &&
 			isLinkToPlace(after, link.arrow, link.now) &&
-			placeLink(link, placing, finished, (drawn, ends, around, isClear) =>
-				routeCrossingFewer(drawn, [], ends, around, isClear, true),
+			placeLink(
+				link,
+				placing,
+				finished,
+				(drawn, ends, around, isClear, isClearOfMarks) =>
+					routeCrossingFewer(drawn, [], ends, around, isClear, true) ??
+					(isTooShort(link) ? routeWithShortEnds(drawn, ends, around, isClearOfMarks) : undefined),
 			),
 	);
 	const underLines = links.flatMap(({ id }) => labelsUnder(id));
@@ -1756,9 +1812,6 @@ export function redrawnCopy(
 	return clear ? laidAlong(copy, clear, now) : drawn;
 }
 
-/** End runs for a copy with no other way, longest first. Under 40 px a marker is drawn smaller. */
-const SHORT_END_RUNS = [32, 28, 24, 21] as const;
-
 /**
  * A copied relationship still too short for its ring, drawn through a gap between another's label
  * and line or with short end runs; undefined where it is long enough, was put back in place or
@@ -1779,12 +1832,14 @@ export function copyThroughGap(
 	const around = surroundingsOf(scene, copy, now);
 	const labels = otherLabelBoxes(scene, copy);
 	const isClear = clearAmongRings(ends, around, rings, labels);
-	const isClearOfLabels = (points: Route) =>
-		isClear(points) && !crowdsLabels(points, rings, labels);
+	const isClearOfMarks = (points: Route) =>
+		isClear(points) &&
+		!crowdsLabels(points, rings, labels) &&
+		!meetsMarkers(scene, copy, points, now, around.lines);
 	const gaps = lanesBesideLabels(labels, around.lines);
 	const route =
 		routeCrossingFewer(drawn, [], ends, around, isClear, true, gaps) ??
-		routeCrossingFewer(drawn, [], ends, around, isClearOfLabels, true, gaps, SHORT_END_RUNS);
+		routeWithShortEnds(drawn, ends, around, isClearOfMarks, gaps);
 	return route && laidAlong(copy, route, now);
 }
 
