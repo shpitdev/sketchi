@@ -20,7 +20,7 @@ const ASKS_ABOUT_KEYS = /\b(?:keys?|[pf]ks?)\b/iu;
 const ASKS_ABOUT_CONSTRAINTS =
 	/\b(?:null(?:able)?|require[ds]?|mandatory|unique(?:ness)?|constraints?|suggest\w*|recommend\w*|improve\w*)\b/iu;
 const REFERS_BACK =
-	/^(?:(?:so|and|but|because) )?(?:that|this|it|they|these|those|which)\b|^(?:want|should|shall|would|do|can|could)\b.*\b(?:that|this|it|them|those|these)\b.*\?\s*$/iu;
+	/^(?:so|therefore|thus|hence|consequently|as a result)\b|^(?:(?:and|but|because) )?(?:that|this|it|they|these|those|which)\b|^(?:want|should|shall|would|do|can|could)\b.*\b(?:that|this|it|them|those|these)\b.*\?\s*$/iu;
 const SAYS_IT_AGREES =
 	/\bmatch(?:es)?\b.*\b(?:your|you|request|sentences?|rules?)\b|\b(?:as|what) you (?:specified|asked|requested|described|stated|wrote)\b/iu;
 const OFFERS =
