@@ -84,11 +84,8 @@ export function withoutHeldTimers<T>(edit: () => T): T {
 let editor: Promise<ExcalidrawEditor> | undefined;
 
 export function loadExcalidrawEditor(): Promise<ExcalidrawEditor> {
-	editor ??= Promise.resolve().then(() => {
+	editor ??= installHeadlessDom().then(() => {
 		hookBundlerImports();
-		// A DOM already present, as in a jsdom test, is left alone.
-		if (globalThis.document === undefined)
-			installHeadlessDom("https://editability.sketchi.invalid/");
 		return import(editorModule()) as Promise<ExcalidrawEditor>;
 	});
 	return editor;
