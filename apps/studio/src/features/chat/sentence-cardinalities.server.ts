@@ -118,15 +118,17 @@ function sentenceForms(diagram: ErDiagram) {
 		HEADING,
 	);
 	const listedLabel = String.raw`(?<=(?:,|\b(?:keep|leave|preserve|and))\s+)${label}(?=\s*(?:$|[,.;!]|(?:and|unchanged|the\s+same|as)\b))`;
-	const kept = `(?:both|all|two|three|four|five|every|everything|else|other|the|rest|its|their|and|of|or|existing|diagram|label|relationship|${WORD} label|${label} relationship|${listedLabel}|${PARTS}|${entity})`;
+	const kept = `(?:both|all|two|three|four|five|every|everything|else|other|the|rest|its|their|and|of|or|existing|diagram|label|relationship|(?:entity |field )?names|${WORD} label|${label} relationship|${listedLabel}|${PARTS}|${entity})`;
 	const renamed = String.raw`(?!${entity})${WORD}`;
 	const requests = [
 		draw,
 		`(?:each|${listOf(entity)}(?: each)?) ha(?:s|ve) (?:(?:the )?(?:fields|columns) )?${listOf(column)}`,
 		`(?:do not|don't) add (?:any )?(?:other|more|extra|new) ${PARTS}(?: (?:or|and) ${PARTS})*`,
 		String.raw`(?:keep|leave|preserve) ${kept}(?:,? ${kept}){0,12}(?: (?:unchanged|the same|as (?:is|they are)))?`,
-		`(?:rename|relabel) ${oneOf(`(?:the )?(?:${WORD} )?(?:label|relationship|title)`, renamed)}(?: to ${renamed})?(?: too)?`,
-		`(?:change|set) the (?:${WORD} )?(?:label|title) to ${renamed}`,
+		`(?:rename|relabel) (?:just |only )?${oneOf(`(?:the )?(?:${WORD} )?(?:label|relationship|title)`, `the ${WORD} (?:field|column)`, renamed)}(?: from ${renamed})?(?: to ${renamed})?(?: too)?`,
+		`(?:change|set) (?:just |only )?the (?:${WORD} )?(?:label|title)(?: from ${renamed})? to ${renamed}`,
+		`change the type of ${renamed} to ${WORD}`,
+		`(?:remove|delete) the ${WORD} (?:field|column) from ${entity}`,
 		unnamed(addField),
 		`(?:label|name|call) (?:it|the relationships?) (?:as )?(?:${listOf(label)}|${renamed})`,
 		`add (?:an?|the) ${entity} (?:entity|table)`,
@@ -151,6 +153,13 @@ function sentenceForms(diagram: ErDiagram) {
 			"[.;!]*",
 		),
 		mark: new RegExp(mark, "giu"),
+		prefersMarks: whole(
+			oneOf(
+				"(?:use|keep) (?:these|the) (?:(?:exact|visual) )*markers(?: exactly as (?:shown|written|i wrote them))?,? (?:even if they conflict with|regardless of) the (?:prose|sentences|wording)",
+				"the markers override (?:everything else|the prose|the sentences|the wording)",
+			),
+			"[.;!]*",
+		),
 		addedField: new RegExp(
 			spaced(String.raw`(?<=^${POLITE}|\b(?:and|then) )${addField}(?=[\s.,;!]|$)`),
 			"giu",
@@ -220,7 +229,7 @@ function statementsIn(
 	return statements.some(({ unclear }) => unclear) ? undefined : statements;
 }
 
-/** The latest stated cardinality at each end; a message that is unreadable or disagrees with itself resets both. */
+/** The latest stated cardinality at each end. Markers win over counts in one message; a message that is unreadable or disagrees with itself resets both. */
 function endsStated(
 	messages: readonly (readonly Statement[] | undefined)[],
 	from: ErEntity,
@@ -231,14 +240,17 @@ function endsStated(
 	return messages.reduce<EndCardinalities>((earlier, statements) => {
 		if (!statements) return {};
 		const ends: EndCardinalities = {};
-		for (const { subject, object, cardinality } of statements) {
-			const end =
-				isFrom.test(subject) && isTo.test(object)
-					? "to"
-					: isTo.test(subject) && isFrom.test(object)
-						? "from"
-						: undefined;
-			if (!end) continue;
+		const isAt = { from: isFrom, to: isTo };
+		const pair = (["from", "to"] as const).flatMap((end) =>
+			statements
+				.filter(
+					({ subject, object }) =>
+						isAt[end].test(object) && isAt[end === "from" ? "to" : "from"].test(subject),
+				)
+				.map(({ cardinality, marked }) => ({ end, cardinality, marked })),
+		);
+		const marks = pair.filter(({ marked }) => marked);
+		for (const { end, cardinality } of marks.length > 0 ? marks : pair) {
 			if (ends[end] !== undefined && ends[end] !== cardinality) return {};
 			ends[end] = cardinality;
 		}
@@ -250,7 +262,11 @@ function endsStated(
 function readMessages(messages: readonly string[], diagram: ErDiagram) {
 	const forms = sentenceForms(diagram);
 	return messages.map((message) => {
-		const read = sentencesIn(message, forms.entity).map((text) => statementsIn(text, forms));
+		const sentences = sentencesIn(message, forms.entity);
+		const marksEnds = sentences.some((text) => forms.markedPair.test(text));
+		const read = sentences.map((text) =>
+			marksEnds && forms.prefersMarks.test(text) ? [] : statementsIn(text, forms),
+		);
 		return read.includes(undefined) ? undefined : read.flatMap((statements) => statements ?? []);
 	});
 }
