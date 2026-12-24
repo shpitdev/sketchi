@@ -136,6 +136,43 @@ export const turnsAtMarker = (route: Route) =>
 		([tip, bend]) => Math.hypot(bend!.x - tip!.x, bend!.y - tip!.y) <= MARKER_REACH,
 	);
 
+/** How long a marker is on a run with room for it, and how its strokes slant from the line. */
+const MARKER_SIZE = 20;
+const MARKER_SLANT = (25 * Math.PI) / 180;
+const STROKE = 2;
+
+/** The strokes of a marker: a foot spread at the table, a bar across the line, or both. */
+export interface MarkerStrokes {
+	readonly hasBar: boolean;
+	readonly hasFoot: boolean;
+	readonly size: number;
+}
+
+/** The marker at the start of a route, which is drawn smaller on a short first run. */
+export const markerStrokes = ([tip, bend]: Route, head: unknown): MarkerStrokes => ({
+	hasBar: head === "crowfoot_one" || head === "crowfoot_one_or_many",
+	hasFoot: head === "crowfoot_many" || head === "crowfoot_one_or_many",
+	size: Math.min(MARKER_SIZE, Math.hypot(bend!.x - tip!.x, bend!.y - tip!.y) / 2),
+});
+
+const barFromTable = ({ size }: MarkerStrokes) => size * Math.cos(MARKER_SLANT);
+const spreadOf = ({ size }: MarkerStrokes) => size * Math.sin(MARKER_SLANT);
+
+/** How far a marker reaches to either side of its line at a distance from the table. */
+function reachAt(marker: MarkerStrokes, distance: number): number {
+	const { hasBar, hasFoot, size } = marker;
+	if (hasBar && Math.abs(distance - barFromTable(marker)) < STROKE) return spreadOf(marker);
+	const foot = Math.min(spreadOf(marker), Math.max(0, size - distance) * Math.tan(MARKER_SLANT));
+	return hasFoot ? foot : 0;
+}
+
+/** How far apart two lines must end on one side of a table for their markers not to touch. */
+export function roomForMarkers(a: MarkerStrokes, b: MarkerStrokes): number {
+	const barBeside = (one: MarkerStrokes, other: MarkerStrokes) =>
+		one.hasBar ? spreadOf(one) + reachAt(other, barFromTable(one)) : 0;
+	return STROKE + Math.max(reachAt(a, 0) + reachAt(b, 0), barBeside(a, b), barBeside(b, a));
+}
+
 /** The first part of a route, up to this far along it. */
 function firstPart(route: Route, reach: number): Route {
 	const part = [route[0]!];
