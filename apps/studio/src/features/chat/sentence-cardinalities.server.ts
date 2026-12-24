@@ -58,6 +58,17 @@ const POLITE = spaced(
 const UNIQUE_KEY = spaced("(?:uniqueness|uk|unique(?: (?:constraint|key|flag|marker|index))?)");
 const CLAUSE_START =
 	/(?=\b(?:remove|drop|delete|keep|leave|preserve|retain|has|have|draw|create|make|build|sketch|show)\b)/iu;
+const KEY_SENTENCE_WORDS = new Set(
+	"a an the its their it this that which each every both all has have is are be must should as to on in of and also too together only sole single same own composite shared share shares primary foreign key keys pk fk column columns field fields references referencing refers points use uses".split(
+		" ",
+	),
+);
+const KEEP_SENTENCE_WORDS = new Set([
+	...KEY_SENTENCE_WORDS,
+	..."keep leave preserve retain existing unchanged entities tables relationships cardinalities labels two three four five".split(
+		" ",
+	),
+]);
 const MAX_SENTENCE_LENGTH = 600;
 
 function namePattern(...names: readonly string[]): string {
@@ -86,6 +97,37 @@ function sentencesIn(message: string, entity: string): string[] {
 		.split(/(?<=[.;!?])\s+|\n+/u)
 		.map((sentence) => sentence.trim())
 		.filter(Boolean);
+}
+
+/**
+ * Whether a sentence is built only from table names, column names and words about keys. However it is
+ * worded, it cannot state a cardinality, unless a table is the object, as in "Person has a Profile".
+ */
+function keySentenceTest(entityName: string, field: string): (sentence: string) => boolean {
+	const columns = new RegExp(field, "giu");
+	const owners = new RegExp(String.raw`(?<![\w.-])${entityName}['’]s?(?!\w)`, "giu");
+	const tables = new RegExp(wholeName(entityName), "giu");
+	return (sentence) => {
+		const words = sentence
+			.replaceAll(owners, " @owner ")
+			.replaceAll(columns, " @column ")
+			.replaceAll(tables, " @table ")
+			.replaceAll(/[,:;()]|[.!]+$/gu, " ")
+			.toLowerCase()
+			.trim()
+			.split(/\s+/u);
+		const known = /^(?:keep|leave|preserve|retain)$/u.test(words[0] ?? "")
+			? KEEP_SENTENCE_WORDS
+			: KEY_SENTENCE_WORDS;
+		const text = words.join(" ");
+		return (
+			/\b(?:keys?|pk|fk)\b/u.test(text) &&
+			words.every((word) => word.startsWith("@") || known.has(word)) &&
+			!/\b(?:has|have|is|are|as|use|uses|an?|its|their|only|sole|single|same|own)(?: (?:the|both|each|every|all|also))* @table/u.test(
+				text,
+			)
+		);
+	};
 }
 
 /** The sentences Studio can read. They are whole: a word outside these forms makes one unreadable. */
@@ -174,6 +216,7 @@ function sentenceForms(diagram: ErDiagram) {
 		String.raw`${oneOf(...forms)}(?:,? (?:and|then) ${oneOf(...forms)})*`;
 	return {
 		entity,
+		isAboutKeys: keySentenceTest(entityName, field),
 		request: whole(several(requests), "[.;!?]*"),
 		keepRequest: whole(several(keepRequests), "[.;!]*"),
 		statements: whole(
@@ -252,7 +295,8 @@ function statementsIn(
 			},
 		];
 	}
-	if (!forms.statements.test(sentence)) return forms.request.test(sentence) ? [] : undefined;
+	if (!forms.statements.test(sentence))
+		return forms.request.test(sentence) || forms.isAboutKeys(sentence) ? [] : undefined;
 	const statements = [...sentence.matchAll(forms.statement)].map(({ groups }) => {
 		const { subject = "", object = "", may, one, optional, oneOrMany, zeroOrMany } = groups ?? {};
 		const cardinality = one
@@ -611,10 +655,20 @@ interface StatedKey {
 	readonly foreign: boolean;
 }
 
-/** The keys the user's sentences give each table, forgetting all of them at an unreadable message. */
+/**
+ * The keys the user's sentences give each table, forgetting all of them at a message that is
+ * unreadable or words a key in a way that does not say which column has it.
+ */
 export function statedKeys(messages: readonly string[], diagram: ErDiagram): readonly StatedKey[] {
 	const forms = sentenceForms(diagram);
-	const lastUnread = readMessages(messages, diagram).lastIndexOf(undefined);
+	const read = readMessages(messages, diagram);
+	const lastUnread = messages.findLastIndex(
+		(message, index) =>
+			!read[index] ||
+			sentencesIn(message, forms.entity).some(
+				(text) => !forms.request.test(text) && forms.isAboutKeys(text),
+			),
+	);
 	const isNamed = (name: string, pattern: string) => new RegExp(`^${pattern}$`, "iu").test(name);
 	const keysOf = (entities: readonly ErEntity[], column: string, marks: string) =>
 		entities.flatMap((entity) =>
