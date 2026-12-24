@@ -141,8 +141,9 @@ function uniqueKeyAtMany(diagram: ErDiagram, { from, to, ...drawn }: ErRelations
 /** Says that a key the user wants non-unique does not enforce the single row drawn at its end. */
 function nonuniqueKeyNote(
 	diagram: ErDiagram,
-	{ from, to, fromCardinality, toCardinality }: ErRelationship,
+	{ from, to, fromCardinality, toCardinality, label }: ErRelationship,
 	nonunique: readonly { readonly field: ErField }[],
+	isOnlyOne: boolean,
 ): string | undefined {
 	for (const [end, other, cardinality] of [
 		[from, to, fromCardinality],
@@ -153,7 +154,14 @@ function nonuniqueKeyNote(
 		if (!holder || !referenced || !field || isPlural(cardinality)) continue;
 		if (isUniqueColumn(holder, field) || !nonunique.some((key) => key.field === field)) continue;
 		const [row, one] = [plainText(erEntityName(holder)), plainText(erEntityName(referenced))];
-		return `Note: ${columnName(holder, field)} is not unique, as you asked, so the key alone does not stop two ${row} rows from sharing one ${one}. The diagram shows ${rowCount(cardinality)} ${row} per ${one}.`;
+		// Another relationship between the same tables may allow several rows.
+		const [shared, shows] = isOnlyOne
+			? [`sharing one ${one}`, "The diagram"]
+			: [
+					`holding the same ${plainText(field.name)}`,
+					label ? `“${plainText(label)}”` : "This relationship",
+				];
+		return `Note: ${columnName(holder, field)} is not unique, as you asked, so the key alone does not stop two ${row} rows from ${shared}. ${shows} shows ${rowCount(cardinality)} ${row} per ${one}.`;
 	}
 	return undefined;
 }
@@ -278,6 +286,7 @@ export function erReply(
 			: { counts: {}, newMarks: {}, ends: {} };
 		return {
 			relationship,
+			isOnlyOne,
 			counted: bothEnds(counts),
 			marked: bothEnds(newMarks),
 			stated: bothEnds(ends),
@@ -294,7 +303,7 @@ export function erReply(
 		const entity = diagram.entities.find((candidate) => candidate.id === id);
 		return plainText(entity ? erEntityName(entity) : id);
 	};
-	const told = relationships.map(({ relationship, counted, marked, stated }) => {
+	const told = relationships.map(({ relationship, isOnlyOne, counted, marked, stated }) => {
 		const [from, to] = [nameAt(relationship.from), nameAt(relationship.to)];
 		const drawn = { from: relationship.fromCardinality, to: relationship.toCardinality };
 		const isDrawn = (ends: BothEnds) => allows(ends.from, drawn.from) && allows(ends.to, drawn.to);
@@ -328,7 +337,7 @@ export function erReply(
 		];
 		const keyNote =
 			user.statesNonunique || user.statesCounts
-				? nonuniqueKeyNote(diagram, relationship, user.nonuniqueKeys)
+				? nonuniqueKeyNote(diagram, relationship, user.nonuniqueKeys, isOnlyOne)
 				: undefined;
 		return { facts, warnings: [warning, keyNote].filter((text) => text !== undefined) };
 	});
