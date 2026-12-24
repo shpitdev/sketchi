@@ -385,26 +385,54 @@ function isSelfCall(scene: DrawingScene, arrow: SceneElement): boolean {
 	return label !== undefined && containerIdOf(label) === undefined;
 }
 
-export function soleBarOfLoop(scene: DrawingScene, arrow: SceneElement): SceneElement | undefined {
-	const { end, start } = joinedBy(scene, arrow);
-	const holder = start ?? end;
-	if (!holder || (start && end) || !isOnSequence(holder) || angleOf(holder) !== 0) return undefined;
-	if (!isRouted(arrow) || isCurved(arrow) || !isSelfCall(scene, arrow)) return undefined;
+const rightEdgeOf = (shape: SceneElement) => boxOf(shape).x + boxOf(shape).width;
+
+export function isSelfLoop(arrow: SceneElement, { end, start }: Joined): boolean {
+	if ((!start && !end) || !isRouted(arrow) || isCurved(arrow)) return false;
 	const route = squaredOff(routeOf(arrow));
 	const [first, last] = [route[0] ?? NOWHERE, route.at(-1) ?? NOWHERE];
-	return isLoop(route, [connectorEnd(start, first), connectorEnd(end, last)]) ? holder : undefined;
+	const leavesRightEdge = (shape: SceneElement | undefined, { x }: CanvasPoint) =>
+		!shape ||
+		(isOnSequence(shape) &&
+			angleOf(shape) === 0 &&
+			Math.abs(x - rightEdgeOf(shape)) <= LARGEST_GAP);
+	return (
+		leavesRightEdge(start, first) &&
+		leavesRightEdge(end, last) &&
+		isLoop(route, [connectorEnd(start, first), connectorEnd(end, last)])
+	);
 }
 
-function loopBesideResized(
+export function soleBarOfLoop(scene: DrawingScene, arrow: SceneElement): SceneElement | undefined {
+	const joined = joinedBy(scene, arrow);
+	const { end, start } = joined;
+	return (start && end) || !isSelfLoop(arrow, joined) ? undefined : (start ?? end);
+}
+
+export function loopHeldBy(
 	arrow: SceneElement,
+	loop: SceneElement,
 	was: SceneElement,
 	now: SceneElement,
-	joins: Joined,
 ): SceneElement {
-	const [from, to] = [boxOf(was), boxOf(now)];
-	const across = to.x + to.width - from.x - from.width;
-	const route = squaredOff(routeOf(arrow)).map(({ x, y }) => ({ x: x + across, y }));
-	return laidAlong(arrow, route, joins);
+	const isFromStart = bindingOf(arrow, "start")?.elementId === now.id;
+	const { height, y: top } = boxOf(now);
+	const by = carriedBy(was, now, NOWHERE) ?? { x: rightEdgeOf(now) - rightEdgeOf(was), y: 0 };
+	const route = squaredOff(routeOf(loop));
+	const held = isFromStart ? 0 : route.length - 1;
+	const row = route[held]!.y + by.y;
+	const margin = Math.min(SIDE_MARGIN, height / 4);
+	const isReached = row >= top && row <= top + height;
+	const nearest = Math.min(Math.max(row, top + margin), top + height - margin);
+	const down = by.y + (isReached ? 0 : nearest - row);
+	return laidAlong(
+		arrow,
+		route.map(({ x, y }, index) => ({
+			x: index === held ? rightEdgeOf(now) : x + by.x,
+			y: y + down,
+		})),
+		isFromStart ? { end: undefined, start: now } : { end: now, start: undefined },
+	);
 }
 
 /** The middle of the side of a self-call's loop that its label stands beside. */
@@ -686,7 +714,7 @@ export function withArrowsFollowing(
 		const barShift = barNow && carriedBy(bar, barNow, NOWHERE);
 		if (barNow && !barShift) {
 			old.set(arrow.id, arrow);
-			placed.set(arrow.id, loopBesideResized(arrow, bar, barNow, now));
+			placed.set(arrow.id, loopHeldBy(arrow, arrow, bar, barNow));
 			continue;
 		}
 		const loose = barShift ?? (moved.has(arrow.id) ? delta : NOWHERE);

@@ -218,7 +218,7 @@ it("pastes into a drawing that already uses the same ids and image names", () =>
 		files: { used: { id: "used", mimeType: "image/gif", dataURL: "data:image/gif;base64,R0k=" } },
 	};
 	const copy = readDrawing(clipboardDrawing(scene, new Set()).text)!.scene;
-	const { ids, scene: joined } = insertFragment(other, copy, { x: 0, y: 500 }, undefined);
+	const { ids, scene: joined } = insertFragment(other, copy, { x: 0, y: 500 }, undefined, false);
 	expect(joined.elements.slice(0, other.elements.length)).toEqual(other.elements);
 	expect(ids).toHaveLength(native.elements.length - 1);
 	expect(joined.files["used"]).toEqual(other.files["used"]);

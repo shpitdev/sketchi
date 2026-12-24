@@ -415,7 +415,7 @@ const isPicture = ({ type }: SceneElement) => type === "image" || type === "free
 
 function shortestAroundMessages(scene: DrawingScene, node: SceneElement, edges: ResizeEdges) {
 	const headerId = sequenceHeaderIdOf(node);
-	if (headerId === undefined || edges.y === 0) return 0;
+	if (headerId === undefined) return 0;
 	const rows: number[] = [];
 	let hasSelfMessage = false;
 	for (const arrow of scene.elements) {
@@ -448,15 +448,13 @@ export function resizeElement(
 	const from = boxOf(node);
 	const [narrowest, shortest] = smallestAround(scene, node);
 	let width = Math.max(narrowest, from.width + edges.x * delta.x);
-	let height = Math.max(
-		shortest,
-		shortestAroundMessages(scene, node, edges),
-		from.height + edges.y * delta.y,
-	);
+	const shortestHere = shortestAroundMessages(scene, node, edges);
+	let height = Math.max(shortest, shortestHere, from.height + edges.y * delta.y);
 	// Like Excalidraw, a picture keeps its proportions unless Shift is held.
 	if (isPicture(node) !== isShiftHeld && from.width > 0 && from.height > 0) {
 		const [across, down] = [width / from.width, height / from.height];
-		const scale = edges.x === 0 ? down : edges.y === 0 ? across : Math.max(across, down);
+		const wanted = edges.x === 0 ? down : edges.y === 0 ? across : Math.max(across, down);
+		const scale = Math.max(wanted, shortestHere / from.height);
 		width = from.width * scale;
 		height = from.height * scale;
 	}

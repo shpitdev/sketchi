@@ -18,6 +18,8 @@ import { EditorEvents, EditorModel, EditorProps, isEdited } from "./editor-model
 import {
 	allSelected,
 	atActualSize,
+	copied,
+	cut,
 	deleted,
 	doublePressed,
 	dragged,
@@ -34,7 +36,6 @@ import {
 	pressed,
 	redone,
 	released,
-	rememberingCopy,
 	renaming,
 	replacedBy,
 	restored,
@@ -150,8 +151,8 @@ export const SceneEditor = Html.component({
 		CancelledDraft: ($) => to($, { ...$.model, draft: null }).run(focusCanvas),
 
 		WroteClipboard: ($, { count, isCut, text }) => {
-			const copied = withNotice(rememberingCopy($.model, text, isCut), copiedText(count));
-			return to($, isCut ? deleted(copied) : copied);
+			const next = isCut ? cut($.model, text) : copied($.model, text);
+			return to($, withNotice(next, copiedText(count)));
 		},
 		PastedText: ($, { text }) => to($, pasted($.model, text, $.props)),
 		PastedNothing: ($) =>
@@ -159,9 +160,7 @@ export const SceneEditor = Html.component({
 		ClickedCopy: ($) => {
 			const { present, selection } = $.model;
 			const { count, text } = clipboardDrawing(present, new Set(selection));
-			return $.set(rememberingCopy($.model, text, false)).run(
-				CopyText.make({ done: copiedText(count), text }),
-			);
+			return $.set(copied($.model, text)).run(CopyText.make({ done: copiedText(count), text }));
 		},
 		SucceededCopy: ($, { text }) => to($, withNotice($.model, text)),
 		FailedCopy: ($) =>
