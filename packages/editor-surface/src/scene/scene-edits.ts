@@ -78,6 +78,7 @@ import {
 	routeFields,
 	routeOf,
 	type SceneElement,
+	sequenceHeaderIdOf,
 	shifted,
 	stringOr,
 	unionOf,
@@ -137,6 +138,23 @@ export function moveElements(
 	return withArrowsFollowing(scene, next, moved, delta);
 }
 
+function withParticipantsWhole(scene: DrawingScene, ids: ReadonlySet<string>): ReadonlySet<string> {
+	const moved = editedWith(scene, ids);
+	const parts = scene.elements.filter(
+		(element) => moved.has(sequenceHeaderIdOf(element) ?? "") && !isLocked(element),
+	);
+	return new Set([...ids, ...parts.map(({ id }) => id)]);
+}
+
+export function moveSelection(
+	scene: DrawingScene,
+	selection: readonly string[],
+	delta: CanvasPoint,
+): DrawingScene {
+	const ids = withParticipantsWhole(scene, new Set(selection));
+	return reframed(moveElements(scene, ids, delta), ids);
+}
+
 export const moveLabel = (scene: DrawingScene, labelId: string, delta: CanvasPoint) =>
 	replaced(scene, (element) =>
 		element.id === labelId && !isLocked(element)
@@ -163,7 +181,9 @@ export function reframed(scene: DrawingScene, ids: ReadonlySet<string>): Drawing
 			if (ids.has(element.id)) joiningArrows.push(element);
 			continue;
 		}
-		const group = ids.has(element.id) ? outermostGroupOf(scene, element) : undefined;
+		const headerId = sequenceHeaderIdOf(element) ?? element.id;
+		const lead = (ids.has(headerId) && elementById(scene, headerId)) || element;
+		const group = ids.has(element.id) ? (outermostGroupOf(scene, lead) ?? lead.id) : undefined;
 		const known = group === undefined ? undefined : groups.get(group);
 		known?.push(element);
 		if (known) continue;

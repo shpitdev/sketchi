@@ -17,7 +17,7 @@ import {
 	deleteElements,
 	editableText,
 	moveArrowEnd,
-	moveElements,
+	moveSelection,
 	type NewShape,
 	reconnect,
 	reframed,
@@ -225,8 +225,7 @@ export const allSelected = (model: EditorModel): EditorModel => ({
 });
 
 export function nudged(model: EditorModel, by: Position, props: EditorProps): EditorModel {
-	const ids = new Set(model.selection);
-	const moved = reframed(moveElements(model.present, ids, by), ids);
+	const moved = moveSelection(model.present, model.selection, by);
 	return withSelectionInView(edited(model, moved, `move ${model.selection.join(" ")}`), props);
 }
 
