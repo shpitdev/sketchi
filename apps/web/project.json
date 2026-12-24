@@ -20,6 +20,7 @@
 		},
 		"dev": {
 			"executor": "nx:run-commands",
+			"dependsOn": ["^build"],
 			"options": {
 				"cwd": "infra",
 				"command": "DO_NOT_TRACK=1 alchemy dev --include Web"
