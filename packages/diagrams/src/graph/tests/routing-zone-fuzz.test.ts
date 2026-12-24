@@ -1,4 +1,5 @@
 import type { CanvasSpec } from "@sketchi/drawing";
+import type { FlowchartDiagram } from "../../families/flowchart/document/diagram-schemas";
 import { parseFlowchartDiagram } from "../../families/flowchart/document/diagram-validation";
 import { renderFlowchartDiagram } from "../../families/flowchart/render";
 import { getCanvasValidationIssues } from "@sketchi/drawing";
@@ -11,6 +12,7 @@ import {
 	FULL,
 	diagonalRuns,
 	ZONED_LABEL_DEFECTS,
+	LARGE_ZONED_LABEL_DEFECTS,
 	routingCounts,
 	worseThanPinned,
 	ZONED_ROUTING,
@@ -20,6 +22,13 @@ import {
 	ownEndStrays,
 	curvedStrays,
 } from "./routing-fuzz-helpers";
+
+const exportFailures = (scene: CanvasSpec, diagram: FlowchartDiagram) => [
+	...validateExcalidrawScene(convertSceneToExcalidraw(scene)).issues.map((issue) => issue.message),
+	...diagonalRuns(scene),
+	...zoneRegionIssues(scene, diagram).map((issue) => issue.message),
+	...getCanvasValidationIssues(scene).map((issue) => issue.message),
+];
 
 describe("zoned routing fuzz", () => {
 	const flowcharts = randomZonedFlowcharts(FULL ? 30 : 4, 20261019);
@@ -45,14 +54,7 @@ describe("zoned routing fuzz", () => {
 		it("exports every zoned flowchart with its zones nested, apart and clear", () => {
 			const diagrams = parsed(direction);
 			const failures = rendered(direction).flatMap((scene, index) =>
-				[
-					...validateExcalidrawScene(convertSceneToExcalidraw(scene)).issues.map(
-						(issue) => issue.message,
-					),
-					...diagonalRuns(scene),
-					...zoneRegionIssues(scene, diagrams[index]!).map((issue) => issue.message),
-					...getCanvasValidationIssues(scene).map((issue) => issue.message),
-				].map((failure) => `${index}: ${failure}`),
+				exportFailures(scene, diagrams[index]!).map((failure) => `${index}: ${failure}`),
 			);
 			expect(
 				failures.filter((failure) => !ZONED_LABEL_DEFECTS[direction].includes(failure)),
@@ -96,6 +98,28 @@ describe("zoned routing fuzz", () => {
 			expect(strays).toEqual([]);
 		}, 120_000);
 	});
+
+	it.each(["TB", "LR"] as const)(
+		"exports flowcharts of 9 to 16 zones with their zones nested, apart and clear in %s",
+		(direction) => {
+			const failures = randomZonedFlowcharts(FULL ? 20 : 3, 20261224, 9, 16).flatMap(
+				(spec, index) => {
+					const diagram = parseFlowchartDiagram({
+						...spec,
+						type: "flowchart",
+						layout: { direction, edgeRouting: "orthogonal" },
+					}).pipe(Result.getOrThrow);
+					return exportFailures(renderFlowchartDiagram(diagram), diagram).map(
+						(failure) => `${index}: ${failure}`,
+					);
+				},
+			);
+			expect(
+				failures.filter((failure) => !LARGE_ZONED_LABEL_DEFECTS[direction].includes(failure)),
+			).toEqual([]);
+		},
+		240_000,
+	);
 
 	it.each(["TB", "BT", "LR", "RL"] as const)(
 		"routes zoned flowcharts 0, 2 and 3 clear of their own ends' shapes in %s",

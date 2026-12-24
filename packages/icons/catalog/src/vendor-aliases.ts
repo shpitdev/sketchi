@@ -71,8 +71,10 @@ const AWS_RESOURCE_NAMES: Readonly<Record<string, readonly string[]>> = {
 	"amazon-sns-topic": ["SNS topic"],
 	"amazon-sqs-queue": ["SQS queue"],
 	"aws-lambda-function": ["Lambda function"],
-	"elastic-load-balancing-application-load-balancer": ["ALB"],
-	"elastic-load-balancing-network-load-balancer": ["NLB"],
+	"amazon-vpc-internet-gateway": ["AWS Internet Gateway"],
+	"amazon-vpc-nat-gateway": ["AWS NAT Gateway"],
+	"elastic-load-balancing-application-load-balancer": ["ALB", "AWS Application Load Balancer"],
+	"elastic-load-balancing-network-load-balancer": ["NLB", "AWS Network Load Balancer"],
 };
 
 export function vendorAliases(icon: {

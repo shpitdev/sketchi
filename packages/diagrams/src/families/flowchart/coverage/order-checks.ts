@@ -1,5 +1,5 @@
 import { type CoverageIssue, holds, quoteList, stems } from "../../request-coverage";
-import type { FlowchartEdge, FlowchartNode } from "../document/diagram-schemas";
+import type { FlowchartDiagram, FlowchartEdge, FlowchartNode } from "../document/diagram-schemas";
 import type { FlowchartCoverageCode } from "./coverage-codes";
 import { ARROW } from "./request-phrases";
 
@@ -7,6 +7,7 @@ import { ARROW } from "./request-phrases";
 const NEGATES_ORDER =
 	/\b(?:cannot|(?:can|mustn|shouldn|don|doesn|isn|aren|wasn|weren)['’]t|(?:must|should|do|does|is|are|was|were)\s+not|forbidden|never|without|avoid)\b/iu;
 
+const CONTINUES_PATH = /^\s*(?:on\s*)?(?:to|into|onto|through|via)\b/iu;
 const BRANCH_ANSWER = /^(?:yes|no|y|n|true|false|ok|pass(?:es|ed)?|fail(?:s|ed)?)[.,:]?$/iu;
 const DIRECTION =
 	/\b(?:L|R|T|B|left|right|top|bottom)\s*(?:→|->|to)\s*(?:L|R|T|B|left|right|top|bottom)\b/giu;
@@ -147,8 +148,23 @@ function proseOrderMisses(
 	request: string,
 	nodes: readonly FlowchartNode[],
 	outgoing: ReadonlyMap<string, readonly string[]>,
+	showsComponents: boolean,
 ): string[] {
 	const missing: string[] = [];
+	// "The API charges Stripe, then emails with SendGrid" orders two calls of the API, while
+	// "from the app to Kafka, then to Flink" is one path.
+	const calledByOne = (left: string, right: string, said: string, next: string) => {
+		if (!showsComponents || CONTINUES_PATH.test(next)) return false;
+		const mentioned = new Set(stems(said));
+		return nodes.some(({ id, label }) => {
+			const targets = outgoing.get(id) ?? [];
+			return (
+				targets.includes(left) &&
+				targets.includes(right) &&
+				stems(label).some((word) => holds(mentioned, word))
+			);
+		});
+	};
 	for (const sentence of request.split(/[.!;\n]/u)) {
 		// Conditional alternatives do not state an order between their outcomes.
 		if (NEGATES_ORDER.test(sentence) || /\bif\b.*\bthen\b|\b(?:otherwise|else)\b/iu.test(sentence))
@@ -157,16 +173,13 @@ function proseOrderMisses(
 		for (let index = 1; index < parts.length; index += 1) {
 			const left = parts[index - 1] ?? "";
 			const from = proseNode(nodes, left, true);
-			const to = proseNode(nodes, parts[index] ?? "", false);
+			const right = parts[index] ?? "";
+			const to = proseNode(nodes, right, false);
 			if (from === undefined || to === undefined || from === to) continue;
+			const [fromId, toId] = [nodes[from]?.id ?? "", nodes[to]?.id ?? ""];
 			if (
-				!reachesWithin(
-					outgoing,
-					nodes[from]?.id ?? "",
-					nodes[to]?.id ?? "",
-					new Set(),
-					nodes.length,
-				)
+				!calledByOne(fromId, toId, parts.slice(0, index).join(" "), right) &&
+				!reachesWithin(outgoing, fromId, toId, new Set(), nodes.length)
 			)
 				missing.push(`${nodes[from]?.label ?? ""} → ${nodes[to]?.label ?? ""}`);
 		}
@@ -176,15 +189,14 @@ function proseOrderMisses(
 
 export function checkConnections(
 	request: string,
-	nodes: readonly FlowchartNode[],
-	edges: readonly FlowchartEdge[],
+	{ depicts, edges, nodes }: FlowchartDiagram,
 	match: (item: string) => number | undefined,
 	issues: CoverageIssue<FlowchartCoverageCode>[],
 ): void {
 	const outgoing = successorsOf(edges);
 	const missing = [
 		...arrowChainMisses(request, nodes, outgoing, match),
-		...proseOrderMisses(request, nodes, outgoing),
+		...proseOrderMisses(request, nodes, outgoing, depicts === "components"),
 	];
 	if (missing.length > 0) {
 		issues.push({

@@ -197,11 +197,19 @@ export function checkNamedZones(
 ): void {
 	const { nodes } = diagram;
 	const containers = [...(diagram.groups ?? []), ...(diagram.lanes ?? [])].map(
-		(group) => new Set(stems(`${group.label} ${group.id}`)),
+		(group) =>
+			new Set(
+				stems(
+					`${group.label} ${group.id}${AVAILABILITY_ZONE.test(group.label) ? " availability zone" : ""}`,
+				),
+			),
 	);
+	const labels = nodes.map((node) => new Set(stems(node.label)));
 	const missingContainers: string[] = [];
 	const placements = placementStatements(request, nodes);
-	const zones = namedContainers(request);
+	const zones = namedContainers(
+		PLACED_BY_DRAWING.test(request) ? request : request.replace(WHOLE_DRAWING, " "),
+	);
 	for (const named of zones) {
 		// "the VPC" after "our production VPC" is that zone, checked and described under its name.
 		if (named.modifiers.length === 0 && qualifiedZone(zones, named.heads)) continue;
@@ -210,7 +218,12 @@ export function checkNamedZones(
 				named.heads.every((head) => holds(container, head)) &&
 				(named.modifiers.length === 0 || named.modifiers.some((word) => holds(container, word))),
 		);
-		if (!found) missingContainers.push(missingZone(named, zones, placements, nodes, match));
+		const isPart =
+			named.heads.join(" ") === "cluster" &&
+			labels.some((label) => isCluster(label, named.modifiers)) &&
+			!placements.some(({ zone }) => sameZoneName(zoneName(zone), named));
+		if (!found && !isPart)
+			missingContainers.push(missingZone(named, zones, placements, nodes, match));
 	}
 	if (missingContainers.length > 0) {
 		const unique = [...new Set(missingContainers)];
@@ -360,6 +373,17 @@ function placementStatements(
 	return stated;
 }
 
+/** "Aurora cluster" and "Amazon Aurora" are the Aurora cluster itself; "EKS API" is a part of the EKS one. */
+const isCluster = (label: ReadonlySet<string>, name: readonly string[]) =>
+	name.every((word) => holds(label, word)) &&
+	(holds(label, "cluster") ||
+		[...label].every((word) => CLOUD_VENDORS.has(word) || holds(new Set(name), word)));
+
+const sameZoneName = (zone: ReturnType<typeof zoneName>, named: NamedZone) =>
+	zone !== undefined &&
+	zone.heads.join(" ") === named.heads.join(" ") &&
+	(zone.modifiers.length === 0 || zone.modifiers.some((word) => named.modifiers.includes(word)));
+
 function zoneName(
 	phrase: string,
 ): { readonly heads: readonly string[]; readonly modifiers: readonly string[] } | undefined {
@@ -384,8 +408,15 @@ const STANDALONE_CONTAINER_HEADS = /^(?:subnet|vpc|vnet|namespac|dmz|data ?cent(
 const QUALIFIED_HEADS = /^(?:network|zon|region|cluster)$/u;
 const CONTAINER_PHRASE =
 	/\b((?:[\w-]+\s+){0,2}?)(subnets?|vpcs?|vnets?|namespaces?|dmz|data\s?cent(?:er|re)s?|networks?|zones?|regions?|clusters?)\b|\b((?:us|eu|ap|sa|ca|me|af)-(?:north|south|east|west|central|northeast|southeast|northwest|southwest)-\d)\b/giu;
+/** "Draw a multi-VPC network: …" and "Our Kubernetes cluster: …" name the drawing, not a zone in it. */
+const WHOLE_DRAWING =
+	/^\s*(?:(?:please\s+)?(?:draw|show|sketch|map|diagram)\s+(?:me\s+)?)?(?:an?|the|our|my)\s+(?:[\w-]+\s+){0,4}?(?:networks?|clusters?)\s*(?=:)/iu;
+const PLACED_BY_DRAWING =
+	/\b(?:inside|outside|within)\s+(?:it|(?:the|our|that|this)\s+(?:[\w-]+\s+)?(?:network|cluster))\b/iu;
+const CLOUD_VENDORS = new Set(["amazon", "aws", "azure", "google"].map(stemWord));
+const AVAILABILITY_ZONE = /\bAZ(?:\d|\b)|\b[a-z]{2}-[a-z]+-\d[a-f]\b/iu;
 const NOT_A_NAME = new Set(
-	"a an the our your their its this that each every all both same other one two three 3 2 4 own new separate s".split(
+	"a an the our your their its this that each every all both same other one two three 3 2 4 first second third fourth own new separate s".split(
 		" ",
 	),
 );
