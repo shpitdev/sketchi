@@ -508,7 +508,18 @@ const reaches = (box: Box, { max, min, orientation, staticCoordinate }: AxisAlig
 const meet = (a: Box, b: Box) =>
 	a.x <= b.x + b.width && a.x + a.width >= b.x && a.y <= b.y + b.height && a.y + a.height >= b.y;
 
+const entersEitherBox = (line: Line, ends: Ends) => ends.some((end) => crosses(line, end));
+
+/** An end on a slanted or round side starts inside its shape's box, so its own run may cross that. */
+const entersPastItsEnds = ({ runs }: Line, [source, target]: Ends) =>
+	runs.some(
+		(run) =>
+			(!run.isFirstSegment && segmentCrossesBoundsInterior(run, source)) ||
+			(!run.isLastSegment && segmentCrossesBoundsInterior(run, target)),
+	);
+
 interface Nearby {
+	readonly entersEnds: (line: Line, ends: Ends) => boolean;
 	readonly boxes: readonly ClearedBox[];
 	readonly others: RunsByPlace;
 }
@@ -527,7 +538,7 @@ const costToDraw = (points: Route) =>
 function cheapest(
 	candidates: readonly Route[],
 	ends: Ends,
-	{ boxes, others }: Nearby,
+	{ boxes, entersEnds, others }: Nearby,
 	known?: Priced,
 ): Priced {
 	const inOrder = candidates
@@ -537,9 +548,7 @@ function cheapest(
 	for (const { index, least, points } of inOrder) {
 		if (least > best.cost) break;
 		const line = lineOf(points);
-		const enters =
-			points.length > 2 &&
-			ends.some((end) => line.runs.some((run) => segmentCrossesBoundsInterior(run, end)));
+		const enters = points.length > 2 && entersEnds(line, ends);
 		const drawn = least + (enters ? 100_000 : 0);
 		const cost = withMeetings(drawn, line, boxes, others, best.cost);
 		if (cost < best.cost || (cost === best.cost && index < best.index))
@@ -565,6 +574,7 @@ function detour(
 		const reach = reachOf([...ends, ...blockers]);
 		return {
 			boxes: boxes.filter((box) => meet(box, reach)).map((box) => withClearance(box, clearance)),
+			entersEnds: clearance > 0 ? entersPastItsEnds : entersEitherBox,
 			others: new RunsByPlace(
 				[...around.lines.values()].flatMap(({ runs }) => runs.filter((run) => reaches(reach, run))),
 			),
@@ -743,9 +753,12 @@ export function routeAround(
 	const route = connector.curved ? connector.points : squaredOff(connector.points);
 	if (route.length < 2 || (!connector.curved && !isSquare(route))) return undefined;
 	const cuts = (points: Route) => around.boxes.filter((shape) => runsThrough(points, shape)).length;
+	if (connector.curved) {
+		const next = curveBetween(ends, around.boxes);
+		return !folds(next, ends) && cuts(next) < cuts(route) ? next : undefined;
+	}
 	const isClearer = (next: Route) =>
-		!doublesBack(next) && !folds(next, ends) && cuts(next) < cuts(route);
-	if (connector.curved) return [curveBetween(ends, around.boxes)].find(isClearer);
+		!doublesBack(next) && !entersPastItsEnds(lineOf(next), ends) && cuts(next) < cuts(route);
 	const doors = connector.holdsRows ? rowDoors(route, ends) : undefined;
 	const next = detour(ends, around, CLEARANCE, doors);
 	if (isClearer(next)) return next;
