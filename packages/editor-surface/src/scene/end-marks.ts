@@ -255,6 +255,54 @@ export function ringedEndsByArrow(
 /** From the middle of a ring to one on another line that leaves a gap between them as drawn. */
 const BESIDE_RING = 16;
 
+/** The room a ring takes as drawn. */
+export const ringBoxAt = ({ x, y }: CanvasPoint): Box => ({
+	x: x - BESIDE_RING / 2,
+	y: y - BESIDE_RING / 2,
+	width: BESIDE_RING,
+	height: BESIDE_RING,
+});
+
+const crowdsRing = (a: CanvasPoint, b: CanvasPoint) =>
+	Math.hypot(a.x - b.x, a.y - b.y) < BESIDE_RING - 0.01;
+
+/** Whether one of these middles of rings is too near one of the others. */
+export const crowdRings = (rings: readonly CanvasPoint[], others: readonly CanvasPoint[]) =>
+	rings.some((ring) => others.some((other) => crowdsRing(ring, other)));
+
+interface CopiedRings {
+	readonly ends: ReadonlySet<ArrowEnd>;
+	/** The middles of the rings on a route of the copied arrow. */
+	readonly middlesOn: (route: Route) => readonly CanvasPoint[];
+	readonly ringIds: readonly string[];
+}
+
+/** The rings copied with each arrow, by the arrow they were copied from. */
+export function copiedRingsByArrow(
+	from: DrawingScene,
+	copyIds: ReadonlyMap<string, string>,
+): ReadonlyMap<string, CopiedRings> {
+	const onArrows = new Map<string, ReturnType<typeof markedEnds>>();
+	for (const marked of markedEnds(from)) {
+		const { arrowId, mark } = marked;
+		if (!isRing(mark) || !copyIds.has(arrowId) || !copyIds.has(mark.id)) continue;
+		onArrows.set(arrowId, [...(onArrows.get(arrowId) ?? []), marked]);
+	}
+	return new Map(
+		[...onArrows].map(([arrowId, rings]) => [
+			arrowId,
+			{
+				ends: new Set(rings.map(({ end }) => end)),
+				middlesOn: (route) =>
+					rings.map(({ box, end, route: was }) =>
+						ringMiddle(was, end === "start" ? route : route.toReversed(), box, rings.length === 2),
+					),
+				ringIds: rings.map(({ mark }) => copyIds.get(mark.id)!),
+			},
+		]),
+	);
+}
+
 /** The arrows whose rings come too near another arrow's once drawn on these routes. */
 export function newlyCrowdedRings(
 	before: DrawingScene,
@@ -271,11 +319,10 @@ export function newlyCrowdedRings(
 		const to = drawn ? ringMiddle(was, drawn, box, ringed.get(arrowId)?.size === 2) : from;
 		return [{ arrowId, from, to }];
 	});
-	const isNear = (a: CanvasPoint, b: CanvasPoint) =>
-		Math.hypot(a.x - b.x, a.y - b.y) < BESIDE_RING - 0.01;
 	for (const [index, a] of rings.entries())
 		for (const b of rings.slice(index + 1)) {
-			if (a.arrowId === b.arrowId || !isNear(a.to, b.to) || isNear(a.from, b.from)) continue;
+			if (a.arrowId === b.arrowId || !crowdsRing(a.to, b.to) || crowdsRing(a.from, b.from))
+				continue;
 			crowded.add(a.arrowId).add(b.arrowId);
 		}
 	return crowded;

@@ -300,7 +300,7 @@ const sharedRuns = (a: Line, b: Line) =>
 
 export const sharesRun = (a: Line, b: Line) => sharedRuns(a, b) > 0;
 
-const crosses = ({ runs }: Line, box: Box) =>
+export const crosses = ({ runs }: Line, box: Box) =>
 	runs.some((run) => segmentCrossesBoundsInterior(run, box));
 
 const crossedBoxes = <Shape extends Box>(line: Line, boxes: readonly Shape[]) =>
@@ -402,6 +402,13 @@ const BESIDE_MIDDLES: readonly Ports[] = [0.3, 0.5, 0.7].flatMap((leaving) =>
 		leaving === 0.5 && arriving === 0.5 ? [] : [[leaving, arriving]],
 	),
 );
+
+/** A place on a shape's side where a route may end. */
+interface Door {
+	readonly at: number;
+	readonly point: CanvasPoint;
+	readonly side: CanvasSide;
+}
 
 /** The sides a route may leave and enter by, and how far along them. */
 interface Doors {
@@ -755,10 +762,15 @@ export function followedRoute(
 		({ height, width }, index) => height !== after[index]!.height || width !== after[index]!.width,
 	);
 	const rowsBefore = connector.holdsRows && !isResized ? before : undefined;
-	const points = simplified(slid(bends, start, end, after, rowsBefore));
+	const laid = slid(bends, start, end, after, rowsBefore);
+	const points = simplified(laid);
 	const line = lineOf(points);
+	// An end run closed up to nothing leaves the next one lying along the shape's side.
+	const keepsEndRuns =
+		runLength(laid[0]!, laid[1]!) > 0.5 && runLength(laid.at(-1)!, laid.at(-2)!) > 0.5;
 	const isSound =
 		points.length > 1 &&
+		keepsEndRuns &&
 		!doublesBack(points) &&
 		runLength(points[0]!, points[1]!) >= MINIMUM_RUN &&
 		runLength(points.at(-1)!, points.at(-2)!) >= MINIMUM_RUN &&
@@ -771,7 +783,8 @@ export function followedRoute(
 	);
 	const blocked = isSound ? obstruction(line, around, siblings) : Number.POSITIVE_INFINITY;
 	if (blocked <= obstruction(drawn, wasAround, siblings)) return points;
-	const rerouted = detour(after, around, FOLLOWING);
+	const rows = connector.holdsRows && !keepsEndRuns ? rowDoors(route, before) : undefined;
+	const rerouted = detour(after, around, FOLLOWING, rows);
 	return obstruction(lineOf(rerouted), around, siblings) < blocked ? rerouted : points;
 }
 
@@ -806,6 +819,7 @@ export function routeAround(
 /** Whether the runs at both ends of a route would put their rings together or fold it into an S. */
 function isFoldedOnItself(points: Route): boolean {
 	const { runs } = lineOf(points);
+	if (runs.length < 2) return false;
 	const [first, last] = [runs[0]!, runs.at(-1)!];
 	if (first.orientation !== last.orientation) return false;
 	if (Math.min(first.max, last.max) <= Math.max(first.min, last.min)) return false;
@@ -933,6 +947,110 @@ export function routesOnRows(
 		}),
 	);
 	return best.toSorted((a, b) => a.cost - b.cost).map(({ points }) => points);
+}
+
+/** The middles of the stretches along a side where no line ends, wide enough for one more. */
+function freePorts(end: ConnectorEnd, side: CanvasSide, lines: Surroundings["lines"]): number[] {
+	const [from, size] = isUpright(side) ? [end.x, end.width] : [end.y, end.height];
+	const edge = outlinePoint(end, side, 0.5);
+	const joined = [...lines.values()].flatMap(({ points }) =>
+		[points[0]!, points.at(-1)!].flatMap(({ x, y }) => {
+			const [along, off] = isUpright(side) ? [x, y - edge.y] : [y, x - edge.x];
+			const isHere = Math.abs(off) <= CLEARANCE && along > from && along < from + size;
+			return isHere ? [along] : [];
+		}),
+	);
+	const stops = [from, ...joined.toSorted((a, b) => a - b), from + size];
+	return stops.slice(1).flatMap((stop, index) => {
+		const start = stops[index]!;
+		const room = stop - start;
+		const parts = room >= 6 * CROWDED ? [0.25, 0.5, 0.75] : room >= 2 * CROWDED ? [0.5] : [];
+		return parts.map((part) => (start + room * part - from) / size);
+	});
+}
+
+/** The same two doors moved level with each other where a line between them would barely turn. */
+function straightened([source, target]: Ends, from: Door, to: Door) {
+	const isFacing = OUTWARD[from.side].x === -OUTWARD[to.side].x && !isUpright(from.side);
+	const y = (from.point.y + to.point.y) / 2;
+	if (!isFacing || isUpright(to.side) || Math.abs(from.point.y - to.point.y) >= CROWDED) return [];
+	const [leaving, arriving] = [source, target].map((end) => (y - end.y) / end.height);
+	return [
+		{
+			from: { ...from, at: leaving!, point: { x: from.point.x, y } },
+			to: { ...to, at: arriving!, point: { x: to.point.x, y } },
+		},
+	];
+}
+
+/** Lanes between two shapes that stand apart, as close together as lines may run. */
+function lanesBetween([source, target]: Ends): Lanes {
+	const within = (a: number, aSize: number, b: number, bSize: number) => {
+		const [first, last] = [Math.min(a + aSize, b + bSize) + STUB, Math.max(a, b) - STUB];
+		const count = Math.max(0, Math.floor((last - first) / CROWDED) + 1);
+		return Array.from({ length: count }, (_, lane) => first + lane * CROWDED);
+	};
+	return {
+		level: within(source.y, source.height, target.y, target.height),
+		upright: within(source.x, source.width, target.x, target.width),
+	};
+}
+
+/**
+ * The cheapest way between free stretches of two shapes' sides that is clear of every other shape
+ * and line and `isClear`, if there is one.
+ */
+export function routeOnFreePorts(
+	ends: Ends,
+	around: Surroundings,
+	isClear: (route: Route) => boolean,
+): Route | undefined {
+	const boxes = avoidable(around.boxes, ends);
+	const nearby = {
+		boxes: boxes.map(withClearance),
+		others: new RunsByPlace([...around.lines.values()].flatMap(({ runs }) => runs)),
+	};
+	const [past, farther, between] = [
+		lanesPast(ends, RINGED_STUB),
+		lanesPast(ends, RINGED_STUB + CROWDED),
+		lanesBetween(ends),
+	];
+	const lanes = {
+		level: [...past.level, ...farther.level, ...between.level],
+		upright: [...past.upright, ...farther.upright, ...between.upright],
+	};
+	const [leaving, arriving] = ends.map((end) =>
+		SIDES.flatMap((side) =>
+			freePorts(end, side, around.lines).map((at) => ({
+				at,
+				point: outlinePoint(end, side, at),
+				side,
+			})),
+		),
+	) as [Door[], Door[]];
+	const pairs = leaving
+		.flatMap((from) => arriving.flatMap((to) => [{ from, to }, ...straightened(ends, from, to)]))
+		.map(({ from, to }) => ({
+			from,
+			least: Math.abs(from.point.x - to.point.x) + Math.abs(from.point.y - to.point.y),
+			to,
+		}))
+		.toSorted((a, b) => a.least - b.least);
+	let best: Priced = { cost: Number.POSITIVE_INFINITY, points: [] };
+	for (const { from, least, to } of pairs) {
+		if (least + 2 * POINT_COST > best.cost) break;
+		const doors = { arriving: [to.side], leaving: [from.side], ports: [from.at, to.at] } as const;
+		for (const points of squareRoutes(ends, doors, lanes, best.cost, RINGED_STUB)) {
+			if (costToDraw(points) >= best.cost) continue;
+			const line = lineOf(points);
+			const drawn = costToDraw(points) + crossings(line, around.lines) * HUGGING;
+			const cost = withMeetings(drawn, line, nearby.boxes, nearby.others, MEETING, best.cost);
+			if (cost >= best.cost || isFoldedOnItself(points) || entersEitherBox(line, ends)) continue;
+			if (obstruction(line, { ...around, boxes }) > 0) continue;
+			if (isClear(points)) best = { cost, points };
+		}
+	}
+	return best.points.length > 0 ? best.points : undefined;
 }
 
 const NOTHING_AROUND: Surroundings = { boxes: [], lines: new Map() };
