@@ -48,7 +48,7 @@ const TELLS_A_CHANGE =
 	/\b(?:add(?:ed|s)?|remov(?:ed|es)|dropped|now|kept|unchanged|updated|changed|saved)\b/iu;
 const DIAGRAM_PART = /\b(?:relationships?|entit(?:y|ies)|tables?|fields?|columns?|keys?)\b/iu;
 const REPORT_WORDS = new Set(
-	"a an the i i've we we've you your it its is are was were be been has have had and or with to of in on as by from for both all each every other still also now new existing current so this that these those there no not any too well only just add added adds remove removed removes dropped keep kept keeps stay stays stayed remain remains unchanged same intact updated changed saved done include includes including contain contains consist consists show shows join joins joined link links linked connect connects connected relate relates related between through field fields column columns table tables entity entities relationship relationships label labels labeled labelled named called type types key keys foreign primary nullable required non-unique unique diagram schema erd er text date".split(
+	"a an the i i've we we've you your it its is are was were be been has have had and or with to of in on as by from for both all each every other still also now new existing current so this that these those there no not any too well only just add added adds remove removed removes dropped keep kept keeps stay stays stayed remain remains unchanged same intact updated changed saved done draw drew drawn created made built include includes including contain contains consist consists show shows join joins joined link links linked connect connects connected relate relates related between through field fields column columns table tables entity entities relationship relationships label labels labeled labelled named called type types key keys foreign primary nullable required non-unique unique diagram schema erd er text date".split(
 		" ",
 	),
 );
@@ -106,7 +106,10 @@ export function withoutBuildTalk(about: {
 		return (
 			reported.size > 0 &&
 			(words.some(isName) || DIAGRAM_PART.test(sentence)) &&
-			words.every((word) => reported.has(word) || REPORT_WORDS.has(word) || word.includes("_")) &&
+			words.every(
+				(word) =>
+					reported.has(word) || REPORT_WORDS.has(word) || isName(word) || word.includes("_"),
+			) &&
 			(TELLS_A_CHANGE.test(sentence) || !words.some((word) => asked.has(word)))
 		);
 	};

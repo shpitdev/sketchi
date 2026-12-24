@@ -1,11 +1,12 @@
 import "@tanstack/react-start/server-only";
 import { ArtifactStorage, buildFamily, buildResponse } from "@sketchi/diagrams/build";
-import { normalizeEr } from "@sketchi/diagrams/families/er/document";
+import { type ErDocument, normalizeEr } from "@sketchi/diagrams/families/er/document";
 import { families } from "@sketchi/diagrams/family-registry";
 import { createId } from "@sketchi/observability";
 import { Cause, Effect, Predicate, Schema } from "effect";
 import { Response } from "effect/ai";
 
+import { correctFieldTypes } from "./er-field-types.server";
 import { joinsFewPairs } from "./er-reply.server";
 import { withStatedCardinalities } from "./sentence-cardinalities.server";
 import { removeExtraPrimaryKeys } from "./studio-build-policy.server";
@@ -18,29 +19,37 @@ import { type StudioRequestResult } from "./studio-model-result";
 
 const er = families.find((family) => family.type === "er");
 
-/** The document Studio stored for a saved ER diagram. The chat only names it. */
-const storedErDocument = Effect.fn("playground.chat.erEdit.read")(function* (artifactId: string) {
-	const stored = yield* (yield* ArtifactStorage).read(artifactId, "document");
-	const document = Predicate.isObject(stored?.data) ? stored.data : undefined;
-	if (!er || document?.["type"] !== er.type) return undefined;
-	return (yield* er.decode({ spec: document["spec"] })).spec;
-});
+/** The document Studio stored for the latest build, if that is an ER diagram. The chat only names it. */
+export const savedErDocument = Effect.fn("playground.chat.erEdit.read")(
+	function* (builds: readonly { readonly tool: string; readonly result: StudioRequestResult }[]) {
+		const latest = builds.findLast(({ result }) => result.ok);
+		const artifactId = latest?.result.artifactId;
+		if (!er || !artifactId || latest?.tool !== er.docs.toolName) return undefined;
+		const stored = yield* (yield* ArtifactStorage).read(artifactId, "document");
+		const document = Predicate.isObject(stored?.data) ? stored.data : undefined;
+		if (document?.["type"] !== er.type) return undefined;
+		return (yield* er.decode({ spec: document["spec"] })).spec;
+	},
+	Effect.catchCause((cause) =>
+		Cause.hasInterrupts(cause)
+			? Effect.interrupt
+			: Effect.as(
+					Effect.logWarning("Studio could not read the saved ER diagram.", cause),
+					undefined,
+				),
+	),
+);
 
 /**
  * Builds a change that only restates cardinalities from the stored diagram, without the model: it
  * may refuse such a change or put it on the wrong ends. Undefined leaves the turn to the model.
  */
 export const editSavedErDiagram = Effect.fn("playground.chat.erEdit")(
-	function* (
-		builds: readonly { readonly tool: string; readonly result: StudioRequestResult }[],
-		userMessages: readonly string[],
-	) {
-		const latest = builds.findLast(({ result }) => result.ok);
-		const artifactId = latest?.result.artifactId;
-		if (!er || !artifactId || latest?.tool !== er.docs.toolName) return undefined;
-		const stored = yield* storedErDocument(artifactId);
-		if (!stored) return undefined;
-		const { spec: document, issues } = removeExtraPrimaryKeys(stored, userMessages);
+	function* (stored: ErDocument | undefined, userMessages: readonly string[]) {
+		if (!er || !stored) return undefined;
+		const typed = correctFieldTypes(stored, undefined, userMessages);
+		const { spec: document, issues: keyIssues } = removeExtraPrimaryKeys(typed.spec, userMessages);
+		const issues = [...typed.issues, ...keyIssues];
 		const diagram = withStatedCardinalities(userMessages, normalizeEr(document));
 		if (!diagram || !joinsFewPairs(diagram)) return undefined;
 

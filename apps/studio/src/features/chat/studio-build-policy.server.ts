@@ -25,6 +25,7 @@ import { type BuildIssue } from "@sketchi/diagrams/build/build-issue";
 import { placeNodeLogos, type OfferedLogo } from "@sketchi/diagram-generation/offered-logos";
 import { type Effect } from "effect";
 
+import { correctFieldTypes } from "./er-field-types.server";
 import { CORRECTED_KEY_PATH, DRAWN_MARKS, rowCount } from "./er-reply.server";
 import {
 	isPlural,
@@ -403,7 +404,11 @@ function correctCardinalities(
 export function makeStudioErToolExecutor<E, R>(
 	family: ErFamily,
 	buildErDiagram: (input: unknown) => Effect.Effect<BuildErResult, E, R>,
-	options: { readonly turn?: StudioBuildTurn; readonly userMessages?: readonly string[] } = {},
+	options: {
+		readonly turn?: StudioBuildTurn;
+		readonly userMessages?: readonly string[];
+		readonly savedErDiagram?: ErDiagram | undefined;
+	} = {},
 ) {
 	const userMessages = options.userMessages ?? [];
 	const statedAsJson = statedRelationships(userMessages);
@@ -412,13 +417,17 @@ export function makeStudioErToolExecutor<E, R>(
 		build: buildErDiagram,
 		rejected: (issue) => ({ ok: false, status: "quality_failed", issues: [issue] }),
 		ground: (input) => {
-			const keyed = removeExtraPrimaryKeys(input.spec, userMessages);
+			const typed = correctFieldTypes(input.spec, options.savedErDiagram, userMessages);
+			const keyed = removeExtraPrimaryKeys(typed.spec, userMessages);
 			const corrected = correctCardinalities(
 				{ ...input, spec: keyed.spec },
 				userMessages,
 				statedAsJson,
 			);
-			return { input: corrected.input, issues: [...keyed.issues, ...corrected.issues] };
+			return {
+				input: corrected.input,
+				issues: [...typed.issues, ...keyed.issues, ...corrected.issues],
+			};
 		},
 		operation: family.operation,
 		...(options.turn ? { turn: options.turn } : {}),
