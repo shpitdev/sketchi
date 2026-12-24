@@ -35,6 +35,13 @@ const ONE_OR_MANY = spaced(
 	),
 );
 const ZERO_OR_MANY = oneOf(String.raw`(?:zero|0)[\s-]or[\s-](?:many|more)`, String.raw`0\.\.[*n]`);
+const ANY_COUNT = oneOf(EXACTLY_ONE, ZERO_OR_ONE, ONE_OR_MANY, ZERO_OR_MANY, "one", "many");
+const countNamed = (words: string): ErCardinality => {
+	if (isNamedAs(words, oneOf("one", EXACTLY_ONE))) return "one";
+	if (isNamedAs(words, ZERO_OR_ONE)) return "zero-or-one";
+	if (isNamedAs(words, ONE_OR_MANY)) return "one-or-many";
+	return isNamedAs(words, ZERO_OR_MANY) ? "zero-or-many" : "many";
+};
 const VERB = spaced(
 	oneOf(
 		"ha(?:s|ve|ving)",
@@ -77,7 +84,7 @@ const PRESERVE_START =
 	/^(?:(?:please|also|and|but|while) )*(?:keep(?:ing)?|leav(?:e|ing)|preserv(?:e|ing)|retain(?:ing)?|(?:do not|don['’]t|without) (?:chang|touch|alter|modify|affect)(?:e|ing)?)(?= )/u;
 const STAYS = /^(?:everything|all|both|the|every|each)\b.* (?:stays?|remains?) /u;
 const PRESERVE_WORDS = new Set(
-	"a the its their all both each every any anything everything other others else rest remaining existing current two three four five and or of in on for with as well including is it they are them this these those that exactly completely entirely same unchanged intact untouched alone must should stay stays remain remains entity entities table tables relationship relationships link links cardinality cardinalities direction directions label labels name names type types field fields column columns key keys foreign primary constraint constraints diagram title @table @column @label".split(
+	"a the its their all both each every any anything everything other others else rest remaining existing current two three four five and or of in on for with as well including is it they are them this these those that exactly completely entirely same unchanged intact untouched alone must should stay stays remain remains entity entities table tables relationship relationships link links cardinality cardinalities direction directions label labels name names type types field fields column columns key keys foreign primary constraint constraints nullability specified stated given requested described listed diagram title @table @column @label".split(
 		" ",
 	),
 );
@@ -152,6 +159,13 @@ function labelVerb(label: string | undefined): string | undefined {
 	const isKnown = [verb, `${verb}s`].some((form) => new RegExp(`^${VERB}$`, "iu").test(form ?? ""));
 	return verb && !isKnown ? `${verb}s?` : undefined;
 }
+
+/** What "reviewer", "reviews" and "reviewed by" have in common. */
+const rootOf = (word: string) =>
+	word
+		.toLowerCase()
+		.replace(/[\s_-]+by$/u, "")
+		.replace(/(?:[eo]rs?|e[sd]?|s|ing)$/u, "");
 
 /** The noun for whoever does what a verb says, as "manager" for "manages", without its ending. */
 const stemOf = (word: string) => word.toLowerCase().replace(/(?:e|er|or)$/u, "");
@@ -379,7 +393,7 @@ function sentenceForms(diagram: ErDiagram) {
 			: []),
 		...(roleNames.length > 0 ? [wholeName(oneOf(...roleNames))] : []),
 	);
-	const statement = String.raw`(?:each|every|any|an?)\s+(?<subject>${entity})\s+${adverbs}${verb}\s+(?:(?<one>${EXACTLY_ONE})|(?<optional>${ZERO_OR_ONE})|(?<oneOrMany>${ONE_OR_MANY})|(?<zeroOrMany>${ZERO_OR_MANY})|many)\s+(?<object>${object})${via}`;
+	const statement = String.raw`(?:each|every|any|an?)\s+(?<subject>${entity})\s+${adverbs}${verb}\s+(?:(?<one>${EXACTLY_ONE})|(?<optional>${ZERO_OR_ONE})|(?<oneOrMany>${ONE_OR_MANY})|(?<zeroOrMany>${ZERO_OR_MANY})|many)\s+(?<object>${object})${via}(?:\s+as\s+(?:(?:an?|the|its|their)\s+)?(?<actingAs>${WORD}))?`;
 	const mark = String.raw`(?:${CIRCLE_AND_BAR}|${ZERO_OR_ONE}|(?<one>${SINGLE_BAR}|${EXACTLY_ONE}))\s+(?:at|on)\s+(?:the\s+)?(?<entity>${entity})(?:\s+(?:end|side))?`;
 	const counted = String.raw`${oneOf(EXACTLY_ONE, ZERO_OR_ONE, ONE_OR_MANY, ZERO_OR_MANY)}\s+${object}`;
 	const perCount = String.raw`(?:there (?:is|are|must be|should be)\s+)?(?<counted>${oneOf(EXACTLY_ONE, ZERO_OR_ONE, ONE_OR_MANY, ZERO_OR_MANY, "many")}\s+${object})\s+(?:per|for\s+(?:each|every))\s+(?<subject>${entity})`;
@@ -444,7 +458,7 @@ function sentenceForms(diagram: ErDiagram) {
 	);
 	const directed = "(?:going|running|pointing|directed|represented|drawn|shown|modell?ed|depicted)";
 	const directions = `${oneOf(
-		`(?:represent|draw|show|model|depict) ${line}(?: (?:as )?${directed})?`,
+		`(?:represent|draw|show|model|depict|${KEEP}) ${line}(?: (?:as )?${directed})?`,
 		`${line} (?:goes|runs|points|(?:(?:must|should) )?(?:go|run|point|be ${directed})|is ${directed})`,
 		`(?:make|have) ${line} (?:go|run|point)`,
 		`(?:change|set|make|${KEEPING}) (?:the |its )?(?:(?:relationship|${label}) )?direction(?: of ${line})?(?: to| as)?(?: (?:be|go|run))?`,
@@ -452,6 +466,13 @@ function sentenceForms(diagram: ErDiagram) {
 		`add ${article}relationship${labeled}`,
 		directed,
 	)} ${unnamed(direction)}${labeled}`;
+	const endCount = (which: "first" | "second") =>
+		String.raw`(?:(?:an?|the|its) )?(?<${which}End>from|to)[\s-]?(?:(?:end|side)[\s-])?cardinality(?::| (?:of|is|as|=))? (?<${which}Count>${ANY_COUNT})`;
+	const directedCounts = `(?:(?:represent|draw|show|model|depict|change|update|set|make|add|${KEEPING}) (?:(?:just|only) )?)?${oneOf(
+		"(?:it|this|that)",
+		`(?:the )?(?<link>${label})(?: (?:relationship|link|line))?`,
+		`(?:the|this|that|an?|one) (?:relationship|link|line|arrow|connection)(?: (?:labell?ed|called|named) (?<calledBefore>${WORD}))?`,
+	)}(?: (?:as )?${directed})? ${direction}(?: (?:labell?ed|called|named) (?<calledAfter>${WORD}))?,? (?:with|having|using) ${endCount("first")}(?:(?:,? and|,)(?: with)? ${endCount("second")})?(?:(?:,? (?:and|but|while)|[,;]) (?<rest>.+?))?`;
 	const linkedAs = "(?::| so(?: that)?| as| at| to| with)?";
 	const named = `(?:(?:add|change|update|make|set|fix|${KEEP}) (?:just |only )?(?:the )?|add (?:an?|the) (?:new )?relationship (?:labell?ed|called|named) )(?<link>${label})(?: relationship)?(?: back)?${linkedAs}`;
 	const keepLead = oneOf(
@@ -475,7 +496,7 @@ function sentenceForms(diagram: ErDiagram) {
 	const unchanged = `(?: (?:unchanged|the same|as (?:is|they are))(?:(?:,? as well as|,(?: and)?) ${keptThings})?)?`;
 	const renamed = String.raw`(?!${entity})${WORD}`;
 	const keepRequests = [
-		`(?:do not|don't) ${EDIT}(?:(?:,? or|,) ${EDIT}){0,4} (?:any )?(?:(?:other|more|extra|new) )?${PARTS}(?:(?:,? (?:or|and)|,) ${PARTS})*`,
+		`(?:(?:do not|don't) ${EDIT}(?:(?:,? or|,) ${EDIT}){0,4} (?:any )?|add no )(?:(?:other|more|extra|new|additional|further) )?${PARTS}(?:(?:,? (?:or|and)|,) ${PARTS})*`,
 		String.raw`(?:keep|leave|preserve|retain) ${keptThings}${unchanged}`,
 		keepForeignKey,
 		`(?:do not|don't) change ${keptThings}`,
@@ -556,6 +577,7 @@ function sentenceForms(diagram: ErDiagram) {
 			`${keepLead} ${statements}(?:(?:, (?:and )?| and (?!${entity}))${keptThings}${unchanged})?`,
 			"[.;!]*",
 		),
+		directedCounts: whole(directedCounts, "[.;!]*"),
 		perCount: new RegExp(spaced(perCount), "giu"),
 		markedPair: whole(
 			`${override}(?:(?:keep|change|set|put|draw|show) )?(?:the (?:exact )?(?:marker positions|markers|cardinalities)(?::| to)? )?${unnamed(mark)}(?:,(?: and)?| and) ${unnamed(mark)}`,
@@ -683,16 +705,74 @@ function requestAfterStatements(sentence: string, forms: ReturnType<typeof sente
 	if (!isWhole || !statements) return undefined;
 	const request = sentence.slice(tail.index + tail[0].length);
 	const after = statementsIn(request, forms);
+	const [link] = statements.map((statement) => statement.link);
 	// Counts on both sides of a request may be about different things.
-	return after && (statements.length === 0 || after.length === 0)
+	return after &&
+		(statements.length === 0 ||
+			after.length === 0 ||
+			(link && [...statements, ...after].every((statement) => statement.link === link)))
 		? { statements: [...statements, ...after], request }
 		: undefined;
+}
+
+/** What "Represent A from B.c to D.e with from cardinality ... and to cardinality ..." states. */
+function directedCountsIn(
+	sentence: string,
+	forms: ReturnType<typeof sentenceForms>,
+): readonly Statement[] | undefined {
+	if (!/cardinality/iu.test(sentence)) return undefined;
+	const groups = forms.directedCounts.exec(sentence)?.groups;
+	if (!groups) return undefined;
+	const { diagram } = forms;
+	const { start = "", finish = "", firstEnd, firstCount, secondEnd, secondCount, rest } = groups;
+	if (firstEnd?.toLowerCase() === secondEnd?.toLowerCase()) return undefined;
+	const names = [groups["link"], groups["calledBefore"], groups["calledAfter"]].filter(
+		(name) => name !== undefined,
+	);
+	const found = diagram.relationships.flatMap((link) => {
+		const runs = (from: string, to: string) =>
+			isEndNamed(diagram, from, start) && isEndNamed(diagram, to, finish);
+		const isForward = runs(link.from, link.to);
+		const hasNames = names.every((name) => link.label && isNamedAs(name, namePattern(link.label)));
+		return hasNames && isForward !== runs(link.to, link.from) ? [{ link, isForward }] : [];
+	});
+	const [match, ...others] = found;
+	if (!match || others.length > 0) return undefined;
+	const { link, isForward } = match;
+	const isOneTable = entityAt(diagram, link.from) === entityAt(diagram, link.to);
+	const holdingEnd = isOneTable ? selfReferringEnd(diagram, link) : undefined;
+	if (isOneTable && !holdingEnd) return undefined;
+	const counts = [
+		{ named: firstEnd, count: firstCount },
+		{ named: secondEnd, count: secondCount },
+	].flatMap(({ named, count }): Statement[] => {
+		if (!named || !count) return [];
+		const [end, other] =
+			(named.toLowerCase() === "from") === isForward
+				? (["from", "to"] as const)
+				: (["to", "from"] as const);
+		return [
+			{
+				link,
+				subject: parseErEnd(link[other]).entity,
+				object: parseErEnd(link[end]).entity,
+				cardinality: countNamed(count),
+				marked: false,
+				counts: holdingEnd && (end === holdingEnd ? "holding" : "referred"),
+			},
+		];
+	});
+	if (rest === undefined || forms.isPreserving(rest) || forms.keepRequest.test(rest)) return counts;
+	const more = directedCountsIn(rest, forms);
+	return more && [...counts, ...more];
 }
 
 function statementsInWhole(
 	written: string,
 	forms: ReturnType<typeof sentenceForms>,
 ): readonly Statement[] | undefined {
+	const directed = directedCountsIn(written, forms);
+	if (directed) return directed;
 	const sentence = separateStatements(written, forms);
 	if (forms.markedPair.test(sentence)) {
 		const [first, second] = [...sentence.matchAll(forms.mark)].map(({ groups }) => ({
@@ -718,6 +798,7 @@ function statementsInWhole(
 	if (!forms.statements.test(sentence) && !forms.keptStatements.test(sentence))
 		return forms.request.test(sentence) || forms.isAboutKeys(sentence) ? [] : undefined;
 	const { diagram } = forms;
+	const label = forms.namedLink.exec(sentence)?.groups?.["link"];
 	const statements = [...sentence.matchAll(forms.statement)].map(({ groups = {} }) => {
 		const { may, one, optional, oneOrMany, zeroOrMany } = groups;
 		const cardinality = one
@@ -737,16 +818,19 @@ function statementsInWhole(
 			groups["doing"],
 			groups["verb"],
 			groups["via"],
+			groups["actingAs"],
 		].join("|");
 		if (!forms.placed.has(words)) forms.placed.set(words, placeStatement(groups, diagram));
 		const placed = forms.placed.get(words);
 		// "may have exactly one" can mean either.
-		const isClear = placed && !(may && (one || oneOrMany));
+		const isClear =
+			placed &&
+			!(may && (one || oneOrMany)) &&
+			(!groups["actingAs"] || placed.link || label !== undefined);
 		return isClear ? ({ ...placed, cardinality, marked: false } as const) : undefined;
 	});
 	const placed = statements.filter((statement) => statement !== undefined);
 	if (placed.length < statements.length) return undefined;
-	const label = forms.namedLink.exec(sentence)?.groups?.["link"];
 	return label === undefined ? withSharedLink(placed) : linkedByLabel(placed, label, diagram);
 }
 
@@ -792,7 +876,7 @@ function placeStatement(
 	groups: Readonly<Record<string, string | undefined>>,
 	diagram: ErDiagram,
 ): Pick<Statement, "subject" | "object" | "link" | "counts"> | undefined {
-	const { subject = "", passive, via } = groups;
+	const { subject = "", passive, via, actingAs } = groups;
 	const verb = groups["labelVerb"] ?? groups["doing"] ?? passive;
 	const { written, isOneTable } = countedRows(groups["object"] ?? "", subject, diagram);
 	let counts: SelfRow | undefined;
@@ -838,6 +922,23 @@ function placeStatement(
 		);
 		if (labelled.length === 0) return undefined;
 		if (labelled.length === 1) links.push(...labelled);
+	}
+	if (actingAs !== undefined) {
+		// "Each Employee has many Employees as manager" can count either rows.
+		if (isOneTable) return undefined;
+		const keys = foreignKeyRoles(diagram);
+		const played = diagram.relationships.filter(
+			(relationship) =>
+				joins(diagram, relationship, [subject, object]) &&
+				(rootOf(relationship.label ?? "") === rootOf(actingAs) ||
+					keys.some(
+						({ name, owner, field }) =>
+							rootOf(name) === rootOf(actingAs) &&
+							relationshipOf(diagram, owner, field) === relationship,
+					)),
+		);
+		if (played.length > 1) return undefined;
+		links.push(...played);
 	}
 	if (isOneTable && counts === undefined) counts = rowsMeant(groups, diagram);
 	const [link] = links;
@@ -1429,6 +1530,7 @@ export function withStatedCardinalities(
 	const statements = sentences.flatMap((sentence) => sentence.statements ?? []);
 	if (asksForMore || statements.length === 0) return undefined;
 	if (statements.some(({ cardinality }) => cardinality === "many")) return undefined;
+	if (relationshipsToTurn(messages.slice(-1), diagram).size > 0) return undefined;
 
 	const edits = diagram.relationships.map((relationship) => {
 		const [from, to] = [entityAt(diagram, relationship.from), entityAt(diagram, relationship.to)];
