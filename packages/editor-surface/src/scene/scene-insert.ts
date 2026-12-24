@@ -5,10 +5,12 @@ import { withLabelsOnArrows } from "./arrow-labels";
 import {
 	isOnOneParticipant,
 	isRouted,
+	isSelfLoop,
 	joinedBy,
-	soleBarOfLoop,
+	loopHeldBy,
 	redrawnCopy,
 	selfCallCopy,
+	soleBarOfLoop,
 	withArrowListed,
 } from "./attached-arrows";
 import { takenIds, unusedId, withAdded, withParts } from "./scene-edits";
@@ -123,13 +125,15 @@ export interface Inserted {
 
 /**
  * Adds a copy of the fragment, moved by `offset`. When it came `from` this same drawing, a
- * connector whose shape was not copied joins the original shape again.
+ * connector whose shape was not copied joins the original shape again. A loop copied without one
+ * of its two bars does so only when `isCutPutBack`.
  */
 export function insertFragment(
 	scene: DrawingScene,
 	fragment: DrawingScene,
 	offset: CanvasPoint,
 	from: DrawingScene | undefined,
+	isCutPutBack: boolean,
 ): Inserted {
 	const { group, ids } = renaming(scene, fragment.elements, from !== undefined);
 	const { files, renamed } = withFiles(scene.files, fragment);
@@ -137,15 +141,12 @@ export function insertFragment(
 	const rejoined = new Map<string, SceneElement>();
 
 	const leavesBarBehind = (arrow: SceneElement) => {
-		if (!from || !isRouted(arrow)) return false;
-		if (soleBarOfLoop(from, arrow)) return true;
+		if (!from || isCutPutBack) return false;
 		const joined = joinedBy(from, arrow);
-		const isDuplicate = elementById(scene, arrow.id) !== undefined;
-		return (
-			isDuplicate &&
-			isOnOneParticipant(joined) &&
-			ids.has(joined.start!.id) !== ids.has(joined.end!.id)
-		);
+		const { end, start } = joined;
+		if (!isSelfLoop(arrow, joined)) return false;
+		if (!start || !end) return true;
+		return isOnOneParticipant(joined) && ids.has(start.id) !== ids.has(end.id);
 	};
 
 	const bindingFor = (arrow: SceneElement, end: "end" | "start", keepsOriginals: boolean) => {
@@ -194,8 +195,12 @@ export function insertFragment(
 	for (const [id, original] of rejoined) {
 		const copy = elementById(next, id)!;
 		const was = joinedBy(from!, original);
+		const bar = soleBarOfLoop(from!, original);
+		const barNow = bar && elementById(next, bar.id);
 		const loop = selfCallCopy(next, copy, original, was);
-		const redrawn = loop?.arrow ?? redrawnCopy(next, copy, original, was, offset);
+		const redrawn = barNow
+			? loopHeldBy(copy, original, bar, barNow)
+			: (loop?.arrow ?? redrawnCopy(next, copy, original, was, offset));
 		const joins = joinedBy(next, redrawn);
 		const shapes = new Set([joins.start, joins.end].flatMap((shape) => (shape ? [shape.id] : [])));
 		next = withArrowListed(

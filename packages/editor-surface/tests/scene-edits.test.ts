@@ -465,7 +465,7 @@ describe("cutting part of a drawing and pasting it back", () => {
 	it.each(parts.map(({ id }) => id))("loses nothing with %s", (id) => {
 		const gone = deletedWith(scene, new Set([id]));
 		const left = deleteElements(scene, new Set([id]));
-		const back = insertFragment(left, fragmentOf(scene, gone), { x: 24, y: 24 }, scene);
+		const back = insertFragment(left, fragmentOf(scene, gone), { x: 24, y: 24 }, scene, true);
 		const idsOf = ({ elements }: DrawingScene) => elements.map((element) => element.id).toSorted();
 		expect(idsOf(back.scene)).toEqual(idsOf(scene));
 		expect(elementById(back.scene, id)).toBeDefined();

@@ -63,6 +63,7 @@ export const EditorModel = Schema.Struct({
 		Schema.Struct({
 			fragment: DrawingScene,
 			from: DrawingScene,
+			leftByCut: Schema.NullOr(DrawingScene),
 			pastes: Schema.Finite,
 			text: Schema.String,
 		}),

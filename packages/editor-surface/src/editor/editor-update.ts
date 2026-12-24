@@ -248,9 +248,10 @@ function inserted(
 	fragment: DrawingScene,
 	offset: Position,
 	from: DrawingScene | undefined,
+	isCutPutBack: boolean,
 	props: EditorProps,
 ): EditorModel {
-	const { ids, scene } = insertFragment(model.present, fragment, offset, from);
+	const { ids, scene } = insertFragment(model.present, fragment, offset, from, isCutPutBack);
 	if (ids.length === 0) return model;
 	const placed = edited(settled(model), reframed(scene, new Set(ids)));
 	const unlocked = ids.filter((id) => !isLocked(elementById(placed.present, id)!));
@@ -261,7 +262,7 @@ export function duplicated(model: EditorModel, props: EditorProps): EditorModel 
 	if (model.selection.length === 0) return model;
 	const { present } = model;
 	const fragment = fragmentOf(present, copiedIds(present, new Set(model.selection)));
-	return inserted(model, fragment, { x: PASTE_STEP, y: PASTE_STEP }, present, props);
+	return inserted(model, fragment, { x: PASTE_STEP, y: PASTE_STEP }, present, false, props);
 }
 
 const middleOfView = (model: EditorModel): Position =>
@@ -277,7 +278,7 @@ export function pasted(model: EditorModel, text: string, props: EditorProps): Ed
 		const pastes = clipboard.pastes + 1;
 		const next = { ...model, clipboard: { ...clipboard, pastes } };
 		const offset = { x: pastes * PASTE_STEP, y: pastes * PASTE_STEP };
-		return inserted(next, clipboard.fragment, offset, clipboard.from, props);
+		return inserted(next, clipboard.fragment, offset, clipboard.from, isGoneSinceCut(model), props);
 	}
 	const opened = readDrawing(text);
 	if (opened) {
@@ -288,7 +289,7 @@ export function pasted(model: EditorModel, text: string, props: EditorProps): Ed
 		if (!box) return withNotice(model, lost ?? "There is nothing to paste.", true);
 		const { x, y } = middleOfBox(box);
 		const offset = { x: Math.round(middle.x - x), y: Math.round(middle.y - y) };
-		return inserted(noticed, scene, offset, undefined, props);
+		return inserted(noticed, scene, offset, undefined, false, props);
 	}
 	const words = text.replaceAll("\r\n", "\n").replaceAll(/^(?:[ \t]*\n)+|\s+$/gu, "");
 	if (words === "") return model;
@@ -316,15 +317,44 @@ export function replacedBy(
 	);
 }
 
-/** Keeps what a paste here needs. A cut also keeps the connectors that go with its shapes. */
-export function rememberingCopy(model: EditorModel, text: string, isCut: boolean): EditorModel {
+const remembering = (
+	model: EditorModel,
+	text: string,
+	ids: ReadonlySet<string>,
+	leftByCut: DrawingScene | null,
+): EditorModel => ({
+	...model,
+	clipboard: {
+		fragment: fragmentOf(model.present, ids),
+		from: model.present,
+		leftByCut,
+		pastes: 0,
+		text,
+	},
+});
+
+export function copied(model: EditorModel, text: string): EditorModel {
 	const { present, selection } = model;
 	const selected = new Set(selection.length > 0 ? selection : present.elements.map(({ id }) => id));
-	const ids = isCut ? deletedWith(present, selected) : copiedIds(present, selected);
-	return {
-		...model,
-		clipboard: { fragment: fragmentOf(present, ids), from: present, pastes: 0, text },
-	};
+	return remembering(model, text, copiedIds(present, selected), null);
+}
+
+/** Unlike a copy, a cut also keeps the connectors that go with its shapes. */
+export function cut(model: EditorModel, text: string): EditorModel {
+	const left = deleted(model);
+	const ids = deletedWith(model.present, new Set(model.selection));
+	return { ...left, clipboard: remembering(model, text, ids, left.present).clipboard };
+}
+
+function isGoneSinceCut({ clipboard, past, present }: EditorModel): boolean {
+	if (!clipboard?.leftByCut) return false;
+	const { fragment, leftByCut } = clipboard;
+	const scenes = [...past, present];
+	const lastWithIt = scenes.findLastIndex((scene) =>
+		fragment.elements.some(({ id }) => elementById(scene, id)),
+	);
+	const isCutForgotten = lastWithIt === -1 && past.length === HISTORY_LIMIT;
+	return isCutForgotten || scenes.slice(lastWithIt + 1).includes(leftByCut);
 }
 
 function connectedBetween(model: EditorModel, sourceId: string, targetId: string): EditorModel {
