@@ -1,4 +1,5 @@
 import "@tanstack/react-start/server-only";
+import { requestedWorkflow } from "@sketchi/diagrams/families/flowchart/coverage/requested-workflow";
 import { Effect, Schema, Stream } from "effect";
 import { AgUi, AgUiSchema, Chat, IdGenerator, LanguageModel, Prompt } from "effect/ai";
 import { Sse } from "effect/encoding";
@@ -77,7 +78,7 @@ const handle = Effect.fn("playground.http.chat")(function* (request: Request) {
 			(logo) => !named.some((known) => known.slug === logo.slug),
 		),
 	];
-	const turn = yield* makeStudioBuildTurn();
+	const turn = yield* makeStudioBuildTurn(requestedWorkflow(users.map(messageText)));
 	const toolkit = yield* makeStudioFamilyTools({ turn, logos, request: messageText(users.at(-1)) });
 	const chat = yield* Chat.fromPrompt(Prompt.concat(studioSystemPrompt(logos), compact));
 	const events = studioReplyStream({

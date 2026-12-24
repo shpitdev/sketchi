@@ -268,7 +268,7 @@ export const runDiagramGenerationWithPolicy = Effect.fn("diagramGeneration.runWi
 				});
 				return { _tag: "Failed", diagnostics: failed.diagnostics } as const;
 			}
-			const repaired = enforceCandidateRequestRequirements(repairResult.success, request);
+			const repaired = enforceCandidateRequestRequirements(repairResult.success, request, latest);
 			const outcome = isAcceptedCandidate(repaired) ? "succeeded" : "failed";
 			yield* recordMetric(generationRepairs, 1, {
 				operation: "generate",

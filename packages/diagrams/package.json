@@ -128,6 +128,10 @@
 			"types": "./src/families/flowchart/fixtures/crossing-fixtures.ts",
 			"default": "./dist/families/flowchart/fixtures/crossing-fixtures.js"
 		},
+		"./families/flowchart/coverage/requested-workflow": {
+			"types": "./src/families/flowchart/coverage/requested-workflow.ts",
+			"default": "./dist/families/flowchart/coverage/requested-workflow.js"
+		},
 		"./families/flowchart/document/diagram-from-document": {
 			"types": "./src/families/flowchart/document/diagram-from-document.ts",
 			"default": "./dist/families/flowchart/document/diagram-from-document.js"

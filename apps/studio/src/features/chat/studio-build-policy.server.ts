@@ -5,6 +5,7 @@ import {
 	type BuildFlowchartResult,
 	type BuildFlowchartToolInput,
 } from "@sketchi/diagrams/families/flowchart/build";
+import { drawnAsRequested } from "@sketchi/diagrams/families/flowchart/coverage/requested-workflow";
 import { resolveFlowchartReferences } from "@sketchi/diagrams/families/flowchart/document/references";
 import "@tanstack/react-start/server-only";
 
@@ -177,7 +178,11 @@ export function makeStudioFlowchartToolExecutor<E, R>(
 		decode: flowchartBuild.decode,
 		build: (input) => buildFlowchart(request ? { ...(input as object), request } : input),
 		rejected: (issue) => ({ ok: false, status: "quality_failed", issues: [issue] }),
-		ground: (input) => groundFlowchart(input, logos),
+		ground: (input) =>
+			groundFlowchart(
+				{ ...input, spec: drawnAsRequested(options.turn?.requested, input.spec) },
+				logos,
+			),
 		reopen: {
 			misses: mayNeedRebuild,
 			open: withRebuildHints(REBUILD_HINTS),
