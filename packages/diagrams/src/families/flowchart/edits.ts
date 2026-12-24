@@ -397,8 +397,11 @@ interface EditSession {
 	readonly notes: string[];
 	readonly bridges: Set<Edge>;
 	readonly added: Set<Edge>;
-	/** Edges that went away with a removed node; also disconnecting one is not a mistake. */
-	readonly removedWithNode: Set<string>;
+	/**
+	 * Edges that went away with a removed node, each with the edge that joined its neighbours.
+	 * Disconnecting one is not a mistake, and disconnecting both drops the joining edge.
+	 */
+	readonly removedWithNode: Map<string, Edge | undefined>;
 }
 
 type SetEdit = Extract<FlowchartEdit, { op: "set" }>;
@@ -572,7 +575,7 @@ function removeNode(session: EditSession, id: string): void {
 			};
 	}
 	const at = state.edges.findIndex((edge) => edge === inEdge);
-	for (const edge of [...into, ...out]) session.removedWithNode.add(pairKey(...ends(edge)));
+	for (const edge of [...into, ...out]) session.removedWithNode.set(pairKey(...ends(edge)), joined);
 	state.edges = state.edges.filter((edge) => edge.source !== id && edge.target !== id);
 	if (joined) {
 		session.bridges.add(joined);
@@ -833,6 +836,14 @@ function applyConnect(
 	});
 }
 
+function dropUnwantedBridge(session: EditSession, removed: string): void {
+	const { state } = session;
+	const bridge = session.removedWithNode.get(removed);
+	session.removedWithNode.set(removed, undefined);
+	if (!bridge || [...session.removedWithNode.values()].includes(bridge)) return;
+	if (session.bridges.delete(bridge)) state.edges = state.edges.filter((edge) => edge !== bridge);
+}
+
 function applyDisconnect(
 	session: EditSession,
 	edit: Extract<FlowchartEdit, { op: "disconnect" }>,
@@ -845,7 +856,11 @@ function applyDisconnect(
 			for (const target of flowchartEdgeEndIds(to)) {
 				const existing = edgeIndex(state, source, target);
 				if (existing < 0) {
-					if (session.removedWithNode.has(pairKey(source, target))) continue;
+					const removed = pairKey(source, target);
+					if (session.removedWithNode.has(removed)) {
+						dropUnwantedBridge(session, removed);
+						continue;
+					}
 					session.issues.push({
 						code: "unknown_edit_target",
 						path: `${at}.edges[${edgeIndexAt}]`,
@@ -922,7 +937,7 @@ export function applyFlowchartEdits(
 		notes: [],
 		bridges: new Set(),
 		added: new Set(),
-		removedWithNode: new Set(),
+		removedWithNode: new Map(),
 	};
 	edits.forEach((edit, index) => {
 		const at = `edits[${index}]`;
