@@ -177,8 +177,8 @@ function imageUrlOf({ files }: DrawingScene, { fileId }: SceneElement): string {
 	return typeof url === "string" && url.startsWith("data:image/") ? url : "";
 }
 
-/** Paints a drawing the way Excalidraw does, from the elements it stores. */
-export const DrawingView = <M>(h: Html.H<M>, scene: DrawingScene) => {
+/** Paints a drawing the way Excalidraw does, from the elements it stores, but for the hidden one. */
+export const DrawingView = <M>(h: Html.H<M>, scene: DrawingScene, hiddenId: string | undefined) => {
 	const { elements } = scene;
 	const numbers = new Map(elements.map((element, index) => [element.id, index]));
 	const frames = elements.filter(isFrame);
@@ -207,7 +207,7 @@ export const DrawingView = <M>(h: Html.H<M>, scene: DrawingScene) => {
 			elements.map((element) =>
 				h.lazy(
 					Drawn,
-					element,
+					element.id === hiddenId ? { ...element, opacity: 0 } : element,
 					backgroundOf(scene),
 					element.type === "image" ? imageUrlOf(scene, element) : "",
 					clipOf(element),

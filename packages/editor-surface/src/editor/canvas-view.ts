@@ -1,6 +1,6 @@
 import type { Html } from "effect/ui/html";
 
-import { fontSizeOf, wrappedWords } from "../scene/label-layout";
+import { fontSizeOf } from "../scene/label-layout";
 import { selectedGroup } from "../scene/hit-test";
 import { editableText, namingElement } from "../scene/scene-edits";
 import {
@@ -20,6 +20,7 @@ import {
 	middleOfBox,
 } from "../scene/scene-elements";
 import { AttachCanvas } from "./attach-canvas";
+import { marginOf } from "./camera";
 import { DrawingView } from "./drawing-view";
 import { withGesture } from "./gesture-edits";
 import { Icon, IconButton, type IconName } from "./icon-view";
@@ -28,6 +29,7 @@ import { OverlayView } from "./overlay-view";
 import { CanvasRegion, RenameField } from "./editor-commands";
 import { EditorMessage as Message, type Pointer } from "./editor-messages";
 import { withDraftKept } from "./editor-update";
+import { renamePlacement } from "./rename-placement";
 import {
 	type Camera,
 	type EditorModel,
@@ -47,8 +49,6 @@ const TOOLS: readonly { readonly icon: IconName; readonly label: string; readonl
 	{ icon: "connector", label: "Connector", tool: "connector" },
 ];
 
-const RENAME_LEAST_WIDTH = 96;
-const RENAME_PADDING = 14;
 const PHONE_WIDTH = 620;
 
 const pointerOf = (payload: Html.PointerPayload): Pointer => ({
@@ -205,11 +205,16 @@ const SelectionBar = (h: H, model: EditorModel, scene: DrawingScene) => {
 		);
 };
 
-const RenameBox = (h: H, model: EditorModel, scene: DrawingScene) => {
-	const { camera, draft } = model;
+const renamedLabel = ({ draft }: EditorModel, scene: DrawingScene) => {
 	const element = draft && elementById(scene, draft.id);
-	if (!draft || !element) return undefined;
-	const label = isText(element) ? element : labelOf(scene, element.id);
+	return element && (isText(element) ? element : labelOf(scene, element.id));
+};
+
+const RenameBox = (h: H, model: EditorModel, scene: DrawingScene, props: EditorProps) => {
+	const { camera, draft, viewport } = model;
+	const element = draft && elementById(scene, draft.id);
+	if (!draft || !element || !viewport) return undefined;
+	const label = renamedLabel(model, scene);
 	const around = drawnBoxOf(element);
 	const isStroke = isArrow(element) || (isLine(element) && customShapeOf(element) !== "polygon");
 	const box = onScreen(
@@ -223,21 +228,29 @@ const RenameBox = (h: H, model: EditorModel, scene: DrawingScene) => {
 		camera,
 	);
 	// Phones zoom the whole page into a field with text smaller than 16px.
-	const smallest = (model.viewport?.width ?? 0) < PHONE_WIDTH ? 16 : 13;
-	const fontSize = Math.max(smallest, (label ? fontSizeOf(label) : 14) * camera.zoom);
-	const width = Math.max(RENAME_LEAST_WIDTH, box.width);
-	const lines = wrappedWords(draft.text, width - 2 * fontSize, fontSize).split("\n").length;
-	const height = Math.max(box.height, lines * fontSize * 1.35 + RENAME_PADDING);
+	const smallest = viewport.width < PHONE_WIDTH ? 16 : 13;
+	const { fontSize, height, left, mostHeight, top, width } = renamePlacement(
+		{
+			box,
+			fontSize: (label ? fontSizeOf(label) : 14) * camera.zoom,
+			growsWithText: isStroke || isText(element),
+			smallestFontSize: smallest,
+			text: draft.text,
+		},
+		viewport,
+		marginOf(props, viewport),
+	);
 	return h.textarea
 		.key("rename")
 		.ref(RenameField)
 		.class("sketchi-editor-rename")
-		.attrs({ "aria-label": "Label", enterkeyhint: "done", spellcheck: "true" })
+		.attrs({ "aria-label": "Label", enterkeyhint: "done", rows: "1", spellcheck: "true" })
 		.style({
 			fontSize: `${fontSize}px`,
-			height: `${height}px`,
-			left: `${box.x + box.width / 2 - width / 2}px`,
-			top: `${box.y + box.height / 2 - height / 2}px`,
+			left: `${left}px`,
+			maxHeight: `${mostHeight}px`,
+			minHeight: `${height}px`,
+			top: `${top}px`,
 			width: `${width}px`,
 		})
 		.value(draft.text)
@@ -322,7 +335,7 @@ const Surface = (h: H, model: EditorModel, scene: DrawingScene, props: EditorPro
 					h.g
 						.attr("transform", `scale(${camera.zoom}) translate(${-camera.x} ${-camera.y})`)
 						.children(
-							model.viewport !== null && DrawingView(h, scene),
+							model.viewport !== null && DrawingView(h, scene, renamedLabel(model, scene)?.id),
 							OverlayView(h, scene, draft ? [] : selection, gesture, camera.zoom),
 						),
 				),
@@ -354,7 +367,7 @@ export const CanvasView = (h: H, model: EditorModel, props: EditorProps) => {
 				.class("sketchi-editor-hidden")
 				.attrs({ "aria-live": "polite" })
 				.children(selectionText(scene, selection)),
-			RenameBox(h, model, scene),
+			RenameBox(h, model, scene, props),
 			!isReadOnly && h.lazy(ToolBar, model.tool),
 			!isPlain && HistoryBar(h, model, props),
 			!isPlain && ZoomBar(h, model.camera.zoom),

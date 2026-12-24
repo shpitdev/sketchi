@@ -332,9 +332,10 @@
 	border: 2px solid var(--editor-blueprint);
 	border-radius: var(--editor-r-sm);
 	color: var(--editor-ink);
+	field-sizing: content;
 	font-family: "Excalifont", cursive;
 	line-height: 1.35;
-	overflow: hidden;
+	overflow: hidden auto;
 	padding: 4px 6px;
 	position: absolute;
 	resize: none;
