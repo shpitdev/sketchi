@@ -3,6 +3,11 @@ import { Predicate } from "effect";
 /** A spec the model may still be writing, so any field can be missing or cut short. */
 export type WrittenSpec = Readonly<Record<string, unknown>>;
 
+export interface NamedPart {
+	readonly name: string;
+	readonly part: unknown;
+}
+
 /** The entries written so far of a field that holds parts, as a list or by id. */
 export function writtenParts(field: unknown): readonly unknown[] {
 	if (Array.isArray(field)) return field;

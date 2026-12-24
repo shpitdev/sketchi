@@ -7,13 +7,14 @@ import {
 	type FamilyBuildResult,
 } from "@sketchi/diagrams/family-registry";
 
+import type { NamedPart } from "@sketchi/diagrams/build/written-parts";
 import { Predicate, Result, Schema } from "effect";
 import {
 	FlowchartDocumentSchema,
 	type FlowchartDocument,
 } from "@sketchi/diagrams/families/flowchart/document/document-schemas";
 import { conversationTurns, turnsLeadingTo, type ContinuedTurns } from "./conversation-turns";
-import { flowchartChanges, partNameChanges, type DiagramChange } from "./diagram-changes";
+import { flowchartChanges, partChanges, type DiagramChange } from "./diagram-changes";
 import { EDIT_FLOWCHART_TOOL } from "./studio-model-result";
 import { type ChatMessage } from "@/features/chat/chat-message";
 import { artifactFileUrls } from "@/features/artifacts/artifact-view-client";
@@ -38,7 +39,7 @@ export interface DiagramToolPart {
 
 interface BuildTool {
 	readonly noun: string;
-	readonly toolLabels: (input: unknown) => readonly string[];
+	readonly namedParts: (input: unknown) => readonly NamedPart[];
 	readonly decodeResult: (output: unknown) => Result.Result<StudioBuildResult, unknown>;
 }
 
@@ -47,7 +48,7 @@ const BUILD_TOOLS = new Map<string, BuildTool>(
 		family.toolPart,
 		{
 			noun: family.docs.noun,
-			toolLabels: family.toolLabels,
+			namedParts: family.namedParts,
 			decodeResult: Schema.decodeUnknownResult(family.contracts.output),
 		},
 	]),
@@ -55,19 +56,19 @@ const BUILD_TOOLS = new Map<string, BuildTool>(
 const flowchart = familyForType("flowchart");
 BUILD_TOOLS.set(EDIT_FLOWCHART_PART, {
 	noun: flowchart.docs.noun,
-	toolLabels: editedNodeLabels,
+	namedParts: editedNodes,
 	decodeResult: Schema.decodeUnknownResult(flowchart.contracts.output),
 });
 
-/** The labels a streaming edit gives to nodes it adds or renames. */
-function editedNodeLabels(input: unknown): readonly string[] {
+/** The nodes a streaming edit adds or renames. */
+function editedNodes(input: unknown): readonly NamedPart[] {
 	const edits = Predicate.isObject(input) ? input["edits"] : undefined;
 	return (Array.isArray(edits) ? edits : []).flatMap((edit: unknown) => {
 		if (!Predicate.isObject(edit)) return [];
 		const nodes = edit["op"] === "insert" ? edit["node"] : edit["nodes"];
 		return Object.values(Predicate.isObject(nodes) ? nodes : {}).flatMap((node: unknown) => {
 			const label = Predicate.isObject(node) ? node["label"] : node;
-			return typeof label === "string" ? [label] : [];
+			return typeof label === "string" ? [{ name: label, part: node }] : [];
 		});
 	});
 }
@@ -95,6 +96,10 @@ export function sceneDrawing(scene: CanvasSpec) {
 	drawings.set(scene, drawing);
 	return drawing;
 }
+
+/** Charts write their title on the drawing itself. */
+export const drawsOwnTitle = ({ elements, title }: CanvasSpec) =>
+	elements.some((element) => element.type === "text" && element.text === title);
 
 function buildResultOf(part: DiagramToolPart): StudioBuildResult | undefined {
 	if (part.state !== "output-available") return undefined;
@@ -181,8 +186,8 @@ function changesBetween(before: DiagramToolPart, after: DiagramToolPart): readon
 	const [old, now] = [drawnFlowchart(before), drawnFlowchart(after)];
 	if (old && now) return flowchartChanges(old, now);
 	if (before.type !== after.type) return [];
-	const { toolLabels } = buildTool(after);
-	return partNameChanges(toolLabels(before.input), toolLabels(after.input));
+	const { namedParts } = buildTool(after);
+	return partChanges(namedParts(before.input), namedParts(after.input));
 }
 
 export function deriveBuildState(options: {
@@ -246,9 +251,9 @@ export function deriveBuildState(options: {
 		activeNoun: activePart && buildTool(activePart).noun,
 		incomingParts: activePart
 			? buildTool(activePart)
-					.toolLabels(activePart.input)
-					.map((label) => label.trim())
-					.filter((label) => label.length > 0)
+					.namedParts(activePart.input)
+					.map(({ name }) => name.trim())
+					.filter((name) => name.length > 0)
 					.slice(0, 24)
 			: [],
 		failures,

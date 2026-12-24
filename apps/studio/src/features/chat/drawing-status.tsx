@@ -56,12 +56,10 @@ export function VersionCard({
 				Version {number}
 				<span className="studio__version-state">{isShown ? "On canvas" : "Show"}</span>
 			</button>
-			{changes === undefined ? (
-				<p className="studio__version-title">{title}</p>
-			) : changes.length > 0 ? (
+			{changes && changes.length > 0 ? (
 				<ChangeList changes={changes} />
 			) : (
-				<p className="studio__version-title">Nothing visible changed.</p>
+				<p className="studio__version-title">{title}</p>
 			)}
 		</div>
 	);
