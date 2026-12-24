@@ -1,8 +1,11 @@
 import "@tanstack/react-start/server-only";
 import type { BuildIssue } from "@sketchi/diagrams/build/build-issue";
+import { familyForType } from "@sketchi/diagrams/family-registry";
 import { Effect, Stream } from "effect";
 import { Response } from "effect/ai";
 import type { StudioTurnOutcome } from "./studio-build-tool.server";
+
+const ER_TOOL = familyForType("er").docs.toolName;
 
 export const STUDIO_RAN_OUT_REPLY =
 	"I ran out of room before I could finish this diagram. Try again, or ask for a smaller diagram.";
@@ -88,6 +91,7 @@ export function studioReplyStream<E, R>(options: {
 				const placed = new Set<string>();
 				let text = "";
 				let calledTool = false;
+				let isLive = false;
 				return options.run().pipe(
 					Stream.mapEffect((part) =>
 						Effect.gen(function* () {
@@ -96,16 +100,30 @@ export function studioReplyStream<E, R>(options: {
 								part.type === "text-delta" ||
 								part.type === "text-end"
 							) {
-								held.push(part);
+								if (part.type === "text-start") {
+									const turn = yield* options.outcome;
+									isLive = turn.saved && !turn.drawn;
+								}
 								if (part.type === "text-delta") text += part.delta;
+								if (isLive) return [part];
+								held.push(part);
 								return [];
 							}
 							if (part.type === "tool-call") calledTool = true;
-							// The step's text stays held until its reply is decided, but a tool card
-							// must follow the text written before it. Open that text's message
-							// now, empty, so the card attaches below it; its content comes at the
-							// step's end, or the message closes empty and the reply follows.
 							if (part.type === "tool-params-start" || part.type === "tool-call") {
+								// Only an ER build rewrites the text before its call.
+								const turn = yield* options.outcome;
+								if (part.name !== ER_TOOL && !turn.drawn) {
+									const before = held.filter(
+										(block) => !(block.type === "text-start" && placed.has(block.id)),
+									);
+									held = [];
+									return [...before, part];
+								}
+								// The text stays held until the saved diagram decides it, but a tool card
+								// must follow the text written before it. Open that text's message
+								// now, empty, so the card attaches below it; its content comes at the
+								// step's end, or the message closes empty and the reply follows.
 								const starts = held.filter(
 									(block): block is Response.TextStartPart =>
 										block.type === "text-start" && !placed.has(block.id),

@@ -40,6 +40,25 @@ const stalled = () =>
 			description: `No model output for ${Duration.format(STUDIO_MODEL_IDLE_TIMEOUT)}.`,
 		}),
 	});
+type MessageStreamOptions = Parameters<AnthropicClient.Service["createMessageStream"]>[0];
+
+/**
+ * Without this the provider holds a call's input until all of it is written, so the canvas would
+ * have no parts to show until the drawing is nearly done. The SDK has no setting for it.
+ */
+function withEagerToolInput(options: MessageStreamOptions): MessageStreamOptions {
+	const { tools } = options.payload;
+	if (!tools) return options;
+	return {
+		...options,
+		payload: {
+			...options.payload,
+			tools: tools.map((tool) =>
+				"input_schema" in tool ? { ...tool, eager_input_streaming: true } : tool,
+			),
+		},
+	};
+}
 const createStudioModel = Effect.fn("playground.ai.model")(function* () {
 	const env = yield* StudioBindings;
 	const metadata = yield* StudioRequestMetadata;
@@ -79,7 +98,7 @@ const createStudioModel = Effect.fn("playground.ai.model")(function* () {
 		Effect.provideService(AnthropicClient.AnthropicClient, {
 			...client,
 			createMessageStream: (options) =>
-				client.createMessageStream(options).pipe(
+				client.createMessageStream(withEagerToolInput(options)).pipe(
 					Effect.timeoutOrElse({
 						duration: STUDIO_MODEL_IDLE_TIMEOUT,
 						orElse: () => Effect.fail(stalled()),
