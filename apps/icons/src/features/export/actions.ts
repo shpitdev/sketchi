@@ -1,5 +1,4 @@
-import { String as Str, Array as Arr, Record as Rec, Option as Opt, Schema } from "effect";
-import { strToU8, zipSync } from "fflate";
+import { String as Str, Array as Arr, Option as Opt, Schema } from "effect";
 
 import type { SketchiIcon } from "@sketchi/icon-catalog";
 import { downloadBlob } from "@sketchi/ui/lib/browser-actions";
@@ -101,11 +100,4 @@ export function svgDataUri(svg: string): string {
 
 export function downloadSvg(svg: string, slug: string): void {
 	downloadBlob(new Blob([svg], { type: "image/svg+xml" }), `${slug}.svg`);
-}
-
-export function createIconZip(
-	icons: readonly { readonly slug: string; readonly svg: string }[],
-): Blob {
-	const files = Rec.fromEntries(Arr.map(icons, (icon) => [`${icon.slug}.svg`, strToU8(icon.svg)]));
-	return new Blob([zipSync(files, { level: 6 })], { type: "application/zip" });
 }
