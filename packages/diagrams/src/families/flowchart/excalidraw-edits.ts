@@ -1,6 +1,7 @@
 import { Array, Record, Schema, String } from "effect";
 import { convertSceneToExcalidraw, type ExcalidrawElement } from "@sketchi/drawing/excalidraw";
 import { slug, uniqueId } from "../../ids";
+import { diagramGroupMembership, groupsAround } from "./document/component-checks";
 import { flowchartDiagramFromSpec } from "./document/diagram-from-document";
 import {
 	FlowchartDocumentSchema,
@@ -231,12 +232,20 @@ export function flowchartEditsFromExcalidraw(
 			});
 	}
 
+	const membership = diagramGroupMembership(diagram);
+	const groupsWithSteps = new Set(
+		Array.flatMap([...existingSteps.values()], (step) => groupsAround(step, membership)),
+	);
+	const existingEnds = new Map(existingSteps);
+	if (document.depicts === "components")
+		for (const group of groupsWithSteps)
+			if (byId.has(`group:${group}`)) existingEnds.set(`group:${group}`, group);
 	const arrows = Array.flatMap(live, (arrow) => {
 		const old = oldArrows.get(arrow.id);
 		const ends = old || !baseline.has(arrow.id) ? arrowEnds(arrow) : undefined;
 		if (!ends) return [];
 		const unchanged =
-			old?.source === existingSteps.get(ends[0]) && old?.target === existingSteps.get(ends[1]);
+			old?.source === existingEnds.get(ends[0]) && old?.target === existingEnds.get(ends[1]);
 		return [{ arrow, ends, old, unchanged: old !== undefined && unchanged }];
 	});
 	const declared = Array.map(
@@ -248,16 +257,16 @@ export function flowchartEditsFromExcalidraw(
 		...Record.keys(document.groups ?? {}),
 		...Record.keys(document.lanes ?? {}),
 	]);
-	const steps = new Map(existingSteps);
+	const drawnEnds = new Map(existingEnds);
 	for (const {
 		ends: [source, target],
 	} of arrows) {
-		const candidate = existingSteps.has(source)
+		const candidate = existingEnds.has(source)
 			? target
-			: existingSteps.has(target)
+			: existingEnds.has(target)
 				? source
 				: undefined;
-		if (candidate === undefined || steps.has(candidate) || baseline.has(candidate)) continue;
+		if (candidate === undefined || drawnEnds.has(candidate) || baseline.has(candidate)) continue;
 		const shape = byId.get(candidate);
 		if (!shape || !["rectangle", "ellipse", "diamond"].includes(shape.type)) continue;
 		const text = boundLabels.get(candidate);
@@ -268,7 +277,7 @@ export function flowchartEditsFromExcalidraw(
 			add: (id) => used.add(id),
 			has: (id) => used.has(id) || resolveFlowchartReference(id, declared) !== undefined,
 		});
-		steps.set(candidate, id);
+		drawnEnds.set(candidate, id);
 		claimed.add(shape);
 		claimed.add(text);
 		nodes.set(id, {
@@ -293,8 +302,8 @@ export function flowchartEditsFromExcalidraw(
 		ends: [start, end],
 		old,
 	} of [...unchanged, ...changed]) {
-		const source = steps.get(start);
-		const target = steps.get(end);
+		const source = drawnEnds.get(start);
+		const target = drawnEnds.get(end);
 		if (source === undefined || target === undefined) continue;
 		const pair = flowchartEdgeId(source, target);
 		if (desired.has(pair)) continue;

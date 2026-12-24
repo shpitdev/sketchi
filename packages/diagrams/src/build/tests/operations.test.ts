@@ -58,6 +58,19 @@ function createTestRuntime(options: BuildRuntimeOptions = {}) {
 	});
 }
 
+async function readStoredFlowchart(
+	runtime: ReturnType<typeof createTestRuntime>,
+	artifactId: string,
+) {
+	const stored = await runtime.getArtifact({ artifactId, format: "document", inline: true });
+	const canvas = await runtime.getArtifact({ artifactId, format: "excalidraw", inline: true });
+	if (!stored.ok || !canvas.ok) throw new Error("Expected both stored artifacts");
+	return {
+		document: Schema.decodeUnknownSync(StoredFlowchartDocumentSchema)(stored.inline).spec,
+		elements: Schema.decodeUnknownSync(ExcalidrawFile)(canvas.inline).elements,
+	};
+}
+
 function approvalSpec() {
 	return {
 		title: "Simple approval flow",
@@ -219,15 +232,7 @@ describe("editFlowchart", () => {
 			},
 		});
 		if (!build.ok) throw new Error(JSON.stringify(build.issues));
-		const read = async (artifactId: string) => {
-			const stored = await runtime.getArtifact({ artifactId, format: "document", inline: true });
-			const canvas = await runtime.getArtifact({ artifactId, format: "excalidraw", inline: true });
-			if (!stored.ok || !canvas.ok) throw new Error("Expected both stored artifacts");
-			return {
-				document: Schema.decodeUnknownSync(StoredFlowchartDocumentSchema)(stored.inline).spec,
-				elements: Schema.decodeUnknownSync(ExcalidrawFile)(canvas.inline).elements,
-			};
-		};
+		const read = (artifactId: string) => readStoredFlowchart(runtime, artifactId);
 		const { document, elements } = await read(build.artifact.artifactId);
 		expect(flowchartEditsFromExcalidraw(document, elements)).toEqual({
 			edits: [],
@@ -411,6 +416,61 @@ describe("editFlowchart", () => {
 		expect(flowchartEditsFromExcalidraw(after.document, after.elements)).toEqual({
 			edits: [],
 			unrecognizedElements: [],
+		});
+	});
+
+	describe("arrows that end on a group", () => {
+		const network = {
+			title: "Network",
+			depicts: "components",
+			nodes: {
+				onprem: "On-premises network",
+				gateway: "Transit gateway",
+				app: "App servers",
+				orders: "Orders database",
+				tools: "Admin tools",
+			},
+			edges: [
+				["onprem", "gateway"],
+				["gateway", "prod", "Attachment"],
+				["prod-subnet", "gateway", "Default route"],
+				["app", "orders", "SQL"],
+				["gateway", "shared"],
+			],
+			groups: {
+				prod: { label: "Prod VPC", kind: "vpc", contains: ["prod-subnet", "orders"] },
+				"prod-subnet": { label: "Private subnet", kind: "subnet", contains: ["app"] },
+				shared: { label: "Shared VPC", kind: "vpc", contains: ["tools"] },
+			},
+		};
+		const buildNetwork = async () => {
+			const runtime = createTestRuntime();
+			const built = await runtime.buildFlowchart({ spec: network });
+			if (!built.ok) throw new Error(JSON.stringify(built.issues));
+			const { artifactId } = built.artifact;
+			return { artifactId, runtime, ...(await readStoredFlowchart(runtime, artifactId)) };
+		};
+
+		it("stay on it when an untouched canvas is read back", async () => {
+			const { document, elements } = await buildNetwork();
+			expect(document.edges).toEqual(network.edges);
+			expect(flowchartEditsFromExcalidraw(document, elements)).toEqual({
+				edits: [],
+				unrecognizedElements: [],
+			});
+		});
+
+		it("go with a dissolved group, which takes nothing else", async () => {
+			const { artifactId, document, runtime } = await buildNetwork();
+			const edited = await runtime.editFlowchart({
+				artifactId,
+				edits: [{ op: "set", groups: { prod: null } }],
+			});
+			if (!edited.ok) throw new Error(JSON.stringify(edited.issues));
+			const after = (await readStoredFlowchart(runtime, edited.artifact.artifactId)).document;
+			expect(after.nodes).toEqual(document.nodes);
+			expect(after.edges).toEqual(network.edges.filter(([, target]) => target !== "prod"));
+			expect(Object.keys(after.groups ?? {})).toEqual(["prod-subnet", "shared"]);
 		});
 	});
 
