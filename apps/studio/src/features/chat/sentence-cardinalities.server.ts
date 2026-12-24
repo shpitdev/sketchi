@@ -1,5 +1,6 @@
 import "@tanstack/react-start/server-only";
 import {
+	type ErCardinality,
 	type ErDiagram,
 	type ErEntity,
 	type ErRelationship,
@@ -25,14 +26,14 @@ const ZERO_OR_ONE = spaced(
 );
 const CIRCLE_AND_BAR = spaced("(?:a )?circle and (?:a )?bar");
 const SINGLE_BAR = spaced("(?:a )?single bar");
-const MANY = spaced(
+const ONE_OR_MANY = spaced(
 	oneOf(
-		String.raw`(?:zero|0|one|1)[\s-]or[\s-](?:many|more)`,
-		String.raw`[01]\.\.[*n]`,
+		String.raw`(?:one|1)[\s-]or[\s-](?:many|more)`,
+		String.raw`1\.\.[*n]`,
 		"at least (?:one|1)",
-		"many",
 	),
 );
+const ZERO_OR_MANY = oneOf(String.raw`(?:zero|0)[\s-]or[\s-](?:many|more)`, String.raw`0\.\.[*n]`);
 const VERB = spaced(
 	oneOf(
 		"ha(?:s|ve|ving)",
@@ -86,20 +87,22 @@ function sentenceForms(diagram: ErDiagram) {
 	const entity = wholeName(entityName);
 	const fields = diagram.entities.flatMap((owner) => owner.fields.map(({ name }) => name));
 	const field = wholeName(String.raw`(?:${entityName}\.)?${namePattern(...fields)}`);
-	const statement = String.raw`(?:each|every|any|an?)\s+(?<subject>${entity})\s+(?:(?:still|now|also|always)\s+)?(?:(?:must|should|(?<may>can|may))\s+)?${VERB}\s+(?:(?<one>${EXACTLY_ONE})|(?<optional>${ZERO_OR_ONE})|${MANY})\s+(?<object>${entity})`;
+	const statement = String.raw`(?:each|every|any|an?)\s+(?<subject>${entity})\s+(?:(?:still|now|also|always)\s+)?(?:(?:must|should|(?<may>can|may))\s+)?${VERB}\s+(?:(?<one>${EXACTLY_ONE})|(?<optional>${ZERO_OR_ONE})|(?<oneOrMany>${ONE_OR_MANY})|(?<zeroOrMany>${ZERO_OR_MANY})|many)\s+(?<object>${entity})`;
 	const mark = String.raw`(?:${CIRCLE_AND_BAR}|${ZERO_OR_ONE}|(?<one>${SINGLE_BAR}|${EXACTLY_ONE}))\s+(?:at|on)\s+(?:the\s+)?(?<entity>${entity})(?:\s+(?:end|side))?`;
 	const addField = String.raw`add (?:an?|the) (?:(?<before>${WORD}) (?:field|column)|(?:field|column) (?:(?:named|called) )?(?<after>${WORD}))(?: of type (?<type>${WORD}))? to (?<entity>${entity})`;
 	const override =
 		"(?:for this (?:drawing|diagram)(?: only)?,? )?(?:(?:explicitly )?(?:override|ignore) the (?:prose|sentences|wording)(?: above)?(?::|,? and) )?";
 	const unnamed = (form: string) => form.replaceAll(/\?<\w+>/gu, "?:");
 
+	const labels = diagram.relationships.flatMap(({ label }) => (label ? [label] : []));
+	const label = labels.length > 0 ? wholeName(namePattern(...labels)) : "(?!)";
 	const article = "(?:(?:an?|the|one) )?";
 	const diagramNoun = String.raw`(?:er diagram|erd|entity[\s-]relationship diagram|(?:database )?schema|diagram)`;
 	const labeled = `(?: (?:labell?ed|called|named) ${WORD})?`;
 	const relationship = `relationship${labeled}(?: (?:from|between) ${entity} (?:to|and) ${entity}${labeled})?`;
 	const markers = String.raw`(?:${MARKER}\s*){1,4}`;
-	const reference = String.raw`(?:\s+(?:and ${article})?${markers})*(?:\s+(?:to|referencing)\s+(?:${field}|${entity}))?`;
-	const column = String.raw`${article}${field}(?:\s+\(?${markers}\)?|\s+as (?:its|an?|the) ${markers}${reference})?`;
+	const reference = String.raw`(?:\s+(?:to|referencing)\s+(?:${field}|${entity}))?`;
+	const column = String.raw`${article}${field}(?:\s+\(?${markers}\)?${reference}|\s+as (?:its|an?|the) ${markers}(?:\s+(?:and ${article})?${markers})*${reference})?`;
 	const listedEntity = String.raw`${entity}(?:\s*\(${listOf(String.raw`${field}(?:\s+${markers})?`)}\))?`;
 	const entities = `(?:(?:exactly|only) )?(?:the (?:entities|tables) )?${listOf(listedEntity)}`;
 	const draw = `(?:draw|create|make|build|sketch|show) (?:me )?${oneOf(
@@ -108,27 +111,26 @@ function sentenceForms(diagram: ErDiagram) {
 		entities,
 	)}(?: with these cardinalities)?`;
 	const lead = oneOf(
-		`(?:change|update|make|set|fix) (?:it|this|the (?:${WORD} )?(?:relationship|diagram)) so(?: that)?`,
+		`(?:change|update|make|set|fix) (?:only )?(?:it|this|the (?:(?:${label}|${WORD}) )?(?:relationship|diagram)) so(?: that)?`,
 		"make sure(?: that)?",
 		"ensure(?: that)?",
 		`${draw} (?:where|with|so that)`,
 		HEADING,
 	);
-	const labels = diagram.relationships.flatMap(({ label }) => (label ? [label] : []));
-	const label = labels.length > 0 ? wholeName(namePattern(...labels)) : "(?!)";
 	const listedLabel = String.raw`(?<=(?:,|\b(?:keep|leave|preserve|and))\s+)${label}(?=\s*(?:$|[,.;!]|(?:and|unchanged|the\s+same|as)\b))`;
-	const kept = `(?:both|all|every|everything|else|other|the|rest|its|and|of|or|existing|diagram|label|relationship|${WORD} label|${label} relationship|${listedLabel}|${PARTS}|${entity})`;
+	const kept = `(?:both|all|two|three|four|five|every|everything|else|other|the|rest|its|their|and|of|or|existing|diagram|label|relationship|${WORD} label|${label} relationship|${listedLabel}|${PARTS}|${entity})`;
 	const renamed = String.raw`(?!${entity})${WORD}`;
 	const requests = [
 		draw,
-		`${entity} has (?:(?:the )?(?:fields|columns) )?${listOf(column)}`,
+		`(?:each|${listOf(entity)}(?: each)?) ha(?:s|ve) (?:(?:the )?(?:fields|columns) )?${listOf(column)}`,
 		`(?:do not|don't) add (?:any )?(?:other|more|extra|new) ${PARTS}(?: (?:or|and) ${PARTS})*`,
 		String.raw`(?:keep|leave|preserve) ${kept}(?:,? ${kept}){0,12}(?: (?:unchanged|the same|as (?:is|they are)))?`,
 		`(?:rename|relabel) ${oneOf(`(?:the )?(?:${WORD} )?(?:label|relationship|title)`, renamed)}(?: to ${renamed})?(?: too)?`,
 		`(?:change|set) the (?:${WORD} )?(?:label|title) to ${renamed}`,
 		unnamed(addField),
-		`(?:label|name|call) (?:it|the relationship) (?:as )?${renamed}`,
+		`(?:label|name|call) (?:it|the relationships?) (?:as )?(?:${listOf(label)}|${renamed})`,
 		`add (?:an?|the) ${entity} (?:entity|table)`,
+		`(?:do not|don't) change ${kept}(?:,? ${kept}){0,12}`,
 		`(?:do not|don't) (?:swap|change|move) the (?:visual )?(?:marker positions|markers|${PARTS})`,
 		`${HEADING}:?`,
 	];
@@ -163,7 +165,7 @@ function sentenceForms(diagram: ErDiagram) {
 interface Statement {
 	readonly subject: string;
 	readonly object: string;
-	readonly cardinality: "one" | "zero-or-one" | "many";
+	readonly cardinality: ErCardinality;
 	readonly marked: boolean;
 }
 
@@ -196,9 +198,23 @@ function statementsIn(
 	}
 	if (!forms.statements.test(sentence)) return forms.request.test(sentence) ? [] : undefined;
 	const statements = [...sentence.matchAll(forms.statement)].map(({ groups }) => {
-		const { subject = "", object = "", may, one, optional } = groups ?? {};
-		const cardinality = one ? "one" : optional ? "zero-or-one" : "many";
-		return { subject, object, cardinality, marked: false, unclear: Boolean(may && one) } as const;
+		const { subject = "", object = "", may, one, optional, oneOrMany, zeroOrMany } = groups ?? {};
+		const cardinality = one
+			? "one"
+			: optional
+				? "zero-or-one"
+				: oneOrMany
+					? "one-or-many"
+					: zeroOrMany
+						? "zero-or-many"
+						: "many";
+		return {
+			subject,
+			object,
+			cardinality,
+			marked: false,
+			unclear: Boolean(may && (one || oneOrMany)),
+		} as const;
 	});
 	// "may have exactly one" can mean either.
 	return statements.some(({ unclear }) => unclear) ? undefined : statements;
@@ -312,12 +328,19 @@ function nullabilityStated(messages: readonly string[], column: string) {
 	};
 }
 
-/** Whether the key at one end rules out the cardinality the user stated at the other. */
+const isPlural = (cardinality: ErCardinality) =>
+	cardinality !== "one" && cardinality !== "zero-or-one";
+
+const allows = (stated: ErCardinality, drawn: ErCardinality) =>
+	stated === drawn || (stated === "many" && isPlural(drawn));
+
+/** Whether the key at one end rules out what the user stated at that end or at the other. */
 function keyContradicts(
 	messages: readonly string[],
 	holder: ErEntity,
 	end: string,
-	atReferenced: "one" | "zero-or-one",
+	atHolder: ErCardinality,
+	atReferenced: ErCardinality,
 ): boolean {
 	const { field: named } = parseErEnd(end);
 	const columns = holder.fields.filter((field) =>
@@ -326,6 +349,12 @@ function keyContradicts(
 			: erNameKey(field.name) === erNameKey(named) && (field.fk || !field.pk),
 	);
 	return columns.some((column) => {
+		if (named !== undefined && column.fk) {
+			const solePrimaryKey = column.pk && holder.fields.filter(({ pk }) => pk).length === 1;
+			if (isPlural(atReferenced) || (isPlural(atHolder) && (column.unique || solePrimaryKey)))
+				return true;
+		}
+		if (isPlural(atReferenced)) return false;
 		const stated = nullabilityStated(messages, column.name);
 		return atReferenced === "one"
 			? column.nullable || stated.nullable
@@ -334,8 +363,8 @@ function keyContradicts(
 }
 
 /**
- * Tests whether the user's sentences put exactly a one-to-one pair on the opposite ends. "Each A
- * has zero or one B" counts the B rows, so it states the cardinality at B.
+ * Tests whether the user's sentences put a relationship's cardinalities on the opposite ends. "Each
+ * A has zero or many B" counts the B rows, so it states the cardinality at B.
  */
 export function reversedBySentences(
 	messages: readonly string[],
@@ -343,11 +372,9 @@ export function reversedBySentences(
 ): (relationship: ErRelationship) => boolean {
 	let read: ReturnType<typeof readMessages> | undefined;
 	return ({ from, to, fromCardinality, toCardinality }) => {
-		const isOptionalPair =
-			(fromCardinality === "one" && toCardinality === "zero-or-one") ||
-			(fromCardinality === "zero-or-one" && toCardinality === "one");
 		const [fromEntity, toEntity] = [entityAt(diagram, from), entityAt(diagram, to)];
-		if (!isOptionalPair || !fromEntity || !toEntity || fromEntity === toEntity) return false;
+		if (fromCardinality === toCardinality || !fromEntity || !toEntity || fromEntity === toEntity)
+			return false;
 		const parallel = diagram.relationships.filter((other) => {
 			const ends = [entityAt(diagram, other.from), entityAt(diagram, other.to)];
 			return ends.includes(fromEntity) && ends.includes(toEntity);
@@ -355,11 +382,13 @@ export function reversedBySentences(
 		if (parallel.length > 1) return false;
 		read ??= readMessages(messages, diagram);
 		const stated = endsStated(read, fromEntity, toEntity);
+		if (!stated.from || !stated.to) return false;
 		return (
-			stated.from === toCardinality &&
-			stated.to === fromCardinality &&
-			!keyContradicts(messages, fromEntity, from, stated.to) &&
-			!keyContradicts(messages, toEntity, to, stated.from)
+			allows(stated.from, toCardinality) &&
+			allows(stated.to, fromCardinality) &&
+			!(allows(stated.from, fromCardinality) && allows(stated.to, toCardinality)) &&
+			!keyContradicts(messages, fromEntity, from, stated.from, stated.to) &&
+			!keyContradicts(messages, toEntity, to, stated.to, stated.from)
 		);
 	};
 }
