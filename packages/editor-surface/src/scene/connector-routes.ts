@@ -13,7 +13,8 @@ import {
 } from "@sketchi/drawing";
 import { routeEntersShape } from "@sketchi/drawing/excalidraw";
 
-import type { Box } from "./scene-elements";
+import { type Box, unionOf } from "./scene-elements";
+import { avoidable, runsThrough } from "./shape-crossings";
 
 /** What an end of a connector joins; an end on nothing is an empty box where the end is. */
 export interface ConnectorEnd extends Box {
@@ -40,7 +41,7 @@ export const lineOf = (points: Route): Line => ({ points, runs: segmentsFromPoin
 
 /** The shapes, and other connectors by id, that a new route should stay clear of. */
 export interface Surroundings {
-	readonly boxes: readonly Box[];
+	readonly boxes: readonly ConnectorEnd[];
 	readonly lines: ReadonlyMap<string, Line>;
 }
 
@@ -50,7 +51,10 @@ const MINIMUM_RUN = 14;
 const CROWDED = 14;
 const READS_AS_ONE = 4;
 const MEETING = 400;
+const POINT_COST = 60;
 const HUGGING = 300;
+const CLEARANCE = 8;
+const DETOUR_PASSES = 4;
 const SIDES = ["top", "right", "bottom", "left"] as const;
 const OUTWARD: Readonly<Record<CanvasSide, CanvasPoint>> = {
 	top: { x: 0, y: -1 },
@@ -272,8 +276,12 @@ function doublesBack(points: Route): boolean {
 
 const runLength = (from: CanvasPoint, to: CanvasPoint) => Math.hypot(from.x - to.x, from.y - to.y);
 
-export const routeLength = (route: Route) =>
-	route.slice(1).reduce((sum, point, index) => sum + runLength(route[index]!, point), 0);
+export function routeLength(route: Route): number {
+	let length = 0;
+	for (let index = 1; index < route.length; index += 1)
+		length += runLength(route[index - 1]!, route[index]!);
+	return length;
+}
 
 const isSharedBy = (run: AxisAlignedSegment, other: AxisAlignedSegment) =>
 	segmentsOverlapInterior(run, other, READS_AS_ONE);
@@ -283,8 +291,11 @@ const sharedRuns = (a: Line, b: Line) =>
 
 export const sharesRun = (a: Line, b: Line) => sharedRuns(a, b) > 0;
 
-const crossedBoxes = ({ runs }: Line, boxes: readonly Box[]) =>
-	boxes.filter((box) => runs.some((run) => segmentCrossesBoundsInterior(run, box))).length;
+const crosses = ({ runs }: Line, box: Box) =>
+	runs.some((run) => segmentCrossesBoundsInterior(run, box));
+
+const crossedBoxes = <Shape extends Box>(line: Line, boxes: readonly Shape[]) =>
+	boxes.filter((box) => crosses(line, box));
 
 const NO_ONE: ReadonlySet<string> = new Set();
 
@@ -294,7 +305,7 @@ function obstruction(
 	{ boxes, lines }: Surroundings,
 	siblings: ReadonlySet<string> = NO_ONE,
 ): number {
-	let sum = crossedBoxes(line, boxes) * 10;
+	let sum = crossedBoxes(line, boxes).length * 10;
 	for (const [id, other] of lines) if (!siblings.has(id)) sum += sharedRuns(line, other);
 	return sum;
 }
@@ -327,15 +338,34 @@ class RunsByPlace {
 	}
 }
 
+const grown = ({ height, width, x, y }: Box, by: number): Box => ({
+	x: x - by,
+	y: y - by,
+	width: width + by * 2,
+	height: height + by * 2,
+});
+
+/** A shape's box with the room a route should leave around it. */
+interface ClearedBox extends Box {
+	readonly shape: Box;
+}
+
+const withClearance = (shape: Box, by: number): ClearedBox => ({ shape, ...grown(shape, by) });
+
 /** Adds the shapes and lines a route meets or hugs to its cost, and stops once that passes `limit`. */
 function withMeetings(
 	drawn: number,
 	line: Line,
-	boxes: readonly Box[],
+	boxes: readonly ClearedBox[],
 	others: RunsByPlace,
 	limit: number,
 ): number {
-	let cost = drawn + crossedBoxes(line, boxes) * MEETING * 10;
+	let cost = drawn;
+	for (const box of boxes) {
+		if (cost > limit) return cost;
+		if (!crosses(line, box)) continue;
+		cost += crosses(line, box.shape) ? MEETING * 10 : HUGGING;
+	}
 	for (const [index, run] of line.runs.entries()) {
 		if (cost > limit) return cost;
 		let isHugging = false;
@@ -363,41 +393,80 @@ const BESIDE_MIDDLES: readonly Ports[] = [0.3, 0.5, 0.7].flatMap((leaving) =>
 	),
 );
 
-function squareRoutes([source, target]: Ends, [leavingAt, arrivingAt]: Ports): CanvasPoint[][] {
-	const across = [
-		Math.min(source.x, target.x) - STUB,
-		Math.max(source.x + source.width, target.x + target.width) + STUB,
-	];
-	const down = [
-		Math.min(source.y, target.y) - STUB,
-		Math.max(source.y + source.height, target.y + target.height) + STUB,
-	];
-	const between = SIDES.flatMap((leaving) =>
-		SIDES.flatMap((arriving) => {
-			const [start, end] = [
-				outlinePoint(source, leaving, leavingAt),
-				outlinePoint(target, arriving, arrivingAt),
-			];
-			const outside = (point: CanvasPoint, side: CanvasSide) => ({
-				x: point.x + OUTWARD[side].x * STUB,
-				y: point.y + OUTWARD[side].y * STUB,
-			});
-			const [out, into] = [outside(start, leaving), outside(end, arriving)];
+/** The sides a route may leave and enter by, and how far along them. */
+interface Doors {
+	readonly arriving: readonly CanvasSide[];
+	readonly leaving: readonly CanvasSide[];
+	readonly ports: Ports;
+}
+
+const anySideAt = (ports: Ports): Doors => ({ arriving: SIDES, leaving: SIDES, ports });
+
+/** A row can be joined from the left or the right; a class's top or bottom only where it is. */
+function rowDoors(route: Route, [source, target]: Ends): Doors {
+	const doorAt = (end: ConnectorEnd, point: CanvasPoint, next: CanvasPoint) => {
+		const side = sideLeft(end, point, next);
+		return isUpright(side)
+			? { at: (point.x - end.x) / end.width, sides: [side] }
+			: { at: (point.y - end.y) / end.height, sides: ["left", "right"] as const };
+	};
+	const leaving = doorAt(source, route[0]!, route[1]!);
+	const arriving = doorAt(target, route.at(-1)!, route.at(-2)!);
+	return { arriving: arriving.sides, leaving: leaving.sides, ports: [leaving.at, arriving.at] };
+}
+
+/** Where a route may run between its ends: upright lanes by their x, level ones by their y. */
+interface Lanes {
+	readonly level: readonly number[];
+	readonly upright: readonly number[];
+}
+
+/** The lanes just past both ends. */
+function lanesPast(ends: Ends): Lanes {
+	const { height, width, x, y } = grown(unionOf(ends)!, STUB);
+	return { level: [y, y + height], upright: [x, x + width] };
+}
+
+/** Square routes along these lanes, without the ones whose length alone costs more than `limit`. */
+function squareRoutes(
+	[source, target]: Ends,
+	{ arriving: arrivingSides, leaving: leavingSides, ports }: Doors,
+	lanes: Lanes,
+	limit = Number.POSITIVE_INFINITY,
+): CanvasPoint[][] {
+	const [leavingAt, arrivingAt] = ports;
+	const doorAt = (end: ConnectorEnd, side: CanvasSide, along: number) => {
+		const at = outlinePoint(end, side, along);
+		const { x, y } = OUTWARD[side];
+		return { at, outside: { x: at.x + x * STUB, y: at.y + y * STUB } };
+	};
+	const entries = arrivingSides.map((side) => doorAt(target, side, arrivingAt));
+	const between = leavingSides.flatMap((side) => {
+		const { at: start, outside: out } = doorAt(source, side, leavingAt);
+		return entries.flatMap(({ at: end, outside: into }) => {
+			const least = Math.abs(into.x - out.x) + Math.abs(into.y - out.y) + 2 * STUB;
+			if (least + 2 * POINT_COST > limit) return [];
 			const middles: CanvasPoint[][] = [
 				[{ x: out.x, y: into.y }],
 				[{ x: into.x, y: out.y }],
-				...[(out.x + into.x) / 2, ...across].map((x) => [
+				...[(out.x + into.x) / 2, ...lanes.upright].map((x) => [
 					{ x, y: out.y },
 					{ x, y: into.y },
 				]),
-				...[(out.y + into.y) / 2, ...down].map((y) => [
+				...[(out.y + into.y) / 2, ...lanes.level].map((y) => [
 					{ x: out.x, y },
 					{ x: into.x, y },
 				]),
 			];
-			return middles.map((middle) => simplified([start, out, ...middle, into, end]));
-		}),
-	);
+			return middles.flatMap((middle) => {
+				const points = [start, out, ...middle, into, end];
+				return routeLength(points) + 2 * POINT_COST > limit ? [] : [simplified(points)];
+			});
+		});
+	});
+	const isLoop = source.id !== "" && source.id === target.id;
+	if (isLoop || leavingSides.length < SIDES.length || arrivingSides.length < SIDES.length)
+		return between;
 	const centers = [source, target].map((end) => ({
 		x: end.x + end.width / 2,
 		y: end.y + end.height / 2,
@@ -421,17 +490,9 @@ function squareRoutes([source, target]: Ends, [leavingAt, arrivingAt]: Ports): C
 	return [...straight, ...between];
 }
 
-/** The part of a drawing that a route between two shapes can reach. */
-function reachOf([source, target]: Ends): Box {
-	const margin = STUB + CROWDED;
-	const x = Math.min(source.x, target.x) - margin;
-	const y = Math.min(source.y, target.y) - margin;
-	return {
-		x,
-		y,
-		width: Math.max(source.x + source.width, target.x + target.width) + margin - x,
-		height: Math.max(source.y + source.height, target.y + target.height) + margin - y,
-	};
+/** The part of a drawing that a route past these shapes can reach. */
+function reachOf(passing: readonly Box[]): Box {
+	return grown(unionOf(passing)!, STUB + CROWDED);
 }
 
 const reaches = (box: Box, { max, min, orientation, staticCoordinate }: AxisAlignedSegment) => {
@@ -444,55 +505,121 @@ const reaches = (box: Box, { max, min, orientation, staticCoordinate }: AxisAlig
 	);
 };
 
+const meet = (a: Box, b: Box) =>
+	a.x <= b.x + b.width && a.x + a.width >= b.x && a.y <= b.y + b.height && a.y + a.height >= b.y;
+
+interface Nearby {
+	readonly boxes: readonly ClearedBox[];
+	readonly others: RunsByPlace;
+}
+
 interface Priced {
 	readonly cost: number;
 	readonly points: Route;
 }
 
-function detour(ends: Ends, { boxes, lines }: Surroundings): Route {
-	const reach = reachOf(ends);
-	const near = boxes.filter(
-		(box) =>
-			box.x <= reach.x + reach.width &&
-			box.x + box.width >= reach.x &&
-			box.y <= reach.y + reach.height &&
-			box.y + box.height >= reach.y,
-	);
-	const others = new RunsByPlace(
-		[...lines.values()].flatMap(({ runs }) => runs.filter((run) => reaches(reach, run))),
-	);
-	const costToDraw = (points: Route) =>
-		routeLength(points) +
-		points.length * 60 +
-		(doublesBack(points) || points.length < 2 ? 100_000 : 0);
-	/** Prices the shortest first and stops where length alone costs more than the best so far. */
-	const cheapest = (candidates: readonly Route[], known?: Priced): Priced => {
-		const inOrder = candidates
-			.map((points, index) => ({ index, least: costToDraw(points), points }))
-			.toSorted((a, b) => a.least - b.least);
-		let best = { cost: Number.POSITIVE_INFINITY, index: -1, points: candidates[0]!, ...known };
-		for (const { index, least, points } of inOrder) {
-			if (least > best.cost) break;
-			const line = lineOf(points);
-			const enters =
-				points.length > 2 &&
-				ends.some((end) => line.runs.some((run) => segmentCrossesBoundsInterior(run, end)));
-			const drawn = least + (enters ? 100_000 : 0);
-			const cost = withMeetings(drawn, line, near, others, best.cost);
-			if (cost < best.cost || (cost === best.cost && index < best.index))
-				best = { cost, index, points };
-		}
-		return best;
+const costToDraw = (points: Route) =>
+	routeLength(points) +
+	points.length * POINT_COST +
+	(doublesBack(points) || points.length < 2 ? 100_000 : 0);
+
+/** Prices the shortest first and stops where length alone costs more than the best so far. */
+function cheapest(
+	candidates: readonly Route[],
+	ends: Ends,
+	{ boxes, others }: Nearby,
+	known?: Priced,
+): Priced {
+	const inOrder = candidates
+		.map((points, index) => ({ index, least: costToDraw(points), points }))
+		.toSorted((a, b) => a.least - b.least);
+	let best = { cost: Number.POSITIVE_INFINITY, index: -1, points: candidates[0] ?? [], ...known };
+	for (const { index, least, points } of inOrder) {
+		if (least > best.cost) break;
+		const line = lineOf(points);
+		const enters =
+			points.length > 2 &&
+			ends.some((end) => line.runs.some((run) => segmentCrossesBoundsInterior(run, end)));
+		const drawn = least + (enters ? 100_000 : 0);
+		const cost = withMeetings(drawn, line, boxes, others, best.cost);
+		if (cost < best.cost || (cost === best.cost && index < best.index))
+			best = { cost, index, points };
+	}
+	return best;
+}
+
+/**
+ * The cheapest square route. While it still meets something, it is offered lanes beside that, and
+ * beside the shapes too close to it to pass between.
+ */
+function detour(
+	ends: Ends,
+	around: Surroundings,
+	clearance: number,
+	doors: Doors = anySideAt(MIDDLES),
+): Route {
+	const boxes = avoidable(around.boxes, ends);
+	const blockers = new Set<Box>();
+	const known = { level: new Set<number>(), upright: new Set<number>() };
+	const nearby = (): Nearby => {
+		const reach = reachOf([...ends, ...blockers]);
+		return {
+			boxes: boxes.filter((box) => meet(box, reach)).map((box) => withClearance(box, clearance)),
+			others: new RunsByPlace(
+				[...around.lines.values()].flatMap(({ runs }) => runs.filter((run) => reaches(reach, run))),
+			),
+		};
 	};
-	const central = cheapest(squareRoutes(ends, MIDDLES));
-	if (obstruction(lineOf(central.points), { boxes: near, lines }) === 0) return central.points;
-	const beside = BESIDE_MIDDLES.flatMap((ports) => squareRoutes(ends, ports));
-	return cheapest(beside, central).points;
+	const lanesBeside = (route: Route): Lanes => {
+		const found = { level: new Set<number>(), upright: new Set<number>() };
+		const line = lineOf(route);
+		const crossed = new Set<Box>(crossedBoxes(line, boxes));
+		const walls = crossed.size > 0 ? [...blockers].map((box) => grown(box, STUB)) : [];
+		for (const box of boxes) {
+			if (blockers.has(box) || !(crossed.has(box) || walls.some((wall) => meet(wall, box))))
+				continue;
+			blockers.add(box);
+			const { height, width, x, y } = grown(box, STUB);
+			found.upright.add(x).add(x + width);
+			found.level.add(y).add(y + height);
+		}
+		for (const run of clearance > 0 ? line.runs : [])
+			for (const other of near.others.within(run, READS_AS_ONE)) {
+				if (!isSharedBy(run, other)) continue;
+				const beside = other.orientation === "horizontal" ? found.level : found.upright;
+				beside.add(other.staticCoordinate - CROWDED).add(other.staticCoordinate + CROWDED);
+			}
+		const fresh = (lanes: Set<number>, old: Set<number>) =>
+			[...lanes].filter((lane) => !old.has(lane) && old.add(lane));
+		return {
+			level: fresh(found.level, known.level),
+			upright: fresh(found.upright, known.upright),
+		};
+	};
+	let near = nearby();
+	let best = cheapest(squareRoutes(ends, doors, lanesPast(ends)), ends, near);
+	for (let pass = 0; pass < DETOUR_PASSES; pass += 1) {
+		const lanes = lanesBeside(best.points);
+		if (lanes.level.length + lanes.upright.length === 0) break;
+		near = nearby();
+		best = cheapest(squareRoutes(ends, doors, lanes, best.cost), ends, near, best);
+	}
+	const last = lineOf(best.points);
+	const isSettled =
+		clearance > 0
+			? crossedBoxes(last, boxes).length === 0
+			: obstruction(last, { ...around, boxes }) === 0;
+	if (isSettled) return best.points;
+	const beside = BESIDE_MIDDLES.flatMap((ports) =>
+		squareRoutes(ends, anySideAt(ports), lanesPast(ends), best.cost),
+	);
+	return cheapest(beside, ends, near, best).points;
 }
 
 /** A curve leaving and entering square to the sides that face each other. */
-function curveBetween(ends: Ends): Route {
+function curveBetween(ends: Ends, boxes: readonly ConnectorEnd[]): Route {
 	const [source, target] = ends;
+	const shapes = avoidable(boxes, ends);
 	const curves = SIDES.flatMap((leaving) =>
 		SIDES.map((arriving) => {
 			const [start, end] = [
@@ -512,14 +639,15 @@ function curveBetween(ends: Ends): Route {
 				end,
 			]);
 			const turns = isUpright(leaving) === isUpright(arriving) ? 0 : length / 2;
-			return { cost: length + turns + (folds(points, ends) ? 100_000 : 0), points };
+			const met = shapes.filter((shape) => runsThrough(points, shape)).length * MEETING * 10;
+			return { cost: length + turns + met + (folds(points, ends) ? 100_000 : 0), points };
 		}),
 	);
 	return curves.reduce((best, next) => (next.cost < best.cost ? next : best)).points;
 }
 
 export const routeBetween = (curved: boolean, ends: Ends, around: Surroundings): Route =>
-	curved ? curveBetween(ends) : detour(ends, around);
+	curved ? curveBetween(ends, around.boxes) : detour(ends, around, 0);
 
 /** Whether two shapes are far enough apart to draw a connector between; one inside the other is. */
 function hasRoom([source, target]: Ends): boolean {
@@ -599,8 +727,31 @@ export function followedRoute(
 	);
 	const blocked = isSound ? obstruction(line, around, siblings) : Number.POSITIVE_INFINITY;
 	if (blocked <= obstruction(drawn, wasAround, siblings)) return points;
-	const rerouted = detour(after, around);
+	const rerouted = detour(after, around, 0);
 	return obstruction(lineOf(rerouted), around, siblings) < blocked ? rerouted : points;
+}
+
+/**
+ * A route clear of shapes put on `connector` while its ends stayed, or undefined when none runs
+ * through fewer. A line drawn with a slope is somebody's own and stays.
+ */
+export function routeAround(
+	connector: Connector,
+	ends: Ends,
+	around: Surroundings,
+): Route | undefined {
+	const route = connector.curved ? connector.points : squaredOff(connector.points);
+	if (route.length < 2 || (!connector.curved && !isSquare(route))) return undefined;
+	const cuts = (points: Route) => around.boxes.filter((shape) => runsThrough(points, shape)).length;
+	const isClearer = (next: Route) =>
+		!doublesBack(next) && !folds(next, ends) && cuts(next) < cuts(route);
+	if (connector.curved) return [curveBetween(ends, around.boxes)].find(isClearer);
+	const doors = connector.holdsRows ? rowDoors(route, ends) : undefined;
+	const next = detour(ends, around, CLEARANCE, doors);
+	if (isClearer(next)) return next;
+	// A line from a class's top or bottom marks no row, so it may leave by another side.
+	const isOnRow = [...(doors?.leaving ?? []), ...(doors?.arriving ?? [])].includes("left");
+	return doors && !isOnRow ? [detour(ends, around, CLEARANCE)].find(isClearer) : undefined;
 }
 
 const NOTHING_AROUND: Surroundings = { boxes: [], lines: new Map() };

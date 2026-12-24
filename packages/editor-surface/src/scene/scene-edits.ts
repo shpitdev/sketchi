@@ -677,7 +677,7 @@ export function createShape(scene: DrawingScene, shape: NewShape, box: Box): Cre
 	const drawn = elementById(placed, id)!;
 	// Growing to fit its first label keeps a new shape's corner where it was drawn.
 	const back = { x: box.x - boxOf(drawn).x, y: box.y - boxOf(drawn).y };
-	return { id, scene: moveElements(placed, new Set([id]), back) };
+	return { id, scene: withArrowsFollowing(scene, moveElements(placed, new Set([id]), back)) };
 }
 
 /** Adds words that belong to no shape, with their middle at a point. */
@@ -828,4 +828,4 @@ export function deletedWith(
 }
 
 export const deleteElements = (scene: DrawingScene, selected: ReadonlySet<string>) =>
-	withoutElements(scene, deletedWith(scene, selected));
+	withArrowsFollowing(scene, withoutElements(scene, deletedWith(scene, selected)));

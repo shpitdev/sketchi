@@ -16,7 +16,7 @@ import {
 } from "@sketchi/drawing/excalidraw";
 import { Predicate } from "effect";
 
-import { clearLabelPlace, coveredBy, type LabelSurroundings } from "./clear-label-place";
+import { clearLabelPlace, coveredBy, type LabelSurroundings, overlaps } from "./clear-label-place";
 import {
 	type ConnectorEnd,
 	type Ends,
@@ -26,6 +26,7 @@ import {
 	lineOf,
 	reattachedRoute,
 	type Route,
+	routeAround,
 	routeBetween,
 	sharesRun,
 	squaredOff,
@@ -34,6 +35,12 @@ import {
 import { withEndMarksOnArrows } from "./end-marks";
 import { messageRoutes } from "./message-routes";
 import { nativeLabelCenter } from "./native-arrow-labels";
+import {
+	type EarlierRoute,
+	routeBeforeDetour,
+	withDetourFrom,
+	withoutDetour,
+} from "./route-detours";
 import {
 	type ArrowEnd,
 	type Binding,
@@ -50,6 +57,7 @@ import {
 	angleOf,
 	isArrow,
 	isContainer,
+	isHeld,
 	isSketchiMade,
 	isText,
 	labelOf,
@@ -64,6 +72,7 @@ import {
 	shifted,
 	stringOr,
 } from "./scene-elements";
+import { avoidable, runsThrough } from "./shape-crossings";
 
 const SETTLE_PASSES = 8;
 const LARGEST_GAP = 20;
@@ -117,18 +126,16 @@ const isObstacle = (element: SceneElement) =>
 	isContainer(element) &&
 	!CANVAS_CROSSABLE_RENDERER_ROLES.some((role) => role === rendererRoleOf(element));
 
-interface Obstacle extends Box {
-	readonly id: string;
-}
-
-const obstaclesOf = (scene: DrawingScene): Obstacle[] =>
-	scene.elements.filter(isObstacle).map((element) => ({ ...drawnBoxOf(element), id: element.id }));
+const obstaclesOf = (scene: DrawingScene): ConnectorEnd[] =>
+	scene.elements.filter(isObstacle).map((element) => connectorEnd(element, NOWHERE));
 
 const linesOf = (elements: readonly SceneElement[]): Map<string, Line> =>
 	new Map(elements.filter(isArrow).map((arrow) => [arrow.id, lineOf(routeOf(arrow))]));
 
-const withoutEnds = (obstacles: readonly Obstacle[], { end, start }: Joined) =>
-	obstacles.filter(({ id }) => id !== start?.id && id !== end?.id);
+const withoutEnds = <Shape extends { readonly id: string }>(
+	shapes: readonly Shape[],
+	{ end, start }: Joined,
+) => shapes.filter(({ id }) => id !== start?.id && id !== end?.id);
 
 function surroundingsOf(scene: DrawingScene, arrow: SceneElement, ends: Joined): Surroundings {
 	return {
@@ -168,7 +175,7 @@ function laidAlong(
 	const placed = routeFields(bound.points.map(([x, y]) => ({ x, y })));
 	const held = (at: ArrowEnd) =>
 		bound.elbowed ? bindingOf(arrow, at) : withoutFixedPoint(bindingOf(arrow, at));
-	return changed(arrow, {
+	return changed(withoutDetour(arrow), {
 		...placed,
 		elbowed: bound.elbowed,
 		endBinding: mergedBinding(held("end"), bound.endBinding),
@@ -341,6 +348,9 @@ function carriedWhole({ arrow, loose, now, was }: Following): SceneElement | und
 	return start && end && start.x === end.x && start.y === end.y ? shifted(arrow, start) : undefined;
 }
 
+const holdsRows = ({ end, start }: Joined) =>
+	[start, end].every((shape) => shape && ROW_ROLES.has(rendererRoleOf(shape) ?? ""));
+
 function followedArrow(
 	{ arrow, loose, now, was }: Following,
 	wasAround: Surroundings,
@@ -349,11 +359,8 @@ function followedArrow(
 	const route = routeOf(arrow);
 	const [first, last] = [route[0]!, route.at(-1)!];
 	const moved = (point: CanvasPoint) => ({ x: point.x + loose.x, y: point.y + loose.y });
-	const holdsRows = [now.start, now.end].every(
-		(shape) => shape && ROW_ROLES.has(rendererRoleOf(shape) ?? ""),
-	);
 	const points = followedRoute(
-		{ curved: isCurved(arrow), holdsRows, points: route },
+		{ curved: isCurved(arrow), holdsRows: holdsRows(now), points: route },
 		[connectorEnd(was.start, first), connectorEnd(was.end, last)],
 		[connectorEnd(now.start, moved(first)), connectorEnd(now.end, moved(last))],
 		wasAround,
@@ -544,6 +551,157 @@ function reroute(
 	}
 }
 
+/** A shape before and after an edit; one it added was nowhere, and one it deleted is nowhere now. */
+interface MovableShape {
+	readonly id: string;
+	/** How far it went, or undefined when it was also resized, added or deleted. */
+	readonly shift: CanvasPoint | undefined;
+	readonly shape: ConnectorEnd | undefined;
+	readonly was: ConnectorEnd | undefined;
+}
+
+function movableShapes(before: DrawingScene, after: DrawingScene): MovableShape[] {
+	const old = new Map(obstaclesOf(before).map((shape) => [shape.id, shape]));
+	const kept = obstaclesOf(after).map((shape): MovableShape => {
+		const { id } = shape;
+		const was = old.get(id);
+		old.delete(id);
+		const [from, to] = [elementById(before, id), elementById(after, id)];
+		const shift = from === to ? NOWHERE : was && carriedBy(from, to, NOWHERE);
+		return { id, shape, shift, was };
+	});
+	const deleted = [...old].map(([id, was]) => ({ id, shape: undefined, shift: undefined, was }));
+	return [...kept, ...deleted];
+}
+
+/** An arrow's label that stands beside it, where Excalidraw would not place it itself. */
+function looseLabelOf(scene: DrawingScene, arrowId: string): SceneElement | undefined {
+	const label = labelOf(scene, arrowId);
+	return label && containerIdOf(label) === undefined ? label : undefined;
+}
+
+const isSamePoint = (a: CanvasPoint | undefined, b: CanvasPoint) =>
+	a !== undefined && Math.abs(a.x - b.x) < 0.01 && Math.abs(a.y - b.y) < 0.01;
+
+/** Whether a shape stands on an arrow's line or on the label beside it. */
+const covers = (shape: ConnectorEnd, route: Route, label: Box | undefined) =>
+	runsThrough(route, shape) || (label !== undefined && overlaps(label, shape));
+
+const labelBoxAt = (label: SceneElement | undefined, place: CanvasPoint | undefined) =>
+	label && place && { ...boxOf(label), ...place };
+
+/** An arrow whose ends stayed on their shapes, where another shape was dragged onto or off it. */
+interface DraggedOver {
+	readonly arrow: SceneElement;
+	readonly earlier: EarlierRoute | undefined;
+	readonly ends: Ends;
+	readonly isMet: boolean;
+	readonly label: SceneElement | undefined;
+	readonly now: Joined;
+	readonly obstacles: readonly ConnectorEnd[];
+}
+
+/** Only shapes that changed place against an arrow count, so an edit elsewhere never redraws it. */
+function draggedOver(
+	before: DrawingScene,
+	after: DrawingScene,
+	reshaped: ReadonlySet<string>,
+	carriedArrows: ReadonlyMap<string, SceneElement>,
+): readonly DraggedOver[] {
+	const shapes = movableShapes(before, after);
+	const dragged = shapes.filter(({ shift }) => !isSamePoint(shift, NOWHERE));
+	if (dragged.length === 0) return [];
+	const obstacles = shapes.flatMap(({ shape }) => shape ?? []);
+	return after.elements.flatMap((old): DraggedOver[] => {
+		if (!isArrow(old) || reshaped.has(old.id) || !isSketchiMade(old) || !isRouted(old)) return [];
+		const now = joinedBy(after, old);
+		if (!now.start || !now.end || isOnSequence(now) || isHeld(after, old)) return [];
+		const arrow = carriedArrows.get(old.id) ?? old;
+		const shift = {
+			x: numberOr(arrow["x"], 0) - numberOr(old["x"], 0),
+			y: numberOr(arrow["y"], 0) - numberOr(old["y"], 0),
+		};
+		const passing = withoutEnds(
+			arrow === old ? dragged : shapes.filter((shape) => !isSamePoint(shape.shift, shift)),
+			now,
+		);
+		const route = routeOf(arrow);
+		const oldLabel = looseLabelOf(after, old.id);
+		const label = oldLabel && shifted(oldLabel, shift);
+		const labelBox = label && boxOf(label);
+		const isMet = passing.some(({ shape }) => shape && covers(shape, route, labelBox));
+		const wasEarlier = routeBeforeDetour(old, oldLabel);
+		const earlierBox = labelBoxAt(oldLabel, wasEarlier?.label);
+		const wasInTheWay = passing.some(
+			({ was }) => was && wasEarlier && covers(was, wasEarlier.points, earlierBox),
+		);
+		if (!isMet && !wasInTheWay) return [];
+		const ends: Ends = [connectorEnd(now.start, NOWHERE), connectorEnd(now.end, NOWHERE)];
+		return [
+			{
+				arrow,
+				earlier: routeBeforeDetour(arrow, label),
+				ends,
+				isMet,
+				label,
+				now,
+				obstacles: avoidable(withoutEnds(obstacles, now), ends),
+			},
+		];
+	});
+}
+
+/** Puts an arrow and its label back where they were, once nothing stands there any more. */
+function restored(
+	{ arrow, earlier, label, now, obstacles }: DraggedOver,
+	placed: Map<string, SceneElement>,
+): boolean {
+	const place = labelBoxAt(label, earlier?.label);
+	if (!earlier || obstacles.some((shape) => covers(shape, earlier.points, place))) return false;
+	placed.set(arrow.id, laidAlong(arrow, earlier.points, now, earlier.elbowed));
+	if (label && earlier.label) {
+		const { x, y } = boxOf(label);
+		placed.set(label.id, shifted(label, { x: earlier.label.x - x, y: earlier.label.y - y }));
+	}
+	return true;
+}
+
+/** Sends arrows round what was put on them, and gives back what each had for it to return to. */
+function placeDetours(
+	after: DrawingScene,
+	arrows: readonly DraggedOver[],
+	placed: Map<string, SceneElement>,
+): ReadonlyMap<string, EarlierRoute> {
+	const left = new Map<string, EarlierRoute>();
+	if (arrows.length === 0) return left;
+	const lines = linesOf(after.elements.map((element) => placed.get(element.id) ?? element));
+	for (const { arrow, earlier, ends, label, now, obstacles: boxes } of arrows) {
+		const points = routeOf(arrow);
+		const had = earlier ?? {
+			elbowed: isElbow(arrow),
+			points,
+			...(label ? { label: boxOf(label) } : {}),
+		};
+		if (!boxes.some((shape) => runsThrough(points, shape))) {
+			left.set(arrow.id, had);
+			continue;
+		}
+		const others = new Map(lines);
+		others.delete(arrow.id);
+		const route = routeAround(
+			{ curved: isCurved(arrow), holdsRows: holdsRows(now), points },
+			ends,
+			{ boxes, lines: others },
+		);
+		if (!route) continue;
+		const next = laidAlong(arrow, route, now);
+		placed.set(arrow.id, next);
+		lines.set(arrow.id, lineOf(routeOf(next)));
+		left.set(arrow.id, had);
+	}
+	return left;
+}
+
 /** Moves arrows and their labels to where the shapes of `after` have gone since `before`. */
 export function withArrowsFollowing(
 	before: DrawingScene,
@@ -571,13 +729,34 @@ export function withArrowsFollowing(
 		if (isRouted(arrow)) rerouted.push(following);
 		else placed.set(arrow.id, withEndsFollowing(arrow, was, now, loose));
 	}
+	const passedOver = draggedOver(before, after, reshaped, placed);
+	const stillMet = passedOver.filter((arrow) => !restored(arrow, placed) && arrow.isMet);
 	const others = placeMessages(after, rerouted, placed);
 	if (others.length > 0) reroute(before, after, others, placed);
+	const detours = placeDetours(after, stillMet, placed);
+	for (const { arrow } of passedOver) {
+		const isRedrawn = placed.has(arrow.id) && placed.get(arrow.id) !== arrow;
+		if (!isRedrawn && !detours.has(arrow.id)) continue;
+		old.set(arrow.id, elementById(after, arrow.id)!);
+		reshaped.add(arrow.id);
+	}
 	const next = replaced(after, (element) => placed.get(element.id) ?? element);
 	const isUnplaced = (id: string) => !placed.has(labelOf(after, id)?.id ?? "");
 	const labelled = withLabelsOnArrows(next, new Map([...old].filter(([id]) => isUnplaced(id))));
 	const marked = withEndMarksOnArrows(labelled, before, new Set(old.keys()));
-	return withLabelsClear(marked, before, new Set([...reshaped].filter(isUnplaced)));
+	const cleared = withLabelsClear(marked, before, new Set([...reshaped].filter(isUnplaced)));
+	const isWhereItWas = ({ arrow, label }: DraggedOver) => {
+		const now = looseLabelOf(cleared, arrow.id);
+		return (
+			elementById(cleared, arrow.id) === arrow &&
+			(!label || !now || isSamePoint(boxOf(label), boxOf(now)))
+		);
+	};
+	const kept = new Set(stillMet.filter(isWhereItWas).map(({ arrow }) => arrow.id));
+	return replaced(cleared, (arrow) => {
+		const earlier = kept.has(arrow.id) ? undefined : detours.get(arrow.id);
+		return earlier ? withDetourFrom(arrow, looseLabelOf(cleared, arrow.id), earlier) : arrow;
+	});
 }
 
 /** Keeps `arrow` in its shapes' own lists, which Excalidraw reads to find what moves with them. */
