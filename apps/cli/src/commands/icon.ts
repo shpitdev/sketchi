@@ -57,7 +57,7 @@ const iconDrawCommand = Command.make(
 			Flag.withDescription("Also add each drawn icon to the public community set."),
 		),
 		endpoint: Flag.String("endpoint").pipe(
-			Flag.withDefault(resolveIconDrawEndpoint()),
+			Flag.withDefault(Effect.sync(resolveIconDrawEndpoint)),
 			Flag.withDescription("Unauthenticated icon draw API URL; defaults to production."),
 			Flag.withMetavar("URL"),
 		),
