@@ -84,7 +84,7 @@ const PRESERVE_WORDS = new Set(
 const MARK_WORD =
 	/\b(?:optional|required|mandatory|nullable|unique|zero|one|single|many|more|most|least|circle|bar|crow)\b|\d/iu;
 const REQUEST_TAIL =
-	/(?<!\b(?:without|not)|n['’]t)(?:\s*,)?(?:\s+(?:and|but|while))?(?:\s+(?:also|then))?\s+(?=(?:keep(?:ing)?|leav(?:e|ing)|preserv(?:e|ing)|retain(?:ing)?|do\s+not|don['’]t|without|mak(?:e|ing)|mark|set|add|remove|drop|delete)\s)/iu;
+	/(?<!\b(?:without|not)|n['’]t)(?:\s*,)?(?:\s+(?:and|but|while))?(?:\s+(?:also|then))?\s+(?=(?:keep(?:ing)?|leav(?:e|ing)|preserv(?:e|ing)|retain(?:ing)?|do\s+not|don['’]t|without|mak(?:e|ing)|mark|set|add|remove|drop|delete|label|name|call|represent(?:ed)?|draw(?:n)?|show(?:n)?|model(?:led)?|depict(?:ed)?|going|running|pointing|directed)\s)/iu;
 const UNIQUE_CONSTRAINT = String.raw`unique (?:constraint|key|index)`;
 const NOT_UNIQUE: readonly (readonly [RegExp, string])[] = [
 	[/\b(is|are)n['’]t\b/giu, "$1 not"],
@@ -365,6 +365,8 @@ function sentenceForms(diagram: ErDiagram) {
 	const clearLabels = labels.filter((name) => !MARK_WORD.test(name));
 	const article = "(?:(?:an?|the|one) )?";
 	const diagramNoun = String.raw`(?:er diagram|erd|entity[\s-]relationship diagram|(?:database )?schema|diagram)`;
+	const directionEnd = `(?:the )?(?:${field}|${entity})(?: (?:table|entity|side|end))?`;
+	const direction = String.raw`(?:from|as) (?<start>${directionEnd}) (?:to|-+>|→) (?<finish>${directionEnd})(?:,? (?:and )?not (?:the other way (?:a?round)|the reverse|vice versa))?`;
 	const labeled = `(?: (?:labell?ed|called|named) ${WORD})?`;
 	const relationship = `relationship${labeled}(?: (?:from|between) ${entity} (?:to|and) ${entity}${labeled})?`;
 	const markers = String.raw`(?:${MARKER}\s*){1,4}`;
@@ -384,6 +386,21 @@ function sentenceForms(diagram: ErDiagram) {
 		`${article}${relationship}`,
 		entities,
 	)}(?: with these cardinalities)?`;
+	const line = oneOf(
+		"(?:it|this|that)",
+		`(?:the|this|that|an?|one) (?:${WORD} )?(?:relationship|link|line|arrow|connection)${labeled}`,
+		`(?:the )?${label}(?: (?:relationship|link|line))?`,
+	);
+	const directed = "(?:going|running|pointing|directed|represented|drawn|shown|modell?ed|depicted)";
+	const directions = `${oneOf(
+		`(?:represent|draw|show|model|depict) ${line}(?: (?:as )?${directed})?`,
+		`${line} (?:goes|runs|points|(?:(?:must|should) )?(?:go|run|point|be ${directed})|is ${directed})`,
+		`(?:make|have) ${line} (?:go|run|point)`,
+		`(?:change|set|make) the direction(?: of ${line})?(?: to)?(?: (?:be|go|run))?`,
+		`(?:label|name|call) (?:it|(?:the|this|that) (?:relationship|link)) (?:as )?${WORD},?(?: ${directed})?`,
+		`add ${article}relationship${labeled}`,
+		directed,
+	)} ${unnamed(direction)}${labeled}`;
 	const linkedAs = "(?::| so(?: that)?| as| at| to| with)?";
 	const named = `(?:(?:add|change|update|make|set|fix|${KEEP}) (?:just |only )?(?:the )?|add (?:an?|the) (?:new )?relationship (?:labell?ed|called|named) )(?<link>${label})(?: relationship)?(?: back)?${linkedAs}`;
 	const keepLead = oneOf(
@@ -430,6 +447,7 @@ function sentenceForms(diagram: ErDiagram) {
 		removeUnique,
 		`add (?:an?|the) ${UNIQUE_KEY} (?:to|on) (?:the )?${unnamed(column)}`,
 		`(?:label|name|call) (?:it|the relationships?|(?:this|that) (?:relationship|link)) (?:as )?(?:${listOf(label)}|${renamed})`,
+		directions,
 		`add (?:an?|the) ${entity} (?:entity|table)`,
 		`${HEADING}:?`,
 	];
@@ -472,8 +490,12 @@ function sentenceForms(diagram: ErDiagram) {
 		placed: new Map<string, ReturnType<typeof placeStatement>>(),
 		namedLink: new RegExp(spaced(`^${POLITE}${named}`), "iu"),
 		labelsPrevious: whole(
-			`(?:label|name|call) (?:it|(?:this|that) (?:relationship|link)) (?:as )?(?<link>${label})`,
+			`(?:label|name|call) (?:it|(?:this|that) (?:relationship|link)) (?:as )?(?<link>${label})(?:,? (?:and )?(?:(?:represent|draw|show|model|depict) it )?(?:(?:as )?${directed} )?${unnamed(direction)})?`,
 			"[.;!]*",
+		),
+		direction: new RegExp(
+			spaced(String.raw`(?<![\w-]|\b(?:keys?|fks?|references?|constraints?) )${direction}`),
+			"giu",
 		),
 		request: whole(several(requests), "[.;!?]*"),
 		keepRequest: whole(several(keepRequests), "[.;!]*"),
@@ -1256,6 +1278,56 @@ export function withStatedCardinalities(
 	const changed = { ...diagram, relationships: edits.map(({ edited }) => edited) };
 	const statedFor = statedCardinalities(messages, changed);
 	return stated.every(({ edited }) => sameEnds(edited, statedFor(edited))) ? changed : undefined;
+}
+
+/** Whether a stated end, such as "Order.customer_id" or "the Order table", is this one. */
+function isEndNamed(diagram: ErDiagram, end: string, written: string): boolean {
+	const entity = entityAt(diagram, end);
+	const [name = "", table] = written
+		.replaceAll(/^the\s+|\s+(?:table|entity|side|end)$/giu, "")
+		.split(".")
+		.toReversed();
+	if (!entity) return false;
+	const { field } = parseErEnd(end);
+	const isColumn = field === undefined || isNamedAs(name, namePattern(field));
+	return table === undefined
+		? isNamedAs(name, entityPattern(entity)) || (field !== undefined && isColumn)
+		: isNamedAs(table, entityPattern(entity)) && isColumn;
+}
+
+/** The relationships whose call runs against the direction the user last asked for. */
+export function relationshipsToTurn(
+	messages: readonly string[],
+	diagram: ErDiagram,
+): ReadonlySet<ErRelationship> {
+	const forms = sentenceForms(diagram);
+	const isTurned = new Map<ErRelationship, boolean>();
+	for (const [index, read] of readMessages(messages, diagram).entries()) {
+		if (!read) {
+			isTurned.clear();
+			continue;
+		}
+		const inMessage = new Map<ErRelationship, Set<boolean>>();
+		for (const text of sentencesIn(messages[index] ?? "", forms.entity))
+			for (const { groups } of text.matchAll(forms.direction)) {
+				const { start = "", finish = "" } = groups ?? {};
+				const runs = ({ from, to }: Pick<ErRelationship, "from" | "to">) =>
+					isEndNamed(diagram, from, start) && isEndNamed(diagram, to, finish);
+				const found = diagram.relationships.filter(
+					({ from, to }) => runs({ from, to }) !== runs({ from: to, to: from }),
+				);
+				const labelled = found.filter(
+					({ label }) => label && new RegExp(wholeName(namePattern(label)), "iu").test(text),
+				);
+				const [link, ...others] = labelled.length > 0 ? labelled : found;
+				if (link && others.length === 0)
+					inMessage.set(link, (inMessage.get(link) ?? new Set()).add(!runs(link)));
+			}
+		for (const [link, turns] of inMessage)
+			if (turns.size === 1) isTurned.set(link, turns.has(true));
+			else isTurned.delete(link);
+	}
+	return new Set([...isTurned].flatMap(([link, turns]) => (turns ? [link] : [])));
 }
 
 interface StatedKey {

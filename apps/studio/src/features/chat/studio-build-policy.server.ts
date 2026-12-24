@@ -30,6 +30,7 @@ import { CORRECTED_KEY_PATH, DRAWN_MARKS, rowCount } from "./er-reply.server";
 import {
 	isPlural,
 	isUniqueColumn,
+	relationshipsToTurn,
 	statedCardinalities,
 	statedKeys,
 } from "./sentence-cardinalities.server";
@@ -356,22 +357,39 @@ function correctCardinalities(
 	const statedFor = statedCardinalities(userMessages, diagram);
 	const byKeys: string[] = [];
 	const bySentences: string[] = [];
+	const byDirection: string[] = [];
+	const toTurn = relationshipsToTurn(userMessages, diagram);
 	const relationships = input.spec.relationships.map((authored, index) => {
 		const relationship = diagram.relationships[index];
 		if (!relationship) return authored;
 		const { fromCardinality, toCardinality } = relationship;
+		const inDirection = (ends: Pick<ErRelationship, "fromCardinality" | "toCardinality">) =>
+			toTurn.has(relationship)
+				? {
+						from: authored.to,
+						to: authored.from,
+						fromCardinality: ends.toCardinality,
+						toCardinality: ends.fromCardinality,
+					}
+				: ends;
+		const corrected = (
+			ends: Pick<ErRelationship, "fromCardinality" | "toCardinality">,
+			reasons: string[],
+		) => {
+			const turned = inDirection(ends);
+			reasons.push(drawnEnds(diagram, { ...relationship, ...turned }));
+			return { ...authored, ...turned };
+		};
+		const asSent = () =>
+			toTurn.has(relationship) ? corrected(relationship, byDirection) : authored;
 		const stated = statedFor(relationship);
-		if (stated) {
-			if (stated.fromCardinality === fromCardinality && stated.toCardinality === toCardinality)
-				return authored;
-			bySentences.push(drawnEnds(diagram, { ...relationship, ...stated }));
-			return { ...authored, ...stated };
-		}
+		if (stated)
+			return stated.fromCardinality === fromCardinality && stated.toCardinality === toCardinality
+				? asSent()
+				: corrected(stated, bySentences);
 		if (!keysReverseCardinalities(diagram, relationship) || isAsStated(statedAsJson, relationship))
-			return authored;
-		const exchanged = { fromCardinality: toCardinality, toCardinality: fromCardinality };
-		byKeys.push(drawnEnds(diagram, { ...relationship, ...exchanged }));
-		return { ...authored, ...exchanged };
+			return asSent();
+		return corrected({ fromCardinality: toCardinality, toCardinality: fromCardinality }, byKeys);
 	});
 	const correction = (message: string, ends: readonly string[]): BuildIssue[] =>
 		ends.length === 0
@@ -394,6 +412,10 @@ function correctCardinalities(
 		...correction(
 			"Your call had other cardinalities than the user last stated. They were set to what the user stated.",
 			bySentences,
+		),
+		...correction(
+			"Your call listed a relationship in the other direction than the user asked for. It was turned round, and each end kept its cardinality.",
+			byDirection,
 		),
 	];
 	return issues.length === 0
