@@ -17,6 +17,7 @@
 		"test": {
 			"executor": "nx:run-commands",
 			"dependsOn": ["build"],
+			"inputs": ["default", "^production", "testEnvironment", "{workspaceRoot}/install.sh"],
 			"options": {
 				"command": "vitest run --config apps/cli/vitest.config.mts"
 			}

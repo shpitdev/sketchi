@@ -8,8 +8,8 @@
 		"registryFuzz": [
 			"diagramTestShared",
 			"testEnvironment",
-			"{projectRoot}/src/families/*/*.ts",
-			"{projectRoot}/src/families/*/fixtures/**/*",
+			"{workspaceRoot}/packages/diagrams/src/families/**/*",
+			"!{workspaceRoot}/packages/diagrams/src/families/*/tests/**/*",
 			"{projectRoot}/src/graph/**/*.ts",
 			"!{projectRoot}/src/graph/tests/**/*"
 		]
