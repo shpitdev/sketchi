@@ -88,13 +88,18 @@ function sentenceForms(diagram: ErDiagram) {
 	const field = wholeName(String.raw`(?:${entityName}\.)?${namePattern(...fields)}`);
 	const statement = String.raw`(?:each|every|any|an?)\s+(?<subject>${entity})\s+(?:(?:still|now|also|always)\s+)?(?:(?:must|should|(?<may>can|may))\s+)?${VERB}\s+(?:(?<one>${EXACTLY_ONE})|(?<optional>${ZERO_OR_ONE})|${MANY})\s+(?<object>${entity})`;
 	const mark = String.raw`(?:${CIRCLE_AND_BAR}|${ZERO_OR_ONE}|(?<one>${SINGLE_BAR}|${EXACTLY_ONE}))\s+(?:at|on)\s+(?:the\s+)?(?<entity>${entity})(?:\s+(?:end|side))?`;
+	const addField = String.raw`add (?:an?|the) (?:(?<before>${WORD}) (?:field|column)|(?:field|column) (?:(?:named|called) )?(?<after>${WORD}))(?: of type (?<type>${WORD}))? to (?<entity>${entity})`;
 	const unnamed = (form: string) => form.replaceAll(/\?<\w+>/gu, "?:");
 
 	const article = "(?:(?:an?|the|one) )?";
 	const diagramNoun = String.raw`(?:er diagram|erd|entity[\s-]relationship diagram|(?:database )?schema|diagram)`;
 	const labeled = `(?: (?:labell?ed|called|named) ${WORD})?`;
 	const relationship = `relationship${labeled}(?: (?:from|between) ${entity} (?:to|and) ${entity}${labeled})?`;
-	const entities = `(?:(?:exactly|only) )?(?:the (?:entities|tables) )?${listOf(entity)}`;
+	const markers = String.raw`(?:${MARKER}\s*){1,4}`;
+	const reference = String.raw`(?:\s+(?:and ${article})?${markers})*(?:\s+(?:to|referencing)\s+(?:${field}|${entity}))?`;
+	const column = String.raw`${article}${field}(?:\s+\(?${markers}\)?|\s+as (?:its|an?|the) ${markers}${reference})?`;
+	const listedEntity = String.raw`${entity}(?:\s*\(${listOf(String.raw`${field}(?:\s+${markers})?`)}\))?`;
+	const entities = `(?:(?:exactly|only) )?(?:the (?:entities|tables) )?${listOf(listedEntity)}`;
 	const draw = `(?:draw|create|make|build|sketch|show) (?:me )?${oneOf(
 		`${article}${diagramNoun}(?: (?:of|for|with|showing) ${oneOf(`${article}${relationship}`, entities)})?`,
 		`${article}${relationship}`,
@@ -107,9 +112,6 @@ function sentenceForms(diagram: ErDiagram) {
 		`${draw} (?:where|with|so that)`,
 		HEADING,
 	);
-	const markers = String.raw`(?:${MARKER}\s*){1,4}`;
-	const reference = String.raw`(?:\s+(?:and ${article})?${markers})*(?:\s+(?:to|referencing)\s+(?:${field}|${entity}))?`;
-	const column = String.raw`${article}${field}(?:\s+\(?${markers}\)?|\s+as (?:its|an?|the) ${markers}${reference})?`;
 	const labels = diagram.relationships.flatMap(({ label }) => (label ? [label] : []));
 	const label = labels.length > 0 ? wholeName(namePattern(...labels)) : "(?!)";
 	const listedLabel = String.raw`(?<=(?:,|\b(?:keep|leave|preserve|and))\s+)${label}(?=\s*(?:$|[,.;!]|(?:and|unchanged|the\s+same|as)\b))`;
@@ -122,7 +124,8 @@ function sentenceForms(diagram: ErDiagram) {
 		String.raw`(?:keep|leave|preserve) ${kept}(?:,? ${kept}){0,12}(?: (?:unchanged|the same|as (?:is|they are)))?`,
 		`(?:rename|relabel) ${oneOf(`(?:the )?(?:${WORD} )?(?:label|relationship|title)`, renamed)}(?: to ${renamed})?(?: too)?`,
 		`(?:change|set) the (?:${WORD} )?(?:label|title) to ${renamed}`,
-		`add (?:an?|the) (?:${WORD} (?:field|column)|(?:field|column) (?:(?:named|called) )?${WORD})(?: of type ${WORD})? to ${entity}`,
+		unnamed(addField),
+		`(?:label|name|call) (?:it|the relationship) (?:as )?${renamed}`,
 		`add (?:an?|the) ${entity} (?:entity|table)`,
 		`(?:do not|don't) (?:swap|change|move) the (?:visual )?(?:marker positions|markers|${PARTS})`,
 		`${HEADING}:?`,
@@ -144,6 +147,10 @@ function sentenceForms(diagram: ErDiagram) {
 			"[.;!]*",
 		),
 		mark: new RegExp(mark, "giu"),
+		addedField: new RegExp(
+			spaced(String.raw`(?<=^${POLITE}|\b(?:and|then) )${addField}(?=[\s.,;!]|$)`),
+			"giu",
+		),
 		statement: new RegExp(
 			String.raw`${statement}(?=\s*(?:$|[,.;!]|(?:and|but|while|whereas)\b))`,
 			"giu",
@@ -158,54 +165,41 @@ interface Statement {
 	readonly marked: boolean;
 }
 
-/** The cardinalities one message states, or undefined when any of it cannot be read. */
+/** The cardinalities one sentence states, or undefined when any of it cannot be read. */
 function statementsIn(
-	message: string,
+	sentence: string,
 	forms: ReturnType<typeof sentenceForms>,
 ): readonly Statement[] | undefined {
-	const statements: Statement[] = [];
-	for (const sentence of sentencesIn(message, forms.entity)) {
-		if (sentence.length > MAX_SENTENCE_LENGTH) return undefined;
-		if (forms.markedPair.test(sentence)) {
-			const [first, second] = [...sentence.matchAll(forms.mark)].map(({ groups }) => ({
-				entity: groups?.["entity"] ?? "",
-				cardinality: groups?.["one"] ? ("one" as const) : ("zero-or-one" as const),
-			}));
-			if (!first || !second || erNameKey(first.entity) === erNameKey(second.entity))
-				return undefined;
-			statements.push(
-				{
-					subject: second.entity,
-					object: first.entity,
-					cardinality: first.cardinality,
-					marked: true,
-				},
-				{
-					subject: first.entity,
-					object: second.entity,
-					cardinality: second.cardinality,
-					marked: true,
-				},
-			);
-			continue;
-		}
-		if (!forms.statements.test(sentence)) {
-			if (forms.request.test(sentence)) continue;
-			return undefined;
-		}
-		for (const { groups } of sentence.matchAll(forms.statement)) {
-			const { subject = "", object = "", may, one, optional } = groups ?? {};
-			// "may have exactly one" can mean either.
-			if (may && one) return undefined;
-			statements.push({
-				subject,
-				object,
-				cardinality: one ? "one" : optional ? "zero-or-one" : "many",
-				marked: false,
-			});
-		}
+	if (sentence.length > MAX_SENTENCE_LENGTH) return undefined;
+	if (forms.markedPair.test(sentence)) {
+		const [first, second] = [...sentence.matchAll(forms.mark)].map(({ groups }) => ({
+			entity: groups?.["entity"] ?? "",
+			cardinality: groups?.["one"] ? ("one" as const) : ("zero-or-one" as const),
+		}));
+		if (!first || !second || erNameKey(first.entity) === erNameKey(second.entity)) return undefined;
+		return [
+			{
+				subject: second.entity,
+				object: first.entity,
+				cardinality: first.cardinality,
+				marked: true,
+			},
+			{
+				subject: first.entity,
+				object: second.entity,
+				cardinality: second.cardinality,
+				marked: true,
+			},
+		];
 	}
-	return statements;
+	if (!forms.statements.test(sentence)) return forms.request.test(sentence) ? [] : undefined;
+	const statements = [...sentence.matchAll(forms.statement)].map(({ groups }) => {
+		const { subject = "", object = "", may, one, optional } = groups ?? {};
+		const cardinality = one ? "one" : optional ? "zero-or-one" : "many";
+		return { subject, object, cardinality, marked: false, unclear: Boolean(may && one) } as const;
+	});
+	// "may have exactly one" can mean either.
+	return statements.some(({ unclear }) => unclear) ? undefined : statements;
 }
 
 /** The latest stated cardinality at each end; a message that is unreadable or disagrees with itself resets both. */
@@ -234,28 +228,67 @@ function endsStated(
 	}, {});
 }
 
+/** What each message states; undefined for one with any sentence that cannot be read. */
 function readMessages(messages: readonly string[], diagram: ErDiagram) {
 	const forms = sentenceForms(diagram);
-	return messages.map((message) => statementsIn(message, forms));
+	return messages.map((message) => {
+		const read = sentencesIn(message, forms.entity).map((text) => statementsIn(text, forms));
+		return read.includes(undefined) ? undefined : read.flatMap((statements) => statements ?? []);
+	});
 }
 
 const entityAt = (diagram: ErDiagram, end: string) =>
 	diagram.entities.find((entity) => entity.id === parseErEnd(end).entity);
 
-/** What the user stated about one relationship: in counts, in markers of the last message, and last of all. */
-export function endsStatedByUser(
+const ASKS_FOR_WORDS =
+	/\?\s*$|\b(?:explain|describe|tell|write|give|list|suggest|recommend|compare|summari[sz]e|answer|provide|mention|what|why|how)\b/iu;
+const ABOUT_MARKS = /\b(?:marks?|markers?|circles?|bars?|visuals?|notation)\b/iu;
+
+/** What the user said that the reply to an accepted diagram must answer or compare with it. */
+export function readRequest(
 	messages: readonly string[],
 	diagram: ErDiagram,
 	relationship: Pick<ErRelationship, "from" | "to">,
 ) {
+	const forms = sentenceForms(diagram);
 	const read = readMessages(messages, diagram);
+	const sentences = sentencesIn(messages.at(-1) ?? "", forms.entity).map((text) => ({
+		text,
+		statements: statementsIn(text, forms),
+	}));
+	const unread = sentences.flatMap(({ text, statements }) => (statements ? [] : [text]));
+	const asks = unread.filter((text) => ASKS_FOR_WORDS.test(text));
+	// Only the note about a conflict may look past a sentence; an exchange needs the whole message.
+	const latest = unread.every((text) => ASKS_FOR_WORDS.test(text) || ABOUT_MARKS.test(text))
+		? sentences.flatMap(({ statements }) => statements ?? [])
+		: undefined;
 	const [from, to] = [entityAt(diagram, relationship.from), entityAt(diagram, relationship.to)];
-	const stated = (statements: typeof read) => (from && to ? endsStated(statements, from, to) : {});
+	const stated = (statements: typeof read, marked?: boolean) =>
+		from && to
+			? endsStated(
+					statements.map((message) =>
+						message?.filter((statement) => marked === undefined || statement.marked === marked),
+					),
+					from,
+					to,
+				)
+			: {};
 	return {
-		understood: read.at(-1) !== undefined,
-		counts: stated(read.map((message) => message?.filter(({ marked }) => !marked))),
-		newMarks: stated(read.slice(-1).map((message) => message?.filter(({ marked }) => marked))),
-		latest: stated(read),
+		asks,
+		asksAboutMarks: asks.some((text) => ABOUT_MARKS.test(text)),
+		counts: stated([...read.slice(0, -1), latest], false),
+		newMarks: stated([latest], true),
+		ends: stated(read),
+		addedFields: sentences.flatMap(({ text }) =>
+			[...text.matchAll(forms.addedField)].map(({ groups }) => ({
+				field: new RegExp(`^${namePattern(groups?.["after"] ?? groups?.["before"] ?? "")}$`, "iu"),
+				name: groups?.["after"] ?? groups?.["before"] ?? "",
+				type: groups?.["type"],
+				entity: diagram.entities.find((entity) =>
+					new RegExp(`^${entityPattern(entity)}$`, "iu").test(groups?.["entity"] ?? ""),
+				),
+			})),
+		),
 	};
 }
 

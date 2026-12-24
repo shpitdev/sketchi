@@ -61,9 +61,12 @@ export interface StudioTurnOutcome {
 	readonly saved: boolean;
 	readonly rejected: readonly BuildIssue[];
 	readonly accepted?: { readonly operation: StudioBuildOperation; readonly result: object };
-	/** The ends as drawn, and the model's text without its own account of them. */
+	/** What replaces the model's text around a diagram whose ends Studio states itself. */
 	readonly drawn?:
-		| { readonly ends: string; readonly withoutEnds: (text: string) => string }
+		| {
+				readonly preamble: (text: string) => string;
+				readonly reply: (text: string) => string;
+		  }
 		| undefined;
 }
 

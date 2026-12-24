@@ -2,13 +2,14 @@ import "@tanstack/react-start/server-only";
 import {
 	type ErCardinality,
 	type ErDiagram,
+	type ErEntity,
 	erEntityName,
 	parseErDiagram,
 	parseErEnd,
 } from "@sketchi/diagrams/families/er/document";
 import { Predicate, Result } from "effect";
 
-import { type EndCardinalities, endsStatedByUser } from "./sentence-cardinalities.server";
+import { type EndCardinalities, readRequest } from "./sentence-cardinalities.server";
 import { type StudioTurnOutcome } from "./studio-build-tool.server";
 
 export const DRAWN_MARKS: Readonly<Record<ErCardinality, string>> = {
@@ -22,8 +23,9 @@ export const DRAWN_MARKS: Readonly<Record<ErCardinality, string>> = {
 export const rowCount = (cardinality: ErCardinality) =>
 	cardinality === "one" ? "exactly one" : cardinality.replaceAll("-", " ");
 
+const MARKDOWN = /[\\`*[\]<>~$&|!]|(?<![\p{L}\p{N}])_|_(?![\p{L}\p{N}])/gu;
 const plainText = (label: string) =>
-	label.replaceAll(/\s+/gu, " ").replaceAll(/[!-/:-@[-`{-~]/gu, String.raw`\$&`);
+	label.replaceAll(/\s+/gu, " ").replaceAll(MARKDOWN, String.raw`\$&`);
 
 function drawnPair(accepted: StudioTurnOutcome["accepted"]): ErDiagram | undefined {
 	if (accepted?.operation !== "buildErDiagram") return undefined;
@@ -39,6 +41,18 @@ function drawnPair(accepted: StudioTurnOutcome["accepted"]): ErDiagram | undefin
 		(cardinality) => cardinality === "one" || cardinality === "zero-or-one",
 	);
 	return joinsTwo && isOneToOne ? diagram : undefined;
+}
+
+function savedField(
+	entity: ErEntity,
+	added: { readonly field: RegExp; readonly name: string; readonly type?: string | undefined },
+): string {
+	const owner = plainText(erEntityName(entity));
+	const saved = entity.fields.find(({ name }) => added.field.test(name));
+	if (!saved) return `The saved ${owner} has no ${plainText(added.name)}.`;
+	const type = saved.type ? `with type ${plainText(saved.type)}` : "without a type";
+	const asAsked = !added.type || added.type.toLowerCase() === saved.type?.toLowerCase();
+	return `${owner} now has ${plainText(saved.name)} ${type}${asAsked ? "" : `, not ${plainText(added.type ?? "")}`}.`;
 }
 
 const SENTENCE = /\S.*?(?:[.!?](?=\s|$)|$)\s*/gmu;
@@ -65,39 +79,50 @@ export function optionalPairReply(
 	const names = [nameAt(relationship.from), nameAt(relationship.to)] as const;
 	const [from, to] = [plainText(names[0]), plainText(names[1])];
 	const drawn = { from: relationship.fromCardinality, to: relationship.toCardinality };
-	const user = endsStatedByUser(userMessages, diagram, relationship);
+	const user = readRequest(userMessages, diagram, relationship);
 
 	const matches = (ends: EndCardinalities) => ends.from === drawn.from && ends.to === drawn.to;
 	const marks = (ends: EndCardinalities) =>
 		ends.from && ends.to
-			? `${DRAWN_MARKS[ends.from]} at ${from}, ${DRAWN_MARKS[ends.to]} at ${to}`
+			? `a ${DRAWN_MARKS[ends.from]} at ${from} and a ${DRAWN_MARKS[ends.to]} at ${to}`
 			: undefined;
-	const [counted, marked, stated] = [marks(user.counts), marks(user.newMarks), marks(user.latest)];
+	const [counted, marked, stated] = [marks(user.counts), marks(user.newMarks), marks(user.ends)];
 	const note =
 		counted && marked && counted !== marked
-			? `Your sentences and markers disagree: the sentences mean ${counted}; the markers are ${marked}. The diagram follows ${matches(user.newMarks) ? "the markers" : matches(user.counts) ? "the sentences" : "neither exactly"}.`
-			: stated && !matches(user.latest)
-				? `This differs from what you stated: ${stated}.`
+			? `Your sentences and markers disagree. The sentences put ${counted}. The markers put ${marked}. The diagram follows ${matches(user.newMarks) ? "the markers" : matches(user.counts) ? "the sentences" : "neither exactly"}.`
+			: stated && !matches(user.ends)
+				? `This differs from your request, which puts ${stated}.`
 				: undefined;
-	const label = relationship.label ? ` “${plainText(relationship.label)}”` : "";
+	const label = relationship.label ? ` with “${plainText(relationship.label)}”` : "";
+	const statement = [
+		...user.addedFields.flatMap(({ entity, ...added }) =>
+			entity ? [savedField(entity, added)] : [],
+		),
+		`The diagram joins ${from} and ${to}${label}.`,
+		`- Each ${to} has ${rowCount(drawn.from)} ${from}, with a ${DRAWN_MARKS[drawn.from]} at the ${from} end.\n- Each ${from} has ${rowCount(drawn.to)} ${to}, with a ${DRAWN_MARKS[drawn.to]} at the ${to} end.`,
+		...(note ? [note] : []),
+	].join("\n\n");
+
+	const withoutEnds = (text: string) =>
+		text
+			.replaceAll(SENTENCE, (sentence) => {
+				const named = names.some((name) => sentence.toLowerCase().includes(name.toLowerCase()));
+				const tellsMarks = TELLS_MARKS.test(sentence) && (named || !user.asksAboutMarks);
+				return tellsMarks || (named && TELLS_COUNTS.test(sentence)) ? "" : sentence;
+			})
+			.trim();
+	const asked = new Set(user.asks.flatMap((ask) => ask.toLowerCase().match(/\p{L}{5,}/gu) ?? []));
 	return {
-		ends: [
-			`The diagram joins ${from} and ${to} with one relationship${label}:`,
-			`- Each ${to} has ${rowCount(drawn.from)} ${from}: ${DRAWN_MARKS[drawn.from]} at the ${from} end.\n- Each ${from} has ${rowCount(drawn.to)} ${to}: ${DRAWN_MARKS[drawn.to]} at the ${to} end.`,
-			...(note ? [note] : []),
-		].join("\n\n"),
-		withoutEnds: (text) =>
-			user.understood
+		preamble: (text) => {
+			const paragraphs = text.split(/\n{2,}/u);
+			const answers = (paragraph: string) =>
+				(paragraph.toLowerCase().match(/\p{L}{5,}/gu) ?? []).some((word) => asked.has(word));
+			const first = paragraphs.findIndex(answers);
+			return first < 0
 				? ""
-				: text
-						.replaceAll(SENTENCE, (sentence) => {
-							const named = names.some((name) =>
-								sentence.toLowerCase().includes(name.toLowerCase()),
-							);
-							return TELLS_MARKS.test(sentence) || (named && TELLS_COUNTS.test(sentence))
-								? ""
-								: sentence;
-						})
-						.trim(),
+				: withoutEnds(paragraphs.slice(first, paragraphs.findLastIndex(answers) + 1).join("\n\n"));
+		},
+		reply: (text) =>
+			[statement, user.asks.length > 0 ? withoutEnds(text) : ""].filter(Boolean).join("\n\n"),
 	};
 }
