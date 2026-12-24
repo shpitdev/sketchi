@@ -1,8 +1,11 @@
 import { type FlowchartNodeKind } from "./diagram-schemas";
 import { type FlowchartDocumentPair } from "./edge-pairs";
 
-function asksQuestion(label: string): boolean {
-	return label.trim().endsWith("?");
+export function marksDecision(node: {
+	readonly label: string;
+	readonly diamond?: boolean;
+}): boolean {
+	return node.diamond === true || node.label.trim().endsWith("?");
 }
 
 interface Degrees {
@@ -30,7 +33,7 @@ export function deriveFlowchartKinds(
 	const kinds = new Map<string, FlowchartNodeKind>();
 	for (const node of nodes) {
 		const { incoming, outgoing } = degrees.get(node.id) ?? { incoming: 0, outgoing: 0 };
-		const decision = outgoing >= 1 && (node.diamond === true || asksQuestion(node.label));
+		const decision = outgoing >= 1 && marksDecision(node);
 		kinds.set(
 			node.id,
 			decision ? "decision" : incoming === 0 ? "start" : outgoing === 0 ? "end" : "process",

@@ -3,6 +3,7 @@ import { DrawnIconSchema } from "@sketchi/drawing";
 import {
 	FLOWCHART_NODE_SHAPES,
 	FLOWCHART_ZONE_KINDS,
+	FlowchartDepictsSchema,
 	FlowchartNodeColorSchema,
 	FlowchartNodePositionSchema,
 	FlowchartRequestedShapeSchema,
@@ -69,6 +70,7 @@ export const FlowchartLogosSchema = Schema.Union([Schema.Boolean, Schema.Literal
 export const FlowchartDocumentSchema = Schema.Struct({
 	id: Schema.optionalKey(Schema.NonEmptyString),
 	title: Schema.NonEmptyString,
+	depicts: Schema.optionalKey(FlowchartDepictsSchema),
 	direction: Schema.optionalKey(Schema.Literals(FLOWCHART_DIRECTIONS)),
 	curved: Schema.optionalKey(Schema.Boolean),
 	logos: Schema.optionalKey(FlowchartLogosSchema),

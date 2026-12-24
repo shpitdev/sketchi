@@ -274,7 +274,11 @@ export function flowchartEditsFromExcalidraw(
 		nodes.set(id, {
 			label,
 			...(lane === undefined ? {} : { lane }),
-			...(shape.type === "diamond" ? { shape: "diamond" } : {}),
+			...(shape.type !== "diamond"
+				? {}
+				: document.depicts === "components"
+					? { requestedShape: "diamond" }
+					: { shape: "diamond" }),
 		});
 	}
 	const desired = new Map<

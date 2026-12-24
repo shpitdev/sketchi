@@ -3,6 +3,7 @@ import { Schema, Predicate } from "effect";
 import {
 	FLOWCHART_NODE_SHAPES,
 	FLOWCHART_ZONE_KINDS,
+	FlowchartDepictsSchema,
 	FlowchartNodeColorSchema,
 	FlowchartNodePositionSchema,
 	FlowchartRequestedShapeSchema,
@@ -58,6 +59,7 @@ const FlowchartInsertEditSchema = Schema.Struct({
 const FlowchartSetEditSchema = Schema.Struct({
 	op: Schema.Literal("set"),
 	title: Schema.optionalKey(Schema.NonEmptyString),
+	depicts: Schema.optionalKey(Schema.NullOr(FlowchartDepictsSchema)),
 	direction: Schema.optionalKey(Schema.Literals(FLOWCHART_DIRECTIONS)),
 	curved: Schema.optionalKey(Schema.Boolean),
 	logos: Schema.optionalKey(FlowchartLogosSchema),
@@ -117,6 +119,7 @@ interface Edge {
 type Mutable = {
 	title: string;
 	id?: string;
+	depicts?: FlowchartDocument["depicts"] | null;
 	direction?: FlowchartDocument["direction"];
 	curved?: boolean;
 	logos?: FlowchartDocument["logos"];
@@ -327,6 +330,7 @@ function toDocument(state: Mutable): FlowchartDocument {
 	return {
 		...(state.id === undefined ? {} : { id: state.id }),
 		title: state.title,
+		...(state.depicts ? { depicts: state.depicts } : {}),
 		...(state.direction === undefined ? {} : { direction: state.direction }),
 		...(state.curved === true ? { curved: true } : {}),
 		...(state.logos === undefined ? {} : { logos: state.logos }),
@@ -428,6 +432,7 @@ function editState(document: FlowchartDocument): Mutable {
 	return {
 		title: document.title,
 		...(document.id === undefined ? {} : { id: document.id }),
+		...(document.depicts === undefined ? {} : { depicts: document.depicts }),
 		...(document.direction === undefined ? {} : { direction: document.direction }),
 		...(document.curved === undefined ? {} : { curved: document.curved }),
 		...(document.logos === undefined ? {} : { logos: document.logos }),
@@ -752,6 +757,7 @@ function applySet(session: EditSession, authored: SetEdit, at: string): void {
 			? new Map<string, string>()
 			: flowchartGroupTree(toDocument(state)).groupParent;
 	if (edit.title !== undefined) state.title = edit.title;
+	if (edit.depicts !== undefined) state.depicts = edit.depicts;
 	if (edit.direction !== undefined) state.direction = edit.direction;
 	if (edit.curved !== undefined) state.curved = edit.curved;
 	if (edit.logos !== undefined) state.logos = edit.logos;

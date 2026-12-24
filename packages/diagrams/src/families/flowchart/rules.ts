@@ -46,6 +46,9 @@ export const FLOWCHART_RULES = {
 	documentRoles: (_source: RuleSource) =>
 		'Roles come from edges: question labels are decisions. Keep every stated "X before Y" or "X then Y" connection and branch rejoin; a branch with no stated next step ends at its last step, with no onward arrow or closing node.',
 
+	documentComponents: (source: RuleSource) =>
+		`Set depicts: "components" only when ${source} shows systems or services and the messages they send each other, not steps, and keep it in every later version. Every node then draws as a plain component, each message is its own labeled edge, and cycles need no start, end or exit. Work that people or programs do in steps, with reviews, rework or retries, is a workflow: leave depicts off, and never add it to pass a rejected loop.`,
+
 	documentRequestedShape: (source: RuleSource) =>
 		`When ${source} asks for a node as a rectangle, oval or diamond, set its requestedShape and keep it in every later version. Any node can take any of the three, start and end included: a requested diamond need not be a decision. Set it on no other node. shape: "diamond" marks a decision that is not a question.`,
 
@@ -79,7 +82,7 @@ export const FLOWCHART_RULES = {
 } as const;
 
 export const FLOWCHART_EDIT_RULES = {
-	ops: 'edits: [{ op: "insert", node: { [id]: label }, between: [from, to] } | { op: "set", nodes?: { [id]: label | { ...node fields, position?: { x: number, y: number } | null } | null }, groups?: { [id]: { ...group fields } | null }, lanes?: { [id]: label | null }, title?, direction? } | { op: "connect", edges } | { op: "disconnect", edges: [[from, to]] }].',
+	ops: 'edits: [{ op: "insert", node: { [id]: label }, between: [from, to] } | { op: "set", nodes?: { [id]: label | { ...node fields, position?: { x: number, y: number } | null } | null }, groups?: { [id]: { ...group fields } | null }, lanes?: { [id]: label | null }, title?, direction?, depicts?: "components" | null } | { op: "connect", edges } | { op: "disconnect", edges: [[from, to]] }].',
 	refs: "Name nodes, groups and lanes by id or exact label. insert splits an existing edge. set merges, adds new ids and removes with null, bridging a removed step. connect adds or relabels edges. What edits do not name stays.",
 	insertExample:
 		'insert declares its new node, keyed by the new id: { op: "insert", node: { audit: "Audit order" }, between: ["paid", "close"] }, never node: { id: "audit" }.',

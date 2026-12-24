@@ -11,6 +11,7 @@ export function flowchartDocumentFromDiagram(diagram: FlowchartDiagram): Flowcha
 	return {
 		id: diagram.id,
 		title: diagram.title,
+		...(diagram.depicts ? { depicts: diagram.depicts } : {}),
 		...(direction === "LR" ? { direction } : {}),
 		...(diagram.layout.edgeRouting === "curved" ? { curved: true } : {}),
 		...(diagram.nodes.some((node) => node.icon) ? { logos: true } : {}),
