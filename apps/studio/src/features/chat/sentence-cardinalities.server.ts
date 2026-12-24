@@ -279,11 +279,7 @@ const ASKS_FOR_WORDS =
 const ABOUT_MARKS = /\b(?:marks?|markers?|circles?|bars?|visuals?|notation)\b/iu;
 
 /** What the user said that the reply to an accepted diagram must answer or compare with it. */
-export function readRequest(
-	messages: readonly string[],
-	diagram: ErDiagram,
-	relationship: Pick<ErRelationship, "from" | "to">,
-) {
+export function readRequest(messages: readonly string[], diagram: ErDiagram) {
 	const forms = sentenceForms(diagram);
 	const read = readMessages(messages, diagram);
 	const sentences = sentencesIn(messages.at(-1) ?? "", forms.entity).map((text) => ({
@@ -296,23 +292,27 @@ export function readRequest(
 	const latest = unread.every((text) => ASKS_FOR_WORDS.test(text) || ABOUT_MARKS.test(text))
 		? sentences.flatMap(({ statements }) => statements ?? [])
 		: undefined;
-	const [from, to] = [entityAt(diagram, relationship.from), entityAt(diagram, relationship.to)];
-	const stated = (statements: typeof read, marked?: boolean) =>
-		from && to
-			? endsStated(
-					statements.map((message) =>
-						message?.filter((statement) => marked === undefined || statement.marked === marked),
-					),
-					from,
-					to,
-				)
-			: {};
 	return {
 		asks,
 		asksAboutMarks: asks.some((text) => ABOUT_MARKS.test(text)),
-		counts: stated([...read.slice(0, -1), latest], false),
-		newMarks: stated([latest], true),
-		ends: stated(read),
+		endsOf: (relationship: Pick<ErRelationship, "from" | "to">) => {
+			const [from, to] = [entityAt(diagram, relationship.from), entityAt(diagram, relationship.to)];
+			const stated = (statements: typeof read, marked?: boolean) =>
+				from && to
+					? endsStated(
+							statements.map((message) =>
+								message?.filter((statement) => marked === undefined || statement.marked === marked),
+							),
+							from,
+							to,
+						)
+					: {};
+			return {
+				counts: stated([...read.slice(0, -1), latest], false),
+				newMarks: stated([latest], true),
+				ends: stated(read),
+			};
+		},
 		addedFields: sentences.flatMap(({ text }) =>
 			[...text.matchAll(forms.addedField)].map(({ groups }) => ({
 				field: new RegExp(`^${namePattern(groups?.["after"] ?? groups?.["before"] ?? "")}$`, "iu"),
@@ -344,10 +344,11 @@ function nullabilityStated(messages: readonly string[], column: string) {
 	};
 }
 
-const isPlural = (cardinality: ErCardinality) =>
+export const isPlural = (cardinality: ErCardinality) =>
 	cardinality !== "one" && cardinality !== "zero-or-one";
 
-const allows = (stated: ErCardinality, drawn: ErCardinality) =>
+/** Whether a drawn cardinality is what the user stated. A plain "many" does not say which kind. */
+export const allows = (stated: ErCardinality, drawn: ErCardinality) =>
 	stated === drawn || (stated === "many" && isPlural(drawn));
 
 /** Whether the key at one end rules out what the user stated at that end or at the other. */
@@ -379,32 +380,40 @@ function keyContradicts(
 }
 
 /**
- * Tests whether the user's sentences put a relationship's cardinalities on the opposite ends. "Each
- * A has zero or many B" counts the B rows, so it states the cardinality at B.
+ * The cardinalities the user's sentences give a relationship, or undefined when they do not settle
+ * both ends. "Each A has zero or many B" counts the B rows, so it states the cardinality at B.
  */
-export function reversedBySentences(
+export function statedCardinalities(
 	messages: readonly string[],
 	diagram: ErDiagram,
-): (relationship: ErRelationship) => boolean {
+): (
+	relationship: ErRelationship,
+) => Pick<ErRelationship, "fromCardinality" | "toCardinality"> | undefined {
 	let read: ReturnType<typeof readMessages> | undefined;
 	return ({ from, to, fromCardinality, toCardinality }) => {
 		const [fromEntity, toEntity] = [entityAt(diagram, from), entityAt(diagram, to)];
-		if (fromCardinality === toCardinality || !fromEntity || !toEntity || fromEntity === toEntity)
-			return false;
+		if (!fromEntity || !toEntity || fromEntity === toEntity) return undefined;
 		const parallel = diagram.relationships.filter((other) => {
 			const ends = [entityAt(diagram, other.from), entityAt(diagram, other.to)];
 			return ends.includes(fromEntity) && ends.includes(toEntity);
 		});
-		if (parallel.length > 1) return false;
+		if (parallel.length > 1) return undefined;
 		read ??= readMessages(messages, diagram);
 		const stated = endsStated(read, fromEntity, toEntity);
-		if (!stated.from || !stated.to) return false;
-		return (
-			allows(stated.from, toCardinality) &&
-			allows(stated.to, fromCardinality) &&
-			!(allows(stated.from, fromCardinality) && allows(stated.to, toCardinality)) &&
-			!keyContradicts(messages, fromEntity, from, stated.from, stated.to) &&
-			!keyContradicts(messages, toEntity, to, stated.to, stated.from)
-		);
+		if (
+			!stated.from ||
+			!stated.to ||
+			keyContradicts(messages, fromEntity, from, stated.from, stated.to) ||
+			keyContradicts(messages, toEntity, to, stated.to, stated.from)
+		)
+			return undefined;
+		// A plain "many" leaves its kind to the call, which may have put it on the other end.
+		const settled = (end: ErCardinality, sent: ErCardinality, sentAtOther: ErCardinality) =>
+			end !== "many"
+				? end
+				: [sent, ...(stated.from === stated.to ? [] : [sentAtOther])].find(isPlural);
+		const atFrom = settled(stated.from, fromCardinality, toCardinality);
+		const atTo = settled(stated.to, toCardinality, fromCardinality);
+		return atFrom && atTo ? { fromCardinality: atFrom, toCardinality: atTo } : undefined;
 	};
 }

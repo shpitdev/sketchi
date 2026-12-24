@@ -8,7 +8,7 @@ import { MAX_AGENT_STEPS } from "./agent-limits";
 import { MAX_CHAT_MESSAGES, MAX_CHAT_TOTAL_CHARACTERS, messageText } from "./studio-chat-request";
 import { MAX_BUILD_LOGOS, StudioModelResult, StudioRequestResult } from "./studio-model-result";
 import { StudioAiModel } from "./model.server";
-import { optionalPairReply } from "./optional-pair-reply.server";
+import { erReply } from "./er-reply.server";
 import { logosNamedIn, logosWithSlugs } from "../build/icon-catalog.server";
 import { readJsonBody } from "../../server/request-body.server";
 import { makeStudioFamilyTools } from "./studio-family-tools.server";
@@ -94,7 +94,7 @@ const handle = Effect.fn("playground.http.chat")(function* (request: Request) {
 		outcome: studioTurnOutcome(turn).pipe(
 			Effect.map((outcome) => ({
 				...outcome,
-				drawn: optionalPairReply(outcome.accepted, userMessages),
+				drawn: erReply(outcome.accepted, userMessages),
 			})),
 		),
 	}).pipe(
