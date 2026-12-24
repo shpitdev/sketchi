@@ -36,6 +36,86 @@ const OFFERS_MORE =
 	/^(?:(?:and|also|next),? )?(?:(?:want|would you|shall|do you want|should (?:I|we)|let me know|just (?:say|ask)|say the word|feel free|if you(?:['’]d| would)? (?:want|like|need|prefer|wish))\b|(?:I|we) (?:can|could)\b(?!['’]| (?:not|only)\b))|\b(?:refinement|next step)\b/iu;
 const ACKNOWLEDGES = /^(?:done|added|updated|saved|ok(?:ay)?|sure|great|got it|all set)[.!]?\s*$/iu;
 
+const BUILD_NOUN =
+	/\b(?:the|my|its|this|that|your|last|final|first)\s+(?:[\w-]+\s+){0,2}?(notice|tool|build|builder|call|payload|response|validator|validation|output|result|input|submission)s?\b/giu;
+const BUILD_VERB =
+	/\b(?:accept|reject|succeed|pass|fail|return|sa(?:ys|id)|report|relay|state[sd]?\b|indicat|confirm|warn|correct|adjust|overr(?:ide|ode)|flag|sent\b|send|submit|treat|trust|defer|follow|go(?:ing|es)? (?:by|with)|differ|conflict|complet|finish|authoritative|stands?\b|per\b|according)/iu;
+const WHAT_I_SENT =
+	/\b(?:what|than|the (?:values?|ends?|version)) I(?:['’]d| had| have)? (?:sent|submitted|passed)\b/iu;
+const ASKS_ABOUT_THE_BUILD =
+	/\b(?:notices?|builds?|tool|calls?|results?|correct\w*|chang\w*|differ\w*|happen\w*|summar\w*)\b/iu;
+const TELLS_A_CHANGE =
+	/\b(?:add(?:ed|s)?|remov(?:ed|es)|dropped|now|kept|unchanged|updated|changed|saved)\b/iu;
+const DIAGRAM_PART = /\b(?:relationships?|entit(?:y|ies)|tables?|fields?|columns?|keys?)\b/iu;
+const REPORT_WORDS = new Set(
+	"a an the i i've we we've you your it its is are was were be been has have had and or with to of in on as by from for both all each every other still also now new existing current so this that these those there no not any too well only just add added adds remove removed removes dropped keep kept keeps stay stays stayed remain remains unchanged same intact updated changed saved done include includes including contain contains consist consists show shows join joins joined link links linked connect connects connected relate relates related between through field fields column columns table tables entity entities relationship relationships label labels labeled labelled named called type types key keys foreign primary nullable required non-unique unique diagram schema erd er text date".split(
+		" ",
+	),
+);
+
+const wordsOf = (text: string): readonly string[] =>
+	text
+		.toLowerCase()
+		.replaceAll(/[\\*`]/gu, "")
+		.replaceAll("’", "'")
+		.match(/[\p{L}\p{N}_][\p{L}\p{N}_'-]*/gu) ?? [];
+
+/** Removes sentences, and those after them that only make sense together with a removed one. */
+function withoutSentences(
+	text: string,
+	isRemoved: (sentence: string) => boolean,
+	isAside: (sentence: string) => boolean = () => false,
+): string {
+	let removedPrevious = false;
+	const parts = text.split(CODE_BLOCK);
+	return parts
+		.map((part, index) => {
+			const isCode = index % 2 === 1;
+			if (isCode) return part;
+			const kept = part.replaceAll(SENTENCE, (sentence) => {
+				removedPrevious =
+					isRemoved(sentence) || (removedPrevious && REFERS_BACK.test(sentence.trim()));
+				return removedPrevious || isAside(sentence) ? "" : sentence;
+			});
+			return withoutEmptyIntroductions(kept, index < parts.length - 1).trim();
+		})
+		.filter(Boolean)
+		.join("\n\n");
+}
+
+/**
+ * Removes what the model says after a build about the build itself, such as its tool call or the
+ * notice it got back, and what only repeats the report that Studio writes above it.
+ */
+export function withoutBuildTalk(about: {
+	readonly names: readonly string[];
+	readonly asks: readonly string[];
+	readonly report: string;
+}): (text: string) => string {
+	const names = new Set(about.names.flatMap(wordsOf));
+	const isName = (word: string) => names.has(word) || names.has(`${word}s`);
+	const reported = new Set(wordsOf(about.report));
+	const asked = new Set(about.asks.flatMap(wordsOf).filter(isName));
+	const asksAboutTheBuild = about.asks.some((ask) => ASKS_ABOUT_THE_BUILD.test(ask));
+	const isAboutTheBuild = (sentence: string) =>
+		WHAT_I_SENT.test(sentence) ||
+		(BUILD_VERB.test(sentence) &&
+			[...sentence.matchAll(BUILD_NOUN)].some(([, noun = ""]) => !isName(noun.toLowerCase())));
+	const isRepeated = (sentence: string) => {
+		const words = wordsOf(sentence);
+		return (
+			reported.size > 0 &&
+			(words.some(isName) || DIAGRAM_PART.test(sentence)) &&
+			words.every((word) => reported.has(word) || REPORT_WORDS.has(word) || word.includes("_")) &&
+			(TELLS_A_CHANGE.test(sentence) || !words.some((word) => asked.has(word)))
+		);
+	};
+	return (text) =>
+		asksAboutTheBuild
+			? text
+			: withoutSentences(text, (sentence) => isAboutTheBuild(sentence) || isRepeated(sentence));
+}
+
 /** Removes introductions such as "The tables connect like this:" whose list is gone. */
 function withoutEmptyIntroductions(text: string, codeFollows: boolean): string {
 	const lines = text.split("\n");
@@ -93,23 +173,7 @@ export function withoutDiagramClaims(about: {
 			ACKNOWLEDGES.test(words)
 		);
 	};
-	return (text) => {
-		let removedPrevious = false;
-		const parts = text.split(CODE_BLOCK);
-		return parts
-			.map((part, index) => {
-				const isCode = index % 2 === 1;
-				if (isCode) return part;
-				const kept = part.replaceAll(SENTENCE, (sentence) => {
-					removedPrevious =
-						isClaim(sentence) || (removedPrevious && REFERS_BACK.test(sentence.trim()));
-					return removedPrevious || isAside(sentence) ? "" : sentence;
-				});
-				return withoutEmptyIntroductions(kept, index < parts.length - 1).trim();
-			})
-			.filter(Boolean)
-			.join("\n\n");
-	};
+	return (text) => withoutSentences(text, isClaim, isAside);
 }
 
 /** The part of a text from its first to its last paragraph about something the user asked for. */

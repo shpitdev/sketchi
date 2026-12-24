@@ -321,6 +321,9 @@ function sentenceForms(diagram: ErDiagram) {
 	const foreignKeys = diagram.entities.flatMap((owner) =>
 		owner.fields.filter((column) => refersToRow(diagram, owner, column)).map(({ name }) => name),
 	);
+	const keyColumns = diagram.entities.flatMap(({ fields: columns }) =>
+		columns.filter(({ pk, fk }) => pk || fk).map(({ name }) => name),
+	);
 	// Removing a foreign key takes its relationship along, with whatever was said about it.
 	const plainWord =
 		foreignKeys.length > 0 ? String.raw`(?!${namePattern(...foreignKeys)}(?![\w-]))${WORD}` : WORD;
@@ -429,6 +432,14 @@ function sentenceForms(diagram: ErDiagram) {
 		),
 		ownColumn: new RegExp(bareColumn(fields.filter((name) => !isShared(name))), "giu"),
 		table: new RegExp(entity, "giu"),
+		namesPart: new RegExp(
+			oneOf(
+				entity,
+				label,
+				...(keyColumns.length > 0 ? [wholeName(namePattern(...keyColumns))] : []),
+			),
+			"iu",
+		),
 		clauseStart: new RegExp(
 			spaced(
 				String.raw`(?:,\s*)?\b(?:and|but|while|whereas) (?=${unnamed(column)} (?:is|are|must|should)\b)|(?=\b(?:keep|leave|preserve|retain)\b)`,
@@ -771,6 +782,12 @@ function endsStated(
 	}, {});
 }
 
+/** Whether a sentence only asks to explain something that is not in the diagram. */
+const asksSomethingSeparate = (text: string, forms: ReturnType<typeof sentenceForms>) =>
+	ASKS_FOR_EXPLANATION.test(text) &&
+	!MAY_BE_ABOUT_THE_CHANGE.test(text) &&
+	!forms.namesPart.test(text);
+
 /** What each message states; undefined for one with any sentence that cannot be read. */
 function readMessages(messages: readonly string[], diagram: ErDiagram) {
 	const forms = sentenceForms(diagram);
@@ -778,7 +795,9 @@ function readMessages(messages: readonly string[], diagram: ErDiagram) {
 		const sentences = readSentences(message, forms);
 		const marksEnds = sentences.some(({ text }) => forms.markedPair.test(text));
 		const read = sentences.map(({ text, statements }) =>
-			marksEnds && forms.prefersMarks.test(text) ? [] : statements,
+			(marksEnds && forms.prefersMarks.test(text)) || asksSomethingSeparate(text, forms)
+				? []
+				: statements,
 		);
 		return read.includes(undefined) ? undefined : read.flatMap((statements) => statements ?? []);
 	});
@@ -786,6 +805,10 @@ function readMessages(messages: readonly string[], diagram: ErDiagram) {
 
 const ASKS_FOR_WORDS =
 	/\?\s*$|\b(?:explain|describe|tell|write|give|list|suggest|recommend|compare|summari[sz]e|answer|provide|mention|what|why|how)\b/iu;
+const ASKS_FOR_EXPLANATION =
+	/^(?:(?:and|also|then|please|finally),? )*(?:(?:briefly )?(?:explain|describe|define)|tell me|what(?:['’]s| is| are| does| do)) /iu;
+const MAY_BE_ABOUT_THE_CHANGE =
+	/\b(?:if|whether|should|would|could|instead|rather|but|why|better|wrong|correct|chang\w*|one|zero|many|several|multiple|single|optional|required|relationships?|cardinalit\w*|diagram|schema|it|this|that|these|those|they)\b|\d|[{[]/iu;
 const ABOUT_MARKS = /\b(?:marks?|markers?|circles?|bars?|visuals?|notation)\b/iu;
 
 export const asksForWords = (message: string): readonly string[] =>
