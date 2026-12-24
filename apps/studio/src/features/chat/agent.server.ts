@@ -1,5 +1,6 @@
 import "@tanstack/react-start/server-only";
 import { requestedWorkflow } from "@sketchi/diagrams/families/flowchart/coverage/requested-workflow";
+import { normalizeEr } from "@sketchi/diagrams/families/er/document";
 import { Effect, Schema, Stream } from "effect";
 import { AgUi, AgUiSchema, Chat, IdGenerator, LanguageModel, Prompt } from "effect/ai";
 import { Sse } from "effect/encoding";
@@ -9,7 +10,7 @@ import { MAX_CHAT_MESSAGES, MAX_CHAT_TOTAL_CHARACTERS, messageText } from "./stu
 import { MAX_BUILD_LOGOS, StudioModelResult, StudioRequestResult } from "./studio-model-result";
 import { StudioAiModel } from "./model.server";
 import { erReply } from "./er-reply.server";
-import { editSavedErDiagram } from "./saved-er-edit.server";
+import { editSavedErDiagram, savedErDocument } from "./saved-er-edit.server";
 import { logosNamedIn, logosWithSlugs } from "../build/icon-catalog.server";
 import { readJsonBody } from "../../server/request-body.server";
 import { makeStudioFamilyTools } from "./studio-family-tools.server";
@@ -87,14 +88,16 @@ const handle = Effect.fn("playground.http.chat")(function* (request: Request) {
 	];
 	const userMessages = users.map(messageText);
 	const turn = yield* makeStudioBuildTurn(requestedWorkflow(userMessages));
+	const savedEr = yield* savedErDocument(earlier);
 	const toolkit = yield* makeStudioFamilyTools({
 		turn,
 		logos,
 		request: messageText(users.at(-1)),
 		userMessages,
+		savedErDiagram: savedEr && normalizeEr(savedEr),
 	});
 	const chat = yield* Chat.fromPrompt(Prompt.concat(studioSystemPrompt(logos), compact));
-	const edited = yield* editSavedErDiagram(earlier, userMessages);
+	const edited = yield* editSavedErDiagram(savedEr, userMessages);
 	const events = studioReplyStream({
 		runId: body.runId,
 		run: () =>

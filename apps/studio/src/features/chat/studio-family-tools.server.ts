@@ -4,6 +4,7 @@ import { families, type DiagramFamily } from "@sketchi/diagrams/family-registry"
 import { type OfferedLogo } from "@sketchi/diagram-generation/offered-logos";
 import "@tanstack/react-start/server-only";
 import { buildResponse, buildFamily } from "@sketchi/diagrams/build";
+import type { ErDiagram } from "@sketchi/diagrams/families/er/document";
 import { toCodeModeJsonSchema } from "@sketchi/diagrams/build/json-schema-export";
 import {
 	makeStudioErToolExecutor,
@@ -48,6 +49,7 @@ function makeStudioFamilyTool(
 		readonly logos: readonly OfferedLogo[];
 		readonly request: string;
 		readonly userMessages: readonly string[];
+		readonly savedErDiagram: ErDiagram | undefined;
 	},
 ) {
 	return Effect.gen(function* () {
@@ -86,6 +88,7 @@ export const makeStudioFamilyTools = Effect.fn("playground.chat.familyTools")(fu
 	readonly logos: readonly OfferedLogo[];
 	readonly request: string;
 	readonly userMessages: readonly string[];
+	readonly savedErDiagram: ErDiagram | undefined;
 }) {
 	const entries = yield* Effect.forEach(
 		Arr.sort(

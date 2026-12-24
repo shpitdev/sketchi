@@ -49,7 +49,9 @@ const WORD = String.raw`[\w-]+`;
 const MARKER = spaced(
 	String.raw`(?:uuid|int|integer|text|string|date|timestamp|pk|fk|uk|unique|non[\s-]?unique|nullable|required|optional|mandatory|not[\s-]null|primary key|foreign key)`,
 );
-const PARTS = "(?:entities|tables|relationships|fields|columns|keys|labels|title|cardinalities)";
+const PARTS =
+	"(?:entities|tables|relationships|fields|columns|keys|labels|title|cardinalities|(?:data )?types)";
+const EDIT = "(?:add|remove|rename|drop|delete|change)";
 const ITS = "(?:its|their|an?|the)(?: (?:sole|only|single))?";
 const HEADING = "(?:entities|relationships|cardinalities)";
 const KEEP = "(?:keep|leave|preserve|retain)";
@@ -113,8 +115,12 @@ const withNonunique = (sentence: string) =>
 	).replaceAll(/\bboth\b.*\bnonunique\b/giu, (text) => text.replaceAll(/\bnor\b/giu, "and"));
 const CAN_BE_NULL = /\b(?:can|may) be (?:null|empty)\b/giu;
 const NOT_NULL = /\bnot[\s-]null(?:able)?\b/giu;
+const SAYS_TYPE = /\(?\b(?:(?:of|with|has|have) )?(?:the |a )?(?:data )?type [\w-]+\)?/giu;
 const plainKeyWords = (sentence: string) =>
-	withNonunique(sentence).replaceAll(CAN_BE_NULL, "is nullable").replaceAll(NOT_NULL, "required");
+	withNonunique(sentence)
+		.replaceAll(SAYS_TYPE, " ")
+		.replaceAll(CAN_BE_NULL, "is nullable")
+		.replaceAll(NOT_NULL, "required");
 const CONDITIONS = /\?|\b(?:if|unless|until|except|maybe|perhaps|whether|or)\b/iu;
 const NONUNIQUE = /\bnonunique\b/iu;
 const MENTIONS_UNIQUE = /unique/iu;
@@ -206,6 +212,14 @@ function relationshipOf(
 	return isOnlyKey && bare.length === 1 ? bare[0] : undefined;
 }
 
+const TYPE_WORD = String.raw`[\w-]+(?:\(\d+(?:\s*,\s*\d+)?\))?`;
+const TYPE_OF_KEY = new RegExp(
+	String.raw`(?<=\b(?:keys?|pks?|fks?))(?:\s*,)?\s+(?:(?:of|with)\s+(?:(?:the|an?)\s+)?(?:data\s+)?type\s+${TYPE_WORD}|typed\s+(?:as\s+)?${TYPE_WORD}|of\s+${TYPE_WORD}\s+type)`,
+	"giu",
+);
+const TYPE_BEFORE_KEY =
+	/\b(?:bigint|smallint|serial|bigserial|varchar|char|numeric|number|decimal|guid|ulid)\s+(?=(?:(?:non[\s-]?unique|unique|nullable|required|mandatory|optional)\s+)*(?:primary|foreign)\s+keys?\b)/giu;
+
 function sentencesIn(message: string, entity: string): string[] {
 	const isName = new RegExp(String.raw`^(?:[\w.-]+|${entity})$`, "iu");
 	return message
@@ -213,6 +227,8 @@ function sentencesIn(message: string, entity: string): string[] {
 			isName.test(text) ? text : "quoted",
 		)
 		.replaceAll(/[*`]/gu, "")
+		.replaceAll(TYPE_OF_KEY, "")
+		.replaceAll(TYPE_BEFORE_KEY, "")
 		.replaceAll(/^\s*(?:[-•]|\d+[.)])\s+/gmu, "")
 		.split(/(?<=[.;!?])\s+|\n+/u)
 		.map((sentence) => sentence.trim())
@@ -391,7 +407,7 @@ function sentenceForms(diagram: ErDiagram) {
 	const unchanged = `(?: (?:unchanged|the same|as (?:is|they are))(?:(?:,? as well as|,(?: and)?) ${keptThings})?)?`;
 	const renamed = String.raw`(?!${entity})${WORD}`;
 	const keepRequests = [
-		`(?:do not|don't) add (?:any )?(?:(?:other|more|extra|new) )?${PARTS}(?:(?:,? (?:or|and)|,) ${PARTS})*`,
+		`(?:do not|don't) ${EDIT}(?:(?:,? or|,) ${EDIT}){0,4} (?:any )?(?:(?:other|more|extra|new) )?${PARTS}(?:(?:,? (?:or|and)|,) ${PARTS})*`,
 		String.raw`(?:keep|leave|preserve|retain) ${keptThings}${unchanged}`,
 		keepForeignKey,
 		`(?:do not|don't) change ${keptThings}`,
@@ -1053,7 +1069,7 @@ const linesOf = (messages: readonly string[]) =>
 	messages.flatMap((message) => message.replaceAll(/[*`"]/gu, "").split(/[.;!?]\s|\n+/u));
 
 /** What the user wrote about a column being empty, however the sentence is worded. */
-function nullabilityStated(messages: readonly string[], column: string) {
+export function nullabilityStated(messages: readonly string[], column: string) {
 	const name = columnPattern(column);
 	const near = (marker: string) => `${name}.{0,200}${marker}|${marker}.{0,200}${name}`;
 	const beside = (marker: string) =>
@@ -1084,7 +1100,7 @@ export const allows = (stated: ErCardinality, drawn: ErCardinality) =>
 export const isUniqueColumn = (entity: ErEntity, field: ErField) =>
 	field.unique === true || (field.pk === true && entity.fields.filter(({ pk }) => pk).length === 1);
 
-function asksForUnique(messages: readonly string[], column: string): boolean {
+export function asksForUnique(messages: readonly string[], column: string): boolean {
 	const name = new RegExp(columnPattern(column), "iu");
 	return linesOf(messages)
 		.flatMap(uniqueClauses)
