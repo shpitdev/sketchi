@@ -4,6 +4,7 @@ import { families, familyForType, type DiagramFamily } from "@sketchi/diagrams/f
 import { type OfferedLogo } from "@sketchi/diagram-generation/offered-logos";
 import "@tanstack/react-start/server-only";
 import { buildResponse, buildFamily } from "@sketchi/diagrams/build";
+import type { BuildIssue } from "@sketchi/diagrams/build/build-issue";
 import type { ErDiagram } from "@sketchi/diagrams/families/er/document";
 import type { FlowchartDocument } from "@sketchi/diagrams/families/flowchart/document/document-schemas";
 import { toCodeModeJsonSchema } from "@sketchi/diagrams/build/json-schema-export";
@@ -12,13 +13,17 @@ import {
 	makeStudioErToolExecutor,
 	makeStudioFlowchartToolExecutor,
 	makeStudioSequenceToolExecutor,
+	wantsRebuild,
 } from "./studio-build-policy.server";
 import { makeStudioBuildToolExecutor, type StudioBuildTurn } from "./studio-build-tool.server";
 import { studioModelResult } from "./studio-model-result";
 const ACCEPTED_REPLY =
-	"The user is looking at the drawing. Unless a hint asks for one more call, answer in at most two short sentences. Begin with what you assumed, left out or could not do. Never say that it is drawn, saved, set or ready, and never list what it shows.";
+	"The user is looking at the drawing. Answer in at most two short sentences. Begin with what you assumed, left out or could not do. Never say that it is drawn, saved, set or ready, and never list what it shows.";
 
-function buildTool<Output extends { readonly ok: boolean }, R>(
+function buildTool<
+	Output extends { readonly ok: boolean; readonly issues: readonly BuildIssue[] },
+	R,
+>(
 	family: {
 		readonly studioInput: Schema.Top;
 		readonly contracts: { readonly output: Schema.Codec<Output, unknown> };
@@ -36,7 +41,7 @@ function buildTool<Output extends { readonly ok: boolean }, R>(
 				// @effect-diagnostics-next-line schemaSync:off -- Tool.toModelOutput is synchronous and the compact result is JSON-safe.
 				text: Schema.encodeSync(Schema.fromJsonString(Schema.Unknown))({
 					...studioModelResult(output),
-					...(output.ok ? { reply: ACCEPTED_REPLY } : {}),
+					...(output.ok && !wantsRebuild(output.issues) ? { reply: ACCEPTED_REPLY } : {}),
 				}),
 			}),
 		],

@@ -123,33 +123,45 @@ function drawnFlowchartShapes(result: unknown): StudioModelResult["shapes"] {
 	return shapes.size > 0 ? Object.fromEntries(shapes) : undefined;
 }
 
+export const UNREQUESTED_DIAMOND = "unrequested_diamond";
+
+/** Whether an accepted drawing's issue leaves the model or the user something to do. */
+const isWorthTelling = (issue: unknown): boolean =>
+	(field(issue, "severity") !== "info" && field(issue, "code") !== "label_too_long") ||
+	field(issue, "code") === UNREQUESTED_DIAMOND ||
+	reportsCorrection(issue);
+
+/** An accepted drawing's failed quality checks are left out: replies repeat them to the user as faults. */
 export function studioModelResult(result: unknown): StudioModelResult {
+	const ok = field(result, "ok") === true;
 	const status = text(field(result, "status"));
 	const buildId = text(field(result, "buildId"));
 	const artifactId = text(field(field(result, "artifact"), "artifactId"));
 	const issues = field(result, "issues");
-	const quality = compactQuality(field(result, "quality"));
+	const quality = ok ? undefined : compactQuality(field(result, "quality"));
 	const shapes = drawnFlowchartShapes(result);
 	return {
-		ok: field(result, "ok") === true,
+		ok,
 		...(status ? { status } : {}),
 		...(buildId ? { buildId } : {}),
 		...(artifactId ? { artifactId } : {}),
 		...(shapes ? { shapes } : {}),
-		issues: (Array.isArray(issues) ? issues : []).map((issue: unknown) => {
-			const severity = text(field(issue, "severity"));
-			const stage = text(field(issue, "stage"));
-			const ref = compactRef(field(issue, "ref"));
-			const hint = text(field(issue, "hint"));
-			return {
-				code: text(field(issue, "code")) ?? "issue",
-				...(severity ? { severity } : {}),
-				...(stage ? { stage } : {}),
-				...(ref ? { ref } : {}),
-				message: text(field(issue, "message")) ?? "",
-				...(hint ? { hint } : {}),
-			};
-		}),
+		issues: (Array.isArray(issues) ? issues : [])
+			.filter((issue) => !ok || isWorthTelling(issue))
+			.map((issue: unknown) => {
+				const severity = text(field(issue, "severity"));
+				const stage = text(field(issue, "stage"));
+				const ref = compactRef(field(issue, "ref"));
+				const hint = text(field(issue, "hint"));
+				return {
+					code: text(field(issue, "code")) ?? "issue",
+					...(severity ? { severity } : {}),
+					...(stage ? { stage } : {}),
+					...(ref ? { ref } : {}),
+					message: text(field(issue, "message")) ?? "",
+					...(hint ? { hint } : {}),
+				};
+			}),
 		...(quality ? { quality } : {}),
 	};
 }

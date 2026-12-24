@@ -14,6 +14,14 @@ interface PlaceableNode {
 	readonly label: string;
 }
 
+const logoTerm = (logo: OfferedLogo) => ({
+	aliases: logo.aliases ?? [],
+	collection: logo.collection ?? "",
+	keywords: [],
+	name: logo.name,
+	slug: logo.slug,
+});
+
 function labelNames(
 	label: string,
 	logo: Parameters<typeof matchIconMentions>[1][number] & { readonly aliases: readonly string[] },
@@ -23,18 +31,15 @@ function labelNames(
 	return [logo.name, ...logo.aliases].some((name) => words.includes(` ${name.toLowerCase()} `));
 }
 
+export const logoNamedInLabel = (label: string, logo: OfferedLogo): boolean =>
+	labelNames(label, logoTerm(logo));
+
 export function placeNodeLogos<Node extends PlaceableNode>(
 	nodes: readonly Node[],
 	logos: readonly OfferedLogo[],
 	noun: "node" | "participant" = "node",
 ): { readonly diagnostics: string[]; readonly nodes: Node[] } {
-	const terms = logos.map((logo) => ({
-		aliases: logo.aliases ?? [],
-		collection: logo.collection ?? "",
-		keywords: [],
-		name: logo.name,
-		slug: logo.slug,
-	}));
+	const terms = logos.map(logoTerm);
 	const offered = new Map(terms.map((term) => [term.slug, term]));
 	const alwaysNamed = new Set(logos.filter((logo) => logo.alwaysNamed).map((logo) => logo.slug));
 	const labelSlugs = nodes.map(
