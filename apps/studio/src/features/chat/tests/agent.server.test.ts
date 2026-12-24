@@ -628,6 +628,8 @@ describe("Studio build results the model reads", () => {
 			editCall("call-3", [
 				{ op: "insert", node: { test: "Run tests" }, between: ["start", "review"] },
 			]),
+			editCall("call-4", [{ op: "set", nodes: { test: { color: "green" } } }]),
+			editCall("call-5", [{ op: "set", nodes: { test: { color: "red" } } }]),
 			answer("Added."),
 		]);
 		const request = new Request("https://studio.test/api/studio/chat", {
@@ -664,7 +666,7 @@ describe("Studio build results the model reads", () => {
 				request,
 			},
 		);
-		const [refused, edited] = buildResults(
+		const [refused, edited, editedAgain, overLimit] = buildResults(
 			await response.text(),
 			familyForType("flowchart").contracts.output,
 		);
@@ -677,6 +679,12 @@ describe("Studio build results the model reads", () => {
 			nodes: { ...saved.normalizedSpec.nodes, test: "Run tests" },
 			edges: [["start", "test"], ["test", "review"], ...saved.normalizedSpec.edges.slice(1)],
 		});
+		if (!editedAgain?.ok) throw new Error("A second edit in the same turn should be accepted.");
+		expect(editedAgain.normalizedSpec).toEqual({
+			...edited.normalizedSpec,
+			nodes: { ...edited.normalizedSpec.nodes, test: { label: "Run tests", color: "green" } },
+		});
+		expect(overLimit?.ok).toBe(false);
 	});
 
 	it("keeps a long conversation on a large diagram within the request limits", async () => {

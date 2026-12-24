@@ -92,11 +92,15 @@ export const makeStudioFamilyTools = Effect.fn("playground.chat.familyTools")(fu
 	readonly userMessages: readonly string[];
 	readonly savedErDiagram: ErDiagram | undefined;
 	readonly savedFlowchart: FlowchartDocument | undefined;
+	readonly latestTool: string | undefined;
 }) {
 	const flowchart = familyForType("flowchart");
 	const editExecutor = yield* makeStudioFlowchartToolExecutor(
 		(input) => buildResponse(buildFamily(flowchart)(input)),
-		{ ...options, decodeEdit: decodeFlowchartEdit(options.turn, options.savedFlowchart) },
+		{
+			...options,
+			decodeEdit: decodeFlowchartEdit(options.turn, options.savedFlowchart, options.latestTool),
+		},
 	);
 	const editTool = yield* buildTool(
 		{ ...editFlowchartTool, contracts: flowchart.contracts },

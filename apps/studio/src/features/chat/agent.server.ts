@@ -112,6 +112,7 @@ const handle = Effect.fn("playground.http.chat")(function* (request: Request) {
 		userMessages,
 		savedErDiagram: savedEr && normalizeEr(savedEr),
 		savedFlowchart: savedFlowchart?.document,
+		latestTool: earlier[latestSave]?.tool,
 	});
 	const chat = yield* Chat.fromPrompt(Prompt.concat(studioSystemPrompt(logos), compact));
 	const edited = yield* editSavedErDiagram(savedEr, userMessages);

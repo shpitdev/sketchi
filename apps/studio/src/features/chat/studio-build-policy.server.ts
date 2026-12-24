@@ -226,6 +226,7 @@ export function makeStudioFlowchartToolExecutor<E, R>(
 			closed: withRebuildHints(NO_REBUILD_HINTS),
 		},
 		operation: "buildFlowchart",
+		editsSaved: options.decodeEdit !== undefined,
 		...(options.turn ? { turn: options.turn } : {}),
 	});
 }

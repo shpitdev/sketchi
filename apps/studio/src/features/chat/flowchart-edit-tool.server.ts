@@ -24,13 +24,14 @@ import type { StudioBuildTurn } from "./studio-build-tool.server";
 import { EDIT_FLOWCHART_TOOL, type StudioRequestResult } from "./studio-model-result";
 
 const BUILD_FLOWCHART_TOOL = familyForType("flowchart").docs.toolName;
+const FLOWCHART_TOOLS = [BUILD_FLOWCHART_TOOL, EDIT_FLOWCHART_TOOL];
 
 export const editFlowchartTool = {
 	studioInput: Schema.Struct({ edits: FlowchartEditsSchema }),
 	docs: {
 		toolName: EDIT_FLOWCHART_TOOL,
 		toolDescription: [
-			`Changes the flowchart already saved in this chat. Name only what changes; everything else stays as it is. ${FLOWCHART_EDIT_RULES.ops}`,
+			`Changes the flowchart already saved in this chat. Any other kind of diagram is changed with its own build tool, never with this one. Name only what changes; everything else stays as it is. ${FLOWCHART_EDIT_RULES.ops}`,
 			FLOWCHART_EDIT_RULES.refs,
 			FLOWCHART_EDIT_RULES.insertExample,
 			FLOWCHART_EDIT_RULES.colors,
@@ -43,8 +44,7 @@ export const savedFlowchartDocument = Effect.fn("playground.chat.flowchartEdit.r
 	function* (builds: readonly { readonly tool: string; readonly result: StudioRequestResult }[]) {
 		const latest = builds.findLast(({ result }) => result.ok);
 		const artifactId = latest?.result.artifactId;
-		if (!artifactId || ![BUILD_FLOWCHART_TOOL, EDIT_FLOWCHART_TOOL].includes(latest.tool))
-			return undefined;
+		if (!artifactId || !FLOWCHART_TOOLS.includes(latest.tool)) return undefined;
 		const stored = yield* (yield* ArtifactStorage).read(artifactId, "document");
 		const data = Predicate.isObject(stored?.data) ? stored.data : undefined;
 		if (data?.["type"] !== "flowchart") return undefined;
@@ -68,17 +68,28 @@ function refusedEdit(issues: BuildIssue[]): BuildRejection<BuildFlowchartResult>
 	return { status: result.status, toResult: () => result };
 }
 
-const nothingToEdit: BuildIssue = {
-	code: "patch_source_unavailable",
-	severity: "error",
-	stage: "input",
-	ref: { kind: "request", path: "edits" },
-	message: "This chat has no saved flowchart to edit.",
-	hint: `Call ${BUILD_FLOWCHART_TOOL} with the complete spec.`,
-};
+function nothingToEdit(latestTool: string | undefined): BuildIssue {
+	const otherTool = latestTool && !FLOWCHART_TOOLS.includes(latestTool) ? latestTool : undefined;
+	return {
+		code: "patch_source_unavailable",
+		severity: "error",
+		stage: "input",
+		ref: { kind: "request", path: "edits" },
+		message: otherTool
+			? "The latest diagram in this chat is not a flowchart."
+			: "This chat has no saved flowchart to edit.",
+		hint: otherTool
+			? `To change that diagram, call ${otherTool} with its complete spec.`
+			: `Call ${BUILD_FLOWCHART_TOOL} with the complete spec.`,
+	};
+}
 
 /** Reads edits as the whole flowchart they make, so an edit is checked and drawn as a build is. */
-export function decodeFlowchartEdit(turn: StudioBuildTurn, saved: FlowchartDocument | undefined) {
+export function decodeFlowchartEdit(
+	turn: StudioBuildTurn,
+	saved: FlowchartDocument | undefined,
+	latestTool: string | undefined,
+) {
 	return (
 		input: unknown,
 	): Effect.Effect<BuildFlowchartToolInput, BuildRejection<BuildFlowchartResult>> =>
@@ -94,7 +105,7 @@ export function decodeFlowchartEdit(turn: StudioBuildTurn, saved: FlowchartDocum
 					? (accepted.result as BuildFlowchartResult).normalizedSpec
 					: undefined;
 			const document = drawnThisTurn ?? saved;
-			if (!document) return yield* Effect.fail(refusedEdit([nothingToEdit]));
+			if (!document) return yield* Effect.fail(refusedEdit([nothingToEdit(latestTool)]));
 			const edited = applyFlowchartEdits(document, edits.success);
 			if (!edited.ok)
 				return yield* Effect.fail(
