@@ -6,6 +6,7 @@ import "@tanstack/react-start/server-only";
 import { buildResponse, buildFamily } from "@sketchi/diagrams/build";
 import { toCodeModeJsonSchema } from "@sketchi/diagrams/build/json-schema-export";
 import {
+	makeStudioErToolExecutor,
 	makeStudioFlowchartToolExecutor,
 	makeStudioSequenceToolExecutor,
 } from "./studio-build-policy.server";
@@ -63,6 +64,14 @@ function makeStudioFamilyTool(
 			);
 			return yield* buildTool(family, executor);
 		}
+		if (family.type === "er") {
+			const executor = yield* makeStudioErToolExecutor(
+				family,
+				(input) => buildResponse(buildFamily(family)(input)),
+				options,
+			);
+			return yield* buildTool(family, executor);
+		}
 		const executor = yield* makeStudioFamilyExecutor(
 			family,
 			(input) => buildResponse(buildFamily(family)(input)),
@@ -93,7 +102,7 @@ export const makeStudioFamilyTools = Effect.fn("playground.chat.familyTools")(fu
 type PlainFamily = Exclude<
 	DiagramFamily,
 	{
-		readonly type: "flowchart" | "sequence";
+		readonly type: "er" | "flowchart" | "sequence";
 	}
 >;
 type PlainFamilyResult = PlainFamily["contracts"]["output"]["Type"];
