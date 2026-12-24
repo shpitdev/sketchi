@@ -92,13 +92,15 @@ jobs:
           console.log(`PR #${prNumber} at ${sha}: ${action} its previews.`);
           NODE
 
+      # Cleanup runs `main`'s tools, so a PR with a broken lockfile or stack still gets cleaned up.
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          ref: ${{ steps.pr.outputs.sha }}
+          ref: ${{ steps.pr.outputs.action == 'deploy' && steps.pr.outputs.sha || 'main' }}
 
       # A PR branched before Alchemy previews would deploy its own copy of every resource as
       # stage `pr-<n>`, and the shared preview data as Workers.
       - name: Require a stack that previews PRs
+        if: steps.pr.outputs.action == 'deploy'
         run: |
           if ! grep -q PreviewData infra/alchemy.run.ts; then
             echo "::error::This PR's infra/ predates Alchemy PR previews. Rebase it onto main."
