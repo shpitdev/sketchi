@@ -69,7 +69,7 @@ export const canvasCommand = Command.make(
 	{
 		...exclusiveInputSourceFlags("CanvasSpec document"),
 		endpoint: Flag.String("endpoint").pipe(
-			Flag.withDefault(resolveCanvasEndpoint()),
+			Flag.withDefault(Effect.sync(resolveCanvasEndpoint)),
 			Flag.withDescription("Unauthenticated create-canvas API URL; defaults to production."),
 			Flag.withMetavar("URL"),
 		),

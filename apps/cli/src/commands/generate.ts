@@ -91,7 +91,7 @@ export const generateCommand = Command.make(
 			),
 		),
 		endpoint: Flag.String("endpoint").pipe(
-			Flag.withDefault(resolveGenerateEndpoint()),
+			Flag.withDefault(Effect.sync(resolveGenerateEndpoint)),
 			Flag.withDescription(
 				"Unauthenticated generate API URL; defaults to the production Sketchi endpoint.",
 			),
