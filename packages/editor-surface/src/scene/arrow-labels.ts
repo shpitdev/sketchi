@@ -1,7 +1,13 @@
 import type { CanvasPoint } from "@sketchi/drawing";
 
-import { clearLabelPlace, type LabelSurroundings } from "./clear-label-place";
-import { anchoredOnRoute, isOnRoute, labelAnchor, type Route } from "./connector-routes";
+import { clearLabelPlace, isClear, type LabelSurroundings } from "./clear-label-place";
+import {
+	anchoredOnRoute,
+	isOnRoute,
+	type LabelAnchor,
+	labelAnchor,
+	type Route,
+} from "./connector-routes";
 import { anchorOf, placedLabel, unclearedLabel } from "./label-places";
 import { nativeLabelCenter } from "./native-arrow-labels";
 import {
@@ -144,12 +150,14 @@ function surroundingsOf(
 
 /**
  * Moves the labels of these arrows off anything they cover. A label somebody centred on its own line
- * in `before` stays on it.
+ * in `before` stays on it. `selfCallAnchors` holds where the labels of redrawn self-calls belong, by
+ * arrow; such a label leaves its place only for something other than its own loop.
  */
 export function withLabelsClear(
 	scene: DrawingScene,
 	before: DrawingScene,
 	arrowIds: ReadonlySet<string>,
+	selfCallAnchors: ReadonlyMap<string, LabelAnchor> = new Map(),
 ): DrawingScene {
 	const labels = [...arrowIds].flatMap((id) => {
 		const [label, arrow] = [labelOf(scene, id), elementById(scene, id)];
@@ -170,9 +178,15 @@ export function withLabelsClear(
 		const [old, was] = [elementById(before, label.id), elementById(before, arrow.id)];
 		const isOnLine = Boolean(old && was && isOnRoute(routeOf(was), boxOf(old)));
 		const route = routeOf(arrow);
-		const around = surroundingsOf({ arrows, heads, shapes }, arrow, label.id, isOnLine, route);
-		const place = clearLabelPlace(boxOf(label), route, around);
-		const anchor = old && was ? anchorOf(was, old) : labelAnchor(route, boxOf(label));
+		const coverable = { arrows, heads, shapes };
+		const box = boxOf(label);
+		const selfCallAnchor = selfCallAnchors.get(arrow.id);
+		const staysPut =
+			selfCallAnchor && isClear(box, surroundingsOf(coverable, arrow, label.id, true, route));
+		const place = staysPut
+			? middleOfBox(box)
+			: clearLabelPlace(box, route, surroundingsOf(coverable, arrow, label.id, isOnLine, route));
+		const anchor = selfCallAnchor ?? (old && was ? anchorOf(was, old) : labelAnchor(route, box));
 		const clear = placedLabel(arrow, label, anchor, place);
 		shapes.set(label.id, outlinedBoxOf(clear));
 		cleared.set(label.id, clear);
