@@ -73,7 +73,8 @@ const MAX_SENTENCE_LENGTH = 600;
 
 function namePattern(...names: readonly string[]): string {
 	const patterns = names.map((name) => {
-		const parts = name.replaceAll(/(?<=[a-z\d])(?=[A-Z])/gu, " ").match(/[\p{L}\p{N}]+/gu) ?? [];
+		const words = name.replaceAll(/(?<=[a-z\d])(?=[A-Z])/gu, " ").toLowerCase();
+		const parts = words.match(/[\p{L}\p{N}]+/gu) ?? [];
 		const last = parts.pop() ?? "";
 		const plural = /(?:ies|y)$/iu.test(last)
 			? `${last.replace(/(?:ies|y)$/iu, "")}(?:y|ies|ys)`
@@ -85,6 +86,16 @@ function namePattern(...names: readonly string[]): string {
 
 const wholeName = (name: string) => String.raw`(?<![\w.-])${name}(?!['\w-]|\.\w)`;
 const entityPattern = (entity: ErEntity) => namePattern(entity.id, erEntityName(entity));
+
+const entityAt = (diagram: ErDiagram, end: string) =>
+	diagram.entities.find((entity) => entity.id === parseErEnd(end).entity);
+
+/** The verb a relationship label such as "writes books" starts with. */
+function labelVerb(label: string | undefined): string | undefined {
+	const verb = /^\s*(\p{L}{2,}?)s?(?![\p{L}\p{N}])/u.exec(label?.toLowerCase() ?? "")?.[1];
+	const isKnown = [verb, `${verb}s`].some((form) => new RegExp(`^${VERB}$`, "iu").test(form ?? ""));
+	return verb && !isKnown ? `${verb}s?` : undefined;
+}
 
 function sentencesIn(message: string, entity: string): string[] {
 	const isName = new RegExp(String.raw`^(?:[\w.-]+|${entity})$`, "iu");
@@ -136,13 +147,22 @@ function sentenceForms(diagram: ErDiagram) {
 	const entity = wholeName(entityName);
 	const fields = diagram.entities.flatMap((owner) => owner.fields.map(({ name }) => name));
 	const field = wholeName(String.raw`(?:${entityName}\.)?${namePattern(...fields)}`);
-	const statement = String.raw`(?:each|every|any|an?)\s+(?<subject>${entity})\s+(?:(?:still|now|also|always)\s+)?(?:(?:must|should|(?<may>can|may))\s+)?${VERB}\s+(?:(?<one>${EXACTLY_ONE})|(?<optional>${ZERO_OR_ONE})|(?<oneOrMany>${ONE_OR_MANY})|(?<zeroOrMany>${ZERO_OR_MANY})|many)\s+(?<object>${entity})`;
+	// A verb listed twice would double the matching time with every statement in a sentence.
+	const labelVerbs = [
+		...new Set(diagram.relationships.flatMap(({ label }) => labelVerb(label) ?? [])),
+	];
+	const verb = labelVerbs.length > 0 ? `(?:${VERB}|(?<labelVerb>${oneOf(...labelVerbs)}))` : VERB;
+	const adverbs = String.raw`(?:(?:still|now|also|always)\s+)?(?:(?:must|should|(?<may>can|may))\s+)?`;
+	const statement = String.raw`(?:each|every|any|an?)\s+(?<subject>${entity})\s+${adverbs}${verb}\s+(?:(?<one>${EXACTLY_ONE})|(?<optional>${ZERO_OR_ONE})|(?<oneOrMany>${ONE_OR_MANY})|(?<zeroOrMany>${ZERO_OR_MANY})|many)\s+(?<object>${entity})`;
 	const mark = String.raw`(?:${CIRCLE_AND_BAR}|${ZERO_OR_ONE}|(?<one>${SINGLE_BAR}|${EXACTLY_ONE}))\s+(?:at|on)\s+(?:the\s+)?(?<entity>${entity})(?:\s+(?:end|side))?`;
+	const counted = String.raw`${oneOf(EXACTLY_ONE, ZERO_OR_ONE, ONE_OR_MANY, ZERO_OR_MANY)}\s+${entity}`;
+	const addedColumn = String.raw`(?<![\w.-])(?<entity>${entityName})\.(?<name>${WORD})(?: of type (?<type>${WORD}))?`;
 	const addField = String.raw`add (?:an?|the) (?:(?<before>${WORD}) (?:field|column)|(?:field|column) (?:(?:named|called) )?(?<after>${WORD}))(?: of type (?<type>${WORD}))? to (?<entity>${entity})`;
 	const column = wholeName(
 		String.raw`(?:(?<owner>${entityName})\.(?<named>${namePattern(...fields)})|(?<bare>${namePattern(...fields)}) (?:in|on|of) (?:the )?(?<table>${entityName}))`,
 	);
 	const unnamed = (form: string) => form.replaceAll(/\?<\w+>/gu, "?:");
+	const addColumns = `add (?:the (?:fields|columns) )?(?<columns>${listOf(unnamed(addedColumn))})`;
 	const anyColumn = oneOf(unnamed(column), field);
 	const removeUnique = `(?:remove|drop|delete) (?:just |only )?(?:the )?${UNIQUE_KEY} (?:from|on|of) (?:the )?${unnamed(column)}`;
 	const keptUnique = oneOf(
@@ -177,6 +197,7 @@ function sentenceForms(diagram: ErDiagram) {
 	)}(?: with these cardinalities)?`;
 	const lead = oneOf(
 		`(?:change|update|make|set|fix) (?:only )?(?:it|this|the (?:(?:${label}|${WORD}) )?(?:relationship|diagram)) so(?: that)?`,
+		"(?:change|update|set|fix) (?:both|all|the|these) relationships(?: so(?: that)?)?",
 		"make sure(?: that)?",
 		"ensure(?: that)?",
 		`${draw} (?:where|with|so that)`,
@@ -205,6 +226,7 @@ function sentenceForms(diagram: ErDiagram) {
 		`change the type of ${renamed} to ${WORD}`,
 		`(?:remove|delete) the ${WORD} (?:field|column) from ${entity}`,
 		unnamed(addField),
+		unnamed(addColumns),
 		removeUnique,
 		`(?:label|name|call) (?:it|the relationships?) (?:as )?(?:${listOf(label)}|${renamed})`,
 		`add (?:an?|the) ${entity} (?:entity|table)`,
@@ -217,6 +239,19 @@ function sentenceForms(diagram: ErDiagram) {
 	return {
 		entity,
 		isAboutKeys: keySentenceTest(entityName, field),
+		isLabelOf: (verb: string, subject: string, object: string) =>
+			diagram.relationships.some(({ from, to, label: of }) => {
+				const form = labelVerb(of);
+				return (
+					form !== undefined &&
+					new RegExp(`^${form}$`, "iu").test(verb) &&
+					[from, to].every((end) => {
+						const joined = entityAt(diagram, end);
+						const isJoined = new RegExp(`^${joined ? entityPattern(joined) : "(?!)"}$`, "iu");
+						return isJoined.test(subject) || isJoined.test(object);
+					})
+				);
+			}),
 		request: whole(several(requests), "[.;!?]*"),
 		keepRequest: whole(several(keepRequests), "[.;!]*"),
 		statements: whole(
@@ -239,7 +274,22 @@ function sentenceForms(diagram: ErDiagram) {
 			spaced(String.raw`(?<=^${POLITE}|\b(?:and|then) )${addField}(?=[\s.,;!]|$)`),
 			"giu",
 		),
+		addedColumns: new RegExp(
+			spaced(String.raw`(?<=^${POLITE}|\b(?:and|then) )${addColumns}(?=[\s.,;!]|$)`),
+			"giu",
+		),
+		addedColumn: new RegExp(spaced(addedColumn), "giu"),
+		compound: new RegExp(
+			String.raw`(?<subjects>${listOf(String.raw`(?:each|every)\s+${entity}`)})\s+(?<verb>${unnamed(`${adverbs}${verb}`)})\s+(?<objects>${listOf(counted)})`,
+			"giu",
+		),
+		subject: new RegExp(String.raw`(?:each|every)\s+${entity}`, "giu"),
+		counted: new RegExp(counted, "giu"),
 		column: new RegExp(spaced(column), "giu"),
+		referencedColumn: new RegExp(
+			spaced(String.raw`(?<=\b(?:foreign key|fk))\s+(?:to|referencing) (?:${field}|${entity})`),
+			"giu",
+		),
 		columnOwners: new RegExp(
 			spaced(
 				String.raw`(?:(?<entities>${listOf(entity)})(?: each)?|\beach) ha(?:s|ve)\b|(?<listed>${entity})\s*\(`,
@@ -268,12 +318,28 @@ interface Statement {
 	readonly marked: boolean;
 }
 
+/** Writes "each A and each B has one C and one D" out as one statement for each pair. */
+const separateStatements = (sentence: string, forms: ReturnType<typeof sentenceForms>) =>
+	sentence.replaceAll(forms.compound, (whole) => {
+		const {
+			subjects = "",
+			verb = "",
+			objects = "",
+		} = [...whole.matchAll(forms.compound)][0]?.groups ?? {};
+		return (subjects.match(forms.subject) ?? [])
+			.flatMap((subject) =>
+				(objects.match(forms.counted) ?? []).map((object) => `${subject} ${verb} ${object}`),
+			)
+			.join(" and ");
+	});
+
 /** The cardinalities one sentence states, or undefined when any of it cannot be read. */
 function statementsIn(
-	sentence: string,
+	written: string,
 	forms: ReturnType<typeof sentenceForms>,
 ): readonly Statement[] | undefined {
-	if (sentence.length > MAX_SENTENCE_LENGTH) return undefined;
+	if (written.length > MAX_SENTENCE_LENGTH) return undefined;
+	const sentence = separateStatements(written, forms);
 	if (forms.markedPair.test(sentence)) {
 		const [first, second] = [...sentence.matchAll(forms.mark)].map(({ groups }) => ({
 			entity: groups?.["entity"] ?? "",
@@ -313,10 +379,13 @@ function statementsIn(
 			object,
 			cardinality,
 			marked: false,
-			unclear: Boolean(may && (one || oneOrMany)),
+			unclear:
+				Boolean(may && (one || oneOrMany)) ||
+				(groups?.["labelVerb"] !== undefined &&
+					!forms.isLabelOf(groups["labelVerb"], subject, object)),
 		} as const;
 	});
-	// "may have exactly one" can mean either.
+	// "may have exactly one" can mean either, and a label's verb speaks only for its own relationship.
 	return statements.some(({ unclear }) => unclear) ? undefined : statements;
 }
 
@@ -362,9 +431,6 @@ function readMessages(messages: readonly string[], diagram: ErDiagram) {
 	});
 }
 
-const entityAt = (diagram: ErDiagram, end: string) =>
-	diagram.entities.find((entity) => entity.id === parseErEnd(end).entity);
-
 const ASKS_FOR_WORDS =
 	/\?\s*$|\b(?:explain|describe|tell|write|give|list|suggest|recommend|compare|summari[sz]e|answer|provide|mention|what|why|how)\b/iu;
 const ABOUT_MARKS = /\b(?:marks?|markers?|circles?|bars?|visuals?|notation)\b/iu;
@@ -400,14 +466,38 @@ export function readRequest(messages: readonly string[], diagram: ErDiagram) {
 	const latest = unread.every((text) => ASKS_FOR_WORDS.test(text) || ABOUT_MARKS.test(text))
 		? sentences.flatMap(({ statements }) => statements ?? [])
 		: undefined;
+	const addedFields = sentences
+		.flatMap(({ text }) => [
+			...[...text.matchAll(forms.addedField)].map(({ groups }) => ({
+				entity: groups?.["entity"],
+				name: groups?.["after"] ?? groups?.["before"] ?? "",
+				type: groups?.["type"],
+			})),
+			...[...text.matchAll(forms.addedColumns)]
+				.flatMap(({ groups }) => [...(groups?.["columns"] ?? "").matchAll(forms.addedColumn)])
+				.map(({ groups }) => ({
+					entity: groups?.["entity"],
+					name: groups?.["name"] ?? "",
+					type: groups?.["type"],
+				})),
+		])
+		.map(({ entity: owner = "", name, type }) => ({
+			field: new RegExp(`^${namePattern(name)}$`, "iu"),
+			name,
+			type,
+			entity: diagram.entities.find((entity) =>
+				new RegExp(`^${entityPattern(entity)}$`, "iu").test(owner),
+			),
+		}));
 	return {
 		asks,
-		isSpecific: sentences.some(
-			({ text, statements }) =>
-				(statements && statements.length > 0) ||
-				forms.keepRequest.test(text) ||
-				text.search(forms.addedField) >= 0,
-		),
+		addedFields,
+		isSpecific:
+			addedFields.length > 0 ||
+			sentences.some(
+				({ text, statements }) =>
+					(statements && statements.length > 0) || forms.keepRequest.test(text),
+			),
 		asksForMore: unread.some((text) => !ASKS_FOR_WORDS.test(text) && !ABOUT_MARKS.test(text)),
 		endsOf: (relationship: Pick<ErRelationship, "from" | "to">) => {
 			const [from, to] = [entityAt(diagram, relationship.from), entityAt(diagram, relationship.to)];
@@ -431,31 +521,23 @@ export function readRequest(messages: readonly string[], diagram: ErDiagram) {
 			.filter(({ statements }) => statements)
 			.flatMap(({ text }) => uniqueClauses(text))
 			.flatMap(({ clause, asksTo }) =>
-				[...clause.matchAll(forms.column)].flatMap(({ groups }) => {
-					const entity = diagram.entities.find((candidate) =>
-						new RegExp(`^${entityPattern(candidate)}$`, "iu").test(
-							groups?.["owner"] ?? groups?.["table"] ?? "",
-						),
-					);
-					const field = entity?.fields.find(({ name }) =>
-						new RegExp(`^${namePattern(name)}$`, "iu").test(
-							groups?.["named"] ?? groups?.["bare"] ?? "",
-						),
-					);
-					return entity && field ? [{ entity, field, asksTo }] : [];
-				}),
+				[...clause.replaceAll(forms.referencedColumn, "").matchAll(forms.column)].flatMap(
+					({ groups }) => {
+						const entity = diagram.entities.find((candidate) =>
+							new RegExp(`^${entityPattern(candidate)}$`, "iu").test(
+								groups?.["owner"] ?? groups?.["table"] ?? "",
+							),
+						);
+						const field = entity?.fields.find(({ name }) =>
+							new RegExp(`^${namePattern(name)}$`, "iu").test(
+								groups?.["named"] ?? groups?.["bare"] ?? "",
+							),
+						);
+						return entity && field ? [{ entity, field, asksTo }] : [];
+					},
+				),
 			),
 		keepsForeignKey: sentences.some(({ text }) => forms.keepsForeignKey.test(text)),
-		addedFields: sentences.flatMap(({ text }) =>
-			[...text.matchAll(forms.addedField)].map(({ groups }) => ({
-				field: new RegExp(`^${namePattern(groups?.["after"] ?? groups?.["before"] ?? "")}$`, "iu"),
-				name: groups?.["after"] ?? groups?.["before"] ?? "",
-				type: groups?.["type"],
-				entity: diagram.entities.find((entity) =>
-					new RegExp(`^${entityPattern(entity)}$`, "iu").test(groups?.["entity"] ?? ""),
-				),
-			})),
-		),
 	};
 }
 
