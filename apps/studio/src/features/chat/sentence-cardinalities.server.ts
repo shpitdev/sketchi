@@ -358,6 +358,12 @@ export function readRequest(messages: readonly string[], diagram: ErDiagram) {
 		: undefined;
 	return {
 		asks,
+		isSpecific: sentences.some(
+			({ text, statements }) =>
+				(statements && statements.length > 0) ||
+				forms.keepRequest.test(text) ||
+				text.search(forms.addedField) >= 0,
+		),
 		asksForMore: unread.some((text) => !ASKS_FOR_WORDS.test(text) && !ABOUT_MARKS.test(text)),
 		endsOf: (relationship: Pick<ErRelationship, "from" | "to">) => {
 			const [from, to] = [entityAt(diagram, relationship.from), entityAt(diagram, relationship.to)];
