@@ -29,10 +29,22 @@ function isTitleCase(words: readonly string[]): boolean {
 	return capitalized >= 2 && words.every((word) => !/^[a-z]/u.test(word) || word.length <= 3);
 }
 
-function tokenize(text: string): TextToken[] {
+/** "Swap Databricks for Snowflake" capitalizes only product names after its first word: a sentence. */
+function capitalizesOnlyProducts(
+	words: readonly string[],
+	products: ReadonlyMap<string, unknown>,
+): boolean {
+	const names = words.slice(1).filter(isCapitalized);
+	return (
+		names.every((name) => products.has(phraseKey([name.toLowerCase()]))) &&
+		names.some((name) => /[a-z][A-Z]/u.test(name) || isDistinctiveWord(name.toLowerCase()))
+	);
+}
+
+function tokenize(text: string, products: ReadonlyMap<string, unknown>): TextToken[] {
 	return text.split(SEGMENT_BREAK).flatMap((segment) => {
 		const words = wordsOf(segment);
-		const titleCase = isTitleCase(words);
+		const titleCase = isTitleCase(words) && !capitalizesOnlyProducts(words, products);
 		let from = 0;
 		return words.map((raw, index) => {
 			const at = segment.indexOf(raw, from);
@@ -107,8 +119,9 @@ const termIndexes = new WeakMap<readonly SearchableIcon[], TermIndex<SearchableI
 
 /**
  * Short names that also mean something else ("DBT" is a therapy): free text names the product
- * only with a qualifier ("dbt models", "dbt Cloud"), while a label read against logos the
- * request already offers names it bare ("dbt").
+ * only with a qualifier ("dbt models", "dbt Cloud") or, in the product's own lower case, beside
+ * another product ("Databricks and dbt"), while a label read against logos the request already
+ * offers names it bare ("dbt").
  */
 const QUALIFIED_ONLY: ReadonlySet<string> = new Set(["dbt"]);
 
@@ -185,7 +198,10 @@ export function matchIconMentions<Icon extends SearchableIcon>(
 	} = {},
 ): IconMention<Icon>[] {
 	const { icons: index, longestTermWords: longest, acronyms, qualifiedOnly } = termIndex(icons);
-	const tokens = tokenize(text);
+	const tokens = tokenize(text, index);
+	const besideProduct = tokens.some(
+		(token) => index.has(token.lower) && !qualifiedOnly.has(token.lower) && isDistinctive(token),
+	);
 	const mentions: IconMention<Icon>[] = [];
 	const seen = new Map<string, number>();
 	for (let start = 0; start < tokens.length && mentions.length < limit;) {
@@ -194,7 +210,10 @@ export function matchIconMentions<Icon extends SearchableIcon>(
 			const phraseTokens = tokens.slice(start, start + length);
 			const key = phraseKey(phraseTokens.map((token) => token.lower));
 			const entries = index.get(key);
-			if (!entries || (qualifiedOnly.has(key) && options.offered !== true)) continue;
+			if (!entries) continue;
+			const isBareName =
+				besideProduct && phraseTokens.every((token) => QUALIFIED_ONLY.has(token.raw));
+			if (qualifiedOnly.has(key) && options.offered !== true && !isBareName) continue;
 			const acronym =
 				phraseTokens.length === 1 && acronyms.has(key) && isAcronym(phraseTokens[0]!.raw);
 			const distinctive =
@@ -390,7 +409,7 @@ function usesAsWord(tokens: readonly TextToken[], icon: SearchableIcon): boolean
 
 /** `/api/v1/generate`, Studio chat and the scenario evals all offer exactly this list. */
 export function logosNamedInText(text: string, icons: readonly SearchableIcon[]): NamedLogo[] {
-	const tokens = tokenize(text);
+	const tokens = tokenize(text, termIndex(icons).icons);
 	return matchIconsInText(text, icons).map((icon) => ({
 		...(icon.aliases.length > 0 ? { aliases: icon.aliases } : {}),
 		collection: icon.collection,
