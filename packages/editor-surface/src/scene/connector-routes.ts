@@ -879,6 +879,10 @@ const sidesOf = (route: Route, [source, target]: Ends) => [
 	sideLeft(target, route.at(-1)!, route.at(-2)!),
 ];
 
+/** Whether a route turns twice so close together that it reads as a kink. */
+export const hasKink = (route: Route) =>
+	route.slice(1).some((point, index) => runLength(route[index]!, point) < MINIMUM_RUN);
+
 /** How often a line crosses these others. */
 export const crossings = (line: Line, others: Surroundings["lines"]) => {
 	let count = 0;
@@ -1060,6 +1064,7 @@ export function routeOnFreePorts(
 			const line = lineOf(points);
 			const cost = priced(points, best.cost);
 			if (cost >= best.cost || isFoldedOnItself(points) || entersEitherBox(line, ends)) continue;
+			if (crossings(line, new Map([["", line]])) > 0) continue;
 			if (obstruction(line, { ...around, boxes }) > 0) continue;
 			if (isClear(points)) best = { cost, points };
 		}

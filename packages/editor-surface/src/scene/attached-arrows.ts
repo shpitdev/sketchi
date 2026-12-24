@@ -20,6 +20,7 @@ import {
 	crossings,
 	type Ends,
 	followedRoute,
+	hasKink,
 	type LabelAnchor,
 	labelAnchor,
 	labelAnchorAt,
@@ -48,6 +49,7 @@ import {
 	newlyCrowdedRings,
 	ringedEndsByArrow,
 	ringsByArrow,
+	turnsAtMarker,
 	TOUCHING_MARKS,
 	withEndMarksOnArrows,
 } from "./end-marks";
@@ -473,8 +475,8 @@ const mostCrossed = (points: Route, siblings: readonly Line[]) =>
 	Math.max(0, ...siblings.map((line) => crossings(lineOf(points), new Map([["", line]]))));
 
 /**
- * A clear way that costs less than `drawn` without a long detour and crosses none of these lines,
- * or none of them twice where there is no such way.
+ * A clear way without a long detour that crosses none of these lines, or none of them twice where
+ * there is no such way. It costs less than `drawn`, unless that has no room for its markers.
  */
 function routeOffLines(
 	drawn: Route,
@@ -489,8 +491,11 @@ function routeOffLines(
 			ends,
 			around,
 			(points) =>
-				mostCrossed(points, siblings) <= most && routeLength(points) <= longest && isClear(points),
-			drawn,
+				mostCrossed(points, siblings) <= most &&
+				!hasKink(points) &&
+				routeLength(points) <= longest &&
+				isClear(points),
+			turnsAtMarker(drawn) ? undefined : drawn,
 		);
 	return crossingAtMost(0) ?? (mostCrossed(drawn, siblings) > 1 ? crossingAtMost(1) : undefined);
 }
@@ -991,35 +996,62 @@ function placeLoopsClearOfRings(
 }
 
 /**
- * Redraws a relationship copied more than once that a move brought across another between the same
- * tables, where a clear way costs less. The first two that say the same stay as they followed.
+ * Redraws relationships that a move brought across each other where a clear way costs less: a loop
+ * and another on its table, or one copied more than once and another between the same tables. Those
+ * sent round a shape give way first, as they go back later, and loops last. The first two that say
+ * the same stay beside each other as they followed. One beside a loop that a move left turning at
+ * its own marker is redrawn too.
  */
-function placeRepeatsApart(
+function placeLinksApart(
 	before: DrawingScene,
 	after: DrawingScene,
-	moved: ReadonlySet<string>,
+	redrawn: ReadonlySet<string>,
+	sentRound: ReadonlyMap<string, EarlierRoute>,
 	placed: Map<string, SceneElement>,
 ): void {
-	const repeats = after.elements.flatMap((old, index) => {
-		if (!moved.has(old.id) || !isSketchiMade(old) || !isRouted(old) || isCurved(old)) return [];
-		const now = joinedBy(after, old);
-		const isRepeat =
-			joinsTables(now) &&
-			!isHeld(after, old) &&
-			isCopiedAgain(after, old, after.elements.slice(0, index));
-		return isRepeat ? [{ arrow: placed.get(old.id) ?? old, now }] : [];
+	const joins = new Map(
+		after.elements.filter(isArrow).map((arrow) => [arrow.id, joinedBy(after, arrow)] as const),
+	);
+	const links = after.elements.flatMap((old, index) => {
+		if (!redrawn.has(old.id) || !isSketchiMade(old) || !isRouted(old) || isCurved(old)) return [];
+		const now = joins.get(old.id)!;
+		if (!joinsTables(now) || isHeld(after, old)) return [];
+		const tables = new Set([now.start?.id, now.end?.id]);
+		const isRepeat = isCopiedAgain(after, old, after.elements.slice(0, index));
+		const apartFrom = [...joins].flatMap(([id, { end, start }]) => {
+			const others = new Set([start?.id, end?.id]);
+			const isBetweenSame = new Set([...others, ...tables]).size === tables.size;
+			const isLoopMet =
+				others.size !== tables.size &&
+				[...others].some((table) => table !== undefined && tables.has(table));
+			const isApart = isLoopMet || (isRepeat && isBetweenSame && others.size === tables.size);
+			return isApart && id !== old.id ? [id] : [];
+		});
+		return apartFrom.length > 0 ? [{ apartFrom, arrow: placed.get(old.id) ?? old, now }] : [];
 	});
-	if (repeats.length === 0) return;
+	if (links.length === 0) return;
 	const next = replaced(after, (element) => placed.get(element.id) ?? element);
 	const [wereLines, lines] = [linesOf(before.elements), linesOf(next.elements)];
+	const isNewlyAcross = (id: string, other: string) => {
+		const [line, was, wasOther] = [lines.get(id)!, wereLines.get(id), wereLines.get(other)];
+		const crossedBefore = was && wasOther ? mostCrossed(was.points, [wasOther]) : 0;
+		return mostCrossed(line.points, [lines.get(other)!]) > crossedBefore;
+	};
+	const turnOf = ({ arrow, now }: (typeof links)[number]) =>
+		sentRound.has(arrow.id) ? 0 : now.start?.id === now.end?.id ? 2 : 1;
+	const isMisplaced = ({ apartFrom, arrow: { id } }: (typeof links)[number]) => {
+		const was = wereLines.get(id);
+		const isNewlySquashed =
+			turnsAtMarker(lines.get(id)!.points) && !(was && turnsAtMarker(was.points));
+		return isNewlySquashed || apartFrom.some((other) => isNewlyAcross(id, other));
+	};
+	const misplaced = links.filter(isMisplaced).toSorted((a, b) => turnOf(a) - turnOf(b));
+	if (misplaced.length === 0) return;
 	const rings = ringsByArrow(before);
-	for (const { arrow, now } of repeats) {
+	for (const link of misplaced) {
+		if (!isMisplaced(link)) continue;
+		const { apartFrom, arrow, now } = link;
 		const { id } = arrow;
-		const [points, was] = [routeOf(arrow), wereLines.get(id)];
-		const siblings = linesBetweenSame(next, arrow, now, lines);
-		const wereSiblings = linesBetweenSame(before, arrow, joinedBy(before, arrow), wereLines);
-		const crossedBefore = was ? mostCrossed(was.points, wereSiblings) : 0;
-		if (mostCrossed(points, siblings) <= crossedBefore) continue;
 		const ends: Ends = [connectorEnd(now.start, NOWHERE), connectorEnd(now.end, NOWHERE)];
 		const around = {
 			boxes: avoidable(withoutEnds(obstaclesOf(after), now), ends),
@@ -1036,7 +1068,8 @@ function placeRepeatsApart(
 			{ ends: itsRings?.ends ?? NO_RINGS, middlesOn: itsRings?.middlesOn ?? (() => []), others },
 			otherLabelBoxes(next, arrow),
 		);
-		const route = routeOffLines(points, siblings, ends, around, isClear);
+		const offLines = apartFrom.map((other) => lines.get(other)!);
+		const route = routeOffLines(routeOf(arrow), offLines, ends, around, isClear);
 		if (!route) continue;
 		const drawn = laidAlong(arrow, route, now);
 		placed.set(id, drawn);
@@ -1113,13 +1146,13 @@ export function withArrowsFollowing(
 		if (!old.has(id)) old.set(id, elementById(after, id)!);
 		reshaped.add(id);
 	}
-	placeRepeatsApart(before, after, reshaped, placed);
 	for (const { arrow } of passedOver) {
 		const isRedrawn = placed.has(arrow.id) && placed.get(arrow.id) !== arrow;
 		if (!isRedrawn && !detours.has(arrow.id)) continue;
 		old.set(arrow.id, elementById(after, arrow.id)!);
 		reshaped.add(arrow.id);
 	}
+	placeLinksApart(before, after, reshaped, detours, placed);
 	const next = replaced(after, (element) => placed.get(element.id) ?? element);
 	const isUnplaced = (id: string) => !placed.has(labelOf(after, id)?.id ?? "");
 	const labelled = withLabelsOnArrows(next, new Map([...old].filter(([id]) => isUnplaced(id))));

@@ -120,6 +120,13 @@ export const isLongEnoughForRings = (route: Route, rings: number) =>
 	routeLength(route) >=
 	(rings > 1 ? 2 * PAST_MARKER + RINGS_APART : BESIDE_MARKS / LARGEST_RING_SHARE);
 
+/** Whether a line turns before it is past the marker at one of its ends, which is then drawn small. */
+export const turnsAtMarker = (route: Route) =>
+	route.length > 2 &&
+	[route, route.toReversed()].some(
+		([tip, bend]) => Math.hypot(bend!.x - tip!.x, bend!.y - tip!.y) <= MARKER_REACH,
+	);
+
 /** The first part of a route, up to this far along it. */
 function firstPart(route: Route, reach: number): Route {
 	const part = [route[0]!];
