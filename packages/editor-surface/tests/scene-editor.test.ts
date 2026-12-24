@@ -38,6 +38,8 @@ const scene = drawn(pharmaBatchDispositionFlowchart);
 
 const props: EditorProps = {
 	canvasId: "canvas",
+	followsScene: false,
+	isAnimated: false,
 	isDark: false,
 	isPlain: false,
 	isReadOnly: false,

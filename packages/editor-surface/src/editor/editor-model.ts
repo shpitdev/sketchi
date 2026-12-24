@@ -56,6 +56,16 @@ export const Gesture = UiSchema.TaggedEnum({
 });
 export type Gesture = typeof Gesture.Type;
 
+/** The drawing changing in front of the reader, from its old elements to the present ones. */
+const Redraw = Schema.Struct({
+	arriving: Ids,
+	/** Null while the first drawing is drawn. */
+	before: Schema.NullOr(DrawingScene),
+	elapsed: Schema.Finite,
+	leaving: DrawingScene.fields.elements,
+});
+export interface Redraw extends Schema.Schema.Type<typeof Redraw> {}
+
 /** One open drawing with its edits, history and view. */
 export const EditorModel = Schema.Struct({
 	camera: Camera,
@@ -80,6 +90,7 @@ export const EditorModel = Schema.Struct({
 	original: DrawingScene,
 	past: Schema.Array(DrawingScene),
 	present: DrawingScene,
+	redraw: Schema.NullOr(Redraw),
 	/** Names a run of small edits, such as holding an arrow key, that undo takes back at once. */
 	run: Schema.NullOr(Schema.String),
 	selection: Ids,
@@ -93,8 +104,12 @@ export interface EditorModel extends Schema.Schema.Type<typeof EditorModel> {}
 export const EditorProps = Schema.Struct({
 	/** The canvas element's id, which no other element on the page may have. */
 	canvasId: Schema.String,
-	/** Read when the editor starts; later edits live in the editor itself. */
+	/** Read when the editor starts; later edits live in the editor itself unless it follows the scene. */
 	scene: DrawingScene,
+	/** Whether a changed `scene` takes the drawing's place, for a reader who only watches it. */
+	followsScene: Schema.Boolean,
+	/** Whether a followed scene is drawn in and its changes shown moving. */
+	isAnimated: Schema.Boolean,
 	title: Schema.String,
 	isDark: Schema.Boolean,
 	/** Draws nothing over the drawing but what editing needs. */

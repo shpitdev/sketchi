@@ -173,7 +173,7 @@ function DiagramStage({
 			<div className="studio__stage-card">
 				{shown ? (
 					<DrawingEditor
-						revision={shown.artifact.artifactId}
+						followsScene
 						title={shown.title}
 						scene={sceneDrawing(shown.scene)}
 						viewModeEnabled={true}

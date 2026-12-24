@@ -30,6 +30,8 @@ it.effect("moves the pasted shape, not the copied one, when an arrow key follows
 			SceneEditor,
 			{
 				canvasId: "canvas",
+				followsScene: false,
+				isAnimated: false,
 				isDark: false,
 				isPlain: true,
 				isReadOnly: false,
