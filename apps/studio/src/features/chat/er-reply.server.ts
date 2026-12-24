@@ -181,11 +181,10 @@ function savedUniqueness(
 	keepsForeignKey: boolean,
 ): string | undefined {
 	const column = columnName(entity, field);
-	if (asksTo === "add") return undefined;
-	if (asksTo === "keep")
+	if (asksTo !== "remove")
 		return isUniqueColumn(entity, field)
 			? undefined
-			: `You asked to keep ${column} unique, but it is not unique in the saved diagram.`;
+			: `You asked ${asksTo === "keep" ? `to keep ${column} unique` : `for ${column} to be unique`}, but it is not unique in the saved diagram.`;
 	const key = field.fk
 		? " It is still a foreign key."
 		: keepsForeignKey
@@ -334,7 +333,9 @@ export function erReply(
 			...(note ? [note] : []),
 		];
 		const keyNote =
-			user.statesNonunique || user.statesCounts
+			user.statesNonunique ||
+			user.statesCounts ||
+			user.uniqueKeys.some(({ asksTo }) => asksTo === "remove")
 				? nonuniqueKeyNote(diagram, relationship, user.nonuniqueKeys, isOnlyOne)
 				: undefined;
 		return { facts, warnings: [warning, keyNote].filter((text) => text !== undefined) };
