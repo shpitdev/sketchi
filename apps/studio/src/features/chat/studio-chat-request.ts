@@ -1,7 +1,12 @@
 import { readRequestedShapes } from "@sketchi/diagrams/families/flowchart/document/requested-shape-names";
 import { Predicate } from "effect";
 import type { AgUiSchema } from "effect/ai";
-import { studioRequestResult, type StudioRequestResult } from "./studio-model-result";
+import {
+	acceptedErSpec,
+	reportsCorrection,
+	studioRequestResult,
+	type StudioRequestResult,
+} from "./studio-model-result";
 
 export const MAX_CHAT_MESSAGES = 64;
 export const MAX_CHAT_TOTAL_CHARACTERS = 32_000;
@@ -62,6 +67,29 @@ function countedResult(output: unknown, { logos, shapes }: StudioRequestResult):
 	};
 }
 
+/**
+ * An ER call that Studio corrected, as if the model had sent what was saved. Replaying its own
+ * arguments would invite the model to repeat the mistake in the next change.
+ */
+function savedErExchange(tool: string, input: unknown, output: unknown) {
+	const saved = acceptedErSpec(tool, output);
+	const issues = Predicate.isObject(output) ? output["issues"] : undefined;
+	if (
+		!saved ||
+		!Predicate.isObject(input) ||
+		!Predicate.isObject(input["spec"]) ||
+		!Predicate.isObject(output) ||
+		!Array.isArray(issues) ||
+		!issues.some(reportsCorrection)
+	)
+		return { input, output };
+	const { entities, relationships } = saved as { entities?: unknown; relationships?: unknown };
+	return {
+		input: { ...input, spec: { ...input["spec"], entities, relationships } },
+		output: { ...output, issues: issues.filter((issue) => !reportsCorrection(issue)) },
+	};
+}
+
 function parseJson(text: string): unknown {
 	try {
 		return JSON.parse(text);
@@ -90,8 +118,13 @@ function requestConversation(messages: readonly AgUiSchema.Message[]) {
 		const sentResults: AgUiSchema.ToolMessage[] = [];
 		for (const call of message.toolCalls ?? []) {
 			const result = results.get(call.id);
-			const input = parseJson(call.function.arguments);
-			if (!result || input === undefined) continue;
+			const sentInput = parseJson(call.function.arguments);
+			if (!result || sentInput === undefined) continue;
+			const { input, output } = savedErExchange(
+				call.function.name,
+				sentInput,
+				isFailedToolResult(result) ? undefined : parseJson(messageText(result)),
+			);
 			calls.push({
 				id: call.id,
 				type: "function",
@@ -108,7 +141,6 @@ function requestConversation(messages: readonly AgUiSchema.Message[]) {
 				sentResults.push({ id, role: "tool", toolCallId: call.id, content: error, error });
 				continue;
 			}
-			const output = parseJson(messageText(result));
 			const compact = studioRequestResult(output);
 			if (compact.ok) saved.add(call.id);
 			const sentResult: AgUiSchema.ToolMessage = {

@@ -152,6 +152,19 @@ export function studioModelResult(result: unknown): StudioModelResult {
 	};
 }
 
+/** The accepted spec of a saved ER diagram, which Studio may have corrected after the model's call. */
+export const acceptedErSpec = (tool: string, output: unknown): object | undefined => {
+	const spec = field(output, "normalizedSpec");
+	return tool === "build_er_diagram" && field(output, "ok") === true && Predicate.isObject(spec)
+		? spec
+		: undefined;
+};
+
+/** Whether an issue reports that Studio changed the call before it built the diagram. */
+export const reportsCorrection = (issue: unknown): boolean =>
+	field(issue, "code") === "reference_resolved" &&
+	(text(field(field(issue, "ref"), "path")) ?? "").startsWith("spec.");
+
 export const MAX_BUILD_LOGOS = 32;
 
 function collectIconSlugs(value: unknown, slugs: Set<string>): void {
