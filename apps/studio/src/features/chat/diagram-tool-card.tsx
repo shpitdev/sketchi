@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { CodeBlock } from "@/components/ai-elements/code-block";
 import {
 	Tool,
 	ToolContent,
@@ -8,6 +9,7 @@ import {
 	ToolOutput,
 } from "@/components/ai-elements/tool";
 import { buildResultOf, diagramToolCardStatus, type DiagramToolPart } from "./build-result";
+import { acceptedErSpec } from "./studio-model-result";
 import { BuildResultDetails } from "./surface";
 
 const LIVE_TAIL_LINES = 40;
@@ -54,6 +56,7 @@ export function DiagramToolCard({
 	const { stopped, title, writing } = diagramToolCardStatus(part, active);
 	const [chosenOpen, setChosenOpen] = useState<boolean>();
 	const live = writing && part.input !== undefined;
+	const savedSpec = acceptedErSpec(part.type.slice("tool-".length), result);
 
 	return (
 		<Tool className="bg-card" onOpenChange={setChosenOpen} open={chosenOpen ?? live}>
@@ -72,7 +75,17 @@ export function DiagramToolCard({
 				) : (
 					<>
 						{result ? <BuildResultDetails pass={attempt} result={result} /> : null}
-						{part.input === undefined ? null : <ToolInput input={part.input} />}
+						{savedSpec ? <ToolInput input={savedSpec} title="Saved diagram" /> : null}
+						{part.input === undefined ? null : savedSpec ? (
+							<details className="studio__build-disclosure">
+								<summary>Original tool call</summary>
+								<div className="mt-2 rounded-md bg-muted/50">
+									<CodeBlock code={JSON.stringify(part.input, null, 2)} language="json" />
+								</div>
+							</details>
+						) : (
+							<ToolInput input={part.input} />
+						)}
 						{part.state === "output-error" ? (
 							<ToolOutput
 								errorText="Sketchi couldn’t finish this diagram. Try again, or simplify the request."

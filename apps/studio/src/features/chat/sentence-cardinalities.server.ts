@@ -71,6 +71,18 @@ const KEEP_SENTENCE_WORDS = new Set([
 		" ",
 	),
 ]);
+const PRESERVE_START =
+	/^(?:(?:please|also|and|but|while) )*(?:keep(?:ing)?|leav(?:e|ing)|preserv(?:e|ing)|retain(?:ing)?|(?:do not|don['’]t|without) (?:chang|touch|alter|modify|affect)(?:e|ing)?)(?= )/u;
+const STAYS = /^(?:everything|all|both|the|every|each)\b.* (?:stays?|remains?) /u;
+const PRESERVE_WORDS = new Set(
+	"a the its their all both each every any anything everything other others else rest remaining existing current two three four five and or of in on for with as well including is it they are them this these those that exactly completely entirely same unchanged intact untouched alone must should stay stays remain remains entity entities table tables relationship relationships link links cardinality cardinalities label labels name names type types field fields column columns key keys foreign primary constraint constraints diagram title @table @column @label".split(
+		" ",
+	),
+);
+const MARK_WORD =
+	/\b(?:optional|required|mandatory|nullable|unique|zero|one|single|many|more|most|least|circle|bar|crow)\b|\d/iu;
+const PRESERVE_TAIL =
+	/(?:\s*,)?(?:\s+(?:and|but|while))?\s+(?=(?:keep(?:ing)?|leav(?:e|ing)|preserv(?:e|ing)|retain(?:ing)?|do\s+not|don['’]t|without)\s)/iu;
 const UNIQUE_CONSTRAINT = String.raw`unique (?:constraint|key|index)`;
 const NOT_UNIQUE: readonly (readonly [RegExp, string])[] = [
 	[/\b(is|are)n['’]t\b/giu, "$1 not"],
@@ -241,6 +253,35 @@ function keySentenceTest(
 	};
 }
 
+/**
+ * Whether a sentence only asks to leave things as they are. Its closed vocabulary has no counts, no
+ * exceptions and no way to give one column a key.
+ */
+function preservationTest(
+	entityName: string,
+	field: string,
+	label: string,
+): (sentence: string) => boolean {
+	const [tables, columns, labels] = [wholeName(entityName), field, label].map(
+		(pattern) => new RegExp(pattern, "giu"),
+	) as [RegExp, RegExp, RegExp];
+	return (sentence) => {
+		const text = sentence
+			.replaceAll(columns, " @column ")
+			.replaceAll(tables, " @table ")
+			.replaceAll(labels, " @label ")
+			.replaceAll(/[,:;()]|[.!]+$/gu, " ")
+			.toLowerCase()
+			.trim()
+			.replaceAll(/\s+/gu, " ");
+		const start = PRESERVE_START.exec(text)?.[0];
+		if (start === undefined && !STAYS.test(text)) return false;
+		if (/@column\b.*\b(?:primary|foreign|constraint|key)\b/u.test(text)) return false;
+		const words = text.slice(start?.length ?? 0).trim();
+		return words !== "" && words.split(" ").every((word) => PRESERVE_WORDS.has(word));
+	};
+}
+
 /** The sentences Studio can read. They are whole: a word outside these forms makes one unreadable. */
 function sentenceForms(diagram: ErDiagram) {
 	const entityName = oneOf(...diagram.entities.map(entityPattern));
@@ -284,6 +325,8 @@ function sentenceForms(diagram: ErDiagram) {
 
 	const labels = diagram.relationships.flatMap(({ label }) => (label ? [label] : []));
 	const label = labels.length > 0 ? wholeName(namePattern(...labels)) : "(?!)";
+	// "Keep Person optional" sets an end, also when a relationship is labelled "optional".
+	const clearLabels = labels.filter((name) => !MARK_WORD.test(name));
 	const article = "(?:(?:an?|the|one) )?";
 	const diagramNoun = String.raw`(?:er diagram|erd|entity[\s-]relationship diagram|(?:database )?schema|diagram)`;
 	const labeled = `(?: (?:labell?ed|called|named) ${WORD})?`;
@@ -361,6 +404,11 @@ function sentenceForms(diagram: ErDiagram) {
 	return {
 		entity,
 		isAboutKeys: keySentenceTest(entityName, field, bareColumn(fields.filter(isShared))),
+		isPreserving: preservationTest(
+			entityName,
+			field,
+			clearLabels.length > 0 ? wholeName(namePattern(...clearLabels)) : "(?!)",
+		),
 		ownColumn: new RegExp(bareColumn(fields.filter((name) => !isShared(name))), "giu"),
 		table: new RegExp(entity, "giu"),
 		clauseStart: new RegExp(
@@ -474,10 +522,23 @@ const separateStatements = (sentence: string, forms: ReturnType<typeof sentenceF
 
 /** The cardinalities one sentence states, or undefined when any of it cannot be read. */
 function statementsIn(
+	sentence: string,
+	forms: ReturnType<typeof sentenceForms>,
+): readonly Statement[] | undefined {
+	if (sentence.length > MAX_SENTENCE_LENGTH) return undefined;
+	if (forms.isPreserving(sentence)) return [];
+	const statements = statementsInWhole(sentence, forms);
+	if (statements) return statements;
+	const tail = PRESERVE_TAIL.exec(sentence);
+	return tail && tail.index > 0 && forms.isPreserving(sentence.slice(tail.index + tail[0].length))
+		? statementsInWhole(sentence.slice(0, tail.index), forms)
+		: undefined;
+}
+
+function statementsInWhole(
 	written: string,
 	forms: ReturnType<typeof sentenceForms>,
 ): readonly Statement[] | undefined {
-	if (written.length > MAX_SENTENCE_LENGTH) return undefined;
 	const sentence = separateStatements(written, forms);
 	if (forms.markedPair.test(sentence)) {
 		const [first, second] = [...sentence.matchAll(forms.mark)].map(({ groups }) => ({
@@ -1113,6 +1174,7 @@ export function statedKeys(messages: readonly string[], diagram: ErDiagram): rea
 			sentencesIn(message, forms.entity).some(
 				(text) =>
 					!forms.request.test(text) &&
+					!forms.isPreserving(text) &&
 					forms.isAboutKeys(text) &&
 					(!NONUNIQUE.test(withNonunique(text)) || /\b(?:primary|pk|composite)\b/iu.test(text)),
 			),
