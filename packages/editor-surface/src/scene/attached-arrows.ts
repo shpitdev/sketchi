@@ -18,6 +18,8 @@ import {
 	type ConnectorEnd,
 	type Ends,
 	followedRoute,
+	type LabelAnchor,
+	labelAnchorAt,
 	type Line,
 	lineOf,
 	reattachedRoute,
@@ -29,7 +31,7 @@ import {
 	type Surroundings,
 } from "./connector-routes";
 import { withEndMarksOnArrows } from "./end-marks";
-import { unclearedLabel } from "./label-places";
+import { labelInPlace, unclearedLabel } from "./label-places";
 import { messageRoutes } from "./message-routes";
 import {
 	type EarlierRoute,
@@ -396,11 +398,15 @@ function fixedHeights(scene: DrawingScene, following: ReadonlySet<string>): Map<
 	return heights;
 }
 
-/** Adds the messages of a sequence diagram to `placed`, and gives back the arrows that are none. */
+/**
+ * Adds the messages of a sequence diagram to `placed`, and gives back the arrows that are none.
+ * `selfCallAnchors` gets where the label of each self-call belongs beside its loop.
+ */
 function placeMessages(
 	scene: DrawingScene,
 	arrows: readonly Following[],
 	placed: Map<string, SceneElement>,
+	selfCallAnchors: Map<string, LabelAnchor>,
 ): readonly Following[] {
 	const messages = arrows.filter(
 		({ arrow, now }) => !isCurved(arrow) && isOnSequence(now) && now.start?.id !== now.end?.id,
@@ -429,7 +435,9 @@ function placeMessages(
 		const label = labelOf(scene, arrow.id);
 		if (!label || !isSelfCall(scene, arrow)) continue;
 		const [from, to] = [loopSide(routeOf(arrow)), loopSide(routeOf(next))];
-		placed.set(label.id, shifted(label, { x: to.x - from.x, y: to.y - from.y }));
+		const carried = shifted(labelInPlace(arrow, label), { x: to.x - from.x, y: to.y - from.y });
+		placed.set(label.id, carried);
+		selfCallAnchors.set(arrow.id, labelAnchorAt(routeOf(next), to, boxOf(carried)));
 	}
 	return arrows.filter(({ arrow }) => !drawn.has(arrow.id));
 }
@@ -650,7 +658,8 @@ export function withArrowsFollowing(
 	}
 	const passedOver = draggedOver(before, after, reshaped, placed);
 	const stillMet = passedOver.filter((arrow) => !restored(arrow, placed) && arrow.isMet);
-	const others = placeMessages(after, rerouted, placed);
+	const selfCallAnchors = new Map<string, LabelAnchor>();
+	const others = placeMessages(after, rerouted, placed, selfCallAnchors);
 	if (others.length > 0) reroute(before, after, others, placed);
 	const detours = placeDetours(after, stillMet, placed);
 	for (const { arrow } of passedOver) {
@@ -663,7 +672,8 @@ export function withArrowsFollowing(
 	const isUnplaced = (id: string) => !placed.has(labelOf(after, id)?.id ?? "");
 	const labelled = withLabelsOnArrows(next, new Map([...old].filter(([id]) => isUnplaced(id))));
 	const marked = withEndMarksOnArrows(labelled, before, new Set(old.keys()));
-	const cleared = withLabelsClear(marked, before, new Set([...reshaped].filter(isUnplaced)));
+	const toClear = [...reshaped].filter((id) => isUnplaced(id) || selfCallAnchors.has(id));
+	const cleared = withLabelsClear(marked, before, new Set(toClear), selfCallAnchors);
 	const isWhereItWas = ({ arrow, label }: DraggedOver) => {
 		const now = looseLabelOf(cleared, arrow.id);
 		return (

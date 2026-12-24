@@ -289,7 +289,13 @@ it.each([
 				const loop = elementById(scene, id)!;
 				expect(isSquare(routeOf(loop))).toBe(true);
 				expect(Math.min(boxOf(loop).width, boxOf(loop).height)).toBeGreaterThan(4);
-				expect(gapToLine(scene, labelOf(scene, id)!.id, id)).toBeGreaterThan(0);
+				const label = labelOf(scene, id)!;
+				expect(gapToLine(scene, label.id, id)).toBeGreaterThan(0);
+				if (loop === elementById(original, id)) continue;
+				const covered = scene.elements.filter(
+					(text) => isText(text) && text.id !== label.id && overlaps(boxOf(label), boxOf(text)),
+				);
+				expect(covered).toEqual([]);
 			}
 			for (const message of messages) {
 				const arrow = elementById(scene, message.id)!;
@@ -309,7 +315,13 @@ it.each([
 			] as const) {
 				const away = moveElements(original, new Set([id]), { x, y });
 				expectReadable(away);
-				expectReadable(moveElements(away, new Set([id]), { x: -x, y: -y }));
+				const { scene: reopened } = readDrawing(excalidrawFileText(away))!;
+				const back = moveElements(reopened, new Set([id]), { x: -x, y: -y });
+				expectReadable(back);
+				for (const { id: call } of selfCalls) {
+					const [was, is] = [original, back].map((scene) => boxOf(labelOf(scene, call)!));
+					expect(Math.hypot(is!.x - was!.x, is!.y - was!.y)).toBeLessThan(0.5);
+				}
 			}
 	},
 );

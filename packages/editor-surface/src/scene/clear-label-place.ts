@@ -67,6 +67,9 @@ const countWithin = (area: Box, around: LabelSurroundings) => {
 	return shapes.length + routes.length;
 };
 
+export const isClear = (label: Box, around: LabelSurroundings) =>
+	countWithin(grown(label, CLEARANCE), around) === 0;
+
 const centredOn = ({ x, y }: CanvasPoint, { height, width }: Box): Box => ({
 	x: x - width / 2,
 	y: y - height / 2,

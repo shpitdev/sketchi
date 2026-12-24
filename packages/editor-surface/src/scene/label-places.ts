@@ -76,6 +76,17 @@ export function unclearedLabel(arrow: SceneElement, label: SceneElement): SceneE
 	return withoutAnchor(cleared ? alignedAcross(arrow, label, cleared.insteadOf) : label);
 }
 
+/** A label put back where it belongs on its arrow. */
+export function labelInPlace(arrow: SceneElement, label: SceneElement): SceneElement {
+	const cleared = clearedLabelOf(arrow, label);
+	if (!cleared) return withoutAnchor(label);
+	const box = boxOf(label);
+	const middle = middleOfBox(box);
+	const place = anchoredOnRoute(routeOf(arrow), cleared.insteadOf, box);
+	const by = { x: place.x - middle.x, y: place.y - middle.y };
+	return shifted(unclearedLabel(arrow, label), by);
+}
+
 /** Puts a label's middle at `place`, and keeps the anchor it goes back to when that is elsewhere. */
 export function placedLabel(
 	arrow: SceneElement,

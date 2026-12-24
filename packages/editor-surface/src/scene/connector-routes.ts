@@ -870,8 +870,10 @@ export function isOnRoute(route: Route, label: Box): boolean {
 
 const heldPart = (off: number, size: number) => (off >= size / 2 ? 0 : off <= -size / 2 ? 1 : 0.5);
 
-export function labelAnchor(route: Route, label: Box): LabelAnchor {
-	const { along, length, offset, upright } = nearestOnRoute(route, middleOfBox(label));
+function anchorFrom(
+	{ along, length, offset, upright }: ReturnType<typeof nearestOnRoute>,
+	label: Box,
+): LabelAnchor {
 	const fromEnd = along > length / 2;
 	const holdAcross = heldPart(offset.x, label.width);
 	const holdDown = heldPart(offset.y, label.height);
@@ -886,6 +888,16 @@ export function labelAnchor(route: Route, label: Box): LabelAnchor {
 		},
 		upright,
 	};
+}
+
+export const labelAnchor = (route: Route, label: Box): LabelAnchor =>
+	anchorFrom(nearestOnRoute(route, middleOfBox(label)), label);
+
+/** Where a label sits by one point of its route, even when another part of the route is closer. */
+export function labelAnchorAt(route: Route, point: CanvasPoint, label: Box): LabelAnchor {
+	const { x, y } = middleOfBox(label);
+	const offset = { x: x - point.x, y: y - point.y };
+	return anchorFrom({ ...nearestOnRoute(route, point), offset }, label);
 }
 
 export function pointAlong(route: readonly CanvasPoint[], distance: number) {
