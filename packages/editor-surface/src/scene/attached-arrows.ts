@@ -1,8 +1,4 @@
-import {
-	CANVAS_CROSSABLE_RENDERER_ROLES,
-	type CanvasPoint,
-	SKETCHI_DIAGRAM_PALETTE,
-} from "@sketchi/drawing";
+import { type CanvasPoint, SKETCHI_DIAGRAM_PALETTE } from "@sketchi/drawing";
 import {
 	bindableShape,
 	boundRoute,
@@ -16,12 +12,12 @@ import {
 } from "@sketchi/drawing/excalidraw";
 import { Predicate } from "effect";
 
-import { clearLabelPlace, coveredBy, type LabelSurroundings, overlaps } from "./clear-label-place";
+import { withLabelsClear, withLabelsOnArrows } from "./arrow-labels";
+import { overlaps } from "./clear-label-place";
 import {
 	type ConnectorEnd,
 	type Ends,
 	followedRoute,
-	labelOnRoute,
 	type Line,
 	lineOf,
 	reattachedRoute,
@@ -33,8 +29,8 @@ import {
 	type Surroundings,
 } from "./connector-routes";
 import { withEndMarksOnArrows } from "./end-marks";
+import { unclearedLabel } from "./label-places";
 import { messageRoutes } from "./message-routes";
-import { nativeLabelCenter } from "./native-arrow-labels";
 import {
 	type EarlierRoute,
 	routeBeforeDetour,
@@ -56,10 +52,9 @@ import {
 	elementById,
 	angleOf,
 	isArrow,
-	isContainer,
 	isHeld,
+	isObstacle,
 	isSketchiMade,
-	isText,
 	labelOf,
 	localPointsOf,
 	middleOfBox,
@@ -120,11 +115,6 @@ function connectorEnd(shape: SceneElement | undefined, point: CanvasPoint): Conn
 			: "rectangle");
 	return { ...(isTurned ? drawnBoxOf(shape) : boxOf(shape)), id: shape.id, outline };
 }
-
-/** Shapes that connectors and their labels go around; a lifeline or a group's frame is not one. */
-const isObstacle = (element: SceneElement) =>
-	isContainer(element) &&
-	!CANVAS_CROSSABLE_RENDERER_ROLES.some((role) => role === rendererRoleOf(element));
 
 const obstaclesOf = (scene: DrawingScene): ConnectorEnd[] =>
 	scene.elements.filter(isObstacle).map((element) => connectorEnd(element, NOWHERE));
@@ -369,78 +359,6 @@ function followedArrow(
 	return laidAlong(arrow, points, now);
 }
 
-/** Places each label of a changed arrow as it sat on the arrow before. */
-export function withLabelsOnArrows(
-	scene: DrawingScene,
-	before: ReadonlyMap<string, SceneElement>,
-): DrawingScene {
-	if (before.size === 0) return scene;
-	const labels = new Map(
-		[...before].flatMap(([id, arrow]) => {
-			const label = labelOf(scene, id);
-			return label ? [[label.id, arrow] as const] : [];
-		}),
-	);
-	return replaced(scene, (label) => {
-		const old = labels.get(label.id);
-		const arrow = old && elementById(scene, old.id);
-		if (!old || !arrow) return label;
-		const [was, now] = [routeOf(old), routeOf(arrow)];
-		if (was.length < 2 || now.length < 2) return label;
-		if (containerIdOf(label) !== undefined) {
-			const [from, to] = [nativeLabelCenter(old, label), nativeLabelCenter(arrow, label)];
-			return shifted(label, { x: to.x - from.x, y: to.y - from.y });
-		}
-		const box = boxOf(label);
-		const middle = middleOfBox(box);
-		const place = labelOnRoute(was, now, middle, box.width);
-		return shifted(label, { x: place.x - middle.x, y: place.y - middle.y });
-	});
-}
-
-/** The shapes and words of a drawing by id, for its connectors' labels to stay off. */
-const coverableOf = (scene: DrawingScene): Map<string, Box> =>
-	new Map(
-		scene.elements
-			.filter((element) => isText(element) || isObstacle(element))
-			.map((element) => [element.id, drawnBoxOf(element)]),
-	);
-
-/** Slides the labels of these arrows off anything they did not already cover in `before`. */
-export function withLabelsClear(
-	scene: DrawingScene,
-	before: DrawingScene,
-	arrowIds: ReadonlySet<string>,
-): DrawingScene {
-	const labels = [...arrowIds].flatMap((id) => {
-		const [label, arrow] = [labelOf(scene, id), elementById(scene, id)];
-		const old = label && elementById(before, label.id);
-		return old && arrow && containerIdOf(label) === undefined ? [{ arrow, label, old }] : [];
-	});
-	if (labels.length === 0) return scene;
-	const around = { boxes: coverableOf(scene), routes: scene.elements.filter(isArrow).map(routeOf) };
-	for (const { label } of labels) around.boxes.delete(label.id);
-	let wasAround: LabelSurroundings | undefined;
-	const coveredBefore = (old: SceneElement) => {
-		wasAround ??= {
-			boxes: coverableOf(before),
-			routes: before.elements.filter(isArrow).map(routeOf),
-		};
-		const boxes = new Map(wasAround.boxes);
-		boxes.delete(old.id);
-		return coveredBy(boxOf(old), { ...wasAround, boxes });
-	};
-	const cleared = new Map<string, SceneElement>();
-	for (const { arrow, label, old } of labels) {
-		const [box, middle] = [boxOf(label), middleOfBox(boxOf(label))];
-		const place = clearLabelPlace(box, routeOf(arrow), () => coveredBefore(old), around);
-		const clear = shifted(label, { x: place.x - middle.x, y: place.y - middle.y });
-		around.boxes.set(label.id, drawnBoxOf(clear));
-		cleared.set(label.id, clear);
-	}
-	return replaced(scene, (element) => cleared.get(element.id) ?? element);
-}
-
 const isOnSequence = ({ end, start }: Joined) =>
 	[start, end].every(
 		(shape) => shape && angleOf(shape) === 0 && SEQUENCE_ROLES.has(rendererRoleOf(shape) ?? ""),
@@ -661,7 +579,8 @@ function restored(
 	placed.set(arrow.id, laidAlong(arrow, earlier.points, now, earlier.elbowed));
 	if (label && earlier.label) {
 		const { x, y } = boxOf(label);
-		placed.set(label.id, shifted(label, { x: earlier.label.x - x, y: earlier.label.y - y }));
+		const back = { x: earlier.label.x - x, y: earlier.label.y - y };
+		placed.set(label.id, shifted(unclearedLabel(arrow, label), back));
 	}
 	return true;
 }

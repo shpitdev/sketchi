@@ -37,7 +37,7 @@ export interface EarlierRoute {
 
 const readDetour = Schema.decodeUnknownOption(RouteDetour);
 
-const customFieldsOf = ({ customData }: SceneElement): Readonly<Record<string, unknown>> =>
+export const customFieldsOf = ({ customData }: SceneElement): Readonly<Record<string, unknown>> =>
 	Predicate.isObject(customData) ? { ...customData } : {};
 
 const originOf = (arrow: SceneElement): CanvasPoint => ({

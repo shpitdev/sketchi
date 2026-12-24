@@ -40,8 +40,8 @@ import {
 	sharesRun,
 } from "../src/scene/connector-routes";
 import { groupOf, selectable } from "../src/scene/hit-test";
-import { openedScene } from "../src/scene/opened-scene";
-import { clipboardDrawing } from "../src/scene/scene-clipboard";
+import { openedScene, readDrawing } from "../src/scene/opened-scene";
+import { clipboardDrawing, excalidrawFileText } from "../src/scene/scene-clipboard";
 import {
 	createConnector,
 	createShape,
@@ -349,6 +349,26 @@ it("keeps an arrow square and outside its shapes once they are pushed together a
 	const parted = moveElements(pushed, new Set([below.id]), { x: 60, y: 96 });
 	expect(isSquare(routeOf(elementById(parted, id)!))).toBe(true);
 	expect(validateExcalidrawScene(parted).issues).toEqual([]);
+});
+
+it("keeps a label off its line and shapes in a gap too small for it, and puts it back after", () => {
+	const above = createShape(sceneOf(), "rectangle", { x: 0, y: 0, width: 184, height: 72 });
+	const below = createShape(above.scene, "rectangle", { x: 0, y: 168, width: 184, height: 72 });
+	const { id, scene } = createConnector(below.scene, above.id, below.id)!;
+	const labelled = renameElement(scene, id, "proceed to the next step");
+	const placeIn = (drawing: DrawingScene) => boxOf(labelOf(drawing, id)!);
+	const expectClear = (drawing: DrawingScene) => {
+		expect(gapToLine(drawing, labelOf(drawing, id)!.id, id)).toBeGreaterThan(0);
+		for (const shape of shapesOf(drawing))
+			expect(overlaps(placeIn(drawing), boxOf(shape))).toBe(false);
+	};
+	expectClear(labelled);
+	const squeezed = moveElements(labelled, new Set([below.id]), { x: 0, y: -84 });
+	expectClear(squeezed);
+	const { scene: reopened } = readDrawing(excalidrawFileText(squeezed))!;
+	const parted = moveElements(reopened, new Set([below.id]), { x: 0, y: 84 });
+	const [was, is] = [placeIn(labelled), placeIn(parted)];
+	expect(Math.hypot(is.x - was.x, is.y - was.y)).toBeLessThan(0.5);
 });
 
 it.each([
