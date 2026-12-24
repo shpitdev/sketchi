@@ -453,12 +453,12 @@ function linesBetweenSame(
 	});
 }
 
-/** Whether two or more of these others join the same shapes with the same markers and label. */
-function isCopiedAgain(
+/** How many of these others join the same shapes with the same markers and label. */
+function countSame(
 	scene: DrawingScene,
 	copy: SceneElement,
 	among: readonly SceneElement[],
-): boolean {
+): number {
 	const saysOf = (arrow: SceneElement) =>
 		JSON.stringify([
 			...ARROW_ENDS.map((end) => bindingOf(arrow, end)?.elementId),
@@ -467,7 +467,7 @@ function isCopiedAgain(
 		]);
 	const says = saysOf(copy);
 	const others = among.filter((other) => isArrow(other) && other.id !== copy.id);
-	return others.filter((other) => saysOf(other) === says).length > 1;
+	return others.filter((other) => saysOf(other) === says).length;
 }
 
 /** How often a route crosses the one of these lines it crosses most. */
@@ -997,10 +997,10 @@ function placeLoopsClearOfRings(
 
 /**
  * Redraws relationships that a move brought across each other where a clear way costs less: a loop
- * and another on its table, or one copied more than once and another between the same tables. Those
- * sent round a shape give way first, as they go back later, and loops last. The first two that say
- * the same stay beside each other as they followed. One beside a loop that a move left turning at
- * its own marker is redrawn too.
+ * and another on its table, or a copy and another between the same tables. Those sent round a shape
+ * give way first, as they go back later, and loops last. What one crosses gives way where it cannot,
+ * and then whatever else stands beside it.
+ * One beside a loop or a copy that a move left turning at its own marker is redrawn too.
  */
 function placeLinksApart(
 	before: DrawingScene,
@@ -1017,41 +1017,43 @@ function placeLinksApart(
 		const now = joins.get(old.id)!;
 		if (!joinsTables(now) || isHeld(after, old)) return [];
 		const tables = new Set([now.start?.id, now.end?.id]);
-		const isRepeat = isCopiedAgain(after, old, after.elements.slice(0, index));
+		const isCopy = countSame(after, old, after.elements.slice(0, index)) > 0;
 		const apartFrom = [...joins].flatMap(([id, { end, start }]) => {
 			const others = new Set([start?.id, end?.id]);
 			const isBetweenSame = new Set([...others, ...tables]).size === tables.size;
 			const isLoopMet =
 				others.size !== tables.size &&
 				[...others].some((table) => table !== undefined && tables.has(table));
-			const isApart = isLoopMet || (isRepeat && isBetweenSame && others.size === tables.size);
+			const isApart = isLoopMet || (isCopy && isBetweenSame && others.size === tables.size);
 			return isApart && id !== old.id ? [id] : [];
 		});
-		return apartFrom.length > 0 ? [{ apartFrom, arrow: placed.get(old.id) ?? old, now }] : [];
+		return [{ apartFrom, id: old.id, now }];
 	});
-	if (links.length === 0) return;
-	const next = replaced(after, (element) => placed.get(element.id) ?? element);
+	if (links.every(({ apartFrom }) => apartFrom.length === 0)) return;
+	const drawnNow = (element: SceneElement) => placed.get(element.id) ?? element;
+	const next = replaced(after, drawnNow);
 	const [wereLines, lines] = [linesOf(before.elements), linesOf(next.elements)];
 	const isNewlyAcross = (id: string, other: string) => {
 		const [line, was, wasOther] = [lines.get(id)!, wereLines.get(id), wereLines.get(other)];
 		const crossedBefore = was && wasOther ? mostCrossed(was.points, [wasOther]) : 0;
 		return mostCrossed(line.points, [lines.get(other)!]) > crossedBefore;
 	};
-	const turnOf = ({ arrow, now }: (typeof links)[number]) =>
-		sentRound.has(arrow.id) ? 0 : now.start?.id === now.end?.id ? 2 : 1;
-	const isMisplaced = ({ apartFrom, arrow: { id } }: (typeof links)[number]) => {
+	const turnOf = ({ id, now }: (typeof links)[number]) =>
+		sentRound.has(id) ? 0 : now.start?.id === now.end?.id ? 2 : 1;
+	const isMisplaced = ({ apartFrom, id }: (typeof links)[number]) => {
 		const was = wereLines.get(id);
 		const isNewlySquashed =
 			turnsAtMarker(lines.get(id)!.points) && !(was && turnsAtMarker(was.points));
-		return isNewlySquashed || apartFrom.some((other) => isNewlyAcross(id, other));
+		return (
+			apartFrom.length > 0 &&
+			(isNewlySquashed || apartFrom.some((other) => isNewlyAcross(id, other)))
+		);
 	};
 	const misplaced = links.filter(isMisplaced).toSorted((a, b) => turnOf(a) - turnOf(b));
 	if (misplaced.length === 0) return;
 	const rings = ringsByArrow(before);
-	for (const link of misplaced) {
-		if (!isMisplaced(link)) continue;
-		const { apartFrom, arrow, now } = link;
-		const { id } = arrow;
+	const placeOff = ({ id, now }: (typeof links)[number], apartFrom: readonly string[]): boolean => {
+		const arrow = drawnNow(elementById(after, id)!);
 		const ends: Ends = [connectorEnd(now.start, NOWHERE), connectorEnd(now.end, NOWHERE)];
 		const around = {
 			boxes: avoidable(withoutEnds(obstaclesOf(after), now), ends),
@@ -1070,10 +1072,29 @@ function placeLinksApart(
 		);
 		const offLines = apartFrom.map((other) => lines.get(other)!);
 		const route = routeOffLines(routeOf(arrow), offLines, ends, around, isClear);
-		if (!route) continue;
+		if (!route) return false;
 		const drawn = laidAlong(arrow, route, now);
 		placed.set(id, drawn);
 		lines.set(id, lineOf(routeOf(drawn)));
+		return true;
+	};
+	for (const link of misplaced) {
+		const beside = links.filter(({ id }) => link.apartFrom.includes(id));
+		const isAcross = ({ id }: (typeof links)[number]) => isNewlyAcross(link.id, id);
+		const giveWay = (other: (typeof links)[number]) => {
+			const apartFrom = new Set([...other.apartFrom, ...link.apartFrom, link.id]);
+			apartFrom.delete(other.id);
+			return placeOff(other, [...apartFrom]);
+		};
+		const settle = () => {
+			if (isMisplaced(link)) placeOff(link, link.apartFrom);
+			for (const other of beside) if (isAcross(other)) giveWay(other);
+		};
+		settle();
+		// One that crosses nothing can still hold the only free side, by a longer way than it needs.
+		if (!beside.some(isAcross)) continue;
+		const gaveWay = beside.filter((other) => !isAcross(other)).filter(giveWay);
+		if (gaveWay.length > 0) settle();
 	}
 }
 
@@ -1342,7 +1363,7 @@ export function redrawnCopy(
 	if (!joinsTables(now) || isCurved(copy)) return drawn;
 	const isAmong = isAmongRings(routeOf(drawn), rings, around.lines);
 	const siblings =
-		!isAmong && isCopiedAgain(scene, copy, scene.elements)
+		!isAmong && countSame(scene, copy, scene.elements) > 1
 			? linesBetweenSame(scene, copy, now, around.lines)
 			: [];
 	if (!isAmong && mostCrossed(routeOf(drawn), siblings) === 0) return drawn;
