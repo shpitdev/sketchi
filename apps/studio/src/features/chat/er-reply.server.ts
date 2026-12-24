@@ -149,7 +149,7 @@ function savedUniqueness(
 	const column = columnName(entity, field);
 	if (asksTo === "add") return undefined;
 	if (asksTo === "keep")
-		return field.unique
+		return isUniqueColumn(entity, field)
 			? undefined
 			: `You asked to keep ${column} unique, but it is not unique in the saved diagram.`;
 	const key = field.fk
@@ -157,8 +157,9 @@ function savedUniqueness(
 		: keepsForeignKey
 			? " It is not marked as a foreign key."
 			: "";
-	return field.unique
-		? `${column} is still unique in the saved diagram.${key}`
+	if (field.unique) return `${column} is still unique in the saved diagram.${key}`;
+	return isUniqueColumn(entity, field)
+		? `${column} is still unique, because it is the whole primary key.${key}`
 		: `${column} has no unique constraint now.${key}`;
 }
 
