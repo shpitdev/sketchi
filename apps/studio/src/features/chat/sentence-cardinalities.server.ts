@@ -308,6 +308,8 @@ function selfReferringEnd(
 }
 
 const TYPE_WORD = String.raw`[\w-]+(?:\(\d+(?:\s*,\s*\d+)?\))?`;
+const PLAIN_TYPE =
+	"(?:text|string|varchar|integer|int|bigint|numeric|decimal|float|boolean|bool|uuid|date|datetime|timestamp|time|jsonb?)";
 const TYPE_OF_KEY = new RegExp(
 	String.raw`(?<=\b(?:keys?|pks?|fks?))(?:\s*,)?\s+(?:(?:of|with)\s+(?:(?:the|an?)\s+)?(?:data\s+)?type\s+${TYPE_WORD}|typed\s+(?:as\s+)?${TYPE_WORD}|of\s+${TYPE_WORD}\s+type)`,
 	"giu",
@@ -574,7 +576,7 @@ function sentenceForms(diagram: ErDiagram) {
 		`(?:remove|drop|delete) the ${plainWord} (?:field|column) from ${entity}`,
 		unnamed(removeColumns),
 		unnamed(addField),
-		unnamed(addColumns),
+		`add (?:the (?:fields|columns) )?${listOf(`${unnamed(addedColumn)}(?: as (?:an? )?${PLAIN_TYPE}(?: (?:field|column))?)?`)}`,
 		removeUnique,
 		`add (?:an?|the) ${UNIQUE_KEY} (?:to|on) (?:the )?${unnamed(column)}`,
 		`(?:label|name|call) (?:it|the relationships?|(?:this|that) (?:relationship|link)) (?:as )?(?:${listOf(label)}(?:,? respectively)?|${renamed})`,
@@ -1365,6 +1367,9 @@ function nonuniqueClausesInWhole(
 	);
 }
 
+const MAY_ASK_FOR_UNIQUE =
+	/unique|constraint|\b(?:enforc\w*|duplicat\w*|guarantee\w*|prevent\w*|limit\w*|restrict\w*|only once|at most once)\b/iu;
+
 const EDITS_ONE_COLUMN =
 	/^(?:please )?(?:change|switch|convert|turn|update|make|mark|set)\b(?!.*\b(?:both|all|every|each)\b)/iu;
 
@@ -1407,16 +1412,25 @@ function nonuniqueKeys(
 	return messages
 		.slice(read.slice(0, -1).lastIndexOf(undefined) + 1)
 		.map((message) => sentencesIn(message, forms.entity))
-		.flatMap((sentences) =>
-			sentences.map((text, index) => ({ text, before: sentences[index - 1] ?? "" })),
+		.flatMap((sentences, message, { length }) =>
+			sentences.map((text, index) => ({
+				text,
+				before: sentences[index - 1] ?? "",
+				isLatest: message === length - 1,
+			})),
 		)
-		.reduce<readonly NamedColumn[]>((earlier, { text, before }) => {
+		.reduce<readonly NamedColumn[]>((earlier, { text, before, isLatest }) => {
 			const clauses = nonuniqueClauses(text, forms);
 			if (clauses.length > 0)
 				return [...earlier, ...clauses.flatMap((clause) => keysMeant(clause, text, before))];
 			// An unread "That was the old model." may take back what was said before it.
-			if (!statementsIn(text, forms))
-				return /^(?:that|this|it|they|these|those)\b/iu.test(text) ? [] : earlier;
+			if (!statementsIn(text, forms)) {
+				if (/^(?:that|this|it|they|these|those)\b/iu.test(text)) return [];
+				if (!isLatest) return earlier;
+				if (MAY_ASK_FOR_UNIQUE.test(text)) return [];
+				const named = keysIn(text);
+				return earlier.filter(({ field }) => !named.some((column) => column.field === field));
+			}
 			const asked = uniqueClauses(text);
 			const unique = asked
 				.filter(({ asksTo }) => asksTo !== "remove")
