@@ -522,7 +522,7 @@ function sentenceForms(diagram: ErDiagram) {
 		`(?:make|have) ${line} (?:go|run|point)`,
 		`(?:change|set|make|${KEEPING}) (?:the |its )?(?:(?:relationship|${label}) )?direction(?: of ${line})?(?: to| as)?(?: (?:be|go|run))?`,
 		`(?:label|name|call) (?:it|(?:the|this|that) (?:relationship|link)) (?:as )?${WORD},?(?: ${DIRECTED})?`,
-		`add ${article}relationship${labeled}`,
+		`add ${article}(?:new )?relationship${labeled}(?:,? (?:as )?${DIRECTED})?`,
 		DIRECTED,
 	)} ${unnamed(direction)}${labeled}`;
 	const endCount = (which: "first" | "second") =>
@@ -579,6 +579,7 @@ function sentenceForms(diagram: ErDiagram) {
 		`add (?:an?|the) ${UNIQUE_KEY} (?:to|on) (?:the )?${unnamed(column)}`,
 		`(?:label|name|call) (?:it|the relationships?|(?:this|that) (?:relationship|link)) (?:as )?(?:${listOf(label)}(?:,? respectively)?|${renamed})`,
 		directions,
+		`add ${article}(?:new )?relationship (?:labell?ed|called|named) ${WORD}`,
 		`add (?:an?|the) ${entity} (?:entity|table)`,
 		`${HEADING}:?`,
 	];
@@ -767,11 +768,36 @@ function statementsIn(
 		if (!link || others.length > 0) return undefined;
 		return statements && linkedTo(link, statements, forms.diagram);
 	}
-	return statementsInWhole(sentence, forms) ?? requestAfterStatements(sentence, forms)?.statements;
+	return (
+		statementsInWhole(sentence, forms) ??
+		requestAfterStatements(sentence, forms)?.statements ??
+		countsIntroduced(sentence, forms)?.statements
+	);
+}
+
+const INTRODUCES_COUNTS =
+	/(?::|,?\s+(?:where|with|so(?:\s+that)?|such\s+that))\s+(?=(?:each|every)\s)/iu;
+/** What "Add a relationship labeled A from B.c to D.e: each ..." states about that relationship. */
+function countsIntroduced(sentence: string, forms: ReturnType<typeof sentenceForms>) {
+	const start = INTRODUCES_COUNTS.exec(sentence);
+	if (!start) return undefined;
+	const introduction = sentence.slice(0, start.index);
+	const label = /\b(?:labell?ed|called|named)\s+([\w-]+)/iu.exec(introduction)?.[1];
+	const labelled = forms.diagram.relationships.filter(
+		(link) => label && link.label && isNamedAs(label, namePattern(link.label)),
+	);
+	const directed = [...new Set(linksDirected(introduction, forms).map((line) => line.link))];
+	const [link, ...others] = introduction.search(forms.direction) < 0 ? labelled : directed;
+	if (!link || others.length > 0 || (label && !labelled.includes(link))) return undefined;
+	if (statementsIn(introduction, forms)?.length !== 0) return undefined;
+	const counts = statementsInWhole(sentence.slice(start.index + start[0].length), forms);
+	const statements = counts?.length ? linkedTo(link, counts, forms.diagram) : undefined;
+	return statements && { introduction, statements };
 }
 
 /** What a sentence such as "Change A so ..., without making b unique" states and then asks for. */
-function requestAfterStatements(sentence: string, forms: ReturnType<typeof sentenceForms>) {
+function requestAfterStatements(written: string, forms: ReturnType<typeof sentenceForms>) {
+	const sentence = written.replace(/^(?:(?:also|please|now|then|and),?\s+)+/iu, "");
 	const tail = REQUEST_TAIL.exec(sentence);
 	if (!tail || tail.index === 0 || sentence.includes("?")) return undefined;
 	const first = sentence.slice(0, tail.index);
@@ -781,7 +807,7 @@ function requestAfterStatements(sentence: string, forms: ReturnType<typeof sente
 		statements?.length !== 0 ||
 		forms.request.test(first) ||
 		MENTIONS_UNIQUE.test(first) ||
-		/^(?:make|mark|set)\s/iu.test(first);
+		/^(?:make|mark|set|add)\s/iu.test(first);
 	if (!isWhole || !statements) return undefined;
 	const request = sentence.slice(tail.index + tail[0].length);
 	const after = statementsIn(request, forms);
@@ -791,7 +817,7 @@ function requestAfterStatements(sentence: string, forms: ReturnType<typeof sente
 		(statements.length === 0 ||
 			after.length === 0 ||
 			(link && [...statements, ...after].every((statement) => statement.link === link)))
-		? { statements: [...statements, ...after], request }
+		? { statements: [...statements, ...after], first, request }
 		: undefined;
 }
 
@@ -1290,10 +1316,14 @@ function columnsNamed(
 /** The clauses of a sentence that say a key is not unique, or none when the sentence may not mean it. */
 function nonuniqueClauses(sentence: string, forms: ReturnType<typeof sentenceForms>): string[] {
 	if (!MENTIONS_UNIQUE.test(sentence)) return [];
-	const request = statementsInWhole(sentence, forms)
+	const parts = statementsInWhole(sentence, forms)
 		? undefined
-		: requestAfterStatements(sentence, forms)?.request;
-	const clauses = nonuniqueClausesInWhole(request ?? sentence, forms);
+		: requestAfterStatements(sentence, forms);
+	const introduction = parts ? undefined : countsIntroduced(sentence, forms)?.introduction;
+	if (introduction !== undefined) return nonuniqueClauses(introduction, forms);
+	const clauses = (parts ? [parts.first, parts.request] : [sentence]).flatMap((part) =>
+		nonuniqueClausesInWhole(part, forms),
+	);
 	if (clauses.length > 0) return clauses;
 	const isKept = [sentence, sentence.split(REQUEST_TAIL)[0] ?? ""].some(forms.isPreserving);
 	return (isKept ? (plainKeyWords(sentence).match(forms.keptNonunique) ?? []) : []).filter(
@@ -1664,6 +1694,7 @@ export function statedCardinalities(
 function asksBesidesKeeping(text: string, forms: ReturnType<typeof sentenceForms>): boolean {
 	if (statementsInWhole(text, forms)) return false;
 	if (THAT_RELATIONSHIP.test(text)) return true;
+	if (countsIntroduced(text, forms)) return true;
 	const request = requestAfterStatements(text, forms)?.request;
 	return request !== undefined && !forms.isPreserving(request);
 }
@@ -1757,27 +1788,32 @@ function isEndNamed(diagram: ErDiagram, end: string, written: string): boolean {
 		: isNamedAs(table, entityPattern(entity)) && isColumn;
 }
 
-/** The relationships whose call runs against the direction the user last asked for. */
 /** The relationships a sentence draws from one end to another, and whether that turns them round. */
-function linksDirected(text: string, forms: ReturnType<typeof sentenceForms>) {
+function linksDirected(text: string, forms: ReturnType<typeof sentenceForms>, textBefore = "") {
 	const { diagram } = forms;
 	return [...text.matchAll(forms.direction)].flatMap(({ index, groups }) => {
 		const { start = "", finish = "" } = groups ?? {};
 		const runs = (from: string, to: string) =>
 			isEndNamed(diagram, from, start) && isEndNamed(diagram, to, finish);
 		const found = diagram.relationships.filter(({ from, to }) => runs(from, to) !== runs(to, from));
-		const labelled = found.filter(
-			({ label }) => label && new RegExp(wholeName(namePattern(label)), "iu").test(text),
-		);
-		const links = labelled.length > 0 ? labelled : found;
+		const labelledIn = (written: string) =>
+			found.filter(
+				({ label }) => label && new RegExp(wholeName(namePattern(label)), "iu").test(written),
+			);
 		const lines = BEFORE_DIRECTION.exec(text.slice(0, index))?.groups?.["lines"];
-		const most = lines === undefined ? 1 : /^(?:both|them)/iu.test(lines) ? 2 : links.length;
+		const isPair = lines !== undefined && /^(?:both|them)/iu.test(lines);
+		const labelled = labelledIn(text);
+		// "Label them creates and reviews. Represent both ..." is not about a third relationship.
+		const meant = isPair && labelled.length === 0 ? labelledIn(textBefore) : labelled;
+		const links = meant.length > 0 ? meant : found;
+		const most = lines === undefined ? 1 : isPair ? 2 : links.length;
 		return links.length > most
 			? []
 			: links.map((link) => ({ link, isTurned: !runs(link.from, link.to) }));
 	});
 }
 
+/** The relationships whose call runs against the direction the user last asked for. */
 export function relationshipsToTurn(
 	messages: readonly string[],
 	diagram: ErDiagram,
@@ -1790,8 +1826,9 @@ export function relationshipsToTurn(
 			continue;
 		}
 		const inMessage = new Map<ErRelationship, Set<boolean>>();
-		for (const text of sentencesIn(messages[index] ?? "", forms.entity))
-			for (const { link, isTurned: turns } of linksDirected(text, forms))
+		const sentences = sentencesIn(messages[index] ?? "", forms.entity);
+		for (const [at, text] of sentences.entries())
+			for (const { link, isTurned: turns } of linksDirected(text, forms, sentences[at - 1]))
 				inMessage.set(link, (inMessage.get(link) ?? new Set()).add(turns));
 		for (const [link, turns] of inMessage)
 			if (turns.size === 1) isTurned.set(link, turns.has(true));
@@ -1876,7 +1913,9 @@ export function keyNullability(
 		};
 		let before: readonly ErField[] = [];
 		for (const text of sentencesIn(messages[index] ?? "", forms.entity)) {
-			const plain = plainKeyWords(text).replaceAll(forms.statement, "");
+			const plain = plainKeyWords(text)
+				.replaceAll(forms.statement, "")
+				.replaceAll(forms.direction, "");
 			const described = columnMarks(plain, diagram, forms).filter(
 				({ marks }) => MARKS_EMPTY.test(marks) || MARKS_FILLED.test(marks),
 			);
