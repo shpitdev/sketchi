@@ -207,32 +207,37 @@ export const clearedLast = (search: LayoutSearch, settled: DiagramLayout) => {
 	return cleared === settled ? settled : clearLabels(cleared);
 };
 
+export const CLEAR_ARRANGEMENT: Arrangement = {
+	...PLAIN_ARRANGEMENT,
+	separateRoles: true,
+	clearTouches: true,
+	avoidCrossings: true,
+};
+
+export function routePinned(
+	search: LayoutSearch,
+	geometry: PositionedLayout,
+	polish: LayoutSearch["levels"][number],
+	arrangement: Arrangement,
+): DiagramLayout {
+	const { layoutGraph, renderOptions } = search;
+	return clearedLast(
+		search,
+		finished(
+			search,
+			routePositionedLayout(layoutGraph, renderOptions, geometry, polish, arrangement),
+		),
+	);
+}
+
 export function reroutePinned(
 	search: LayoutSearch,
 	positioned: PositionedLayout,
 	automatic: DiagramLayout,
 ): DiagramLayout {
-	const { layoutGraph, renderOptions, levels } = search;
-	const route = (
-		polish: (typeof levels)[number],
-		arrangement: Arrangement,
-		geometry: PositionedLayout,
-	) =>
-		clearedLast(
-			search,
-			finished(
-				search,
-				routePositionedLayout(layoutGraph, renderOptions, geometry, polish, arrangement),
-			),
-		);
-	const clear = {
-		...PLAIN_ARRANGEMENT,
-		separateRoles: true,
-		clearTouches: true,
-		avoidCrossings: true,
-	};
+	const { levels } = search;
 	const keepSides = {
-		...clear,
+		...CLEAR_ARRANGEMENT,
 		sides: new Map(
 			automatic.routedEdges.map(({ edge, sourceEdge, targetEdge }) => [
 				edge.id,
@@ -245,20 +250,20 @@ export function reroutePinned(
 			exportRouteDefects(edgeArrows, nodeShapes).length,
 			inwardEndpoints(edgeArrows, nodeShapes),
 		] as const;
-	let best = route(levels[0]!, PLAIN_ARRANGEMENT, positioned);
+	let best = routePinned(search, positioned, levels[0]!, PLAIN_ARRANGEMENT);
 	let defects = exportDefects(best);
 	const { groups, lanes, nodes } = positioned;
 	const attempts = [
-		[levels[0]!, clear, positioned],
+		[levels[0]!, CLEAR_ARRANGEMENT, positioned],
 		[levels[0]!, keepSides, positioned],
-		[levels.at(-1)!, clear, positioned],
+		[levels.at(-1)!, CLEAR_ARRANGEMENT, positioned],
 		...((groups || lanes) && !groups?.composites.size
-			? [[levels[0]!, clear, { nodes }] as const]
+			? [[levels[0]!, CLEAR_ARRANGEMENT, { nodes }] as const]
 			: []),
 	] as const;
 	for (const [polish, arrangement, geometry] of attempts) {
 		if (defects[0] === 0 && defects[1] === 0) break;
-		const candidate = route(polish, arrangement, geometry);
+		const candidate = routePinned(search, geometry, polish, arrangement);
 		const score = exportDefects(candidate);
 		if (fewer(score, defects)) [best, defects] = [candidate, score];
 	}
