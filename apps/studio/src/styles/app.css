@@ -1,4 +1,5 @@
 @import "../../../../packages/ui/src/styles.css";
+@import "katex/dist/katex.min.css";
 
 @source "../";
 @source "../../node_modules/streamdown/dist/*.js";
