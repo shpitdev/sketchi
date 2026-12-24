@@ -5,7 +5,12 @@ import {
 	makeBuildIconCatalog,
 	type BuildIconCatalog,
 } from "@sketchi/diagrams/build";
-import { labelLogos, logosNamedInText, type NamedLogo } from "@sketchi/icon-catalog";
+import {
+	labelLogos,
+	logosNamedInText,
+	matchIconMentions,
+	type NamedLogo,
+} from "@sketchi/icon-catalog";
 import { iconManifest, nodeLogoIcons } from "@sketchi/icon-catalog/catalog";
 import { CONCEPT_ICONS } from "@sketchi/icon-catalog/concepts";
 import nativeIcons from "@sketchi/icon-catalog/native-icons";
@@ -17,9 +22,24 @@ export function logosNamedIn(text: string): NamedLogo[] {
 	return logosNamedInText(text, nodeLogoIcons);
 }
 
-/** The logo a build with logos on draws for this label by itself. */
-export function logoDrawnForLabel(label: string): string | undefined {
-	return labelLogos(label, nodeLogoIcons).named[0]?.slug;
+export interface LabelLogo {
+	readonly collection: string;
+	readonly distinctive: boolean;
+	readonly slug: string;
+}
+
+/** The logos a label names. A build with logos on draws the first by itself. */
+export function logosInLabel(label: string): LabelLogo[] {
+	const distinctive = new Set(
+		matchIconMentions(label, nodeLogoIcons).flatMap((mention) =>
+			mention.distinctive ? [mention.icon.slug] : [],
+		),
+	);
+	return labelLogos(label, nodeLogoIcons).named.map(({ collection, slug }) => ({
+		collection,
+		distinctive: distinctive.has(slug),
+		slug,
+	}));
 }
 
 export function logosWithSlugs(slugs: readonly string[]): NamedLogo[] {

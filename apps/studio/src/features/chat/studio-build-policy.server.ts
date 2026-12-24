@@ -29,7 +29,7 @@ import {
 } from "@sketchi/diagram-generation/offered-logos";
 import { type Effect } from "effect";
 
-import { logoDrawnForLabel, logosWithSlugs } from "../build/icon-catalog.server";
+import { logosWithSlugs } from "../build/icon-catalog.server";
 import { correctFieldTypes } from "./er-field-types.server";
 import { CORRECTED_KEY_PATH, DRAWN_MARKS, rowCount } from "./er-reply.server";
 import {
@@ -47,6 +47,7 @@ import {
 	type StudioBuildTurn,
 } from "./studio-build-tool.server";
 import { UNREQUESTED_DIAMOND } from "./studio-model-result";
+import { trustedLabelLogo } from "./trusted-label-logos.server";
 
 export type StudioBuildFlowchartInput = BuildFlowchartToolInput;
 
@@ -65,21 +66,24 @@ function groundSpecIcons(
 			const details = typeof node === "string" ? { label: node } : node;
 			const { icon, ...plain } = details;
 			if (icon === null || (typeof icon !== "string" && !fills)) return [id, node];
-			const drawn = fills ? logoDrawnForLabel(plain.label) : undefined;
+			const { trusted, byItself } = fills
+				? trustedLabelLogo(plain.label, logos)
+				: { trusted: undefined, byItself: undefined };
+			const withLogo = (slug: string | undefined) => [
+				id,
+				slug === byItself ? plain : { ...plain, icon: slug ?? null },
+			];
 			if (typeof icon !== "string") {
-				if (drawn) return [id, plain];
 				const bare: { id: string; label: string; icon?: { slug: string } } = {
 					id,
 					label: plain.label,
 				};
-				const slug = placeNodeLogos([bare], logos).nodes[0]?.icon?.slug;
-				return [id, slug ? { ...plain, icon: slug } : plain];
+				return withLogo(trusted ?? placeNodeLogos([bare], logos).nodes[0]?.icon?.slug);
 			}
 			const slug = normalizeIconSlug(icon).replaceAll(" ", "-");
-			if (slug === drawn) return [id, plain];
 			const [known] = logosWithSlugs([slug]);
-			if (known && logoNamedInLabel(plain.label, known)) return [id, node];
-			if (drawn) return [id, plain];
+			if (slug !== trusted && known && logoNamedInLabel(plain.label, known)) return [id, node];
+			if (trusted) return withLogo(trusted);
 			if (offered.has(slug)) return [id, node];
 			issues.push({
 				code: "unknown_icon",
@@ -89,7 +93,7 @@ function groundSpecIcons(
 				message: `Icon "${icon}" on node "${id}" is no technology its label or the user names; the node renders without a logo.`,
 				hint: "Name the technology in the label, or leave icon out.",
 			});
-			return [id, plain];
+			return withLogo(undefined);
 		}),
 	);
 	return { input: { ...input, spec: { ...input.spec, nodes } }, issues };
