@@ -37,6 +37,7 @@ import {
 	crowdsMarks,
 	isLongEnoughForRings,
 	ringedEndsByArrow,
+	TOUCHING_MARKS,
 	withEndMarksOnArrows,
 } from "./end-marks";
 import { isPutByHand, labelInPlace, unclearedLabel } from "./label-places";
@@ -388,7 +389,7 @@ function withRoomForRings(
 	if (ringed.size === 0 || isSelf || !joinsTables(now) || isCurved(next)) return next;
 	const beside = avoidable(around.boxes, after);
 	const hasRoom = (points: Route) =>
-		isLongEnoughForRings(points, ringed.size) && !crowdsMarks(points, after, beside, ringed);
+		isLongEnoughForRings(points, ringed.size) && !crowdsMarks(points, beside, ringed, after);
 	if (hasRoom(routeOf(next))) return next;
 	const longer = ringedRoute(route, before, after, around, hasRoom);
 	return longer ? laidAlong(next, longer, now) : next;
@@ -626,6 +627,10 @@ const isSamePoint = (a: CanvasPoint | undefined, b: CanvasPoint) =>
 const covers = (shape: ConnectorEnd, route: Route, label: Box | undefined) =>
 	runsThrough(route, shape) || (label !== undefined && overlaps(label, shape));
 
+/** Whether a shape stands on a ring or marker of a line that has a ring. */
+const meetsRinged = (shape: ConnectorEnd, route: Route, ringed: ReadonlySet<ArrowEnd>) =>
+	ringed.size > 0 && crowdsMarks(route, [shape], ringed, undefined, TOUCHING_MARKS);
+
 const labelBoxAt = (label: SceneElement | undefined, place: CanvasPoint | undefined) =>
 	label && place && { ...boxOf(label), ...place };
 
@@ -638,6 +643,8 @@ interface DraggedOver {
 	readonly label: SceneElement | undefined;
 	readonly now: Joined;
 	readonly obstacles: readonly ConnectorEnd[];
+	/** The ends with a ring, where it joins a table to itself. */
+	readonly ringed: ReadonlySet<ArrowEnd>;
 }
 
 /** Only shapes that changed place against an arrow count, so an edit elsewhere never redraws it. */
@@ -651,6 +658,7 @@ function draggedOver(
 	const dragged = shapes.filter(({ shift }) => !isSamePoint(shift, NOWHERE));
 	if (dragged.length === 0) return [];
 	const obstacles = shapes.flatMap(({ shape }) => shape ?? []);
+	const ringedEnds = ringedEndsByArrow(before);
 	return after.elements.flatMap((old): DraggedOver[] => {
 		if (!isArrow(old) || reshaped.has(old.id) || !isSketchiMade(old) || !isRouted(old)) return [];
 		const now = joinedBy(after, old);
@@ -668,11 +676,18 @@ function draggedOver(
 		const oldLabel = looseLabelOf(after, old.id);
 		const label = oldLabel && shifted(oldLabel, shift);
 		const labelBox = label && boxOf(label);
-		const isMet = passing.some(({ shape }) => shape && covers(shape, route, labelBox));
+		const isSelf = now.start.id === now.end.id && joinsTables(now) && !isCurved(arrow);
+		const ringed = (isSelf ? ringedEnds.get(old.id) : undefined) ?? NO_RINGS;
+		const isMet = passing.some(
+			({ shape }) => shape && (covers(shape, route, labelBox) || meetsRinged(shape, route, ringed)),
+		);
 		const wasEarlier = routeBeforeDetour(old, oldLabel);
 		const earlierBox = labelBoxAt(oldLabel, wasEarlier?.label);
 		const wasInTheWay = passing.some(
-			({ was }) => was && wasEarlier && covers(was, wasEarlier.points, earlierBox),
+			({ was }) =>
+				was &&
+				wasEarlier &&
+				(covers(was, wasEarlier.points, earlierBox) || meetsRinged(was, wasEarlier.points, ringed)),
 		);
 		if (!isMet && !wasInTheWay) return [];
 		const ends: Ends = [connectorEnd(now.start, NOWHERE), connectorEnd(now.end, NOWHERE)];
@@ -685,6 +700,7 @@ function draggedOver(
 				label,
 				now,
 				obstacles: avoidable(withoutEnds(obstacles, now), ends),
+				ringed,
 			},
 		];
 	});
@@ -692,11 +708,13 @@ function draggedOver(
 
 /** Puts an arrow and its label back where they were, once nothing stands there any more. */
 function restored(
-	{ arrow, earlier, label, now, obstacles }: DraggedOver,
+	{ arrow, earlier, label, now, obstacles, ringed }: DraggedOver,
 	placed: Map<string, SceneElement>,
 ): boolean {
 	const place = labelBoxAt(label, earlier?.label);
-	if (!earlier || obstacles.some((shape) => covers(shape, earlier.points, place))) return false;
+	const isStillMet = (shape: ConnectorEnd, { points }: EarlierRoute) =>
+		covers(shape, points, place) || meetsRinged(shape, points, ringed);
+	if (!earlier || obstacles.some((shape) => isStillMet(shape, earlier))) return false;
 	placed.set(arrow.id, laidAlong(arrow, earlier.points, now, earlier.elbowed));
 	if (label && earlier.label) {
 		const { x, y } = boxOf(label);
@@ -715,25 +733,24 @@ function placeDetours(
 	const left = new Map<string, EarlierRoute>();
 	if (arrows.length === 0) return left;
 	const lines = linesOf(after.elements.map((element) => placed.get(element.id) ?? element));
-	for (const { arrow, earlier, ends, label, now, obstacles: boxes } of arrows) {
+	for (const { arrow, earlier, ends, label, now, obstacles: boxes, ringed } of arrows) {
 		const points = routeOf(arrow);
 		const had = earlier ?? {
 			elbowed: isElbow(arrow),
 			points,
 			...(label ? { label: boxOf(label) } : {}),
 		};
-		if (!boxes.some((shape) => runsThrough(points, shape))) {
-			left.set(arrow.id, had);
-			continue;
-		}
 		const others = new Map(lines);
 		others.delete(arrow.id);
-		const route = routeAround(
-			{ curved: isCurved(arrow), holdsRows: holdsRows(now), points },
-			ends,
-			{ boxes, lines: others },
-		);
-		if (!route) continue;
+		const around = { boxes, lines: others };
+		const clear = boxes.some((shape) => runsThrough(points, shape))
+			? routeAround({ curved: isCurved(arrow), holdsRows: holdsRows(now), points }, ends, around)
+			: points;
+		const isCrowded = boxes.some((shape) => meetsRinged(shape, clear ?? points, ringed));
+		const hasRoom = (next: Route) => !crowdsMarks(next, boxes, ringed, ends);
+		const route = (isCrowded && ringedRoute(points, ends, ends, around, hasRoom)) || clear;
+		if (route === points) left.set(arrow.id, had);
+		if (!route || route === points) continue;
 		const next = laidAlong(arrow, route, now);
 		placed.set(arrow.id, next);
 		lines.set(arrow.id, lineOf(routeOf(next)));

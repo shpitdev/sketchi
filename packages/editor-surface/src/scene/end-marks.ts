@@ -1,6 +1,6 @@
 import type { CanvasPoint } from "@sketchi/drawing";
 
-import { nearestOnRoute, pointAlong, type Route, routeLength } from "./connector-routes";
+import { type Ends, nearestOnRoute, pointAlong, type Route, routeLength } from "./connector-routes";
 import {
 	ARROW_ENDS,
 	type ArrowEnd,
@@ -33,6 +33,8 @@ const MARKER_REACH = 20;
 const RING_REACH = RING_DISTANCE + 7;
 /** From a line to a table beside it that leaves a gap to the marker or ring on the line. */
 const BESIDE_MARKS = 12;
+/** From a line to a table beside it that meets the marker or ring as they are drawn. */
+export const TOUCHING_MARKS = 10;
 /** Two ends that fit a ring this nearly alike could each be the one it was drawn on. */
 const RING_TELLS_APART = 2;
 /** How far a class's words stand from an upright line and from a level one. */
@@ -133,20 +135,25 @@ function firstPart(route: Route, reach: number): Route {
 	return part;
 }
 
-/** Whether a line passes so close to a table that the marker or ring at one of its ends meets it. */
+/**
+ * Whether a line passes so close to one of these shapes that the marker or ring at one of its ends
+ * meets it, or to the tables it joins where those are given.
+ */
 export function crowdsMarks(
 	route: Route,
-	[source, target]: readonly [Box, Box],
 	others: readonly Box[],
 	ringed: ReadonlySet<ArrowEnd>,
+	joined?: Ends,
+	room = BESIDE_MARKS,
 ): boolean {
 	const isBeside = (from: CanvasPoint, to: CanvasPoint, { height, width, x, y }: Box) =>
-		Math.min(from.x, to.x) < x + width + BESIDE_MARKS &&
-		Math.max(from.x, to.x) > x - BESIDE_MARKS &&
-		Math.min(from.y, to.y) < y + height + BESIDE_MARKS &&
-		Math.max(from.y, to.y) > y - BESIDE_MARKS;
+		Math.min(from.x, to.x) < x + width + room &&
+		Math.max(from.x, to.x) > x - room &&
+		Math.min(from.y, to.y) < y + height + room &&
+		Math.max(from.y, to.y) > y - room;
 	return ARROW_ENDS.some((end) => {
-		const [own, other] = end === "start" ? [source, target] : [target, source];
+		const [own, other] = end === "start" ? (joined ?? []) : (joined?.toReversed() ?? []);
+		const past = other && other.id !== own?.id ? [other, ...others] : others;
 		const reach = Math.min(
 			ringed.has(end) ? RING_REACH : MARKER_REACH,
 			routeLength(route) / 2 - BESIDE_MARKS,
@@ -154,7 +161,7 @@ export function crowdsMarks(
 		if (reach <= 0) return false;
 		const marked = firstPart(end === "start" ? route : route.toReversed(), reach);
 		return marked.slice(1).some((to, index) => {
-			const beside = index === 0 ? [other, ...others] : [own, other, ...others];
+			const beside = index > 0 && own ? [own, ...past] : past;
 			return beside.some((box) => isBeside(marked[index]!, to, box));
 		});
 	});
