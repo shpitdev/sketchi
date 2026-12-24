@@ -13,7 +13,7 @@ import {
 } from "@sketchi/drawing";
 import { routeEntersShape } from "@sketchi/drawing/excalidraw";
 
-import { type Box, unionOf } from "./scene-elements";
+import { type Box, middleOfBox, unionOf } from "./scene-elements";
 import { avoidable, runsThrough } from "./shape-crossings";
 
 /** What an end of a connector joins; an end on nothing is an empty box where the end is. */
@@ -57,6 +57,8 @@ const HUGGING = 300;
 const TOUCHING = 800;
 const CLEARANCE = 8;
 const DETOUR_PASSES = 4;
+const UPRIGHT_LABEL_GAP = 8;
+const LEVEL_LABEL_GAP = 5;
 const SIDES = ["top", "right", "bottom", "left"] as const;
 const OUTWARD: Readonly<Record<CanvasSide, CanvasPoint>> = {
 	top: { x: 0, y: -1 },
@@ -813,11 +815,21 @@ export function reattachedRoute(
 		: kept;
 }
 
-interface Anchor {
+/** Where a label sits by its route, whatever the label's size or the route's length. */
+export interface LabelAnchor {
 	readonly along: number;
 	readonly fromEnd: boolean;
+	/** The part of the label nearest the line: 0 its left or top, 0.5 its middle, 1 its right or bottom. */
+	readonly holdAcross: number;
+	readonly holdDown: number;
+	/** From the line to that part of the label. */
 	readonly offset: CanvasPoint;
 	readonly upright: boolean;
+}
+
+interface LabelSize {
+	readonly height: number;
+	readonly width: number;
 }
 
 /** The place on a route closest to a point, by its distance from the route's start. */
@@ -846,10 +858,35 @@ export function nearestOnRoute(route: Route, label: CanvasPoint) {
 	return { length: walked, ...(best ?? { along: 0, offset: { x: 0, y: 0 }, upright: false }) };
 }
 
-function labelAnchor(route: Route, label: CanvasPoint): Anchor {
-	const { along, length, offset, upright } = nearestOnRoute(route, label);
+const ON_LINE_SHARE = 1 / 6;
+
+/** Whether a label was put on its line, not beside it: the line runs through the label's middle. */
+export function isOnRoute(route: Route, label: Box): boolean {
+	const { offset } = nearestOnRoute(route, middleOfBox(label));
+	return (
+		Math.abs(offset.x) <= label.width * ON_LINE_SHARE &&
+		Math.abs(offset.y) <= label.height * ON_LINE_SHARE
+	);
+}
+
+const heldPart = (off: number, size: number) => (off >= size / 2 ? 0 : off <= -size / 2 ? 1 : 0.5);
+
+export function labelAnchor(route: Route, label: Box): LabelAnchor {
+	const { along, length, offset, upright } = nearestOnRoute(route, middleOfBox(label));
 	const fromEnd = along > length / 2;
-	return { along: fromEnd ? length - along : along, fromEnd, offset, upright };
+	const holdAcross = heldPart(offset.x, label.width);
+	const holdDown = heldPart(offset.y, label.height);
+	return {
+		along: fromEnd ? length - along : along,
+		fromEnd,
+		holdAcross,
+		holdDown,
+		offset: {
+			x: offset.x + (holdAcross - 0.5) * label.width,
+			y: offset.y + (holdDown - 0.5) * label.height,
+		},
+		upright,
+	};
 }
 
 export function pointAlong(route: readonly CanvasPoint[], distance: number) {
@@ -871,24 +908,41 @@ export function pointAlong(route: readonly CanvasPoint[], distance: number) {
 	return { point: route[0]!, toward: { x: 1, y: 0 }, upright: false };
 }
 
-export function besideRoute(point: CanvasPoint, upright: boolean, labelWidth: number): CanvasPoint {
-	return upright
-		? { x: point.x + 8 + labelWidth / 2, y: point.y }
-		: { x: point.x, y: point.y - 14 };
+/** The middle of a label right of an upright line or above a level one, `sidestep` farther off than usual. */
+export const besideRoute = (
+	point: CanvasPoint,
+	upright: boolean,
+	{ height, width }: LabelSize,
+	sidestep: number,
+): CanvasPoint =>
+	upright
+		? { x: point.x + UPRIGHT_LABEL_GAP + sidestep + width / 2, y: point.y }
+		: { x: point.x, y: point.y - LEVEL_LABEL_GAP - sidestep - height / 2 };
+
+/** The middle of a label of this size, as far along the route as its anchor and on the same side. */
+export function anchoredOnRoute(route: Route, anchor: LabelAnchor, size: LabelSize): CanvasPoint {
+	const { along, fromEnd, holdAcross, holdDown, offset } = anchor;
+	const { point, upright } = pointAlong(fromEnd ? route.toReversed() : route, along);
+	const isCentred = holdAcross === 0.5 && holdDown === 0.5;
+	return upright === anchor.upright || isCentred
+		? {
+				x: point.x + offset.x - (holdAcross - 0.5) * size.width,
+				y: point.y + offset.y - (holdDown - 0.5) * size.height,
+			}
+		: besideRoute(point, upright, size, 0);
 }
 
-/** Keeps a label as far along its connector as it was, on the same side of the line. */
-export function labelOnRoute(
-	before: readonly CanvasPoint[],
-	after: readonly CanvasPoint[],
-	label: CanvasPoint,
-	labelWidth: number,
-): CanvasPoint {
-	const anchor = labelAnchor(before, label);
-	const { point, upright } = pointAlong(anchor.fromEnd ? after.toReversed() : after, anchor.along);
-	return upright === anchor.upright
-		? { x: point.x + anchor.offset.x, y: point.y + anchor.offset.y }
-		: besideRoute(point, upright, labelWidth);
+/** How far a label may reach along the line there: the length of a level run, and no limit beside an upright one. */
+export function roomAlong(route: Route, distance: number): number {
+	let walked = 0;
+	for (const [index, to] of route.slice(1).entries()) {
+		const from = route[index]!;
+		const length = runLength(from, to);
+		walked += length;
+		if (walked < distance && index < route.length - 2) continue;
+		return Math.abs(to.y - from.y) >= Math.abs(to.x - from.x) ? Number.POSITIVE_INFINITY : length;
+	}
+	return Number.POSITIVE_INFINITY;
 }
 
 export const middleOfRoute = (route: Route) => pointAlong(route, routeLength(route) / 2);

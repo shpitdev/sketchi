@@ -1,13 +1,8 @@
 import { type CanvasPoint, fnv1a32 } from "@sketchi/drawing";
 import { Equal } from "effect";
 
-import {
-	isRouted,
-	joinedBy,
-	redrawnCopy,
-	withArrowListed,
-	withLabelsOnArrows,
-} from "./attached-arrows";
+import { withLabelsOnArrows } from "./arrow-labels";
+import { isRouted, joinedBy, redrawnCopy, withArrowListed } from "./attached-arrows";
 import { takenIds, unusedId, withAdded, withParts } from "./scene-edits";
 import {
 	ARROW_ENDS,

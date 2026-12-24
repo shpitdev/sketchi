@@ -1,0 +1,171 @@
+import type { CanvasPoint } from "@sketchi/drawing";
+
+import { clearLabelPlace, type LabelSurroundings } from "./clear-label-place";
+import { anchoredOnRoute, isOnRoute, labelAnchor, type Route } from "./connector-routes";
+import { anchorOf, placedLabel, unclearedLabel } from "./label-places";
+import { nativeLabelCenter } from "./native-arrow-labels";
+import {
+	ARROW_ENDS,
+	bindingOf,
+	type Box,
+	boxOf,
+	containerIdOf,
+	drawnBoxOf,
+	type DrawingScene,
+	elementById,
+	isArrow,
+	isObstacle,
+	isText,
+	labelOf,
+	middleOfBox,
+	replaced,
+	routeOf,
+	type SceneElement,
+	shifted,
+	unionOf,
+} from "./scene-elements";
+import { holds } from "./shape-crossings";
+
+const ARROWHEAD = { halfWidth: 9, length: 25, shareOfRun: 0.5 } as const;
+
+/** How far a route was carried without changing its shape, or undefined when it was redrawn. */
+function carriedRoute(was: Route, now: Route): CanvasPoint | undefined {
+	const [from, to] = [was[0]!, now[0]!];
+	const delta = { x: to.x - from.x, y: to.y - from.y };
+	const isCarried =
+		was.length === now.length &&
+		was.every(
+			({ x, y }, index) =>
+				Math.abs(now[index]!.x - x - delta.x) < 0.01 &&
+				Math.abs(now[index]!.y - y - delta.y) < 0.01,
+		);
+	return isCarried ? delta : undefined;
+}
+
+/** Places each label of a changed arrow as it sat on the arrow before. */
+export function withLabelsOnArrows(
+	scene: DrawingScene,
+	before: ReadonlyMap<string, SceneElement>,
+): DrawingScene {
+	if (before.size === 0) return scene;
+	const labels = new Map(
+		[...before].flatMap(([id, arrow]) => {
+			const label = labelOf(scene, id);
+			return label ? [[label.id, arrow] as const] : [];
+		}),
+	);
+	return replaced(scene, (label) => {
+		const old = labels.get(label.id);
+		const arrow = old && elementById(scene, old.id);
+		if (!old || !arrow) return label;
+		const [was, now] = [routeOf(old), routeOf(arrow)];
+		if (was.length < 2 || now.length < 2) return label;
+		if (containerIdOf(label) !== undefined) {
+			const [from, to] = [nativeLabelCenter(old, label), nativeLabelCenter(arrow, label)];
+			return shifted(label, { x: to.x - from.x, y: to.y - from.y });
+		}
+		const carried = carriedRoute(was, now);
+		if (carried) return shifted(label, carried);
+		const box = boxOf(label);
+		const middle = middleOfBox(box);
+		const place = anchoredOnRoute(now, anchorOf(old, label), box);
+		const by = { x: place.x - middle.x, y: place.y - middle.y };
+		return shifted(unclearedLabel(old, label), by);
+	});
+}
+
+/** The upright boxes that hold an arrow's heads as they are drawn. */
+function arrowheadBoxes(arrow: SceneElement): Box[] {
+	const route = routeOf(arrow);
+	return ARROW_ENDS.flatMap((end) => {
+		if (typeof arrow[`${end}Arrowhead`] !== "string") return [];
+		const [tip, next] = end === "start" ? [route[0], route[1]] : [route.at(-1), route.at(-2)];
+		const run = tip && next ? Math.hypot(next.x - tip.x, next.y - tip.y) : 0;
+		if (!tip || !next || run === 0) return [];
+		const back = { x: (next.x - tip.x) / run, y: (next.y - tip.y) / run };
+		const length = Math.min(ARROWHEAD.length, run * ARROWHEAD.shareOfRun);
+		const corners = [-ARROWHEAD.halfWidth, ARROWHEAD.halfWidth].map((aside) => ({
+			x: tip.x + back.x * length - back.y * aside,
+			y: tip.y + back.y * length + back.x * aside,
+		}));
+		const box = unionOf([tip, ...corners].map((point) => ({ ...point, height: 0, width: 0 })));
+		return box ? [box] : [];
+	});
+}
+
+const outlineOf = ({ height, width, x, y }: Box): Route => [
+	{ x, y },
+	{ x: x + width, y },
+	{ x: x + width, y: y + height },
+	{ x, y: y + height },
+	{ x, y },
+];
+
+interface Coverable {
+	readonly arrows: readonly SceneElement[];
+	/** The shapes and words of a drawing by id. */
+	readonly boxes: ReadonlyMap<string, Box>;
+	readonly heads: ReadonlyMap<string, readonly Box[]>;
+}
+
+/** What one arrow's label should stay off. A panel its arrow is drawn on counts only by its edge. */
+function surroundingsOf(
+	{ arrows, boxes, heads }: Coverable,
+	arrow: SceneElement,
+	labelId: string,
+	isOnLine: boolean,
+): LabelSurroundings {
+	const ends = ARROW_ENDS.flatMap((end) => bindingOf(arrow, end)?.elementId ?? []);
+	const endBoxes = ends.flatMap((id) => boxes.get(id) ?? []);
+	const isPanel = (id: string, box: Box) =>
+		!ends.includes(id) && endBoxes.some((end) => holds(box, end));
+	const [covered, panels]: [Box[], Route[]] = [[], []];
+	for (const [id, box] of boxes) {
+		if (id === labelId) continue;
+		if (isPanel(id, box)) panels.push(outlineOf(box));
+		else covered.push(box);
+	}
+	const met = isOnLine ? arrows.filter(({ id }) => id !== arrow.id) : arrows;
+	return {
+		boxes: [...covered, ...met.flatMap(({ id }) => heads.get(id) ?? [])],
+		routes: [...panels, ...met.map(routeOf)],
+	};
+}
+
+/**
+ * Moves the labels of these arrows off anything they cover. A label somebody centred on its own line
+ * in `before` stays on it.
+ */
+export function withLabelsClear(
+	scene: DrawingScene,
+	before: DrawingScene,
+	arrowIds: ReadonlySet<string>,
+): DrawingScene {
+	const labels = [...arrowIds].flatMap((id) => {
+		const [label, arrow] = [labelOf(scene, id), elementById(scene, id)];
+		return label && arrow && containerIdOf(label) === undefined && routeOf(arrow).length > 1
+			? [{ arrow, label }]
+			: [];
+	});
+	if (labels.length === 0) return scene;
+	const arrows = scene.elements.filter(isArrow);
+	const boxes = new Map(
+		scene.elements
+			.filter((element) => isText(element) || isObstacle(element))
+			.map((element) => [element.id, drawnBoxOf(element)]),
+	);
+	const heads = new Map(arrows.map((arrow) => [arrow.id, arrowheadBoxes(arrow)]));
+	const cleared = new Map<string, SceneElement>();
+	for (const { arrow, label } of labels) {
+		const [old, was] = [elementById(before, label.id), elementById(before, arrow.id)];
+		const isOnLine = Boolean(old && was && isOnRoute(routeOf(was), boxOf(old)));
+		const route = routeOf(arrow);
+		const around = surroundingsOf({ arrows, boxes, heads }, arrow, label.id, isOnLine);
+		const place = clearLabelPlace(boxOf(label), route, around);
+		const anchor = old && was ? anchorOf(was, old) : labelAnchor(route, boxOf(label));
+		const clear = placedLabel(arrow, label, anchor, place);
+		boxes.set(label.id, drawnBoxOf(clear));
+		cleared.set(label.id, clear);
+	}
+	return replaced(scene, (element) => cleared.get(element.id) ?? element);
+}

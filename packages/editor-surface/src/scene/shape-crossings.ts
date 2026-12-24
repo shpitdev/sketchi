@@ -46,7 +46,7 @@ function runEnters(from: CanvasPoint, to: CanvasPoint, shape: OutlinedBox): bool
 export const runsThrough = (route: readonly CanvasPoint[], shape: OutlinedBox): boolean =>
 	route.slice(1).some((to, index) => runEnters(route[index]!, to, shape));
 
-const holds = (outer: Box, inner: Box) =>
+export const holds = (outer: Box, inner: Box) =>
 	outer.x <= inner.x &&
 	outer.y <= inner.y &&
 	outer.x + outer.width >= inner.x + inner.width &&

@@ -1,4 +1,5 @@
 import {
+	CANVAS_CROSSABLE_RENDERER_ROLES,
 	type CanvasPoint,
 	fnv1a32,
 	isCanvasComposedShape,
@@ -66,6 +67,10 @@ export const customShapeOf = (element: SceneElement) =>
 	idOrUndefined(customDataOf(element, "sketchiShape"));
 export const rendererRoleOf = (element: SceneElement) =>
 	idOrUndefined(customDataOf(element, "sketchiRendererRole"));
+/** Shapes that connectors and their labels go around; a lifeline or a group's frame is not one. */
+export const isObstacle = (element: SceneElement) =>
+	isContainer(element) &&
+	!CANVAS_CROSSABLE_RENDERER_ROLES.some((role) => role === rendererRoleOf(element));
 export const isShapeStroke = (element: SceneElement) =>
 	customDataOf(element, "sketchiShapeStroke") !== undefined;
 export const isNodeIcon = (element: SceneElement) =>
