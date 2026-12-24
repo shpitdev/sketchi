@@ -56,6 +56,7 @@ import {
 	isArrow,
 	isHeld,
 	isObstacle,
+	isOnSequence,
 	isSketchiMade,
 	labelOf,
 	localPointsOf,
@@ -76,7 +77,6 @@ const LARGEST_GAP = 20;
 const NEW_BINDING_GAP = 1;
 const NOWHERE: CanvasPoint = { x: 0, y: 0 };
 const ROW_ROLES = new Set(["class-box", "er-table"]);
-const SEQUENCE_ROLES = new Set(["sequence-activation", "sequence-lifeline"]);
 
 export interface Joined {
 	readonly end: SceneElement | undefined;
@@ -361,10 +361,8 @@ function followedArrow(
 	return laidAlong(arrow, points, now);
 }
 
-const isOnSequence = ({ end, start }: Joined) =>
-	[start, end].every(
-		(shape) => shape && angleOf(shape) === 0 && SEQUENCE_ROLES.has(rendererRoleOf(shape) ?? ""),
-	);
+const joinsSequence = ({ end, start }: Joined) =>
+	[start, end].every((shape) => shape && angleOf(shape) === 0 && isOnSequence(shape));
 
 /** A participant's message to itself has its label beside it; any other holds its label. */
 function isSelfCall(scene: DrawingScene, arrow: SceneElement): boolean {
@@ -409,7 +407,7 @@ function placeMessages(
 	selfCallAnchors: Map<string, LabelAnchor>,
 ): readonly Following[] {
 	const messages = arrows.filter(
-		({ arrow, now }) => !isCurved(arrow) && isOnSequence(now) && now.start?.id !== now.end?.id,
+		({ arrow, now }) => !isCurved(arrow) && joinsSequence(now) && now.start?.id !== now.end?.id,
 	);
 	if (messages.length === 0) return arrows;
 	const routes = messageRoutes(
@@ -541,7 +539,7 @@ function draggedOver(
 	return after.elements.flatMap((old): DraggedOver[] => {
 		if (!isArrow(old) || reshaped.has(old.id) || !isSketchiMade(old) || !isRouted(old)) return [];
 		const now = joinedBy(after, old);
-		if (!now.start || !now.end || isOnSequence(now) || isHeld(after, old)) return [];
+		if (!now.start || !now.end || joinsSequence(now) || isHeld(after, old)) return [];
 		const arrow = carriedArrows.get(old.id) ?? old;
 		const shift = {
 			x: numberOr(arrow["x"], 0) - numberOr(old["x"], 0),

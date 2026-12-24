@@ -21,6 +21,7 @@ import {
 	ownerOf,
 	replaced,
 	type SceneElement,
+	sequenceHeaderIdOf,
 } from "./scene-elements";
 
 /** The selected elements with everything that belongs to them, connectors inside a frame included. */
@@ -50,17 +51,24 @@ const LABEL = ":label";
 /** New names for whatever the drawing already uses; names that mark a part keep marking it. */
 function renaming(scene: DrawingScene, fragment: readonly SceneElement[]) {
 	const taken = takenIds(scene);
+	if (fragment.some(sequenceHeaderIdOf))
+		for (const element of scene.elements) taken.add(sequenceHeaderIdOf(element) ?? element.id);
 	const claim = (wanted: string) => {
 		const id = unusedId(taken, wanted);
 		taken.add(id);
 		return id;
 	};
 	const ids = new Map<string, string>();
-	const isPart = ({ id }: SceneElement) => id.endsWith(LABEL);
-	for (const { id } of fragment.filter((element) => !isPart(element))) ids.set(id, claim(id));
-	for (const { id } of fragment.filter(isPart)) {
-		const owner = ids.get(id.slice(0, -LABEL.length));
-		ids.set(id, claim(owner === undefined ? id : `${owner}${LABEL}`));
+	const ownerIdOf = (element: SceneElement) =>
+		element.id.endsWith(LABEL) ? element.id.slice(0, -LABEL.length) : sequenceHeaderIdOf(element);
+	for (const element of fragment)
+		if (ownerIdOf(element) === undefined) ids.set(element.id, claim(element.id));
+	for (const element of fragment) {
+		const ownerId = ownerIdOf(element);
+		if (ownerId === undefined) continue;
+		const owner = ids.get(ownerId);
+		const { id } = element;
+		ids.set(id, claim(owner === undefined ? id : `${owner}${id.slice(ownerId.length)}`));
 	}
 	const groups = new Map<string, string>();
 	const group = (name: string): string => {

@@ -1,10 +1,4 @@
-import {
-	moveElements,
-	moveLabel,
-	NEW_SHAPE_SIZE,
-	reframed,
-	resizeElement,
-} from "../scene/scene-edits";
+import { moveLabel, moveSelection, NEW_SHAPE_SIZE, resizeElement } from "../scene/scene-edits";
 import type { Box, DrawingScene } from "../scene/scene-elements";
 import { Gesture, type Position } from "./editor-model";
 
@@ -48,6 +42,5 @@ export function withGesture(scene: DrawingScene, gesture: Gesture): DrawingScene
 	if (gesture._tag === "Resizing")
 		return resizeElement(scene, gesture.id, gesture.edges, delta, gesture.isShiftHeld);
 	if (gesture.labelId !== null) return moveLabel(scene, gesture.labelId, delta);
-	const ids = new Set(gesture.ids);
-	return reframed(moveElements(scene, ids, delta), ids);
+	return moveSelection(scene, gesture.ids, delta);
 }

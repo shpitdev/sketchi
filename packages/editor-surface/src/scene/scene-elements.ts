@@ -26,6 +26,8 @@ export interface Box {
 }
 
 const CONTAINERS = new Set(["rectangle", "ellipse", "diamond"]);
+const SEQUENCE_ROLES = new Set(["sequence-activation", "sequence-lifeline"]);
+const PARTICIPANT_PART = /:lifeline(?::activation:.+)?$/u;
 const BOXES = new Set([...CONTAINERS, "image", "embeddable", "iframe"]);
 
 export const numberOr = (value: unknown, fallback: number): number =>
@@ -67,6 +69,12 @@ export const customShapeOf = (element: SceneElement) =>
 	idOrUndefined(customDataOf(element, "sketchiShape"));
 export const rendererRoleOf = (element: SceneElement) =>
 	idOrUndefined(customDataOf(element, "sketchiRendererRole"));
+export const isOnSequence = (element: SceneElement) =>
+	SEQUENCE_ROLES.has(rendererRoleOf(element) ?? "");
+export const sequenceHeaderIdOf = (element: SceneElement) =>
+	isOnSequence(element) && PARTICIPANT_PART.test(element.id)
+		? element.id.replace(PARTICIPANT_PART, "")
+		: undefined;
 /** Shapes that connectors and their labels go around; a lifeline or a group's frame is not one. */
 export const isObstacle = (element: SceneElement) =>
 	isContainer(element) &&
