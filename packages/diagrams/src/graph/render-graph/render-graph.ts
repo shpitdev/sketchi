@@ -34,6 +34,7 @@ import {
 import { wrapFlow, layGroupsAcrossFlow } from "./wrap-flow";
 import { wrapZones } from "./wrap-zones";
 import { polishAndClear } from "./polish-and-clear";
+import { moveLinesOffNodes, movePinnedLinesOffNodes } from "./lines-through-nodes";
 
 export function renderGraphDiagram(
 	diagram: GraphInput,
@@ -53,19 +54,17 @@ export function renderGraphDiagram(
 	const tooLongBeforeWrap = wrapFlow(search);
 	layGroupsAcrossFlow(search, tooLongBeforeWrap);
 	wrapZones(search);
-	const layout = polishAndClear(search);
+	const layout = moveLinesOffNodes(search, polishAndClear(search));
 	const automatic = drawLayout(diagram, presentation.style, renderOptions, layout);
 	const { pins } = renderOptions;
-	const drawn = pins
+	const positioned =
+		pins && positionPinnedNodes(layout, pins, sceneOriginShift(automatic.elements));
+	const drawn = positioned
 		? drawLayout(
 				diagram,
 				presentation.style,
 				renderOptions,
-				reroutePinned(
-					search,
-					positionPinnedNodes(layout, pins, sceneOriginShift(automatic.elements)),
-					layout,
-				),
+				movePinnedLinesOffNodes(search, positioned, reroutePinned(search, positioned, layout)),
 			)
 		: automatic;
 	const elements = pins ? drawn.elements : normalizeSceneOrigin(drawn.elements);
