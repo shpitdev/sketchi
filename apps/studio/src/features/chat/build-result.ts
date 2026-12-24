@@ -8,6 +8,12 @@ import {
 } from "@sketchi/diagrams/family-registry";
 
 import { Predicate, Result, Schema } from "effect";
+import {
+	FlowchartDocumentSchema,
+	type FlowchartDocument,
+} from "@sketchi/diagrams/families/flowchart/document/document-schemas";
+import { conversationTurns, turnsLeadingTo, type ContinuedTurns } from "./conversation-turns";
+import { flowchartChanges, partNameChanges, type DiagramChange } from "./diagram-changes";
 import { EDIT_FLOWCHART_TOOL } from "./studio-model-result";
 import { type ChatMessage } from "@/features/chat/chat-message";
 import { artifactFileUrls } from "@/features/artifacts/artifact-view-client";
@@ -15,7 +21,7 @@ import { type ReadyStudioArtifact } from "./surface";
 
 type MessagePart = ChatMessage["parts"][number];
 
-export type StudioBuildResult = FamilyBuildResult;
+type StudioBuildResult = FamilyBuildResult;
 
 const EDIT_FLOWCHART_PART = `tool-${EDIT_FLOWCHART_TOOL}` as const;
 
@@ -76,30 +82,6 @@ export function isDiagramToolPart(part: MessagePart): part is DiagramToolPart & 
 	return BUILD_TOOLS.has(part.type);
 }
 
-export function diagramToolCardStatus(
-	part: DiagramToolPart,
-	active: boolean,
-): { readonly stopped: boolean; readonly title: string; readonly writing: boolean } {
-	const family = buildTool(part).noun;
-	if (part.state === "input-streaming" || part.state === "input-available") {
-		if (!active) return { stopped: true, title: `Stopped drawing your ${family}`, writing: false };
-		return {
-			stopped: false,
-			title:
-				part.state === "input-streaming" ? `Drawing your ${family}` : `Checking your ${family}`,
-			writing: true,
-		};
-	}
-	if (part.state === "output-error") {
-		return { stopped: false, title: "Couldn’t finish the diagram", writing: false };
-	}
-	return {
-		stopped: false,
-		title: buildResultOf(part)?.ok ? "Diagram ready" : "Diagram needs changes",
-		writing: false,
-	};
-}
-
 // Parsed tool outputs keep their identity across chat updates (see `chatMessageViews`),
 // so each build result and its scene are decoded once.
 const decodedResults = new WeakMap<object, StudioBuildResult | undefined>();
@@ -114,7 +96,7 @@ export function sceneDrawing(scene: CanvasSpec) {
 	return drawing;
 }
 
-export function buildResultOf(part: DiagramToolPart): StudioBuildResult | undefined {
+function buildResultOf(part: DiagramToolPart): StudioBuildResult | undefined {
 	if (part.state !== "output-available") return undefined;
 	const output = part.output;
 	const cacheable = typeof output === "object" && output !== null;
@@ -153,44 +135,125 @@ function sceneFromResult(result: StudioBuildResult | undefined): CanvasSpec | nu
 	return spec;
 }
 
-export interface StudioBuildState {
-	activePart: DiagramToolPart | undefined;
-	acceptedResult: StudioBuildResult | undefined;
-	displayResult: StudioBuildResult | undefined;
-	buildMode: boolean;
-	scene: CanvasSpec | null;
-	artifact: ReadyStudioArtifact | null;
-	ghostLabels: string[];
+export interface DrawingVersion {
+	/** The tool call that drew it. */
+	readonly id: string;
+	readonly number: number;
+	/** The user message it answers. */
+	readonly turn: string;
+	readonly title: string;
+	readonly scene: CanvasSpec;
+	readonly artifact: ReadyStudioArtifact;
+	/** What differs from the version it was made from. The first version has none to differ from. */
+	readonly changes: readonly DiagramChange[] | undefined;
 }
 
-export function deriveBuildState(
-	messages: readonly ChatMessage[],
-	busy: boolean,
-): StudioBuildState {
-	const toolParts = messages.flatMap((message) => message.parts.filter(isDiagramToolPart));
-	const results = toolParts.map(buildResultOf).filter((result) => result !== undefined);
-	const displayResult = results.at(-1);
-	const acceptedResult = [...results].reverse().find((result) => result.ok);
-	const latestAssistant = messages.findLast((message) => message.role === "assistant");
-	const activePart = busy
-		? latestAssistant?.parts
-				.filter(isDiagramToolPart)
-				.find((part) => part.state === "input-streaming" || part.state === "input-available")
-		: undefined;
-	const ghostLabels = activePart
-		? buildTool(activePart)
-				.toolLabels(activePart.input)
-				.map((label) => label.trim())
-				.filter((label) => label.length > 0)
-				.slice(0, 24)
-		: [];
+export interface StudioBuildState {
+	readonly activePart: DiagramToolPart | undefined;
+	readonly activeNoun: string | undefined;
+	/** Names of the parts the model has written so far in a call that is still open. */
+	readonly incomingParts: readonly string[];
+	/** Calls that ended their turn without a drawing. */
+	readonly failures: ReadonlyMap<string, FailedDrawing>;
+	readonly versions: ReadonlyMap<string, DrawingVersion>;
+	/** The version the next request changes. */
+	readonly current: DrawingVersion | undefined;
+	readonly shown: DrawingVersion | undefined;
+}
+
+export type FailedDrawing = Exclude<StudioBuildResult, { readonly ok: true }>["status"] | "stopped";
+
+const decodeFlowchart = Schema.decodeUnknownResult(FlowchartDocumentSchema);
+const flowcharts = new WeakMap<StudioBuildResult, FlowchartDocument | undefined>();
+
+function drawnFlowchart(part: DiagramToolPart): FlowchartDocument | undefined {
+	if (part.type !== flowchart.toolPart && part.type !== EDIT_FLOWCHART_PART) return undefined;
+	const result = buildResultOf(part);
+	if (!result?.ok) return undefined;
+	if (flowcharts.has(result)) return flowcharts.get(result);
+	const decoded = decodeFlowchart(result.normalizedSpec);
+	const document = Result.isSuccess(decoded) ? decoded.success : undefined;
+	flowcharts.set(result, document);
+	return document;
+}
+
+function changesBetween(before: DiagramToolPart, after: DiagramToolPart): readonly DiagramChange[] {
+	const [old, now] = [drawnFlowchart(before), drawnFlowchart(after)];
+	if (old && now) return flowchartChanges(old, now);
+	if (before.type !== after.type) return [];
+	const { toolLabels } = buildTool(after);
+	return partNameChanges(toolLabels(before.input), toolLabels(after.input));
+}
+
+export function deriveBuildState(options: {
+	readonly messages: readonly ChatMessage[];
+	readonly busy: boolean;
+	readonly continued: ContinuedTurns;
+	readonly chosen: string | undefined;
+}): StudioBuildState {
+	const turns = conversationTurns(options.messages);
+	const drawn = new Map<
+		string,
+		{ readonly part: DiagramToolPart; readonly version: DrawingVersion }
+	>();
+	const versions = new Map<string, DrawingVersion>();
+	const failures = new Map<string, FailedDrawing>();
+	const versionBehind = (turn: string) =>
+		turnsLeadingTo(turns, options.continued, turn)
+			.map(({ id }) => drawn.get(id))
+			.findLast((entry) => entry !== undefined);
+	let activePart: DiagramToolPart | undefined;
+	for (const [index, turn] of turns.entries()) {
+		const parts = turn.messages.flatMap((message) => message.parts.filter(isDiagramToolPart));
+		const running = options.busy && index === turns.length - 1;
+		if (running) activePart = parts.find((part) => part.state.startsWith("input-"));
+		// A turn may redraw what it just drew, so its last accepted call is the version it leaves.
+		const accepted = parts.findLast((part) => buildResultOf(part)?.ok);
+		const result = accepted && buildResultOf(accepted);
+		const scene = sceneFromResult(result);
+		const artifact = result ? artifactFromResponse(result) : null;
+		if (accepted && scene && artifact) {
+			const before = versionBehind(turn.id);
+			const version: DrawingVersion = {
+				id: accepted.toolCallId,
+				number: versions.size + 1,
+				turn: turn.id,
+				title: scene.title,
+				scene,
+				artifact,
+				changes: before && changesBetween(before.part, accepted),
+			};
+			drawn.set(turn.id, { part: accepted, version });
+			versions.set(version.id, version);
+			continue;
+		}
+		const last = parts.at(-1);
+		if (!last || running) continue;
+		const failed = buildResultOf(last);
+		failures.set(
+			last.toolCallId,
+			failed && !failed.ok
+				? failed.status
+				: last.state.startsWith("input-")
+					? "stopped"
+					: "render_failed",
+		);
+	}
+	const latestTurn = turns.at(-1)?.id;
+	const current = latestTurn === undefined ? undefined : versionBehind(latestTurn)?.version;
 	return {
-		buildMode: toolParts.length > 0,
-		displayResult,
-		acceptedResult,
 		activePart,
-		scene: sceneFromResult(acceptedResult),
-		artifact: acceptedResult ? artifactFromResponse(acceptedResult) : null,
-		ghostLabels,
+		activeNoun: activePart && buildTool(activePart).noun,
+		incomingParts: activePart
+			? buildTool(activePart)
+					.toolLabels(activePart.input)
+					.map((label) => label.trim())
+					.filter((label) => label.length > 0)
+					.slice(0, 24)
+			: [],
+		failures,
+		versions,
+		current,
+		shown: (options.chosen === undefined ? undefined : versions.get(options.chosen)) ?? current,
 	};
 }

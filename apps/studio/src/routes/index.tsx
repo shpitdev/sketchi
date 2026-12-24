@@ -1,4 +1,3 @@
-import { type CanvasSpec } from "@sketchi/drawing";
 import { useStudioChat } from "@/features/chat/chat-client";
 
 import { DrawingEditor } from "@sketchi/editor-surface";
@@ -18,69 +17,70 @@ import { StudioHeader } from "@/components/studio-header";
 import { TooltipProvider } from "@sketchi/ui/components/tooltip";
 import {
 	ArtifactActions,
-	AssistantFollowUp,
 	StudioComposer,
 	StudioIntro,
 	StudioStarters,
-	assistantAsksQuestion,
-	type ReadyStudioArtifact,
 } from "@/features/chat/surface";
 import {
 	isDiagramToolPart,
 	sceneDrawing,
-	type StudioBuildResult,
+	type StudioBuildState,
 } from "@/features/chat/build-result";
-import { DiagramToolCard } from "@/features/chat/diagram-tool-card";
+import { conversationTurns, turnsLeadingTo } from "@/features/chat/conversation-turns";
+import { DrawingProgress, FailedDrawingNote, VersionCard } from "@/features/chat/drawing-status";
 import { cn } from "@sketchi/ui/lib/utils";
 
 export const Route = createFileRoute("/")({
 	component: StudioRoute,
 });
 
-function renderAssistantParts(
-	message: ChatMessage,
-	active: boolean,
-	onCompose?: () => void,
-): ReactNode[] {
-	const nodes: ReactNode[] = [];
-	let attempt = 0;
-
-	message.parts.forEach((part, index) => {
-		if (part.type === "text" && part.text.trim().length > 0) {
-			nodes.push(
-				<MessageResponse key={`${message.id}-text-${index}`}>{part.text}</MessageResponse>,
-			);
-			return;
-		}
-
-		if (part.type === "reasoning" && part.text.trim().length > 0) {
-			nodes.push(
+function AssistantParts({
+	build,
+	message,
+	onShowVersion,
+}: {
+	build: StudioBuildState;
+	message: ChatMessage;
+	onShowVersion: (id: string) => void;
+}): ReactNode[] {
+	return message.parts.map((part, index) => {
+		const key = `${message.id}-${index}`;
+		if (part.type === "text" && part.text.trim().length > 0)
+			return <MessageResponse key={key}>{part.text}</MessageResponse>;
+		if (part.type === "reasoning" && part.text.trim().length > 0)
+			return (
 				<Reasoning
 					className="w-full"
 					defaultOpen={false}
 					isStreaming={part.state === "streaming"}
-					key={`${message.id}-reasoning-${index}`}
+					key={key}
 				>
 					<ReasoningTrigger />
 					<ReasoningContent>{part.text}</ReasoningContent>
-				</Reasoning>,
+				</Reasoning>
 			);
-			return;
-		}
-
-		if (isDiagramToolPart(part)) {
-			attempt += 1;
-			nodes.push(
-				<DiagramToolCard active={active} attempt={attempt} key={part.toolCallId} part={part} />,
+		if (!isDiagramToolPart(part)) return null;
+		const version = build.versions.get(part.toolCallId);
+		if (version)
+			return (
+				<VersionCard
+					isShown={version === build.shown}
+					key={key}
+					onShow={() => onShowVersion(version.id)}
+					version={version}
+				/>
 			);
-		}
+		const failure = build.failures.get(part.toolCallId);
+		if (failure) return <FailedDrawingNote failure={failure} key={key} />;
+		return part.toolCallId === build.activePart?.toolCallId && build.activeNoun ? (
+			<DrawingProgress
+				incomingParts={build.incomingParts}
+				isChange={build.current !== undefined}
+				key={key}
+				noun={build.activeNoun}
+			/>
+		) : null;
 	});
-
-	if (onCompose && assistantAsksQuestion(message)) {
-		nodes.push(<AssistantFollowUp key={`${message.id}-follow-up`} onCompose={onCompose} />);
-	}
-
-	return nodes;
 }
 
 function userText(message: ChatMessage): string {
@@ -91,33 +91,27 @@ function userText(message: ChatMessage): string {
 }
 
 function StagePlaceholder({
+	hasFailed,
+	incomingParts,
 	pending,
-	generating,
-	ghostLabels,
-	hasResult,
 	onCompose,
 }: {
-	generating: boolean;
-	hasResult: boolean;
+	hasFailed: boolean;
+	incomingParts: readonly string[];
 	pending: boolean;
-	ghostLabels: string[];
 	onCompose: () => void;
 }) {
 	return (
 		<div aria-busy={pending} className="studio__stage-placeholder">
-			<p className="studio__stage-placeholder-text">
-				{generating
-					? "Drawing your diagram…"
-					: pending
-						? "Working on your request…"
-						: hasResult
-							? "This version needs a few changes. Ask Sketchi to revise it or try another request."
-							: null}
-			</p>
+			{hasFailed && !pending ? (
+				<p className="studio__stage-placeholder-text">
+					This one couldn’t be drawn. Ask for a change or try another request.
+				</p>
+			) : null}
 			{!pending ? <StageReplyButton onCompose={onCompose} /> : null}
-			{ghostLabels.length > 0 ? (
+			{incomingParts.length > 0 ? (
 				<div className="studio__ghosts">
-					{ghostLabels.map((label) => (
+					{incomingParts.map((label) => (
 						<span className="studio__ghost" key={label}>
 							{label}
 						</span>
@@ -137,34 +131,35 @@ function StageReplyButton({ onCompose }: { onCompose: () => void }) {
 }
 
 function DiagramStage({
+	build,
 	pending,
-	artifact,
-	generating,
-	ghostLabels,
-	result,
-	scene,
 	onCompose,
+	onShowCurrent,
 	onStop,
 }: {
-	artifact: ReadyStudioArtifact | null;
+	build: StudioBuildState;
 	pending: boolean;
-	generating: boolean;
-	ghostLabels: string[];
-	result: StudioBuildResult | undefined;
-	scene: CanvasSpec | null;
 	onCompose: () => void;
+	onShowCurrent: () => void;
 	onStop: () => void;
 }) {
-	const title = scene?.title ?? result?.normalizedSpec?.title ?? "";
+	const { activePart, current, failures, incomingParts, shown } = build;
 	return (
 		<section aria-label="Diagram" className="studio__stage" id="playground-diagram">
 			<header className="studio__stage-head">
-				{title ? (
-					<h2 className="studio__stage-title" title={title}>
-						{title}
+				{shown ? (
+					<h2 className="studio__stage-title" title={shown.title}>
+						{shown.title}
 					</h2>
 				) : null}
-				{result && !result.ok ? <span className="studio__stage-chip">Needs changes</span> : null}
+				{shown && shown !== current ? (
+					<p className="studio__stage-older">
+						Version {shown.number}. Your next change starts from here.
+						<button className="studio__artifact-link" onClick={onShowCurrent} type="button">
+							Back to version {current?.number}
+						</button>
+					</p>
+				) : null}
 				{pending ? (
 					<button
 						className="studio__artifact-link studio__stage-stop"
@@ -176,32 +171,31 @@ function DiagramStage({
 				) : null}
 			</header>
 			<div className="studio__stage-card">
-				{scene ? (
+				{shown ? (
 					<DrawingEditor
-						{...(artifact ? { revision: artifact.artifactId } : {})}
-						title={scene.title}
-						scene={sceneDrawing(scene)}
+						revision={shown.artifact.artifactId}
+						title={shown.title}
+						scene={sceneDrawing(shown.scene)}
 						viewModeEnabled={true}
 						zenModeEnabled={true}
 					/>
 				) : (
 					<StagePlaceholder
+						hasFailed={failures.size > 0}
+						incomingParts={incomingParts}
 						pending={pending}
-						generating={generating}
-						ghostLabels={ghostLabels}
-						hasResult={Boolean(result)}
 						onCompose={onCompose}
 					/>
 				)}
-				{generating && scene ? (
+				{activePart && shown ? (
 					<div className="studio__stage-status">
 						<span className="studio__stage-dot" />
-						Updating…
+						{incomingParts.at(-1) ?? "Changing the drawing"}
 					</div>
 				) : null}
 			</div>
 			<div className="studio__stage-footer">
-				{artifact ? <ArtifactActions artifact={artifact} /> : null}
+				{shown ? <ArtifactActions artifact={shown.artifact} /> : null}
 			</div>
 		</section>
 	);
@@ -210,8 +204,8 @@ function DiagramStage({
 function StudioRoute() {
 	const [mobilePanel, setMobilePanel] = useState<"chat" | "diagram">("chat");
 	const composerRef = useRef<HTMLTextAreaElement>(null);
-	const { build, busy, error, messages, status, stop, submit } = useStudioChat();
-	const { buildMode, displayResult, activePart, scene, artifact, ghostLabels } = build;
+	const { build, busy, continued, error, messages, showVersion, status, stop, submit } =
+		useStudioChat();
 
 	const send = (text: string) => {
 		const trimmed = text.trim();
@@ -229,9 +223,22 @@ function StudioRoute() {
 	};
 
 	const isEmpty = messages.length === 0;
-	const latestMessage = messages.at(-1);
-	const answerableMessageId =
-		!busy && latestMessage && assistantAsksQuestion(latestMessage) ? latestMessage.id : undefined;
+	const showOnCanvas = (id: string) => {
+		showVersion(id === build.current?.id ? undefined : id);
+		setMobilePanel("diagram");
+	};
+	const turns = conversationTurns(messages);
+	const latestTurn = turns.at(-1);
+	const followed = new Set(turnsLeadingTo(turns, continued, latestTurn?.id).map(({ id }) => id));
+	const isSilent =
+		busy &&
+		!latestTurn?.messages
+			.slice(1)
+			.some(({ parts }) => parts.some((part) => part.type !== "text" || part.text.trim() !== ""));
+	const versionBehind = (turn: string) => {
+		const from = continued.get(turn);
+		return [...build.versions.values()].find((version) => version.turn === from);
+	};
 
 	return (
 		<TooltipProvider delayDuration={300}>
@@ -262,7 +269,7 @@ function StudioRoute() {
 							type="button"
 						>
 							<Icon name="panels-top-left" aria-hidden="true" size={16} /> Diagram
-							{scene ? (
+							{build.shown ? (
 								<span className="studio__ready-dot">
 									<span className="sr-only">Ready</span>
 								</span>
@@ -288,13 +295,10 @@ function StudioRoute() {
 					{!isEmpty ? (
 						<DiagramStage
 							key="stage"
-							artifact={artifact}
-							generating={Boolean(activePart)}
+							build={build}
 							pending={busy}
-							ghostLabels={ghostLabels}
-							result={displayResult}
-							scene={scene}
 							onCompose={focusComposer}
+							onShowCurrent={() => showVersion(undefined)}
 							onStop={() => stop()}
 						/>
 					) : null}
@@ -315,29 +319,45 @@ function StudioRoute() {
 						) : (
 							<Conversation className="studio__conversation">
 								<ConversationContent>
-									{/* oxlint-disable-next-line react/refs -- focusComposer only runs from the answer chip's click handler */}
-									{messages.map((message) => {
-										if (message.role === "user") {
-											const text = userText(message);
-											return text ? (
-												<Message from="user" key={message.id}>
-													<MessageContent>{text}</MessageContent>
-												</Message>
-											) : null;
-										}
-
-										const parts = renderAssistantParts(
-											message,
-											busy && message.id === latestMessage?.id,
-											message.id === answerableMessageId ? focusComposer : undefined,
+									{turns.map((turn) => {
+										const [asked, ...replies] = turn.messages;
+										const from = versionBehind(turn.id);
+										return (
+											<div
+												className="studio__turn"
+												data-set-aside={!followed.has(turn.id) || undefined}
+												key={turn.id}
+											>
+												{asked ? (
+													<Message from="user">
+														<MessageContent>
+															{from ? (
+																<span className="studio__asked-from">
+																	From version {from.number}
+																</span>
+															) : null}
+															{userText(asked)}
+														</MessageContent>
+													</Message>
+												) : null}
+												{replies.length > 0 ? (
+													<Message from="assistant">
+														<MessageContent className="w-full">
+															{replies.map((message) => (
+																<AssistantParts
+																	build={build}
+																	key={message.id}
+																	message={message}
+																	onShowVersion={showOnCanvas}
+																/>
+															))}
+														</MessageContent>
+													</Message>
+												) : null}
+											</div>
 										);
-										return parts.length > 0 ? (
-											<Message from="assistant" key={message.id}>
-												<MessageContent>{parts}</MessageContent>
-											</Message>
-										) : null;
 									})}
-									{status === "submitted" ? (
+									{isSilent ? (
 										<Message from="assistant" key="pending">
 											<MessageContent>
 												<span className="studio__thinking">Sketching…</span>
@@ -350,7 +370,7 @@ function StudioRoute() {
 						)}
 
 						<StudioComposer
-							buildMode={buildMode}
+							buildMode={build.shown !== undefined}
 							composerRef={composerRef}
 							onSubmit={handleSubmit}
 							status={status}
