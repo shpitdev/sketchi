@@ -20,7 +20,12 @@ import {
 	isUniqueColumn,
 	readRequest,
 } from "./sentence-cardinalities.server";
-import { answeringPart, plainParagraphs, withoutDiagramClaims } from "./er-prose.server";
+import {
+	answeringPart,
+	plainParagraphs,
+	withoutBuildTalk,
+	withoutDiagramClaims,
+} from "./er-prose.server";
 import { statedRelationships } from "./stated-cardinalities.server";
 import { type StudioTurnOutcome } from "./studio-build-tool.server";
 
@@ -292,8 +297,13 @@ export function erReply(
 	const statesEnds = relationships.some(
 		({ counted, marked, stated }) => counted ?? marked ?? stated,
 	);
+	const changesFields =
+		user.addedFields.length > 0 || user.removedFields.length > 0 || user.uniqueKeys.length > 0;
 	const answersAll =
-		!user.asksForMore && joinsFewPairs(diagram) && (statesEnds || isOneToOnePair(diagram));
+		!user.asksForMore &&
+		relationships.length > 0 &&
+		relationships.length <= MAX_RELATIONSHIPS_TOLD &&
+		(statesEnds || changesFields || isOneToOnePair(diagram));
 
 	const nameAt = (end: string) => {
 		const { entity: id } = parseErEnd(end);
@@ -378,10 +388,22 @@ export function erReply(
 		tellsUniqueness: user.uniqueKeys.length > 0 || told.some(({ warnings }) => warnings.length > 0),
 		keepsOffers: !isSpecific || user.asks.some((ask) => ASKS_FOR_IDEAS.test(ask)),
 	});
+	const withoutTalk = withoutBuildTalk({
+		names: [
+			...diagram.entities.flatMap(({ id, name, fields }) => [
+				id,
+				name ?? "",
+				...fields.map((field) => field.name),
+			]),
+			...diagram.relationships.map(({ label }) => label ?? ""),
+		],
+		asks: user.asks,
+		report: isSpecific ? statement : "",
+	});
 	return {
 		preamble: beforeBuild(user.asks, withoutClaims),
 		reply: (text) => {
-			const rest = answersAll && user.asks.length === 0 ? "" : withoutClaims(text);
+			const rest = answersAll && user.asks.length === 0 ? "" : withoutTalk(withoutClaims(text));
 			const other =
 				isSpecific && user.asks.length === 0 ? plainParagraphs(rest).join("\n\n") : rest;
 			return (
