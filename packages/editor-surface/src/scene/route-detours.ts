@@ -1,7 +1,7 @@
 import type { CanvasPoint } from "@sketchi/drawing";
 import { Option, Predicate, Schema } from "effect";
 
-import type { Route } from "./connector-routes";
+import { type Route, routeLength } from "./connector-routes";
 import {
 	changed,
 	customDataOf,
@@ -16,13 +16,15 @@ const SAME_PLACE = 0.5;
 
 const LocalPlace = Schema.Tuple([Schema.Finite, Schema.Finite]);
 
+const LocalRoute = Schema.Array(LocalPlace).check(Schema.isMinLength(2));
+
 /** Both routes and label places from the arrow's own `x` and `y`, so they move with it. */
 const RouteDetour = Schema.Struct({
-	drawn: Schema.Struct({ label: Schema.optionalKey(LocalPlace), points: Schema.Array(LocalPlace) }),
+	drawn: Schema.Struct({ label: Schema.optionalKey(LocalPlace), points: LocalRoute }),
 	insteadOf: Schema.Struct({
 		elbowed: Schema.Boolean,
 		label: Schema.optionalKey(LocalPlace),
-		points: Schema.Array(LocalPlace),
+		points: LocalRoute,
 	}),
 });
 
@@ -62,10 +64,12 @@ export function routeBeforeDetour(
 		return undefined;
 	const origin = originOf(arrow);
 	const placed = ([x, y]: LocalPoint) => ({ x: origin.x + x, y: origin.y + y });
+	const route = insteadOf.points.map(placed);
+	if (routeLength(route) < 1) return undefined;
 	const at = label && originOf(label);
 	return {
 		elbowed: insteadOf.elbowed,
-		points: insteadOf.points.map(placed),
+		points: route,
 		...(insteadOf.label && at && isAt(drawn.label, at.x - origin.x, at.y - origin.y)
 			? { label: placed(insteadOf.label) }
 			: {}),

@@ -52,6 +52,6 @@ const holds = (outer: Box, inner: Box) =>
 	outer.x + outer.width >= inner.x + inner.width &&
 	outer.y + outer.height >= inner.y + inner.height;
 
-/** The shapes a line between these ends can go round, which leaves out a panel an end stands on. */
+/** The shapes a line between these ends can go round: not a panel an end stands on, nor its own rows. */
 export const avoidable = <Shape extends Box>(shapes: readonly Shape[], ends: readonly Box[]) =>
-	shapes.filter((shape) => !ends.some((end) => holds(shape, end)));
+	shapes.filter((shape) => !ends.some((end) => holds(shape, end) || holds(end, shape)));
