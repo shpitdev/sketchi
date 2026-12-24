@@ -59,13 +59,13 @@
 					{
 						"name": "@cloudflare/vite-plugin",
 						"message": "Alchemy injects its Cloudflare plugin; see tools/build-config/worker-vite.ts."
-					},
-					{
-						"name": "lucide-react",
-						"message": "Sketchi draws its own icons; use Icon from @sketchi/ui/components/icon (SVGs in packages/ui/icons)."
 					}
 				],
 				"patterns": [
+					{
+						"regex": "^lucide(-[^/]+)?(/|$)",
+						"message": "Use Icon from @sketchi/ui/components/icon for Sketchi icons."
+					},
 					{
 						"group": ["zod/**"],
 						"message": "Sketchi models data with Effect Schema; decode with Schema instead of Zod."
@@ -219,6 +219,10 @@
 						],
 						"patterns": [
 							{
+								"regex": "^lucide(-[^/]+)?(/|$)",
+								"message": "Use Icon from @sketchi/ui/components/icon for Sketchi icons."
+							},
+							{
 								"group": ["zod/**"],
 								"message": "Sketchi models data with Effect Schema; decode with Schema instead of Zod."
 							}
@@ -345,20 +349,29 @@
 								]
 							},
 							{
-								"sourceTag": "scope:package",
-								"onlyDependOnLibsWithTags": ["scope:package"]
+								"sourceTag": "/^scope:(app|package)$/",
+								"onlyDependOnLibsWithTags": ["scope:package"],
+								"bannedExternalImports": [
+									"lucide*",
+									"@excalidraw/**",
+									"mermaid",
+									"mermaid/**",
+									"@mermaid-js/**",
+									"jsdom",
+									"jsdom/**"
+								]
 							},
 							{
 								"sourceTag": "scope:tool",
 								"onlyDependOnLibsWithTags": ["scope:tool", "scope:package"]
 							},
 							{
-								"sourceTag": "scope:app",
-								"onlyDependOnLibsWithTags": ["scope:package"]
-							},
-							{
 								"sourceTag": "scope:composition",
 								"onlyDependOnLibsWithTags": ["scope:package", "scope:app"]
+							},
+							{
+								"sourceTag": "type:ui",
+								"onlyDependOnLibsWithTags": ["type:ui", "platform:browser"]
 							},
 							{
 								"sourceTag": "type:runtime",
