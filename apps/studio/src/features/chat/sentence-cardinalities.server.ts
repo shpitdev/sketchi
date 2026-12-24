@@ -59,7 +59,7 @@ const UNIQUE_KEY = spaced("(?:uniqueness|uk|unique(?: (?:constraint|key|flag|mar
 const CLAUSE_START =
 	/(?=\b(?:remove|drop|delete|keep|leave|preserve|retain|has|have|draw|create|make|build|sketch|show)\b)/iu;
 const KEY_SENTENCE_WORDS = new Set(
-	"a an the its their it this that which each every both all has have is are be must should as to on in of and also too together only sole single same own composite shared share shares primary foreign key keys pk fk column columns field fields references referencing refers points use uses".split(
+	"a an the its their it this that which each every both all has have is are be must should as to on in of and also too together only sole single same own composite shared share shares primary foreign key keys pk fk column columns field fields references referencing refers points use uses still remain remains stay stays nonunique deliberately intentionally explicitly".split(
 		" ",
 	),
 );
@@ -69,6 +69,28 @@ const KEEP_SENTENCE_WORDS = new Set([
 		" ",
 	),
 ]);
+const UNIQUE_CONSTRAINT = String.raw`unique (?:constraint|key|index)`;
+const NOT_UNIQUE: readonly (readonly [RegExp, string])[] = [
+	[/\b(is|are)n['’]t\b/giu, "$1 not"],
+	[/\bneither\b((?:(?!\b(?:neither|unique)\b).)*?)\b(is|are) unique\b/giu, "both$1$2 nonunique"],
+	[/^(?:do not|don['’]t) (?:make|mark|set) (.+?) (?:as )?unique\b/giu, "$1 is nonunique"],
+	[
+		new RegExp(
+			`^(?:do not|don['’]t) (?:add|put) (?:an?|any) ${UNIQUE_CONSTRAINT} (?:to|on) ([^!]+?)(?=[.!]*$)`,
+			"giu",
+		),
+		"$1 is nonunique",
+	],
+	[new RegExp(`\\b(?:no|without an?) ${UNIQUE_CONSTRAINT}\\b`, "giu"), "nonunique"],
+	[/(?<!\bnot )\bnon[\s-]?unique\b|\bnot (?:be )?(?:an? )?unique\b/giu, "nonunique"],
+];
+/** The sentence with "neither key is unique", "not unique" and the like written as "nonunique". */
+const withNonunique = (sentence: string) =>
+	NOT_UNIQUE.reduce(
+		(text, [wording, replacement]) => text.replaceAll(wording, replacement),
+		sentence,
+	).replaceAll(/\bboth\b.*\bnonunique\b/giu, (text) => text.replaceAll(/\bnor\b/giu, "and"));
+const NONUNIQUE = /\bnonunique\b/iu;
 const MAX_SENTENCE_LENGTH = 600;
 
 function namePattern(...names: readonly string[]): string {
@@ -119,7 +141,7 @@ function keySentenceTest(entityName: string, field: string): (sentence: string) 
 	const owners = new RegExp(String.raw`(?<![\w.-])${entityName}['’]s?(?!\w)`, "giu");
 	const tables = new RegExp(wholeName(entityName), "giu");
 	return (sentence) => {
-		const words = sentence
+		const words = withNonunique(sentence)
 			.replaceAll(owners, " @owner ")
 			.replaceAll(columns, " @column ")
 			.replaceAll(tables, " @table ")
@@ -132,7 +154,7 @@ function keySentenceTest(entityName: string, field: string): (sentence: string) 
 			: KEY_SENTENCE_WORDS;
 		const text = words.join(" ");
 		return (
-			/\b(?:keys?|pk|fk)\b/u.test(text) &&
+			/\b(?:keys?|pk|fk|nonunique)\b/u.test(text) &&
 			words.every((word) => word.startsWith("@") || known.has(word)) &&
 			!/\b(?:has|have|is|are|as|use|uses|an?|its|their|only|sole|single|same|own)(?: (?:the|both|each|every|all|also))* @table/u.test(
 				text,
@@ -287,7 +309,7 @@ function sentenceForms(diagram: ErDiagram) {
 		counted: new RegExp(counted, "giu"),
 		column: new RegExp(spaced(column), "giu"),
 		referencedColumn: new RegExp(
-			spaced(String.raw`(?<=\b(?:foreign key|fk))\s+(?:to|referencing) (?:${field}|${entity})`),
+			spaced(String.raw`(?<=\b(?:foreign keys?|fks?))\s+(?:to|referencing) (?:${field}|${entity})`),
 			"giu",
 		),
 		columnOwners: new RegExp(
@@ -440,7 +462,7 @@ export const asksForWords = (message: string): readonly string[] =>
 
 /** The parts of a sentence about a unique key, by what they ask to do with it. */
 const uniqueClauses = (sentence: string) =>
-	sentence
+	withNonunique(sentence)
 		.split(CLAUSE_START)
 		.filter((clause) => /\b(?:unique(?:ness)?|uk)\b/iu.test(clause))
 		.map((clause) => ({
@@ -451,6 +473,66 @@ const uniqueClauses = (sentence: string) =>
 					? ("keep" as const)
 					: ("add" as const),
 		}));
+
+interface NamedColumn {
+	readonly entity: ErEntity;
+	readonly field: ErField;
+}
+
+/** The columns a clause names with their table, without those a foreign key in it points to. */
+function columnsNamed(
+	clause: string,
+	diagram: ErDiagram,
+	forms: ReturnType<typeof sentenceForms>,
+): readonly NamedColumn[] {
+	return [...clause.replaceAll(forms.referencedColumn, "").matchAll(forms.column)].flatMap(
+		({ groups }) => {
+			const entity = diagram.entities.find((candidate) =>
+				new RegExp(`^${entityPattern(candidate)}$`, "iu").test(
+					groups?.["owner"] ?? groups?.["table"] ?? "",
+				),
+			);
+			const field = entity?.fields.find(({ name }) =>
+				new RegExp(`^${namePattern(name)}$`, "iu").test(
+					groups?.["named"] ?? groups?.["bare"] ?? "",
+				),
+			);
+			return entity && field ? [{ entity, field }] : [];
+		},
+	);
+}
+
+/** The columns the user said are not unique and has not since asked to make unique. */
+function nonuniqueKeys(
+	messages: readonly string[],
+	read: ReturnType<typeof readMessages>,
+	diagram: ErDiagram,
+	forms: ReturnType<typeof sentenceForms>,
+): readonly NamedColumn[] {
+	const foreignKeys = diagram.entities.flatMap((entity) =>
+		entity.fields.filter(({ fk }) => fk).map((field) => ({ entity, field })),
+	);
+	return messages
+		.slice(read.slice(0, -1).lastIndexOf(undefined) + 1)
+		.flatMap((message) => sentencesIn(message, forms.entity))
+		.reduce<readonly NamedColumn[]>((earlier, text) => {
+			if (!statementsIn(text, forms)) return earlier;
+			const plain = withNonunique(text);
+			if (NONUNIQUE.test(plain)) {
+				const named = columnsNamed(plain, diagram, forms);
+				if (named.length > 0) return [...earlier, ...named];
+				const own = plain.replaceAll(forms.referencedColumn, "");
+				const sameName = foreignKeys.filter(({ field }) =>
+					new RegExp(wholeName(namePattern(field.name)), "iu").test(own),
+				);
+				return [...earlier, ...(sameName.length > 0 ? sameName : foreignKeys)];
+			}
+			const unique = uniqueClauses(text)
+				.filter(({ asksTo }) => asksTo !== "remove")
+				.flatMap(({ clause }) => columnsNamed(clause, diagram, forms));
+			return earlier.filter(({ field }) => !unique.some((column) => column.field === field));
+		}, []);
+}
 
 /** What the user said that the reply to an accepted diagram must answer or compare with it. */
 export function readRequest(messages: readonly string[], diagram: ErDiagram) {
@@ -521,22 +603,13 @@ export function readRequest(messages: readonly string[], diagram: ErDiagram) {
 			.filter(({ statements }) => statements)
 			.flatMap(({ text }) => uniqueClauses(text))
 			.flatMap(({ clause, asksTo }) =>
-				[...clause.replaceAll(forms.referencedColumn, "").matchAll(forms.column)].flatMap(
-					({ groups }) => {
-						const entity = diagram.entities.find((candidate) =>
-							new RegExp(`^${entityPattern(candidate)}$`, "iu").test(
-								groups?.["owner"] ?? groups?.["table"] ?? "",
-							),
-						);
-						const field = entity?.fields.find(({ name }) =>
-							new RegExp(`^${namePattern(name)}$`, "iu").test(
-								groups?.["named"] ?? groups?.["bare"] ?? "",
-							),
-						);
-						return entity && field ? [{ entity, field, asksTo }] : [];
-					},
-				),
+				columnsNamed(clause, diagram, forms).map((column) => ({ ...column, asksTo })),
 			),
+		nonuniqueKeys: nonuniqueKeys(messages, read, diagram, forms),
+		statesNonunique: sentences.some(
+			({ text, statements }) => statements && NONUNIQUE.test(withNonunique(text)),
+		),
+		statesCounts: sentences.some(({ statements }) => statements && statements.length > 0),
 		keepsForeignKey: sentences.some(({ text }) => forms.keepsForeignKey.test(text)),
 	};
 }
@@ -748,7 +821,10 @@ export function statedKeys(messages: readonly string[], diagram: ErDiagram): rea
 		(message, index) =>
 			!read[index] ||
 			sentencesIn(message, forms.entity).some(
-				(text) => !forms.request.test(text) && forms.isAboutKeys(text),
+				(text) =>
+					!forms.request.test(text) &&
+					forms.isAboutKeys(text) &&
+					(!NONUNIQUE.test(withNonunique(text)) || /\b(?:primary|pk|composite)\b/iu.test(text)),
 			),
 	);
 	const isNamed = (name: string, pattern: string) => new RegExp(`^${pattern}$`, "iu").test(name);

@@ -98,38 +98,64 @@ function allFields(entity: ErEntity): string {
 const columnName = (entity: ErEntity, field: ErField) =>
 	plainText(`${erEntityName(entity)}.${field.name}`);
 
+const entityOf = (diagram: ErDiagram, end: string) =>
+	diagram.entities.find(({ id }) => id === parseErEnd(end).entity);
+
+/** The foreign key that joins one end of a relationship to the other, when it is clear which. */
+function foreignKeyAt(diagram: ErDiagram, end: string, other: string): ErField | undefined {
+	const [entity, referenced] = [entityOf(diagram, end), entityOf(diagram, other)];
+	const { field: named } = parseErEnd(end);
+	const { field: otherNamed } = parseErEnd(other);
+	const keys = entity?.fields.filter(({ fk }) => fk) ?? [];
+	if (named !== undefined) {
+		const otherIsKey = referenced?.fields.some(
+			({ name, fk }) => fk && otherNamed !== undefined && erNameKey(name) === erNameKey(otherNamed),
+		);
+		return otherIsKey ? undefined : keys.find(({ name }) => erNameKey(name) === erNameKey(named));
+	}
+	const joined = diagram.relationships.filter((relationship) =>
+		[relationship.from, relationship.to].some((side) => entityOf(diagram, side) === entity),
+	);
+	const isOnlyKey =
+		keys.length === 1 && joined.length === 1 && !referenced?.fields.some(({ fk }) => fk);
+	return isOnlyKey ? keys[0] : undefined;
+}
+
 /** The foreign key at one end that is unique although that end is drawn with many rows. */
 function uniqueKeyAtMany(diagram: ErDiagram, { from, to, ...drawn }: ErRelationship) {
-	const entityOf = (end: string) =>
-		diagram.entities.find(({ id }) => id === parseErEnd(end).entity);
-	const keyAt = (end: string, other: string): ErField | undefined => {
-		const [entity, referenced] = [entityOf(end), entityOf(other)];
-		const { field: named } = parseErEnd(end);
-		const { field: otherNamed } = parseErEnd(other);
-		const keys = entity?.fields.filter(({ fk }) => fk) ?? [];
-		// Two unique keys in one table are often meant as one constraint on the pair.
-		if (keys.filter(({ unique }) => unique).length > 1) return undefined;
-		if (named !== undefined) {
-			const otherIsKey = referenced?.fields.some(
-				({ name, fk }) =>
-					fk && otherNamed !== undefined && erNameKey(name) === erNameKey(otherNamed),
-			);
-			return otherIsKey ? undefined : keys.find(({ name }) => erNameKey(name) === erNameKey(named));
-		}
-		const joined = diagram.relationships.filter((relationship) =>
-			[relationship.from, relationship.to].some((side) => entityOf(side) === entity),
-		);
-		const isOnlyKey =
-			keys.length === 1 && joined.length === 1 && !referenced?.fields.some(({ fk }) => fk);
-		return isOnlyKey ? keys[0] : undefined;
-	};
 	const [end, other, cardinality] = isPlural(drawn.fromCardinality)
 		? [from, to, drawn.fromCardinality]
 		: [to, from, drawn.toCardinality];
-	const [entity, field] = [entityOf(end), keyAt(end, other)];
-	return entity && field && isPlural(cardinality) && isUniqueColumn(entity, field)
+	const [entity, field] = [entityOf(diagram, end), foreignKeyAt(diagram, end, other)];
+	// Two unique keys in one table are often meant as one constraint on the pair.
+	const uniqueKeys = entity?.fields.filter(({ fk, unique }) => fk && unique) ?? [];
+	return entity &&
+		field &&
+		uniqueKeys.length < 2 &&
+		isPlural(cardinality) &&
+		isUniqueColumn(entity, field)
 		? { entity, field, cardinality }
 		: undefined;
+}
+
+/** Says that a key the user wants non-unique does not enforce the single row drawn at its end. */
+function nonuniqueKeyNote(
+	diagram: ErDiagram,
+	{ from, to, fromCardinality, toCardinality }: ErRelationship,
+	nonunique: readonly { readonly field: ErField }[],
+): string | undefined {
+	for (const [end, other, cardinality] of [
+		[from, to, fromCardinality],
+		[to, from, toCardinality],
+	] as const) {
+		const [holder, referenced] = [entityOf(diagram, end), entityOf(diagram, other)];
+		const field = foreignKeyAt(diagram, end, other);
+		if (!holder || !referenced || !field || isPlural(cardinality)) continue;
+		if (isUniqueColumn(holder, field) || !nonunique.some((key) => key.field === field)) continue;
+		const [row, one] = [plainText(erEntityName(holder)), plainText(erEntityName(referenced))];
+		return `Note: ${columnName(holder, field)} is not unique, as you asked, so the key alone does not stop two ${row} rows from sharing one ${one}. The diagram shows ${rowCount(cardinality)} ${row} per ${one}.`;
+	}
+	return undefined;
 }
 
 function uniqueKeyWarning(
@@ -162,6 +188,20 @@ function savedUniqueness(
 		? `${column} is still unique, because it is the whole primary key.${key}`
 		: `${column} has no unique constraint now.${key}`;
 }
+
+/** The keys that are unique in the saved diagram although the user said they are not. */
+const savedUniqueAgainst = (
+	nonunique: ReturnType<typeof readRequest>["nonuniqueKeys"],
+): readonly string[] => [
+	...new Set(
+		nonunique
+			.filter(({ entity, field }) => isUniqueColumn(entity, field))
+			.map(
+				({ entity, field }) =>
+					`You asked for ${columnName(entity, field)} not to be unique, but it is ${field.unique ? "unique in the saved diagram" : "the whole primary key, which is always unique"}.`,
+			),
+	),
+];
 
 const correctedKeyMessages = (issues: unknown): readonly string[] =>
 	(Array.isArray(issues) ? issues : []).flatMap((issue: unknown) =>
@@ -286,7 +326,11 @@ export function erReply(
 				: `${line(to, from, drawn.from)}\n${line(from, to, drawn.to)}`,
 			...(note ? [note] : []),
 		];
-		return { facts, warnings: warning ? [warning] : [] };
+		const keyNote =
+			user.statesNonunique || user.statesCounts
+				? nonuniqueKeyNote(diagram, relationship, user.nonuniqueKeys)
+				: undefined;
+		return { facts, warnings: [warning, keyNote].filter((text) => text !== undefined) };
 	});
 	// The first diagram has no earlier key the user could have seen change.
 	const correctedKeys =
@@ -302,6 +346,7 @@ export function erReply(
 			.filter(({ fields }) => fields.length > 1)
 			.map(allFields),
 		...user.uniqueKeys.flatMap((key) => savedUniqueness(key, user.keepsForeignKey) ?? []),
+		...(user.statesNonunique ? savedUniqueAgainst(user.nonuniqueKeys) : []),
 		...compositeKeys(diagram, request),
 		...told.flatMap(({ facts, warnings }) =>
 			told.length <= MAX_RELATIONSHIPS_TOLD ? [...facts, ...warnings] : warnings,
