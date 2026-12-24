@@ -5,6 +5,7 @@ import {
 	FLOWCHART_ZONE_KINDS,
 	FlowchartNodeColorSchema,
 	FlowchartNodePositionSchema,
+	FlowchartRequestedShapeSchema,
 } from "./diagram-schemas";
 
 export const FLOWCHART_DIRECTIONS = ["TB", "LR"] as const;
@@ -34,6 +35,7 @@ const FlowchartDocumentNodeDetailsSchema = Schema.Struct({
 	label: Label,
 	note: Schema.optionalKey(Schema.NonEmptyString),
 	shape: Schema.optionalKey(Schema.Literals([...FLOWCHART_NODE_SHAPES, "diamond"])),
+	requestedShape: Schema.optionalKey(FlowchartRequestedShapeSchema),
 	icon: Schema.optionalKey(FlowchartNodeIconSchema),
 	group: Schema.optionalKey(Schema.NonEmptyString),
 	lane: Schema.optionalKey(Schema.NonEmptyString),

@@ -44,6 +44,10 @@ export const FLOWCHART_NODE_SHAPES = ["database", "queue", "document", "storage"
 export const FlowchartNodeShapeSchema = Schema.Literals(FLOWCHART_NODE_SHAPES);
 export type FlowchartNodeShape = typeof FlowchartNodeShapeSchema.Type;
 
+export const FLOWCHART_REQUESTED_SHAPES = ["rectangle", "oval", "diamond"] as const;
+export const FlowchartRequestedShapeSchema = Schema.Literals(FLOWCHART_REQUESTED_SHAPES);
+export type FlowchartRequestedShape = typeof FlowchartRequestedShapeSchema.Type;
+
 export const FLOWCHART_NODE_COLORS = {
 	red: { stroke: "#dc2626", fill: "#fee2e2" },
 	orange: { stroke: "#ea580c", fill: "#ffedd5" },
@@ -134,7 +138,7 @@ export interface FlowchartValidationIssue extends Schema.Schema.Type<
 	typeof FlowchartValidationIssue
 > {}
 
-const FlowchartNodeKindSchema = Schema.Literals(["start", "process", "decision", "end"]);
+export const FlowchartNodeKindSchema = Schema.Literals(["start", "process", "decision", "end"]);
 
 export const FlowchartNodePositionSchema = Schema.Struct({ x: Schema.Finite, y: Schema.Finite });
 
@@ -144,6 +148,7 @@ export const FlowchartNode = Schema.Struct({
 	group: Schema.optional(NonEmptyString),
 	lane: Schema.optional(NonEmptyString),
 	shape: Schema.optional(FlowchartNodeShapeSchema),
+	requestedShape: Schema.optional(FlowchartRequestedShapeSchema),
 	icon: Schema.optional(DiagramIconRef),
 	color: Schema.optional(FlowchartNodeColorSchema),
 	metadata: withDefault(Metadata, {}),

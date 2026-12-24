@@ -5,6 +5,7 @@ import {
 	FLOWCHART_NODE_COLORS,
 	type FlowchartDiagram,
 	type FlowchartNodeShape,
+	type FlowchartRequestedShape,
 } from "./document/diagram-schemas";
 
 const SHAPES: Readonly<Record<FlowchartNodeShape, CanvasShapeKind>> = {
@@ -14,19 +15,27 @@ const SHAPES: Readonly<Record<FlowchartNodeShape, CanvasShapeKind>> = {
 	storage: "bucket",
 };
 
+const REQUESTED_SHAPES: Readonly<Record<FlowchartRequestedShape, CanvasShapeKind>> = {
+	rectangle: "rectangle",
+	oval: "ellipse",
+	diamond: "diamond",
+};
+
 export function renderFlowchartDiagram(diagram: FlowchartDiagram): CanvasSpec {
 	const graph: GraphInput = {
 		nodes: diagram.nodes.map((node) => ({
 			id: node.id,
 			label: node.label,
 			kind: node.kind,
-			shape: node.shape
-				? SHAPES[node.shape]
-				: node.kind === "decision"
-					? "diamond"
-					: node.kind === "start" || node.kind === "end"
-						? "ellipse"
-						: "rectangle",
+			shape: node.requestedShape
+				? REQUESTED_SHAPES[node.requestedShape]
+				: node.shape
+					? SHAPES[node.shape]
+					: node.kind === "decision"
+						? "diamond"
+						: node.kind === "start" || node.kind === "end"
+							? "ellipse"
+							: "rectangle",
 			...(node.description ? { description: node.description } : {}),
 			...(node.group ? { group: node.group } : {}),
 			...(node.lane ? { lane: node.lane } : {}),

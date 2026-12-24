@@ -20,11 +20,12 @@ export function flowchartDocumentFromDiagram(diagram: FlowchartDiagram): Flowcha
 				const shape = node.shape ?? (diamond ? "diamond" : undefined);
 				return [
 					node.id,
-					node.description || shape || node.icon || node.lane
+					node.description || shape || node.requestedShape || node.icon || node.lane
 						? {
 								label: node.label,
 								...(node.description ? { note: node.description } : {}),
 								...(shape ? { shape } : {}),
+								...(node.requestedShape ? { requestedShape: node.requestedShape } : {}),
 								...(node.icon ? { icon: node.icon.slug } : {}),
 								...(node.lane ? { lane: node.lane } : {}),
 							}

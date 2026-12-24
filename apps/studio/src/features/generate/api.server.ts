@@ -454,8 +454,8 @@ export const generateDiagram = Effect.fn("playground.generate")(function* (bound
 	}
 	const scene = inlineArtifact(buildResult.artifact, "scene");
 	const excalidraw = inlineArtifact(buildResult.artifact, "excalidraw");
-	// A flowchart's node colors and diamonds are in its document, and its drawing is never patched:
-	// what styles are left (an edge color, a text color, another shape) is reported, not drawn.
+	// A flowchart's node colors and requested shapes are in its document, and its drawing is never
+	// patched: what styles are left (an edge color, a text color, a circle) is reported, not drawn.
 	const unstyled: GenerateWarning[] =
 		type === "flowchart" && candidate.styles?.length
 			? [
@@ -464,7 +464,7 @@ export const generateDiagram = Effect.fn("playground.generate")(function* (bound
 						severity: "warning",
 						stage: "input",
 						ref: { kind: "request", path: "styles" },
-						message: `A flowchart draws node colors and diamonds only, so ${Arr.join(
+						message: `A flowchart draws node colors, rectangles, ovals and diamonds only, so ${Arr.join(
 							Arr.map(candidate.styles, (style) =>
 								Str.concat(
 									Arr.join(

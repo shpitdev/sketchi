@@ -5,6 +5,7 @@ import {
 	FLOWCHART_ZONE_KINDS,
 	FlowchartNodeColorSchema,
 	FlowchartNodePositionSchema,
+	FlowchartRequestedShapeSchema,
 	FLOWCHART_MAX_EDGES,
 } from "./document/diagram-schemas";
 import {
@@ -34,6 +35,7 @@ const NodeChangeSchema = Schema.Struct({
 	label: Schema.optionalKey(Label),
 	note: Schema.optionalKey(Schema.NullOr(Schema.NonEmptyString)),
 	shape: Schema.optionalKey(Schema.NullOr(Schema.Literals([...FLOWCHART_NODE_SHAPES, "diamond"]))),
+	requestedShape: Schema.optionalKey(Schema.NullOr(FlowchartRequestedShapeSchema)),
 	icon: Schema.optionalKey(FlowchartNodeIconSchema),
 	group: Schema.optionalKey(Schema.NullOr(Schema.NonEmptyString)),
 	lane: Schema.optionalKey(Schema.NullOr(Schema.NonEmptyString)),
@@ -210,6 +212,7 @@ function mergeNode(
 		return typeof current === "string" ? change : { ...current, label: change };
 	}
 	const merged: Record<string, unknown> = { ...flowchartNodeDetails(current) };
+	if (change.shape !== undefined) delete merged["requestedShape"];
 	for (const [key, value] of Object.entries(change)) {
 		if (value === null && key !== "icon") delete merged[key];
 		else merged[key] = value;
@@ -348,7 +351,16 @@ function mergeChanges(left: unknown, right: unknown): unknown {
 	return typeof left === "string" && typeof right === "string" ? left : merged;
 }
 
-const NODE_DETAIL_FIELDS = new Set(["label", "note", "shape", "icon", "color", "group", "lane"]);
+const NODE_DETAIL_FIELDS = new Set([
+	"label",
+	"note",
+	"shape",
+	"requestedShape",
+	"icon",
+	"color",
+	"group",
+	"lane",
+]);
 
 // Models often write an inserted node flat, as { id, label, … }. { id } alone names a node the
 // edits already declared, which has no node value of its own here.

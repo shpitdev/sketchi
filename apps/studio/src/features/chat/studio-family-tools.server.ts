@@ -46,7 +46,6 @@ function makeStudioFamilyTool(
 		readonly turn: StudioBuildTurn;
 		readonly logos: readonly OfferedLogo[];
 		readonly request: string;
-		readonly userMessages: string;
 	},
 ) {
 	return Effect.gen(function* () {
@@ -76,7 +75,6 @@ export const makeStudioFamilyTools = Effect.fn("playground.chat.familyTools")(fu
 	readonly turn: StudioBuildTurn;
 	readonly logos: readonly OfferedLogo[];
 	readonly request: string;
-	readonly userMessages: string;
 }) {
 	const entries = yield* Effect.forEach(
 		Arr.sort(

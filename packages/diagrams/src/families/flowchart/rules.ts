@@ -46,6 +46,9 @@ export const FLOWCHART_RULES = {
 	documentRoles: (_source: RuleSource) =>
 		'Roles come from edges: question labels are decisions. Keep every stated "X before Y" or "X then Y" connection and branch rejoin; a branch with no stated next step ends at its last step, with no onward arrow or closing node.',
 
+	documentRequestedShape: (source: RuleSource) =>
+		`When ${source} asks for a node as a rectangle, oval or diamond, set its requestedShape and keep it in every later version; set it on no other node. shape: "diamond" only marks a decision that is not a question.`,
+
 	documentNodeDetails:
 		'A node is "Label", or { "label", "note"?, "shape"? } when it has a subtitle or a shape; give every database, queue, bucket and file its shape.',
 	documentEdgeLabels: (source: RuleSource) =>

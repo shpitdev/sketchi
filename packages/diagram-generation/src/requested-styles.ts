@@ -11,6 +11,13 @@ import { Result, Schema, Predicate } from "effect";
 
 const DIAGRAM_STYLE_SHAPES = ["rectangle", "diamond", "ellipse", "circle"] as const;
 
+const REQUESTED_SHAPES = {
+	rectangle: "rectangle",
+	diamond: "diamond",
+	ellipse: "oval",
+	circle: undefined,
+} as const;
+
 const HexColor = Schema.String.check(Schema.isPattern(/^#[0-9a-fA-F]{6}$/u));
 
 export const DiagramStyle = Schema.Struct({
@@ -86,25 +93,25 @@ export function flowchartStylesAsNodeColors(
 	const rest: DiagramStyle[] = [];
 	for (const style of styles) {
 		const color = style.strokeColor ?? style.fillColor;
-		const diamond = style.shape === "diamond";
+		const requestedShape = style.shape && REQUESTED_SHAPES[style.shape];
 		const kept: string[] = [];
 		for (const target of style.targets) {
 			const found = resolveFlowchartReference(target, declared);
 			const current = found ? nodes[found.id] : undefined;
-			if (!found || current === undefined || (!color && !diamond)) {
+			if (!found || current === undefined || (!color && !requestedShape)) {
 				kept.push(target);
 				continue;
 			}
 			nodes[found.id] = {
 				...flowchartNodeDetails(current),
 				...(color ? { color: paletteColor(color) } : {}),
-				...(diamond ? { shape: "diamond" as const } : {}),
+				...(requestedShape ? { requestedShape } : {}),
 			};
 		}
 		const moved = style.targets.filter((target) => !kept.includes(target));
 		const leftover = {
 			...(style.textColor ? { textColor: style.textColor } : {}),
-			...(style.shape && !diamond ? { shape: style.shape } : {}),
+			...(style.shape && !requestedShape ? { shape: style.shape } : {}),
 		};
 		if (kept.length > 0) rest.push(DiagramStyle.make({ ...style, targets: kept }));
 		if (moved.length > 0 && Object.keys(leftover).length > 0)
