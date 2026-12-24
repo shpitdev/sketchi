@@ -13,10 +13,11 @@ import {
 import { Predicate } from "effect";
 
 import { arrowsUnderRings, withLabelsClear, withLabelsOnArrows } from "./arrow-labels";
-import { overlaps } from "./clear-label-place";
+import { isTightTo, overlaps } from "./clear-label-place";
 import {
 	type ConnectorEnd,
 	crosses,
+	crowdsLabel,
 	crossings,
 	type Ends,
 	followedRoute,
@@ -32,6 +33,7 @@ import {
 	isSameRoute,
 	LONGEST_DETOUR,
 	reattachedRoute,
+	RINGED_STUB,
 	ringedRoute,
 	type Route,
 	routeAround,
@@ -432,6 +434,22 @@ const clearAmongRings =
 		!labels.some((label) => crosses(lineOf(points), label)) &&
 		hasRoomForRings(points, ends, around, rings.ends);
 
+const RING_SIZE = 12;
+
+/** Whether a route or its rings leave too little space beside other arrows' labels. */
+const crowdsLabels = (route: Route, { middlesOn }: RingsAround, labels: readonly Box[]) => {
+	const line = lineOf(route);
+	const rings = middlesOn(route).map(({ x, y }) => ({
+		height: RING_SIZE,
+		width: RING_SIZE,
+		x: x - RING_SIZE / 2,
+		y: y - RING_SIZE / 2,
+	}));
+	return labels.some(
+		(label) => crowdsLabel(line, label) || rings.some((ring) => isTightTo(label, ring)),
+	);
+};
+
 /** The labels of a drawing's other arrows. */
 const otherLabelBoxes = (scene: DrawingScene, { id }: SceneElement): readonly Box[] =>
 	scene.elements.flatMap((element) => {
@@ -523,7 +541,7 @@ function routeOffLines(
 /**
  * A clear way without a long detour that crosses none of `siblings` more. It crosses fewer lines and
  * costs less than `drawn`. Where that runs on a ring or label or is too short for its rings, the way
- * may cross as many, and have shorter end runs.
+ * may cross as many, and have shorter end runs: the first of `endRuns` that gives one.
  */
 function routeCrossingFewer(
 	drawn: Route,
@@ -533,12 +551,13 @@ function routeCrossingFewer(
 	isClear: (points: Route) => boolean,
 	isOnMark: boolean,
 	extraLanes?: Lanes,
+	endRuns: readonly number[] = isOnMark ? [RINGED_STUB, FULL_MARKER_RUN] : [RINGED_STUB],
 ): Route | undefined {
 	const longest = routeLength(drawn) + LONGEST_DETOUR;
 	const crossedMost = mostCrossed(drawn, siblings);
 	const most = crossings(lineOf(drawn), around.lines) - (isOnMark ? 0 : 1);
-	const clearWay = (endRun?: number) =>
-		routeOnFreePorts(
+	for (const endRun of endRuns) {
+		const way = routeOnFreePorts(
 			ends,
 			around,
 			(points) =>
@@ -551,7 +570,9 @@ function routeCrossingFewer(
 			endRun,
 			extraLanes,
 		);
-	return clearWay() ?? (isOnMark ? clearWay(FULL_MARKER_RUN) : undefined);
+		if (way) return way;
+	}
+	return undefined;
 }
 
 /** Takes a relationship with a ring at both ends the longer way when it is too short for them. */
@@ -1584,9 +1605,13 @@ export function redrawnCopy(
 	return clear ? laidAlong(copy, clear, now) : drawn;
 }
 
+/** End runs for a copy with no other way, longest first. Under 40 px a marker is drawn smaller. */
+const SHORT_END_RUNS = [32, 28, 24, 21] as const;
+
 /**
  * A copied relationship still too short for its ring, drawn through a gap between another's label
- * and line; undefined where it is long enough, was put back in place or finds no such way.
+ * and line or with short end runs; undefined where it is long enough, was put back in place or
+ * finds no such way.
  */
 export function copyThroughGap(
 	scene: DrawingScene,
@@ -1603,8 +1628,12 @@ export function copyThroughGap(
 	const around = surroundingsOf(scene, copy, now);
 	const labels = otherLabelBoxes(scene, copy);
 	const isClear = clearAmongRings(ends, around, rings, labels);
+	const isClearOfLabels = (points: Route) =>
+		isClear(points) && !crowdsLabels(points, rings, labels);
 	const gaps = lanesBesideLabels(labels, around.lines);
-	const route = routeCrossingFewer(drawn, [], ends, around, isClear, true, gaps);
+	const route =
+		routeCrossingFewer(drawn, [], ends, around, isClear, true, gaps) ??
+		routeCrossingFewer(drawn, [], ends, around, isClearOfLabels, true, gaps, SHORT_END_RUNS);
 	return route && laidAlong(copy, route, now);
 }
 

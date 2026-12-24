@@ -60,7 +60,7 @@ const TOUCHING = 800;
 const CLEARANCE = 8;
 const DETOUR_PASSES = 4;
 /** The first run that shows an end's marker and an optional table's ring before the line turns. */
-const RINGED_STUB = 48;
+export const RINGED_STUB = 48;
 /** The shortest end run that shows a marker without a ring at its full size. */
 export const FULL_MARKER_RUN = 40;
 const BESIDE_LANES = 3;
@@ -435,6 +435,9 @@ function rowDoors(route: Route, [source, target]: Ends): Doors {
 	const arriving = doorAt(target, route.at(-1)!, route.at(-2)!);
 	return { arriving: arriving.sides, leaving: leaving.sides, ports: [leaving.at, arriving.at] };
 }
+
+/** Whether a line runs through a label or leaves too little space beside it. */
+export const crowdsLabel = (line: Line, label: Box) => crosses(line, grown(label, LEVEL_LABEL_GAP));
 
 /** Where a route may run between its ends: upright lanes by their x, level ones by their y. */
 export interface Lanes {
