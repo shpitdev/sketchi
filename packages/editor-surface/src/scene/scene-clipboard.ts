@@ -5,6 +5,7 @@ import {
 } from "@sketchi/drawing/excalidraw";
 import { withNativeArrowLabels } from "@sketchi/drawing/svg";
 
+import { ringedEnds } from "./end-marks";
 import { withoutElements } from "./scene-edits";
 import { copiedIds } from "./scene-insert";
 import { type DrawingScene, ownerOf } from "./scene-elements";
@@ -63,9 +64,12 @@ export function clipboardDrawing(
 		selection.size === 0
 			? new Set(scene.elements.map(({ id }) => id))
 			: copiedIds(scene, selection);
+	const kept = new Set(ids);
+	for (const { ring, table } of ringedEnds(scene, ids))
+		if (!ids.has(table.id)) kept.delete(ring.id);
 	// Excalidraw would keep references to elements outside the copy pointing at nothing.
 	const copy = withNativeArrowLabels(
-		withoutElements(scene, new Set(scene.elements.flatMap(({ id }) => (ids.has(id) ? [] : [id])))),
+		withoutElements(scene, new Set(scene.elements.flatMap(({ id }) => (kept.has(id) ? [] : [id])))),
 	);
 	return {
 		count: copy.elements.filter((element) => ownerOf(copy, element) === undefined).length,

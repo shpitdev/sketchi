@@ -30,6 +30,7 @@ import {
 	roomAlong,
 	routeLength,
 } from "./connector-routes";
+import { ringedEnds } from "./end-marks";
 import {
 	fittedLabel,
 	fontSizeOf,
@@ -891,7 +892,7 @@ export function withoutElements(scene: DrawingScene, gone: ReadonlySet<string>):
 	};
 }
 
-/** Everything unlocked that deleting these takes with it: frame members, connectors and labels. */
+/** Everything unlocked that deleting these takes with it: frame members, connectors, labels and rings. */
 export function deletedWith(
 	scene: DrawingScene,
 	selected: ReadonlySet<string>,
@@ -906,7 +907,9 @@ export function deletedWith(
 			? [element.id]
 			: [],
 	);
-	return editedWith(scene, new Set([...ids, ...attached]));
+	const gone = editedWith(scene, new Set([...ids, ...attached]));
+	const rings = ringedEnds(scene, gone).map(({ ring }) => ring.id);
+	return editedWith(scene, new Set([...gone, ...rings]));
 }
 
 export const deleteElements = (scene: DrawingScene, selected: ReadonlySet<string>) =>

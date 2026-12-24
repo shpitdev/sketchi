@@ -16,6 +16,7 @@ import {
 	withArrowListed,
 } from "./attached-arrows";
 import { labelAnchor } from "./connector-routes";
+import { ringedEnds, withRingsOnCopies } from "./end-marks";
 import { isPutByHand } from "./label-places";
 import { takenIds, unusedId, withAdded, withParts } from "./scene-edits";
 import {
@@ -147,6 +148,34 @@ function withPutBackLabel(
 	return withLabelsClear(withLabelsOnArrows(scene, new Map([[copy.id, copy]])), before, arrowIds);
 }
 
+/**
+ * Puts each ring copied without its table back in that table's group, or leaves it out when the
+ * copy of its arrow does not join the table again.
+ */
+function withRingsRegrouped(
+	copies: readonly SceneElement[],
+	from: DrawingScene,
+	ids: ReadonlyMap<string, string>,
+) {
+	const arrows = new Map(copies.filter(isArrow).map((arrow) => [arrow.id, arrow]));
+	const rejoining = new Map<string, SceneElement | undefined>();
+	for (const { arrowId, end, ring, table } of ringedEnds(from, new Set(ids.keys()))) {
+		const ringId = ids.get(ring.id);
+		if (ringId === undefined || ids.has(table.id)) continue;
+		const arrow = arrows.get(ids.get(arrowId)!);
+		const isJoined = arrow && bindingOf(arrow, end)?.elementId === table.id;
+		rejoining.set(ringId, isJoined ? ring : undefined);
+	}
+	return {
+		copies: copies.flatMap((copy) => {
+			if (!rejoining.has(copy.id)) return [copy];
+			const ring = rejoining.get(copy.id);
+			return ring ? [{ ...copy, groupIds: groupIdsOf(ring) }] : [];
+		}),
+		regrouped: new Set(rejoining.keys()),
+	};
+}
+
 export interface Inserted {
 	readonly ids: readonly string[];
 	readonly scene: DrawingScene;
@@ -185,7 +214,7 @@ export function insertFragment(
 		if (elementId !== undefined) return { ...binding, elementId };
 		return keepsOriginals && isHere(binding.elementId) ? binding : null;
 	};
-	const copies = fragment.elements.map((element): SceneElement => {
+	const renamedCopies = fragment.elements.map((element): SceneElement => {
 		const id = ids.get(element.id)!;
 		const { fileId } = element;
 		const containerId = containerIdOf(element);
@@ -220,6 +249,10 @@ export function insertFragment(
 		return changed(element, fields);
 	});
 
+	const { copies, regrouped } = from
+		? withRingsRegrouped(renamedCopies, from, ids)
+		: { copies: renamedCopies, regrouped: new Set<string>() };
+
 	const withPastedNames = (drawing: DrawingScene) =>
 		replaced(drawing, (element) => {
 			const id = ids.get(element.id);
@@ -251,8 +284,11 @@ export function insertFragment(
 			shapes,
 		);
 	}
+	if (from) next = withRingsOnCopies(next, from, ids, new Set(rejoined.keys()));
 	return {
-		ids: copies.filter((copy) => ownerOf(next, copy) === undefined).map(({ id }) => id),
+		ids: copies.flatMap((copy) =>
+			ownerOf(next, copy) === undefined && !regrouped.has(copy.id) ? [copy.id] : [],
+		),
 		scene: next,
 	};
 }
