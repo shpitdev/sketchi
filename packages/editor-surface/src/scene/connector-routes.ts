@@ -54,6 +54,8 @@ const CROSSING = 16_000;
 const MEETING = 400;
 const POINT_COST = 60;
 const HUGGING = 300;
+/** The most a copy may grow to keep off the lines beside it: what crossing one costs. */
+export const LONGEST_DETOUR = HUGGING;
 const TOUCHING = 800;
 const CLEARANCE = 8;
 const DETOUR_PASSES = 4;

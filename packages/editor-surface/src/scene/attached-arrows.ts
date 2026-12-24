@@ -26,11 +26,13 @@ import {
 	type Line,
 	lineOf,
 	isSameRoute,
+	LONGEST_DETOUR,
 	reattachedRoute,
 	ringedRoute,
 	type Route,
 	routeAround,
 	routeBetween,
+	routeLength,
 	routeOnFreePorts,
 	routesOnRows,
 	sharesRun,
@@ -430,6 +432,68 @@ const otherLabelBoxes = (scene: DrawingScene, { id }: SceneElement): readonly Bo
 		const label = isArrow(element) && element.id !== id && labelOf(scene, element.id);
 		return label ? [boxOf(label)] : [];
 	});
+
+/** The lines of the other arrows that join the same two shapes, either way round. */
+function linesBetweenSame(
+	scene: DrawingScene,
+	{ id }: SceneElement,
+	{ end, start }: Joined,
+	lines: Surroundings["lines"],
+): readonly Line[] {
+	const joined = [start?.id, end?.id];
+	return scene.elements.filter(isArrow).flatMap((other) => {
+		const line = lines.get(other.id);
+		const ends = ARROW_ENDS.map((at) => bindingOf(other, at)?.elementId);
+		const isSame = [ends, ends.toReversed()].some((pair) =>
+			pair.every((shapeId, index) => shapeId === joined[index]),
+		);
+		return line && isSame && other.id !== id ? [line] : [];
+	});
+}
+
+/** Whether two or more of these others join the same shapes with the same markers and label. */
+function isCopiedAgain(
+	scene: DrawingScene,
+	copy: SceneElement,
+	among: readonly SceneElement[],
+): boolean {
+	const saysOf = (arrow: SceneElement) =>
+		JSON.stringify([
+			...ARROW_ENDS.map((end) => bindingOf(arrow, end)?.elementId),
+			...ARROW_ENDS.map((end) => arrow[`${end}Arrowhead`]),
+			labelOf(scene, arrow.id)?.["text"],
+		]);
+	const says = saysOf(copy);
+	const others = among.filter((other) => isArrow(other) && other.id !== copy.id);
+	return others.filter((other) => saysOf(other) === says).length > 1;
+}
+
+/** How often a route crosses the one of these lines it crosses most. */
+const mostCrossed = (points: Route, siblings: readonly Line[]) =>
+	Math.max(0, ...siblings.map((line) => crossings(lineOf(points), new Map([["", line]]))));
+
+/**
+ * A clear way that costs less than `drawn` without a long detour and crosses none of these lines,
+ * or none of them twice where there is no such way.
+ */
+function routeOffLines(
+	drawn: Route,
+	siblings: readonly Line[],
+	ends: Ends,
+	around: Surroundings,
+	isClear: (points: Route) => boolean,
+): Route | undefined {
+	const longest = routeLength(drawn) + LONGEST_DETOUR;
+	const crossingAtMost = (most: number) =>
+		routeOnFreePorts(
+			ends,
+			around,
+			(points) =>
+				mostCrossed(points, siblings) <= most && routeLength(points) <= longest && isClear(points),
+			drawn,
+		);
+	return crossingAtMost(0) ?? (mostCrossed(drawn, siblings) > 1 ? crossingAtMost(1) : undefined);
+}
 
 /** Takes a relationship with a ring at both ends the longer way when it is too short for them. */
 function withRoomForRings(
@@ -926,6 +990,60 @@ function placeLoopsClearOfRings(
 	});
 }
 
+/**
+ * Redraws a relationship copied more than once that a move brought across another between the same
+ * tables, where a clear way costs less. The first two that say the same stay as they followed.
+ */
+function placeRepeatsApart(
+	before: DrawingScene,
+	after: DrawingScene,
+	moved: ReadonlySet<string>,
+	placed: Map<string, SceneElement>,
+): void {
+	const repeats = after.elements.flatMap((old, index) => {
+		if (!moved.has(old.id) || !isSketchiMade(old) || !isRouted(old) || isCurved(old)) return [];
+		const now = joinedBy(after, old);
+		const isRepeat =
+			joinsTables(now) &&
+			!isHeld(after, old) &&
+			isCopiedAgain(after, old, after.elements.slice(0, index));
+		return isRepeat ? [{ arrow: placed.get(old.id) ?? old, now }] : [];
+	});
+	if (repeats.length === 0) return;
+	const next = replaced(after, (element) => placed.get(element.id) ?? element);
+	const [wereLines, lines] = [linesOf(before.elements), linesOf(next.elements)];
+	const rings = ringsByArrow(before);
+	for (const { arrow, now } of repeats) {
+		const { id } = arrow;
+		const [points, was] = [routeOf(arrow), wereLines.get(id)];
+		const siblings = linesBetweenSame(next, arrow, now, lines);
+		const wereSiblings = linesBetweenSame(before, arrow, joinedBy(before, arrow), wereLines);
+		const crossedBefore = was ? mostCrossed(was.points, wereSiblings) : 0;
+		if (mostCrossed(points, siblings) <= crossedBefore) continue;
+		const ends: Ends = [connectorEnd(now.start, NOWHERE), connectorEnd(now.end, NOWHERE)];
+		const around = {
+			boxes: avoidable(withoutEnds(obstaclesOf(after), now), ends),
+			lines: new Map([...lines].filter(([other]) => other !== id)),
+		};
+		const itsRings = rings.get(id);
+		const others = [...rings].flatMap(([other, { middles, middlesOn }]) => {
+			const line = lines.get(other);
+			return other === id ? [] : line ? middlesOn(line.points) : middles;
+		});
+		const isClear = clearAmongRings(
+			ends,
+			around,
+			{ ends: itsRings?.ends ?? NO_RINGS, middlesOn: itsRings?.middlesOn ?? (() => []), others },
+			otherLabelBoxes(next, arrow),
+		);
+		const route = routeOffLines(points, siblings, ends, around, isClear);
+		if (!route) continue;
+		const drawn = laidAlong(arrow, route, now);
+		placed.set(id, drawn);
+		lines.set(id, lineOf(routeOf(drawn)));
+	}
+}
+
 /** Carries each label somebody put on a bar its own message joins along with that bar. */
 function placeLabelsOnBars(
 	scene: DrawingScene,
@@ -995,6 +1113,7 @@ export function withArrowsFollowing(
 		if (!old.has(id)) old.set(id, elementById(after, id)!);
 		reshaped.add(id);
 	}
+	placeRepeatsApart(before, after, reshaped, placed);
 	for (const { arrow } of passedOver) {
 		const isRedrawn = placed.has(arrow.id) && placed.get(arrow.id) !== arrow;
 		if (!isRedrawn && !detours.has(arrow.id)) continue;
@@ -1163,37 +1282,6 @@ export function drawnBetween(
 	);
 }
 
-/** The lines of the other arrows that join the same two shapes, either way round. */
-function linesBetweenSame(
-	scene: DrawingScene,
-	{ id }: SceneElement,
-	{ end, start }: Joined,
-	lines: Surroundings["lines"],
-): readonly Line[] {
-	const joined = [start?.id, end?.id];
-	return scene.elements.filter(isArrow).flatMap((other) => {
-		const line = lines.get(other.id);
-		const ends = ARROW_ENDS.map((at) => bindingOf(other, at)?.elementId);
-		const isSame = [ends, ends.toReversed()].some((pair) =>
-			pair.every((shapeId, index) => shapeId === joined[index]),
-		);
-		return line && isSame && other.id !== id ? [line] : [];
-	});
-}
-
-/** Whether two or more of the other arrows join the same shapes with the same markers and label. */
-function isCopiedAgain(scene: DrawingScene, copy: SceneElement): boolean {
-	const saysOf = (arrow: SceneElement) =>
-		JSON.stringify([
-			...ARROW_ENDS.map((end) => bindingOf(arrow, end)?.elementId),
-			...ARROW_ENDS.map((end) => arrow[`${end}Arrowhead`]),
-			labelOf(scene, arrow.id)?.["text"],
-		]);
-	const says = saysOf(copy);
-	const others = scene.elements.filter((other) => isArrow(other) && other.id !== copy.id);
-	return others.filter((other) => saysOf(other) === says).length > 1;
-}
-
 /** Fits a copied arrow, drawn between `was`, to the shapes it joins now. */
 export function redrawnCopy(
 	scene: DrawingScene,
@@ -1221,10 +1309,10 @@ export function redrawnCopy(
 	if (!joinsTables(now) || isCurved(copy)) return drawn;
 	const isAmong = isAmongRings(routeOf(drawn), rings, around.lines);
 	const siblings =
-		!isAmong && isCopiedAgain(scene, copy) ? linesBetweenSame(scene, copy, now, around.lines) : [];
-	const weaves = (points: Route) =>
-		siblings.some((sibling) => crossings(lineOf(points), new Map([["", sibling]])) > 1);
-	if (!isAmong && !weaves(routeOf(drawn))) return drawn;
+		!isAmong && isCopiedAgain(scene, copy, scene.elements)
+			? linesBetweenSame(scene, copy, now, around.lines)
+			: [];
+	if (!isAmong && mostCrossed(routeOf(drawn), siblings) === 0) return drawn;
 	const isClear = clearAmongRings(after, around, rings, otherLabelBoxes(scene, copy));
 	const isPutBack = copy.id === original.id;
 	const onRows = isPutBack
@@ -1235,12 +1323,7 @@ export function redrawnCopy(
 		: [];
 	const clear = isAmong
 		? (onRows.find(isClear) ?? routeOnFreePorts(after, around, isClear))
-		: routeOnFreePorts(
-				after,
-				around,
-				(points) => isClear(points) && !weaves(points),
-				routeOf(drawn),
-			);
+		: routeOffLines(routeOf(drawn), siblings, after, around, isClear);
 	return clear ? laidAlong(copy, clear, now) : drawn;
 }
 
