@@ -1,5 +1,11 @@
 # @sketchi/cli
 
+## 0.45.0
+
+### Minor Changes
+
+- [#1034](https://github.com/shpitdev/sketchi/pull/1034) [`2209896`](https://github.com/shpitdev/sketchi/commit/2209896b727f60cbe14859348fd757b07b0abb1f) Thanks [@anandpant](https://github.com/anandpant)! - `sketchi generate`, `revise`, `canvas` and `export` accept `--format svg`. SVG files render locally and carry the fonts they need. PNGs are now drawn by Sketchi itself rather than by a bundled Excalidraw, and mono and sans text keep their own fonts. In files from `--format excalidraw` and canvases from `sketchi share`, arrow labels are attached to their arrows, so they stay editable and follow when you move a shape in Excalidraw; a label with no clear place on its arrow stays beside it.
+
 ## 0.44.0
 
 ### Minor Changes
