@@ -6,7 +6,7 @@ import { createId } from "@sketchi/observability";
 import { Cause, Effect, Predicate, Schema } from "effect";
 import { Response } from "effect/ai";
 
-import { erReply } from "./er-reply.server";
+import { joinsFewPairs } from "./er-reply.server";
 import { withStatedCardinalities } from "./sentence-cardinalities.server";
 import { removeExtraPrimaryKeys } from "./studio-build-policy.server";
 import {
@@ -42,10 +42,7 @@ export const editSavedErDiagram = Effect.fn("playground.chat.erEdit")(
 		if (!stored) return undefined;
 		const { spec: document, issues } = removeExtraPrimaryKeys(stored, userMessages);
 		const diagram = withStatedCardinalities(userMessages, normalizeEr(document));
-		if (!diagram) return undefined;
-		const operation = er.operation;
-		if (!erReply({ operation, result: { normalizedSpec: diagram } }, userMessages))
-			return undefined;
+		if (!diagram || !joinsFewPairs(diagram)) return undefined;
 
 		const spec = {
 			...document,
@@ -66,7 +63,7 @@ export const editSavedErDiagram = Effect.fn("playground.chat.erEdit")(
 				issues: [issue],
 			}),
 			ground: (input) => ({ input, issues }),
-			operation,
+			operation: er.operation,
 			turn,
 		});
 		const result = yield* execute({ spec });

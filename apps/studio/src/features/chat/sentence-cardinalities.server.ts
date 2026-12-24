@@ -139,7 +139,7 @@ function sentenceForms(diagram: ErDiagram) {
 	const renamed = String.raw`(?!${entity})${WORD}`;
 	const keepRequests = [
 		`(?:do not|don't) add (?:any )?(?:other|more|extra|new) ${PARTS}(?: (?:or|and) ${PARTS})*`,
-		String.raw`(?:keep|leave|preserve|retain) ${keptThings}(?: (?:unchanged|the same|as (?:is|they are))(?:,? as well as ${keptThings})?)?`,
+		String.raw`(?:keep|leave|preserve|retain) ${keptThings}(?: (?:unchanged|the same|as (?:is|they are))(?:(?:,? as well as|,(?: and)?) ${keptThings})?)?`,
 		keepForeignKey,
 		`(?:do not|don't) change ${keptThings}`,
 		`(?:do not|don't) (?:swap|change|move) the (?:visual )?(?:marker positions|markers|${PARTS})`,
@@ -315,6 +315,9 @@ const ASKS_FOR_WORDS =
 	/\?\s*$|\b(?:explain|describe|tell|write|give|list|suggest|recommend|compare|summari[sz]e|answer|provide|mention|what|why|how)\b/iu;
 const ABOUT_MARKS = /\b(?:marks?|markers?|circles?|bars?|visuals?|notation)\b/iu;
 
+export const asksForWords = (message: string): readonly string[] =>
+	sentencesIn(message, "(?!)").filter((sentence) => ASKS_FOR_WORDS.test(sentence));
+
 /** The parts of a sentence about a unique key, by what they ask to do with it. */
 const uniqueClauses = (sentence: string) =>
 	sentence
@@ -345,7 +348,7 @@ export function readRequest(messages: readonly string[], diagram: ErDiagram) {
 		: undefined;
 	return {
 		asks,
-		asksAboutMarks: asks.some((text) => ABOUT_MARKS.test(text)),
+		asksForMore: unread.some((text) => !ASKS_FOR_WORDS.test(text) && !ABOUT_MARKS.test(text)),
 		endsOf: (relationship: Pick<ErRelationship, "from" | "to">) => {
 			const [from, to] = [entityAt(diagram, relationship.from), entityAt(diagram, relationship.to)];
 			const stated = (statements: typeof read, marked?: boolean) =>

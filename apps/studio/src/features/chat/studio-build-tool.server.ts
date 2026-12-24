@@ -51,6 +51,7 @@ export interface StudioBuildTurn {
 			readonly open?: boolean;
 		};
 		readonly attempts: number;
+		readonly attempted?: StudioBuildOperation;
 		readonly rejected?: readonly BuildIssue[];
 		readonly trapped?: boolean;
 	}>;
@@ -58,14 +59,16 @@ export interface StudioBuildTurn {
 
 export interface StudioTurnOutcome {
 	readonly attempts: number;
+	/** The operation of the latest attempt. */
+	readonly attempted?: StudioBuildOperation;
 	readonly saved: boolean;
 	readonly rejected: readonly BuildIssue[];
 	readonly accepted?: { readonly operation: StudioBuildOperation; readonly result: object };
-	/** What replaces the model's text around a diagram whose ends Studio states itself. */
+	/** What replaces the model's text around an ER build. Only an accepted one has its own reply. */
 	readonly drawn?:
 		| {
 				readonly preamble: (text: string) => string;
-				readonly reply: (text: string) => string;
+				readonly reply?: (text: string) => string;
 		  }
 		| undefined;
 }
@@ -76,6 +79,7 @@ export function studioTurnOutcome(turn: StudioBuildTurn): Effect.Effect<StudioTu
 			attempts: value.attempts,
 			saved: value.accepted !== undefined,
 			rejected: value.rejected ?? [],
+			...(value.attempted ? { attempted: value.attempted } : {}),
 			...(value.accepted ? { accepted: value.accepted } : {}),
 		})),
 	);
@@ -240,6 +244,7 @@ export function makeStudioBuildToolExecutor<
 					yield* Ref.update(state, (value) => ({
 						...value,
 						attempts: value.attempts + 1,
+						attempted: options.operation,
 					}));
 					const checked = yield* observeCodeModeBoundary(
 						options.operation,
