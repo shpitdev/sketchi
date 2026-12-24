@@ -33,7 +33,7 @@ PR previews and staging bind the shared preview data, never production's, and ca
 
 The stack's `preview` stage owns these resources. It has no Workers and, like production,
 refuses any plan that deletes or replaces a resource; `infra:destroy` refuses it too. It deploys
-only from `main`, as the first job of `staging-deploy`, so no PR can change it. Staging and PR
+only from `main`, through `staging-deploy`, so no PR can change it. Staging and PR
 stages reference it with `.ref(..., { stage: "preview" })` and create no D1, bucket or pipeline of
 their own. Production-only settings stay off: icons doesn't open real Excalidraw library
 submissions, and Studio's daily icon draws are capped at 100.
@@ -60,7 +60,8 @@ For routing or rendering changes, replay the relevant scenarios against the Stud
 ## Cleanup
 
 Closing a PR or returning it to draft runs `infra:destroy` for its stage, which deletes the four
-Previews in a few seconds, and marks the preview comment `deleted`. The Workers and the shared
+Previews in a few seconds, and marks the preview comment `deleted`. It runs `main`'s code, not the
+PR's, so a PR whose install or stack is broken still gets cleaned up. The Workers and the shared
 preview data are untouched.
 
 Nothing retries a failed cleanup; dispatch `app-preview` with the PR number. Do the same after
@@ -76,9 +77,19 @@ links go to staging's Icons and Playground.
 `staging-deploy` runs on a push to `main` that changes `apps/`, `packages/`, `infra/`,
 `tools/build-config/` or a shared root build input. The CLI (`apps/cli/`), Markdown under `apps/`
 and `packages/`, `infra/README.md`, test directories, Vitest configs and `tsconfig.spec.json`
-alone do not trigger it. It deploys the shared preview data first, then staging. Both jobs deploy
-the tip of `main` at the time they start, so a late or re-run job never rolls staging back. A
-manual dispatch does the same and works only from `main`.
+alone do not trigger it.
+
+A push that changes `infra/` (other than its README) or the span schema deploys the shared preview
+data first, then staging, both from the pushed commit. Only that data job uses the `production`
+environment; other pushes deploy staging alone, with the `staging` token.
+
+Runs go one at a time, and an old or re-run one never rolls anything back: the data job skips when
+`main` has newer data changes, and the staging job skips when a newer `staging-deploy` run exists.
+Pushes that start no run, such as docs, CLI changes and the version PR's merge, don't cause a skip.
+
+To retry, dispatch `staging-deploy` from `main`; it deploys both the data and staging at the
+current commit. If a data deploy fails, retry it even when a later push has updated staging, because
+that push did not deploy the data.
 
 Like production, staging refuses any plan that deletes or replaces a resource, and
 `infra:destroy` and `alchemy dev` refuse the stage.

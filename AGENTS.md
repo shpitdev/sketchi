@@ -35,12 +35,12 @@ or schema and wording restatements. Prefer a lint rule or local check to a test 
 
 ## Delegated agents
 
-- Fable coordinates, reviews architecture and merges accepted PRs with `gh pr merge <n> --rebase --match-head-commit <sha>`; never squash. Fable does not implement. No agent spawns another Fable.
+- Fable coordinates and reviews architecture. Fable does not implement. No agent spawns another Fable.
+- The coordinator, whether or not it is Fable, merges accepted PRs with `gh pr merge <n> --rebase --match-head-commit <sha>`; never squash.
 - One primary routes work and reviews, integrates and reports to Fable. It does not implement product or test changes.
 - One fresh author per PR, in an isolated worktree. The author pushes, opens the PR to `main` and signs off the pushed head; authors never merge.
 - Use a fresh, read-only reviewer on a model the author did not use. Review against the PR base; try to break the change and see the tests fail. Return findings to the author once; the primary decides after recheck.
 - Messages between agents: at most five lines plus a file path.
-- Take production work and failed pre-deploy checks to Fable first.
 
 ## Proof
 
@@ -56,7 +56,7 @@ or schema and wording restatements. Prefer a lint rule or local check to a test 
 ## Deploy and release triggers
 
 - Merging to `main` never deploys production or publishes to npm. Each has its own manual workflow, dispatched from `main`: `app-production-deploy.yml` and `release.yml`.
-- A push to `main` that reaches a Worker app's build inputs or `infra/` deploys staging and the shared preview data (`staging-deploy.yml`). Root Markdown and `docs/` alone do not.
+- A push to `main` that reaches a Worker app's build inputs or `infra/` deploys staging (`staging-deploy.yml`), after the shared preview data if it changes `infra/` or the span schema. Root Markdown and `docs/` alone do not.
 - Every ready same-repository PR, stacked or not, gets previews (`app-preview.yml`); drafts and closed PRs lose theirs.
 - On `main`, `.changeset/` changes run `changesets.yml`, which prepares and merges the Version Packages PR and publishes nothing.
 - `release.yml` submits `npm publish` only for versions npm lacks, and for the CLI only when its version is also untagged; npm may require 2FA approval.

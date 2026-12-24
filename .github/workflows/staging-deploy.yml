@@ -37,14 +37,47 @@ env:
   NX_DAEMON: "false"
   NX_TUI: "false"
   DO_NOT_TRACK: "1"
+  # What the shared preview data is built from, as git pathspecs.
+  PREVIEW_DATA_PATHS: infra :!infra/README.md packages/observability/spans.schema.json
 
-# Both jobs check out the tip of `main` once they hold the deploy lock, not the commit that
-# started the run, so a queued or re-run older run can never roll staging back.
+# One run at a time, so a push that changes the data finishes before the next push's apps deploy.
+concurrency:
+  group: staging-deploy
+  cancel-in-progress: false
+  queue: max
+
+# Every job works from the commit that started the run. GitHub doesn't guarantee queue order and old
+# runs can be re-run, so each deploy first checks that nothing newer supersedes it.
 jobs:
+  changes:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      preview-data: ${{ steps.preview-data.outputs.changed }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Check whether the shared preview data needs a deploy
+        id: preview-data
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          read -r -a paths <<< "$PREVIEW_DATA_PATHS"
+          git fetch --no-tags --depth=1 origin "$BEFORE"
+          files="$(git diff --name-only "$BEFORE" "$GITHUB_SHA" -- "${paths[@]}")"
+          echo "changed=$([ -n "$files" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
   # The `preview` stage: the D1, artifacts bucket and span storage that staging and every PR
   # preview bind. No PR can change it, and it refuses any plan that deletes or replaces a resource.
   preview-data:
-    if: github.ref == 'refs/heads/main'
+    needs: changes
+    if: needs.changes.outputs.preview-data == 'true'
     runs-on: ubuntu-latest
     # Main-only, and its Alchemy token is the data-capable one; the `staging` token is not.
     environment: production
@@ -53,14 +86,31 @@ jobs:
       group: cloudflare-pipeline-bound-upload
       cancel-in-progress: false
       queue: max
+    outputs:
+      current: ${{ steps.freshness.outputs.current }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          ref: main
+
+      # Later app-only pushes don't count: their runs never deploy the data.
+      - name: Check that main has no newer preview data
+        id: freshness
+        run: |
+          set -euo pipefail
+          read -r -a paths <<< "$PREVIEW_DATA_PATHS"
+          git fetch --no-tags --depth=1 origin main
+          files="$(git diff --name-only "$GITHUB_SHA" FETCH_HEAD -- "${paths[@]}")"
+          if [ -n "$files" ]; then
+            echo "current=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::A newer push changed the preview data; its run deploys it."
+          else
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - uses: ./.github/actions/setup-workspace
+        if: steps.freshness.outputs.current == 'true'
 
       - name: Deploy the shared preview data with Alchemy
+        if: steps.freshness.outputs.current == 'true'
         env:
           ALCHEMY_STAGE: preview
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -72,8 +122,14 @@ jobs:
 
   # The `staging` stage: a Worker Preview named `staging` of each production Worker.
   staging:
-    needs: preview-data
+    needs: [changes, preview-data]
+    if: >-
+      !failure() && !cancelled() && needs.changes.result == 'success' &&
+      (needs.preview-data.result == 'skipped' || needs.preview-data.outputs.current == 'true')
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
     environment: staging
     timeout-minutes: 15
     concurrency:
@@ -81,13 +137,30 @@ jobs:
       cancel-in-progress: false
       queue: max
     steps:
+      # Compares runs, not commits: a docs or CLI push, or the version PR's merge, moves `main`
+      # without a run of its own, so this run still has to deploy.
+      - name: Check that no newer staging run exists
+        id: freshness
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          newest="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/staging-deploy.yml/runs?branch=main&per_page=20" --jq '[.workflow_runs[].run_number] | max // 0')"
+          if [ "$newest" -gt "$GITHUB_RUN_NUMBER" ]; then
+            echo "current=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Run #${newest} is newer; it deploys staging."
+          else
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          ref: main
+        if: steps.freshness.outputs.current == 'true'
 
       - uses: ./.github/actions/setup-workspace
+        if: steps.freshness.outputs.current == 'true'
 
       - name: Deploy staging with Alchemy
+        if: steps.freshness.outputs.current == 'true'
         env:
           ALCHEMY_STAGE: staging
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}

@@ -7,7 +7,7 @@ stage holds depends on its name:
 | Stage | Holds | Deployed by |
 | --- | --- | --- |
 | `production` | the production Workers, their data and custom domains; refuses any plan that deletes or replaces a resource | `app-production-deploy`, by manual dispatch from `main` only |
-| `preview` | only the data staging and every PR preview share: D1, the Studio artifacts bucket and span storage; protected like production | `staging-deploy`, before `staging`; never from a PR |
+| `preview` | only the data staging and every PR preview share: D1, the Studio artifacts bucket and span storage; protected like production | `staging-deploy`, before `staging`, on a push to `main` that changes this stack or the span schema, or by dispatch; never from a PR |
 | `staging` | a Worker Preview of each production Worker, running `main` and bound to the `preview` stage's data; protected like production | `staging-deploy`, on every push to `main` that reaches the apps or this stack, or by dispatch |
 | `pr-<number>` | a Worker Preview of each production Worker, bound to the `preview` stage's data | `app-preview`, on each push to a ready PR; destroyed when the PR closes or returns to draft |
 | anything else | its own copy of everything, suffixed with the stage, on workers.dev only | by hand |
