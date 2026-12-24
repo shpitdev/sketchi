@@ -342,6 +342,7 @@ export function erReply(
 		const entity = diagram.entities.find((candidate) => candidate.id === id);
 		return plainText(entity ? erEntityName(entity) : id);
 	};
+	const tellsCounts = relationships.length <= MAX_RELATIONSHIPS_TOLD;
 	const told = relationships.map(({ relationship, isOnlyOne, counted, marked, stated }) => {
 		const [from, to] = [nameAt(relationship.from), nameAt(relationship.to)];
 		const drawn = { from: relationship.fromCardinality, to: relationship.toCardinality };
@@ -378,6 +379,7 @@ export function erReply(
 			...(note ? [note] : []),
 		];
 		const keyNote =
+			tellsCounts ||
 			user.statesNonunique ||
 			user.statesCounts ||
 			user.uniqueKeys.some(({ asksTo }) => asksTo === "remove")
@@ -416,9 +418,7 @@ export function erReply(
 		...user.uniqueKeys.flatMap((key) => savedUniqueness(key, user.keepsForeignKey) ?? []),
 		...(user.statesNonunique ? savedUniqueAgainst(user.nonuniqueKeys) : []),
 		...compositeKeys(diagram, request),
-		...told.flatMap(({ facts, warnings }) =>
-			told.length <= MAX_RELATIONSHIPS_TOLD ? [...facts, ...warnings] : warnings,
-		),
+		...told.flatMap(({ facts, warnings }) => (tellsCounts ? [...facts, ...warnings] : warnings)),
 	].join("\n\n");
 
 	const isSpecific = user.isSpecific || statedRelationships([request]).length > 0;
