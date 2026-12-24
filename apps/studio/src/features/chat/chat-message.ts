@@ -3,7 +3,7 @@ import { Allow, parse } from "partial-json";
 import { isFailedToolResult, messageText } from "./studio-chat-request";
 
 export type ChatStatus = "ready" | "submitted" | "streaming" | "error";
-export interface ChatToolPart {
+interface ChatToolPart {
 	readonly type: `tool-${string}`;
 	readonly toolCallId: string;
 	readonly state: "input-streaming" | "input-available" | "output-available" | "output-error";

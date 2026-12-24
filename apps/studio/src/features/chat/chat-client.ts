@@ -7,6 +7,7 @@ import { Atom } from "effect/reactivity";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { deriveBuildState } from "./build-result";
 import { chatMessageViews, type ChatStatus } from "./chat-message";
+import { conversationTurns, turnsLeadingTo, type ContinuedTurns } from "./conversation-turns";
 import { messageText, studioChatRequestMessages } from "./studio-chat-request";
 
 interface StudioChatState {
@@ -14,12 +15,14 @@ interface StudioChatState {
 	readonly completed: ReadonlySet<string>;
 	readonly status: ChatStatus;
 	readonly error: string | undefined;
+	readonly continued: ContinuedTurns;
 }
 const emptyChat: StudioChatState = {
 	messages: [],
 	completed: new Set(),
 	status: "ready",
 	error: undefined,
+	continued: new Map(),
 };
 function applyChatEvent(
 	state: StudioChatState,
@@ -133,31 +136,58 @@ class StudioChatError extends Schema.TaggedError<
  */
 const chatRuntime = Atom.runtime(FetchHttpClient.layer);
 const state = Atom.make(emptyChat).pipe(Atom.keepAlive);
+const busy = (status: ChatStatus) => status === "submitted" || status === "streaming";
+/** The version the user picked from the conversation, or none to follow the newest. */
+const chosenVersion = Atom.make<string | undefined>(undefined).pipe(Atom.keepAlive);
+// Derived per state change; tool results and decoded builds are cached by
+// identity underneath, so a streamed token does not re-parse earlier diagrams.
+const messages = Atom.make((get) => {
+	const current = get(state);
+	return chatMessageViews(current.messages, current.completed);
+});
+const build = Atom.make((get) => {
+	const { continued, status } = get(state);
+	return deriveBuildState({
+		messages: get(messages),
+		busy: busy(status),
+		continued,
+		chosen: get(chosenVersion),
+	});
+});
 const send = chatRuntime
 	.fn<string | { readonly retry: true }>()((input, get) =>
 		Effect.gen(function* () {
 			let current = get(state);
 			if (current.status === "submitted" || current.status === "streaming") return;
 			let text: string;
-			if (typeof input === "string") text = input;
-			else {
+			let continues: string | undefined;
+			if (typeof input === "string") {
+				text = input;
+				const drawing = get(build);
+				if (drawing.shown !== drawing.current) continues = drawing.shown?.turn;
+			} else {
 				const index = current.messages.findLastIndex((message) => message.role === "user");
-				if (index < 0) return;
-				text = messageText(current.messages[index]);
+				const asked = current.messages[index];
+				if (!asked) return;
+				text = messageText(asked);
+				continues = current.continued.get(asked.id);
 				current = { ...current, messages: current.messages.slice(0, index) };
 			}
 			const runId = crypto.randomUUID();
-			const messages = [
-				...current.messages,
-				{ id: crypto.randomUUID(), role: "user" as const, content: text },
-			];
-			get.set(state, { ...current, messages, status: "submitted", error: undefined });
+			const turn = crypto.randomUUID();
+			const messages = [...current.messages, { id: turn, role: "user" as const, content: text }];
+			const continued = continues
+				? new Map([...current.continued, [turn, continues] as const])
+				: current.continued;
+			get.set(state, { ...current, messages, continued, status: "submitted", error: undefined });
+			get.set(chosenVersion, undefined);
+			const asked = turnsLeadingTo(conversationTurns(messages), continued, turn);
 			const payload: AgUiSchema.RunAgentInput = {
 				threadId: "studio",
 				runId,
 				tools: [],
 				context: [],
-				messages: studioChatRequestMessages(messages),
+				messages: studioChatRequestMessages(asked.flatMap((turn) => turn.messages)),
 			};
 			const request = yield* HttpClientRequest.post("/api/studio/chat").pipe(
 				HttpClientRequest.schemaBodyJson(AgUiSchema.RunAgentInput)(payload),
@@ -233,22 +263,15 @@ const stop = Atom.writable(
 		context.set(state, { ...current, status: "ready" });
 	},
 );
-const busy = (status: ChatStatus) => status === "submitted" || status === "streaming";
-// Derived per state change; tool results and decoded builds are cached by
-// identity underneath, so a streamed token does not re-parse earlier diagrams.
-const messages = Atom.make((get) => {
-	const current = get(state);
-	return chatMessageViews(current.messages, current.completed);
-});
-const build = Atom.make((get) => deriveBuildState(get(messages), busy(get(state).status)));
-
 export function useStudioChat() {
-	const { error, status } = useAtomValue(state);
+	const { continued, error, status } = useAtomValue(state);
 	return {
+		continued,
 		build: useAtomValue(build),
 		busy: busy(status),
 		error,
 		messages: useAtomValue(messages),
+		showVersion: useAtomSet(chosenVersion),
 		status,
 		stop: useAtomSet(stop),
 		submit: useAtomSet(send),
