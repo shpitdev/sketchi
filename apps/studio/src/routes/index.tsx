@@ -17,6 +17,7 @@ import { StudioHeader } from "@/components/studio-header";
 import { TooltipProvider } from "@sketchi/ui/components/tooltip";
 import { StudioComposer, StudioIntro, StudioStarters } from "@/features/chat/surface";
 import {
+	drawsOwnTitle,
 	isDiagramToolPart,
 	sceneDrawing,
 	type StudioBuildState,
@@ -121,7 +122,14 @@ function DrawingSheet({
 			<div className="studio__sheet sk-paper">
 				{shown || pending ? (
 					<header className="studio__sheet-head">
-						{shown ? <h2 title={shown.title}>{shown.title}</h2> : null}
+						{shown ? (
+							<h2
+								className={drawsOwnTitle(shown.scene) ? "sr-only" : undefined}
+								title={shown.title}
+							>
+								{shown.title}
+							</h2>
+						) : null}
 						{shown && shown !== current ? (
 							<p className="studio__sheet-older">
 								Version {shown.number}. Your next change starts from here.

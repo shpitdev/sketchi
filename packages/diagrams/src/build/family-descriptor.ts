@@ -6,7 +6,7 @@ import type { CoverageIssue } from "../families/request-coverage";
 import type { BuildIssue } from "./build-issue";
 import type { familyBuildPipeline } from "./family-build-pipeline";
 import type { DiagramCounts } from "./quality-report";
-import { writtenField, writtenName, type WrittenSpec } from "./written-parts";
+import { type NamedPart, writtenField, writtenName, type WrittenSpec } from "./written-parts";
 
 type CanvasNodeInput = Extract<CanvasInput["elements"][number], { readonly type: "node" }>;
 type CanvasRoles = Readonly<Record<string, (scene: CanvasInput, node: CanvasNodeInput) => boolean>>;
@@ -171,12 +171,14 @@ export function family<
 		coverage: familyCoverage,
 		studioInput: contracts.toolInput,
 		toolPart: `tool-${definition.docs.toolName}` as const,
-		/** Names of the parts in a call's input, also while the model is still writing it. */
-		toolLabels: (input: unknown): readonly string[] => {
+		/** The named parts in a call's input, also while the model is still writing it. */
+		namedParts: (input: unknown): readonly NamedPart[] => {
 			const spec = writtenField(input, "spec");
-			return Predicate.isObject(spec)
-				? definition.writtenParts(spec).flatMap((part) => writtenName(part) ?? [])
-				: [];
+			if (!Predicate.isObject(spec)) return [];
+			return definition.writtenParts(spec).flatMap((part) => {
+				const name = writtenName(part);
+				return name === undefined ? [] : [{ name, part }];
+			});
 		},
 		counts: definition.canonical.counts,
 		prepare: build.prepare,

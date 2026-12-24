@@ -1,3 +1,4 @@
+import type { NamedPart } from "@sketchi/diagrams/build/written-parts";
 import type {
 	FlowchartDocument,
 	FlowchartDocumentNode,
@@ -79,6 +80,12 @@ export function flowchartChanges(
 		...(before.direction === after.direction
 			? []
 			: [changed(after.direction === "LR" ? "Runs left to right" : "Runs top to bottom")]),
+		...(Boolean(before.curved) === Boolean(after.curved)
+			? []
+			: [changed(after.curved ? "Arrows are curved" : "Arrows are no longer curved")]),
+		...(Boolean(before.logos) === Boolean(after.logos)
+			? []
+			: [changed(after.logos ? "Logos are shown" : "Logos are gone")]),
 		...Object.keys(after.nodes)
 			.filter((id) => !Object.hasOwn(before.nodes, id))
 			.map((id) => added(nameIn(after, id))),
@@ -130,14 +137,19 @@ export function flowchartChanges(
 	];
 }
 
-/** For a diagram type whose parts are only known by name. */
-export function partNameChanges(
-	before: readonly string[],
-	after: readonly string[],
+/** For a diagram type that is compared part by part, without knowing what each field means. */
+export function partChanges(
+	before: readonly NamedPart[],
+	after: readonly NamedPart[],
 ): readonly DiagramChange[] {
-	const [old, now] = [new Set(before), new Set(after)];
+	const written = (parts: readonly NamedPart[]) =>
+		new Map(parts.map(({ name, part }) => [name, JSON.stringify(part)]));
+	const [old, now] = [written(before), written(after)];
 	return [
-		...[...now].filter((name) => !old.has(name)).map(added),
-		...[...old].filter((name) => !now.has(name)).map(removed),
+		...[...now.keys()].filter((name) => !old.has(name)).map(added),
+		...[...old.keys()].filter((name) => !now.has(name)).map(removed),
+		...[...now]
+			.filter(([name, part]) => old.has(name) && old.get(name) !== part)
+			.map(([name]) => changed(name)),
 	];
 }
