@@ -1,3 +1,4 @@
+import type { FlowchartDiagram } from "../../families/flowchart/document/diagram-schemas";
 import type { GraphEdge, GraphNode } from "../graph-input";
 import {
 	candidateRouteQuality,
@@ -709,7 +710,13 @@ function curvedStrays(curved: CanvasSpec, square: CanvasSpec): string[] {
 	const regions = curved.elements.flatMap((e) =>
 		e.type === "frame" || (e.type === "node" && e.rendererRole === "zone") ? [e] : [],
 	);
-	const boxOf = new Map(nodes.map((node) => [node.nodeId, node]));
+	const boxOf = new Map(
+		curved.elements.flatMap((e) =>
+			e.type === "node" && (e.rendererRole === undefined || e.rendererRole === "zone")
+				? [[e.nodeId, e] as const]
+				: [],
+		),
+	);
 	const squareLines = new Map(
 		square.elements.flatMap((e) => (e.type === "arrow" ? [[e.id, e.points] as const] : [])),
 	);
@@ -753,7 +760,8 @@ function curvedStrays(curved: CanvasSpec, square: CanvasSpec): string[] {
 			const holds = (node: Region | undefined) =>
 				node !== undefined && insideRegion(node, region, -0.5);
 			const [holdsSource, holdsTarget] = [holds(from), holds(to)];
-			if (!holdsSource && !holdsTarget && along.some((point) => insideRegion(point, region, 0.5)))
+			const free = region === from || region === to || (!holdsSource && !holdsTarget);
+			if (free && along.some((point) => insideRegion(point, region, 0.5)))
 				found.push(`${arrow.edgeId} into ${region.id}`);
 			if (holdsSource && holdsTarget && along.some((point) => !insideRegion(point, region, -0.5)))
 				found.push(`${arrow.edgeId} out of ${region.id}`);
@@ -873,6 +881,46 @@ function randomZonedFlowcharts(count: number, start: number, fewest = 2, most = 
 			})),
 		};
 	});
+}
+
+function withArrowsToZones(diagram: FlowchartDiagram, start: number): FlowchartDiagram {
+	let seed = start;
+	const random = () => {
+		seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
+		return seed / 2_147_483_648;
+	};
+	const zoneOf = new Map<string, string | undefined>([
+		...diagram.nodes.map(({ id, group }) => [id, group] as const),
+		...(diagram.groups ?? []).map(({ id, parent }) => [id, parent] as const),
+	]);
+	const zonesAround = (id: string) => {
+		const zones: string[] = [];
+		for (let zone = zoneOf.get(id); zone !== undefined; zone = zoneOf.get(zone)) zones.push(zone);
+		return zones;
+	};
+	const zoneOrNode = (id: string, otherEnd: string) => {
+		const holdsOtherEnd = new Set([otherEnd, ...zonesAround(otherEnd)]);
+		const zones = zonesAround(id).filter((zone) => !holdsOtherEnd.has(zone));
+		return zones.length > 0 && random() < 0.35 ? zones[Math.floor(random() * zones.length)]! : id;
+	};
+	const pairs = new Set<string>();
+	return {
+		...diagram,
+		depicts: "components",
+		nodes: diagram.nodes.map((node) => ({
+			...node,
+			kind: "process",
+			label: node.label.replaceAll("?", ""),
+		})),
+		edges: diagram.edges.flatMap((edge) => {
+			const target = zoneOrNode(edge.target, edge.source);
+			const source = zoneOrNode(edge.source, target);
+			const pair = `${source}->${target}`;
+			if (pairs.has(pair)) return [];
+			pairs.add(pair);
+			return [{ ...edge, source, target }];
+		}),
+	};
 }
 
 // Counted as for MAIN_ROUTING. No zoned flowchart may draw more of either, nor all of them more crossings in total.
@@ -1124,6 +1172,7 @@ export {
 	randomGroupedFlowcharts,
 	GROUPED_ROUTING,
 	randomZonedFlowcharts,
+	withArrowsToZones,
 	ZONED_ROUTING,
 	ZONED_LABEL_DEFECTS,
 	LARGE_ZONED_LABEL_DEFECTS,
