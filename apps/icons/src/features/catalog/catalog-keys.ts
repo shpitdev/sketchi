@@ -29,7 +29,8 @@ export const catalogKeys = (model: CatalogModel, results: CatalogResults) =>
 		(payload) => {
 			const area = focusedArea();
 			const { activeIndex } = results;
-			const copied = results.results[area === "search" ? Math.max(activeIndex, 0) : activeIndex];
+			const copiesFirst = area === "search" && model.highlightedIndex === NO_HIGHLIGHT;
+			const copied = results.results[copiesFirst ? 0 : activeIndex];
 			const whileTyping = area === "search";
 			const canMove = area !== "control" && results.results.length > 0;
 			const canClear = model.query !== "" || model.highlightedIndex !== NO_HIGHLIGHT;
