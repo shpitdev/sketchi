@@ -7,7 +7,7 @@ const CARDINALITY =
 const MARKS =
 	/\b(?:circles?|bars?|crow['’]?s[\s-]f(?:oo|ee)t|markers?|cardinalit(?:y|ies)|consistent|conflict)\b/iu;
 const COUNTS =
-	/\b(?:each|every|one|many|multiple|several|per|zero|single|optional|mandatory|required|must|(?<!\byou )(?:may|can))\b/iu;
+	/\b(?:each|every|one|many|multiple|several|per|zero|single|optional|mandatory|required|must|(?:may|can) (?:only|have|own|hold|belong|be))\b/iu;
 const ENDS = /\b(?:ends?|sides?)\b/iu;
 const KEYS = /\b(?:(?:primary|foreign|composite)\s+keys?|[pf]ks?)\b/iu;
 const CONSTRAINTS = /\b(?:nullable|unique(?:ness)?|uk|not[\s-]null)\b/iu;
@@ -24,6 +24,16 @@ const SAYS_IT_AGREES =
 	/\bmatch(?:es)?\b.*\b(?:your|you|request|sentences?|rules?)\b|\b(?:as|what) you (?:specified|asked|requested|described|stated|wrote)\b/iu;
 const OFFERS =
 	/^(?:want|would you|should|shall|do you)\b(?!.*\b(?:since|because|now that)\b).*\?\s*$/iu;
+const LEADING_MARKS = /^(?:[-*•>]\s+|\d+[.)]\s+|[*_("'“])+/u;
+const SPEAKS_ABOUT_THE_USER =
+	/^(?:(?:so|ok(?:ay)?|now|since|because),? )*the user(?:['’]s (?:request|prompt|message|spec\w*)|(?: has| is| also| just| clearly| already)* (?:g[ia]ve[ns]?|want(?:s|ed)?|ask(?:s|ed|ing)?|provid(?:es|ed|ing)|specif(?:ies|ied|ying)|sa(?:ys|id)|request(?:s|ed|ing)?|describ(?:es|ed|ing)|stat(?:es|ed|ing)))\b/iu;
+const PLANS =
+	/^(?:wait|hmm+)\b|^(?:(?:so|ok(?:ay)?|now|first|next|then|alright|right|great|sure|wait|hmm|actually)[,.!—–-]*\s+)*(?:(?:let me(?! know)|let['’]s|I(?:['’]ll|['’]m going to| will| am going to| need to| have to| should| must)(?! (?:note|mention|warn|point out)\b))\b|(?:sketching|drawing|mapping|(?:building|creating) (?:it|this|that|the|your|an?))\b)/iu;
+const EXPLAINS_A_RETRY =
+	/\b(?:fix\w*|correct(?:ing|ed)?|repair\w*|reject\w*|fail\w*|missing|invalid|errors?|retry\w*|try(?:ing)? again)\b/iu;
+const ANSWERS_AFTER_COLON = /:\s+\S+\s+\S+/u;
+const OFFERS_MORE =
+	/^(?:(?:and|also|next),? )?(?:(?:want|would you|shall|do you want|should (?:I|we)|let me know|just (?:say|ask)|say the word|feel free|if you(?:['’]d| would)? (?:want|like|need|prefer|wish))\b|(?:I|we) (?:can|could)\b(?!['’]| (?:not|only)\b))|\b(?:refinement|next step)\b/iu;
 const ACKNOWLEDGES = /^(?:done|added|updated|saved|ok(?:ay)?|sure|great|got it|all set)[.!]?\s*$/iu;
 
 /** Removes introductions such as "The tables connect like this:" whose list is gone. */
@@ -39,15 +49,16 @@ function withoutEmptyIntroductions(text: string, codeFollows: boolean): string {
 }
 
 /**
- * Removes what the model says about ends, row counts, the keys of named tables and agreement with
- * the request. The model often
- * states these wrongly around a correct diagram, so the reply takes them from the diagram instead.
+ * Removes the model's planning and what it says about ends, row counts, the keys of named tables
+ * and agreement with the request. The model often states these wrongly around a correct diagram, so
+ * the reply takes them from the diagram instead.
  */
 export function withoutDiagramClaims(about: {
 	readonly entities: readonly string[];
 	readonly fields: readonly string[];
 	readonly asks: readonly string[];
 	readonly tellsUniqueness: boolean;
+	readonly keepsOffers: boolean;
 }): (text: string) => string {
 	const stems = about.entities.map((name) => name.toLowerCase().replace(/(?<=..)(?:y|s)$/u, ""));
 	const fields = new Set(about.fields.map((name) => name.toLowerCase()));
@@ -71,6 +82,17 @@ export function withoutDiagramClaims(about: {
 			((named || namesField) && !asksAboutConstraints && CONSTRAINTS.test(sentence))
 		);
 	};
+	const isAside = (sentence: string) => {
+		const words = sentence.replace(LEADING_MARKS, "");
+		return (
+			SPEAKS_ABOUT_THE_USER.test(words) ||
+			(PLANS.test(words) &&
+				!EXPLAINS_A_RETRY.test(words) &&
+				!(about.asks.length > 0 && ANSWERS_AFTER_COLON.test(words))) ||
+			(!about.keepsOffers && OFFERS_MORE.test(words)) ||
+			ACKNOWLEDGES.test(words)
+		);
+	};
 	return (text) => {
 		let removedPrevious = false;
 		const parts = text.split(CODE_BLOCK);
@@ -81,7 +103,7 @@ export function withoutDiagramClaims(about: {
 				const kept = part.replaceAll(SENTENCE, (sentence) => {
 					removedPrevious =
 						isClaim(sentence) || (removedPrevious && REFERS_BACK.test(sentence.trim()));
-					return removedPrevious || ACKNOWLEDGES.test(sentence) ? "" : sentence;
+					return removedPrevious || isAside(sentence) ? "" : sentence;
 				});
 				return withoutEmptyIntroductions(kept, index < parts.length - 1).trim();
 			})
@@ -89,3 +111,21 @@ export function withoutDiagramClaims(about: {
 			.join("\n\n");
 	};
 }
+
+/** The part of a text from its first to its last paragraph about something the user asked for. */
+export function answeringPart(text: string, asks: readonly string[]): string {
+	const wordsIn = (words: string) => words.toLowerCase().match(/\p{L}{5,}/gu) ?? [];
+	const asked = new Set(asks.flatMap(wordsIn));
+	const answers = (paragraph: string) => wordsIn(paragraph).some((word) => asked.has(word));
+	const paragraphs = text.split(/\n{2,}/u);
+	const first = paragraphs.findIndex(answers);
+	return first < 0
+		? ""
+		: paragraphs.slice(first, paragraphs.findLastIndex(answers) + 1).join("\n\n");
+}
+
+/** The paragraphs without a list, which is how the model writes down its notes on relationships. */
+export const plainParagraphs = (text: string): readonly string[] =>
+	text
+		.split(/\n{2,}/u)
+		.filter((paragraph) => paragraph && !/^\s*(?:[-*•|]|\d+[.)])/mu.test(paragraph));

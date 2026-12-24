@@ -20,7 +20,8 @@ import {
 	isUniqueColumn,
 	readRequest,
 } from "./sentence-cardinalities.server";
-import { withoutDiagramClaims } from "./er-prose.server";
+import { answeringPart, plainParagraphs, withoutDiagramClaims } from "./er-prose.server";
+import { statedRelationships } from "./stated-cardinalities.server";
 import { type StudioTurnOutcome } from "./studio-build-tool.server";
 
 /** The path of the issue about a key Studio corrected, which the reply repeats. */
@@ -41,6 +42,8 @@ const MARKDOWN = /[\\`*[\]<>~$&|!]|(?<![\p{L}\p{N}])_|_(?![\p{L}\p{N}])/gu;
 const plainText = (label: string) =>
 	label.replaceAll(/\s+/gu, " ").replaceAll(MARKDOWN, String.raw`\$&`);
 
+const ASKS_FOR_IDEAS =
+	/\b(?:suggest\w*|recommend\w*|improve\w*|ideas?|next|else|should|could|would)\b/iu;
 const MAX_RELATIONSHIPS_TOLD = 4;
 const MAX_FIELDS_TOLD = 12;
 
@@ -198,15 +201,29 @@ export function erReply(
 	userMessages: readonly string[],
 ): StudioTurnOutcome["drawn"] {
 	const request = userMessages.at(-1) ?? "";
-	if (!accepted && attempted === "buildErDiagram")
+	// Before a first build the model only plans aloud; before a later one it says what it fixes.
+	const beforeBuild =
+		(asks: readonly string[], filter: (text: string) => string) => (text: string) =>
+			attempts === 1
+				? filter(answeringPart(text, asks))
+				: asks.length > 0
+					? filter(text)
+					: (plainParagraphs(filter(text))[0] ?? "");
+	if (!accepted && attempted === "buildErDiagram") {
+		const asks = asksForWords(request);
 		return {
-			preamble: withoutDiagramClaims({
-				entities: [],
-				fields: [],
-				asks: asksForWords(request),
-				tellsUniqueness: false,
-			}),
+			preamble: beforeBuild(
+				asks,
+				withoutDiagramClaims({
+					entities: [],
+					fields: [],
+					asks,
+					tellsUniqueness: false,
+					keepsOffers: false,
+				}),
+			),
 		};
+	}
 	const diagram = acceptedDiagram(accepted);
 	if (!diagram) return undefined;
 	const user = readRequest(userMessages, diagram);
@@ -290,29 +307,20 @@ export function erReply(
 		),
 	].join("\n\n");
 
+	const isSpecific = user.isSpecific || statedRelationships([request]).length > 0;
 	const withoutClaims = withoutDiagramClaims({
 		entities: diagram.entities.flatMap((entity) => [entity.id, erEntityName(entity)]),
 		fields: diagram.entities.flatMap((entity) => entity.fields.map(({ name }) => name)),
 		asks: user.asks,
 		tellsUniqueness: user.uniqueKeys.length > 0 || told.some(({ warnings }) => warnings.length > 0),
+		keepsOffers: !isSpecific || user.asks.some((ask) => ASKS_FOR_IDEAS.test(ask)),
 	});
-	const asked = new Set(user.asks.flatMap((ask) => ask.toLowerCase().match(/\p{L}{5,}/gu) ?? []));
-	const answers = (paragraph: string) =>
-		(paragraph.toLowerCase().match(/\p{L}{5,}/gu) ?? []).some((word) => asked.has(word));
 	return {
-		preamble: (text) => {
-			const isRepair = attempts > 1;
-			if (!answersAll || isRepair) return withoutClaims(text);
-			const paragraphs = text.split(/\n{2,}/u);
-			const first = paragraphs.findIndex(answers);
-			return first < 0
-				? ""
-				: withoutClaims(
-						paragraphs.slice(first, paragraphs.findLastIndex(answers) + 1).join("\n\n"),
-					);
-		},
+		preamble: beforeBuild(user.asks, withoutClaims),
 		reply: (text) => {
-			const other = !answersAll || user.asks.length > 0 ? withoutClaims(text) : "";
+			const rest = answersAll && user.asks.length === 0 ? "" : withoutClaims(text);
+			const other =
+				isSpecific && user.asks.length === 0 ? plainParagraphs(rest).join("\n\n") : rest;
 			return (
 				[statement, other].filter(Boolean).join("\n\n") ||
 				`The saved diagram has ${amount(diagram.entities.length, "table")} and ${amount(diagram.relationships.length, "relationship")}.`
