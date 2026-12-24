@@ -399,7 +399,10 @@ export function zoneRegionIssues(scene: CanvasSpec, diagram: ZonedDiagram): Zone
 		for (let id = group; id !== undefined && !ids.includes(id); id = parentOf.get(id)) ids.push(id);
 		return ids;
 	};
-	const groupOf = new Map(diagram.nodes.map((node) => [node.id, node.group]));
+	const groupOf = new Map([
+		...diagram.nodes.map((node) => [node.id, node.group] as const),
+		...parentOf,
+	]);
 	const held = new Set(diagram.nodes.flatMap((node) => chain(node.group)));
 	const zoneOf = (id: string) => zones.get(`group:${id}`);
 	for (const group of groups) {

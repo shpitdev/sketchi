@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import { convertSceneToExcalidraw, validateExcalidrawScene } from "@sketchi/drawing/excalidraw";
 import {
 	randomZonedFlowcharts,
+	withArrowsToZones,
 	FULL,
 	diagonalRuns,
 	ZONED_LABEL_DEFECTS,
@@ -97,6 +98,64 @@ describe("zoned routing fuzz", () => {
 			);
 			expect(strays).toEqual([]);
 		}, 120_000);
+	});
+
+	describe.each(["TB", "LR"] as const)("with arrows that end on zones, %s", (direction) => {
+		const diagrams = parsed(direction).map((diagram, index) =>
+			withArrowsToZones(diagram, 20261224 + index),
+		);
+		let drawn: CanvasSpec[] | undefined;
+		const draw = () => (drawn ??= diagrams.map((diagram) => renderFlowchartDiagram(diagram)));
+
+		it("exports every zone nested, apart and clear", () => {
+			expect(
+				draw().flatMap((scene, index) =>
+					[...exportFailures(scene, diagrams[index]!), ...ownEndStrays(scene)].map(
+						(failure) => `${index}: ${failure}`,
+					),
+				),
+			).toEqual([]);
+		}, 240_000);
+
+		it("curves every line into no node, no zone it ends on and no zone neither end is in", () => {
+			expect(
+				diagrams.flatMap((diagram, index) =>
+					curvedStrays(
+						renderFlowchartDiagram({
+							...diagram,
+							layout: { ...diagram.layout, edgeRouting: "curved" },
+						}),
+						draw()[index]!,
+					).map((stray) => `${index}: ${stray}`),
+				),
+			).toEqual([]);
+		}, 240_000);
+
+		it("keeps a pinned part in place and every line clear of the other parts", () => {
+			expect(
+				diagrams.flatMap((diagram, index) => {
+					const pinned = diagram.nodes[1]!;
+					const boxOf = (scene: CanvasSpec) => {
+						const box = scene.elements.find((element) => element.id === `node:${pinned.id}`);
+						if (box?.type !== "node") throw new Error(`Missing node ${pinned.id}`);
+						return { x: box.x, y: box.y };
+					};
+					const automatic = boxOf(draw()[index]!);
+					const position = { x: automatic.x + 60, y: automatic.y + 40 };
+					const scene = renderFlowchartDiagram({
+						...diagram,
+						nodes: diagram.nodes.map((node) => (node === pinned ? { ...node, position } : node)),
+					});
+					expect(boxOf(scene)).toEqual(position);
+					return [
+						...diagonalRuns(scene),
+						...validateExcalidrawScene(convertSceneToExcalidraw(scene)).issues.map(
+							(issue) => issue.message,
+						),
+					].map((failure) => `${index}: ${failure}`);
+				}),
+			).toEqual([]);
+		}, 240_000);
 	});
 
 	it.each(["TB", "LR"] as const)(
