@@ -49,10 +49,14 @@ export const fragmentOf = (scene: DrawingScene, ids: ReadonlySet<string>): Drawi
 const LABEL = ":label";
 
 /** New names for whatever the drawing already uses; names that mark a part keep marking it. */
-function renaming(scene: DrawingScene, fragment: readonly SceneElement[]) {
+function renaming(scene: DrawingScene, fragment: readonly SceneElement[], isFromHere: boolean) {
 	const taken = takenIds(scene);
-	if (fragment.some(sequenceHeaderIdOf))
-		for (const element of scene.elements) taken.add(sequenceHeaderIdOf(element) ?? element.id);
+	const canRejoinParts = isFromHere && !fragment.some(sequenceHeaderIdOf);
+	const rejoining = new Set(canRejoinParts ? fragment.map(({ id }) => id) : []);
+	for (const element of scene.elements) {
+		const headerId = sequenceHeaderIdOf(element);
+		if (headerId !== undefined && !rejoining.has(headerId)) taken.add(headerId);
+	}
 	const claim = (wanted: string) => {
 		const id = unusedId(taken, wanted);
 		taken.add(id);
@@ -60,15 +64,16 @@ function renaming(scene: DrawingScene, fragment: readonly SceneElement[]) {
 	};
 	const ids = new Map<string, string>();
 	const ownerIdOf = (element: SceneElement) =>
-		element.id.endsWith(LABEL) ? element.id.slice(0, -LABEL.length) : sequenceHeaderIdOf(element);
+		sequenceHeaderIdOf(element) ??
+		(element.id.endsWith(LABEL) ? element.id.slice(0, -LABEL.length) : undefined);
 	for (const element of fragment)
 		if (ownerIdOf(element) === undefined) ids.set(element.id, claim(element.id));
 	for (const element of fragment) {
 		const ownerId = ownerIdOf(element);
 		if (ownerId === undefined) continue;
-		const owner = ids.get(ownerId);
-		const { id } = element;
-		ids.set(id, claim(owner === undefined ? id : `${owner}${id.slice(ownerId.length)}`));
+		const isPart = sequenceHeaderIdOf(element) !== undefined;
+		const owner = ids.get(ownerId) ?? (isPart ? `${ownerId}:detached` : ownerId);
+		ids.set(element.id, claim(`${owner}${element.id.slice(ownerId.length)}`));
 	}
 	const groups = new Map<string, string>();
 	const group = (name: string): string => {
@@ -118,7 +123,7 @@ export function insertFragment(
 	offset: CanvasPoint,
 	from: DrawingScene | undefined,
 ): Inserted {
-	const { group, ids } = renaming(scene, fragment.elements);
+	const { group, ids } = renaming(scene, fragment.elements, from !== undefined);
 	const { files, renamed } = withFiles(scene.files, fragment);
 	const isHere = (id: string) => from !== undefined && elementById(scene, id) !== undefined;
 	const rejoined = new Map<string, SceneElement>();
