@@ -116,6 +116,15 @@ const turnAlreadyAcceptedIssue: BuildIssue = {
 	hint: "Do not build another diagram this turn. Describe the saved diagram and offer one refinement.",
 };
 
+const editNotAppliedIssue: BuildIssue = {
+	code: "quality_below_threshold",
+	severity: "error",
+	stage: "quality",
+	ref: { kind: "request", path: "edits" },
+	message: "This edit was not applied: no build is left this turn.",
+	hint: "Earlier edits are saved. Tell the user which change is still missing.",
+};
+
 function workflowRefusal(
 	requested: RequestedWorkflow | undefined,
 	operation: StudioBuildOperation,
@@ -195,6 +204,8 @@ export function makeStudioBuildToolExecutor<
 	readonly build: (input: unknown) => Effect.Effect<Result, E, R>;
 	readonly rejected: (issue: BuildIssue) => Result;
 	readonly operation: StudioBuildOperation;
+	/** Each call changes what this turn saved, so a call after an accepted one is new work. */
+	readonly editsSaved?: boolean;
 	readonly ground?: (input: Input) => {
 		readonly input: Input;
 		readonly issues: readonly BuildIssue[];
@@ -219,15 +230,17 @@ export function makeStudioBuildToolExecutor<
 						current.accepted?.operation === options.operation
 							? (current.accepted.result as Result)
 							: undefined;
-					if (current.accepted && !(current.accepted.open && own)) {
+					const editsOwn = options.editsSaved === true && own !== undefined;
+					if (current.accepted && !editsOwn && !(current.accepted.open && own)) {
 						return own ?? options.rejected(turnAlreadyAcceptedIssue);
 					}
 					if (current.attempts >= turn.maxAttempts) {
+						if (editsOwn) return options.rejected(editNotAppliedIssue);
 						return own ?? options.rejected(attemptLimitIssue);
 					}
 
 					const attempt = current.attempts + 1;
-					if (attempt > 1) {
+					if (attempt > 1 && !(editsOwn && !current.accepted?.open)) {
 						yield* recordMetric(studioBuildRetries, 1, {
 							operation: options.operation,
 							retryKind: "repair",
