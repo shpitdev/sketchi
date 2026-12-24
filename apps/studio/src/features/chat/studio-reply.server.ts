@@ -91,7 +91,6 @@ export function studioReplyStream<E, R>(options: {
 				const placed = new Set<string>();
 				let text = "";
 				let calledTool = false;
-				let isLive = false;
 				return options.run().pipe(
 					Stream.mapEffect((part) =>
 						Effect.gen(function* () {
@@ -100,12 +99,7 @@ export function studioReplyStream<E, R>(options: {
 								part.type === "text-delta" ||
 								part.type === "text-end"
 							) {
-								if (part.type === "text-start") {
-									const turn = yield* options.outcome;
-									isLive = turn.saved && !turn.drawn;
-								}
 								if (part.type === "text-delta") text += part.delta;
-								if (isLive) return [part];
 								held.push(part);
 								return [];
 							}
@@ -114,9 +108,13 @@ export function studioReplyStream<E, R>(options: {
 								// Only an ER build rewrites the text before its call.
 								const turn = yield* options.outcome;
 								if (part.name !== ER_TOOL && !turn.drawn) {
-									const before = held.filter(
-										(block) => !(block.type === "text-start" && placed.has(block.id)),
-									);
+									// Between two builds the model only talks about why it builds again.
+									const before =
+										turn.attempts > 0
+											? []
+											: held.filter(
+													(block) => !(block.type === "text-start" && placed.has(block.id)),
+												);
 									held = [];
 									return [...before, part];
 								}

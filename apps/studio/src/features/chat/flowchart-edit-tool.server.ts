@@ -35,7 +35,7 @@ export const editFlowchartTool = {
 			FLOWCHART_EDIT_RULES.refs,
 			FLOWCHART_EDIT_RULES.insertExample,
 			"insert reroutes the arrow it names, so use it only when the user wants a node put on that arrow. To add a node between a part and another new part, set both and connect them; never insert into an arrow to some other part.",
-			"When a new label names another product, set icon to that product's name too, never to null.",
+			"A node's logo follows its label: when a new label names another product, leave icon out.",
 			FLOWCHART_EDIT_RULES.colors,
 		].join(" "),
 	},
