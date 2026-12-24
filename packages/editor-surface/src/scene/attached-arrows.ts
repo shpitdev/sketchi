@@ -53,7 +53,7 @@ import {
 	TOUCHING_MARKS,
 	withEndMarksOnArrows,
 } from "./end-marks";
-import { isPutByHand, labelInPlace, unclearedLabel } from "./label-places";
+import { isPlacedForReader, isPutByHand, labelInPlace, unclearedLabel } from "./label-places";
 import {
 	endlessRow,
 	isLoop,
@@ -502,7 +502,7 @@ function routeOffLines(
 
 /**
  * A clear way without a long detour that crosses none of `siblings` more. It crosses fewer lines and
- * costs less than `drawn`, unless that runs on a ring; then it may cross as many.
+ * costs less than `drawn`, unless that runs on a ring or label; then it may cross as many.
  */
 function routeCrossingFewer(
 	drawn: Route,
@@ -510,11 +510,11 @@ function routeCrossingFewer(
 	ends: Ends,
 	around: Surroundings,
 	isClear: (points: Route) => boolean,
-	isOnRing: boolean,
+	isOnMark: boolean,
 ): Route | undefined {
 	const longest = routeLength(drawn) + LONGEST_DETOUR;
 	const crossedMost = mostCrossed(drawn, siblings);
-	const most = crossings(lineOf(drawn), around.lines) - (isOnRing ? 0 : 1);
+	const most = crossings(lineOf(drawn), around.lines) - (isOnMark ? 0 : 1);
 	return routeOnFreePorts(
 		ends,
 		around,
@@ -524,7 +524,7 @@ function routeCrossingFewer(
 			!hasKink(points) &&
 			routeLength(points) <= longest &&
 			isClear(points),
-		isOnRing ? undefined : drawn,
+		isOnMark ? undefined : drawn,
 	);
 }
 
@@ -1023,6 +1023,59 @@ function placeLoopsClearOfRings(
 	});
 }
 
+/** Whether an arrow is a relationship that may be drawn another way. */
+const isLinkToPlace = (after: DrawingScene, arrow: SceneElement, now: Joined) =>
+	isSketchiMade(arrow) &&
+	isRouted(arrow) &&
+	!isCurved(arrow) &&
+	joinsTables(now) &&
+	!isHeld(after, arrow);
+
+interface PlacingLinks {
+	readonly after: DrawingScene;
+	/** The lines as drawn so far, by arrow. */
+	readonly lines: Map<string, Line>;
+	readonly placed: Map<string, SceneElement>;
+	readonly rings: ReadonlyMap<string, ArrowRings>;
+}
+
+/** Draws one link by the way `wayFor` finds, clear of rings and of the labels in `labelled`. */
+function placeLink(
+	{ id, now }: { readonly id: string; readonly now: Joined },
+	{ after, lines, placed, rings }: PlacingLinks,
+	labelled: DrawingScene,
+	wayFor: (
+		drawn: Route,
+		ends: Ends,
+		around: Surroundings,
+		isClear: (points: Route) => boolean,
+	) => Route | undefined,
+): boolean {
+	const arrow = placed.get(id) ?? elementById(after, id)!;
+	const ends: Ends = [connectorEnd(now.start, NOWHERE), connectorEnd(now.end, NOWHERE)];
+	const around = {
+		boxes: avoidable(withoutEnds(obstaclesOf(after), now), ends),
+		lines: new Map([...lines].filter(([other]) => other !== id)),
+	};
+	const itsRings = rings.get(id);
+	const others = [...rings].flatMap(([other, { middles, middlesOn }]) => {
+		const line = lines.get(other);
+		return other === id ? [] : line ? middlesOn(line.points) : middles;
+	});
+	const isClear = clearAmongRings(
+		ends,
+		around,
+		{ ends: itsRings?.ends ?? NO_RINGS, middlesOn: itsRings?.middlesOn ?? (() => []), others },
+		otherLabelBoxes(labelled, arrow),
+	);
+	const route = wayFor(routeOf(arrow), ends, around, isClear);
+	if (!route) return false;
+	const drawn = laidAlong(arrow, route, now);
+	placed.set(id, drawn);
+	lines.set(id, lineOf(routeOf(drawn)));
+	return true;
+}
+
 /**
  * Redraws relationships that a move brought across each other where a clear way costs less: a loop
  * and another on its table, or a copy and another between the same tables. Those sent round a shape
@@ -1042,9 +1095,8 @@ function placeLinksApart(
 		after.elements.filter(isArrow).map((arrow) => [arrow.id, joinedBy(after, arrow)] as const),
 	);
 	const links = after.elements.flatMap((old, index) => {
-		if (!redrawn.has(old.id) || !isSketchiMade(old) || !isRouted(old) || isCurved(old)) return [];
-		const now = joins.get(old.id)!;
-		if (!joinsTables(now) || isHeld(after, old)) return [];
+		const now = joins.get(old.id);
+		if (!now || !redrawn.has(old.id) || !isLinkToPlace(after, old, now)) return [];
 		const tables = new Set([now.start?.id, now.end?.id]);
 		const isCopy = countSame(after, old, after.elements.slice(0, index)) > 0;
 		const apartFrom = [...joins].flatMap(([id, { end, start }]) => {
@@ -1079,6 +1131,7 @@ function placeLinksApart(
 	const countNewlyAcross = ({ id }: (typeof links)[number]) =>
 		[...lines.keys()].filter((other) => other !== id && isNewlyAcross(id, other)).length;
 	const rings = ringsByArrow(before);
+	const placing = { after, lines, placed, rings };
 	const isNewlyOnRing = ({ id }: (typeof links)[number]) => {
 		const [line, was] = [lines.get(id)!, wereLines.get(id)];
 		return [...rings].some(([other, { middles, middlesOn }]) => {
@@ -1096,47 +1149,13 @@ function placeLinksApart(
 		links.every((link) => countNewlyAcross(link) === 0 && !isNewlyOnRing(link))
 	)
 		return;
-	const placeBy = (
-		{ id, now }: (typeof links)[number],
-		labelled: DrawingScene,
-		wayFor: (
-			drawn: Route,
-			ends: Ends,
-			around: Surroundings,
-			isClear: (points: Route) => boolean,
-		) => Route | undefined,
-	): boolean => {
-		const arrow = drawnNow(elementById(after, id)!);
-		const ends: Ends = [connectorEnd(now.start, NOWHERE), connectorEnd(now.end, NOWHERE)];
-		const around = {
-			boxes: avoidable(withoutEnds(obstaclesOf(after), now), ends),
-			lines: new Map([...lines].filter(([other]) => other !== id)),
-		};
-		const itsRings = rings.get(id);
-		const others = [...rings].flatMap(([other, { middles, middlesOn }]) => {
-			const line = lines.get(other);
-			return other === id ? [] : line ? middlesOn(line.points) : middles;
-		});
-		const isClear = clearAmongRings(
-			ends,
-			around,
-			{ ends: itsRings?.ends ?? NO_RINGS, middlesOn: itsRings?.middlesOn ?? (() => []), others },
-			otherLabelBoxes(labelled, arrow),
-		);
-		const route = wayFor(routeOf(arrow), ends, around, isClear);
-		if (!route) return false;
-		const drawn = laidAlong(arrow, route, now);
-		placed.set(id, drawn);
-		lines.set(id, lineOf(routeOf(drawn)));
-		return true;
-	};
 	const placeOff = (
 		link: (typeof links)[number],
 		apartFrom: readonly string[],
 		labelled: DrawingScene,
 	) => {
 		const offLines = apartFrom.map((other) => lines.get(other)!);
-		return placeBy(link, labelled, (drawn, ends, around, isClear) =>
+		return placeLink(link, placing, labelled, (drawn, ends, around, isClear) =>
 			routeOffLines(drawn, offLines, ends, around, isClear),
 		);
 	};
@@ -1169,7 +1188,7 @@ function placeLinksApart(
 		const isOnRing = isNewlyOnRing(link);
 		if (countNewlyAcross(link) === 0 && !isOnRing) continue;
 		const labelled = withLabelsOnArrows(replaced(after, drawnNow), relabelled);
-		placeBy(link, labelled, (drawn, ends, around, isClear) =>
+		placeLink(link, placing, labelled, (drawn, ends, around, isClear) =>
 			routeCrossingFewer(
 				drawn,
 				link.apartFrom.map((other) => lines.get(other)!),
@@ -1180,6 +1199,55 @@ function placeLinksApart(
 			),
 		);
 	}
+}
+
+/**
+ * Draws again the redrawn relationships that run through another's label in `finished` and did not
+ * in `before`. Gives the relationships whose labels still lie under a line and may be moved, or
+ * undefined where no line runs through a label.
+ */
+function placeLinksOffLabels(
+	before: DrawingScene,
+	after: DrawingScene,
+	finished: DrawingScene,
+	redrawn: ReadonlySet<string>,
+	placed: Map<string, SceneElement>,
+): readonly string[] | undefined {
+	const links = finished.elements.flatMap((arrow) => {
+		const now = isArrow(arrow) && joinedBy(after, arrow);
+		if (!now || !joinsTables(now)) return [];
+		const [label, was] = [labelOf(finished, arrow.id), labelOf(before, arrow.id)];
+		return [
+			{ arrow, box: label && boxOf(label), id: arrow.id, label, now, was: was && boxOf(was) },
+		];
+	});
+	const [wereLines, lines] = [linesOf(before.elements), linesOf(finished.elements)];
+	const labelsUnder = (id: string) => {
+		const [line, wasLine] = [lines.get(id)!, wereLines.get(id)];
+		return links.filter(
+			({ box, id: other, was }) =>
+				other !== id && box && crosses(line, box) && !(was && wasLine && crosses(wasLine, was)),
+		);
+	};
+	const onLabels = links.filter(({ id }) => labelsUnder(id).length > 0);
+	if (onLabels.length === 0) return undefined;
+	const placing = { after, lines, placed, rings: ringsByArrow(before) };
+	for (const link of onLabels) {
+		if (!redrawn.has(link.id) || !isLinkToPlace(after, link.arrow, link.now)) continue;
+		placeLink(link, placing, finished, (drawn, ends, around, isClear) =>
+			routeCrossingFewer(drawn, [], ends, around, isClear, true),
+		);
+	}
+	return links
+		.flatMap(({ id }) => labelsUnder(id))
+		.flatMap(({ arrow, id, label }) =>
+			label &&
+			containerIdOf(label) === undefined &&
+			!isHeld(finished, label) &&
+			isPlacedForReader(arrow, label)
+				? [id]
+				: [],
+		);
 }
 
 /** Carries each label somebody put on a bar its own message joins along with that bar. */
@@ -1260,17 +1328,22 @@ export function withArrowsFollowing(
 	const isUnplaced = (id: string) => !placed.has(labelOf(after, id)?.id ?? "");
 	const relabelled = new Map([...old].filter(([id]) => isUnplaced(id)));
 	placeLinksApart(before, after, reshaped, detours, relabelled, placed);
-	const next = replaced(after, (element) => placed.get(element.id) ?? element);
-	const labelled = withLabelsOnArrows(next, relabelled);
-	const marked = withEndMarksOnArrows(labelled, before, new Set(old.keys()));
 	const toClear = [...reshaped].filter((id) => isUnplaced(id) || selfCallAnchors.has(id));
-	const underRings = old.size > 0 ? arrowsUnderRings(marked, before) : [];
-	const cleared = withLabelsClear(
-		marked,
-		before,
-		new Set([...toClear, ...underRings]),
-		selfCallAnchors,
-	);
+	const finished = (underLines: readonly string[]) => {
+		const next = replaced(after, (element) => placed.get(element.id) ?? element);
+		const labelled = withLabelsOnArrows(next, relabelled);
+		const marked = withEndMarksOnArrows(labelled, before, new Set(old.keys()));
+		const underRings = old.size > 0 ? arrowsUnderRings(marked, before) : [];
+		return withLabelsClear(
+			marked,
+			before,
+			new Set([...toClear, ...underRings, ...underLines]),
+			selfCallAnchors,
+		);
+	};
+	const drawnOnce = finished([]);
+	const underLines = placeLinksOffLabels(before, after, drawnOnce, reshaped, placed);
+	const cleared = underLines ? finished(underLines) : drawnOnce;
 	const isWhereItWas = ({ arrow, label }: DraggedOver) => {
 		const now = looseLabelOf(cleared, arrow.id);
 		return (
