@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { Array as Arr, DateTime, Option } from "effect";
 import { Icon } from "@sketchi/ui/components/icon";
 import { useRef } from "react";
-import { Dialog as Modal } from "radix-ui";
+import * as Modal from "@radix-ui/react-dialog";
 
 import type { CommunityIconEntry } from "./entry";
 import { drawnNames } from "../browser/drawn-names";
