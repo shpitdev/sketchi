@@ -104,7 +104,7 @@ const handle = Effect.fn("playground.http.chat")(function* (request: Request) {
 		outcome: (edited?.outcome ?? studioTurnOutcome(turn)).pipe(
 			Effect.map((outcome) => ({
 				...outcome,
-				drawn: erReply(outcome.accepted, userMessages),
+				drawn: erReply(outcome, userMessages),
 			})),
 		),
 	}).pipe(

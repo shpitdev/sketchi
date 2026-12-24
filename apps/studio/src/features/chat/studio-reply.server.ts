@@ -123,7 +123,7 @@ export function studioReplyStream<E, R>(options: {
 								? studioRejectedReply(turn.rejected)
 								: incomplete
 									? STUDIO_RAN_OUT_REPLY
-									: turn.drawn && !calledTool && !ranOut
+									: turn.drawn?.reply && !calledTool && !ranOut
 										? turn.drawn.reply(text)
 										: undefined;
 							const kept = turn.drawn ? editText(held, turn.drawn.preamble) : held;
@@ -156,7 +156,7 @@ export function studioReplyStream<E, R>(options: {
 									? STUDIO_RAN_OUT_REPLY
 									: told
 										? undefined
-										: turn.drawn?.reply("");
+										: turn.drawn?.reply?.("");
 						return closing ? Stream.fromIterable(textParts(closing)) : Stream.empty;
 					}),
 				),

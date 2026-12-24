@@ -14,11 +14,13 @@ import { Predicate, Result } from "effect";
 
 import {
 	allows,
+	asksForWords,
 	type EndCardinalities,
 	isPlural,
 	isUniqueColumn,
 	readRequest,
 } from "./sentence-cardinalities.server";
+import { withoutDiagramClaims } from "./er-prose.server";
 import { type StudioTurnOutcome } from "./studio-build-tool.server";
 
 /** The path of the issue about a key Studio corrected, which the reply repeats. */
@@ -40,6 +42,10 @@ const plainText = (label: string) =>
 	label.replaceAll(/\s+/gu, " ").replaceAll(MARKDOWN, String.raw`\$&`);
 
 const MAX_RELATIONSHIPS_TOLD = 4;
+const MAX_FIELDS_TOLD = 12;
+
+const listed = (names: readonly string[]) =>
+	names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names.join("");
 
 function acceptedDiagram(accepted: StudioTurnOutcome["accepted"]): ErDiagram | undefined {
 	return accepted?.operation === "buildErDiagram" &&
@@ -49,7 +55,7 @@ function acceptedDiagram(accepted: StudioTurnOutcome["accepted"]): ErDiagram | u
 }
 
 /** Whether every relationship is the only one between two different entities, and they are few. */
-function joinsFewPairs({ relationships }: ErDiagram): boolean {
+export function joinsFewPairs({ relationships }: ErDiagram): boolean {
 	const pairs = relationships.map(({ from, to }) => [
 		...new Set([parseErEnd(from).entity, parseErEnd(to).entity]),
 	]);
@@ -77,6 +83,13 @@ function savedField(
 	const type = saved.type ? `with type ${plainText(saved.type)}` : "without a type";
 	const asAsked = !added.type || added.type.toLowerCase() === saved.type?.toLowerCase();
 	return `${owner} now has ${plainText(saved.name)} ${type}${asAsked ? "" : `, not ${plainText(added.type ?? "")}`}.`;
+}
+
+function allFields(entity: ErEntity): string {
+	const owner = plainText(erEntityName(entity));
+	return entity.fields.length > MAX_FIELDS_TOLD
+		? `${owner} has ${entity.fields.length} fields in total.`
+		: `The fields of ${owner} are ${listed(entity.fields.map(({ name }) => plainText(name)))}.`;
 }
 
 const columnName = (entity: ErEntity, field: ErField) =>
@@ -157,37 +170,54 @@ const correctedKeyMessages = (issues: unknown): readonly string[] =>
 			: [],
 	);
 
-const SENTENCE = /\S.*?(?:[.!?](?=\s|$)|$)\s*/gmu;
-const CODE_BLOCK = /(```[\s\S]*?(?:```|$(?![\s\S]))|^[{[][\s\S]*[}\]][ \t]*$)/mu;
-const TELLS_MARKS =
-	/\b(?:circles?|bars?|crow['’]?s[\s-]f(?:oo|ee)t|markers?|cardinalit(?:y|ies)|consistent|conflict)\b/iu;
-const TELLS_COUNTS =
-	/\b(?:each|every|one|many|multiple|zero|single|optional|mandatory|required|must|may|can)\b/iu;
-const TELLS_CONSTRAINTS = /\b(?:nullable|unique(?:ness)?|uk|not[\s-]null)\b/iu;
-const TELLS_WHAT_CHANGED =
-	/\b(?:remov(?:e[ds]?|ing)|dropp(?:ed|ing)|gone|no longer|remains?|still (?:there|present|in place|unique|has))\b/iu;
-const ASKS_ABOUT_CONSTRAINTS =
-	/\b(?:null(?:able)?|unique(?:ness)?|constraints?|suggest\w*|recommend\w*|improve\w*)\b/iu;
-
 type BothEnds = Required<EndCardinalities>;
 
 const bothEnds = ({ from, to }: EndCardinalities): BothEnds | undefined =>
 	from && to ? { from, to } : undefined;
 
+const amount = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
+
+/** The primary keys of several columns, when the user's latest message is about one. */
+function compositeKeys({ entities }: ErDiagram, request: string): string[] {
+	if (!/\b(?:primary\s+key|composite)\b/iu.test(request)) return [];
+	return entities.flatMap((entity) => {
+		const columns = entity.fields.flatMap(({ name, pk }) => (pk ? [plainText(name)] : []));
+		return columns.length > 1
+			? [`The primary key of ${plainText(erEntityName(entity))} is ${listed(columns)} together.`]
+			: [];
+	});
+}
+
 /**
- * What the reply says about an accepted diagram whose ends the user stated, or of one one-to-one
- * relationship. The model often names the wrong ends even when the diagram is right, so the ends
- * come from the diagram.
+ * What an ER turn shows around its tool card. The model often names the wrong ends even when the
+ * diagram is right, so they come from the diagram; its other text stays unless Studio read the
+ * whole request and already answers it.
  */
 export function erReply(
-	accepted: StudioTurnOutcome["accepted"],
+	{ accepted, attempted, attempts }: Pick<StudioTurnOutcome, "accepted" | "attempted" | "attempts">,
 	userMessages: readonly string[],
 ): StudioTurnOutcome["drawn"] {
+	const request = userMessages.at(-1) ?? "";
+	if (!accepted && attempted === "buildErDiagram")
+		return {
+			preamble: withoutDiagramClaims({
+				entities: [],
+				fields: [],
+				asks: asksForWords(request),
+				tellsUniqueness: false,
+			}),
+		};
 	const diagram = acceptedDiagram(accepted);
-	if (!diagram || !joinsFewPairs(diagram)) return undefined;
+	if (!diagram) return undefined;
 	const user = readRequest(userMessages, diagram);
+	const pairOf = ({ from, to }: ErRelationship) =>
+		JSON.stringify([parseErEnd(from).entity, parseErEnd(to).entity].toSorted());
+	const pairs = diagram.relationships.map(pairOf);
 	const relationships = diagram.relationships.map((relationship) => {
-		const { counts, newMarks, ends } = user.endsOf(relationship);
+		const isOnlyOne = pairs.filter((pair) => pair === pairOf(relationship)).length === 1;
+		const { counts, newMarks, ends } = isOnlyOne
+			? user.endsOf(relationship)
+			: { counts: {}, newMarks: {}, ends: {} };
 		return {
 			relationship,
 			counted: bothEnds(counts),
@@ -198,7 +228,8 @@ export function erReply(
 	const statesEnds = relationships.some(
 		({ counted, marked, stated }) => counted ?? marked ?? stated,
 	);
-	if (!statesEnds && !isOneToOnePair(diagram)) return undefined;
+	const answersAll =
+		!user.asksForMore && joinsFewPairs(diagram) && (statesEnds || isOneToOnePair(diagram));
 
 	const nameAt = (end: string) => {
 		const { entity: id } = parseErEnd(end);
@@ -227,12 +258,17 @@ export function erReply(
 				conflict.entity.id === parseErEnd(relationship.from).entity ? [from, to] : [to, from],
 			);
 		const label = relationship.label ? ` with “${plainText(relationship.label)}”` : "";
-		return [
-			`The diagram joins ${from} and ${to}${label}.`,
-			`${line(to, from, drawn.from)}\n${line(from, to, drawn.to)}`,
+		const joinsItself = parseErEnd(relationship.from).entity === parseErEnd(relationship.to).entity;
+		const endLine = (end: string, cardinality: ErCardinality) =>
+			`- The ${plainText(end)} end has ${rowCount(cardinality)}${isPlural(cardinality) ? " rows" : " row"}, with a ${DRAWN_MARKS[cardinality]}.`;
+		const facts = [
+			`The diagram joins ${joinsItself ? `${from} to itself` : `${from} and ${to}`}${label}.`,
+			joinsItself
+				? `${endLine(relationship.from, drawn.from)}\n${endLine(relationship.to, drawn.to)}`
+				: `${line(to, from, drawn.from)}\n${line(from, to, drawn.to)}`,
 			...(note ? [note] : []),
-			...(warning ? [warning] : []),
-		].join("\n\n");
+		];
+		return { facts, warnings: warning ? [warning] : [] };
 	});
 	// The first diagram has no earlier key the user could have seen change.
 	const correctedKeys =
@@ -244,54 +280,43 @@ export function erReply(
 		...user.addedFields.flatMap(({ entity, ...added }) =>
 			entity ? [savedField(entity, added)] : [],
 		),
+		...[...new Set(user.addedFields.flatMap(({ entity }) => entity ?? []))]
+			.filter(({ fields }) => fields.length > 1)
+			.map(allFields),
 		...user.uniqueKeys.flatMap((key) => savedUniqueness(key, user.keepsForeignKey) ?? []),
-		...told,
+		...compositeKeys(diagram, request),
+		...told.flatMap(({ facts, warnings }) =>
+			told.length <= MAX_RELATIONSHIPS_TOLD ? [...facts, ...warnings] : warnings,
+		),
 	].join("\n\n");
 
-	const names = diagram.entities.map((entity) => erEntityName(entity).toLowerCase());
-	const fields = new Set(
-		diagram.entities.flatMap((entity) => entity.fields.map(({ name }) => name.toLowerCase())),
-	);
-	const asksAboutConstraints = user.asks.some((ask) => ASKS_ABOUT_CONSTRAINTS.test(ask));
-	const tellsUniqueness =
-		user.uniqueKeys.length > 0 ||
-		diagram.relationships.some((relationship) => uniqueKeyAtMany(diagram, relationship));
-	const isUnaskedOrAboutEnds = (sentence: string) => {
-		const words = sentence.toLowerCase();
-		const named = names.some((name) => words.includes(name));
-		const namesField = words.match(/[\p{L}\p{N}_-]+/gu)?.some((word) => fields.has(word));
-		return (
-			(TELLS_MARKS.test(sentence) && (named || !user.asksAboutMarks)) ||
-			(named && TELLS_COUNTS.test(sentence)) ||
-			(tellsUniqueness && TELLS_CONSTRAINTS.test(sentence) && TELLS_WHAT_CHANGED.test(sentence)) ||
-			((named || namesField) && !asksAboutConstraints && TELLS_CONSTRAINTS.test(sentence))
-		);
-	};
-	const withoutEnds = (text: string) =>
-		text
-			.split(CODE_BLOCK)
-			.map((part, index) => {
-				const isCode = index % 2 === 1;
-				return isCode
-					? part
-					: part
-							.replaceAll(SENTENCE, (sentence) => (isUnaskedOrAboutEnds(sentence) ? "" : sentence))
-							.trim();
-			})
-			.filter(Boolean)
-			.join("\n\n");
+	const withoutClaims = withoutDiagramClaims({
+		entities: diagram.entities.flatMap((entity) => [entity.id, erEntityName(entity)]),
+		fields: diagram.entities.flatMap((entity) => entity.fields.map(({ name }) => name)),
+		asks: user.asks,
+		tellsUniqueness: user.uniqueKeys.length > 0 || told.some(({ warnings }) => warnings.length > 0),
+	});
 	const asked = new Set(user.asks.flatMap((ask) => ask.toLowerCase().match(/\p{L}{5,}/gu) ?? []));
+	const answers = (paragraph: string) =>
+		(paragraph.toLowerCase().match(/\p{L}{5,}/gu) ?? []).some((word) => asked.has(word));
 	return {
 		preamble: (text) => {
+			const isRepair = attempts > 1;
+			if (!answersAll || isRepair) return withoutClaims(text);
 			const paragraphs = text.split(/\n{2,}/u);
-			const answers = (paragraph: string) =>
-				(paragraph.toLowerCase().match(/\p{L}{5,}/gu) ?? []).some((word) => asked.has(word));
 			const first = paragraphs.findIndex(answers);
 			return first < 0
 				? ""
-				: withoutEnds(paragraphs.slice(first, paragraphs.findLastIndex(answers) + 1).join("\n\n"));
+				: withoutClaims(
+						paragraphs.slice(first, paragraphs.findLastIndex(answers) + 1).join("\n\n"),
+					);
 		},
-		reply: (text) =>
-			[statement, user.asks.length > 0 ? withoutEnds(text) : ""].filter(Boolean).join("\n\n"),
+		reply: (text) => {
+			const other = !answersAll || user.asks.length > 0 ? withoutClaims(text) : "";
+			return (
+				[statement, other].filter(Boolean).join("\n\n") ||
+				`The saved diagram has ${amount(diagram.entities.length, "table")} and ${amount(diagram.relationships.length, "relationship")}.`
+			);
+		},
 	};
 }
