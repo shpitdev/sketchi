@@ -1,11 +1,13 @@
 import { Order as Ord, Array as Arr, Effect, Schema, Context } from "effect";
 import { Tool, Toolkit, Prompt } from "effect/ai";
-import { families, type DiagramFamily } from "@sketchi/diagrams/family-registry";
+import { families, familyForType, type DiagramFamily } from "@sketchi/diagrams/family-registry";
 import { type OfferedLogo } from "@sketchi/diagram-generation/offered-logos";
 import "@tanstack/react-start/server-only";
 import { buildResponse, buildFamily } from "@sketchi/diagrams/build";
 import type { ErDiagram } from "@sketchi/diagrams/families/er/document";
+import type { FlowchartDocument } from "@sketchi/diagrams/families/flowchart/document/document-schemas";
 import { toCodeModeJsonSchema } from "@sketchi/diagrams/build/json-schema-export";
+import { decodeFlowchartEdit, editFlowchartTool } from "./flowchart-edit-tool.server";
 import {
 	makeStudioErToolExecutor,
 	makeStudioFlowchartToolExecutor,
@@ -89,8 +91,18 @@ export const makeStudioFamilyTools = Effect.fn("playground.chat.familyTools")(fu
 	readonly request: string;
 	readonly userMessages: readonly string[];
 	readonly savedErDiagram: ErDiagram | undefined;
+	readonly savedFlowchart: FlowchartDocument | undefined;
 }) {
-	const entries = yield* Effect.forEach(
+	const flowchart = familyForType("flowchart");
+	const editExecutor = yield* makeStudioFlowchartToolExecutor(
+		(input) => buildResponse(buildFamily(flowchart)(input)),
+		{ ...options, decodeEdit: decodeFlowchartEdit(options.turn, options.savedFlowchart) },
+	);
+	const editTool = yield* buildTool(
+		{ ...editFlowchartTool, contracts: flowchart.contracts },
+		editExecutor,
+	);
+	const familyTools = yield* Effect.forEach(
 		Arr.sort(
 			families,
 			Ord.make((left: DiagramFamily, right: DiagramFamily) =>
@@ -99,6 +111,9 @@ export const makeStudioFamilyTools = Effect.fn("playground.chat.familyTools")(fu
 		),
 		(family) => makeStudioFamilyTool(family, options),
 	);
+	// Offered before there is anything to edit: the tools open the cached prompt, so a list that
+	// grew after the first drawing would rewrite that cache in every chat.
+	const entries = [...familyTools, editTool];
 	return yield* Toolkit.merge(...Arr.map(entries, (entry) => entry.toolkit)).pipe(
 		Effect.provide(Context.mergeAll(...Arr.map(entries, (entry) => entry.handlers))),
 	);

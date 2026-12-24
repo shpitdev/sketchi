@@ -1,0 +1,114 @@
+import "@tanstack/react-start/server-only";
+import { ArtifactStorage, type BuildRejection } from "@sketchi/diagrams/build";
+import type { BuildIssue } from "@sketchi/diagrams/build/build-issue";
+import { formatContractSchemaError, inputIssues } from "@sketchi/diagrams/build/request-issues";
+import {
+	flowchartBuild,
+	type BuildFlowchartResult,
+	type BuildFlowchartToolInput,
+} from "@sketchi/diagrams/families/flowchart/build";
+import {
+	decodeFlowchartDocument,
+	type FlowchartDocument,
+} from "@sketchi/diagrams/families/flowchart/document/document-schemas";
+import {
+	applyFlowchartEdits,
+	decodeFlowchartEdits,
+	FlowchartEditsSchema,
+} from "@sketchi/diagrams/families/flowchart/edits";
+import { FLOWCHART_EDIT_RULES } from "@sketchi/diagrams/families/flowchart/rules";
+import { familyForType } from "@sketchi/diagrams/family-registry";
+import { Cause, Effect, Predicate, Ref, Result, Schema } from "effect";
+
+import type { StudioBuildTurn } from "./studio-build-tool.server";
+import { EDIT_FLOWCHART_TOOL, type StudioRequestResult } from "./studio-model-result";
+
+const BUILD_FLOWCHART_TOOL = familyForType("flowchart").docs.toolName;
+
+export const editFlowchartTool = {
+	studioInput: Schema.Struct({ edits: FlowchartEditsSchema }),
+	docs: {
+		toolName: EDIT_FLOWCHART_TOOL,
+		toolDescription: [
+			`Changes the flowchart already saved in this chat. Name only what changes; everything else stays as it is. ${FLOWCHART_EDIT_RULES.ops}`,
+			FLOWCHART_EDIT_RULES.refs,
+			FLOWCHART_EDIT_RULES.insertExample,
+			FLOWCHART_EDIT_RULES.colors,
+		].join(" "),
+	},
+};
+
+/** The document of the latest build in the conversation, if that is a flowchart. */
+export const savedFlowchartDocument = Effect.fn("playground.chat.flowchartEdit.read")(
+	function* (builds: readonly { readonly tool: string; readonly result: StudioRequestResult }[]) {
+		const latest = builds.findLast(({ result }) => result.ok);
+		const artifactId = latest?.result.artifactId;
+		if (!artifactId || ![BUILD_FLOWCHART_TOOL, EDIT_FLOWCHART_TOOL].includes(latest.tool))
+			return undefined;
+		const stored = yield* (yield* ArtifactStorage).read(artifactId, "document");
+		const data = Predicate.isObject(stored?.data) ? stored.data : undefined;
+		if (data?.["type"] !== "flowchart") return undefined;
+		return {
+			artifactId,
+			document: yield* Effect.fromResult(decodeFlowchartDocument(data["spec"])),
+		};
+	},
+	Effect.catchCause((cause) =>
+		Cause.hasInterrupts(cause)
+			? Effect.interrupt
+			: Effect.as(
+					Effect.logWarning("Studio could not read the saved flowchart.", cause),
+					undefined,
+				),
+	),
+);
+
+function refusedEdit(issues: BuildIssue[]): BuildRejection<BuildFlowchartResult> {
+	const result: BuildFlowchartResult = { ok: false, status: "invalid_input", issues };
+	return { status: result.status, toResult: () => result };
+}
+
+const nothingToEdit: BuildIssue = {
+	code: "patch_source_unavailable",
+	severity: "error",
+	stage: "input",
+	ref: { kind: "request", path: "edits" },
+	message: "This chat has no saved flowchart to edit.",
+	hint: `Call ${BUILD_FLOWCHART_TOOL} with the complete spec.`,
+};
+
+/** Reads edits as the whole flowchart they make, so an edit is checked and drawn as a build is. */
+export function decodeFlowchartEdit(turn: StudioBuildTurn, saved: FlowchartDocument | undefined) {
+	return (
+		input: unknown,
+	): Effect.Effect<BuildFlowchartToolInput, BuildRejection<BuildFlowchartResult>> =>
+		Effect.gen(function* () {
+			const edits = decodeFlowchartEdits(Predicate.isObject(input) ? input["edits"] : undefined);
+			if (Result.isFailure(edits))
+				return yield* Effect.fail(
+					refusedEdit([...inputIssues(formatContractSchemaError(edits.failure))]),
+				);
+			const { accepted } = yield* Ref.get(turn.state);
+			const drawnThisTurn =
+				accepted?.operation === "buildFlowchart"
+					? (accepted.result as BuildFlowchartResult).normalizedSpec
+					: undefined;
+			const document = drawnThisTurn ?? saved;
+			if (!document) return yield* Effect.fail(refusedEdit([nothingToEdit]));
+			const edited = applyFlowchartEdits(document, edits.success);
+			if (!edited.ok)
+				return yield* Effect.fail(
+					refusedEdit(
+						edited.issues.map(({ code, hint, message, path }) => ({
+							code,
+							severity: "error",
+							stage: "input",
+							ref: { kind: "diagram", path },
+							message,
+							hint,
+						})),
+					),
+				);
+			return yield* flowchartBuild.decode({ spec: edited.document });
+		});
+}

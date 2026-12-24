@@ -131,7 +131,7 @@ it("keeps the gateway settings, all family contracts and compact build results o
 			strict: false,
 			input_schema: toCodeModeJsonSchema(family.studioInput),
 		}));
-	expect(first.tools).toEqual(expected);
+	expect(first.tools).toMatchObject([...expected, { name: "edit_flowchart" }]);
 	const next = JSON.stringify(
 		Schema.decodeUnknownSync(Schema.Struct({ messages: Schema.Unknown }))(calls[1]?.query).messages,
 	);
@@ -601,6 +601,82 @@ describe("Studio build results the model reads", () => {
 			expect(prompts).not.toContain(kept);
 		expect(prompts).toContain('"artifactId":"artifact_fixed"');
 		expect(prompts).toContain('"status":"accepted"');
+	});
+
+	it("edits the saved flowchart and leaves everything the edit does not name as it was", async () => {
+		const storage = makeMemoryArtifactStorage();
+		const saved: BuildFlowchartResult = await Effect.runPromise(
+			buildResponse(buildFlowchart({ spec })).pipe(
+				Effect.provideService(ArtifactStorage, storage),
+				Effect.provideService(BuildRuntimeEnvironment, {
+					createId: (prefix) => `${prefix}_saved`,
+				}),
+			),
+		);
+		if (!saved.ok) throw new Error("The release review should build.");
+		const editCall = (id: string, edits: unknown) => [
+			AiResponse.makePart("tool-call", {
+				id,
+				name: "edit_flowchart",
+				providerExecuted: false,
+				params: { edits },
+			}),
+			finish("tool-calls"),
+		];
+		const { model, calls } = await mockModel([
+			editCall("call-2", [{ op: "set", nodes: { deploy: null } }]),
+			editCall("call-3", [
+				{ op: "insert", node: { test: "Run tests" }, between: ["start", "review"] },
+			]),
+			answer("Added."),
+		]);
+		const request = new Request("https://studio.test/api/studio/chat", {
+			method: "POST",
+			body: JSON.stringify(
+				runInput(
+					studioChatRequestMessages([
+						{ id: "u1", role: "user", content: "Draw the release review." },
+						{
+							id: "a1",
+							role: "assistant",
+							toolCalls: [
+								{
+									id: "call-1",
+									type: "function",
+									function: { name: "build_flowchart", arguments: JSON.stringify({ spec }) },
+								},
+							],
+						},
+						{ id: "r1", role: "tool", toolCallId: "call-1", content: JSON.stringify(saved) },
+						{ id: "u2", role: "user", content: "Run the tests before the review." },
+					]),
+				),
+			),
+		});
+		const response = await runStudioEffect(
+			handleStudioAgentRequest(request).pipe(
+				Effect.provideService(StudioAiModel, { model: Effect.succeed(model) }),
+				Effect.provideService(ArtifactStorage, storage),
+			),
+			{
+				env: { SKETCHI_ARTIFACTS: new MemoryStudioObjectBucket() },
+				platform: { waitUntilPromise: () => undefined },
+				request,
+			},
+		);
+		const [refused, edited] = buildResults(
+			await response.text(),
+			familyForType("flowchart").contracts.output,
+		);
+		expect(JSON.stringify(calls[0]?.prompt)).toContain("Fix release");
+		expect(refused?.issues[0]?.code).toBe("unknown_edit_target");
+		if (!edited?.ok) throw new Error("The corrected edit should be accepted.");
+		expect(edited.artifact.artifactId).not.toBe(saved.artifact.artifactId);
+		expect(edited.normalizedSpec).toEqual({
+			...saved.normalizedSpec,
+			nodes: { ...saved.normalizedSpec.nodes, test: "Run tests" },
+			edges: [["start", "test"], ["test", "review"], ...saved.normalizedSpec.edges.slice(1)],
+		});
 	});
 
 	it("keeps a long conversation on a large diagram within the request limits", async () => {
