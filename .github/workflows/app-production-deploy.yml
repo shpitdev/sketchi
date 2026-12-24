@@ -2,32 +2,6 @@ name: app-production-deploy
 run-name: production deploy at ${{ github.sha }}
 
 on:
-  push:
-    branches:
-      - main
-    # What a Worker build reads: every project in the Worker apps' build graph (apps and
-    # packages), Vite's shared helpers, the root build inputs, and the Alchemy stack that
-    # defines production. Alchemy skips the apps whose inputs did not change.
-    paths:
-      - "apps/**"
-      - "packages/**"
-      - "infra/**"
-      - "tools/build-config/**"
-      - "!apps/cli/**"
-      - "!apps/**/*.md"
-      - "!packages/**/*.md"
-      - "!infra/README.md"
-      - "!**/vitest*.config.ts"
-      - "!**/vitest*.config.mts"
-      - "!**/tsconfig.spec.json"
-      - "!apps/**/tests/**"
-      - "!packages/**/tests/**"
-      - "package.json"
-      - "pnpm-lock.yaml"
-      - "pnpm-workspace.yaml"
-      - "nx.json"
-      - "tsconfig.base.json"
-      - "mise.toml"
   workflow_dispatch:
 
 permissions:
@@ -39,13 +13,13 @@ env:
 
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: production
     # A full deploy takes about a minute; a hung one must not hold the shared lock for hours.
     timeout-minutes: 15
     concurrency:
-      # One production deploy at a time, in push order. Shared with PR previews, which upload
-      # Pipeline-bound Workers in the same account.
+      # One Alchemy deploy at a time in this account, shared with staging and PR previews.
       group: cloudflare-pipeline-bound-upload
       cancel-in-progress: false
       queue: max

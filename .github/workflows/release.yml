@@ -1,22 +1,11 @@
 name: release
 
+# Publishes whichever of the CLI and the two libraries has a version on `main` that npm lacks.
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - apps/cli/package.json
-      - packages/diagrams/package.json
-      - packages/editor-surface/package.json
-  # changesets.yml merges the Version Packages PR with GITHUB_TOKEN, which raises
-  # no push event. workflow_dispatch is the documented exception to that rule, so
-  # it is how the auto-merged release reaches this workflow.
   workflow_dispatch:
 
-# Serialize releases: a newer push replaces any pending (not-yet-started) run in
-# this group. An intermediate version whose run is superseded before it starts is
-# intentionally skipped — the newest version on main wins. cancel-in-progress is
-# false so an already-running publish is never interrupted mid-flight.
+# Serialize releases. cancel-in-progress is false so an already-running publish
+# is never interrupted mid-flight.
 concurrency:
   group: release
   cancel-in-progress: false
@@ -29,6 +18,7 @@ env:
 
 jobs:
   guard:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -37,34 +27,11 @@ jobs:
       version: ${{ steps.check.outputs.version }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - name: Check whether the push changed a release manifest
-        id: paths
-        env:
-          BEFORE: ${{ github.event.before }}
-          MANIFESTS: apps/cli/package.json
-        run: &check-release-paths |
-          set -euo pipefail
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-            git fetch --no-tags --depth=1 origin "$BEFORE"
-          fi
-          read -r -a manifests <<< "$MANIFESTS"
-          changed_paths="$(git diff --name-only "$BEFORE" "$GITHUB_SHA" -- "${manifests[@]}")"
-          if [[ -n "$changed_paths" ]]; then
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-          fi
       - uses: ./.github/actions/setup-workspace
-        if: steps.paths.outputs.changed == 'true'
         with:
           install-dependencies: "false"
       - name: Decide whether the exact source CLI version is unpublished
         id: check
-        if: steps.paths.outputs.changed == 'true'
         run: |
           set -euo pipefail
           local_version="$(node -p "require('./apps/cli/package.json').version")"
@@ -205,6 +172,7 @@ jobs:
             --verify-tag
 
   guard-packages:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -213,19 +181,11 @@ jobs:
       publish-editor: ${{ steps.check.outputs.publish-editor }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - name: Check whether the push changed a release manifest
-        id: paths
-        env:
-          BEFORE: ${{ github.event.before }}
-          MANIFESTS: packages/diagrams/package.json packages/editor-surface/package.json
-        run: *check-release-paths
       - uses: ./.github/actions/setup-workspace
-        if: steps.paths.outputs.changed == 'true'
         with:
           install-dependencies: "false"
       - name: Decide which exact package versions are unpublished
         id: check
-        if: steps.paths.outputs.changed == 'true'
         run: |
           set -euo pipefail
 

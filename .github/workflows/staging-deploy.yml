@@ -1,0 +1,95 @@
+name: staging-deploy
+run-name: staging deploy for ${{ github.sha }}
+
+on:
+  push:
+    branches:
+      - main
+    # What a Worker build reads: every project in the Worker apps' build graph (apps and
+    # packages), Vite's shared helpers, the root build inputs, and the Alchemy stack. Alchemy skips
+    # the apps whose inputs did not change.
+    paths:
+      - "apps/**"
+      - "packages/**"
+      - "infra/**"
+      - "tools/build-config/**"
+      - "!apps/cli/**"
+      - "!apps/**/*.md"
+      - "!packages/**/*.md"
+      - "!infra/README.md"
+      - "!**/vitest*.config.ts"
+      - "!**/vitest*.config.mts"
+      - "!**/tsconfig.spec.json"
+      - "!apps/**/tests/**"
+      - "!packages/**/tests/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "nx.json"
+      - "tsconfig.base.json"
+      - "mise.toml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  NX_DAEMON: "false"
+  NX_TUI: "false"
+  DO_NOT_TRACK: "1"
+
+# Both jobs check out the tip of `main` once they hold the deploy lock, not the commit that
+# started the run, so a queued or re-run older run can never roll staging back.
+jobs:
+  # The `preview` stage: the D1, artifacts bucket and span storage that staging and every PR
+  # preview bind. No PR can change it, and it refuses any plan that deletes or replaces a resource.
+  preview-data:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # Main-only, and its Alchemy token is the data-capable one; the `staging` token is not.
+    environment: production
+    timeout-minutes: 15
+    concurrency:
+      group: cloudflare-pipeline-bound-upload
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: main
+
+      - uses: ./.github/actions/setup-workspace
+
+      - name: Deploy the shared preview data with Alchemy
+        env:
+          ALCHEMY_STAGE: preview
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.ALCHEMY_CLOUDFLARE_API_TOKEN }}
+          # The catalog keeps the token it was given last, so this stays the long-lived,
+          # bucket-scoped preview catalog token.
+          SKETCHI_TELEMETRY_CATALOG_TOKEN: ${{ secrets.SKETCHI_PREVIEW_TELEMETRY_CATALOG_TOKEN }}
+        run: pnpm nx run infra:deploy
+
+  # The `staging` stage: a Worker Preview named `staging` of each production Worker.
+  staging:
+    needs: preview-data
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 15
+    concurrency:
+      group: cloudflare-pipeline-bound-upload
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: main
+
+      - uses: ./.github/actions/setup-workspace
+
+      - name: Deploy staging with Alchemy
+        env:
+          ALCHEMY_STAGE: staging
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.ALCHEMY_CLOUDFLARE_API_TOKEN }}
+        run: pnpm nx run infra:deploy

@@ -11,7 +11,7 @@ The R2 Data Catalog stores Worker spans, including recorded prompts and outputs.
 
 ```sh
 pnpm db                                 # production, interactive
-pnpm db --preview                       # PR previews
+pnpm db --preview                       # staging and PR previews
 pnpm db -c "FROM generations LIMIT 5"   # one query
 ```
 

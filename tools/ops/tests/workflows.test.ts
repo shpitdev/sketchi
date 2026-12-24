@@ -89,7 +89,7 @@ describe("release guard", () => {
 
 const sha = "a".repeat(40);
 const resolverStep = stepRun(
-	workflow("app-preview.yml").jobs["resolve-preview-pr"]?.steps ?? [],
+	workflow("app-preview.yml").jobs["sync-preview"]?.steps ?? [],
 	(step) => step.id === "pr",
 );
 const resolverScript =
@@ -98,10 +98,9 @@ const resolverScript =
 function resolvePr(
 	options: {
 		state?: string;
+		draft?: boolean;
 		repository?: string;
-		action?: string;
 		prNumber?: string;
-		eventSha?: string;
 		status?: number;
 	} = {},
 ) {
@@ -120,6 +119,7 @@ const api = createServer((request, response) => {
 	response.end(JSON.stringify({
 		number: 42,
 		state: ${JSON.stringify(options.state ?? "open")},
+		draft: ${options.draft ?? false},
 		head: { sha: ${JSON.stringify(sha)}, repo: { full_name: ${JSON.stringify(options.repository ?? "shpitdev/sketchi")} } },
 	}));
 }).listen(0, "127.0.0.1", async () => {
@@ -143,8 +143,6 @@ const api = createServer((request, response) => {
 			...process.env,
 			SCRIPT: `node --input-type=module <<'NODE'\n${resolverScript}\nNODE`,
 			PR_NUMBER: options.prNumber ?? "42",
-			PREVIEW_ACTION: options.action ?? "deploy",
-			EVENT_HEAD_SHA: options.eventSha ?? "",
 			GITHUB_REPOSITORY: "shpitdev/sketchi",
 			GITHUB_TOKEN: "offline-test-token",
 			GITHUB_OUTPUT: output,
@@ -160,10 +158,9 @@ const api = createServer((request, response) => {
 }
 
 describe("preview PR resolver", () => {
-	test("rejects forks, closed deploys, malformed numbers and failed lookups; closed cleanup proceeds", () => {
+	test("rejects forks, malformed numbers and failed lookups", () => {
 		for (const [options, message] of [
 			[{ repository: "fork/sketchi" }, /same-repository/],
-			[{ state: "closed" }, /open PR/],
 			[{ prNumber: "42oops" }, /positive integer/],
 			[{ prNumber: "4e2" }, /positive integer/],
 			[{ prNumber: "9007199254740993" }, /positive integer/],
@@ -174,6 +171,11 @@ describe("preview PR resolver", () => {
 			expect(result.stderr).toMatch(message);
 			expect(result.outputs).toBe("");
 		}
-		expect(resolvePr({ state: "closed", action: "cleanup" }).outputs).toContain("pr_number=42");
+	});
+
+	test("deploys only an open, ready PR and destroys the previews of any other", () => {
+		expect(resolvePr().outputs).toBe(`pr_number=42\nsha=${sha}\naction=deploy\n`);
+		expect(resolvePr({ draft: true }).outputs).toContain("action=destroy");
+		expect(resolvePr({ state: "closed" }).outputs).toContain("action=destroy");
 	});
 });

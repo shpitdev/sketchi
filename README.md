@@ -125,20 +125,22 @@ For optional visual review, `pnpm storybook` starts the
 [diagram family gallery](tools/storybook/gallery/README.md) and
 `pnpm build-storybook` builds it locally.
 
-A CLI change that should ship gets a changeset (`pnpm changeset`); merging the
-Version Packages pull request publishes it.
+A CLI change that should ship gets a changeset (`pnpm changeset`); on `main`, the
+version bump is prepared and merged automatically.
 For `@shpitdev/sketchi` and `@shpitdev/sketchi-editor`, bump the versions by hand in the [diagrams](packages/diagrams/package.json) and [editor surface](packages/editor-surface/package.json) manifests; Changesets ignores them.
+To publish, run the [`release`](.github/workflows/release.yml) workflow from `main`; it publishes only versions npm does not have yet.
 
 Graded evals run outside this repository against the scenarios in
 `tools/scenarios`. `pnpm sanity` runs three end-to-end checks
-against production or a preview.
+against production, staging or a preview.
 
 ## Deployment
 
-Production is an [Alchemy](infra/README.md) stack: a push to `main` deploys the
-apps its changes reach, with their Cloudflare resources and custom domains. A
-pull request gets preview Workers when it carries the `preview` label; see
-[preview and production deployments](docs/preview-deploys.md).
+The apps, their Cloudflare resources and custom domains are an
+[Alchemy](infra/README.md) stack. A pull request that is ready for review gets preview
+Workers, and a push to `main` updates staging. Production deploys only when someone runs
+the [`app-production-deploy`](.github/workflows/app-production-deploy.yml) workflow from
+`main`; see [preview, staging and production deployments](docs/preview-deploys.md).
 
 ## License
 
