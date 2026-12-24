@@ -188,6 +188,18 @@ function sentenceForms(diagram: ErDiagram) {
 			"giu",
 		),
 		column: new RegExp(spaced(column), "giu"),
+		columnOwners: new RegExp(
+			spaced(
+				String.raw`(?:(?<entities>${listOf(entity)})(?: each)?|\beach) ha(?:s|ve)\b|(?<listed>${entity})\s*\(`,
+			),
+			"giu",
+		),
+		columnMarkers: new RegExp(
+			spaced(
+				String.raw`(?<column>${field})(?:\s+\(?(?<short>${markers})\)?${reference}|\s+as (?:its|an?|the) (?<long>${markers}(?:\s+(?:and ${article})?${markers})*)${reference})`,
+			),
+			"giu",
+		),
 		keepsForeignKey: new RegExp(spaced(String.raw`\b${keepForeignKey}`), "iu"),
 		statement: new RegExp(
 			String.raw`${statement}(?=\s*(?:$|[,.;!]|(?:and|but|while|whereas)\b))`,
@@ -571,4 +583,48 @@ export function withStatedCardinalities(
 	const changed = { ...diagram, relationships: edits.map(({ edited }) => edited) };
 	const statedFor = statedCardinalities(messages, changed);
 	return stated.every(({ edited }) => sameEnds(edited, statedFor(edited))) ? changed : undefined;
+}
+
+interface StatedKey {
+	readonly entity: ErEntity;
+	readonly field: ErField;
+	readonly primary: boolean;
+	readonly foreign: boolean;
+}
+
+/** The keys the user's sentences give each table, forgetting all of them at an unreadable message. */
+export function statedKeys(messages: readonly string[], diagram: ErDiagram): readonly StatedKey[] {
+	const forms = sentenceForms(diagram);
+	const lastUnread = readMessages(messages, diagram).lastIndexOf(undefined);
+	const isNamed = (name: string, pattern: string) => new RegExp(`^${pattern}$`, "iu").test(name);
+	return messages
+		.slice(lastUnread + 1)
+		.flatMap((message) => sentencesIn(message, forms.entity))
+		.flatMap((text) => {
+			const owners = [...text.matchAll(forms.columnOwners)];
+			return owners.flatMap(({ index, 0: start, groups }, position) => {
+				const names = (groups?.["entities"] ?? groups?.["listed"] ?? "").split(
+					/\s*,\s*(?:and\s+)?|\s+and\s+/iu,
+				);
+				const isEvery = !groups?.["entities"] && !groups?.["listed"];
+				const entities = diagram.entities.filter(
+					(entity) => isEvery || names.some((name) => isNamed(name, entityPattern(entity))),
+				);
+				const columns = text.slice(index + start.length, owners[position + 1]?.index);
+				return [...columns.matchAll(forms.columnMarkers)].flatMap(({ groups: found }) => {
+					const marks = found?.["short"] ?? found?.["long"] ?? "";
+					const name = (found?.["column"] ?? "").split(".").at(-1) ?? "";
+					return entities.flatMap((entity) =>
+						entity.fields
+							.filter((field) => isNamed(name, namePattern(field.name)))
+							.map((field) => ({
+								entity,
+								field,
+								primary: /\b(?:pk|primary\s+key)\b/iu.test(marks),
+								foreign: /\b(?:fk|foreign\s+key)\b/iu.test(marks),
+							})),
+					);
+				});
+			});
+		});
 }

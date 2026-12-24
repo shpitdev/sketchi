@@ -1,6 +1,7 @@
 import { sequenceBuild } from "@sketchi/diagrams/families/sequence/build";
 import {
 	type ErDiagram,
+	type ErEntity,
 	type ErRelationship,
 	erEntityName,
 	erNameKey,
@@ -24,8 +25,13 @@ import { type BuildIssue } from "@sketchi/diagrams/build/build-issue";
 import { placeNodeLogos, type OfferedLogo } from "@sketchi/diagram-generation/offered-logos";
 import { type Effect } from "effect";
 
-import { DRAWN_MARKS, rowCount } from "./er-reply.server";
-import { isPlural, isUniqueColumn, statedCardinalities } from "./sentence-cardinalities.server";
+import { CORRECTED_KEY_PATH, DRAWN_MARKS, rowCount } from "./er-reply.server";
+import {
+	isPlural,
+	isUniqueColumn,
+	statedCardinalities,
+	statedKeys,
+} from "./sentence-cardinalities.server";
 import { isAsStated, statedRelationships } from "./stated-cardinalities.server";
 import {
 	groundOfferedLogos,
@@ -290,6 +296,53 @@ function drawnEnds(diagram: ErDiagram, relationship: ErRelationship): string {
 	return `${from} ${fromCardinality} (${DRAWN_MARKS[fromCardinality]}), ${to} ${toCardinality} (${DRAWN_MARKS[toCardinality]}), so each ${nameAt(from)} has ${rowCount(toCardinality)} ${nameAt(to)}, each ${nameAt(to)} has ${rowCount(fromCardinality)} ${nameAt(from)}`;
 }
 
+/**
+ * Removes a primary key mark from a column the user made a foreign key, when they named another
+ * column as that table's primary key.
+ */
+export function removeExtraPrimaryKeys(
+	spec: StudioBuildErInput["spec"],
+	userMessages: readonly string[],
+): { readonly spec: StudioBuildErInput["spec"]; readonly issues: BuildIssue[] } {
+	const diagram = normalizeEr(spec);
+	const hasSeveral = ({ fields }: ErEntity) =>
+		fields.filter(({ pk }) => pk).length > 1 && fields.some(({ pk, fk }) => pk && fk);
+	if (!diagram.entities.some(hasSeveral)) return { spec, issues: [] };
+	const stated = statedKeys(userMessages, diagram);
+	const issues: BuildIssue[] = [];
+	const entities = spec.entities.map((authored, index) => {
+		const entity = diagram.entities[index];
+		if (!entity || !hasSeveral(entity)) return authored;
+		const keys = stated.filter((key) => key.entity === entity);
+		const primary = entity.fields.find(
+			(field) => field.pk && keys.some((key) => key.field === field && key.primary),
+		);
+		if (!primary) return authored;
+		const fields = authored.fields.map((authoredField, position) => {
+			const field = entity.fields[position];
+			const said = keys.filter((key) => key.field === field);
+			const isExtra =
+				field?.pk &&
+				field.fk &&
+				said.some((key) => key.foreign) &&
+				!said.some((key) => key.primary);
+			if (!isExtra) return authoredField;
+			const { pk: _pk, ...rest } = field;
+			issues.push({
+				code: "reference_resolved",
+				severity: "info",
+				stage: "input",
+				ref: { kind: "request", path: CORRECTED_KEY_PATH },
+				message: `${erEntityName(entity)}.${field.name} is a foreign key, not part of the primary key, which is ${erEntityName(entity)}.${primary.name}.`,
+				hint: "Your call marked it as a primary key against the user's words. Go by the saved field.",
+			});
+			return rest;
+		});
+		return { ...authored, fields };
+	});
+	return issues.length > 0 ? { spec: { ...spec, entities }, issues } : { spec, issues };
+}
+
 function correctCardinalities(
 	input: StudioBuildErInput,
 	userMessages: readonly string[],
@@ -358,7 +411,15 @@ export function makeStudioErToolExecutor<E, R>(
 		decode: family.decode,
 		build: buildErDiagram,
 		rejected: (issue) => ({ ok: false, status: "quality_failed", issues: [issue] }),
-		ground: (input) => correctCardinalities(input, userMessages, statedAsJson),
+		ground: (input) => {
+			const keyed = removeExtraPrimaryKeys(input.spec, userMessages);
+			const corrected = correctCardinalities(
+				{ ...input, spec: keyed.spec },
+				userMessages,
+				statedAsJson,
+			);
+			return { input: corrected.input, issues: [...keyed.issues, ...corrected.issues] };
+		},
 		operation: family.operation,
 		...(options.turn ? { turn: options.turn } : {}),
 	});

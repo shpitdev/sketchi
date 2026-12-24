@@ -21,6 +21,9 @@ import {
 } from "./sentence-cardinalities.server";
 import { type StudioTurnOutcome } from "./studio-build-tool.server";
 
+/** The path of the issue about a key Studio corrected, which the reply repeats. */
+export const CORRECTED_KEY_PATH = "spec.entities";
+
 export const DRAWN_MARKS: Readonly<Record<ErCardinality, string>> = {
 	one: "single bar",
 	"zero-or-one": "circle and bar",
@@ -143,6 +146,17 @@ function savedUniqueness(
 		: `${column} has no unique constraint now.${key}`;
 }
 
+const correctedKeyMessages = (issues: unknown): readonly string[] =>
+	(Array.isArray(issues) ? issues : []).flatMap((issue: unknown) =>
+		Predicate.hasProperty(issue, "ref") &&
+		Predicate.hasProperty(issue.ref, "path") &&
+		issue.ref.path === CORRECTED_KEY_PATH &&
+		Predicate.hasProperty(issue, "message") &&
+		typeof issue.message === "string"
+			? [issue.message]
+			: [],
+	);
+
 const SENTENCE = /\S.*?(?:[.!?](?=\s|$)|$)\s*/gmu;
 const CODE_BLOCK = /(```[\s\S]*?(?:```|$(?![\s\S]))|^[{[][\s\S]*[}\]][ \t]*$)/mu;
 const TELLS_MARKS =
@@ -220,7 +234,13 @@ export function erReply(
 			...(warning ? [warning] : []),
 		].join("\n\n");
 	});
+	// The first diagram has no earlier key the user could have seen change.
+	const correctedKeys =
+		userMessages.length > 1 && Predicate.hasProperty(accepted?.result, "issues")
+			? correctedKeyMessages(accepted.result.issues)
+			: [];
 	const statement = [
+		...correctedKeys.map(plainText),
 		...user.addedFields.flatMap(({ entity, ...added }) =>
 			entity ? [savedField(entity, added)] : [],
 		),
