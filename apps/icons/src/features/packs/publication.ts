@@ -1,17 +1,20 @@
 import { Array, Effect, Schema, SchemaGetter, SchemaIssue, String } from "effect";
 
-export type PullRequestState = "open" | "merged" | "closed";
+export const PullRequestState = Schema.Literals(["open", "merged", "closed"]);
+export type PullRequestState = typeof PullRequestState.Type;
 
-export interface PackPullRequest {
-	readonly url: string;
-	readonly state?: PullRequestState;
-}
+export const PackPullRequest = Schema.Struct({
+	url: Schema.String,
+	state: Schema.optionalKey(PullRequestState),
+});
+export interface PackPullRequest extends Schema.Schema.Type<typeof PackPullRequest> {}
 
-export interface PackExcalidrawState {
-	readonly installUrl?: string;
-	readonly pullRequest?: PackPullRequest;
-	readonly publishable: boolean;
-}
+export const PackExcalidrawState = Schema.Struct({
+	installUrl: Schema.optionalKey(Schema.String),
+	pullRequest: Schema.optionalKey(PackPullRequest),
+	publishable: Schema.Boolean,
+});
+export interface PackExcalidrawState extends Schema.Schema.Type<typeof PackExcalidrawState> {}
 
 export const AUTHOR_NAME_MAX_LENGTH = 60;
 /** Human-entered form limit, before URL serialization. */

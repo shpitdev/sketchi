@@ -34,7 +34,7 @@ import {
 	type PackExcalidrawState,
 	PUBLISH_MAX_BODY_BYTES,
 	type PublishResult,
-	type PullRequestState,
+	PullRequestState,
 } from "./publication";
 import {
 	findPack,
@@ -76,7 +76,6 @@ export interface ExcalidrawPublishEnv {
 }
 const publishingEnabled = (env: ExcalidrawPublishEnv) =>
 	env.EXCALIDRAW_LIBRARY_SUBMIT === "on" && env.COMMUNITY_ICONS !== undefined;
-const State = Schema.Literals(["open", "closed", "merged"]);
 const SubmissionRow = Schema.Struct({
 	pack_id: Schema.String,
 	version: Schema.String,
@@ -84,7 +83,7 @@ const SubmissionRow = Schema.Struct({
 	pull_request_url: Schema.NullOr(Schema.String),
 	install_url: Schema.NullOr(Schema.String),
 	created_at: Schema.Number,
-	pull_request_state: Schema.NullOr(State),
+	pull_request_state: Schema.NullOr(PullRequestState),
 	pull_request_checked_at: Schema.NullOr(Schema.Number),
 });
 export type SubmissionRow = typeof SubmissionRow.Type;
@@ -278,7 +277,7 @@ const refreshPullRequests = Effect.fn("Icons.publication.refresh")(function* (
 							Schema.decodeUnknownEffect(
 								Schema.Array(
 									Schema.Struct({
-										state: Schema.NullOr(State),
+										state: Schema.NullOr(PullRequestState),
 										etag: Schema.NullOr(Schema.String),
 										checked_at: Schema.Number,
 									}),

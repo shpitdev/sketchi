@@ -1,6 +1,6 @@
 # UI style contracts
 
-`apps/web`, `apps/studio` and `apps/icons` are Tailwind apps that share one
+`apps/web` and `apps/studio` are Tailwind apps that share one
 set of shadcn primitives in `packages/ui` (`@sketchi/ui`). Web's and Studio's
 `components.json` point their `ui` and `utils` aliases at that package, so
 `shadcn add` writes new primitives there and every app imports the same file:
@@ -16,8 +16,8 @@ the theme. The theme is imported into Tailwind's `base` layer, so utilities win
 over its element rules while each app's own unlayered stylesheet still wins over
 both. Each app imports that file first and adds `@source` for its own
 files; automatic source detection is off. The theme stays the one place for
-colours, radii, shadows and fonts. `icons` takes its dialog, command, menu and
-tooltip primitives from `@sketchi/ui` and styles its own page in plain CSS;
+colours, radii, shadows and fonts. `icons` imports that stylesheet for
+Tailwind's reset and the theme, uses no primitives and styles its pages in plain CSS;
 the standalone `editor` app uses the theme with plain CSS only.
 
 ## Rules

@@ -1,7 +1,6 @@
 import { String } from "effect";
 
-import handler from "@tanstack/react-start/server-entry";
-
+import { makePageServer } from "./app/page-server";
 import { type IconsHttpEnv, makeIconsHttpHandler } from "./http.server";
 
 import { handleIconMcpRequest, type IconsMcpEnv } from "./features/mcp/mcp.server";
@@ -9,6 +8,8 @@ import { handleIconMcpRequest, type IconsMcpEnv } from "./features/mcp/mcp.serve
 export { ClientRateLimit } from "@sketchi/community-icons/client-limit-object";
 
 const api = makeIconsHttpHandler();
+const servePage = makePageServer(api);
+
 export default {
 	fetch(
 		request: Request,
@@ -25,6 +26,6 @@ export default {
 			String.startsWith("/api/packs/")(path) ||
 			path === "/api/openapi.json"
 			? api.fetch(request, env, execution)
-			: handler.fetch(request);
+			: servePage(request);
 	},
 };

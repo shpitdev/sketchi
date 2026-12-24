@@ -11,8 +11,8 @@ export const downloadIconZip = Effect.fn("Icons.catalog.downloadZip")(function* 
 		Stream.map(({ slug, svg }) => Zip.file(`${slug}.svg`, svg)),
 		Stream.pipeThroughChannel(Zip.encode()),
 		Stream.mkUint8Array,
-		Effect.catchDefect((cause) =>
-			Effect.fail(new IconQueryError({ message: "Could not compress the selected SVGs.", cause })),
+		Effect.catchDefect(() =>
+			Effect.fail(new IconQueryError({ message: "Could not compress the selected SVGs." })),
 		),
 	);
 	yield* Effect.try(() =>

@@ -11,13 +11,9 @@ const decode = HttpApiClient.decodeResponse(PackPublicationApi, {
 });
 export const publishPack = Effect.fn("Icons.packs.publish")(function* (
 	packId: string,
-	form: FormData,
+	attribution: typeof PublishPayload.Encoded,
 ) {
-	const payload = yield* Schema.decodeUnknownEffect(PublishPayload)({
-		authorName: form.get("authorName") ?? "",
-		xHandle: form.get("xHandle") ?? "",
-		website: form.get("website") ?? "",
-	}).pipe(
+	const payload = yield* Schema.decodeEffect(PublishPayload)(attribution).pipe(
 		Effect.mapError(
 			(error) =>
 				new IconQueryError({
