@@ -26,8 +26,14 @@ import {
 	type FlowchartDocumentNodeDetails,
 } from "./document/document-schemas";
 import { flowchartDocumentPairCount, flowchartEdgeEndIds } from "./document/edge-pairs";
+import { groupsAround } from "./document/component-checks";
 import { flowchartGroupTree } from "./document/containment";
-import { resolveFlowchartReference } from "./document/references";
+import {
+	flowchartArrowEnds,
+	resolveComponentArrowEnd,
+	resolveFlowchartReference,
+	unknownArrowEnd,
+} from "./document/references";
 import { unknownFlowchartIdHint } from "./document/document-ids";
 
 const Label = Schema.NonEmptyString;
@@ -452,6 +458,13 @@ function hasNode(state: Mutable, id: string): boolean {
 	return state.nodes.some(([key]) => key === id);
 }
 
+const nodeLabels = (state: Mutable) =>
+	state.nodes.map(([id, node]) => [id, flowchartNodeDetails(node).label] as const);
+
+function hasArrowEnd(state: Mutable, id: string): boolean {
+	return flowchartArrowEnds(toDocument(state)).some(([known]) => known === id);
+}
+
 function unknownNode(session: EditSession, id: string, path: string): void {
 	session.issues.push({
 		code: "unknown_edit_target",
@@ -463,6 +476,22 @@ function unknownNode(session: EditSession, id: string, path: string): void {
 			"node",
 		),
 	});
+}
+
+function refuseArrowEnd(session: EditSession, reference: string, path: string): void {
+	const { problem, hint } = unknownArrowEnd(reference, toDocument(session.state));
+	session.issues.push({
+		code: "unknown_edit_target",
+		path,
+		message: `${path} ${problem}`,
+		hint,
+	});
+}
+
+function namesSeveralArrowEnds(state: Mutable, reference: string): boolean {
+	if (state.depicts !== "components") return false;
+	const found = resolveComponentArrowEnd(reference, toDocument(state));
+	return found !== undefined && "sharedBy" in found;
 }
 
 function edgeIndex(state: Mutable, source: string, target: string): number {
@@ -483,19 +512,22 @@ function resolveIn(
 	return found.id;
 }
 
-function nodeRef(session: EditSession, reference: string, path: string): string {
-	return resolveIn(
-		session,
-		reference,
-		path,
-		session.state.nodes.map(([id, node]) => [id, flowchartNodeDetails(node).label] as const),
+function arrowEndRef(session: EditSession, reference: string, path: string): string {
+	const { state } = session;
+	if (state.depicts !== "components") return resolveIn(session, reference, path, nodeLabels(state));
+	const found = resolveComponentArrowEnd(reference, toDocument(state));
+	if (!found || "sharedBy" in found || found.by === "id") return reference;
+	const owner = hasNode(state, found.id) ? "node" : "group";
+	session.notes.push(
+		`${path}: resolved ${JSON.stringify(reference)} to ${found.by === "label" ? `the ${owner} labeled it, ` : "declared id "}${JSON.stringify(found.id)}.`,
 	);
+	return found.id;
 }
 
 function endRef(session: EditSession, end: FlowchartEdgeEnd, path: string): FlowchartEdgeEnd {
 	return typeof end === "string"
-		? nodeRef(session, end, path)
-		: end.map((id, at) => nodeRef(session, id, `${path}[${at}]`));
+		? arrowEndRef(session, end, path)
+		: end.map((id, at) => arrowEndRef(session, id, `${path}[${at}]`));
 }
 
 function edgeRef<E extends readonly [FlowchartEdgeEnd, FlowchartEdgeEnd, ...unknown[]]>(
@@ -544,13 +576,7 @@ function resolvedKeys<V>(
 function removeNode(session: EditSession, id: string): void {
 	const { state } = session;
 	const tree = flowchartGroupTree(toDocument(state));
-	const affected = new Set<string>();
-	for (
-		let group = tree.nodeGroup.get(id);
-		group !== undefined && !affected.has(group);
-		group = tree.groupParent.get(group)
-	)
-		affected.add(group);
+	const affected = new Set(groupsAround(id, tree));
 	const into = state.edges.filter((edge) => edge.target === id);
 	const out = state.edges.filter((edge) => edge.source === id);
 	const [inEdge] = into;
@@ -566,7 +592,9 @@ function removeNode(session: EditSession, id: string): void {
 		const label = inEdge.label ?? outEdge.label;
 		const [source] = ends(inEdge);
 		const [, target] = ends(outEdge);
-		if (edgeIndex(state, source, target) < 0)
+		const nested =
+			groupsAround(source, tree).includes(target) || groupsAround(target, tree).includes(source);
+		if (!nested && edgeIndex(state, source, target) < 0)
 			joined = {
 				source,
 				target,
@@ -597,18 +625,8 @@ function placeInsertedNode(
 		state.nodes = upsert(state.nodes, id, mergeNode(node, { lane }));
 	}
 	const tree = flowchartGroupTree(toDocument(state));
-	const chain = (node: string) => {
-		const groups: string[] = [];
-		for (
-			let group = tree.nodeGroup.get(node);
-			group !== undefined && !groups.includes(group);
-			group = tree.groupParent.get(group)
-		)
-			groups.push(group);
-		return groups;
-	};
-	const around = chain(to);
-	const shared = chain(from).find((group) => around.includes(group));
+	const around = groupsAround(to, tree);
+	const shared = groupsAround(from, tree).find((group) => around.includes(group));
 	const holder = shared === undefined ? undefined : state.groups.find(([key]) => key === shared);
 	if (holder && flowchartNodeDetails(node).group === undefined) {
 		if (holder[1].contains === undefined) {
@@ -641,8 +659,8 @@ function applyInsert(
 		return;
 	}
 	const [id, given] = entry;
-	const from = nodeRef(session, edit.between[0], `${at}.between[0]`);
-	const to = nodeRef(session, edit.between[1], `${at}.between[1]`);
+	const from = arrowEndRef(session, edit.between[0], `${at}.between[0]`);
+	const to = arrowEndRef(session, edit.between[1], `${at}.between[1]`);
 	const declared = state.nodes.find(([key]) => key === id)?.[1];
 	const wired = state.edges.some((edge) => edge.source === id || edge.target === id);
 	if (declared !== undefined && wired) {
@@ -661,8 +679,8 @@ function applyInsert(
 			hint: `Declare the new node in this insert, its id as the key and its label as the value: node: { ${JSON.stringify(id)}: label }, not node: { id: ${JSON.stringify(id)} }.`,
 		});
 	}
-	if (!hasNode(state, from)) unknownNode(session, from, `${at}.between[0]`);
-	if (!hasNode(state, to)) unknownNode(session, to, `${at}.between[1]`);
+	if (!hasArrowEnd(state, from)) refuseArrowEnd(session, from, `${at}.between[0]`);
+	if (!hasArrowEnd(state, to)) refuseArrowEnd(session, to, `${at}.between[1]`);
 	if (issues.length > before) return;
 	const node: FlowchartDocumentNode =
 		declared === undefined
@@ -705,9 +723,7 @@ function resolvedSetEdit(session: EditSession, authored: SetEdit, at: string) {
 		...(authored.nodes === undefined
 			? {}
 			: {
-					nodes: resolvedKeys(session, authored.nodes, `${at}.nodes`, () =>
-						state.nodes.map(([id, node]) => [id, flowchartNodeDetails(node).label] as const),
-					),
+					nodes: resolvedKeys(session, authored.nodes, `${at}.nodes`, () => nodeLabels(state)),
 				}),
 		...(authored.groups === undefined
 			? {}
@@ -823,9 +839,9 @@ function applyConnect(
 				[source, 0],
 				[target, 1],
 			] as const) {
-				if (hasNode(state, id)) continue;
+				if (hasArrowEnd(state, id)) continue;
 				ok = false;
-				unknownNode(session, id, `${at}.edges[${edgeIndexAt}][${side}]`);
+				refuseArrowEnd(session, id, `${at}.edges[${edgeIndexAt}][${side}]`);
 			}
 			if (!ok) continue;
 			const existing = edgeIndex(state, source, target);
@@ -861,6 +877,12 @@ function applyDisconnect(
 						dropUnwantedBridge(session, removed);
 						continue;
 					}
+					const unclear = ([source, target] as const).flatMap((end, side) =>
+						namesSeveralArrowEnds(state, end) ? [[end, side] as const] : [],
+					);
+					for (const [end, side] of unclear)
+						refuseArrowEnd(session, end, `${at}.edges[${edgeIndexAt}][${side}]`);
+					if (unclear.length > 0) continue;
 					session.issues.push({
 						code: "unknown_edit_target",
 						path: `${at}.edges[${edgeIndexAt}]`,
@@ -923,6 +945,15 @@ function dedupeEdges(state: Mutable): void {
 	});
 }
 
+function dropArrowsOfRemovedGroups(state: Mutable, document: FlowchartDocument): void {
+	const removed = new Set(
+		Object.keys(document.groups ?? {}).filter(
+			(id) => !hasNode(state, id) && !state.groups.some(([key]) => key === id),
+		),
+	);
+	state.edges = state.edges.filter((edge) => !ends(edge).some((id) => removed.has(id)));
+}
+
 // The result is unchecked: build it as any other document to learn whether it holds together.
 export function applyFlowchartEdits(
 	document: FlowchartDocument,
@@ -953,6 +984,7 @@ export function applyFlowchartEdits(
 		}
 	});
 	if (session.issues.length > 0) return { ok: false, issues: session.issues };
+	dropArrowsOfRemovedGroups(session.state, document);
 	dropReplacedBridges(session);
 	dedupeEdges(session.state);
 	return { ok: true, document: toDocument(session.state), notes: session.notes };

@@ -124,7 +124,10 @@ export function positionGroupedNodes(
 			across: placement.turned,
 			composites: structure.composites,
 			frames: groupFrames(placement, boxes),
-			groupOf: structure.groupOf,
+			groupOf: new Map([
+				...structure.groupOf,
+				...[...structure.parentOf].filter(([id]) => structure.composites.has(id)),
+			]),
 			parentOf: structure.parentOf,
 			zoned,
 		},
@@ -453,9 +456,15 @@ function rankBreadth({ ranks, size, units }: UnitAlignment, rank: number): numbe
 	}, 0);
 }
 
-function unitMiddle({ across, size, structure, units }: UnitAlignment, id: string): number {
+function groupBox({ structure, units }: UnitAlignment, id: string): Box {
+	const outermost = units.get(groupUnitId(groupRoot(structure, id)))!;
+	return outermost.nested?.get(id) ?? outermost.frame!;
+}
+
+function unitMiddle(alignment: UnitAlignment, id: string): number {
+	const { across, size, structure, units } = alignment;
 	const box = structure.composites.has(id)
-		? units.get(groupUnitId(id))!.frame!
+		? groupBox(alignment, id)
 		: [...units.values()].flatMap((unit) => unit.nodes).find((node) => node.nodeId === id)!;
 	return box[across] + box[size] / 2;
 }

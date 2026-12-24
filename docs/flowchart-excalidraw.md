@@ -23,6 +23,7 @@ flowchart and matches elements by ID, not position or array order.
 | Step note | `description:<step-id>` |
 | Arrow | `edge:<source-id>-><target-id>`, one per pair even when a document edge lists several ends |
 | Arrow label | `edge:<source-id>-><target-id>:label` |
+| Group frame or zone | `group:<group-id>` |
 | Lane band | `lane:${encodeURIComponent(laneId)}`; a collision adds `@<n>` to the base, and later wrapped bands append `:<pool-number>` (starting at `:2`) |
 | Lane header and label | `<band-id>:header` and `<band-id>:label` |
 | Rendered logo | `<owner-id-with-punctuation-replaced-by-hyphens>-icon`, with numeric suffixes for collisions or drawn parts. The logo shares its owner's shape group or frame. |
@@ -50,6 +51,9 @@ a step removes its old connections without drawing a new arrow between its neigh
 Any logo, note, or shape strokes left behind by a deleted step are returned separately.
 Deleting or unbinding an arrow between surviving steps removes that connection.
 Rebinding an arrow to other steps changes the connection to match.
+In a flowchart that depicts components, an arrow can also be bound to a group. The
+reader keeps it on that group, and binding an arrow to a group's frame or zone connects
+the group. If every step in a group is deleted, an arrow left on it is returned as unrecognized.
 To add a step, give a new rectangle, ellipse, or diamond bound text and join it
 directly to a surviving step with a bound arrow. On a chart with lanes, put the
 new step inside a lane. Its document ID is assigned from the editor ID, with a

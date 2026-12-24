@@ -1,5 +1,10 @@
 import { SKETCHI_DIAGRAM_STYLE } from "@sketchi/drawing";
-import { checkComponents } from "./component-checks";
+import {
+	checkComponents,
+	GROUP_AND_ITS_PART_HINT,
+	groupAndItsPart,
+	type GroupMembership,
+} from "./component-checks";
 import { containment } from "./containment";
 import {
 	FLOWCHART_MAX_EDGES,
@@ -9,7 +14,7 @@ import {
 	type FlowchartNodeKind,
 	type FlowchartValidationIssue,
 } from "./diagram-schemas";
-import { FLOWCHART_ID_PATTERN, flowchartDocumentId, unknownFlowchartIdHint } from "./document-ids";
+import { FLOWCHART_ID_PATTERN, flowchartDocumentId } from "./document-ids";
 import {
 	flowchartNodeDetails,
 	flowchartNodeLabel,
@@ -26,7 +31,7 @@ import { checkFlow } from "./flow-checks";
 import { impliedFlowchartNodeShape } from "./implied-shapes";
 import { deriveFlowchartKinds, marksDecision } from "./node-kinds";
 import { normalizeFlowchartSpec } from "./normalize-spec";
-import { resolveFlowchartReferences } from "./references";
+import { flowchartArrowEnds, resolveFlowchartReferences, unknownArrowEnd } from "./references";
 
 export type FlowchartDocumentBuild =
 	| { readonly ok: true; readonly diagram: FlowchartDiagram; readonly notes: readonly string[] }
@@ -90,14 +95,15 @@ function checkNodeCount(nodeCount: number, issues: FlowchartValidationIssue[]): 
 }
 
 function validPairs(
-	pairs: readonly FlowchartDocumentPair[],
-	nodeIds: readonly string[],
+	document: FlowchartDocument,
+	membership: GroupMembership,
 	issues: FlowchartValidationIssue[],
 ): FlowchartDocumentPair[] {
-	const known = new Set(nodeIds);
+	const nodeIds = new Set(Object.keys(document.nodes));
+	const known = new Set(flowchartArrowEnds(document).map(([id]) => id));
 	const valid: FlowchartDocumentPair[] = [];
 	const seen = new Map<string, number>();
-	for (const pair of pairs) {
+	for (const pair of flowchartDocumentPairs(document.edges)) {
 		const id = flowchartEdgeId(pair.source, pair.target);
 		const ends = [
 			[pair.source, 0, "missing_edge_source"],
@@ -107,11 +113,12 @@ function validPairs(
 		for (const [end, side, code] of ends) {
 			if (known.has(end)) continue;
 			ok = false;
+			const { problem, hint } = unknownArrowEnd(end, document);
 			issues.push({
 				code,
 				ref: { kind: "edge", id, path: `edges[${pair.edgeIndex}][${side}]` },
-				message: `edges[${pair.edgeIndex}] names "${end}", which is no node.`,
-				hint: unknownFlowchartIdHint(end, nodeIds, "node"),
+				message: `edges[${pair.edgeIndex}] ${problem}`,
+				hint,
 			});
 		}
 		if (pair.source === pair.target) {
@@ -121,6 +128,16 @@ function validPairs(
 				ref: { kind: "edge", id, path: `edges[${pair.edgeIndex}]` },
 				message: `edges[${pair.edgeIndex}] connects "${pair.source}" to itself.`,
 				hint: "A repeated step returns to an earlier step instead.",
+			});
+		}
+		const nested = ok ? groupAndItsPart(pair, nodeIds, membership) : undefined;
+		if (nested) {
+			ok = false;
+			issues.push({
+				code: "self_loop",
+				ref: { kind: "edge", id, path: `edges[${pair.edgeIndex}]` },
+				message: `edges[${pair.edgeIndex}] connects group "${nested[0]}" to "${nested[1]}", which is inside it.`,
+				hint: GROUP_AND_ITS_PART_HINT,
 			});
 		}
 		const first = seen.get(id);
@@ -260,8 +277,10 @@ export function flowchartDiagramFromDocument(
 		});
 		return { ok: false, issues: issues.slice(0, FLOWCHART_MAX_ISSUES) };
 	}
-	const valid = validPairs(flowchartDocumentPairs(document.edges), nodeIds, issues);
-	const contained = containment(document, nodeIds, issues);
+	const containmentIssues: FlowchartValidationIssue[] = [];
+	const contained = containment(document, nodeIds, containmentIssues);
+	const valid = validPairs(document, contained, issues);
+	issues.push(...containmentIssues);
 
 	const labeled = nodeEntries.map(([id, node]) => ({
 		id,
@@ -278,6 +297,7 @@ export function flowchartDiagramFromDocument(
 		checkComponents(
 			[...kinds].map(([id, role]) => ({ id, role })),
 			valid,
+			contained,
 			issues,
 		);
 	else checkFlow(labeled, valid, kinds, issues);

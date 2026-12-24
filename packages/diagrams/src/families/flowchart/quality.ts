@@ -1,3 +1,4 @@
+import { diagramGroupMembership, unjoinedComponents } from "./document/component-checks";
 import { type FlowchartDiagram } from "./document/diagram-schemas";
 import { type QualityCheck, type QualityReport } from "../../build/quality-report";
 
@@ -81,7 +82,15 @@ function connectionFaults(diagram: FlowchartDiagram, tally: QualityTally): void 
 		);
 		return;
 	}
-	const orphans = diagram.nodes.filter((node) => (degree.get(node.id) ?? 0) === 0);
+	const nodeIds = diagram.nodes.map((node) => node.id);
+	const unjoined =
+		diagram.depicts === "components"
+			? unjoinedComponents(nodeIds, diagram.edges, diagramGroupMembership(diagram))
+			: new Set(nodeIds);
+	if (unjoined.size === 0) return;
+	const orphans = diagram.nodes.filter(
+		(node) => unjoined.has(node.id) && (degree.get(node.id) ?? 0) === 0,
+	);
 	if (orphans.length > 0 && diagram.nodes.length > 1) {
 		fault(
 			tally,

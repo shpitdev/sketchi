@@ -1,5 +1,11 @@
 import { Schema, Array as Arr, Option, Result } from "effect";
-import { checkComponents } from "./component-checks";
+import {
+	checkComponents,
+	diagramGroupMembership,
+	GROUP_AND_ITS_PART_HINT,
+	groupAndItsPart,
+	type GroupMembership,
+} from "./component-checks";
 import { marksDecision } from "./node-kinds";
 import {
 	FLOWCHART_MAX_EDGES,
@@ -308,23 +314,30 @@ function checkDuplicateIds(diagram: FlowchartDiagram, issues: FlowchartValidatio
 	}
 }
 
-function checkEdgeEnds(diagram: FlowchartDiagram, issues: FlowchartValidationIssue[]): void {
+function checkEdgeEnds(
+	diagram: FlowchartDiagram,
+	membership: GroupMembership,
+	issues: FlowchartValidationIssue[],
+): void {
 	const nodeIds = new Set(diagram.nodes.map((node) => node.id));
+	const groupEnds = diagram.depicts === "components" ? (diagram.groups ?? []) : [];
+	const known = new Set([...nodeIds, ...groupEnds.map((group) => group.id)]);
+	const noun = groupEnds.length > 0 ? "node or group" : "node";
 	for (const edge of diagram.edges) {
-		if (!nodeIds.has(edge.source)) {
+		if (!known.has(edge.source)) {
 			issues.push({
 				code: "missing_edge_source",
 				ref: { kind: "edge", id: edge.id, path: "edges.source" },
-				message: `Edge "${edge.id}" references missing source node "${edge.source}".`,
-				hint: "Set edge.source to one of the diagram node ids.",
+				message: `Edge "${edge.id}" references missing source ${noun} "${edge.source}".`,
+				hint: `Set edge.source to one of the diagram ${noun} ids.`,
 			});
 		}
-		if (!nodeIds.has(edge.target)) {
+		if (!known.has(edge.target)) {
 			issues.push({
 				code: "missing_edge_target",
 				ref: { kind: "edge", id: edge.id, path: "edges.target" },
-				message: `Edge "${edge.id}" references missing target node "${edge.target}".`,
-				hint: "Set edge.target to one of the diagram node ids.",
+				message: `Edge "${edge.id}" references missing target ${noun} "${edge.target}".`,
+				hint: `Set edge.target to one of the diagram ${noun} ids.`,
 			});
 		}
 		if (edge.source === edge.target) {
@@ -333,6 +346,18 @@ function checkEdgeEnds(diagram: FlowchartDiagram, issues: FlowchartValidationIss
 				ref: { kind: "edge", id: edge.id },
 				message: `Edge "${edge.id}" connects node "${edge.source}" to itself.`,
 				hint: "Connect the edge to a different target node.",
+			});
+		}
+		const nested =
+			known.has(edge.source) && known.has(edge.target)
+				? groupAndItsPart(edge, nodeIds, membership)
+				: undefined;
+		if (nested) {
+			issues.push({
+				code: "self_loop",
+				ref: { kind: "edge", id: edge.id },
+				message: `Edge "${edge.id}" connects group "${nested[0]}" to "${nested[1]}", which is inside it.`,
+				hint: GROUP_AND_ITS_PART_HINT,
 			});
 		}
 	}
@@ -459,13 +484,14 @@ function getFlowchartValidationIssues(diagram: FlowchartDiagram): FlowchartValid
 	checkShapedDecisions(diagram, issues);
 	checkLanes(diagram, issues);
 	checkDuplicateIds(diagram, issues);
-	checkEdgeEnds(diagram, issues);
+	const membership = diagramGroupMembership(diagram);
+	checkEdgeEnds(diagram, membership, issues);
 	if (diagram.depicts === "components") {
 		const components = diagram.nodes.map((node) => ({
 			id: node.id,
 			role: node.kind === "process" && marksDecision(node) ? "decision" : node.kind,
 		}));
-		checkComponents(components, diagram.edges, issues);
+		checkComponents(components, diagram.edges, membership, issues);
 	} else {
 		checkStartAndEnds(diagram, flow, issues);
 		checkNodeEdges(diagram, flow, issues);

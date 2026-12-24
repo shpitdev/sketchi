@@ -370,7 +370,7 @@ export function zoneElements(
 			{
 				type: "node",
 				id: frame.elementId,
-				nodeId: frame.elementId,
+				nodeId: groups.composites.has(frame.id) ? frame.id : frame.elementId,
 				kind: frame.kind ?? "zone",
 				...(frame.icon ? { icon: frame.icon } : {}),
 				rendererRole: "zone",
