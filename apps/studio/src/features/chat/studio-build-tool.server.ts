@@ -4,6 +4,11 @@ import "@tanstack/react-start/server-only";
 import { type BuildOptions } from "@sketchi/diagrams/build/artifact-delivery";
 import { type BuildIssue } from "@sketchi/diagrams/build/build-issue";
 import {
+	NO_EXIT_ISSUE,
+	type RequestedWorkflow,
+	SUBSTITUTE_ISSUE,
+} from "@sketchi/diagrams/families/flowchart/coverage/requested-workflow";
+import {
 	type BuildRejection,
 	normalizeIconSlug,
 	observeCodeModeBoundary,
@@ -37,6 +42,7 @@ type StudioBuildOperation = FamilyBuildOperation;
 
 export interface StudioBuildTurn {
 	readonly maxAttempts: number;
+	readonly requested: RequestedWorkflow | undefined;
 	readonly semaphore: Semaphore.Semaphore;
 	readonly state: Ref.Ref<{
 		readonly accepted?: {
@@ -46,6 +52,7 @@ export interface StudioBuildTurn {
 		};
 		readonly attempts: number;
 		readonly rejected?: readonly BuildIssue[];
+		readonly trapped?: boolean;
 	}>;
 }
 
@@ -65,12 +72,11 @@ export function studioTurnOutcome(turn: StudioBuildTurn): Effect.Effect<StudioTu
 	);
 }
 
-export function makeStudioBuildTurn(
-	maxAttempts: number = MAX_DIAGRAM_BUILD_ATTEMPTS,
-): Effect.Effect<StudioBuildTurn> {
+export function makeStudioBuildTurn(requested?: RequestedWorkflow): Effect.Effect<StudioBuildTurn> {
 	return Effect.gen(function* () {
 		return {
-			maxAttempts,
+			maxAttempts: MAX_DIAGRAM_BUILD_ATTEMPTS,
+			requested,
 			semaphore: yield* Semaphore.make(1),
 			state: yield* Ref.make<StudioBuildTurn["state"] extends Ref.Ref<infer A> ? A : never>({
 				attempts: 0,
@@ -96,6 +102,24 @@ const turnAlreadyAcceptedIssue: BuildIssue = {
 	message: "A diagram was already saved for this request.",
 	hint: "Do not build another diagram this turn. Describe the saved diagram and offer one refinement.",
 };
+
+function workflowRefusal(
+	requested: RequestedWorkflow | undefined,
+	operation: StudioBuildOperation,
+	trapped: boolean,
+): BuildIssue | undefined {
+	const flowchart = operation === "buildFlowchart";
+	if (!requested || !(requested.noExit || (trapped && !flowchart))) return undefined;
+	const { code, message, hint } = requested.noExit ? NO_EXIT_ISSUE : SUBSTITUTE_ISSUE;
+	return {
+		code: flowchart ? code : "quality_below_threshold",
+		severity: "error",
+		stage: flowchart ? "flowchart" : "quality",
+		ref: { kind: "diagram" },
+		message,
+		hint,
+	};
+}
 
 interface LogoElement {
 	readonly icon?: { readonly slug?: string | undefined } | undefined;
@@ -218,6 +242,12 @@ export function makeStudioBuildToolExecutor<
 							onFailure: (error) => Effect.succeed(error.toResult()),
 							onSuccess: ({ prepared }) =>
 								Effect.gen(function* () {
+									const refused = workflowRefusal(
+										turn.requested,
+										options.operation,
+										current.trapped === true,
+									);
+									if (refused) return options.rejected(refused);
 									const grounded = options.ground?.(prepared) ?? { input: prepared, issues: [] };
 									const built = yield* options.build({
 										...grounded.input,
@@ -242,7 +272,13 @@ export function makeStudioBuildToolExecutor<
 						}));
 						return result;
 					}
-					yield* Ref.update(state, (value) => ({ ...value, rejected: checked.issues }));
+					yield* Ref.update(state, (value) => ({
+						...value,
+						rejected: checked.issues,
+						trapped:
+							value.trapped === true ||
+							checked.issues.some((issue) => issue.code === NO_EXIT_ISSUE.code),
+					}));
 					if (own) {
 						// A failed rebuild leaves the accepted artifact standing, and the turn closed.
 						const closed = reopen && reopen.misses(own) ? reopen.closed(own) : own;

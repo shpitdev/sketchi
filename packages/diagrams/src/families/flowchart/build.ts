@@ -1,5 +1,5 @@
 import { inputIssues, formatContractSchemaError } from "../../build/request-issues";
-import { Array, Effect, Record, Result, Schema } from "effect";
+import { Array, Effect, Predicate, Record, Result, Schema } from "effect";
 import { type CanvasSpec } from "@sketchi/drawing";
 import { familyBuildContracts } from "../../build/family-build-contracts";
 import { familyBuildPipeline } from "../../build/family-build-pipeline";
@@ -16,6 +16,7 @@ import { quotedTextIssues } from "../request-coverage";
 import { longNodeDescriptions } from "../../graph/scene-elements";
 import { NODE_DESCRIPTION_MAX_LINES } from "../../graph/measure";
 import { flowchartCoverage } from "./coverage/flowchart-coverage";
+import { drawnAsRequested, NO_EXIT_ISSUE, requestedWorkflow } from "./coverage/requested-workflow";
 import {
 	FlowchartDocumentSchema,
 	decodeFlowchartDocument,
@@ -71,6 +72,17 @@ function moveRequestOutOfSpec(input: unknown) {
 		return Result.succeed(input);
 	const { request, ...document } = spec;
 	return Result.succeed({ ...input, spec: document, request });
+}
+
+function keepRequestedWorkflow(input: unknown): Result.Result<unknown, FlowchartValidationError> {
+	if (!Predicate.isObject(input) || typeof input["request"] !== "string")
+		return Result.succeed(input);
+	const requested = requestedWorkflow([input["request"]]);
+	const spec = input["spec"];
+	if (!requested || !Predicate.isObject(spec)) return Result.succeed(input);
+	return requested.noExit
+		? Result.fail(FlowchartValidationError.fromIssues([NO_EXIT_ISSUE]))
+		: Result.succeed({ ...input, spec: drawnAsRequested(requested, spec) });
 }
 
 const resolveFlowchartIcons = Effect.fn("flowchart.resolveIcons")(function* (
@@ -225,7 +237,11 @@ function flowchartWarnings(
 }
 
 export const flowchartBuild = familyBuildPipeline(flowchartContracts, {
-	prepare: (input) => Result.map(moveRequestOutOfSpec(input), readRequestedShapes),
+	prepare: (input) =>
+		Result.flatMap(
+			Result.map(moveRequestOutOfSpec(input), readRequestedShapes),
+			keepRequestedWorkflow,
+		),
 	toDiagram: resolveFlowchartIcons,
 	assess: assessFlowchartQuality,
 	render: alwaysRenders(renderFlowchartDiagram),

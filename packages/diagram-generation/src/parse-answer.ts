@@ -26,6 +26,12 @@ import {
 	decodeFlowchartEdits,
 	type FlowchartEdit,
 } from "@sketchi/diagrams/families/flowchart/edits";
+import {
+	drawnAsRequested,
+	NO_EXIT_ISSUE,
+	requestedWorkflow,
+	SUBSTITUTE_ISSUE,
+} from "@sketchi/diagrams/families/flowchart/coverage/requested-workflow";
 import { FLOWCHART_RULES } from "@sketchi/diagrams/families/flowchart/rules";
 import { parseMindmap } from "@sketchi/diagrams/families/mindmap/document";
 import {
@@ -859,22 +865,72 @@ function groundDiagramIcons(
 
 export const WRONG_DIAGRAM_TYPE_ERROR = "Generated diagram is not the requested type.";
 
-export function enforceCandidateRequestRequirements(
-	input: DiagramGenerationCandidate,
-	request: DiagramGenerationRequest,
+function withoutDiagram(
+	candidate: DiagramGenerationCandidate,
+	diagnostics: readonly string[],
+	error: string,
 ): DiagramGenerationCandidate {
-	if (!input.diagram || input.error) return input;
+	const { diagram: _diagram, flowchart: _flowchart, edits: _edits, ...answer } = candidate;
+	return { ...answer, diagnostics: [...candidate.diagnostics, ...diagnostics], error };
+}
+
+function keepRequestedWorkflow(
+	candidate: DiagramGenerationCandidate & { readonly diagram: CanonicalDiagram },
+	request: DiagramGenerationRequest,
+	rejected: DiagramGenerationCandidate | undefined,
+): DiagramGenerationCandidate {
+	const { requestedType, request: wording } = request.prompt;
+	const requested =
+		(requestedType ?? "flowchart") === "flowchart" ? requestedWorkflow([wording]) : undefined;
+	if (!requested) return candidate;
+	const { diagram, flowchart } = candidate;
+	const trapped = rejected?.diagnostics.some((diagnostic) =>
+		diagnostic.startsWith(`flowchart.${NO_EXIT_ISSUE.code}:`),
+	);
+	const refused = requested.noExit
+		? NO_EXIT_ISSUE
+		: trapped && diagram.type !== "flowchart"
+			? SUBSTITUTE_ISSUE
+			: undefined;
+	if (refused)
+		return withoutDiagram(
+			candidate,
+			[`flowchart.${refused.code}: ${refused.message} Hint: ${refused.hint}`],
+			refused.message,
+		);
+	if (flowchart?.depicts === undefined) return candidate;
+	const drawn = drawnFlowchart(drawnAsRequested(requested, flowchart));
+	return drawn.success
+		? {
+				...candidate,
+				diagram: drawn.diagram,
+				...(drawn.flowchart ? { flowchart: drawn.flowchart } : {}),
+				...(candidate.edits ? { edits: [...candidate.edits, { op: "set", depicts: null }] } : {}),
+			}
+		: withoutDiagram(candidate, drawn.diagnostics, drawn.error);
+}
+
+export function enforceCandidateRequestRequirements(
+	answered: DiagramGenerationCandidate,
+	request: DiagramGenerationRequest,
+	rejected?: DiagramGenerationCandidate,
+): DiagramGenerationCandidate {
+	if (!answered.diagram || answered.error) return answered;
+	const input = keepRequestedWorkflow(
+		{ ...answered, diagram: answered.diagram },
+		request,
+		rejected,
+	);
+	if (!input.diagram) return input;
 	const { requestedType } = request.prompt;
 	if (requestedType && input.diagram.type !== requestedType) {
-		const { diagram, ...withoutDiagram } = input;
-		return {
-			...withoutDiagram,
-			diagnostics: [
-				...input.diagnostics,
-				`explicit_type_not_met: the caller required ${requestedType}, but the response returned ${diagram.type}.`,
+		return withoutDiagram(
+			input,
+			[
+				`explicit_type_not_met: the caller required ${requestedType}, but the response returned ${input.diagram.type}.`,
 			],
-			error: WRONG_DIAGRAM_TYPE_ERROR,
-		};
+			WRONG_DIAGRAM_TYPE_ERROR,
+		);
 	}
 	const grounding = groundDiagramIcons({ ...input, diagram: input.diagram }, request);
 	return grounding.diagnostics.length > 0 || grounding.diagram !== input.diagram
