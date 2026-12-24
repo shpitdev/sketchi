@@ -2,11 +2,13 @@ import { CanvasSpec } from "@sketchi/drawing";
 import { convertSceneToExcalidraw } from "@sketchi/drawing/excalidraw";
 import {
 	families,
+	familyForType,
 	type DiagramFamily,
 	type FamilyBuildResult,
 } from "@sketchi/diagrams/family-registry";
 
-import { Result, Schema } from "effect";
+import { Predicate, Result, Schema } from "effect";
+import { EDIT_FLOWCHART_TOOL } from "./studio-model-result";
 import { type ChatMessage } from "@/features/chat/chat-message";
 import { artifactFileUrls } from "@/features/artifacts/artifact-view-client";
 import { type ReadyStudioArtifact } from "./surface";
@@ -15,7 +17,9 @@ type MessagePart = ChatMessage["parts"][number];
 
 export type StudioBuildResult = FamilyBuildResult;
 
-type DiagramToolPartType = DiagramFamily["toolPart"];
+const EDIT_FLOWCHART_PART = `tool-${EDIT_FLOWCHART_TOOL}` as const;
+
+type DiagramToolPartType = DiagramFamily["toolPart"] | typeof EDIT_FLOWCHART_PART;
 
 export interface DiagramToolPart {
 	type: DiagramToolPartType;
@@ -26,12 +30,41 @@ export interface DiagramToolPart {
 	errorText?: string;
 }
 
-const BUILD_TOOLS = new Map(
+interface BuildTool {
+	readonly noun: string;
+	readonly toolLabels: (input: unknown) => readonly string[];
+	readonly decodeResult: (output: unknown) => Result.Result<StudioBuildResult, unknown>;
+}
+
+const BUILD_TOOLS = new Map<string, BuildTool>(
 	families.map((family) => [
 		family.toolPart,
-		{ family, decodeResult: Schema.decodeUnknownResult(family.contracts.output) },
+		{
+			noun: family.docs.noun,
+			toolLabels: family.toolLabels,
+			decodeResult: Schema.decodeUnknownResult(family.contracts.output),
+		},
 	]),
 );
+const flowchart = familyForType("flowchart");
+BUILD_TOOLS.set(EDIT_FLOWCHART_PART, {
+	noun: flowchart.docs.noun,
+	toolLabels: editedNodeLabels,
+	decodeResult: Schema.decodeUnknownResult(flowchart.contracts.output),
+});
+
+/** The labels a streaming edit gives to nodes it adds or renames. */
+function editedNodeLabels(input: unknown): readonly string[] {
+	const edits = Predicate.isObject(input) ? input["edits"] : undefined;
+	return (Array.isArray(edits) ? edits : []).flatMap((edit: unknown) => {
+		if (!Predicate.isObject(edit)) return [];
+		const nodes = edit["op"] === "insert" ? edit["node"] : edit["nodes"];
+		return Object.values(Predicate.isObject(nodes) ? nodes : {}).flatMap((node: unknown) => {
+			const label = Predicate.isObject(node) ? node["label"] : node;
+			return typeof label === "string" ? [label] : [];
+		});
+	});
+}
 
 function buildTool(part: DiagramToolPart) {
 	const tool = BUILD_TOOLS.get(part.type);
@@ -40,14 +73,14 @@ function buildTool(part: DiagramToolPart) {
 }
 
 export function isDiagramToolPart(part: MessagePart): part is DiagramToolPart & MessagePart {
-	return families.some((family) => family.toolPart === part.type);
+	return BUILD_TOOLS.has(part.type);
 }
 
 export function diagramToolCardStatus(
 	part: DiagramToolPart,
 	active: boolean,
 ): { readonly stopped: boolean; readonly title: string; readonly writing: boolean } {
-	const family = buildTool(part).family.docs.noun;
+	const family = buildTool(part).noun;
 	if (part.state === "input-streaming" || part.state === "input-available") {
 		if (!active) return { stopped: true, title: `Stopped drawing your ${family}`, writing: false };
 		return {
@@ -86,7 +119,7 @@ export function buildResultOf(part: DiagramToolPart): StudioBuildResult | undefi
 	const output = part.output;
 	const cacheable = typeof output === "object" && output !== null;
 	if (cacheable && decodedResults.has(output)) return decodedResults.get(output);
-	const decoded: Result.Result<StudioBuildResult, unknown> = buildTool(part).decodeResult(output);
+	const decoded = buildTool(part).decodeResult(output);
 	const result = Result.isSuccess(decoded) ? decoded.success : undefined;
 	if (cacheable) decodedResults.set(output, result);
 	return result;
@@ -146,7 +179,7 @@ export function deriveBuildState(
 		: undefined;
 	const ghostLabels = activePart
 		? buildTool(activePart)
-				.family.toolLabels(activePart.input)
+				.toolLabels(activePart.input)
 				.map((label) => label.trim())
 				.filter((label) => label.length > 0)
 				.slice(0, 24)

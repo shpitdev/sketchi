@@ -1,6 +1,8 @@
 import { FlowchartNodeKindSchema } from "@sketchi/diagrams/families/flowchart/document/diagram-schemas";
 import { Predicate, Schema } from "effect";
 
+export const EDIT_FLOWCHART_TOOL = "edit_flowchart";
+
 const StudioModelRef = Schema.Struct({
 	kind: Schema.optionalKey(Schema.String),
 	id: Schema.optionalKey(Schema.String),

@@ -1,6 +1,7 @@
 import "@tanstack/react-start/server-only";
 import { requestedWorkflow } from "@sketchi/diagrams/families/flowchart/coverage/requested-workflow";
 import { normalizeEr } from "@sketchi/diagrams/families/er/document";
+import { FlowchartDocumentSchema } from "@sketchi/diagrams/families/flowchart/document/document-schemas";
 import { Effect, Schema, Stream } from "effect";
 import { AgUi, AgUiSchema, Chat, IdGenerator, LanguageModel, Prompt } from "effect/ai";
 import { Sse } from "effect/encoding";
@@ -11,6 +12,7 @@ import { MAX_BUILD_LOGOS, StudioModelResult, StudioRequestResult } from "./studi
 import { StudioAiModel } from "./model.server";
 import { erReply } from "./er-reply.server";
 import { editSavedErDiagram, savedErDocument } from "./saved-er-edit.server";
+import { savedFlowchartDocument } from "./flowchart-edit-tool.server";
 import { logosNamedIn, logosWithSlugs } from "../build/icon-catalog.server";
 import { readJsonBody } from "../../server/request-body.server";
 import { makeStudioFamilyTools } from "./studio-family-tools.server";
@@ -23,7 +25,14 @@ const EventJson = Schema.fromJsonString(AgUiSchema.Event);
 const encodeEvent = Schema.encodeEffect(EventJson);
 const decodeEvent = Schema.decodeUnknownEffect(EventJson);
 const decodeRequestResult = Schema.decodeUnknownEffect(StudioRequestResult);
-const encodeModelResult = Schema.encodeEffect(Schema.fromJsonString(StudioModelResult));
+const encodeModelResult = Schema.encodeEffect(
+	Schema.fromJsonString(
+		Schema.Struct({
+			...StudioModelResult.fields,
+			document: Schema.optionalKey(FlowchartDocumentSchema),
+		}),
+	),
+);
 const handle = Effect.fn("playground.http.chat")(function* (request: Request) {
 	const bounded = yield* readJsonBody(HttpServerRequest.fromWeb(request), MAX_CHAT_REQUEST_BYTES);
 	if (bounded._tag === "TooLarge")
@@ -51,14 +60,21 @@ const handle = Effect.fn("playground.http.chat")(function* (request: Request) {
 		(part) =>
 			Effect.gen(function* () {
 				const { logos, ...result } = yield* decodeRequestResult(part.result);
-				const text = yield* encodeModelResult(result);
 				return {
 					tool: part.name,
 					result,
 					logos: result.ok ? (logos ?? []).slice(0, MAX_BUILD_LOGOS) : [],
-					text,
 				};
 			}),
+	);
+	const savedFlowchart = yield* savedFlowchartDocument(earlier);
+	const latestSave = earlier.findLastIndex(({ result }) => result.ok);
+	const modelResults = yield* Effect.forEach(earlier, ({ result }, index) =>
+		encodeModelResult(
+			savedFlowchart && index === latestSave
+				? { ...result, document: savedFlowchart.document }
+				: result,
+		),
 	);
 	// Each decoded result replaces its own part, in order: call ids need not be unique.
 	let next = 0;
@@ -69,10 +85,10 @@ const handle = Effect.fn("playground.http.chat")(function* (request: Request) {
 						...message,
 						content: message.content.map((part) => {
 							if (part.type !== "tool-result" || part.isFailure) return part;
-							const result = earlier[next++];
-							return result
-								? { ...part, modelOutput: [Prompt.makePart("text", { text: result.text })] }
-								: part;
+							const text = modelResults[next++];
+							return text === undefined
+								? part
+								: { ...part, modelOutput: [Prompt.makePart("text", { text })] };
 						}),
 					}
 				: message,
@@ -95,6 +111,7 @@ const handle = Effect.fn("playground.http.chat")(function* (request: Request) {
 		request: messageText(users.at(-1)),
 		userMessages,
 		savedErDiagram: savedEr && normalizeEr(savedEr),
+		savedFlowchart: savedFlowchart?.document,
 	});
 	const chat = yield* Chat.fromPrompt(Prompt.concat(studioSystemPrompt(logos), compact));
 	const edited = yield* editSavedErDiagram(savedEr, userMessages);

@@ -20,7 +20,7 @@ import { normalizeFlowchartSpec } from "@sketchi/diagrams/families/flowchart/doc
 import { cleanToolString } from "@sketchi/diagrams/tool-text";
 import "@tanstack/react-start/server-only";
 
-import { normalizeIconSlug } from "@sketchi/diagrams/build";
+import { type BuildRejection, normalizeIconSlug } from "@sketchi/diagrams/build";
 import { type BuildIssue } from "@sketchi/diagrams/build/build-issue";
 import { placeNodeLogos, type OfferedLogo } from "@sketchi/diagram-generation/offered-logos";
 import { type Effect } from "effect";
@@ -168,6 +168,11 @@ const REBUILD_HINTS: RebuildHints = {
 	diamond:
 		'Only if the user asked for this diamond, call build_flowchart once more with the complete spec and requestedShape: "diamond" on it. Otherwise answer now and do not mention it.',
 };
+const REEDIT_HINTS: RebuildHints = {
+	coverage: "Call edit_flowchart once more, adding only this, before you answer.",
+	diamond:
+		'Only if the user asked for this diamond, call edit_flowchart once more to set requestedShape: "diamond" on it. Otherwise answer now and do not mention it.',
+};
 const NO_REBUILD_HINTS: RebuildHints = {
 	coverage:
 		"No build is left this turn: answer with this diagram, and tell the user what it still misses.",
@@ -198,12 +203,16 @@ export function makeStudioFlowchartToolExecutor<E, R>(
 		readonly logos?: readonly OfferedLogo[];
 		readonly request?: string;
 		readonly turn?: StudioBuildTurn;
+		/** Reads a call that names only changes. A call with the complete spec needs none. */
+		readonly decodeEdit?: (
+			input: unknown,
+		) => Effect.Effect<StudioBuildFlowchartInput, BuildRejection<BuildFlowchartResult>>;
 	} = {},
 ) {
 	const logos = options.logos ?? [];
 	const request = options.request?.trim().slice(0, FLOWCHART_REQUEST_MAX_LENGTH);
 	return makeStudioBuildToolExecutor<StudioBuildFlowchartInput, BuildFlowchartResult, E, R>({
-		decode: flowchartBuild.decode,
+		decode: options.decodeEdit ?? flowchartBuild.decode,
 		build: (input) => buildFlowchart(request ? { ...(input as object), request } : input),
 		rejected: (issue) => ({ ok: false, status: "quality_failed", issues: [issue] }),
 		ground: (input) =>
@@ -213,7 +222,7 @@ export function makeStudioFlowchartToolExecutor<E, R>(
 			),
 		reopen: {
 			misses: mayNeedRebuild,
-			open: withRebuildHints(REBUILD_HINTS),
+			open: withRebuildHints(options.decodeEdit ? REEDIT_HINTS : REBUILD_HINTS),
 			closed: withRebuildHints(NO_REBUILD_HINTS),
 		},
 		operation: "buildFlowchart",
