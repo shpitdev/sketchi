@@ -661,9 +661,6 @@ importers:
       '@resvg/resvg-wasm':
         specifier: 2.6.2
         version: 2.6.2
-      '@sketchi/social-card':
-        specifier: workspace:*
-        version: link:../../social-card
       svg-pathdata:
         specifier: 9.0.0
         version: 9.0.0

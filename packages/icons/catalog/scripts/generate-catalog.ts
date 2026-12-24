@@ -1,8 +1,9 @@
 import { Schema } from "effect";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 
-import { initResvg } from "@sketchi/social-card";
+import { initWasm } from "@resvg/resvg-wasm";
 
 import { catalogCommonWords, loadCommonEnglishWords } from "../src/common-words-generation";
 import {
@@ -23,7 +24,7 @@ const source = Schema.decodeUnknownSync(Schema.fromJsonString(IconSourceData))(
 	await readFile(sourcePath, "utf8"),
 );
 
-await initResvg();
+await initWasm(readFile(createRequire(import.meta.url).resolve("@resvg/resvg-wasm/index_bg.wasm")));
 const shipped = new Set(shippedSourceIcons(source.icons));
 const icons: SourceIcon[] = [];
 for (const icon of source.icons) {
