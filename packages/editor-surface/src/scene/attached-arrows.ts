@@ -1007,6 +1007,7 @@ function placeLinksApart(
 	after: DrawingScene,
 	redrawn: ReadonlySet<string>,
 	sentRound: ReadonlyMap<string, EarlierRoute>,
+	relabelled: ReadonlyMap<string, SceneElement>,
 	placed: Map<string, SceneElement>,
 ): void {
 	const joins = new Map(
@@ -1052,7 +1053,11 @@ function placeLinksApart(
 	const misplaced = links.filter(isMisplaced).toSorted((a, b) => turnOf(a) - turnOf(b));
 	if (misplaced.length === 0) return;
 	const rings = ringsByArrow(before);
-	const placeOff = ({ id, now }: (typeof links)[number], apartFrom: readonly string[]): boolean => {
+	const placeOff = (
+		{ id, now }: (typeof links)[number],
+		apartFrom: readonly string[],
+		labelled: DrawingScene,
+	): boolean => {
 		const arrow = drawnNow(elementById(after, id)!);
 		const ends: Ends = [connectorEnd(now.start, NOWHERE), connectorEnd(now.end, NOWHERE)];
 		const around = {
@@ -1068,7 +1073,7 @@ function placeLinksApart(
 			ends,
 			around,
 			{ ends: itsRings?.ends ?? NO_RINGS, middlesOn: itsRings?.middlesOn ?? (() => []), others },
-			otherLabelBoxes(next, arrow),
+			otherLabelBoxes(labelled, arrow),
 		);
 		const offLines = apartFrom.map((other) => lines.get(other)!);
 		const route = routeOffLines(routeOf(arrow), offLines, ends, around, isClear);
@@ -1081,20 +1086,24 @@ function placeLinksApart(
 	for (const link of misplaced) {
 		const beside = links.filter(({ id }) => link.apartFrom.includes(id));
 		const isAcross = ({ id }: (typeof links)[number]) => isNewlyAcross(link.id, id);
-		const giveWay = (other: (typeof links)[number]) => {
+		const giveWay = (other: (typeof links)[number], labelled: DrawingScene) => {
 			const apartFrom = new Set([...other.apartFrom, ...link.apartFrom, link.id]);
 			apartFrom.delete(other.id);
-			return placeOff(other, [...apartFrom]);
+			return placeOff(other, [...apartFrom], labelled);
 		};
-		const settle = () => {
-			if (isMisplaced(link)) placeOff(link, link.apartFrom);
-			for (const other of beside) if (isAcross(other)) giveWay(other);
+		const settle = (labelled: DrawingScene) => {
+			const isPlaced = isMisplaced(link) && placeOff(link, link.apartFrom, labelled);
+			const gaveWay = beside.filter((other) => isAcross(other) && giveWay(other, labelled));
+			return isPlaced || gaveWay.length > 0;
 		};
-		settle();
+		const hasMoved = settle(next);
 		// One that crosses nothing can still hold the only free side, by a longer way than it needs.
 		if (!beside.some(isAcross)) continue;
-		const gaveWay = beside.filter((other) => !isAcross(other)).filter(giveWay);
-		if (gaveWay.length > 0) settle();
+		const gaveWay = beside
+			.filter((other) => !isAcross(other))
+			.filter((other) => giveWay(other, next));
+		if (hasMoved || gaveWay.length > 0)
+			settle(withLabelsOnArrows(replaced(after, drawnNow), relabelled));
 	}
 }
 
@@ -1173,10 +1182,11 @@ export function withArrowsFollowing(
 		old.set(arrow.id, elementById(after, arrow.id)!);
 		reshaped.add(arrow.id);
 	}
-	placeLinksApart(before, after, reshaped, detours, placed);
-	const next = replaced(after, (element) => placed.get(element.id) ?? element);
 	const isUnplaced = (id: string) => !placed.has(labelOf(after, id)?.id ?? "");
-	const labelled = withLabelsOnArrows(next, new Map([...old].filter(([id]) => isUnplaced(id))));
+	const relabelled = new Map([...old].filter(([id]) => isUnplaced(id)));
+	placeLinksApart(before, after, reshaped, detours, relabelled, placed);
+	const next = replaced(after, (element) => placed.get(element.id) ?? element);
+	const labelled = withLabelsOnArrows(next, relabelled);
 	const marked = withEndMarksOnArrows(labelled, before, new Set(old.keys()));
 	const toClear = [...reshaped].filter((id) => isUnplaced(id) || selfCallAnchors.has(id));
 	const underRings = old.size > 0 ? arrowsUnderRings(marked, before) : [];
