@@ -50,6 +50,7 @@ import {
 	newlyCrowdedRings,
 	ringedEndsByArrow,
 	ringsByArrow,
+	squeezesRings,
 	turnsAtMarker,
 	TOUCHING_MARKS,
 	withEndMarksOnArrows,
@@ -519,7 +520,8 @@ function routeOffLines(
 
 /**
  * A clear way without a long detour that crosses none of `siblings` more. It crosses fewer lines and
- * costs less than `drawn`, unless that runs on a ring or label; then it may cross as many.
+ * costs less than `drawn`. Where that runs on a ring or label or is too short for its rings, the way
+ * may cross as many, and have shorter end runs.
  */
 function routeCrossingFewer(
 	drawn: Route,
@@ -532,17 +534,20 @@ function routeCrossingFewer(
 	const longest = routeLength(drawn) + LONGEST_DETOUR;
 	const crossedMost = mostCrossed(drawn, siblings);
 	const most = crossings(lineOf(drawn), around.lines) - (isOnMark ? 0 : 1);
-	return routeOnFreePorts(
-		ends,
-		around,
-		(points) =>
-			crossings(lineOf(points), around.lines) <= most &&
-			mostCrossed(points, siblings) <= crossedMost &&
-			!hasKink(points) &&
-			routeLength(points) <= longest &&
-			isClear(points),
-		isOnMark ? undefined : drawn,
-	);
+	const clearWay = (endRun?: number) =>
+		routeOnFreePorts(
+			ends,
+			around,
+			(points) =>
+				crossings(lineOf(points), around.lines) <= most &&
+				mostCrossed(points, siblings) <= crossedMost &&
+				!hasKink(points) &&
+				routeLength(points) <= longest &&
+				isClear(points),
+			isOnMark ? undefined : drawn,
+			endRun,
+		);
+	return clearWay() ?? (isOnMark ? clearWay(FULL_MARKER_RUN) : undefined);
 }
 
 /** Takes a relationship with a ring at both ends the longer way when it is too short for them. */
@@ -557,8 +562,10 @@ function withRoomForRings(
 ): SceneElement {
 	const isSelf = now.start?.id === now.end?.id;
 	if (ringed.size === 0 || isSelf || !joinsTables(now) || isCurved(next)) return next;
+	const drawn = routeOf(next);
+	const isCrowded = crowdsMarks(drawn, avoidable(around.boxes, after), ringed, after);
+	if (!isCrowded && !squeezesRings(drawn, ringed.size)) return next;
 	const hasRoom = (points: Route) => hasRoomForRings(points, after, around, ringed);
-	if (hasRoom(routeOf(next))) return next;
 	const longer = ringedRoute(route, before, after, around, hasRoom);
 	return longer ? laidAlong(next, longer, now) : next;
 }
@@ -1219,11 +1226,11 @@ function placeLinksApart(
 }
 
 /**
- * Draws again the redrawn relationships that run through another's label in `finished` and did not
- * in `before`. Gives the relationships whose labels still lie under a line and may be moved, or
- * undefined where no line runs through a label.
+ * Draws again the redrawn relationships that are too short for their rings in `finished`, or run
+ * through another's label there and did not in `before`. Gives the relationships whose labels still
+ * lie under a line and may be moved, or undefined where there was nothing to draw again.
  */
-function placeLinksOffLabels(
+function placeLinksWithRoom(
 	before: DrawingScene,
 	after: DrawingScene,
 	finished: DrawingScene,
@@ -1246,25 +1253,32 @@ function placeLinksOffLabels(
 				other !== id && box && crosses(line, box) && !(was && wasLine && crosses(wasLine, was)),
 		);
 	};
-	const onLabels = links.filter(({ id }) => labelsUnder(id).length > 0);
-	if (onLabels.length === 0) return undefined;
-	const placing = { after, lines, placed, rings: ringsByArrow(before) };
-	for (const link of onLabels) {
-		if (!redrawn.has(link.id) || !isLinkToPlace(after, link.arrow, link.now)) continue;
-		placeLink(link, placing, finished, (drawn, ends, around, isClear) =>
-			routeCrossingFewer(drawn, [], ends, around, isClear, true),
-		);
-	}
-	return links
-		.flatMap(({ id }) => labelsUnder(id))
-		.flatMap(({ arrow, id, label }) =>
-			label &&
-			containerIdOf(label) === undefined &&
-			!isHeld(finished, label) &&
-			isPlacedForReader(arrow, label)
-				? [id]
-				: [],
-		);
+	const rings = ringsByArrow(before);
+	const isTooShort = ({ id, now }: (typeof links)[number]) => {
+		const count = rings.get(id)?.ends.size ?? 0;
+		const isLoopOnTable = now.start?.id === now.end?.id;
+		return count > 0 && !isLoopOnTable && !isLongEnoughForRings(lines.get(id)!.points, count);
+	};
+	const cramped = links.filter((link) => isTooShort(link) || labelsUnder(link.id).length > 0);
+	const placing = { after, lines, placed, rings };
+	const drawnAgain = cramped.filter(
+		(link) =>
+			redrawn.has(link.id) &&
+			isLinkToPlace(after, link.arrow, link.now) &&
+			placeLink(link, placing, finished, (drawn, ends, around, isClear) =>
+				routeCrossingFewer(drawn, [], ends, around, isClear, true),
+			),
+	);
+	const underLines = links.flatMap(({ id }) => labelsUnder(id));
+	if (drawnAgain.length === 0 && underLines.length === 0) return undefined;
+	return underLines.flatMap(({ arrow, id, label }) =>
+		label &&
+		containerIdOf(label) === undefined &&
+		!isHeld(finished, label) &&
+		isPlacedForReader(arrow, label)
+			? [id]
+			: [],
+	);
 }
 
 /** Carries each label somebody put on a bar its own message joins along with that bar. */
@@ -1359,7 +1373,7 @@ export function withArrowsFollowing(
 		);
 	};
 	const drawnOnce = finished([]);
-	const underLines = placeLinksOffLabels(before, after, drawnOnce, reshaped, placed);
+	const underLines = placeLinksWithRoom(before, after, drawnOnce, reshaped, placed);
 	const cleared = underLines ? finished(underLines) : drawnOnce;
 	const isWhereItWas = ({ arrow, label }: DraggedOver) => {
 		const now = looseLabelOf(cleared, arrow.id);
@@ -1554,13 +1568,14 @@ export function redrawnCopy(
 		countSame(scene, copy, scene.elements) > 0
 			? linesBetweenSame(scene, copy, now, around.lines)
 			: [];
+	const isAcross = mostCrossed(apart, siblings) > 0;
+	const isLoopOnTable = now.start?.id === now.end?.id;
+	const isTooShort = ends.size > 0 && !isLoopOnTable && !isLongEnoughForRings(apart, ends.size);
 	const offLines =
-		mostCrossed(apart, siblings) === 0
-			? undefined
-			: (routeOffLines(apart, siblings, after, around, isClear, true) ??
-				(isClear(apart)
-					? undefined
-					: routeCrossingFewer(apart, siblings, after, around, isClear, true)));
+		(isAcross ? routeOffLines(apart, siblings, after, around, isClear, true) : undefined) ??
+		(isTooShort || (isAcross && !isClear(apart))
+			? routeCrossingFewer(apart, siblings, after, around, isClear, true)
+			: undefined);
 	const clear = offLines ?? clearOfRings;
 	return clear ? laidAlong(copy, clear, now) : drawn;
 }
