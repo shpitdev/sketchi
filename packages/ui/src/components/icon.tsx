@@ -4,7 +4,6 @@ import type { SVGProps } from "react"
 import arrowDown from "../../icons/arrow-down.svg?raw"
 import bookOpen from "../../icons/book-open.svg?raw"
 import brain from "../../icons/brain.svg?raw"
-import caseSensitive from "../../icons/case-sensitive.svg?raw"
 import check from "../../icons/check.svg?raw"
 import checkCircle from "../../icons/check-circle.svg?raw"
 import chevronDown from "../../icons/chevron-down.svg?raw"
@@ -22,7 +21,6 @@ import loader from "../../icons/loader.svg?raw"
 import maximize from "../../icons/maximize.svg?raw"
 import menu from "../../icons/menu.svg?raw"
 import messageSquare from "../../icons/message-square.svg?raw"
-import moon from "../../icons/moon.svg?raw"
 import open from "../../icons/open.svg?raw"
 import panelsTopLeft from "../../icons/panels-top-left.svg?raw"
 import project from "../../icons/project.svg?raw"
@@ -33,8 +31,6 @@ import scene from "../../icons/scene.svg?raw"
 import search from "../../icons/search.svg?raw"
 import shapes from "../../icons/shapes.svg?raw"
 import square from "../../icons/square.svg?raw"
-import sun from "../../icons/sun.svg?raw"
-import upload from "../../icons/upload.svg?raw"
 import wrench from "../../icons/wrench.svg?raw"
 import x from "../../icons/x.svg?raw"
 import xCircle from "../../icons/x-circle.svg?raw"
@@ -47,7 +43,6 @@ const sources = {
   "arrow-down": arrowDown,
   "book-open": bookOpen,
   brain: brain,
-  "case-sensitive": caseSensitive,
   check: check,
   "check-circle": checkCircle,
   "chevron-down": chevronDown,
@@ -65,7 +60,6 @@ const sources = {
   maximize: maximize,
   menu: menu,
   "message-square": messageSquare,
-  moon: moon,
   open: open,
   "panels-top-left": panelsTopLeft,
   project: project,
@@ -76,8 +70,6 @@ const sources = {
   search: search,
   shapes: shapes,
   square: square,
-  sun: sun,
-  upload: upload,
   wrench: wrench,
   x: x,
   "x-circle": xCircle,

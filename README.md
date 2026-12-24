@@ -75,7 +75,7 @@ prompt ─▶ model candidate ─▶ typed diagram ─▶ deterministic layout �
 | `packages/editor-surface`     | reusable React drawing surface (Nx `editor-surface`)                    |
 | `packages/icons/*`            | the icon catalog and search, community icons, and hand-drawn logos      |
 | `packages/observability`      | best-effort request span export for Studio and Icons                    |
-| `packages/ui`                 | shadcn primitives, tokens and Sketchi's line icons for the Tailwind apps |
+| `packages/ui`                 | Studio's shadcn primitives, and the line icons, wordmark and browser helpers the apps share |
 | `packages/social-card`        | the link-preview card images Web and Icons build                        |
 
 | App (`apps/`) | Nx project   | Serves                                                          |
