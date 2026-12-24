@@ -240,7 +240,7 @@ export const loopOn = (shape: ConnectorEnd, loop: Route, down: number): Route =>
 		y: y + down,
 	}));
 
-export function clearRow(
+function clearRow(
 	parts: readonly Box[],
 	blockers: readonly Box[],
 	toward: -1 | 1,
@@ -269,4 +269,55 @@ export function clearRow(
 export function rowsWithin({ height, y }: ConnectorEnd, loop: Route): Pair {
 	const heights = loop.map((point) => point.y);
 	return [y + SIDE_MARGIN - Math.min(...heights), y + height - SIDE_MARGIN - Math.max(...heights)];
+}
+
+/** A shape a loop can go on, with how far the loop may move up and down it. */
+export interface LoopPlace {
+	readonly blockers: readonly Box[];
+	readonly highest: number;
+	readonly lowest: number;
+	readonly parts: readonly Box[];
+}
+
+const nearestRow = (
+	{ blockers, highest, lowest, parts }: LoopPlace,
+	toward: -1 | 1,
+	[low, high]: Pair,
+): number | undefined => {
+	const [top, bottom] = [Math.max(highest, low), Math.min(lowest, high)];
+	return toward === 1
+		? clearRow(parts, blockers, 1, top, bottom)
+		: clearRow(parts, blockers, -1, bottom, top);
+};
+
+/** As many rows as loops `apart` from each other fit on, packed toward one end of the places. */
+function packedRows(places: readonly LoopPlace[], apart: number, toward: -1 | 1): number[] {
+	const rows: number[] = [];
+	let left: Pair = [-Infinity, Infinity];
+	for (;;) {
+		const next = places.flatMap((place) => nearestRow(place, toward, left) ?? []);
+		if (next.length === 0) return rows;
+		const row = toward === 1 ? Math.min(...next) : Math.max(...next);
+		rows.push(row);
+		left = toward === 1 ? [row + apart, Infinity] : [-Infinity, row - apart];
+	}
+}
+
+/** Where a loop can go without costing another loop its room, from the top down. */
+export function roomyRows(places: readonly LoopPlace[], apart: number): Pair[] {
+	const lowest = packedRows(places, apart, -1).toReversed();
+	return packedRows(places, apart, 1).map((row, index) => [row, lowest[index] ?? row]);
+}
+
+/** The row nearest the loop's own, below it first, that is within one of `spans`. */
+export function rowNear(place: LoopPlace, spans: readonly Pair[]): number | undefined {
+	for (const [low, high] of spans) {
+		const row = nearestRow(place, 1, [Math.max(0, low), high]);
+		if (row !== undefined) return row;
+	}
+	for (const [low, high] of spans.toReversed()) {
+		const row = nearestRow(place, -1, [low, Math.min(0, high)]);
+		if (row !== undefined) return row;
+	}
+	return undefined;
 }
