@@ -2,6 +2,15 @@
 
 Public SVG search, copy, download, HTTP API, and MCP surface for Sketchi.
 
+## Pages
+
+The Worker renders every page with Effect UI (`src/app/page-server.ts`), and the browser takes over
+the same HTML (`src/client.ts`). A page arrives with its first 96 catalog, 24 pack or 60 community
+icons; the browser fetches more when a search, filter or scroll needs them.
+
+Both builds share `page.html`. `page-template-plugin.ts` hands it to the Worker instead of
+publishing it, because the asset router would serve it, empty, ahead of the Worker.
+
 ## Data flow
 
 `@sketchi/icon-catalog` (`packages/icons/catalog`) owns the icon pipeline

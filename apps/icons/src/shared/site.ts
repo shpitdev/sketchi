@@ -1,5 +1,5 @@
 export const SKETCHI_WEB_HOME_URL = "https://sketchi.app";
-const ICONS_SITE_URL = "https://icons.sketchi.app";
+export const ICONS_SITE_URL = "https://icons.sketchi.app";
 export const PLAYGROUND_URL = "https://playground.sketchi.app";
 export const REPO_URL = "https://github.com/shpitdev/sketchi";
 
@@ -15,46 +15,5 @@ export const COMMUNITY_DESCRIPTION =
 
 export const SITE_CARD_ALT =
 	"The Sketchi Icons wordmark beside a grid of hand-drawn product icons for Excalidraw.";
-
-type MetaTag =
-	| { title: string }
-	| { name: string; content: string }
-	| { property: string; content: string };
-
-export function pageMeta({
-	title,
-	description,
-	path,
-	image,
-}: {
-	title: string;
-	description: string;
-	path: string;
-	image?: { path: string; alt: string };
-}): MetaTag[] {
-	const meta: MetaTag[] = [
-		{ title },
-		{ name: "description", content: description },
-		{ property: "og:title", content: title },
-		{ property: "og:description", content: description },
-		{ property: "og:url", content: `${ICONS_SITE_URL}${path}` },
-		{ name: "twitter:title", content: title },
-		{ name: "twitter:description", content: description },
-	];
-	if (image) {
-		const url = `${ICONS_SITE_URL}${image.path}`;
-		meta.push(
-			{ property: "og:image", content: url },
-			{ property: "og:image:type", content: "image/png" },
-			{ property: "og:image:width", content: "1200" },
-			{ property: "og:image:height", content: "630" },
-			{ property: "og:image:alt", content: image.alt },
-			{ name: "twitter:card", content: "summary_large_image" },
-			{ name: "twitter:image", content: url },
-			{ name: "twitter:image:alt", content: image.alt },
-		);
-	}
-	return meta;
-}
 
 export const SITE_IMAGE = { path: SITE_CARD_PATH, alt: SITE_CARD_ALT };

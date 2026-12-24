@@ -168,7 +168,7 @@
               "packages/icons/community/src/http.ts",
               "packages/icons/community/src/http-api.ts",
               "apps/icons/src/http.server.ts",
-              "apps/icons/src/features/community/entry.ts",
+              "apps/icons/src/app/page-server.ts",
               "apps/icons/src/worker-entry.ts",
               "apps/cli/src/community-client.ts",
               "packages/icons/catalog/src/http-api.ts",
@@ -179,7 +179,7 @@
               "apps/icons/src/features/packs/publication.server.ts",
               "apps/icons/src/features/packs/publication-api.ts",
               "apps/icons/src/features/packs/publication-client.ts",
-              "apps/icons/src/features/packs/shelf.server.ts",
+              "apps/icons/src/features/packs/published-packs.server.ts",
               "apps/studio/src/features/build/community-icons.server.ts"
             ],
             "options": {
@@ -195,8 +195,8 @@
           {
             "include": [
               "apps/icons/src/features/browser/query.ts",
-              "apps/icons/src/features/catalog/queries.ts",
-              "apps/icons/src/features/packs/queries.ts",
+              "apps/icons/src/features/catalog/catalog-icons.ts",
+              "apps/icons/src/features/packs/published-packs.ts",
               "apps/studio/src/features/artifacts/artifact-view-client.ts",
               "apps/studio/src/features/projects/bucket.server.ts",
               "apps/studio/src/features/projects/client.ts",
@@ -217,11 +217,10 @@
               "apps/studio/src/routes/projects.tsx",
               "apps/studio/src/routes/projects_/$projectId.tsx",
               "apps/studio/src/features/projects/host.server.ts",
-              "apps/icons/src/features/community/atoms.ts",
-              "apps/icons/src/routes/index.tsx",
-              "apps/icons/src/routes/packs/$id.tsx",
-              "apps/icons/src/routes/__root.tsx",
-              "apps/icons/src/features/community/community-page.tsx"
+              "apps/icons/src/features/community/community-icons.ts",
+              "apps/icons/src/features/community/community-page.ts",
+              "apps/icons/src/features/packs/pack-page.ts",
+              "apps/icons/src/app/icons-app.ts"
             ],
             "options": {
               "diagnosticSeverity": {

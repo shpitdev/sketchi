@@ -1,30 +1,23 @@
-import { Cause, Effect, Layer, Schedule, Schema, Stream } from "effect";
-import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
-import { Atom, AsyncResult } from "effect/reactivity";
+import { Cause, Effect, Schedule, Schema } from "effect";
+import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
+import { AsyncResult } from "effect/reactivity";
 
 export class IconQueryError extends Schema.TaggedError<
 	IconQueryError,
 	{ readonly brand: unique symbol }
->()("IconQueryError", {
-	message: Schema.String,
-	cause: Schema.optionalKey(Schema.Unknown),
-}) {}
-
-export const queryHttpLayer = Atom.make<Layer.Layer<HttpClient.HttpClient>>(FetchHttpClient.layer);
-export const queryRuntime = Atom.runtime((get) => get(queryHttpLayer));
+>()("IconQueryError", { message: Schema.String }) {}
 
 export const loadPublished = Effect.fn("Icons.assets.load")(
 	function* <A>(path: string, what: string, schema: Schema.Decoder<A>) {
-		const client = yield* HttpClient.HttpClient;
-		const response = yield* client.get(new URL(path, window.location.origin).href);
+		const response = yield* HttpClient.get(path).pipe(
+			Effect.mapError(() => new IconQueryError({ message: `${what} could not be reached.` })),
+		);
 		if (response.status < 200 || response.status >= 300)
 			return yield* Effect.fail(
 				new IconQueryError({ message: `${what} returned HTTP ${response.status}.` }),
 			);
 		return yield* HttpClientResponse.schemaBodyJson(schema)(response).pipe(
-			Effect.catchTag("SchemaError", (cause) =>
-				Effect.fail(new IconQueryError({ message: `${what} could not be decoded.`, cause })),
-			),
+			Effect.mapError(() => new IconQueryError({ message: `${what} could not be decoded.` })),
 		);
 	},
 	Effect.provideService(FetchHttpClient.RequestInit, { cache: "no-cache" }),
@@ -32,25 +25,14 @@ export const loadPublished = Effect.fn("Icons.assets.load")(
 
 export const retryOnce = Schedule.spaced("1 second").pipe(Schedule.upTo({ times: 1 }));
 
-const reconnect = Atom.make(() => Stream.fromEventListener(window, "online")).pipe(
-	Atom.withServerValueInitial,
-);
-export const refreshOnReconnect = Atom.makeRefreshOnSignal(reconnect);
-export const browserOrigin = HttpClient.mapRequest((request) =>
-	HttpClientRequest.prependUrl(window.location.origin)(request),
-);
-
-export function queryError<A, E>(result: AsyncResult.AsyncResult<A, E>, fallback: string): string {
-	if (!AsyncResult.isFailure(result)) return fallback;
-	const error = Cause.squash(result.cause);
-	return error instanceof Error ? error.message : fallback;
-}
-export function queryStatus<A, E>(
-	result: AsyncResult.AsyncResult<A, E>,
-): "ready" | "error" | "loading" {
-	return AsyncResult.isSuccess(result)
-		? "ready"
-		: AsyncResult.isFailure(result) && !result.waiting
-			? "error"
-			: "loading";
+/** Why the first of these queries that failed did, or `null` while none has or it is being retried. */
+export function failureMessage(
+	...results: readonly AsyncResult.AsyncResult<unknown, IconQueryError>[]
+): string | null {
+	for (const result of results) {
+		if (!AsyncResult.isFailure(result) || result.waiting) continue;
+		const error = Cause.squash(result.cause);
+		return error instanceof Error ? error.message : "Check your connection and try again.";
+	}
+	return null;
 }
