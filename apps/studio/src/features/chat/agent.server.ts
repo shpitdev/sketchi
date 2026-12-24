@@ -50,32 +50,39 @@ const handle = Effect.fn("playground.http.chat")(function* (request: Request) {
 	const model = yield* (yield* StudioAiModel).model;
 	const prompt = AgUi.toPrompt(body);
 	const earlier = yield* Effect.forEach(
-		prompt.content.flatMap((message) =>
+		prompt.content.flatMap((message, index, all) =>
 			message.role === "tool"
 				? message.content.flatMap((part) =>
-						part.type === "tool-result" && !part.isFailure ? [part] : [],
+						part.type === "tool-result" && !part.isFailure
+							? [{ part, turn: all.findLastIndex(({ role }, at) => at < index && role === "user") }]
+							: [],
 					)
 				: [],
 		),
-		(part) =>
+		({ part, turn }) =>
 			Effect.gen(function* () {
 				const { logos, ...result } = yield* decodeRequestResult(part.result);
 				return {
 					tool: part.name,
+					turn,
 					result,
 					logos: result.ok ? (logos ?? []).slice(0, MAX_BUILD_LOGOS) : [],
 				};
 			}),
 	);
 	const savedFlowchart = yield* savedFlowchartDocument(earlier);
-	const latestSave = earlier.findLastIndex(({ result }) => result.ok);
-	const modelResults = yield* Effect.forEach(earlier, ({ result }, index) =>
-		encodeModelResult(
-			savedFlowchart && index === latestSave
+	const latestSave = earlier.findLast(({ result }) => result.ok);
+	const flowchartSave = earlier.findLast(
+		({ result }) => result.ok && result.artifactId === savedFlowchart?.artifactId,
+	);
+	const modelResults = yield* Effect.forEach(earlier, (build) => {
+		const { result } = build;
+		return encodeModelResult(
+			savedFlowchart && build === flowchartSave
 				? { ...result, document: savedFlowchart.document }
 				: result,
-		),
-	);
+		);
+	});
 	// Each decoded result replaces its own part, in order: call ids need not be unique.
 	let next = 0;
 	const compact = Prompt.make(
@@ -112,7 +119,7 @@ const handle = Effect.fn("playground.http.chat")(function* (request: Request) {
 		userMessages,
 		savedErDiagram: savedEr && normalizeEr(savedEr),
 		savedFlowchart: savedFlowchart?.document,
-		latestTool: earlier[latestSave]?.tool,
+		latestTool: latestSave?.tool,
 	});
 	const chat = yield* Chat.fromPrompt(Prompt.concat(studioSystemPrompt(logos), compact));
 	const edited = yield* editSavedErDiagram(savedEr, userMessages);

@@ -7,7 +7,7 @@ import { Atom } from "effect/reactivity";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { deriveBuildState } from "./build-result";
 import { chatMessageViews, type ChatStatus } from "./chat-message";
-import { conversationTurns, turnsLeadingTo, type ContinuedTurns } from "./conversation-turns";
+import { conversationTurns, messagesLeadingTo, type ContinuedTurns } from "./conversation-turns";
 import { messageText, studioChatRequestMessages } from "./studio-chat-request";
 
 interface StudioChatState {
@@ -160,11 +160,12 @@ const send = chatRuntime
 			let current = get(state);
 			if (current.status === "submitted" || current.status === "streaming") return;
 			let text: string;
-			let continues: string | undefined;
+			let continues = undefined as ReturnType<ContinuedTurns["get"]>;
 			if (typeof input === "string") {
 				text = input;
 				const drawing = get(build);
-				if (drawing.shown !== drawing.current) continues = drawing.shown?.turn;
+				if (drawing.shown && drawing.shown !== drawing.current)
+					continues = { turn: drawing.shown.turn, drawnBy: drawing.shown.id };
 			} else {
 				const index = current.messages.findLastIndex((message) => message.role === "user");
 				const asked = current.messages[index];
@@ -181,13 +182,13 @@ const send = chatRuntime
 				: current.continued;
 			get.set(state, { ...current, messages, continued, status: "submitted", error: undefined });
 			get.set(chosenVersion, undefined);
-			const asked = turnsLeadingTo(conversationTurns(messages), continued, turn);
+			const asked = messagesLeadingTo(conversationTurns(messages), continued, turn);
 			const payload: AgUiSchema.RunAgentInput = {
 				threadId: "studio",
 				runId,
 				tools: [],
 				context: [],
-				messages: studioChatRequestMessages(asked.flatMap((turn) => turn.messages)),
+				messages: studioChatRequestMessages(asked),
 			};
 			const request = yield* HttpClientRequest.post("/api/studio/chat").pipe(
 				HttpClientRequest.schemaBodyJson(AgUiSchema.RunAgentInput)(payload),

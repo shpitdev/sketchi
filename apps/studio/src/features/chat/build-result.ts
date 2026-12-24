@@ -156,6 +156,8 @@ export interface DrawingVersion {
 export interface StudioBuildState {
 	readonly activePart: DiagramToolPart | undefined;
 	readonly activeNoun: string | undefined;
+	/** Whether the open call changes an earlier drawing rather than starting one. */
+	readonly isChange: boolean;
 	/** Names of the parts the model has written so far in a call that is still open. */
 	readonly incomingParts: readonly string[];
 	/** Calls that ended their turn without a drawing. */
@@ -201,6 +203,35 @@ function incomingParts(part: DiagramToolPart): readonly string[] {
 		.slice(0, 24);
 }
 
+interface Drawn {
+	readonly part: DiagramToolPart;
+	readonly version: DrawingVersion;
+}
+
+const kindOf = (part: DiagramToolPart) =>
+	part.type === EDIT_FLOWCHART_PART ? flowchart.toolPart : part.type;
+
+/**
+ * The last accepted call for each drawing of one turn. A turn may redraw what it just drew: a call
+ * of the same kind and title, or an edit, replaces that drawing rather than adding one.
+ */
+function lastCallPerDrawing(parts: readonly DiagramToolPart[]): DiagramToolPart[] {
+	const kept: { readonly part: DiagramToolPart; readonly title: string | undefined }[] = [];
+	for (const part of parts) {
+		const result = buildResultOf(part);
+		if (!result?.ok) continue;
+		const title = sceneFromResult(result)?.title.trim().toLowerCase();
+		const redrawn = kept.findLastIndex(
+			(entry) =>
+				kindOf(entry.part) === kindOf(part) &&
+				(part.type === EDIT_FLOWCHART_PART || entry.title === title),
+		);
+		if (redrawn >= 0) kept.splice(redrawn, 1);
+		kept.push({ part, title });
+	}
+	return kept.map(({ part }) => part);
+}
+
 export function deriveBuildState(options: {
 	readonly messages: readonly ChatMessage[];
 	readonly busy: boolean;
@@ -208,39 +239,49 @@ export function deriveBuildState(options: {
 	readonly chosen: string | undefined;
 }): StudioBuildState {
 	const turns = conversationTurns(options.messages);
-	const drawn = new Map<
-		string,
-		{ readonly part: DiagramToolPart; readonly version: DrawingVersion }
-	>();
+	const drawn = new Map<string, readonly Drawn[]>();
 	const versions = new Map<string, DrawingVersion>();
 	const failures = new Map<string, FailedDrawing>();
-	const versionBehind = (turn: string) =>
-		turnsLeadingTo(turns, options.continued, turn)
-			.map(({ id }) => drawn.get(id))
-			.findLast((entry) => entry !== undefined);
+	/** The drawings that a turn's path leaves to continue from: those of its latest turn with any. */
+	const drawnBehind = (turn: string): readonly Drawn[] => {
+		const path = turnsLeadingTo(turns, options.continued, turn);
+		const { drawnBy, id } = path.findLast((step) => drawn.has(step.id)) ?? {};
+		const all = (id === undefined ? undefined : drawn.get(id)) ?? [];
+		const picked = all.filter(({ version }) => version.id === drawnBy);
+		return picked.length > 0 ? picked : all;
+	};
 	let activePart: DiagramToolPart | undefined;
+	let isChange = false;
 	for (const [index, turn] of turns.entries()) {
 		const parts = turn.messages.flatMap((message) => message.parts.filter(isDiagramToolPart));
 		const running = options.busy && index === turns.length - 1;
-		if (running) activePart = parts.find((part) => part.state.startsWith("input-"));
-		// A turn may redraw what it just drew, so its last accepted call is the version it leaves.
-		const accepted = parts.findLast((part) => buildResultOf(part)?.ok);
-		const result = accepted && buildResultOf(accepted);
-		const scene = sceneFromResult(result);
-		const artifact = result ? artifactFromResponse(result) : null;
-		if (accepted && scene && artifact) {
-			const before = versionBehind(turn.id);
+		if (running) {
+			activePart = parts.find((part) => part.state.startsWith("input-"));
+			isChange = drawnBehind(turn.id).length > 0;
+		}
+		const before = drawnBehind(turn.id);
+		const accepted = lastCallPerDrawing(parts);
+		const made = accepted.flatMap((part): Drawn[] => {
+			const result = buildResultOf(part);
+			const scene = sceneFromResult(result);
+			const artifact = result ? artifactFromResponse(result) : null;
+			if (!scene || !artifact) return [];
+			const isOneOfSeveral = accepted.length > 1 && part.type !== EDIT_FLOWCHART_PART;
+			const from = before.findLast((entry) => kindOf(entry.part) === kindOf(part)) ?? before.at(-1);
 			const version: DrawingVersion = {
-				id: accepted.toolCallId,
+				id: part.toolCallId,
 				number: versions.size + 1,
 				turn: turn.id,
 				title: scene.title,
 				scene,
 				artifact,
-				changes: before && changesBetween(before.part, accepted),
+				changes: from && !isOneOfSeveral ? changesBetween(from.part, part) : undefined,
 			};
-			drawn.set(turn.id, { part: accepted, version });
 			versions.set(version.id, version);
+			return [{ part, version }];
+		});
+		if (made.length > 0) {
+			drawn.set(turn.id, made);
 			continue;
 		}
 		const last = parts.at(-1);
@@ -256,10 +297,11 @@ export function deriveBuildState(options: {
 		);
 	}
 	const latestTurn = turns.at(-1)?.id;
-	const current = latestTurn === undefined ? undefined : versionBehind(latestTurn)?.version;
+	const current = latestTurn === undefined ? undefined : drawnBehind(latestTurn).at(-1)?.version;
 	return {
 		activePart,
 		activeNoun: activePart && buildTool(activePart).noun,
+		isChange,
 		incomingParts: activePart ? incomingParts(activePart) : [],
 		failures,
 		versions,

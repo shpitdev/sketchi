@@ -164,7 +164,7 @@ interface RebuildHints {
 
 const REBUILD_HINTS: RebuildHints = {
 	coverage:
-		"Call build_flowchart once more with the complete spec under the same title, fixing this, before you answer.",
+		"Call build_flowchart once more with the complete spec under the same title, fixing this, before you answer. If it belongs in another diagram the user asked for, draw that one instead.",
 	diamond:
 		'Only if the user asked for this diamond, call build_flowchart once more with the complete spec and requestedShape: "diamond" on it. Otherwise answer now and do not mention it.',
 };
@@ -175,7 +175,7 @@ const REEDIT_HINTS: RebuildHints = {
 };
 const NO_REBUILD_HINTS: RebuildHints = {
 	coverage:
-		"No build is left this turn: answer with this diagram, and tell the user what it still misses.",
+		"No build is left this turn: answer now, and tell the user what is still missing, unless another diagram you drew shows it.",
 	diamond:
 		"No build is left this turn: if the user asked for this diamond, tell them it was not drawn.",
 };

@@ -16,7 +16,7 @@ import {
 import { MAX_DIAGRAM_BUILD_ATTEMPTS } from "./agent-limits";
 import { placeNodeLogos, type OfferedLogo } from "@sketchi/diagram-generation/offered-logos";
 import { recordMetric } from "@sketchi/observability";
-import { Effect, Metric, Ref, Semaphore } from "effect";
+import { Effect, Metric, Predicate, Ref, Semaphore } from "effect";
 
 const STUDIO_ARTIFACT_OPTIONS: NonNullable<BuildOptions> = {
 	artifactFormats: ["scene", "excalidraw"],
@@ -30,6 +30,7 @@ const studioBuildRetries = Metric.counter("sketchi_chat_build_retries", {
 
 interface StudioBuildResult {
 	readonly ok: boolean;
+	readonly normalizedSpec?: unknown;
 	readonly issues: readonly BuildIssue[];
 }
 
@@ -40,19 +41,26 @@ export interface StudioBuildToolExecutor<Result, E = never, R = never> {
 
 type StudioBuildOperation = FamilyBuildOperation;
 
+interface AcceptedBuild {
+	readonly operation: StudioBuildOperation;
+	readonly result: StudioBuildResult;
+	/** Tells the diagrams of one turn apart: a build of the same kind and title is the same one. */
+	readonly title: string | undefined;
+	/** Asks for one more build of this diagram. */
+	readonly open: boolean;
+}
+
 export interface StudioBuildTurn {
 	readonly maxAttempts: number;
 	readonly requested: RequestedWorkflow | undefined;
 	readonly semaphore: Semaphore.Semaphore;
 	readonly state: Ref.Ref<{
-		readonly accepted?: {
-			readonly operation: StudioBuildOperation;
-			readonly result: StudioBuildResult;
-			readonly open?: boolean;
-		};
+		/** The diagrams this turn has saved, the latest build last. */
+		readonly accepted: readonly AcceptedBuild[];
 		readonly attempts: number;
 		readonly attempted?: StudioBuildOperation;
-		readonly rejected?: readonly BuildIssue[];
+		/** Why the latest attempt was refused. */
+		readonly rejected?: readonly BuildIssue[] | undefined;
 		readonly trapped?: boolean;
 	}>;
 }
@@ -75,13 +83,16 @@ export interface StudioTurnOutcome {
 
 export function studioTurnOutcome(turn: StudioBuildTurn): Effect.Effect<StudioTurnOutcome> {
 	return Ref.get(turn.state).pipe(
-		Effect.map((value) => ({
-			attempts: value.attempts,
-			saved: value.accepted !== undefined,
-			rejected: value.rejected ?? [],
-			...(value.attempted ? { attempted: value.attempted } : {}),
-			...(value.accepted ? { accepted: value.accepted } : {}),
-		})),
+		Effect.map(({ accepted, attempted, attempts, rejected }) => {
+			const latest = accepted.at(-1);
+			return {
+				attempts,
+				saved: latest !== undefined,
+				rejected: rejected ?? [],
+				...(attempted ? { attempted } : {}),
+				...(latest ? { accepted: latest } : {}),
+			};
+		}),
 	);
 }
 
@@ -92,6 +103,7 @@ export function makeStudioBuildTurn(requested?: RequestedWorkflow): Effect.Effec
 			requested,
 			semaphore: yield* Semaphore.make(1),
 			state: yield* Ref.make<StudioBuildTurn["state"] extends Ref.Ref<infer A> ? A : never>({
+				accepted: [],
 				attempts: 0,
 			}),
 		};
@@ -107,13 +119,13 @@ export const attemptLimitIssue: BuildIssue = {
 	hint: "Explain that the draft needs another pass and invite the user to simplify or clarify the request.",
 };
 
-const turnAlreadyAcceptedIssue: BuildIssue = {
+const furtherDiagramIssue: BuildIssue = {
 	code: "quality_below_threshold",
 	severity: "error",
 	stage: "quality",
 	ref: { kind: "request", path: "spec" },
-	message: "A diagram was already saved for this request.",
-	hint: "Do not build another diagram this turn. The saved diagram is on the user's screen: answer now.",
+	message: "This diagram was not drawn: no build is left this turn.",
+	hint: "The diagrams accepted before it are saved. Tell the user that this one is not drawn, and that they can ask for it next.",
 };
 
 const editNotAppliedIssue: BuildIssue = {
@@ -194,6 +206,11 @@ export function groundOfferedLogos<Element extends LogoElement>(
 	};
 }
 
+function titleOf(spec: unknown): string | undefined {
+	const title = Predicate.isObject(spec) ? spec["title"] : undefined;
+	return typeof title === "string" ? title.trim().toLowerCase() : undefined;
+}
+
 export function makeStudioBuildToolExecutor<
 	Input extends object,
 	Result extends StudioBuildResult,
@@ -220,27 +237,35 @@ export function makeStudioBuildToolExecutor<
 	return Effect.gen(function* () {
 		const turn = options.turn ?? (yield* makeStudioBuildTurn());
 		const { semaphore, state } = turn;
+		const { reopen } = options;
+		const withoutRebuild = (result: Result) =>
+			reopen?.misses(result) ? reopen.closed(result) : result;
 
 		const execute = Effect.fn(`playground.chat.${options.operation}.execute`)((input: unknown) =>
 			semaphore.withPermit(
 				Effect.gen(function* () {
 					const current = yield* Ref.get(state);
-					// The accepted result has this tool's result type when it is this tool's.
-					const own =
-						current.accepted?.operation === options.operation
-							? (current.accepted.result as Result)
-							: undefined;
-					const editsOwn = options.editsSaved === true && own !== undefined;
-					if (current.accepted && !editsOwn && !(current.accepted.open && own)) {
-						return own ?? options.rejected(turnAlreadyAcceptedIssue);
-					}
+					const title = titleOf(Predicate.isObject(input) ? input["spec"] : undefined);
+					const saved = current.accepted.findLast(
+						(build) =>
+							build.operation === options.operation &&
+							(options.editsSaved === true || (title !== undefined && build.title === title)),
+					);
+					// A saved result has this tool's result type when it is this tool's.
+					const own = saved?.result as Result | undefined;
+					if (own && !options.editsSaved && !saved?.open) return own;
 					if (current.attempts >= turn.maxAttempts) {
-						if (editsOwn) return options.rejected(editNotAppliedIssue);
-						return own ?? options.rejected(attemptLimitIssue);
+						if (own)
+							return options.editsSaved
+								? options.rejected(editNotAppliedIssue)
+								: withoutRebuild(own);
+						return options.rejected(
+							current.accepted.length > 0 ? furtherDiagramIssue : attemptLimitIssue,
+						);
 					}
 
 					const attempt = current.attempts + 1;
-					if (attempt > 1 && !(editsOwn && !current.accepted?.open)) {
+					if (own ? saved?.open : current.rejected) {
 						yield* recordMetric(studioBuildRetries, 1, {
 							operation: options.operation,
 							retryKind: "repair",
@@ -254,6 +279,20 @@ export function makeStudioBuildToolExecutor<
 						});
 					}
 
+					const save = (result: Result, open: boolean) =>
+						Ref.update(state, (value) => ({
+							...value,
+							rejected: undefined,
+							accepted: [
+								...value.accepted.filter((build) => build !== saved),
+								{
+									operation: options.operation,
+									result,
+									open,
+									title: titleOf(result.normalizedSpec) ?? title,
+								},
+							],
+						}));
 					yield* Ref.update(state, (value) => ({
 						...value,
 						attempts: value.attempts + 1,
@@ -286,19 +325,17 @@ export function makeStudioBuildToolExecutor<
 								}),
 						}),
 					);
-					const { reopen } = options;
 					if (checked.ok) {
 						const misses = reopen?.misses(checked) === true;
 						// Only a first acceptance with an attempt left reopens: the rebuild is the last.
 						const open = misses && own === undefined && attempt < turn.maxAttempts;
 						const result =
 							!reopen || !misses ? checked : (open ? reopen.open : reopen.closed)(checked);
-						yield* Ref.update(state, (value) => ({
-							...value,
-							accepted: { operation: options.operation, result, open },
-						}));
+						yield* save(result, open);
 						return result;
 					}
+					// A failed rebuild leaves the accepted artifact standing, and closed.
+					if (own) yield* save(withoutRebuild(own), false);
 					yield* Ref.update(state, (value) => ({
 						...value,
 						rejected: checked.issues,
@@ -306,14 +343,6 @@ export function makeStudioBuildToolExecutor<
 							value.trapped === true ||
 							checked.issues.some((issue) => issue.code === NO_EXIT_ISSUE.code),
 					}));
-					if (own) {
-						// A failed rebuild leaves the accepted artifact standing, and the turn closed.
-						const closed = reopen && reopen.misses(own) ? reopen.closed(own) : own;
-						yield* Ref.update(state, (value) => ({
-							...value,
-							accepted: { operation: options.operation, result: closed, open: false },
-						}));
-					}
 					return checked;
 				}),
 			),
