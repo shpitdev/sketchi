@@ -1,0 +1,88 @@
+import "@tanstack/react-start/server-only";
+import { ArtifactStorage, buildFamily, buildResponse } from "@sketchi/diagrams/build";
+import { normalizeEr } from "@sketchi/diagrams/families/er/document";
+import { families } from "@sketchi/diagrams/family-registry";
+import { createId } from "@sketchi/observability";
+import { Cause, Effect, Predicate, Schema } from "effect";
+import { Response } from "effect/ai";
+
+import { erReply } from "./er-reply.server";
+import { withStatedCardinalities } from "./sentence-cardinalities.server";
+import {
+	makeStudioBuildToolExecutor,
+	makeStudioBuildTurn,
+	studioTurnOutcome,
+} from "./studio-build-tool.server";
+import { type StudioRequestResult } from "./studio-model-result";
+
+const er = families.find((family) => family.type === "er");
+
+/** The document Studio stored for a saved ER diagram. The chat only names it. */
+const storedErDocument = Effect.fn("playground.chat.erEdit.read")(function* (artifactId: string) {
+	const stored = yield* (yield* ArtifactStorage).read(artifactId, "document");
+	const document = Predicate.isObject(stored?.data) ? stored.data : undefined;
+	if (!er || document?.["type"] !== er.type) return undefined;
+	return (yield* er.decode({ spec: document["spec"] })).spec;
+});
+
+/**
+ * Builds a change that only restates cardinalities from the stored diagram, without the model: it
+ * may refuse such a change or put it on the wrong ends. Undefined leaves the turn to the model.
+ */
+export const editSavedErDiagram = Effect.fn("playground.chat.erEdit")(
+	function* (
+		builds: readonly { readonly tool: string; readonly result: StudioRequestResult }[],
+		userMessages: readonly string[],
+	) {
+		const latest = builds.findLast(({ result }) => result.ok);
+		const artifactId = latest?.result.artifactId;
+		if (!er || !artifactId || latest?.tool !== er.docs.toolName) return undefined;
+		const document = yield* storedErDocument(artifactId);
+		const diagram = document && withStatedCardinalities(userMessages, normalizeEr(document));
+		if (!diagram) return undefined;
+		const operation = er.operation;
+		if (!erReply({ operation, result: { normalizedSpec: diagram } }, userMessages))
+			return undefined;
+
+		const spec = {
+			...document,
+			relationships: document.relationships.map((relationship, index) => ({
+				...relationship,
+				fromCardinality:
+					diagram.relationships[index]?.fromCardinality ?? relationship.fromCardinality,
+				toCardinality: diagram.relationships[index]?.toCardinality ?? relationship.toCardinality,
+			})),
+		};
+		const turn = yield* makeStudioBuildTurn();
+		const { execute } = yield* makeStudioBuildToolExecutor({
+			decode: er.decode,
+			build: (input) => buildResponse(buildFamily(er)(input)),
+			rejected: (issue) => ({
+				ok: false as const,
+				status: "quality_failed" as const,
+				issues: [issue],
+			}),
+			operation,
+			turn,
+		});
+		const result = yield* execute({ spec });
+		if (!result.ok) return undefined;
+		const call = { id: createId("edit"), name: er.docs.toolName, providerExecuted: false };
+		const parts: readonly Response.AnyPart[] = [
+			Response.makePart("tool-call", { ...call, params: { spec } }),
+			Response.toolResultPart({
+				...call,
+				isFailure: false,
+				result,
+				encodedResult: yield* Schema.encodeEffect(er.contracts.output)(result),
+				preliminary: false,
+			}),
+		];
+		return { parts, outcome: studioTurnOutcome(turn) };
+	},
+	Effect.catchCause((cause) =>
+		Cause.hasInterrupts(cause)
+			? Effect.interrupt
+			: Effect.as(Effect.logWarning("Studio left an ER edit to the model.", cause), undefined),
+	),
+);

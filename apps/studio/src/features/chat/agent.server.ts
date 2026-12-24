@@ -9,6 +9,7 @@ import { MAX_CHAT_MESSAGES, MAX_CHAT_TOTAL_CHARACTERS, messageText } from "./stu
 import { MAX_BUILD_LOGOS, StudioModelResult, StudioRequestResult } from "./studio-model-result";
 import { StudioAiModel } from "./model.server";
 import { erReply } from "./er-reply.server";
+import { editSavedErDiagram } from "./saved-er-edit.server";
 import { logosNamedIn, logosWithSlugs } from "../build/icon-catalog.server";
 import { readJsonBody } from "../../server/request-body.server";
 import { makeStudioFamilyTools } from "./studio-family-tools.server";
@@ -50,7 +51,12 @@ const handle = Effect.fn("playground.http.chat")(function* (request: Request) {
 			Effect.gen(function* () {
 				const { logos, ...result } = yield* decodeRequestResult(part.result);
 				const text = yield* encodeModelResult(result);
-				return { logos: result.ok ? (logos ?? []).slice(0, MAX_BUILD_LOGOS) : [], text };
+				return {
+					tool: part.name,
+					result,
+					logos: result.ok ? (logos ?? []).slice(0, MAX_BUILD_LOGOS) : [],
+					text,
+				};
 			}),
 	);
 	// Each decoded result replaces its own part, in order: call ids need not be unique.
@@ -88,10 +94,14 @@ const handle = Effect.fn("playground.http.chat")(function* (request: Request) {
 		userMessages,
 	});
 	const chat = yield* Chat.fromPrompt(Prompt.concat(studioSystemPrompt(logos), compact));
+	const edited = yield* editSavedErDiagram(earlier, userMessages);
 	const events = studioReplyStream({
 		runId: body.runId,
-		run: () => chat.streamText({ prompt: [], toolkit, maxSteps: MAX_AGENT_STEPS, concurrency: 1 }),
-		outcome: studioTurnOutcome(turn).pipe(
+		run: () =>
+			edited
+				? Stream.fromIterable(edited.parts)
+				: chat.streamText({ prompt: [], toolkit, maxSteps: MAX_AGENT_STEPS, concurrency: 1 }),
+		outcome: (edited?.outcome ?? studioTurnOutcome(turn)).pipe(
 			Effect.map((outcome) => ({
 				...outcome,
 				drawn: erReply(outcome.accepted, userMessages),
