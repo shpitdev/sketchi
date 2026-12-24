@@ -15,12 +15,7 @@ import { Message, MessageContent, MessageResponse } from "@/components/ai-elemen
 import { Reasoning, ReasoningContent, ReasoningTrigger } from "@/components/ai-elements/reasoning";
 import { StudioHeader } from "@/components/studio-header";
 import { TooltipProvider } from "@sketchi/ui/components/tooltip";
-import {
-	ArtifactActions,
-	StudioComposer,
-	StudioIntro,
-	StudioStarters,
-} from "@/features/chat/surface";
+import { StudioComposer, StudioIntro, StudioStarters } from "@/features/chat/surface";
 import {
 	isDiagramToolPart,
 	sceneDrawing,
@@ -28,6 +23,8 @@ import {
 } from "@/features/chat/build-result";
 import { conversationTurns, turnsLeadingTo } from "@/features/chat/conversation-turns";
 import { DrawingProgress, FailedDrawingNote, VersionCard } from "@/features/chat/drawing-status";
+import { DrawingActions } from "@/features/chat/drawing-actions";
+import { Button } from "@sketchi/ui/components/button";
 import { cn } from "@sketchi/ui/lib/utils";
 
 export const Route = createFileRoute("/")({
@@ -90,87 +87,59 @@ function userText(message: ChatMessage): string {
 		.trim();
 }
 
-function StagePlaceholder({
-	hasFailed,
-	incomingParts,
-	pending,
-	onCompose,
-}: {
-	hasFailed: boolean;
-	incomingParts: readonly string[];
-	pending: boolean;
-	onCompose: () => void;
-}) {
+function LooseParts({ names }: { names: readonly string[] }) {
 	return (
-		<div aria-busy={pending} className="studio__stage-placeholder">
-			{hasFailed && !pending ? (
-				<p className="studio__stage-placeholder-text">
-					This one couldn’t be drawn. Ask for a change or try another request.
-				</p>
-			) : null}
-			{!pending ? <StageReplyButton onCompose={onCompose} /> : null}
-			{incomingParts.length > 0 ? (
-				<div className="studio__ghosts">
-					{incomingParts.map((label) => (
-						<span className="studio__ghost" key={label}>
-							{label}
-						</span>
-					))}
-				</div>
-			) : null}
-		</div>
+		<ul aria-label="Parts being drawn" className="studio__loose-parts">
+			{names.map((name, index) => (
+				// The last name is still being written, so only its place identifies a card.
+				<li key={index}>{name}</li>
+			))}
+		</ul>
 	);
 }
 
-function StageReplyButton({ onCompose }: { onCompose: () => void }) {
-	return (
-		<button className="studio__artifact-link" onClick={onCompose} type="button">
-			<Icon name="message-square" aria-hidden="true" size={16} /> Reply in conversation
-		</button>
-	);
-}
-
-function DiagramStage({
+/** One sheet of paper: the first screen writes on it, and every drawing lands on it. */
+function DrawingSheet({
 	build,
 	pending,
-	onCompose,
 	onShowCurrent,
 	onStop,
 }: {
 	build: StudioBuildState;
 	pending: boolean;
-	onCompose: () => void;
 	onShowCurrent: () => void;
 	onStop: () => void;
 }) {
-	const { activePart, current, failures, incomingParts, shown } = build;
+	const { current, incomingParts, shown } = build;
 	return (
-		<section aria-label="Diagram" className="studio__stage" id="playground-diagram">
-			<header className="studio__stage-head">
-				{shown ? (
-					<h2 className="studio__stage-title" title={shown.title}>
-						{shown.title}
-					</h2>
+		<section
+			aria-busy={pending}
+			aria-label="Diagram"
+			className="studio__stage"
+			id="playground-diagram"
+		>
+			<div className="studio__sheet sk-paper">
+				{shown || pending ? (
+					<header className="studio__sheet-head">
+						{shown ? <h2 title={shown.title}>{shown.title}</h2> : null}
+						{shown && shown !== current ? (
+							<p className="studio__sheet-older">
+								Version {shown.number}. Your next change starts from here.
+								<Button onClick={onShowCurrent} size="sm" variant="link">
+									Back to version {current?.number}
+								</Button>
+							</p>
+						) : null}
+						{shown ? <DrawingActions artifact={shown.artifact} /> : null}
+						{pending ? (
+							<div className="studio__sheet-stop">
+								<Button onClick={onStop} size="sm" variant="outline">
+									<Icon name="square" aria-hidden="true" /> Stop
+								</Button>
+							</div>
+						) : null}
+					</header>
 				) : null}
-				{shown && shown !== current ? (
-					<p className="studio__stage-older">
-						Version {shown.number}. Your next change starts from here.
-						<button className="studio__artifact-link" onClick={onShowCurrent} type="button">
-							Back to version {current?.number}
-						</button>
-					</p>
-				) : null}
-				{pending ? (
-					<button
-						className="studio__artifact-link studio__stage-stop"
-						onClick={onStop}
-						type="button"
-					>
-						<Icon name="square" aria-hidden="true" size={14} /> Stop
-					</button>
-				) : null}
-			</header>
-			<div className="studio__stage-card">
 				{shown ? (
 					<DrawingEditor
 						followsScene
@@ -179,23 +148,8 @@ function DiagramStage({
 						viewModeEnabled={true}
 						zenModeEnabled={true}
 					/>
-				) : (
-					<StagePlaceholder
-						hasFailed={failures.size > 0}
-						incomingParts={incomingParts}
-						pending={pending}
-						onCompose={onCompose}
-					/>
-				)}
-				{activePart && shown ? (
-					<div className="studio__stage-status">
-						<span className="studio__stage-dot" />
-						{incomingParts.at(-1) ?? "Changing the drawing"}
-					</div>
 				) : null}
-			</div>
-			<div className="studio__stage-footer">
-				{shown ? <ArtifactActions artifact={shown.artifact} /> : null}
+				{incomingParts.length > 0 ? <LooseParts names={incomingParts} /> : null}
 			</div>
 		</section>
 	);
@@ -215,11 +169,6 @@ function StudioRoute() {
 	const handleSubmit = (message: { text?: string }) => {
 		if (busy) stop();
 		else if (message.text) send(message.text);
-	};
-
-	const focusComposer = () => {
-		setMobilePanel("chat");
-		requestAnimationFrame(() => composerRef.current?.focus());
 	};
 
 	const isEmpty = messages.length === 0;
@@ -278,44 +227,23 @@ function StudioRoute() {
 					</div>
 				) : null}
 
-				<p aria-atomic="true" className={error ? "studio__error" : "sr-only"} role="alert">
-					{error ?? null}
-				</p>
-				{error ? (
-					<button
-						className="studio__artifact-link"
-						onClick={() => submit({ retry: true })}
-						type="button"
-					>
-						Try again
-					</button>
-				) : null}
-
 				<div className="studio__body">
-					{!isEmpty ? (
-						<DiagramStage
-							key="stage"
-							build={build}
-							pending={busy}
-							onCompose={focusComposer}
-							onShowCurrent={() => showVersion(undefined)}
-							onStop={() => stop()}
-						/>
-					) : null}
+					<DrawingSheet
+						build={build}
+						pending={busy}
+						onShowCurrent={() => showVersion(undefined)}
+						onStop={() => stop()}
+					/>
 
 					<section
 						aria-label="Conversation"
-						className="studio__chat"
+						className={cn("studio__chat", isEmpty && "sk-paper")}
 						id="playground-conversation"
-						key="chat"
 					>
 						{/* The composer keeps one position in this list, so sending the first
 						    prompt swaps the content around it without remounting the field. */}
 						{isEmpty ? (
-							<>
-								<StudioIntro />
-								<StudioStarters onSelect={send} />
-							</>
+							<StudioIntro />
 						) : (
 							<Conversation className="studio__conversation">
 								<ConversationContent>
@@ -369,12 +297,24 @@ function StudioRoute() {
 							</Conversation>
 						)}
 
+						<div className={error ? "studio__error" : undefined}>
+							<p aria-atomic="true" role="alert">
+								{error ?? null}
+							</p>
+							{error ? (
+								<Button onClick={() => submit({ retry: true })} size="sm" variant="outline">
+									Try again
+								</Button>
+							) : null}
+						</div>
+
 						<StudioComposer
 							buildMode={build.shown !== undefined}
 							composerRef={composerRef}
 							onSubmit={handleSubmit}
 							status={status}
 						/>
+						{isEmpty ? <StudioStarters onSelect={send} /> : null}
 					</section>
 				</div>
 			</main>

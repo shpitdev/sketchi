@@ -13,7 +13,8 @@
 
 @custom-variant dark (&:is(.dark *));
 
-:root {
+:root,
+.sk-paper {
 	--radius: var(--r-md);
 
 	--background: var(--paper);
