@@ -1,6 +1,6 @@
 import type { CanvasPoint } from "@sketchi/drawing";
 
-import { withRoutesHeld } from "./attached-arrows";
+import { joinedBy, withRoutesHeld } from "./attached-arrows";
 import { overlaps } from "./clear-label-place";
 import { editedWith, moveElements, reframed } from "./scene-edits";
 import {
@@ -29,6 +29,24 @@ const idsOfUnlocked = (elements: readonly SceneElement[]) =>
 	elements.flatMap((element) => (isLocked(element) ? [] : [element.id]));
 
 const isLifeline = (element: SceneElement) => rendererRoleOf(element) === "sequence-lifeline";
+
+const isActivation = (element: SceneElement) => rendererRoleOf(element) === "sequence-activation";
+
+function nestedActivationIdsOf(scene: DrawingScene, ids: ReadonlySet<string>): string[] {
+	const nestedBy = new Map<string, string[]>();
+	for (const arrow of scene.elements) {
+		if (!isArrow(arrow)) continue;
+		const { end, start } = joinedBy(scene, arrow);
+		if (!start || !end || start.id === end.id || isLocked(end)) continue;
+		if (!isActivation(start) || !isActivation(end)) continue;
+		const headerId = sequenceHeaderIdOf(start);
+		if (headerId === undefined || headerId !== sequenceHeaderIdOf(end)) continue;
+		nestedBy.set(start.id, [...(nestedBy.get(start.id) ?? []), end.id]);
+	}
+	const reached = new Set(ids);
+	for (const id of reached) for (const nestedId of nestedBy.get(id) ?? []) reached.add(nestedId);
+	return [...reached].filter((id) => !ids.has(id));
+}
 
 const bottomOf = ({ height, y }: Box) => y + height;
 
@@ -95,7 +113,9 @@ export function moveSelection(
 	const [headerId] = selection;
 	if (headerId !== undefined && selected.size === 1 && ownParts.length > 0)
 		return reframed(moveHeaderAlongRows(scene, headerId, ownParts, delta), homed);
-	const carried = participantPartsOf(scene, editedWith(scene, selected));
-	const moved = moveElements(scene, new Set([...selection, ...idsOfUnlocked(carried)]), delta);
-	return reframed(moved, homed);
+	const edited = editedWith(scene, selected);
+	const nestedIds = nestedActivationIdsOf(scene, edited);
+	const carriedIds = [...idsOfUnlocked(participantPartsOf(scene, edited)), ...nestedIds];
+	const moved = moveElements(scene, new Set([...selection, ...carriedIds]), delta);
+	return reframed(moved, new Set([...homed, ...nestedIds]));
 }
