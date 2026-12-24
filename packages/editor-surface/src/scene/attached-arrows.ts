@@ -20,6 +20,7 @@ import {
 	crossings,
 	type Ends,
 	followedRoute,
+	FULL_MARKER_RUN,
 	hasKink,
 	type LabelAnchor,
 	labelAnchor,
@@ -476,7 +477,8 @@ const mostCrossed = (points: Route, siblings: readonly Line[]) =>
 
 /**
  * A clear way without a long detour that crosses none of these lines, or none of them twice where
- * there is no such way. It costs less than `drawn`, unless that has no room for its markers.
+ * there is no such way. It costs less than `drawn`, unless that has no room for its markers. Its ends
+ * run straight for `shorterEndRun` where the usual length finds no way.
  */
 function routeOffLines(
 	drawn: Route,
@@ -484,9 +486,10 @@ function routeOffLines(
 	ends: Ends,
 	around: Surroundings,
 	isClear: (points: Route) => boolean,
+	shorterEndRun?: number,
 ): Route | undefined {
 	const longest = routeLength(drawn) + LONGEST_DETOUR;
-	const crossingAtMost = (most: number) =>
+	const crossingAtMost = (most: number, endRun?: number) =>
 		routeOnFreePorts(
 			ends,
 			around,
@@ -496,8 +499,13 @@ function routeOffLines(
 				routeLength(points) <= longest &&
 				isClear(points),
 			turnsAtMarker(drawn) ? undefined : drawn,
+			endRun,
 		);
-	return crossingAtMost(0) ?? (mostCrossed(drawn, siblings) > 1 ? crossingAtMost(1) : undefined);
+	return (
+		crossingAtMost(0) ??
+		(shorterEndRun === undefined ? undefined : crossingAtMost(0, shorterEndRun)) ??
+		(mostCrossed(drawn, siblings) > 1 ? crossingAtMost(1) : undefined)
+	);
 }
 
 /**
@@ -1520,9 +1528,8 @@ export function redrawnCopy(
 	const drawn = withRoomForRings(next, route, now, before, after, around, ends);
 	if (!joinsTables(now) || isCurved(copy)) return drawn;
 	const isAmong = isAmongRings(routeOf(drawn), rings, around.lines);
-	const isLoop = now.start?.id === now.end?.id;
 	const siblings =
-		!isAmong && countSame(scene, copy, scene.elements) > (isLoop ? 0 : 1)
+		!isAmong && countSame(scene, copy, scene.elements) > 0
 			? linesBetweenSame(scene, copy, now, around.lines)
 			: [];
 	if (!isAmong && mostCrossed(routeOf(drawn), siblings) === 0) return drawn;
@@ -1536,7 +1543,7 @@ export function redrawnCopy(
 		: [];
 	const clear = isAmong
 		? (onRows.find(isClear) ?? routeOnFreePorts(after, around, isClear))
-		: routeOffLines(routeOf(drawn), siblings, after, around, isClear);
+		: routeOffLines(routeOf(drawn), siblings, after, around, isClear, FULL_MARKER_RUN);
 	return clear ? laidAlong(copy, clear, now) : drawn;
 }
 

@@ -61,6 +61,8 @@ const CLEARANCE = 8;
 const DETOUR_PASSES = 4;
 /** The first run that shows an end's marker and an optional table's ring before the line turns. */
 const RINGED_STUB = 48;
+/** The shortest end run that shows a marker without a ring at its full size. */
+export const FULL_MARKER_RUN = 40;
 const BESIDE_LANES = 3;
 const SWAPPED_SIDE = 600;
 const UPRIGHT_LABEL_GAP = 8;
@@ -1013,6 +1015,7 @@ export function routeOnFreePorts(
 	around: Surroundings,
 	isClear: (route: Route) => boolean,
 	insteadOf?: Route,
+	endRun = RINGED_STUB,
 ): Route | undefined {
 	const boxes = avoidable(around.boxes, ends);
 	const nearby = {
@@ -1059,7 +1062,7 @@ export function routeOnFreePorts(
 	for (const { from, least, to } of pairs) {
 		if (least + 2 * POINT_COST > best.cost) break;
 		const doors = { arriving: [to.side], leaving: [from.side], ports: [from.at, to.at] } as const;
-		for (const points of squareRoutes(ends, doors, lanes, best.cost, RINGED_STUB)) {
+		for (const points of squareRoutes(ends, doors, lanes, best.cost, endRun)) {
 			if (costToDraw(points) >= best.cost || doublesBack(points)) continue;
 			const line = lineOf(points);
 			const cost = priced(points, best.cost);
