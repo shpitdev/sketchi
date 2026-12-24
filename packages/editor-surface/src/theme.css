@@ -86,7 +86,9 @@
 	unicode-range: U+300-301, U+303;
 }
 
-:root {
+/* The light tokens are also a sheet of paper that keeps its colours on a dark page. */
+:root,
+.sk-paper {
 	--font-body: "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif;
 	--font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", monospace;
 	--font-script: "Excalifont", cursive;

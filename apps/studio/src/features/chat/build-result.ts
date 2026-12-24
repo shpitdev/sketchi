@@ -17,7 +17,7 @@ import { flowchartChanges, partNameChanges, type DiagramChange } from "./diagram
 import { EDIT_FLOWCHART_TOOL } from "./studio-model-result";
 import { type ChatMessage } from "@/features/chat/chat-message";
 import { artifactFileUrls } from "@/features/artifacts/artifact-view-client";
-import { type ReadyStudioArtifact } from "./surface";
+import { type ReadyStudioArtifact } from "./drawing-actions";
 
 type MessagePart = ChatMessage["parts"][number];
 

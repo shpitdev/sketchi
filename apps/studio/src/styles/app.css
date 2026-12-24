@@ -36,23 +36,25 @@ body {
 	flex-direction: column;
 	height: 100dvh;
 	width: 100%;
-	max-width: var(--shell);
-	margin: 0 auto;
+	--studio-chat: clamp(340px, 32vw, 440px);
 }
 
-.studio--build {
-	max-width: none;
+.studio--empty {
+	height: auto;
+	min-height: 100dvh;
 }
 
 .studio__body {
 	flex: 1;
 	min-height: 0;
 	display: grid;
-	grid-template-columns: minmax(0, 1fr);
+	grid-template-columns: minmax(0, 1fr) 0;
+	overflow-x: clip;
+	transition: grid-template-columns 0.36s var(--ease);
 }
 
 .studio--build .studio__body {
-	grid-template-columns: minmax(0, 1fr) clamp(340px, 32vw, 440px);
+	grid-template-columns: minmax(0, 1fr) var(--studio-chat);
 }
 
 .studio__chat {
@@ -62,9 +64,19 @@ body {
 	min-width: 0;
 }
 
-/* DiagramStage renders before the chat, so grid/DOM/focus order all agree. */
+/* The first screen is written on the sheet; sending moves the chat into its own column. */
+.studio--empty .studio__chat {
+	color: var(--ink);
+	grid-area: 1 / 1;
+	margin: 0 auto;
+	padding: clamp(40px, 9vh, 96px) 44px 56px;
+	width: min(864px, 100%);
+	z-index: 1;
+}
+
+/* Keeps its width while the column opens, so the text does not rewrap on the way. */
 .studio--build .studio__chat {
-	border-left: 1px solid var(--line);
+	min-width: var(--studio-chat);
 }
 
 .studio__conversation {
@@ -146,90 +158,201 @@ body {
 	display: block;
 }
 
-.studio--empty {
-	height: auto;
-	min-height: 100dvh;
-}
-
-.studio--empty .studio__chat {
-	margin: 0 auto;
-	padding: clamp(24px, 5vh, 56px) 24px 32px;
-	width: min(760px, 100%);
-}
-
 .studio--empty .studio__composer {
 	padding: 0;
 }
 
 .studio--empty .studio__composer [data-slot="input-group"] {
 	background: var(--card);
-	box-shadow: var(--shadow-sm);
 }
 
 .studio__intro {
-	font-family: var(--font-body);
-	font-size: clamp(28px, 3.2vw, 36px);
-	font-weight: 700;
+	font-family: var(--font-script);
+	font-size: clamp(32px, 4vw, 44px);
+	font-weight: 400;
+	letter-spacing: 0;
 	line-height: 1.1;
-	margin: 0 0 20px;
-	text-align: center;
-}
-
-.studio__starters-wrap {
-	display: grid;
-	gap: 16px;
-	grid-template-columns: minmax(0, 1fr);
-	margin-bottom: 20px;
+	margin: 0 0 18px;
 }
 
 .studio__starters {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 8px;
-	justify-content: center;
+	display: grid;
+	gap: 28px 24px;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	list-style: none;
+	margin: 40px 0 0;
+	padding: 0;
 }
 
 .studio__starter {
-	border-radius: 18px;
-	height: auto;
-	max-width: 100%;
-	line-height: 1.35;
-	min-height: 40px;
-	padding-block: 9px;
-	text-align: left;
-	white-space: normal;
-}
-
-.studio__sample {
+	cursor: pointer;
 	display: grid;
+	font-family: var(--font-script);
+	font-size: 17px;
 	gap: 8px;
-	grid-template-columns: minmax(0, 1fr);
-	margin: 0;
-	min-width: 0;
+	text-align: left;
+	width: 100%;
 }
 
-.studio__sample-caption {
-	color: var(--ink-3);
-	font-size: 12.5px;
-}
-
-.studio__sample-canvas {
-	background: var(--card);
+.studio__starter img {
 	border: 1px solid var(--line);
-	border-radius: var(--r-md);
-	/* The sample is a wide left-to-right flow, so its height follows the
-	   viewport width. Not aspect-ratio: a minimum height would transfer
-	   through the ratio into a minimum width wider than a phone. */
-	height: clamp(160px, 30vw, 240px);
+	border-radius: 4px;
+	display: block;
+	height: auto;
+	transition:
+		border-color 0.16s var(--ease),
+		transform 0.16s var(--ease);
+	width: 100%;
+}
+
+.studio__starter:is(:hover, :focus-visible) img {
+	border-color: var(--accent);
+	transform: translateY(-2px);
+}
+
+.studio__starter:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 6px;
+}
+
+.studio__stage {
+	display: flex;
+	grid-area: 1 / 1;
+	min-height: 0;
+	min-width: 0;
+	padding: 4px 24px 24px;
+}
+
+.studio__sheet {
+	background: var(--card);
+	border-radius: 5px;
+	box-shadow: var(--shadow-md);
+	color: var(--ink);
+	color-scheme: light;
+	display: flex;
+	flex: 1;
+	flex-direction: column;
 	min-width: 0;
 	overflow: hidden;
 	position: relative;
 }
 
-.studio__sample-canvas .sketchi-excalidraw-scene-canvas {
+.studio__sheet .sketchi-excalidraw-scene-canvas {
 	border: 0;
-	height: 100%;
+	border-radius: 0;
+	flex: 1;
+	height: auto;
 	min-height: 0;
+}
+
+.studio__sheet-head {
+	align-items: center;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 20px;
+	min-height: 60px;
+	padding: 14px 18px 8px 24px;
+}
+
+.studio__sheet-head h2 {
+	font-family: var(--font-script);
+	font-size: 22px;
+	font-weight: 400;
+	letter-spacing: 0;
+	line-height: 1.3;
+	margin: 0;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.studio__sheet-older {
+	color: var(--ink-2);
+	font-size: 13.5px;
+	margin: 0;
+}
+
+.studio__actions {
+	align-items: center;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-left: auto;
+}
+
+.studio__actions-note {
+	color: var(--ink-2);
+	font-size: 13px;
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+.studio__actions-note:empty {
+	margin-right: -8px;
+}
+
+/* The shared stylesheet makes every link inherit its colour, above any utility class. */
+.studio__actions > a {
+	color: var(--primary-foreground);
+}
+
+.studio__sheet-stop {
+	display: none;
+}
+
+.studio__loose-parts {
+	bottom: 24px;
+	display: flex;
+	flex-wrap: wrap;
+	font-family: var(--font-script);
+	font-size: 15px;
+	gap: 14px 16px;
+	left: 24px;
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	pointer-events: none;
+	position: absolute;
+	right: 24px;
+}
+
+.studio__loose-parts li {
+	background: var(--card);
+	border: 1.4px solid var(--accent-strong);
+	border-radius: 14px 5px 12px 6px / 6px 12px 5px 14px;
+	padding: 7px 14px;
+}
+
+.studio__loose-parts li:nth-child(3n) {
+	rotate: 1deg;
+}
+
+.studio__loose-parts li:nth-child(3n + 1) {
+	rotate: -1.4deg;
+}
+
+/* Until there is a drawing, the parts lie in the middle of the empty sheet. */
+.studio__sheet:not(:has(.sketchi-excalidraw-scene-canvas)) .studio__loose-parts {
+	bottom: auto;
+	font-size: 18px;
+	gap: 22px 26px;
+	inset: 50% 10% auto;
+	justify-content: center;
+	transform: translateY(-50%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.studio__loose-parts li {
+		animation: studio-part-lands 0.26s var(--ease) backwards;
+	}
+}
+
+@keyframes studio-part-lands {
+	from {
+		opacity: 0;
+		transform: translateY(10px);
+	}
 }
 
 .studio__thinking {
@@ -287,144 +410,22 @@ body {
 }
 
 .studio__error {
-	margin: 0 24px 8px;
-	padding: 10px 14px;
-	border: 1px solid color-mix(in srgb, var(--destructive) 35%, transparent);
+	align-items: center;
 	background: color-mix(in srgb, var(--destructive) 8%, transparent);
+	border: 1px solid color-mix(in srgb, var(--destructive) 35%, transparent);
+	border-radius: 10px;
 	color: var(--destructive);
-	border-radius: 10px;
+	display: flex;
+	flex-wrap: wrap;
 	font-size: 13px;
-}
-
-.studio__stage {
-	display: flex;
-	flex-direction: column;
-	gap: 14px;
-	padding: 10px 20px 24px 28px;
-	min-width: 0;
-	min-height: 0;
-}
-
-.studio__stage-head {
-	display: flex;
-	min-height: 34px;
-	align-items: center;
+	gap: 8px 12px;
 	justify-content: space-between;
-	gap: 16px;
+	margin: 0 24px 4px;
+	padding: 8px 8px 8px 14px;
 }
 
-.studio__stage-title {
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+.studio__error p {
 	margin: 0;
-	font-family: var(--font-body);
-	font-size: 18px;
-	font-weight: 600;
-}
-
-.studio__stage-card {
-	position: relative;
-	flex: 1;
-	min-height: 0;
-	background:
-		radial-gradient(color-mix(in srgb, var(--accent) 12%, transparent) 1px, transparent 1.2px) 0 0 /
-			22px 22px,
-		var(--card);
-	border: 1px solid var(--line);
-	border-radius: var(--r-lg);
-	box-shadow: var(--shadow-sm);
-	overflow: hidden;
-	display: flex;
-	padding: 0;
-}
-
-.studio__stage-card .sketchi-excalidraw-scene-canvas {
-	flex: 1;
-	height: 100%;
-	min-height: 0;
-}
-
-.studio__stage-card .sketchi-excalidraw-scene-canvas {
-	border: 0;
-	min-height: 0;
-}
-
-.studio__stage-status {
-	position: absolute;
-	left: 16px;
-	bottom: 14px;
-	display: inline-flex;
-	gap: 8px;
-	align-items: center;
-	padding: 6px 12px;
-	border-radius: 999px;
-	background: var(--ink);
-	color: var(--paper);
-	font-size: 12px;
-}
-
-.studio__stage-dot {
-	width: 7px;
-	height: 7px;
-	border-radius: 50%;
-	background: var(--accent);
-	animation: studio-pulse 1.2s ease-in-out infinite;
-}
-
-.studio__stage-placeholder {
-	margin: auto;
-	padding: 16px;
-	text-align: center;
-	display: flex;
-	flex-direction: column;
-	gap: 14px;
-	align-items: center;
-	max-width: 460px;
-}
-
-.studio__stage-placeholder-text {
-	color: var(--ink-3);
-	margin: 0;
-}
-
-.studio__stage-placeholder[aria-busy="true"] .studio__stage-placeholder-text {
-	animation: studio-pulse 1.4s ease-in-out infinite;
-}
-
-.studio__ghosts {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 8px;
-	justify-content: center;
-}
-
-.studio__ghost {
-	font-size: 12.5px;
-	padding: 5px 11px;
-	border: 1.4px dashed color-mix(in srgb, var(--accent) 45%, transparent);
-	color: var(--accent);
-	border-radius: 10px;
-	background: color-mix(in srgb, var(--accent) 8%, transparent);
-	animation: studio-ghost-in 0.35s ease;
-}
-
-.studio__stage-footer {
-	display: flex;
-	flex: 0 0 auto;
-	flex-direction: column;
-	align-items: flex-start;
-	gap: 8px;
-	min-height: 70px;
-}
-
-.studio__artifact-actions {
-	display: flex;
-	align-items: center;
-	flex-wrap: wrap;
-	gap: 8px;
-	min-height: 34px;
 }
 
 .studio__artifact-link {
@@ -447,11 +448,6 @@ button.studio__artifact-link {
 	appearance: none;
 	cursor: pointer;
 	font-family: inherit;
-}
-
-.studio__artifact-link.studio__stage-stop {
-	display: none;
-	margin-left: auto;
 }
 
 .studio__artifact-link:disabled {
@@ -534,17 +530,6 @@ button.studio__artifact-link {
 	color: var(--ink-3);
 	font-size: 12px;
 	line-height: 1.4;
-}
-
-@keyframes studio-ghost-in {
-	from {
-		opacity: 0;
-		transform: translateY(4px) scale(0.96);
-	}
-	to {
-		opacity: 1;
-		transform: none;
-	}
 }
 
 .studio__turn {
@@ -690,16 +675,6 @@ button.studio__artifact-link {
 	color: var(--ink-2);
 }
 
-.studio__stage-older {
-	align-items: center;
-	color: var(--ink-3);
-	display: flex;
-	flex-wrap: wrap;
-	font-size: 13px;
-	gap: 4px 12px;
-	margin: 0 0 0 auto;
-}
-
 @media (max-width: 720px) {
 	.studio-header {
 		padding-inline: 16px;
@@ -729,7 +704,17 @@ button.studio__artifact-link {
 	}
 
 	.studio--empty .studio__chat {
-		padding-inline: 16px;
+		padding: 32px 28px 40px;
+	}
+
+	.studio__starters {
+		gap: 20px 16px;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		margin-top: 28px;
+	}
+
+	.studio__starter {
+		font-size: 15px;
 	}
 
 	.studio__composer {
@@ -801,24 +786,32 @@ button.studio__artifact-link {
 		grid-template-rows: minmax(0, 1fr);
 	}
 
-	.studio--build .studio__stage {
-		padding: 4px 16px 16px;
+	.studio__stage {
+		padding: 4px 12px 12px;
 	}
 
-	.studio__stage-footer {
-		min-height: 120px;
+	.studio__sheet-head {
+		padding-inline: 16px 12px;
 	}
 
-	.studio__artifact-link.studio__stage-stop {
-		display: inline-flex;
-		padding: 4px 10px;
+	.studio__sheet-stop {
+		display: block;
+	}
+
+	.studio__actions {
+		margin-left: 0;
+	}
+
+	.studio__sheet-head :is(a, button) {
+		min-height: 40px;
 	}
 
 	.studio--build .studio__chat {
-		border-left: none;
+		grid-area: 1 / 1;
+		min-width: 0;
 	}
 
-	.studio[data-mobile-panel="chat"] .studio__stage,
+	.studio--build[data-mobile-panel="chat"] .studio__stage,
 	.studio--build[data-mobile-panel="diagram"] .studio__chat {
 		display: none;
 	}
