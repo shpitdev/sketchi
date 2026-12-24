@@ -14,6 +14,7 @@ import {
 	drawnBetween,
 	isRouted,
 	joinedBy,
+	soleBarOfLoop,
 	withArrowListed,
 	withArrowsFollowing,
 } from "./attached-arrows";
@@ -424,9 +425,9 @@ function shortestAroundMessages(scene: DrawingScene, node: SceneElement, edges: 
 		const route = routeOf(arrow);
 		if (start?.id === node.id) rows.push(route[0]!.y);
 		if (end?.id === node.id) rows.push(route.at(-1)!.y);
-		hasSelfMessage ||= [start, end].every(
-			(shape) => shape !== undefined && sequenceHeaderIdOf(shape) === headerId,
-		);
+		hasSelfMessage ||=
+			soleBarOfLoop(scene, arrow) !== undefined ||
+			[start, end].every((shape) => shape !== undefined && sequenceHeaderIdOf(shape) === headerId);
 	}
 	if (!hasSelfMessage) return 0;
 	const { height, y } = boxOf(node);
