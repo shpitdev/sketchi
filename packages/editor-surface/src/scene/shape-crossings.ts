@@ -43,6 +43,15 @@ function runEnters(from: CanvasPoint, to: CanvasPoint, shape: OutlinedBox): bool
 	return deepest.some((share) => share >= 0 && share <= 1 && reach(share) < 1);
 }
 
+/** Whether a box comes inside a shape's own outline: each is deepest at its point nearest the middle. */
+export function entersOutline(box: Box, { height, outline, width, x, y }: OutlinedBox): boolean {
+	const [middleX, middleY] = [x + width / 2, y + height / 2];
+	const across = Math.max(box.x - middleX, middleX - box.x - box.width, 0) / (width / 2);
+	const down = Math.max(box.y - middleY, middleY - box.y - box.height, 0) / (height / 2);
+	if (outline === "ellipse") return Math.hypot(across, down) < 1;
+	return outline === "diamond" ? across + down < 1 : Math.max(across, down) < 1;
+}
+
 export const runsThrough = (route: readonly CanvasPoint[], shape: OutlinedBox): boolean =>
 	route.slice(1).some((to, index) => runEnters(route[index]!, to, shape));
 

@@ -5,10 +5,12 @@ import { anchoredOnRoute, isOnRoute, labelAnchor, type Route } from "./connector
 import { anchorOf, placedLabel, unclearedLabel } from "./label-places";
 import { nativeLabelCenter } from "./native-arrow-labels";
 import {
+	angleOf,
 	ARROW_ENDS,
 	bindingOf,
 	type Box,
 	boxOf,
+	composedShapeOf,
 	containerIdOf,
 	drawnBoxOf,
 	type DrawingScene,
@@ -24,7 +26,7 @@ import {
 	shifted,
 	unionOf,
 } from "./scene-elements";
-import { holds } from "./shape-crossings";
+import { holds, type OutlinedBox } from "./shape-crossings";
 
 const ARROWHEAD = { halfWidth: 9, length: 25, shareOfRun: 0.5 } as const;
 
@@ -75,7 +77,7 @@ export function withLabelsOnArrows(
 }
 
 /** The upright boxes that hold an arrow's heads as they are drawn. */
-function arrowheadBoxes(arrow: SceneElement): Box[] {
+function arrowheadBoxes(arrow: SceneElement): OutlinedBox[] {
 	const route = routeOf(arrow);
 	return ARROW_ENDS.flatMap((end) => {
 		if (typeof arrow[`${end}Arrowhead`] !== "string") return [];
@@ -89,11 +91,18 @@ function arrowheadBoxes(arrow: SceneElement): Box[] {
 			y: tip.y + back.y * length + back.x * aside,
 		}));
 		const box = unionOf([tip, ...corners].map((point) => ({ ...point, height: 0, width: 0 })));
-		return box ? [box] : [];
+		return box ? [{ ...box, outline: "rectangle" }] : [];
 	});
 }
 
-const outlineOf = ({ height, width, x, y }: Box): Route => [
+function outlinedBoxOf(element: SceneElement): OutlinedBox {
+	const isDrawnWhole = angleOf(element) === 0 && !composedShapeOf(element);
+	const isPointedOrRound = element.type === "diamond" || element.type === "ellipse";
+	const outline = isDrawnWhole && isPointedOrRound ? element.type : "rectangle";
+	return { ...drawnBoxOf(element), outline };
+}
+
+const edgeOf = ({ height, width, x, y }: Box): Route => [
 	{ x, y },
 	{ x: x + width, y },
 	{ x: x + width, y: y + height },
@@ -104,31 +113,32 @@ const outlineOf = ({ height, width, x, y }: Box): Route => [
 interface Coverable {
 	readonly arrows: readonly SceneElement[];
 	/** The shapes and words of a drawing by id. */
-	readonly boxes: ReadonlyMap<string, Box>;
-	readonly heads: ReadonlyMap<string, readonly Box[]>;
+	readonly shapes: ReadonlyMap<string, OutlinedBox>;
+	readonly heads: ReadonlyMap<string, readonly OutlinedBox[]>;
 }
 
 /** What one arrow's label should stay off. A panel its arrow is drawn on counts only by its edge. */
 function surroundingsOf(
-	{ arrows, boxes, heads }: Coverable,
+	{ arrows, heads, shapes }: Coverable,
 	arrow: SceneElement,
 	labelId: string,
 	isOnLine: boolean,
+	route: Route,
 ): LabelSurroundings {
 	const ends = ARROW_ENDS.flatMap((end) => bindingOf(arrow, end)?.elementId ?? []);
-	const endBoxes = ends.flatMap((id) => boxes.get(id) ?? []);
+	const endBoxes = ends.flatMap((id) => shapes.get(id) ?? []);
 	const isPanel = (id: string, box: Box) =>
 		!ends.includes(id) && endBoxes.some((end) => holds(box, end));
-	const [covered, panels]: [Box[], Route[]] = [[], []];
-	for (const [id, box] of boxes) {
+	const [covered, panels]: [OutlinedBox[], Route[]] = [[], []];
+	for (const [id, box] of shapes) {
 		if (id === labelId) continue;
-		if (isPanel(id, box)) panels.push(outlineOf(box));
+		if (isPanel(id, box)) panels.push(edgeOf(box));
 		else covered.push(box);
 	}
 	const met = isOnLine ? arrows.filter(({ id }) => id !== arrow.id) : arrows;
 	return {
-		boxes: [...covered, ...met.flatMap(({ id }) => heads.get(id) ?? [])],
-		routes: [...panels, ...met.map(routeOf)],
+		shapes: [...covered, ...met.flatMap(({ id }) => heads.get(id) ?? [])],
+		routes: [...panels, ...met.map((other) => (other.id === arrow.id ? route : routeOf(other)))],
 	};
 }
 
@@ -149,10 +159,10 @@ export function withLabelsClear(
 	});
 	if (labels.length === 0) return scene;
 	const arrows = scene.elements.filter(isArrow);
-	const boxes = new Map(
+	const shapes = new Map(
 		scene.elements
 			.filter((element) => isText(element) || isObstacle(element))
-			.map((element) => [element.id, drawnBoxOf(element)]),
+			.map((element) => [element.id, outlinedBoxOf(element)]),
 	);
 	const heads = new Map(arrows.map((arrow) => [arrow.id, arrowheadBoxes(arrow)]));
 	const cleared = new Map<string, SceneElement>();
@@ -160,11 +170,11 @@ export function withLabelsClear(
 		const [old, was] = [elementById(before, label.id), elementById(before, arrow.id)];
 		const isOnLine = Boolean(old && was && isOnRoute(routeOf(was), boxOf(old)));
 		const route = routeOf(arrow);
-		const around = surroundingsOf({ arrows, boxes, heads }, arrow, label.id, isOnLine);
+		const around = surroundingsOf({ arrows, heads, shapes }, arrow, label.id, isOnLine, route);
 		const place = clearLabelPlace(boxOf(label), route, around);
 		const anchor = old && was ? anchorOf(was, old) : labelAnchor(route, boxOf(label));
 		const clear = placedLabel(arrow, label, anchor, place);
-		boxes.set(label.id, drawnBoxOf(clear));
+		shapes.set(label.id, outlinedBoxOf(clear));
 		cleared.set(label.id, clear);
 	}
 	return replaced(scene, (element) => cleared.get(element.id) ?? element);

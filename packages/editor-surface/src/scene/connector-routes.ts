@@ -858,15 +858,14 @@ export function nearestOnRoute(route: Route, label: CanvasPoint) {
 	return { length: walked, ...(best ?? { along: 0, offset: { x: 0, y: 0 }, upright: false }) };
 }
 
-const ON_LINE_SHARE = 1 / 6;
+const ON_LINE = { farthest: 8, share: 1 / 6 } as const;
 
 /** Whether a label was put on its line, not beside it: the line runs through the label's middle. */
 export function isOnRoute(route: Route, label: Box): boolean {
 	const { offset } = nearestOnRoute(route, middleOfBox(label));
-	return (
-		Math.abs(offset.x) <= label.width * ON_LINE_SHARE &&
-		Math.abs(offset.y) <= label.height * ON_LINE_SHARE
-	);
+	const isCentred = (off: number, size: number) =>
+		Math.abs(off) <= Math.min(ON_LINE.farthest, size * ON_LINE.share);
+	return isCentred(offset.x, label.width) && isCentred(offset.y, label.height);
 }
 
 const heldPart = (off: number, size: number) => (off >= size / 2 ? 0 : off <= -size / 2 ? 1 : 0.5);
