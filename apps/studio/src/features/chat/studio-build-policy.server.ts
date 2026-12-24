@@ -5,6 +5,7 @@ import {
 	type BuildFlowchartResult,
 	type BuildFlowchartToolInput,
 } from "@sketchi/diagrams/families/flowchart/build";
+import { resolveFlowchartReferences } from "@sketchi/diagrams/families/flowchart/document/references";
 import "@tanstack/react-start/server-only";
 
 import { normalizeIconSlug } from "@sketchi/diagrams/build";
@@ -73,6 +74,74 @@ function groundSpecIcons(
 		: { input, issues };
 }
 
+const REFUSES = /\b(?:not|never|no|without|avoid)\b|n['’]t\b/iu;
+
+// Matches a few direct phrasings that name this step; the last one the user wrote decides.
+function userRequestsDiamond(label: string, userMessages: string): boolean {
+	const name = label
+		.trim()
+		.replace(/[\\^$.*+?()[\]{}|/]/gu, "\\$&")
+		.replace(/\s+/gu, "\\s+");
+	const step = `(?<![\\p{L}\\p{N}])["'“‘]?${name}(?![\\p{L}\\p{N}])["'”’]?(?:\\s+(?:step|node))?`;
+	const diamond = "(?:(?:an?|the)\\s+(?:\\p{L}+\\s+){0,2}?)?(?:diamond|rhombus)\\b";
+	const phrasings = new RegExp(
+		[
+			`\\b(?:make|draw|render|show|keep|leave|use|set|change|turn|convert|switch)\\s+(?:the\\s+)?${step}\\s+(?:(?:as|to|into)\\s+)?${diamond}`,
+			`${step}\\s+(?:is|should|must)(?:\\s+not|n['’]t)?\\s+(?:be\\s+)?${diamond}`,
+			`${step}\\s*[([]\\s*${diamond}`,
+			`\\b(?:diamond|rhombus)\\s+(?:labell?ed|named|called|for)\\s+(?:the\\s+)?${step}`,
+			`\\bdiamond-shaped\\s+${step}`,
+		].join("|"),
+		"giu",
+	);
+	const latest = userMessages
+		.split(/[.,;!?\n]+/u)
+		.flatMap((clause) =>
+			[...clause.matchAll(phrasings)].map((match) =>
+				clause.slice(0, match.index + match[0].length),
+			),
+		)
+		.at(-1);
+	return latest !== undefined && !REFUSES.test(latest);
+}
+
+function removeNonBranchingEntryDiamonds(
+	input: StudioBuildFlowchartInput,
+	userMessages: string,
+): StudioBuildFlowchartInput {
+	const ids = Object.keys(input.spec.nodes);
+	const entered = new Set<string>();
+	const exits = new Map<string, number>();
+	const labeled = new Set<string>();
+	for (const [from, to, label] of resolveFlowchartReferences(input.spec).document.edges) {
+		const targets = [to].flat();
+		for (const target of targets) entered.add(target);
+		for (const source of [from].flat()) {
+			exits.set(source, (exits.get(source) ?? 0) + targets.length);
+			if (label?.trim()) labeled.add(source);
+		}
+	}
+	const unentered = ids.filter((id) => !entered.has(id));
+	const entries = new Set(unentered.length > 0 ? unentered : ids.slice(0, 1));
+	const nodes = Object.fromEntries(
+		Object.entries(input.spec.nodes).map(([id, node]) => {
+			if (
+				typeof node === "string" ||
+				node.shape !== "diamond" ||
+				!entries.has(id) ||
+				exits.get(id) !== 1 ||
+				labeled.has(id) ||
+				node.label.trim().endsWith("?") ||
+				userRequestsDiamond(node.label, userMessages)
+			)
+				return [id, node];
+			const { shape: _shape, ...plain } = node;
+			return [id, plain];
+		}),
+	);
+	return { ...input, spec: { ...input.spec, nodes } };
+}
+
 const STUDIO_COVERAGE_HINT =
 	"Call build_flowchart once more with the complete spec, fixing this, before you answer.";
 const STUDIO_COVERAGE_FINAL_HINT =
@@ -93,16 +162,18 @@ export function makeStudioFlowchartToolExecutor<E, R>(
 	options: {
 		readonly logos?: readonly OfferedLogo[];
 		readonly request?: string;
+		readonly userMessages?: string;
 		readonly turn?: StudioBuildTurn;
 	} = {},
 ) {
 	const logos = options.logos ?? [];
+	const userMessages = options.userMessages ?? "";
 	const request = options.request?.trim().slice(0, FLOWCHART_REQUEST_MAX_LENGTH);
 	return makeStudioBuildToolExecutor<StudioBuildFlowchartInput, BuildFlowchartResult, E, R>({
 		decode: flowchartBuild.decode,
 		build: (input) => buildFlowchart(request ? { ...(input as object), request } : input),
 		rejected: (issue) => ({ ok: false, status: "quality_failed", issues: [issue] }),
-		ground: (input) => groundSpecIcons(input, logos),
+		ground: (input) => groundSpecIcons(removeNonBranchingEntryDiamonds(input, userMessages), logos),
 		reopen: {
 			misses: missesRequest,
 			open: withCoverageHint(STUDIO_COVERAGE_HINT),

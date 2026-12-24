@@ -70,7 +70,8 @@ const handle = Effect.fn("playground.http.chat")(function* (request: Request) {
 		),
 	);
 	const users = body.messages.filter((message) => message.role === "user");
-	const named = logosNamedIn(users.map(messageText).join("\n"));
+	const userMessages = users.map(messageText).join("\n");
+	const named = logosNamedIn(userMessages);
 	const logos = [
 		...named,
 		...logosWithSlugs(earlier.flatMap((result) => result.logos)).filter(
@@ -78,7 +79,12 @@ const handle = Effect.fn("playground.http.chat")(function* (request: Request) {
 		),
 	];
 	const turn = yield* makeStudioBuildTurn();
-	const toolkit = yield* makeStudioFamilyTools({ turn, logos, request: messageText(users.at(-1)) });
+	const toolkit = yield* makeStudioFamilyTools({
+		turn,
+		logos,
+		request: messageText(users.at(-1)),
+		userMessages,
+	});
 	const chat = yield* Chat.fromPrompt(Prompt.concat(studioSystemPrompt(logos), compact));
 	const events = studioReplyStream({
 		runId: body.runId,
