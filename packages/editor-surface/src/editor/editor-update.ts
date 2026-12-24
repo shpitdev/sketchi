@@ -17,7 +17,6 @@ import {
 	deleteElements,
 	editableText,
 	moveArrowEnd,
-	moveSelection,
 	type NewShape,
 	reconnect,
 	reframed,
@@ -34,6 +33,7 @@ import {
 	unionOf,
 } from "../scene/scene-elements";
 import { copiedIds, fragmentOf, insertFragment } from "../scene/scene-insert";
+import { moveSelection } from "../scene/selection-moves";
 import { between, fitted, marginOf, middleOf, revealed, toDrawing, zoomed } from "./camera";
 import type { Pointer } from "./editor-messages";
 import {

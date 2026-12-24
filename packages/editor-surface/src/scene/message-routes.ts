@@ -66,6 +66,9 @@ function heightsOf(message: FollowingMessage): Pair | undefined {
 const isSameSize = (a: ConnectorEnd, b: ConnectorEnd) =>
 	a.width === b.width && a.height === b.height;
 
+const isOnlySideways = ({ after, before }: FollowingMessage) =>
+	after.every(({ height, y }, end) => y === before[end]!.y && height === before[end]!.height);
+
 const isCarried = (was: ConnectorEnd, now: ConnectorEnd) =>
 	isSameSize(was, now) && (was.x !== now.x || was.y !== now.y);
 
@@ -205,8 +208,8 @@ export function messageRoutes(
 				straightSides(messages[index]!, messages[index]!.after) !== undefined;
 			const wanted = between.map((slide) => {
 				const { index, led, was } = slide;
-				if (isStraight(slide)) return led;
 				const wasLoop = straightSides(messages[index]!, messages[index]!.before) === undefined;
+				if (isStraight(slide)) return !wasLoop && isOnlySideways(messages[index]!) ? was : led;
 				if (wasLoop && Math.abs(was - led) >= LEAST_LOOP) return was;
 				return led + LOOP_REACH <= span[1] ? led + LOOP_REACH : led - LOOP_REACH;
 			});
