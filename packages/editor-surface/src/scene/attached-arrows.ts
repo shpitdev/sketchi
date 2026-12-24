@@ -500,6 +500,34 @@ function routeOffLines(
 	return crossingAtMost(0) ?? (mostCrossed(drawn, siblings) > 1 ? crossingAtMost(1) : undefined);
 }
 
+/**
+ * A clear way without a long detour that crosses none of `siblings` more. It crosses fewer lines and
+ * costs less than `drawn`, unless that runs on a ring; then it may cross as many.
+ */
+function routeCrossingFewer(
+	drawn: Route,
+	siblings: readonly Line[],
+	ends: Ends,
+	around: Surroundings,
+	isClear: (points: Route) => boolean,
+	isOnRing: boolean,
+): Route | undefined {
+	const longest = routeLength(drawn) + LONGEST_DETOUR;
+	const crossedMost = mostCrossed(drawn, siblings);
+	const most = crossings(lineOf(drawn), around.lines) - (isOnRing ? 0 : 1);
+	return routeOnFreePorts(
+		ends,
+		around,
+		(points) =>
+			crossings(lineOf(points), around.lines) <= most &&
+			mostCrossed(points, siblings) <= crossedMost &&
+			!hasKink(points) &&
+			routeLength(points) <= longest &&
+			isClear(points),
+		isOnRing ? undefined : drawn,
+	);
+}
+
 /** Takes a relationship with a ring at both ends the longer way when it is too short for them. */
 function withRoomForRings(
 	next: SceneElement,
@@ -1030,7 +1058,7 @@ function placeLinksApart(
 		});
 		return [{ apartFrom, id: old.id, now }];
 	});
-	if (links.every(({ apartFrom }) => apartFrom.length === 0)) return;
+	if (links.length === 0) return;
 	const drawnNow = (element: SceneElement) => placed.get(element.id) ?? element;
 	const next = replaced(after, drawnNow);
 	const [wereLines, lines] = [linesOf(before.elements), linesOf(next.elements)];
@@ -1045,18 +1073,38 @@ function placeLinksApart(
 		const was = wereLines.get(id);
 		const isNewlySquashed =
 			turnsAtMarker(lines.get(id)!.points) && !(was && turnsAtMarker(was.points));
-		return (
-			apartFrom.length > 0 &&
-			(isNewlySquashed || apartFrom.some((other) => isNewlyAcross(id, other)))
-		);
+		return isNewlySquashed || apartFrom.some((other) => isNewlyAcross(id, other));
 	};
 	const misplaced = links.filter(isMisplaced).toSorted((a, b) => turnOf(a) - turnOf(b));
-	if (misplaced.length === 0) return;
+	const countNewlyAcross = ({ id }: (typeof links)[number]) =>
+		[...lines.keys()].filter((other) => other !== id && isNewlyAcross(id, other)).length;
 	const rings = ringsByArrow(before);
-	const placeOff = (
+	const isNewlyOnRing = ({ id }: (typeof links)[number]) => {
+		const [line, was] = [lines.get(id)!, wereLines.get(id)];
+		return [...rings].some(([other, { middles, middlesOn }]) => {
+			const ringed = lines.get(other);
+			if (other === id || !ringed) return false;
+			return middlesOn(ringed.points).some(
+				(ring, index) =>
+					crowdsStroke(ring, line.points) &&
+					!(was && middles[index] && crowdsStroke(middles[index], was.points)),
+			);
+		});
+	};
+	if (
+		misplaced.length === 0 &&
+		links.every((link) => countNewlyAcross(link) === 0 && !isNewlyOnRing(link))
+	)
+		return;
+	const placeBy = (
 		{ id, now }: (typeof links)[number],
-		apartFrom: readonly string[],
 		labelled: DrawingScene,
+		wayFor: (
+			drawn: Route,
+			ends: Ends,
+			around: Surroundings,
+			isClear: (points: Route) => boolean,
+		) => Route | undefined,
 	): boolean => {
 		const arrow = drawnNow(elementById(after, id)!);
 		const ends: Ends = [connectorEnd(now.start, NOWHERE), connectorEnd(now.end, NOWHERE)];
@@ -1075,13 +1123,22 @@ function placeLinksApart(
 			{ ends: itsRings?.ends ?? NO_RINGS, middlesOn: itsRings?.middlesOn ?? (() => []), others },
 			otherLabelBoxes(labelled, arrow),
 		);
-		const offLines = apartFrom.map((other) => lines.get(other)!);
-		const route = routeOffLines(routeOf(arrow), offLines, ends, around, isClear);
+		const route = wayFor(routeOf(arrow), ends, around, isClear);
 		if (!route) return false;
 		const drawn = laidAlong(arrow, route, now);
 		placed.set(id, drawn);
 		lines.set(id, lineOf(routeOf(drawn)));
 		return true;
+	};
+	const placeOff = (
+		link: (typeof links)[number],
+		apartFrom: readonly string[],
+		labelled: DrawingScene,
+	) => {
+		const offLines = apartFrom.map((other) => lines.get(other)!);
+		return placeBy(link, labelled, (drawn, ends, around, isClear) =>
+			routeOffLines(drawn, offLines, ends, around, isClear),
+		);
 	};
 	for (const link of misplaced) {
 		const beside = links.filter(({ id }) => link.apartFrom.includes(id));
@@ -1104,6 +1161,24 @@ function placeLinksApart(
 			.filter((other) => giveWay(other, next));
 		if (hasMoved || gaveWay.length > 0)
 			settle(withLabelsOnArrows(replaced(after, drawnNow), relabelled));
+	}
+	const mostFirst = links
+		.map((link) => ({ count: countNewlyAcross(link), link }))
+		.toSorted((a, b) => b.count - a.count);
+	for (const { link } of mostFirst) {
+		const isOnRing = isNewlyOnRing(link);
+		if (countNewlyAcross(link) === 0 && !isOnRing) continue;
+		const labelled = withLabelsOnArrows(replaced(after, drawnNow), relabelled);
+		placeBy(link, labelled, (drawn, ends, around, isClear) =>
+			routeCrossingFewer(
+				drawn,
+				link.apartFrom.map((other) => lines.get(other)!),
+				ends,
+				around,
+				isClear,
+				isOnRing,
+			),
+		);
 	}
 }
 
@@ -1372,8 +1447,9 @@ export function redrawnCopy(
 	const drawn = withRoomForRings(next, route, now, before, after, around, ends);
 	if (!joinsTables(now) || isCurved(copy)) return drawn;
 	const isAmong = isAmongRings(routeOf(drawn), rings, around.lines);
+	const isLoop = now.start?.id === now.end?.id;
 	const siblings =
-		!isAmong && countSame(scene, copy, scene.elements) > 1
+		!isAmong && countSame(scene, copy, scene.elements) > (isLoop ? 0 : 1)
 			? linesBetweenSame(scene, copy, now, around.lines)
 			: [];
 	if (!isAmong && mostCrossed(routeOf(drawn), siblings) === 0) return drawn;
