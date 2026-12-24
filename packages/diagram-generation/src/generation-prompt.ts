@@ -15,7 +15,10 @@ import { TIMELINE_RULES } from "@sketchi/diagrams/families/timeline/rules";
 import { VENN_RULES } from "@sketchi/diagrams/families/venn/rules";
 import { WIREFRAME_RULES } from "@sketchi/diagrams/families/wireframe/rules";
 import { DIAGRAM_TYPES, type DiagramTypeValue } from "@sketchi/diagrams/family-registry";
-import { FLOWCHART_NODE_COLOR_NAMES } from "@sketchi/diagrams/families/flowchart/document/diagram-schemas";
+import {
+	FLOWCHART_NODE_COLOR_NAMES,
+	FLOWCHART_REQUESTED_SHAPES,
+} from "@sketchi/diagrams/families/flowchart/document/diagram-schemas";
 
 import { CURATED_EXAMPLES } from "./prompt-examples";
 import { DiagramGenerationTypeSchema } from "./answer-envelope";
@@ -499,8 +502,11 @@ const FLOWCHART_EDIT_REVISION_INSTRUCTIONS = [
 	FLOWCHART_EDIT_RULES.colors,
 ];
 
+const REQUESTED_SHAPES = listAlternatives(FLOWCHART_REQUESTED_SHAPES.map((name) => `"${name}"`));
+
 const EDIT_STYLING_INSTRUCTIONS = [
-	'Color a node with its color in a set edit. For an edge color, a text color, or a "rectangle", "ellipse" or "circle" shape, also return styles: [{ "targets", "strokeColor"?, "textColor"?, "shape"? }] beside edits; targets are node ids or edges as "from->to", and colors are #rrggbb.',
+	`Color a node with its color in a set edit, and shape it with its requestedShape: ${REQUESTED_SHAPES}.`,
+	'For an edge color, a text color or a "circle" shape, also return styles: [{ "targets", "strokeColor"?, "textColor"?, "shape"? }] beside edits; targets are node ids or edges as "from->to", and colors are #rrggbb.',
 	"Style exactly what the request asks for.",
 ];
 
@@ -513,7 +519,7 @@ export function revisesFlowchartWithEdits(prompt: DiagramGenerationPrompt): bool
 const STYLING_INSTRUCTIONS = [
 	'When the scenario asks for colors or shapes, also return styles: [{ "targets", "fillColor"?, "strokeColor"?, "textColor"?, "shape"? }] beside diagram, and nothing else when it does not.',
 	'targets lists the ids or labels of the nodes and edges a style applies to; a flowchart edge\'s id is "from->to". Colors are #rrggbb: a colored node takes the color as strokeColor and its pale tint as fillColor, so its label stays readable (red #dc2626 on #fee2e2, orange #ea580c on #ffedd5, yellow #ca8a04 on #fef9c3, green #16a34a on #dcfce7, blue #2563eb on #dbeafe, purple #7c3aed on #ede9fe, gray #6b7280 on #f3f4f6); a colored edge takes strokeColor alone. shape is "rectangle", "diamond", "ellipse" or "circle".',
-	`A flowchart colors a node with its own color field instead: { "label", "color" }, color ${listAlternatives(FLOWCHART_NODE_COLOR_NAMES.map((name) => `"${name}"`))}; styles then cover only its edges and shapes.`,
+	`A flowchart node carries its own instead: { "label", "color"?, "requestedShape"? }, color ${listAlternatives(FLOWCHART_NODE_COLOR_NAMES.map((name) => `"${name}"`))}, requestedShape ${REQUESTED_SHAPES}, each only on a node the scenario asks it for; styles then cover only its edges, text colors and circles.`,
 	"Style exactly what the scenario asks for; the diagram's content stays as the other rules say.",
 ];
 

@@ -6,17 +6,22 @@ import { resolveFlowchartReference } from "@sketchi/diagrams/families/flowchart/
 import {
 	FLOWCHART_NODE_COLORS,
 	type FlowchartNodeColor,
+	type FlowchartRequestedShape,
 } from "@sketchi/diagrams/families/flowchart/document/diagram-schemas";
 import { Result, Schema, Predicate } from "effect";
 
 const DIAGRAM_STYLE_SHAPES = ["rectangle", "diamond", "ellipse", "circle"] as const;
 
-const REQUESTED_SHAPES = {
-	rectangle: "rectangle",
-	diamond: "diamond",
-	ellipse: "oval",
-	circle: undefined,
-} as const;
+const REQUESTED_SHAPES = new Map<unknown, FlowchartRequestedShape>([
+	["rectangle", "rectangle"],
+	["diamond", "diamond"],
+	["oval", "oval"],
+	["ellipse", "oval"],
+]);
+
+export function requestedShapeNamed(name: unknown): FlowchartRequestedShape | undefined {
+	return REQUESTED_SHAPES.get(name);
+}
 
 const HexColor = Schema.String.check(Schema.isPattern(/^#[0-9a-fA-F]{6}$/u));
 
@@ -31,7 +36,7 @@ export const DiagramStyle = Schema.Struct({
 export interface DiagramStyle extends Schema.Schema.Type<typeof DiagramStyle> {}
 
 const STYLE_WORDS =
-	/#[0-9a-f]{6}\b|\b(?:red|green|blue|yellow|orange|purple|violet|pink|gr[ae]y|black|white|teal|cyan|magenta|brown|gold|navy|colou?r(?:ed|s)?|highlight(?:ed)?|diamond|circle|ellipse|oval|rectangle)\b/iu;
+	/#[0-9a-f]{6}\b|\b(?:red|green|blue|yellow|orange|purple|violet|pink|gr[ae]y|black|white|teal|cyan|magenta|brown|gold|navy|colou?r(?:ed|s)?|highlight(?:ed)?|(?:diamond|circle|ellipse|oval|rectangle)s?)\b/iu;
 
 export function asksForStyling(request: string): boolean {
 	return STYLE_WORDS.test(request);
@@ -93,7 +98,7 @@ export function flowchartStylesAsNodeColors(
 	const rest: DiagramStyle[] = [];
 	for (const style of styles) {
 		const color = style.strokeColor ?? style.fillColor;
-		const requestedShape = style.shape && REQUESTED_SHAPES[style.shape];
+		const requestedShape = requestedShapeNamed(style.shape);
 		const kept: string[] = [];
 		for (const target of style.targets) {
 			const found = resolveFlowchartReference(target, declared);
