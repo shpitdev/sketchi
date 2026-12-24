@@ -33,10 +33,10 @@ import {
 import { withEndMarksOnArrows } from "./end-marks";
 import { labelInPlace, unclearedLabel } from "./label-places";
 import {
+	endlessRow,
 	loopOn,
 	messageRoutes,
-	roomyRows,
-	rowNear,
+	roomyRow,
 	rowsWithin,
 	SIDE_MARGIN,
 } from "./message-routes";
@@ -90,7 +90,6 @@ const LINE_GAP = 16;
 const LOOP_ROOM = 24;
 const LARGEST_OUTSET = 0.01;
 const NOWHERE: CanvasPoint = { x: 0, y: 0 };
-const ANYWHERE: readonly (readonly [low: number, high: number])[] = [[-Infinity, Infinity]];
 const ROW_ROLES = new Set(["class-box", "er-table"]);
 
 export interface Joined {
@@ -891,6 +890,23 @@ const messageHeightsOn = (scene: DrawingScene, headerId: string): number[] =>
 		return joined ? [joined.y] : [];
 	});
 
+const isBar = (element: SceneElement) => rendererRoleOf(element) === "sequence-activation";
+
+/** The bars a participant's messages to itself leave from, or all its bars when none does. */
+function selfCallBars(scene: DrawingScene, headerId: string): readonly SceneElement[] {
+	const isOn = (shape: SceneElement | undefined) =>
+		shape !== undefined && sequenceHeaderIdOf(shape) === headerId;
+	const bars = scene.elements.filter((element) => isBar(element) && isOn(element));
+	const left = new Set(
+		scene.elements.filter(isArrow).flatMap((arrow) => {
+			const { end, start } = joinedBy(scene, arrow);
+			return start && isOn(start) && isOn(end) ? [start.id] : [];
+		}),
+	);
+	const used = bars.filter(({ id }) => left.has(id));
+	return used.length > 0 ? used : bars;
+}
+
 export function selfCallCopy(
 	scene: DrawingScene,
 	copy: SceneElement,
@@ -929,12 +945,14 @@ export function selfCallCopy(
 	const [highest, lowest] = rowsWithin(connectorEnd(start, NOWHERE), loop);
 	if (!isTwin && highest <= 0 && lowest >= 0) return { ...laidOn(start, loop), scene };
 
-	const isBar = (element: SceneElement) => rendererRoleOf(element) === "sequence-activation";
-	const inTheWay = others.filter(
-		(element) =>
-			(isText(element) || isObstacle(element) || isBar(element)) &&
-			(element.id === start.id || !holds(drawnBoxOf(element), boxOf(start))),
-	);
+	const inTheWayOf = (shape: SceneElement) =>
+		others.filter(
+			(element) =>
+				element.id !== shape.id &&
+				(isText(element) || isObstacle(element) || isBar(element)) &&
+				(element.id === start.id ||
+					![start, shape].some((held) => holds(drawnBoxOf(element), boxOf(held)))),
+		);
 	const runs = lines.flatMap(({ points }) =>
 		runBoxesOf(points).map((box) => withRowGap(box, LINE_GAP)),
 	);
@@ -946,9 +964,7 @@ export function selfCallCopy(
 		return {
 			blockers: [
 				...runs,
-				...inTheWay
-					.filter(({ id }) => id !== shape.id)
-					.map((element) => withRowGap(drawnBoxOf(element), SHAPE_GAP)),
+				...inTheWayOf(shape).map((element) => withRowGap(drawnBoxOf(element), SHAPE_GAP)),
 			],
 			box,
 			highest,
@@ -971,32 +987,26 @@ export function selfCallCopy(
 		(element) =>
 			rendererRoleOf(element) === "sequence-lifeline" && sequenceHeaderIdOf(element) === headerId,
 	);
-	const places = [start, ...(lifeline ? [lifeline] : [])].map(placeOn);
-	const firstRow = (tried: readonly Place[], spans: typeof ANYWHERE) => {
+	const shapes =
+		start.id === lifeline?.id
+			? [start, ...selfCallBars(scene, headerId)]
+			: [start, ...(lifeline ? [lifeline] : [])];
+	const places = shapes.map(placeOn);
+	const [loopBox, labelBox] = places[0]!.parts;
+	const apart = Math.ceil(
+		Math.max(loopBox!.height + LINE_GAP, (labelBox?.height ?? 0) + SHAPE_GAP),
+	);
+	for (const tried of [
+		places.map((place) => offMessages(place, LINE_GAP)),
+		places.map((place) => offMessages(place, SIDE_MARGIN)),
+		places,
+	])
 		for (const place of tried) {
-			const row = rowNear(place, spans);
-			if (row !== undefined) return { place, row };
+			const row = roomyRow(place, places, apart);
+			if (row !== undefined) return { ...laidOn(place.shape, loopOn(place.box, loop, row)), scene };
 		}
-		return undefined;
-	};
-	const offMessagesBy = (gap: number) => {
-		const [loopBox, labelBox] = places[0]!.parts;
-		const apart = Math.max(loopBox!.height + LINE_GAP, (labelBox?.height ?? 0) + SHAPE_GAP);
-		const tried = places.map((place) => offMessages(place, gap));
-		return firstRow(tried, roomyRows(places, Math.ceil(apart)));
-	};
-	const nearest = firstRow(places, ANYWHERE);
-	if (nearest) {
-		const heights = loop.map(({ y }) => y + nearest.row);
-		const [top, bottom] = [Math.min(...heights) - LINE_GAP, Math.max(...heights) + LINE_GAP];
-		const isClear = messageHeights.every((y) => y <= top || y >= bottom);
-		const { place, row } = isClear
-			? nearest
-			: (offMessagesBy(LINE_GAP) ?? offMessagesBy(SIDE_MARGIN) ?? nearest);
-		return { ...laidOn(place.shape, loopOn(place.box, loop, row)), scene };
-	}
-	const last = offMessages(places.at(-1)!, LINE_GAP);
-	const row = rowNear({ ...last, lowest: Infinity }, [[0, Infinity]]);
+	const last = offMessages(placeOn(lifeline ?? start), LINE_GAP);
+	const row = endlessRow(last);
 	if (row === undefined) return undefined;
 	const route = loopOn(last.box, loop, row);
 	if (!lifeline || isLocked(lifeline)) return { ...laidOn(undefined, route), scene };

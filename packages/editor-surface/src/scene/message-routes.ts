@@ -1,6 +1,5 @@
 import type { CanvasPoint } from "@sketchi/drawing";
 
-import { overlaps } from "./clear-label-place";
 import type { ConnectorEnd, Ends, Route } from "./connector-routes";
 import type { Box } from "./scene-elements";
 
@@ -240,32 +239,6 @@ export const loopOn = (shape: ConnectorEnd, loop: Route, down: number): Route =>
 		y: y + down,
 	}));
 
-function clearRow(
-	parts: readonly Box[],
-	blockers: readonly Box[],
-	toward: -1 | 1,
-	from: number,
-	limit: number,
-): number | undefined {
-	let row = from;
-	while (toward * row <= toward * limit) {
-		let next = row;
-		for (const part of parts)
-			for (const blocker of blockers) {
-				if (!overlaps({ ...part, y: part.y + row }, blocker)) continue;
-				const past =
-					toward === 1
-						? Math.ceil(blocker.y + blocker.height - part.y)
-						: Math.floor(blocker.y - part.y - part.height);
-				if (toward * past <= toward * row) return undefined;
-				if (toward * past > toward * next) next = past;
-			}
-		if (next === row) return row;
-		row = next;
-	}
-	return undefined;
-}
-
 export function rowsWithin({ height, y }: ConnectorEnd, loop: Route): Pair {
 	const heights = loop.map((point) => point.y);
 	return [y + SIDE_MARGIN - Math.min(...heights), y + height - SIDE_MARGIN - Math.max(...heights)];
@@ -279,45 +252,105 @@ export interface LoopPlace {
 	readonly parts: readonly Box[];
 }
 
-const nearestRow = (
-	{ blockers, highest, lowest, parts }: LoopPlace,
-	toward: -1 | 1,
-	[low, high]: Pair,
-): number | undefined => {
-	const [top, bottom] = [Math.max(highest, low), Math.min(lowest, high)];
-	return toward === 1
-		? clearRow(parts, blockers, 1, top, bottom)
-		: clearRow(parts, blockers, -1, bottom, top);
-};
+const mirrored = (spans: readonly Span[]): Span[] =>
+	spans.map(([low, high]): Span => [-high, -low]).toReversed();
 
-/** As many rows as loops `apart` from each other fit on, packed toward one end of the places. */
-function packedRows(places: readonly LoopPlace[], apart: number, toward: -1 | 1): number[] {
-	const rows: number[] = [];
-	let left: Pair = [-Infinity, Infinity];
-	for (;;) {
-		const next = places.flatMap((place) => nearestRow(place, toward, left) ?? []);
-		if (next.length === 0) return rows;
-		const row = toward === 1 ? Math.min(...next) : Math.max(...next);
-		rows.push(row);
-		left = toward === 1 ? [row + apart, Infinity] : [-Infinity, row - apart];
+const byStart = (spans: readonly Span[]) => spans.toSorted(([a], [b]) => a - b);
+
+/** The rows a loop can go on without touching anything, from the top down. */
+function freeSpans({ blockers, highest, lowest, parts }: LoopPlace): Span[] {
+	const taken = parts.flatMap((part) =>
+		blockers
+			.filter(({ width, x }) => x < part.x + part.width && part.x < x + width)
+			.map(({ height, y }): Span => [y - part.y - part.height, y + height - part.y]),
+	);
+	const free: Span[] = [];
+	let from = highest;
+	for (const [above, below] of byStart(taken)) {
+		const until = Math.min(Math.floor(above), lowest);
+		if (from <= until) free.push([from, until]);
+		from = Math.max(from, Math.ceil(below));
 	}
+	if (from <= lowest) free.push([from, lowest]);
+	return free;
 }
 
-/** Where a loop can go without costing another loop its room, from the top down. */
-export function roomyRows(places: readonly LoopPlace[], apart: number): Pair[] {
-	const lowest = packedRows(places, apart, -1).toReversed();
-	return packedRows(places, apart, 1).map((row, index) => [row, lowest[index] ?? row]);
+/** Rows `apart` from each other, `count` of them. */
+interface Run {
+	readonly count: number;
+	readonly first: number;
 }
 
-/** The row nearest the loop's own, below it first, that is within one of `spans`. */
-export function rowNear(place: LoopPlace, spans: readonly Pair[]): number | undefined {
+/** As many rows as loops fit on, each as high as it can be. */
+function packedRuns(spans: readonly Span[], apart: number): Run[] {
+	const runs: Run[] = [];
+	let next = -Infinity;
 	for (const [low, high] of spans) {
-		const row = nearestRow(place, 1, [Math.max(0, low), high]);
-		if (row !== undefined) return row;
+		const first = Math.max(low, next);
+		if (first > high) continue;
+		const count = Math.floor((high - first) / apart) + 1;
+		runs.push({ count, first });
+		next = first + count * apart;
 	}
-	for (const [low, high] of spans.toReversed()) {
-		const row = nearestRow(place, -1, [low, Math.min(0, high)]);
-		if (row !== undefined) return row;
+	return runs;
+}
+
+function rowAt(runs: readonly Run[], index: number, apart: number): number | undefined {
+	let left = index;
+	for (const { count, first } of runs) {
+		if (left < count) return first + left * apart;
+		left -= count;
 	}
 	return undefined;
+}
+
+/**
+ * The first row from 0 down in `free` that costs no other loop its room in `all`. The loop with
+ * so many above it can go anywhere between its rows when all are packed upward and downward.
+ */
+function roomyRowBelow(
+	free: readonly Span[],
+	all: readonly Span[],
+	apart: number,
+): number | undefined {
+	const [highest, lowest] = [
+		packedRuns(byStart(all), apart),
+		packedRuns(byStart(mirrored(all)), apart),
+	];
+	const total = highest.reduce((sum, { count }) => sum + count, 0);
+	for (const [low, high] of free) {
+		const from = Math.max(low, 0);
+		if (from > high) continue;
+		const reached = highest.reduce(
+			(sum, { count, first }) =>
+				first > from ? sum : sum + Math.min(count, Math.floor((from - first) / apart) + 1),
+			0,
+		);
+		const latest = rowAt(lowest, total - reached, apart);
+		if (reached > 0 && latest !== undefined && from <= -latest) return from;
+		const next = rowAt(highest, reached, apart);
+		if (next !== undefined && next <= high) return next;
+	}
+	return undefined;
+}
+
+/** The row nearest the loop's own, below it first, that leaves room for as many loops as it can. */
+export function roomyRow(
+	place: LoopPlace,
+	places: readonly LoopPlace[],
+	apart: number,
+): number | undefined {
+	const free = freeSpans(place);
+	const all = places.flatMap(freeSpans);
+	const below = roomyRowBelow(free, all, apart);
+	if (below !== undefined) return below;
+	const above = roomyRowBelow(mirrored(free), mirrored(all), apart);
+	return above === undefined ? undefined : 0 - above;
+}
+
+/** The first row from the loop's own down that is clear, however far the place has to reach. */
+export function endlessRow(place: LoopPlace): number | undefined {
+	const spans = freeSpans({ ...place, lowest: Infinity });
+	const span = spans.find(([, high]) => high >= 0);
+	return span && Math.max(0, span[0]);
 }
