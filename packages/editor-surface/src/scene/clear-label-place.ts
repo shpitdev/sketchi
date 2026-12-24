@@ -14,7 +14,7 @@ export interface LabelSurroundings {
 	readonly routes: readonly Route[];
 }
 
-const overlaps = (a: Box, b: Box) =>
+export const overlaps = (a: Box, b: Box) =>
 	a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
 /** Whether the line from `from` to `to` passes through a box. */

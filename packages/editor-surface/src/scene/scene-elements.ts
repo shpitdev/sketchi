@@ -56,7 +56,7 @@ export const groupIdsOf = (element: SceneElement): readonly string[] => {
 	return Array.isArray(groups) ? groups.filter(Predicate.isString) : [];
 };
 
-const customDataOf = (element: SceneElement, key: string): unknown => {
+export const customDataOf = (element: SceneElement, key: string): unknown => {
 	const data = element["customData"];
 	return Predicate.isObject(data) ? data[key] : undefined;
 };

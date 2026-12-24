@@ -22,13 +22,25 @@ import {
 	parseCanonicalDiagram,
 	renderDiagram,
 } from "@sketchi/diagrams/family-registry";
-import { embedCanvasIcons, segmentsFromPoints } from "@sketchi/drawing";
+import {
+	CANVAS_CROSSABLE_RENDERER_ROLES,
+	embedCanvasIcons,
+	segmentsFromPoints,
+} from "@sketchi/drawing";
 import { convertSceneToExcalidraw, validateExcalidrawScene } from "@sketchi/drawing/excalidraw";
 import { Result } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { lineOf, nearestOnRoute, type Route, sharesRun } from "../src/scene/connector-routes";
+import { overlaps } from "../src/scene/clear-label-place";
+import {
+	lineOf,
+	middleOfRoute,
+	nearestOnRoute,
+	type Route,
+	sharesRun,
+} from "../src/scene/connector-routes";
 import { groupOf, selectable } from "../src/scene/hit-test";
+import { openedScene } from "../src/scene/opened-scene";
 import { clipboardDrawing } from "../src/scene/scene-clipboard";
 import {
 	createConnector,
@@ -43,6 +55,7 @@ import {
 } from "../src/scene/scene-edits";
 import {
 	ARROW_ENDS,
+	type ArrowEnd,
 	bindingOf,
 	boxOf,
 	type DrawingScene,
@@ -55,8 +68,10 @@ import {
 	middleOfBox,
 	rendererRoleOf,
 	routeOf,
+	type SceneElement,
 } from "../src/scene/scene-elements";
 import { fragmentOf, insertFragment } from "../src/scene/scene-insert";
+import { runsThrough } from "../src/scene/shape-crossings";
 
 const LOGO = {
 	name: "Logo",
@@ -96,6 +111,10 @@ function missingReferences({ elements, files }: DrawingScene): unknown[] {
 		];
 	});
 }
+
+const idAt = (arrow: SceneElement, end: ArrowEnd) => bindingOf(arrow, end)?.elementId;
+const isCrossable = (shape: SceneElement) =>
+	CANVAS_CROSSABLE_RENDERER_ROLES.some((role) => role === rendererRoleOf(shape));
 
 const isSquare = (route: Route) => segmentsFromPoints(route).length === route.length - 1;
 
@@ -168,6 +187,44 @@ describe.each(
 			const moved = moveElements(original, ids, { x: 3, y: 2 });
 			expect(slanted(moved)).toEqual([]);
 			expect(slanted(moveElements(moved, ids, { x: -3, y: -2 }))).toEqual([]);
+		}
+	});
+
+	it("sends each edge round a shape dropped on it, and back once the shape has gone", () => {
+		const arrows = original.elements.filter((element) => {
+			const ends = ARROW_ENDS.map((end) => elementById(original, idAt(element, end) ?? ""));
+			return (
+				isArrow(element) &&
+				isSquare(routeOf(element)) &&
+				ends.every((shape) => shape && isContainer(shape) && !isCrossable(shape))
+			);
+		});
+		const joined = new Set(arrows.flatMap((arrow) => ARROW_ENDS.map((end) => idAt(arrow, end)!)));
+		for (const [index, arrow] of arrows.entries()) {
+			const others = [...joined].filter((id) => ARROW_ENDS.every((end) => idAt(arrow, end) !== id));
+			const dropped = elementById(original, others[index % others.length] ?? "");
+			if (!dropped) continue;
+			const ids = new Set(groupOf(original, dropped.id));
+			const [from, to] = [middleOfBox(boxOf(dropped)), middleOfRoute(routeOf(arrow)).point];
+			const delta = { x: Math.round(to.x - from.x), y: Math.round(to.y - from.y) };
+			const away = moveElements(original, ids, delta);
+			const { scene: reopened } = openedScene(JSON.parse(JSON.stringify(away)));
+			const back = moveElements(reopened, ids, { x: -delta.x, y: -delta.y });
+			const shape = { ...boxOf(elementById(away, dropped.id)!), outline: dropped.type };
+			for (const standing of arrows) {
+				if (ARROW_ENDS.some((end) => ids.has(idAt(standing, end)!))) continue;
+				const now = elementById(away, standing.id)!;
+				const label = labelOf(original, standing.id);
+				const wasMet =
+					runsThrough(routeOf(standing), shape) || (label && overlaps(boxOf(label), shape));
+				if (!wasMet) expect(now).toBe(standing);
+				expect(runsThrough(routeOf(now), shape)).toBe(false);
+				for (const end of ARROW_ENDS) expect(idAt(now, end)).toBe(idAt(standing, end));
+				for (const id of [standing.id, labelOf(original, standing.id)?.id ?? standing.id]) {
+					const [was, is] = [original, back].map((scene) => boxOf(elementById(scene, id)!));
+					expect(Math.hypot(is!.x - was!.x, is!.y - was!.y)).toBeLessThan(0.5);
+				}
+			}
 		}
 	});
 
