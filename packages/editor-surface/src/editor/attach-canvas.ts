@@ -150,7 +150,8 @@ export const AttachCanvas = Mount.makeStream(
 						event.preventDefault();
 				};
 				const onCanvasClick = () => {
-					if (!latest.isReadOnly && latest.selection.length > 0) clearPageText();
+					if (!latest.isReadOnly && latest.selection.length > 0 && hasSelectedText())
+						clearPageText();
 				};
 				const onLeave = (event: BeforeUnloadEvent) => {
 					if (latest.isEdited && latest.keys === "page") event.preventDefault();
