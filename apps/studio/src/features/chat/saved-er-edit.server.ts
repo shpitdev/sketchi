@@ -8,6 +8,7 @@ import { Response } from "effect/ai";
 
 import { erReply } from "./er-reply.server";
 import { withStatedCardinalities } from "./sentence-cardinalities.server";
+import { removeExtraPrimaryKeys } from "./studio-build-policy.server";
 import {
 	makeStudioBuildToolExecutor,
 	makeStudioBuildTurn,
@@ -37,8 +38,10 @@ export const editSavedErDiagram = Effect.fn("playground.chat.erEdit")(
 		const latest = builds.findLast(({ result }) => result.ok);
 		const artifactId = latest?.result.artifactId;
 		if (!er || !artifactId || latest?.tool !== er.docs.toolName) return undefined;
-		const document = yield* storedErDocument(artifactId);
-		const diagram = document && withStatedCardinalities(userMessages, normalizeEr(document));
+		const stored = yield* storedErDocument(artifactId);
+		if (!stored) return undefined;
+		const { spec: document, issues } = removeExtraPrimaryKeys(stored, userMessages);
+		const diagram = withStatedCardinalities(userMessages, normalizeEr(document));
 		if (!diagram) return undefined;
 		const operation = er.operation;
 		if (!erReply({ operation, result: { normalizedSpec: diagram } }, userMessages))
@@ -62,6 +65,7 @@ export const editSavedErDiagram = Effect.fn("playground.chat.erEdit")(
 				status: "quality_failed" as const,
 				issues: [issue],
 			}),
+			ground: (input) => ({ input, issues }),
 			operation,
 			turn,
 		});
