@@ -94,10 +94,10 @@ export function placedBranchLabels(
 			obstacleBox(`lane-header:${laneElementId(frame)}`, frame.header),
 		),
 	];
-	const outlines = [
-		...(groups?.frames ?? []).flatMap((frame) => frameOutline(frame.box)),
-		...(lanes ? laneBoundaries(lanes) : []),
-	];
+	const frameOutlines = new Map(
+		(groups?.frames ?? []).map((frame) => [frame.id, frameOutline(frame.box)] as const),
+	);
+	const outlines = [...[...frameOutlines.values()].flat(), ...(lanes ? laneBoundaries(lanes) : [])];
 	const drawing = boundsOf([
 		...shapes,
 		...groupBlocks(groups),
@@ -123,12 +123,19 @@ export function placedBranchLabels(
 				: [],
 		);
 		const lines = [...segments.flatMap((other, at) => (at === index ? [] : other)), ...outlines];
+		const endOutlines = groups?.zoned
+			? [arrow.sourceNodeId, arrow.targetNodeId]
+					.filter((id) => groups.composites.has(id))
+					.flatMap((id) => frameOutlines.get(id) ?? [])
+			: [];
+		const ownLines = [...segments[index]!, ...endOutlines];
+		const otherLines = lines.filter((line) => !endOutlines.includes(line));
 		// Its own line's arrowhead is an obstacle too: on a short line a wing
 		// would reach its text.
 		const head = arrowheadBox(arrow);
 		const obstacles = head ? [...nodes, head] : nodes;
 		const conflicts = (position: ScenePoint, margin = 0) =>
-			labelConflicts(padBox(labelBox(position, size), margin), segments[index]!, lines, obstacles, [
+			labelConflicts(padBox(labelBox(position, size), margin), ownLines, otherLines, obstacles, [
 				...others,
 				...placed.map((label) => label.box),
 			]);
