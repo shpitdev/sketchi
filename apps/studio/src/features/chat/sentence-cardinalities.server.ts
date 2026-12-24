@@ -47,7 +47,7 @@ const VERB = spaced(
 );
 const WORD = String.raw`[\w-]+`;
 const MARKER = spaced(
-	String.raw`(?:uuid|int|integer|text|string|date|timestamp|pk|fk|uk|unique|nullable|not[\s-]null|primary key|foreign key)`,
+	String.raw`(?:uuid|int|integer|text|string|date|timestamp|pk|fk|uk|unique|non[\s-]?unique|nullable|required|optional|mandatory|not[\s-]null|primary key|foreign key)`,
 );
 const PARTS = "(?:entities|tables|relationships|fields|columns|keys|labels|title|cardinalities)";
 const ITS = "(?:its|their|an?|the)(?: (?:sole|only|single))?";
@@ -59,7 +59,7 @@ const UNIQUE_KEY = spaced("(?:uniqueness|uk|unique(?: (?:constraint|key|flag|mar
 const CLAUSE_START =
 	/(?=\b(?:remove|drop|delete|keep|leave|preserve|retain|has|have|draw|create|make|build|sketch|show)\b)/iu;
 const KEY_SENTENCE_WORDS = new Set(
-	"a an the its their it this that which each every both all has have is are be must should as to on in of and also too together only sole single same own composite shared share shares primary foreign key keys pk fk column columns field fields references referencing refers points use uses still remain remains stay stays nonunique deliberately intentionally explicitly".split(
+	"a an the its their it this that which each every both all has have is are be must should as to on in of and also too together only sole single same own composite shared share shares primary foreign key keys pk fk column columns field fields references referencing refers points use uses still remain remains stay stays nonunique nullable required optional mandatory uuid int integer text string deliberately intentionally explicitly".split(
 		" ",
 	),
 );
@@ -91,12 +91,10 @@ const withNonunique = (sentence: string) =>
 		(text, [wording, replacement]) => text.replaceAll(wording, replacement),
 		sentence,
 	).replaceAll(/\bboth\b.*\bnonunique\b/giu, (text) => text.replaceAll(/\bnor\b/giu, "and"));
-/** Words that may stand beside "nonunique" and say nothing about it. */
-const NULLABILITY_WORDS = "nullable required optional mandatory uuid int integer text string".split(
-	" ",
-);
 const CAN_BE_NULL = /\b(?:can|may) be (?:null|empty)\b/giu;
 const NOT_NULL = /\bnot[\s-]null(?:able)?\b/giu;
+const plainKeyWords = (sentence: string) =>
+	withNonunique(sentence).replaceAll(CAN_BE_NULL, "is nullable").replaceAll(NOT_NULL, "required");
 const CONDITIONS = /\?|\b(?:if|unless|until|except|maybe|perhaps|whether|or)\b/iu;
 const NONUNIQUE = /\bnonunique\b/iu;
 const MAX_SENTENCE_LENGTH = 600;
@@ -127,6 +125,49 @@ function labelVerb(label: string | undefined): string | undefined {
 	return verb && !isKnown ? `${verb}s?` : undefined;
 }
 
+interface ForeignKeyRole {
+	readonly role: string;
+	readonly owner: ErEntity;
+	readonly field: ErField;
+}
+
+const isNamedAs = (name: string, pattern: string) => new RegExp(`^${pattern}$`, "iu").test(name);
+
+/** Words such as "reviewer" for the row that a foreign key reviewer_id refers to. */
+function foreignKeyRoles({ entities }: ErDiagram): readonly ForeignKeyRole[] {
+	return entities.flatMap((owner) =>
+		owner.fields.flatMap((field) => {
+			const spelled = field.name.replaceAll(/(?<=[a-z\d])(?=[A-Z])/gu, " ");
+			const role = /^(.*[\p{L}\p{N}])[\s_-]+(?:id|uuid|key|fk)$/iu.exec(spelled)?.[1];
+			return field.fk && role && !entities.some((entity) => isNamedAs(role, entityPattern(entity)))
+				? [{ role: namePattern(role), owner, field }]
+				: [];
+		}),
+	);
+}
+
+/** The one relationship a foreign key draws, if the diagram makes that clear. */
+function relationshipOf(
+	{ relationships }: ErDiagram,
+	owner: ErEntity,
+	field: ErField,
+): ErRelationship | undefined {
+	const endingAt = (isEnd: (named: string | undefined) => boolean) =>
+		relationships.filter(({ from, to }) =>
+			[from, to].some((end) => {
+				const { entity, field: named } = parseErEnd(end);
+				return entity === owner.id && isEnd(named);
+			}),
+		);
+	const drawn = endingAt(
+		(named) => named !== undefined && erNameKey(named) === erNameKey(field.name),
+	);
+	if (drawn.length > 0) return drawn.length === 1 ? drawn[0] : undefined;
+	const bare = endingAt((named) => named === undefined);
+	const isOnlyKey = owner.fields.filter(({ fk }) => fk).length === 1;
+	return isOnlyKey && bare.length === 1 ? bare[0] : undefined;
+}
+
 function sentencesIn(message: string, entity: string): string[] {
 	const isName = new RegExp(String.raw`^(?:[\w.-]+|${entity})$`, "iu");
 	return message
@@ -144,16 +185,12 @@ function sentencesIn(message: string, entity: string): string[] {
  * Whether a sentence is built only from table names, column names and words about keys. However it is
  * worded, it cannot state a cardinality, unless a table is the object, as in "Person has a Profile".
  */
-function keySentenceTest(
-	entityName: string,
-	field: string,
-	alsoKnown: readonly string[] = [],
-): (sentence: string) => boolean {
+function keySentenceTest(entityName: string, field: string): (sentence: string) => boolean {
 	const columns = new RegExp(field, "giu");
 	const owners = new RegExp(String.raw`(?<![\w.-])${entityName}['’]s?(?!\w)`, "giu");
 	const tables = new RegExp(wholeName(entityName), "giu");
 	return (sentence) => {
-		const words = withNonunique(sentence)
+		const words = plainKeyWords(sentence)
 			.replaceAll(owners, " @owner ")
 			.replaceAll(columns, " @column ")
 			.replaceAll(tables, " @table ")
@@ -166,8 +203,9 @@ function keySentenceTest(
 			: KEY_SENTENCE_WORDS;
 		const text = words.join(" ");
 		return (
-			/\b(?:keys?|pk|fk|nonunique)\b/u.test(text) &&
-			words.every((word) => word.startsWith("@") || known.has(word) || alsoKnown.includes(word)) &&
+			(/\b(?:keys?|pk|fk|nonunique)\b/u.test(text) ||
+				(text.includes("@column") && !/@table|@owner/u.test(text))) &&
+			words.every((word) => word.startsWith("@") || known.has(word)) &&
 			!/\b(?:has|have|is|are|as|use|uses|an?|its|their|only|sole|single|same|own)(?: (?:the|both|each|every|all|also))* @table/u.test(
 				text,
 			)
@@ -187,9 +225,12 @@ function sentenceForms(diagram: ErDiagram) {
 	];
 	const verb = labelVerbs.length > 0 ? `(?:${VERB}|(?<labelVerb>${oneOf(...labelVerbs)}))` : VERB;
 	const adverbs = String.raw`(?:(?:still|now|also|always)\s+)?(?:(?:must|should|(?<may>can|may))\s+)?`;
-	const statement = String.raw`(?:each|every|any|an?)\s+(?<subject>${entity})\s+${adverbs}${verb}\s+(?:(?<one>${EXACTLY_ONE})|(?<optional>${ZERO_OR_ONE})|(?<oneOrMany>${ONE_OR_MANY})|(?<zeroOrMany>${ZERO_OR_MANY})|many)\s+(?<object>${entity})`;
+	const via = String.raw`(?:\s+(?:via|through|using)\s+(?<via>${field}))?`;
+	const roleNames = [...new Set(foreignKeyRoles(diagram).map(({ role }) => role))];
+	const object = roleNames.length > 0 ? `(?:${entity}|${wholeName(oneOf(...roleNames))})` : entity;
+	const statement = String.raw`(?:each|every|any|an?)\s+(?<subject>${entity})\s+${adverbs}${verb}\s+(?:(?<one>${EXACTLY_ONE})|(?<optional>${ZERO_OR_ONE})|(?<oneOrMany>${ONE_OR_MANY})|(?<zeroOrMany>${ZERO_OR_MANY})|many)\s+(?<object>${object})${via}`;
 	const mark = String.raw`(?:${CIRCLE_AND_BAR}|${ZERO_OR_ONE}|(?<one>${SINGLE_BAR}|${EXACTLY_ONE}))\s+(?:at|on)\s+(?:the\s+)?(?<entity>${entity})(?:\s+(?:end|side))?`;
-	const counted = String.raw`${oneOf(EXACTLY_ONE, ZERO_OR_ONE, ONE_OR_MANY, ZERO_OR_MANY)}\s+${entity}`;
+	const counted = String.raw`${oneOf(EXACTLY_ONE, ZERO_OR_ONE, ONE_OR_MANY, ZERO_OR_MANY)}\s+${object}`;
 	const addedColumn = String.raw`(?<![\w.-])(?<entity>${entityName})\.(?<name>${WORD})(?: of type (?<type>${WORD}))?`;
 	const addField = String.raw`add (?:an?|the) (?:(?<before>${WORD}) (?:field|column)|(?:field|column) (?:(?:named|called) )?(?<after>${WORD}))(?: of type (?<type>${WORD}))? to (?<entity>${entity})`;
 	const column = wholeName(
@@ -214,7 +255,7 @@ function sentenceForms(diagram: ErDiagram) {
 	const relationship = `relationship${labeled}(?: (?:from|between) ${entity} (?:to|and) ${entity}${labeled})?`;
 	const markers = String.raw`(?:${MARKER}\s*){1,4}`;
 	const reference = String.raw`(?:\s+(?:to|referencing)\s+(?:${field}|${entity}))?`;
-	const keepForeignKey = `(?:keep|leave|preserve|retain) (?:it|${anyColumn}) (?:as )?(?:an?|the) (?:unique )?(?:foreign key|fk)${reference}`;
+	const keepForeignKey = `(?:keep|leave|preserve|retain) (?:it|${anyColumn}) (?:as )?(?:an?|the) (?:(?:unique|non-?unique|nullable|required|optional) )*(?:foreign key|fk)${reference}`;
 	const roles = String.raw`${MARKER}(?:\s+(?:and ${article})?${MARKER})*`;
 	const listedColumn = String.raw`${article}${field}(?:\s+\(?${markers}\)?${reference}|\s+as ${ITS} ${roles}${reference})?`;
 	const linked = (link: string) =>
@@ -229,8 +270,10 @@ function sentenceForms(diagram: ErDiagram) {
 		`${article}${relationship}`,
 		entities,
 	)}(?: with these cardinalities)?`;
+	const named = `(?:change|update|make|set|fix) (?:just |only )?(?:the )?(?<link>${label})(?: relationship)? so(?: that)?`;
 	const lead = oneOf(
-		`(?:change|update|make|set|fix) (?:only )?(?:it|this|the (?:(?:${label}|${WORD}) )?(?:relationship|diagram)) so(?: that)?`,
+		unnamed(named),
+		`(?:change|update|make|set|fix) (?:only )?(?:it|this|the (?:${WORD} )?(?:relationship|diagram)) so(?: that)?`,
 		"(?:change|update|set|fix) (?:both|all|the|these) relationships(?: so(?: that)?)?",
 		"make sure(?: that)?",
 		"ensure(?: that)?",
@@ -262,7 +305,8 @@ function sentenceForms(diagram: ErDiagram) {
 		unnamed(addField),
 		unnamed(addColumns),
 		removeUnique,
-		`(?:label|name|call) (?:it|the relationships?) (?:as )?(?:${listOf(label)}|${renamed})`,
+		`add (?:an?|the) ${UNIQUE_KEY} (?:to|on) (?:the )?${unnamed(column)}`,
+		`(?:label|name|call) (?:it|the relationships?|(?:this|that) (?:relationship|link)) (?:as )?(?:${listOf(label)}|${renamed})`,
 		`add (?:an?|the) ${entity} (?:entity|table)`,
 		`${HEADING}:?`,
 	];
@@ -273,7 +317,6 @@ function sentenceForms(diagram: ErDiagram) {
 	return {
 		entity,
 		isAboutKeys: keySentenceTest(entityName, field),
-		isAboutNonunique: keySentenceTest(entityName, field, NULLABILITY_WORDS),
 		table: new RegExp(entity, "giu"),
 		clauseStart: new RegExp(
 			spaced(
@@ -287,19 +330,13 @@ function sentenceForms(diagram: ErDiagram) {
 			),
 			"iu",
 		),
-		isLabelOf: (verb: string, subject: string, object: string) =>
-			diagram.relationships.some(({ from, to, label: of }) => {
-				const form = labelVerb(of);
-				return (
-					form !== undefined &&
-					new RegExp(`^${form}$`, "iu").test(verb) &&
-					[from, to].every((end) => {
-						const joined = entityAt(diagram, end);
-						const isJoined = new RegExp(`^${joined ? entityPattern(joined) : "(?!)"}$`, "iu");
-						return isJoined.test(subject) || isJoined.test(object);
-					})
-				);
-			}),
+		diagram,
+		placed: new Map<string, ReturnType<typeof placeStatement>>(),
+		namedLink: new RegExp(spaced(`^${POLITE}${named}`), "iu"),
+		labelsPrevious: whole(
+			`(?:label|name|call) (?:it|(?:this|that) (?:relationship|link)) (?:as )?(?<link>${label})`,
+			"[.;!]*",
+		),
 		request: whole(several(requests), "[.;!?]*"),
 		keepRequest: whole(several(keepRequests), "[.;!]*"),
 		statements: whole(
@@ -360,6 +397,8 @@ function sentenceForms(diagram: ErDiagram) {
 }
 
 interface Statement {
+	/** The relationship the words single out, which tables joined more than once need. */
+	readonly link?: ErRelationship | undefined;
 	readonly subject: string;
 	readonly object: string;
 	readonly cardinality: ErCardinality;
@@ -411,8 +450,9 @@ function statementsIn(
 	}
 	if (!forms.statements.test(sentence))
 		return forms.request.test(sentence) || forms.isAboutKeys(sentence) ? [] : undefined;
-	const statements = [...sentence.matchAll(forms.statement)].map(({ groups }) => {
-		const { subject = "", object = "", may, one, optional, oneOrMany, zeroOrMany } = groups ?? {};
+	const { diagram } = forms;
+	const statements = [...sentence.matchAll(forms.statement)].map(({ groups = {} }) => {
+		const { may, one, optional, oneOrMany, zeroOrMany } = groups;
 		const cardinality = one
 			? "one"
 			: optional
@@ -422,41 +462,156 @@ function statementsIn(
 					: zeroOrMany
 						? "zero-or-many"
 						: "many";
-		return {
-			subject,
-			object,
-			cardinality,
-			marked: false,
-			unclear:
-				Boolean(may && (one || oneOrMany)) ||
-				(groups?.["labelVerb"] !== undefined &&
-					!forms.isLabelOf(groups["labelVerb"], subject, object)),
-		} as const;
+		const words = [groups["subject"], groups["object"], groups["labelVerb"], groups["via"]].join(
+			"|",
+		);
+		if (!forms.placed.has(words)) forms.placed.set(words, placeStatement(groups, diagram));
+		const placed = forms.placed.get(words);
+		// "may have exactly one" can mean either.
+		const isClear = placed && !(may && (one || oneOrMany));
+		return isClear ? ({ ...placed, cardinality, marked: false } as const) : undefined;
 	});
-	// "may have exactly one" can mean either, and a label's verb speaks only for its own relationship.
-	return statements.some(({ unclear }) => unclear) ? undefined : statements;
+	const placed = statements.filter((statement) => statement !== undefined);
+	if (placed.length < statements.length) return undefined;
+	const label = forms.namedLink.exec(sentence)?.groups?.["link"];
+	return label === undefined ? withSharedLink(placed) : linkedByLabel(placed, label, diagram);
+}
+
+const joins = (diagram: ErDiagram, { from, to }: ErRelationship, names: readonly string[]) =>
+	[from, to].every((end) => {
+		const entity = entityAt(diagram, end);
+		return entity && names.some((name) => isNamedAs(name, entityPattern(entity)));
+	});
+
+/** The tables and the relationship of one statement, or undefined when its words disagree. */
+function placeStatement(
+	groups: Readonly<Record<string, string | undefined>>,
+	diagram: ErDiagram,
+): Pick<Statement, "subject" | "object" | "link"> | undefined {
+	const { subject = "", object: written = "", labelVerb: verb, via } = groups;
+	const links: ErRelationship[] = [];
+	let object = written;
+	if (!diagram.entities.some((entity) => isNamedAs(written, entityPattern(entity)))) {
+		const roles = foreignKeyRoles(diagram).filter(
+			({ role, owner }) => isNamedAs(written, role) && isNamedAs(subject, entityPattern(owner)),
+		);
+		const [key] = roles;
+		const link =
+			key && roles.length === 1 ? relationshipOf(diagram, key.owner, key.field) : undefined;
+		const other =
+			link && [link.from, link.to].find((end) => parseErEnd(end).entity !== key?.owner.id);
+		if (!link || !other) return undefined;
+		object = parseErEnd(other).entity;
+		links.push(link);
+	}
+	if (via !== undefined) {
+		const [column = "", table] = via.split(".").toReversed();
+		const owners = table === undefined ? [subject, object] : [table];
+		const drawn = diagram.entities
+			.filter((entity) => owners.some((name) => isNamedAs(name, entityPattern(entity))))
+			.flatMap((owner) =>
+				owner.fields
+					.filter(({ name, fk }) => fk && isNamedAs(column, namePattern(name)))
+					.map((field) => relationshipOf(diagram, owner, field)),
+			);
+		const [link] = drawn;
+		if (!link || drawn.length > 1) return undefined;
+		links.push(link);
+	}
+	if (verb !== undefined) {
+		const labelled = diagram.relationships.filter(
+			(relationship) =>
+				isNamedAs(verb, labelVerb(relationship.label) ?? "(?!)") &&
+				joins(diagram, relationship, [subject, object]),
+		);
+		if (labelled.length === 0) return undefined;
+		if (labelled.length === 1) links.push(...labelled);
+	}
+	const [link] = links;
+	if (!link) return { subject, object };
+	const agree = links.every((other) => other === link) && joins(diagram, link, [subject, object]);
+	return agree ? { subject, object, link } : undefined;
+}
+
+/** Lets two statements about both directions between two tables share the link one of them names. */
+function withSharedLink(statements: readonly Statement[]): readonly Statement[] {
+	const [first, second] = statements;
+	const link = first?.link ?? second?.link;
+	const isBothDirections =
+		statements.length === 2 &&
+		first &&
+		second &&
+		!isNamedAs(first.subject, namePattern(second.subject));
+	return link &&
+		isBothDirections &&
+		statements.every((statement) => (statement.link ?? link) === link)
+		? statements.map((statement) => ({ ...statement, link }))
+		: statements;
+}
+
+/** The statements as being about the relationship with a label, or undefined when they are not. */
+function linkedByLabel(
+	statements: readonly Statement[],
+	label: string,
+	diagram: ErDiagram,
+): readonly Statement[] | undefined {
+	const labelled = diagram.relationships.filter(
+		(relationship) => relationship.label && isNamedAs(label, namePattern(relationship.label)),
+	);
+	const [link] = labelled;
+	if (!link || labelled.length > 1) return statements;
+	const areAbout = statements.every(
+		(statement) =>
+			(statement.link ?? link) === link &&
+			joins(diagram, link, [statement.subject, statement.object]),
+	);
+	return areAbout ? statements.map((statement) => ({ ...statement, link })) : undefined;
+}
+
+/** What each sentence states. "Label this relationship owns." also tells which one was just meant. */
+function readSentences(message: string, forms: ReturnType<typeof sentenceForms>) {
+	const texts = sentencesIn(message, forms.entity);
+	return texts.map((text, index) => {
+		const statements = statementsIn(text, forms);
+		const label = forms.labelsPrevious.exec(texts[index + 1] ?? "")?.groups?.["link"];
+		return {
+			text,
+			statements:
+				label && statements?.length ? linkedByLabel(statements, label, forms.diagram) : statements,
+		};
+	});
 }
 
 /** The latest stated cardinality at each end. Markers win over counts in one message; a message that is unreadable or disagrees with itself resets both. */
 function endsStated(
 	messages: readonly (readonly Statement[] | undefined)[],
-	from: ErEntity,
-	to: ErEntity,
+	relationship: Pick<ErRelationship, "from" | "to">,
+	diagram: ErDiagram,
 ): EndCardinalities {
-	const names = (entity: ErEntity) => new RegExp(`^${entityPattern(entity)}$`, "iu");
-	const [isFrom, isTo] = [names(from), names(to)];
+	const [from, to] = [entityAt(diagram, relationship.from), entityAt(diagram, relationship.to)];
+	if (!from || !to || from === to) return {};
+	const isAt = {
+		from: new RegExp(`^${entityPattern(from)}$`, "iu"),
+		to: new RegExp(`^${entityPattern(to)}$`, "iu"),
+	};
+	const links = diagram.relationships.filter((other) => {
+		const joined = [entityAt(diagram, other.from), entityAt(diagram, other.to)];
+		return joined.includes(from) && joined.includes(to);
+	});
 	return messages.reduce<EndCardinalities>((earlier, statements) => {
 		if (!statements) return {};
 		const ends: EndCardinalities = {};
-		const isAt = { from: isFrom, to: isTo };
-		const pair = (["from", "to"] as const).flatMap((end) =>
+		const between = (["from", "to"] as const).flatMap((end) =>
 			statements
 				.filter(
 					({ subject, object }) =>
 						isAt[end].test(object) && isAt[end === "from" ? "to" : "from"].test(subject),
 				)
-				.map(({ cardinality, marked }) => ({ end, cardinality, marked })),
+				.map((statement) => ({ ...statement, end })),
 		);
+		// A count that could be about any of several relationships unsettles them all.
+		if (links.length > 1 && between.some(({ link }) => !link)) return {};
+		const pair = between.filter(({ link }) => links.length === 1 || link === relationship);
 		const marks = pair.filter(({ marked }) => marked);
 		for (const { end, cardinality } of marks.length > 0 ? marks : pair) {
 			if (ends[end] !== undefined && ends[end] !== cardinality) return {};
@@ -470,10 +625,10 @@ function endsStated(
 function readMessages(messages: readonly string[], diagram: ErDiagram) {
 	const forms = sentenceForms(diagram);
 	return messages.map((message) => {
-		const sentences = sentencesIn(message, forms.entity);
-		const marksEnds = sentences.some((text) => forms.markedPair.test(text));
-		const read = sentences.map((text) =>
-			marksEnds && forms.prefersMarks.test(text) ? [] : statementsIn(text, forms),
+		const sentences = readSentences(message, forms);
+		const marksEnds = sentences.some(({ text }) => forms.markedPair.test(text));
+		const read = sentences.map(({ text, statements }) =>
+			marksEnds && forms.prefersMarks.test(text) ? [] : statements,
 		);
 		return read.includes(undefined) ? undefined : read.flatMap((statements) => statements ?? []);
 	});
@@ -531,9 +686,7 @@ function columnsNamed(
 /** The clauses of a sentence that say a key is not unique, or none when the sentence may not mean it. */
 function nonuniqueClauses(sentence: string, forms: ReturnType<typeof sentenceForms>): string[] {
 	if (sentence.length > MAX_SENTENCE_LENGTH || CONDITIONS.test(sentence)) return [];
-	const plain = withNonunique(sentence)
-		.replaceAll(CAN_BE_NULL, "is nullable")
-		.replaceAll(NOT_NULL, "required");
+	const plain = plainKeyWords(sentence);
 	if (!NONUNIQUE.test(plain)) return [];
 	const clauses = plain.split(forms.clauseStart).reduce<string[]>((done, part) => {
 		const last = done.at(-1);
@@ -546,7 +699,7 @@ function nonuniqueClauses(sentence: string, forms: ReturnType<typeof sentenceFor
 	return clauses.filter(
 		(clause, index) =>
 			NONUNIQUE.test(clause) &&
-			forms.isAboutNonunique(clause) &&
+			forms.isAboutKeys(clause) &&
 			clauses
 				.slice(0, index)
 				.every(
@@ -614,10 +767,7 @@ function nonuniqueKeys(
 export function readRequest(messages: readonly string[], diagram: ErDiagram) {
 	const forms = sentenceForms(diagram);
 	const read = readMessages(messages, diagram);
-	const sentences = sentencesIn(messages.at(-1) ?? "", forms.entity).map((text) => ({
-		text,
-		statements: statementsIn(text, forms),
-	}));
+	const sentences = readSentences(messages.at(-1) ?? "", forms);
 	const unread = sentences.flatMap(({ text, statements }) => (statements ? [] : [text]));
 	const asks = unread.filter((text) => ASKS_FOR_WORDS.test(text));
 	// Only the note about a conflict may look past a sentence; an exchange needs the whole message.
@@ -658,17 +808,14 @@ export function readRequest(messages: readonly string[], diagram: ErDiagram) {
 			),
 		asksForMore: unread.some((text) => !ASKS_FOR_WORDS.test(text) && !ABOUT_MARKS.test(text)),
 		endsOf: (relationship: Pick<ErRelationship, "from" | "to">) => {
-			const [from, to] = [entityAt(diagram, relationship.from), entityAt(diagram, relationship.to)];
 			const stated = (statements: typeof read, marked?: boolean) =>
-				from && to
-					? endsStated(
-							statements.map((message) =>
-								message?.filter((statement) => marked === undefined || statement.marked === marked),
-							),
-							from,
-							to,
-						)
-					: {};
+				endsStated(
+					statements.map((message) =>
+						message?.filter((statement) => marked === undefined || statement.marked === marked),
+					),
+					relationship,
+					diagram,
+				);
 			return {
 				counts: stated([...read.slice(0, -1), latest], false),
 				newMarks: stated([latest], true),
@@ -698,11 +845,16 @@ const linesOf = (messages: readonly string[]) =>
 function nullabilityStated(messages: readonly string[], column: string) {
 	const name = columnPattern(column);
 	const near = (marker: string) => `${name}.{0,200}${marker}|${marker}.{0,200}${name}`;
+	const beside = (marker: string) =>
+		String.raw`${name}(?:\s+(?!and\b)[\w-]+){0,3}?\s+(?:${marker})\b|\b(?:${marker})\s+${name}`;
 	const neverNull = new RegExp(
-		String.raw`${near(String.raw`\b(?:not[\s_-]+null|non-?null)`)}|${name}(?:\s+(?!and\b)[\w()]+){0,4}?\s+\(?(?:pk\b|primary\s+key)|primary\s+key\s*\([^)]{0,200}${name}`,
+		String.raw`${near(String.raw`\b(?:not[\s_-]+null|non-?null)`)}|${name}(?:\s+(?!and\b)[\w()]+){0,4}?\s+\(?(?:pk\b|primary\s+key)|primary\s+key\s*\([^)]{0,200}${name}|${beside("required|mandatory")}`,
 		"iu",
 	);
-	const nullable = new RegExp(near(String.raw`\bnullable\b`), "iu");
+	const nullable = new RegExp(
+		`${near(String.raw`\bnullable\b`)}|${beside(String.raw`optional|(?:can|may)\s+be\s+(?:null|empty)`)}`,
+		"iu",
+	);
 	const lines = linesOf(messages);
 	return {
 		neverNull: lines.some((line) => neverNull.test(line)),
@@ -777,18 +929,14 @@ export function statedCardinalities(
 	relationship: ErRelationship,
 ) => Pick<ErRelationship, "fromCardinality" | "toCardinality"> | undefined {
 	let read: ReturnType<typeof readMessages> | undefined;
-	return ({ from, to, fromCardinality, toCardinality }) => {
+	return (relationship) => {
+		const { from, to, fromCardinality, toCardinality } = relationship;
 		const [fromEntity, toEntity] = [entityAt(diagram, from), entityAt(diagram, to)];
 		if (!fromEntity || !toEntity || fromEntity === toEntity) return undefined;
-		const parallel = diagram.relationships.filter((other) => {
-			const ends = [entityAt(diagram, other.from), entityAt(diagram, other.to)];
-			return ends.includes(fromEntity) && ends.includes(toEntity);
-		});
-		if (parallel.length > 1) return undefined;
 		read ??= readMessages(messages, diagram);
-		const stated = endsStated(read, fromEntity, toEntity);
+		const stated = endsStated(read, relationship, diagram);
 		const lastCounted = (end: "from" | "to") =>
-			read?.findLastIndex((message) => endsStated([message], fromEntity, toEntity)[end]) ?? -1;
+			read?.findLastIndex((message) => endsStated([message], relationship, diagram)[end]) ?? -1;
 		if (
 			!stated.from ||
 			!stated.to ||
@@ -816,10 +964,7 @@ export function withStatedCardinalities(
 	diagram: ErDiagram,
 ): ErDiagram | undefined {
 	const forms = sentenceForms(diagram);
-	const sentences = sentencesIn(messages.at(-1) ?? "", forms.entity).map((text) => ({
-		text,
-		statements: statementsIn(text, forms),
-	}));
+	const sentences = readSentences(messages.at(-1) ?? "", forms);
 	const asksForMore = sentences.some(
 		({ text, statements }) =>
 			!statements || (statements.length === 0 && !forms.keepRequest.test(text)),
@@ -838,7 +983,7 @@ export function withStatedCardinalities(
 				return names.some((name) => isEntity.test(name));
 			});
 		}).length;
-		const ends = endsStated([statements], from, to);
+		const ends = endsStated([statements], relationship, diagram);
 		const edited = {
 			...relationship,
 			fromCardinality: ends.from ?? relationship.fromCardinality,

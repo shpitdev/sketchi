@@ -281,9 +281,7 @@ export function erReply(
 	const pairs = diagram.relationships.map(pairOf);
 	const relationships = diagram.relationships.map((relationship) => {
 		const isOnlyOne = pairs.filter((pair) => pair === pairOf(relationship)).length === 1;
-		const { counts, newMarks, ends } = isOnlyOne
-			? user.endsOf(relationship)
-			: { counts: {}, newMarks: {}, ends: {} };
+		const { counts, newMarks, ends } = user.endsOf(relationship);
 		return {
 			relationship,
 			isOnlyOne,
