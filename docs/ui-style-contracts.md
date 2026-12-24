@@ -1,9 +1,8 @@
 # UI style contracts
 
-`apps/web` and `apps/studio` are Tailwind apps that share one
-set of shadcn primitives in `packages/ui` (`@sketchi/ui`). Web's and Studio's
-`components.json` point their `ui` and `utils` aliases at that package, so
-`shadcn add` writes new primitives there and every app imports the same file:
+`apps/studio` is the Tailwind app. It is built from the shadcn primitives in `packages/ui`
+(`@sketchi/ui`). Its `components.json` points the `ui` and `utils` aliases at that package, so
+`shadcn add` writes new primitives there:
 
 ```tsx
 import { Button } from "@sketchi/ui/components/button";
@@ -13,24 +12,25 @@ import { cn } from "@sketchi/ui/lib/utils";
 `packages/ui/src/styles.css` imports Tailwind, `tw-animate-css` and the shared
 theme (`packages/editor-surface/src/theme.css`), then maps shadcn's token names onto
 the theme. The theme is imported into Tailwind's `base` layer, so utilities win
-over its element rules while each app's own unlayered stylesheet still wins over
-both. Each app imports that file first and adds `@source` for its own
+over its element rules while an app's own unlayered stylesheet still wins over
+both. Studio imports that file first and adds `@source` for its own
 files; automatic source detection is off. The theme stays the one place for
-colours, radii, shadows and fonts. `icons` imports that stylesheet for
-Tailwind's reset and the theme, uses no primitives and styles its pages in plain CSS;
-the standalone `editor` app uses the theme with plain CSS only.
+colours, radii, shadows and fonts.
+
+`web`, `icons` and `editor` use no primitives and style their pages in plain CSS. `web` and
+`editor` import the theme itself; `icons` imports the stylesheet above, for Tailwind's reset and
+the theme.
 
 ## Rules
 
 Use a primitive's variants and sizes for appearance. `className` on a primitive
 owns layout only. When a page needs a new look, add a variant to the primitive
-(Button's `brand` fill and `xl` size are the site's call to action) instead of
-overriding it at the call site. Page sections keep their own classes in the
+instead of overriding it at the call site. Page sections keep their own classes in the
 app's stylesheet.
 
 Use theme tokens and the Tailwind scale, not raw colours or arbitrary values.
-Pass per-element values, such as a hero node's position, through CSS custom
-properties in `style`; other inline style properties are rejected.
+Pass per-element values through CSS custom properties in `style`; other inline
+style properties are rejected.
 
 `tools/oxlint/ui-style-policy.json` enforces these rules and gives each exception its reason.
 Lint cannot see the cascade, contrast or the rendered shape: check UI changes on the real
