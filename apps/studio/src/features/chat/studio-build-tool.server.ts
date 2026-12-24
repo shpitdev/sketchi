@@ -113,7 +113,7 @@ const turnAlreadyAcceptedIssue: BuildIssue = {
 	stage: "quality",
 	ref: { kind: "request", path: "spec" },
 	message: "A diagram was already saved for this request.",
-	hint: "Do not build another diagram this turn. Describe the saved diagram and offer one refinement.",
+	hint: "Do not build another diagram this turn. The saved diagram is on the user's screen: answer now.",
 };
 
 const editNotAppliedIssue: BuildIssue = {
