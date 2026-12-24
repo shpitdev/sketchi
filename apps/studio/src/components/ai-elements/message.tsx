@@ -4,10 +4,8 @@ import { cn } from "@sketchi/ui/lib/utils";
 import type { ChatMessage } from "@/features/chat/chat-message";
 import type { ComponentProps, HTMLAttributes } from "react";
 import { memo } from "react";
-import { Streamdown } from "streamdown";
 
-import { studioStreamdownIcons } from "./streamdown-icons";
-import { studioStreamdownPlugins } from "./streamdown-plugins";
+import { Markdown } from "./markdown";
 
 export type MessageProps = HTMLAttributes<HTMLDivElement> & {
   from: ChatMessage["role"];
@@ -44,17 +42,15 @@ export const MessageContent = ({
   </div>
 );
 
-export type MessageResponseProps = ComponentProps<typeof Streamdown>;
+export type MessageResponseProps = ComponentProps<typeof Markdown>;
 
 export const MessageResponse = memo(
   ({ className, ...props }: MessageResponseProps) => (
-    <Streamdown
+    <Markdown
       className={cn(
         "size-full [&>*:first-child]:mt-0 [&>*:last-child]:mb-0",
         className
       )}
-      icons={studioStreamdownIcons}
-      plugins={studioStreamdownPlugins}
       {...props}
     />
   ),

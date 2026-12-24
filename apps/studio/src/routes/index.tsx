@@ -11,6 +11,7 @@ import {
 	ConversationContent,
 	ConversationScrollButton,
 } from "@/components/ai-elements/conversation";
+import { preloadMarkdown } from "@/components/ai-elements/markdown";
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
 import { Reasoning, ReasoningContent, ReasoningTrigger } from "@/components/ai-elements/reasoning";
 import { StudioHeader } from "@/components/studio-header";
@@ -171,7 +172,10 @@ function StudioRoute() {
 
 	const send = (text: string) => {
 		const trimmed = text.trim();
-		if (trimmed && !busy) submit(trimmed);
+		if (trimmed && !busy) {
+			submit(trimmed);
+			preloadMarkdown();
+		}
 	};
 
 	const handleSubmit = (message: { text?: string }) => {

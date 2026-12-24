@@ -10,10 +10,8 @@ import { cn } from "@sketchi/ui/lib/utils";
 import { Icon } from "@sketchi/ui/components/icon";
 import type { ComponentProps, ReactNode } from "react";
 import { createContext, memo, useCallback, useContext, useMemo, useState } from "react";
-import { Streamdown } from "streamdown";
 
-import { studioStreamdownIcons } from "./streamdown-icons";
-import { studioStreamdownPlugins } from "./streamdown-plugins";
+import { Markdown } from "./markdown";
 
 interface ReasoningContextValue {
   isStreaming: boolean;
@@ -139,9 +137,7 @@ export const ReasoningContent = memo(
       )}
       {...props}
     >
-      <Streamdown icons={studioStreamdownIcons} plugins={studioStreamdownPlugins}>
-        {children}
-      </Streamdown>
+      <Markdown>{children}</Markdown>
     </CollapsibleContent>
   )
 );
