@@ -40,6 +40,7 @@
 		"@types/react-dom": "19.3.0",
 		"@typescript/native": "npm:typescript@7.0.2",
 		"@vitejs/plugin-react": "6.3.0",
+		"fake-indexeddb": "6.2.9",
 		"jiti": "2.7.0",
 		"jsdom": "31.0.1",
 		"knip": "6.51.1",

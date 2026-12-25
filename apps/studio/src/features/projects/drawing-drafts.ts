@@ -4,7 +4,7 @@ import {
 	IndexedDbTable,
 	IndexedDbVersion,
 } from "@effect/platform-browser";
-import { Effect, Layer, String as Str } from "effect";
+import { Effect, Layer, Record, Semaphore, String as Str } from "effect";
 import { StudioDrawing } from "./contracts";
 
 // Version 1, out-of-line keys, and structured drawing values are the deployed
@@ -32,6 +32,10 @@ interface OlderDrawingDraft {
 	readonly key: string;
 }
 
+// Turns are shared by the whole tab, so a page also finds what the page before it is still writing.
+const inTurn = Semaphore.withPermit(Semaphore.makeUnsafe(1));
+const unwrittenDrafts = new Map<string, StudioDrawing | null>();
+
 /** Reads the draft for `revision`, and any draft left from an older revision. */
 export const readDrawingDrafts = (diagramId: string, revision: string) =>
 	bestEffort(
@@ -51,27 +55,38 @@ export const readDrawingDrafts = (diagramId: string, revision: string) =>
 			}
 			return { draft, older };
 		}),
-	).pipe(Effect.map((drafts) => drafts ?? { draft: undefined, older: undefined }));
-
-export const deleteDraft = (key: string) =>
-	bestEffort(
-		Effect.gen(function* () {
-			const query = yield* DraftDatabase;
-			yield* query
-				.from("drawing-drafts")
-				.delete()
-				.equals(key)
-				.pipe(query.withTransaction({ tables: ["drawing-drafts"], mode: "readwrite" }));
-		}),
+	).pipe(
+		inTurn,
+		Effect.map((drafts) => drafts ?? { draft: undefined, older: undefined }),
 	);
 
-export const writeDraft = (key: string, drawing: StudioDrawing) =>
-	bestEffort(
+const writeUnwrittenDrafts = Effect.suspend(() => {
+	const drafts = [...unwrittenDrafts];
+	unwrittenDrafts.clear();
+	if (drafts.length === 0) return Effect.void;
+	return bestEffort(
 		Effect.gen(function* () {
 			const query = yield* DraftDatabase;
-			yield* query
-				.from("drawing-drafts")
-				.upsert({ ...drawing, key })
-				.pipe(query.withTransaction({ tables: ["drawing-drafts"], mode: "readwrite" }));
+			const table = query.from("drawing-drafts");
+			yield* Effect.forEach(
+				drafts,
+				([key, drawing]) =>
+					drawing ? table.upsert({ ...drawing, key }) : table.delete().equals(key),
+				{ discard: true },
+			).pipe(query.withTransaction({ tables: ["drawing-drafts"], mode: "readwrite" }));
 		}),
 	);
+});
+
+/**
+ * Stores each draft, or drops it when it is null, even if the page is left meanwhile. All of them
+ * change or none does, so a draft is never dropped before the one that replaces it is stored.
+ */
+export const keepDrafts = (drafts: Readonly<Record<string, StudioDrawing | null>>) =>
+	Effect.suspend(() => {
+		for (const [key, drawing] of Record.toEntries(drafts)) unwrittenDrafts.set(key, drawing);
+		return inTurn(writeUnwrittenDrafts);
+	}).pipe(Effect.uninterruptible);
+
+/** Waits until the drafts kept so far are written. */
+export const draftsWritten = inTurn(Effect.void);

@@ -11,7 +11,7 @@ import { StudioApi } from "./api-clients";
 import { StudioDrawing, StudioRecordIdSchema } from "./contracts";
 import { drawingFromScene, EditableDrawing, isSameDrawing } from "./diagram-drawing";
 import { DownloadDrawing } from "./download-drawing";
-import { deleteDraft, draftKey, writeDraft } from "./drawing-drafts";
+import { draftKey, draftsWritten, keepDrafts } from "./drawing-drafts";
 import { StudioHttpFailure } from "./http-api";
 
 const SaveProgress = UiSchema.TaggedEnum({
@@ -56,17 +56,11 @@ export const DiagramEditorMessage = UiSchema.TaggedEnum({
 	SucceededSave: { revision: StudioRecordIdSchema },
 });
 
-/** Writes one draft, or drops it when there is no drawing. */
-export class KeepDraft extends Command.Service<KeepDraft>()("studio/KeepDraft", {
-	args: { drawing: Schema.NullOr(StudioDrawing), key: Schema.String },
-	// A later run for the same draft waits until the one before it has let go of the database.
-	group: ["key"],
-	mode: "switch",
+// `keepDrafts` does the queueing: a run that waited here would be lost when the page is left.
+export class KeepDrafts extends Command.Service<KeepDrafts>()("studio/KeepDrafts", {
+	args: { drafts: Schema.Record(Schema.String, Schema.NullOr(StudioDrawing)) },
 }) {
-	static readonly layer = this.toLayer(({ drawing, key }) =>
-		// Leaving the page must not cut a write short.
-		Effect.uninterruptible(drawing ? writeDraft(key, drawing) : deleteDraft(key)),
-	);
+	static readonly layer = this.toLayer(({ drafts }) => keepDrafts(drafts));
 }
 
 export class SaveDrawing extends Command.Service<SaveDrawing>()("studio/SaveDrawing", {
@@ -102,9 +96,9 @@ export class SaveDrawing extends Command.Service<SaveDrawing>()("studio/SaveDraw
 }
 
 const ReloadPage = Command.make("ReloadPage", {}, () =>
-	Effect.as(
-		Effect.sync(() => location.reload()),
-		Component.noop,
+	draftsWritten.pipe(
+		Effect.andThen(Effect.sync(() => location.reload())),
+		Effect.as(Component.noop),
 	),
 );
 
@@ -149,11 +143,9 @@ export const DiagramEditor = Html.component({
 			const changed = $.evolve({ latest: drawing });
 			if (latest && isSameDrawing(latest, drawing)) return changed;
 			const isUndone = progress._tag !== "Saving" && isSaved(drawing, saved);
+			const draft = isUndone ? null : drawingFromScene(drawing);
 			return changed.run(
-				KeepDraft.make({
-					drawing: isUndone ? null : drawingFromScene(drawing),
-					key: draftKey($.props.diagramId, revision),
-				}),
+				KeepDrafts.make({ drafts: { [draftKey($.props.diagramId, revision)]: draft } }),
 			);
 		},
 		RequestedSave: ($) => {
@@ -172,25 +164,19 @@ export const DiagramEditor = Html.component({
 			const { latest, progress, saved } = $.model;
 			if (progress._tag !== "Saving") return $.model;
 			const { diagramId } = $.props;
-			const done = $.evolve({
+			const isEditedSince = latest && !isSameDrawing(latest, progress.sent);
+			return $.evolve({
 				progress: SaveProgress.Idle(),
 				saved: { drawing: progress.sent, revision },
-			});
-			const dropCoveredDraft = KeepDraft.make({
-				drawing: null,
-				key: draftKey(diagramId, saved.revision),
-			});
-			// An edit made while saving belongs to the revision the save has just made.
-			return latest && !isSameDrawing(latest, progress.sent)
-				? done
-						.run(
-							KeepDraft.make({
-								drawing: drawingFromScene(latest),
-								key: draftKey(diagramId, revision),
-							}),
-						)
-						.run(dropCoveredDraft)
-				: done.run(dropCoveredDraft);
+			}).run(
+				KeepDrafts.make({
+					drafts: {
+						[draftKey(diagramId, saved.revision)]: null,
+						// An edit made while saving belongs to the revision the save has just made.
+						...(isEditedSince && { [draftKey(diagramId, revision)]: drawingFromScene(latest) }),
+					},
+				}),
+			);
 		},
 		FailedSave: ($, { refusal }) => $.evolve({ progress: SaveProgress.Failed({ refusal }) }),
 		FoundConflict: ($) => $.evolve({ progress: SaveProgress.Conflicted() }),
@@ -211,20 +197,20 @@ export const DiagramEditor = Html.component({
 				latest: drawing,
 				offeredDraft: null,
 				saved: { drawing: "none", revision },
-			})
-				.run(
-					KeepDraft.make({
-						drawing: drawingFromScene(drawing),
-						key: draftKey($.props.diagramId, revision),
-					}),
-				)
-				.run(KeepDraft.make({ drawing: null, key }));
+			}).run(
+				KeepDrafts.make({
+					drafts: {
+						[key]: null,
+						[draftKey($.props.diagramId, revision)]: drawingFromScene(drawing),
+					},
+				}),
+			);
 		},
 		ClickedDiscard: ($) => {
 			const { offeredDraft } = $.model;
 			return offeredDraft
 				? $.evolve({ offeredDraft: null }).run(
-						KeepDraft.make({ drawing: null, key: offeredDraft.key }),
+						KeepDrafts.make({ drafts: { [offeredDraft.key]: null } }),
 					)
 				: $.model;
 		},
