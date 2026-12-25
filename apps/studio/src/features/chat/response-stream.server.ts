@@ -1,4 +1,3 @@
-import "@tanstack/react-start/server-only";
 import type { AnthropicClient } from "@effect/ai-anthropic";
 import { Result, Schema, Stream } from "effect";
 

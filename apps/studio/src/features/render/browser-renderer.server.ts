@@ -1,5 +1,3 @@
-import "@tanstack/react-start/server-only";
-
 import type { PngRenderer } from "@sketchi/diagrams/build";
 import { recordMetric, TelemetryCorrelation } from "@sketchi/observability";
 import { Clock, Effect, Metric, Option, Schema } from "effect";

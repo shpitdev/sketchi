@@ -2,7 +2,6 @@ import type { AgUiSchema } from "effect/ai";
 import { Allow, parse } from "partial-json";
 import { isFailedToolResult, messageText } from "./studio-chat-request";
 
-export type ChatStatus = "ready" | "submitted" | "streaming" | "error";
 interface ChatToolPart {
 	readonly type: `tool-${string}`;
 	readonly toolCallId: string;

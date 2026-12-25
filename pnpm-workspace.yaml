@@ -9,7 +9,6 @@ catalog:
   effect: 4.2.2
   "@effect/ai-openai": 4.2.2
   "@effect/sql-d1": 4.2.2
-  "@effect/atom-react": 4.2.2
   "@effect/platform-browser": 4.2.2
   "@effect/ai-anthropic": 4.2.2
   "@effect/ai-openai-compat": 4.2.2
@@ -50,10 +49,3 @@ allowBuilds:
   sharp: true
   unrs-resolver: true
   workerd: true
-permissions:
-  "@tanstack/react-hotkeys":
-    skills: false
-  "@tanstack/react-router":
-    skills: false
-  "@tanstack/react-start":
-    skills: false

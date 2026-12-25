@@ -1,11 +1,10 @@
 import { Effect, String as Str } from "effect";
 
-import handler from "@tanstack/react-start/server-entry";
-
 export { CodeModePngRenderer } from "./features/render/png-renderer-object.server";
 export { IconDrawBudget } from "./features/icons/budget-object.server";
 export { ClientRateLimit } from "@sketchi/community-icons/client-limit-object";
 
+import { servePage } from "./app/page-server";
 import { handleSketchiMcpRequest } from "./features/mcp/mcp.server";
 import type { StudioRequestBoundary } from "./server/runtime.server";
 import type { StudioEnv } from "./server/studio-env.server";
@@ -43,6 +42,6 @@ export default {
 		if (pathname === "/mcp") return handleSketchiMcpRequest(request, env, waitUntil);
 		if (Str.startsWith("/api/v1/")(pathname) || Str.startsWith("/api/studio/")(pathname))
 			return serveApi(pathname, { env, request, platform: { waitUntilPromise: waitUntil } });
-		return handler.fetch(request);
+		return servePage(request);
 	},
 };

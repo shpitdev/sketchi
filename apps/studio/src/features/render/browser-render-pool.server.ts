@@ -1,5 +1,3 @@
-import "@tanstack/react-start/server-only";
-
 import type { Browser, BrowserWorker, Page } from "@cloudflare/playwright";
 import type { IconImagingJob, IconImagingResult } from "@sketchi/icon-draw";
 import { recordMetric } from "@sketchi/observability";

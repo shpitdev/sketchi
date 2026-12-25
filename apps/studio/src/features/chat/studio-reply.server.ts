@@ -1,4 +1,3 @@
-import "@tanstack/react-start/server-only";
 import type { BuildIssue } from "@sketchi/diagrams/build/build-issue";
 import { familyForType } from "@sketchi/diagrams/family-registry";
 import { Effect, Stream } from "effect";

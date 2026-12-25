@@ -1,4 +1,3 @@
-import "@tanstack/react-start/server-only";
 import {
 	type ErCardinality,
 	type ErDiagram,

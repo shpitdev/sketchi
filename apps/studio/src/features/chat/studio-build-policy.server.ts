@@ -18,8 +18,6 @@ import { drawnAsRequested } from "@sketchi/diagrams/families/flowchart/coverage/
 import { type DiagramFamily } from "@sketchi/diagrams/family-registry";
 import { normalizeFlowchartSpec } from "@sketchi/diagrams/families/flowchart/document/normalize-spec";
 import { cleanToolString } from "@sketchi/diagrams/tool-text";
-import "@tanstack/react-start/server-only";
-
 import { type BuildRejection, normalizeIconSlug } from "@sketchi/diagrams/build";
 import { type BuildIssue } from "@sketchi/diagrams/build/build-issue";
 import {

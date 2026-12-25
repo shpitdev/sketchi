@@ -1,6 +1,5 @@
 import { docsForTopic, formatTopicDocs, searchCatalog } from "@sketchi/diagrams/code-mode";
 import { Schema } from "effect";
-import "@tanstack/react-start/server-only";
 import { studioCodeMode } from "./studio-operations.server";
 const CodeModeDocsTopicContract = Schema.Literals(studioCodeMode.topics).annotate({
 	default: "overview",

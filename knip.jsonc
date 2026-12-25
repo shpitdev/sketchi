@@ -6,7 +6,6 @@
 	"include": ["exports", "nsExports", "types", "nsTypes"],
 	"nx": false,
 	"vitest": false,
-	"ignore": ["**/routeTree.gen.ts", "apps/studio/src/components/ai-elements/**"],
 	// Tool configs and stories export what their runner reads.
 	"ignoreIssues": {
 		"**/{vite,vitest}*.config.{ts,mts}": ["exports"],
@@ -37,7 +36,6 @@
 		"apps/*": {
 			"entry": [
 				"src/worker-entry.ts",
-				"src/routes/**/*.{ts,tsx}",
 				"scripts/*.ts",
 				"src/**/*.test.{ts,tsx}",
 				"tests/**/*.test.ts",

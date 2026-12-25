@@ -2,7 +2,6 @@ import { Order as Ord, Array as Arr, Effect, Schema, Context } from "effect";
 import { Tool, Toolkit, Prompt } from "effect/ai";
 import { families, familyForType, type DiagramFamily } from "@sketchi/diagrams/family-registry";
 import { type OfferedLogo } from "@sketchi/diagram-generation/offered-logos";
-import "@tanstack/react-start/server-only";
 import { buildResponse, buildFamily } from "@sketchi/diagrams/build";
 import type { BuildIssue } from "@sketchi/diagrams/build/build-issue";
 import type { ErDiagram } from "@sketchi/diagrams/families/er/document";

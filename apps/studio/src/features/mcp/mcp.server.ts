@@ -1,5 +1,3 @@
-import "@tanstack/react-start/server-only";
-
 import { serveStatelessMcp } from "@sketchi/cloudflare/mcp-http";
 import { ArtifactStorage, BuildRuntimeEnvironment } from "@sketchi/diagrams/build";
 import { Context, Effect, Layer } from "effect";

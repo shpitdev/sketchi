@@ -11,7 +11,6 @@ import {
 	pipe,
 	Scope,
 } from "effect";
-import "@tanstack/react-start/server-only";
 import { type ArtifactStorage, type BuildRuntimeEnvironment } from "@sketchi/diagrams/build";
 import {
 	makeWorkersTelemetryLayer,

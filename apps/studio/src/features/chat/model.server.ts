@@ -1,4 +1,3 @@
-import "@tanstack/react-start/server-only";
 import { AnthropicClient, AnthropicLanguageModel } from "@effect/ai-anthropic";
 import { Context, Duration, Effect, Layer, Schema, Stream } from "effect";
 import { AiError, type LanguageModel } from "effect/ai";

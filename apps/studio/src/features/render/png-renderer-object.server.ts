@@ -1,5 +1,3 @@
-import "@tanstack/react-start/server-only";
-
 import { DurableObject } from "cloudflare:workers";
 import {
 	makeWorkersTelemetryLayer,

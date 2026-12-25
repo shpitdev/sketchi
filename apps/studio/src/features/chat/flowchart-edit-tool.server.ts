@@ -1,4 +1,3 @@
-import "@tanstack/react-start/server-only";
 import { ArtifactStorage, type BuildRejection } from "@sketchi/diagrams/build";
 import type { BuildIssue } from "@sketchi/diagrams/build/build-issue";
 import { formatContractSchemaError, inputIssues } from "@sketchi/diagrams/build/request-issues";

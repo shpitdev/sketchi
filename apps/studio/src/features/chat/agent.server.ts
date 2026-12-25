@@ -1,4 +1,3 @@
-import "@tanstack/react-start/server-only";
 import { requestedWorkflow } from "@sketchi/diagrams/families/flowchart/coverage/requested-workflow";
 import { normalizeEr } from "@sketchi/diagrams/families/er/document";
 import { FlowchartDocumentSchema } from "@sketchi/diagrams/families/flowchart/document/document-schemas";

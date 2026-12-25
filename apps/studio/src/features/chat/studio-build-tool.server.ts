@@ -1,6 +1,4 @@
 import { type FamilyBuildOperation } from "@sketchi/diagrams/family-registry";
-import "@tanstack/react-start/server-only";
-
 import { type BuildOptions } from "@sketchi/diagrams/build/artifact-delivery";
 import { type BuildIssue } from "@sketchi/diagrams/build/build-issue";
 import {

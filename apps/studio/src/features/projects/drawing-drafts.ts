@@ -4,8 +4,7 @@ import {
 	IndexedDbTable,
 	IndexedDbVersion,
 } from "@effect/platform-browser";
-import { Effect, Layer, Stream, String as Str } from "effect";
-import { Atom } from "effect/reactivity";
+import { Effect, Layer, String as Str } from "effect";
 import { StudioDrawing } from "./contracts";
 
 // Version 1, out-of-line keys, and structured drawing values are the deployed
@@ -26,9 +25,7 @@ const bestEffort = <A, E>(effect: Effect.Effect<A, E, IndexedDbDatabase.IndexedD
 	);
 
 /** A draft belongs to the drawing revision it was edited from. */
-function drawingDraftKey(diagramId: string, revision: string): string {
-	return `diagram:${diagramId}@${revision}`;
-}
+export const draftKey = (diagramId: string, revision: string) => `diagram:${diagramId}@${revision}`;
 
 interface OlderDrawingDraft {
 	readonly drawing: StudioDrawing;
@@ -42,7 +39,7 @@ export const readDrawingDrafts = (diagramId: string, revision: string) =>
 			const query = yield* DraftDatabase;
 			// Drafts written before revisions use the bare key; they are offered as older.
 			const base = `diagram:${diagramId}`;
-			const current = drawingDraftKey(diagramId, revision);
+			const current = draftKey(diagramId, revision);
 			// The draft table declares no key type, so its keys are matched here.
 			const rows = yield* query.from("drawing-drafts").select();
 			let draft: StudioDrawing | undefined;
@@ -56,7 +53,7 @@ export const readDrawingDrafts = (diagramId: string, revision: string) =>
 		}),
 	).pipe(Effect.map((drafts) => drafts ?? { draft: undefined, older: undefined }));
 
-const deleteDraftAt = (key: string) =>
+export const deleteDraft = (key: string) =>
 	bestEffort(
 		Effect.gen(function* () {
 			const query = yield* DraftDatabase;
@@ -68,37 +65,13 @@ const deleteDraftAt = (key: string) =>
 		}),
 	);
 
-export const deleteDrawingDraft = (diagramId: string, revision: string) =>
-	deleteDraftAt(drawingDraftKey(diagramId, revision));
-
-export const discardedDrawingDraft = Atom.fn((key: string) =>
-	Stream.fromEffect(deleteDraftAt(key)),
-).pipe(Atom.setIdleTTL(0), Atom.withServerValueInitial);
-
-/** Native mutation replacement interrupts the preceding transaction. Clear uses
- * that same owner; withTransaction awaits commit instead of request success. */
-export const drawingDraft = Atom.family((diagramId: string) =>
-	Atom.fn(
-		({
-			drawing,
-			revision,
-		}: {
-			readonly drawing: StudioDrawing | undefined;
-			readonly revision: string;
-		}) =>
-			Stream.fromEffect(
-				bestEffort(
-					Effect.gen(function* () {
-						const query = yield* DraftDatabase;
-						const drafts = query.from("drawing-drafts");
-						const key = drawingDraftKey(diagramId, revision);
-						yield* (
-							drawing === undefined
-								? drafts.delete().equals(key)
-								: drafts.upsert({ ...drawing, key })
-						).pipe(query.withTransaction({ tables: ["drawing-drafts"], mode: "readwrite" }));
-					}),
-				),
-			),
-	).pipe(Atom.setIdleTTL(0), Atom.withServerValueInitial),
-);
+export const writeDraft = (key: string, drawing: StudioDrawing) =>
+	bestEffort(
+		Effect.gen(function* () {
+			const query = yield* DraftDatabase;
+			yield* query
+				.from("drawing-drafts")
+				.upsert({ ...drawing, key })
+				.pipe(query.withTransaction({ tables: ["drawing-drafts"], mode: "readwrite" }));
+		}),
+	);

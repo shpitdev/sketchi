@@ -1,5 +1,3 @@
-import "@tanstack/react-start/server-only";
-
 import { SpanContent } from "@sketchi/observability";
 import { ByteSize, Effect, Result, Schema } from "effect";
 import { HttpIncomingMessage, type HttpServerRequest } from "effect/http";

@@ -17,15 +17,13 @@
 	// upstream code, a raw artifact, or prose. The comments below are the inventory.
 	"ignorePatterns": [
 		// Generated
-		"**/routeTree.gen.ts",
 		"**/CHANGELOG.md",
 		"pnpm-lock.yaml",
 		"packages/icons/catalog/src/generated/**",
 		"packages/diagrams/src/code-mode/declarations/*.generated.ts",
 		// Byte-exact fixtures and frozen compatibility corpora
 		"apps/studio/src/features/build/tests/fixtures/**",
-		// Vendored shadcn and AI Elements registry components
-		"apps/studio/src/components/ai-elements/**",
+		// Vendored shadcn registry components
 		"packages/ui/src/components/**",
 		// Raw pipeline artifacts, and state that editor and agent tools rewrite
 		"packages/icons/catalog/pipeline-output/**",
