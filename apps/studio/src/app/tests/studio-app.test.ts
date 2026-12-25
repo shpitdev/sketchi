@@ -100,15 +100,18 @@ const provideBrowser = (api: ReturnType<typeof fakeApi>) =>
 		).pipe(Layer.provideMerge(TestHost.layer())),
 	);
 
-/** Storage as an earlier visit left it, with a draft made from an older revision. */
-const storeOlderDraft = Effect.callback<IDBDatabase>((resume) => {
-	const request = indexedDB.open("sketchi-studio", 1);
-	request.onupgradeneeded = () => {
-		const drafts = request.result.createObjectStore("drawing-drafts");
-		drafts.put(drawingOf("Older"), "diagram:dia_test@rev_older");
-	};
-	request.onsuccess = () => resume(Effect.succeed(request.result));
-});
+/** Stores a draft as an earlier visit or another tab does. */
+const storeDraft = (text: string, revision: string) =>
+	Effect.callback<IDBDatabase>((resume) => {
+		const request = indexedDB.open("sketchi-studio", 1);
+		request.onupgradeneeded = () => request.result.createObjectStore("drawing-drafts");
+		request.onsuccess = () => {
+			const storage = request.result;
+			const storing = storage.transaction("drawing-drafts", "readwrite");
+			storing.objectStore("drawing-drafts").put(drawingOf(text), `diagram:dia_test@${revision}`);
+			storing.oncomplete = () => resume(Effect.succeed(storage));
+		};
+	});
 
 /** Makes all other work on the drafts wait until the function it returns is called. */
 function blockDrafts(storage: IDBDatabase) {
@@ -175,7 +178,7 @@ it.effect.each([
 ])("keeps $draft when the editor is left while storage is slow", ({ edit, saved }) => {
 	const api = fakeApi();
 	return Effect.gen(function* () {
-		const storage = yield* storeOlderDraft;
+		const storage = yield* storeDraft("Older", "rev_older");
 		const editor = yield* openEditor;
 		const unblock = blockDrafts(storage);
 		yield* edit(editor);
@@ -192,7 +195,7 @@ it.effect.each([
 it.effect("keeps an older draft when storage refuses to write the restored one", () => {
 	const api = fakeApi();
 	return Effect.gen(function* () {
-		yield* storeOlderDraft;
+		yield* storeDraft("Older", "rev_older");
 		const editor = yield* openEditor;
 		vi.spyOn(IDBObjectStore.prototype, "put").mockImplementationOnce(() => {
 			throw new DOMException("Storage is full.", "QuotaExceededError");
@@ -203,5 +206,25 @@ it.effect("keeps an older draft when storage refuses to write the restored one",
 		yield* editor.restore;
 		yield* editor.save;
 		expect(api.saves).toMatchObject([{ drawing: { elements: [{ text: "Older" }] } }]);
+	}).pipe(provideBrowser(api));
+});
+
+it.effect("keeps the draft another tab stored when an earlier save succeeds", () => {
+	const api = fakeApi();
+	return Effect.gen(function* () {
+		const editor = yield* openEditor;
+		yield* editor.nudge;
+		yield* everythingSettles;
+		yield* storeDraft("Other tab", "rev_first");
+		api.stored.revision = "rev_second";
+		yield* editor.save;
+		yield* editor.view;
+		yield* editor.back;
+		yield* editor.restore;
+		yield* editor.save;
+		expect(api.saves).toMatchObject([
+			{ drawing: { elements: [{ text: "First", x: 5 }] }, openedRevision: "rev_first" },
+			{ drawing: { elements: [{ text: "Other tab" }] }, openedRevision: "rev_second" },
+		]);
 	}).pipe(provideBrowser(api));
 });

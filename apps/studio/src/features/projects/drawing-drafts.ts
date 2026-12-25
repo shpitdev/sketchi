@@ -4,7 +4,7 @@ import {
 	IndexedDbTable,
 	IndexedDbVersion,
 } from "@effect/platform-browser";
-import { Effect, Layer, Record, Semaphore, String as Str } from "effect";
+import { Effect, Equal, Layer, Record, Semaphore, String as Str } from "effect";
 import { StudioDrawing } from "./contracts";
 
 // Version 1, out-of-line keys, and structured drawing values are the deployed
@@ -35,6 +35,9 @@ interface OlderDrawingDraft {
 // Turns are shared by the whole tab, so a page also finds what the page before it is still writing.
 const inTurn = Semaphore.withPermit(Semaphore.makeUnsafe(1));
 const unwrittenDrafts = new Map<string, StudioDrawing | null>();
+// What this tab last read or stored. Tabs share the draft of a revision, so the one stored now may be
+// another tab's.
+const seenDrafts = new Map<string, StudioDrawing>();
 
 /** Reads the draft for `revision`, and any draft left from an older revision. */
 export const readDrawingDrafts = (diagramId: string, revision: string) =>
@@ -53,6 +56,8 @@ export const readDrawingDrafts = (diagramId: string, revision: string) =>
 				if (key === current) draft = drawing;
 				else if (key === base || Str.startsWith(key, `${base}@`)) older ??= { drawing, key };
 			}
+			if (draft) seenDrafts.set(current, draft);
+			if (older) seenDrafts.set(older.key, older.drawing);
 			return { draft, older };
 		}),
 	).pipe(
@@ -71,16 +76,26 @@ const writeUnwrittenDrafts = Effect.suspend(() => {
 			yield* Effect.forEach(
 				drafts,
 				([key, drawing]) =>
-					drawing ? table.upsert({ ...drawing, key }) : table.delete().equals(key),
+					drawing
+						? table.upsert({ ...drawing, key })
+						: table
+								.delete()
+								.equals(key)
+								.filter((stored) => Equal.equals(stored, seenDrafts.get(key))),
 				{ discard: true },
 			).pipe(query.withTransaction({ tables: ["drawing-drafts"], mode: "readwrite" }));
+			for (const [key, drawing] of drafts) {
+				if (drawing) seenDrafts.set(key, drawing);
+				else seenDrafts.delete(key);
+			}
 		}),
 	);
 });
 
 /**
  * Stores each draft, or drops it when it is null, even if the page is left meanwhile. All of them
- * change or none does, so a draft is never dropped before the one that replaces it is stored.
+ * change or none does, so a draft is never dropped before the one that replaces it is stored. One
+ * that another tab has stored since is never dropped.
  */
 export const keepDrafts = (drafts: Readonly<Record<string, StudioDrawing | null>>) =>
 	Effect.suspend(() => {
