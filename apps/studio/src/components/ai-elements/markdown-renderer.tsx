@@ -1,19 +1,14 @@
-import { useAtom } from "@effect/atom-react";
-import { Icon } from "@sketchi/ui/components/icon";
-import { copyText } from "@sketchi/ui/lib/browser-actions";
-import { Effect, Option } from "effect";
-import { AsyncResult, Atom } from "effect/reactivity";
+import { Option } from "effect";
 import type { Markdown } from "effect/ui/html";
 
 import { parseChatMarkdown } from "@/features/chat/chat-markdown";
+import { codeActions, connectMarkdownActions } from "@/features/chat/markdown-actions";
 
-const copiedCode = Atom.fn((code: string) =>
-  Effect.as(Effect.tryPromise(() => copyText(code)), code)
-);
+const connectActions = (reply: HTMLDivElement) => connectMarkdownActions(reply);
 
 export function MarkdownRenderer({ children }: { children: string }) {
   return (
-    <div className="studio__markdown">
+    <div className="studio__markdown" ref={connectActions}>
       <Blocks nodes={parseChatMarkdown(children).blocks} />
     </div>
   );
@@ -40,7 +35,15 @@ function Block({ node }: { node: Markdown.Block }) {
         </p>
       );
     case "CodeBlock":
-      return <CodeBlock node={node} />;
+      return (
+        <div className="studio__code">
+          <span>{Option.getOrNull(node.language)}</span>
+          <Actions labels={codeActions} />
+          <pre>
+            <code>{node.value}</code>
+          </pre>
+        </div>
+      );
     case "List": {
       const items = node.items.map((item, index) => (
         <li key={index}>
@@ -89,24 +92,10 @@ function Block({ node }: { node: Markdown.Block }) {
   }
 }
 
-function CodeBlock({ node }: { node: Markdown.CodeBlock }) {
-  const [copied, copy] = useAtom(copiedCode);
-  const isCopied = AsyncResult.isSuccess(copied) && copied.value === node.value;
-  return (
-    <div className="studio__code">
-      <span>{Option.getOrNull(node.language)}</span>
-      <button
-        aria-label={isCopied ? "Copied" : "Copy code"}
-        onClick={() => copy(node.value)}
-        type="button"
-      >
-        <Icon name={isCopied ? "check" : "copy"} size={16} />
-      </button>
-      <pre>
-        <code>{node.value}</code>
-      </pre>
-    </div>
-  );
+function Actions({ labels }: { labels: Record<string, string> }) {
+  return Object.entries(labels).map(([action, label]) => (
+    <button aria-label={label} data-action={action} key={action} title={label} type="button" />
+  ));
 }
 
 const textAlign = { None: undefined, Left: "left", Center: "center", Right: "right" } as const;

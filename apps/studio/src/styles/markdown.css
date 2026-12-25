@@ -120,25 +120,6 @@
 	padding-inline-start: 12px;
 }
 
-.studio__code > button {
-	appearance: none;
-	background: none;
-	block-size: 32px;
-	border: 0;
-	border-radius: var(--r-sm);
-	color: var(--ink-2);
-	cursor: pointer;
-	display: grid;
-	inline-size: 32px;
-	padding: 0;
-	place-items: center;
-}
-
-.studio__code > button:hover {
-	background: var(--accent-wash);
-	color: var(--accent-ink);
-}
-
 .studio__code > pre {
 	font-size: 13px;
 	grid-column: 1 / -1;
@@ -170,6 +151,47 @@
 
 .studio__table tbody tr {
 	border-top: 1px solid var(--line);
+}
+
+.studio__markdown [data-action] {
+	appearance: none;
+	background: none;
+	block-size: 32px;
+	border: 0;
+	border-radius: var(--r-sm);
+	color: var(--ink-2);
+	cursor: pointer;
+	display: grid;
+	inline-size: 32px;
+	padding: 0;
+	place-items: center;
+}
+
+.studio__markdown [data-action]:hover {
+	background: var(--accent-wash);
+	color: var(--accent-ink);
+}
+
+.studio__markdown [data-action]::before {
+	background: currentColor;
+	block-size: 16px;
+	content: "";
+	inline-size: 16px;
+	mask: center / contain no-repeat;
+}
+
+.studio__markdown [data-action="copy"]::before {
+	mask-image: url("../../../../packages/ui/icons/copy.svg");
+}
+
+.studio__markdown [data-copied]::before {
+	mask-image: url("../../../../packages/ui/icons/check.svg");
+}
+
+@media (forced-colors: active) {
+	.studio__markdown [data-action]::before {
+		background: ButtonText;
+	}
 }
 
 /* The reply clips at its edges, so an outer focus ring would lose its sides. */
