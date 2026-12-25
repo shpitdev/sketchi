@@ -40,7 +40,8 @@ async function bundle(input, options) {
 	try {
 		const { output } = await build.write({
 			dir: dist,
-			entryFileNames: "index.js",
+			entryFileNames: "[name].js",
+			chunkFileNames: "[name].js",
 			format: "es",
 			paths,
 		});
@@ -52,9 +53,11 @@ async function bundle(input, options) {
 
 async function writeThirdPartyNotices(chunks) {
 	const sections = new Set(["# Third-party notices"]);
+	const emitted = new Set(chunks.map(({ fileName }) => fileName));
 	for (const chunk of chunks) {
 		if (chunk.type !== "chunk") throw new Error(`Review the license for ${chunk.fileName}`);
 		for (const imported of [...chunk.imports, ...chunk.dynamicImports]) {
+			if (emitted.has(imported)) continue;
 			if (!external(imported) || imported.startsWith("@sketchi/")) {
 				throw new Error(`Unexpected published import ${imported}`);
 			}
@@ -85,11 +88,15 @@ async function writeThirdPartyNotices(chunks) {
 
 await rm(dist, { force: true, recursive: true });
 await mkdir(dist, { recursive: true });
-const js = await bundle(resolve(editor, "src/index.ts"), {
+const entries = (folder, extension) =>
+	Object.fromEntries(
+		["index", "dom"].map((name) => [name, resolve(editor, folder, name + extension)]),
+	);
+const js = await bundle(entries("src", ".ts"), {
 	platform: "browser",
 	transform: { jsx: "react-jsx" },
 });
-const declarations = await bundle(resolve(editor, "dist/index.d.ts"), {
+const declarations = await bundle(entries("dist", ".d.ts"), {
 	plugins: [dts({ dtsOnly: true, tsconfig: false, resolver: "tsc" })],
 });
 await writeThirdPartyNotices([...js, ...declarations]);
@@ -97,7 +104,7 @@ await writeThirdPartyNotices([...js, ...declarations]);
 const manifest = {
 	name: packageName,
 	version: workspaceManifest.version,
-	description: "Embed an editable Sketchi canvas in a React app.",
+	description: "Embed an editable Sketchi canvas in a React app or any web page.",
 	keywords: [
 		"diagram",
 		"diagram-editor",
@@ -119,10 +126,18 @@ const manifest = {
 	sideEffects: ["**/*.css"],
 	exports: {
 		".": { types: "./index.d.ts", default: "./index.js" },
+		"./dom": { types: "./dom.d.ts", default: "./dom.js" },
 		"./styles.css": { types: "./styles.d.ts", default: "./styles.css" },
 	},
-	files: ["index.js", "index.d.ts", "styles.d.ts", "styles.css", "fonts", "THIRD-PARTY-NOTICES.md"],
+	files: [
+		...[...js, ...declarations].map(({ fileName }) => fileName),
+		"styles.d.ts",
+		"styles.css",
+		"fonts",
+		"THIRD-PARTY-NOTICES.md",
+	],
 	peerDependencies: peers,
+	peerDependenciesMeta: { react: { optional: true }, "react-dom": { optional: true } },
 	publishConfig: { access: "public" },
 };
 await writeFile(resolve(dist, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
