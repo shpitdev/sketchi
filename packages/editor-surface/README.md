@@ -4,21 +4,66 @@
 
 <h1 align="center">Sketchi Editor</h1>
 
-`@shpitdev/sketchi-editor` embeds an editor for Excalidraw drawings in a web page. It uses the host's copies of Effect 4.2 and `@shpitdev/sketchi`, and the React component also uses React and React DOM 19.2 or later. Pages that mount it [without React](#mount-it-without-react) can leave React out. The editor draws scenes itself and does not need Excalidraw.
+`@shpitdev/sketchi-editor` embeds an editable Excalidraw canvas in a web page without Excalidraw itself. Mount it from `@shpitdev/sketchi-editor/dom` in any page, or render `DrawingEditor` in React.
 
-## Serve the fonts
+## Install
 
-Copy `node_modules/@shpitdev/sketchi-editor/fonts/` into your app's public directory as `fonts/`, keeping the family subdirectories and their licenses intact. It holds Excalifont, Cascadia Code and Liberation Sans, the fonts drawings are written in.
+```sh
+npm install @shpitdev/sketchi-editor @shpitdev/sketchi effect@~4.2.2
+```
 
-The editor reads `<asset path>/fonts/<Family>/<file>.woff2`. The asset path is `window.EXCALIDRAW_ASSET_PATH`, or `/` when unset. To use another base URL, set it to the URL **above** `fonts/` (for example, `/assets/sketchi/`) before the first editor mounts. Without the fonts, text falls back to the browser's own.
+| Peer | Range | Needed for |
+| --- | --- | --- |
+| `@shpitdev/sketchi` | `^0.2.0` | Both entry points |
+| `effect` | `~4.2.2` | Both entry points |
+| `react`, `react-dom` | `^19.2.0` | `DrawingEditor` only, optional |
 
-## Read edits from the canvas
+Install React and React DOM only if you use the `DrawingEditor` component.
 
-Import the editor's stylesheet once. Pass the decoded Excalidraw scene and the stored flowchart's `spec` to the editor.
+Import `@shpitdev/sketchi-editor/styles.css` once. Then copy the fonts to the folder your site serves at its root, such as Vite's `public/`. The command is safe to repeat.
 
-Each callback reports the current difference from that spec, not the latest action. An empty `edits` array clears earlier changes when a user reverts them. Keep `unrecognizedElements` if you want to preserve additions such as freehand strokes, and deduplicate repeated results in your host before updating state or saving.
+```sh
+mkdir -p public/fonts
+cp -R node_modules/@shpitdev/sketchi-editor/fonts/. public/fonts/
+```
 
-Fields and element types the editor does not know are kept as they are. It refuses links that run code and files that are not images, and says so on the canvas.
+The editor loads them from `/fonts/`. To serve them elsewhere, set `window.EXCALIDRAW_ASSET_PATH` to the URL above `fonts/`, such as `/assets/sketchi/`, before the first editor mounts. Without the fonts, text falls back to the browser's own.
+
+## Mount it in any page
+
+`/dom` has no React dependency, so plain pages and Effect UI apps call it directly.
+
+```ts
+import { type DrawingEditorOptions, mountDrawingEditor } from "@shpitdev/sketchi-editor/dom";
+import "@shpitdev/sketchi-editor/styles.css";
+
+type Scene = DrawingEditorOptions["scene"];
+
+export function openDrawing(element: HTMLElement, scene: Scene, onChange: (scene: Scene) => void) {
+  const editor = mountDrawingEditor(element, { title: "Drawing", scene, onSceneChange: onChange });
+  return editor.close;
+}
+```
+
+To open a blank canvas, add an element to your page and pass an empty scene.
+
+```html
+<div id="editor"></div>
+```
+
+```ts
+const close = openDrawing(
+  document.getElementById("editor")!,
+  { appState: {}, elements: [], files: {} },
+  (scene) => console.log(scene.elements.length),
+);
+```
+
+Call `close()` before the element leaves the page or before you open another drawing in it. It stops the editor and removes everything it added. `mountDrawingEditor` also returns `update`, which takes the full options again and keeps the user's edits and undo history.
+
+## Render it in React
+
+`DrawingEditor` takes the same options plus `revision`, and closes when it unmounts. This example turns each change into edits to a Sketchi flowchart.
 
 ```tsx
 import { DrawingEditor, type DrawingEditorProps } from "@shpitdev/sketchi-editor";
@@ -47,34 +92,52 @@ export function FlowchartEditor({
 }
 ```
 
-## Mount it without React
+## Show a new scene
 
-`@shpitdev/sketchi-editor/dom` takes the same options as `DrawingEditor` except `revision`. `mountDrawingEditor` adds the editor to the element you pass and returns two functions. `update` takes the full options again. A settings change keeps the user's edits and undo history. A new `scene` is read only when `followsScene` is set, and showing it replaces those edits and their history. `openingCamera` is read only on mount. To open another drawing, `close` the editor, which removes what it added, and mount it again.
+The editor reads `scene` when it mounts and ignores later values, unless one of these applies.
+
+- A new `revision` in React, or `close` and mount again in a page, opens the current `scene` with a fresh undo history.
+- With `followsScene`, each new `scene` passed as a prop or to `update` replaces the drawing in place and drops the user's edits and history. Use it for drawings people watch. Do not pass scenes from `onSceneChange` back into it.
+
+## Read changes
+
+`onSceneChange` receives the whole scene after every change, including pans, zooms and selection changes, so compare or debounce before you save. Its `appState` records the viewport and selection, but reopening the scene fits the whole drawing and does not restore them.
+
+To keep every change, save the whole scene with `onSceneChange: (scene) => localStorage.setItem("drawing", JSON.stringify(scene))`. Flowchart edits and `unrecognizedElements` can leave out visual changes. The callback also fires when the editor first fits the drawing, so reopen the saved scene rather than a blank one, or the blank scene replaces it.
+
+For a Sketchi flowchart, `flowchartEditsFromExcalidraw(spec, elements)` returns `edits` and `unrecognizedElements`. `edits` is the whole difference from `spec`, not the latest action. When it is empty, there are no recognized changes, even if the editor fitted the drawing or the user drew freehand. Clear any pending edits then and skip `editFlowchart`. Otherwise apply them with `editFlowchart({ artifactId, edits })`. `unrecognizedElements` holds what the flowchart cannot express, such as freehand strokes.
+
+The editor keeps fields and element types it does not know. It refuses links that run code and files that are not images, and says so on the canvas.
+
+## Options
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `title` | required | Names the canvas for screen readers and downloaded files |
+| `scene` | required | The Excalidraw scene to open |
+| `onSceneChange` | none | Called with the whole scene after each change |
+| `theme` | `"light"` | `"light"` or `"dark"` |
+| `viewModeEnabled` | `false` | Makes the canvas read-only |
+| `zenModeEnabled` | `true` | Hides the undo, download and zoom bars |
+| `followsScene` | `false` | Replaces the drawing with each new `scene` |
+| `openingCamera` | none | `{ x, y, zoom }` to open at before easing to the whole drawing, read on mount |
+| `revision` | `"scene"` | React only. A new value remounts the editor |
+
+## Get a scene
+
+Check a scene read from a file with `ExcalidrawScene` from `@shpitdev/sketchi/drawing/excalidraw`.
 
 ```ts
-import { type DrawingEditorOptions, mountDrawingEditor } from "@shpitdev/sketchi-editor/dom";
-import "@shpitdev/sketchi-editor/styles.css";
+import { ExcalidrawScene } from "@shpitdev/sketchi/drawing/excalidraw";
+import { Schema } from "effect";
 
-type Scene = DrawingEditorOptions["scene"];
-
-export function openDrawing(element: HTMLElement, scene: Scene, onSave: (scene: Scene) => void) {
-  const darkMode = matchMedia("(prefers-color-scheme: dark)");
-  const options = (): DrawingEditorOptions => ({
-    title: "Order flow",
-    scene,
-    theme: darkMode.matches ? "dark" : "light",
-    onSceneChange: onSave,
-  });
-  const editor = mountDrawingEditor(element, options());
-  const followTheme = () => editor.update(options());
-  darkMode.addEventListener("change", followTheme);
-  return () => {
-    darkMode.removeEventListener("change", followTheme);
-    editor.close();
-  };
+export async function sceneFromFile(file: File) {
+  return Schema.decodeUnknownSync(ExcalidrawScene)(JSON.parse(await file.text()));
 }
 ```
 
-The local gate packs both packages and installs them in a fresh React app and in a page without React. It type-checks and builds each with Vite. The browser interaction check is run separately.
+For a Sketchi flowchart, build it as the [`@shpitdev/sketchi` README](https://www.npmjs.com/package/@shpitdev/sketchi) shows and call `getArtifact` with `inline: true`. A successful call returns `inline` as an object. Decode the `format: "excalidraw"` result with `ExcalidrawScene` for the scene, and the `format: "document"` result with `StoredFlowchartDocumentSchema`, whose `spec` goes to `flowchartEditsFromExcalidraw`.
 
-MIT licensed. See the package's third-party notices for bundled code.
+The repository's local gate packs this package and `@shpitdev/sketchi`, installs them in a React app on React 19.2.0 and in a page without React, and type-checks and builds the first `ts` and `tsx` examples with Vite.
+
+MIT licensed. See `THIRD-PARTY-NOTICES.md` in the package for bundled code and fonts.
