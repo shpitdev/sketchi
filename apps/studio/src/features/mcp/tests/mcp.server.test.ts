@@ -327,6 +327,11 @@ describe("execute delivery", () => {
 			`async () => { await ${releaseFlow}; return { toJSON() { throw "no icon"; } }; }`,
 			/not JSON: no icon\. Await/,
 		],
+		[
+			"two keys cut inside an emoji",
+			`async () => { await ${releaseFlow}; return { by: { ["🎉".slice(0, 1)]: 1, ["😀".slice(0, 1)]: 2 } }; }`,
+			/not JSON: its key "\ufffd" holds half an emoji/,
+		],
 	])("answers %s with an error and keeps the build's receipt", async (_name, code, error) => {
 		const { result, usage } = await callExecute(code);
 		expect(result.structuredContent).toMatchObject({
@@ -344,16 +349,22 @@ describe("execute delivery", () => {
 		const { result, logged } = await callExecute(`async () => {
 			const half = "Ship 🎉".slice(0, 6);
 			console.log(half);
-			const rejected = await sketchi.buildJourneyMap({
+			await sketchi.buildJourneyMap({
 				spec: { title: "Launch", stages: [{ label: "Plan", steps: [{ label: "${cutLabel}", score: 3 }] }] },
 			});
-			return { [half]: half, whole: "Ship 🎉", rejected: rejected.ok };
+			await sketchi.buildFlowchart({
+				spec: { title: "Ids", nodes: { ["🎉".slice(0, 1)]: "A", ["😀".slice(0, 1)]: "B" }, edges: [] },
+			});
+			return { cut: half, whole: "Ship 🎉" };
 		}`);
 		expect(result.structuredContent).toMatchObject({
 			ok: true,
-			result: { "Ship \ufffd": "Ship \ufffd", whole: "Ship 🎉", rejected: false },
+			result: { cut: "Ship \ufffd", whole: "Ship 🎉" },
 			logs: ["Ship \ufffd"],
-			builds: [{ ok: false, issues: [{ message: expect.stringContaining("a\ufffd…") }] }],
+			builds: [
+				{ ok: false, issues: [{ message: expect.stringContaining("a\ufffd…") }] },
+				{ ok: false, normalizedSpec: { nodes: { "\\ud83c": "A", "\\ud83d": "B" } } },
+			],
 		});
 		expect(logged).toEqual([result.structuredContent]);
 	});

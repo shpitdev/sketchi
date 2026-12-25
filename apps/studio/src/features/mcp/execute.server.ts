@@ -7,7 +7,6 @@ import {
 	Effect,
 	FiberSet,
 	Schema,
-	String as Str,
 	Predicate,
 } from "effect";
 import "@tanstack/react-start/server-only";
@@ -24,7 +23,7 @@ import {
 } from "@sketchi/diagrams/code-mode";
 import { normalizeCode } from "@cloudflare/codemode";
 import { CodeModeSandbox, CodeModeExecutionError, type SandboxFunctions } from "./sandbox.server";
-import { withTelemetryCorrelation } from "@sketchi/observability";
+import { wellFormedJson, withTelemetryCorrelation } from "@sketchi/observability";
 import { StudioRequestMetadata } from "../../server/context.server";
 import { PNG_EXPORT_TIMEOUT_MS } from "../render/browser-render-pool.server";
 import { SKETCHI_EXECUTE_CODE_DESCRIPTION } from "./mcp-docs.server";
@@ -97,7 +96,8 @@ type ArtifactDeliveryFormat = ArtifactDelivery["formats"][number];
 type SketchiCodeModeExecuteOutput = typeof ExecuteResultContract.Type & Record<string, unknown>;
 /**
  * Wait in the sandbox too: an unawaited RPC may not have reached the host yet. The return value
- * leaves as JSON text, so a value JSON cannot carry fails here, where the script can be told which.
+ * leaves as JSON text, so a value or key JSON cannot carry fails here, where the script can be told
+ * which.
  */
 function sandboxProgram(code: string, operationNames: string): string {
 	return `async () => {
@@ -135,13 +135,15 @@ function sandboxProgram(code: string, operationNames: string): string {
       const jsonKinds = ["Object", "Array", "String", "Number", "Boolean", "Null", "Undefined"];
       try {
         return JSON.stringify(returned, (key, value) => {
+          if (!key.isWellFormed()) throw new Error('its key "' + key + '" holds half an emoji; cut text with [...text].slice(0, n).join("")');
           if (value instanceof Error) return { name: value.name, message: value.message };
           const kind = Object.prototype.toString.call(value).slice(8, -1);
           if (jsonKinds.includes(kind)) return value;
           throw new Error("it holds a value of type " + kind + (key ? ' at "' + key + '"' : ""));
         });
       } catch (cause) {
-        throw new Error("The script ran, but its return value is not JSON: " + (messageOf(cause) ?? "a getter or toJSON threw a value without an error message") + ". Await promises and return plain objects, arrays, strings, numbers, booleans or null." + (pendingBuilds.length ? " builds lists what was already built; do not build it again." : ""));
+        const accepted = (await Promise.allSettled(pendingBuilds)).some(({ value }) => value?.ok);
+        throw new Error("The script ran, but its return value is not JSON: " + (messageOf(cause) ?? "a getter or toJSON threw a value without an error message") + ". Await promises and return plain objects, arrays, strings, numbers, booleans or null." + (accepted ? " builds lists what was already built; do not build it again." : ""));
       }
     }`;
 }
@@ -277,15 +279,10 @@ function artifactDeliveryFrom(
 }
 const decodeSandboxResult = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
 const ExecuteResultJson = Schema.fromJsonString(ExecuteResultContract);
-/**
- * Text cut by length can end in half an emoji, and a strict JSON client rejects the whole message for
- * its lone \ud83c escape. Escaped backslashes go first, so text that spells out an escape survives.
- * A result with no JSON form passes unchanged, for the MCP server to refuse.
- */
+/** A result with no JSON form passes unchanged, for the MCP server to refuse. */
 const withWholeCharacters = (output: SketchiCodeModeExecuteOutput) =>
 	Schema.encodeEffect(ExecuteResultJson)(output).pipe(
-		Effect.map(Str.replaceAll("\\\\", "\\u005c")),
-		Effect.map(Str.replaceAll(/\\ud[89a-f][0-9a-f]{2}/g, "\ufffd")),
+		Effect.map(wellFormedJson),
 		Effect.flatMap(Schema.decodeEffect(ExecuteResultJson)),
 		Effect.orElseSucceed(() => output),
 	);
