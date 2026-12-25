@@ -4,7 +4,6 @@ import { chartBuild } from "./build";
 import { alwaysRenders } from "../../build/family-build-steps";
 import { isStructurallyValidChartMark, renderChartDiagram } from "./render/render-chart";
 import { canonicalFamily, family, withoutTag } from "../../build/family-descriptor";
-import { writtenParts } from "../../build/written-parts";
 
 export const chartDescriptor = family({
 	operation: "buildChart",
@@ -21,5 +20,4 @@ export const chartDescriptor = family({
 		toSpec: withoutTag,
 	}),
 	docs: chartFamilyDocs,
-	writtenParts: (spec) => writtenParts(spec["categories"]),
 });

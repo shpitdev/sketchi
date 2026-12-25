@@ -26,7 +26,6 @@ export const docs = {
 	studioOrder: 10,
 	chatNames: ["journey map", "user journey", "customer journey"],
 	chatUse: `with { spec: JourneySpec } for user and customer journey maps: stages of steps with how each feels. ${[JOURNEY_RULES.stages("the user"), JOURNEY_RULES.score, JOURNEY_RULES.actors("the user"), JOURNEY_RULES.notes("the user"), JOURNEY_RULES.copy("the user")].join(" ")} The host draws the stages, cards and emotion curve.`,
-	noun: "journey map",
 	toolName: "build_journey_map" as const,
 	toolDescription:
 		"Build and persist a native user journey map: stages as columns across the top, each step's card under its stage, an emotion curve through a face per step at its score, and each stage's pain points and opportunities beneath it. Give stages in order, each { name, steps: [{ label, score, actor?, touchpoint? }], painPoints?, opportunities? }, and persona. The host lays out the map. Repair structured issues, up to three total attempts.",

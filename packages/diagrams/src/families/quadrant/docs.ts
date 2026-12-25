@@ -23,7 +23,6 @@ export const docs = {
 	studioOrder: 13,
 	chatNames: ["quadrant chart", "2x2 matrix", "Eisenhower matrix"],
 	chatUse: `with { spec: QuadrantChartSpec } for quadrant charts and 2×2 matrices: items placed by two measures. ${[QUADRANT_RULES.axisEnds("the user"), QUADRANT_RULES.names, QUADRANT_RULES.points, QUADRANT_RULES.axes("the user"), QUADRANT_RULES.groups("the user"), QUADRANT_RULES.copy("the user")].join(" ")} The host places every dot and label.`,
-	noun: "quadrant chart",
 	toolName: "build_quadrant_chart" as const,
 	toolDescription:
 		"Build and persist a native quadrant chart: a square plot split into four tinted, named quadrants, axis arrows carrying their end labels, and each item as a dot at its scores with its label beside it. Give xAxis and yAxis { title, low, high }, quadrants { topLeft, topRight, bottomLeft, bottomRight }, and points [{ label, x, y, group? }]. The host places every dot and label. Repair structured issues, up to three total attempts.",

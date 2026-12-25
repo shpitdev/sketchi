@@ -1,8 +1,8 @@
-import type { NamedPart } from "@sketchi/diagrams/build/written-parts";
 import type {
 	FlowchartDocument,
 	FlowchartDocumentNode,
 } from "@sketchi/diagrams/families/flowchart/document/document-schemas";
+import type { NamedPart } from "./written-parts";
 
 export interface DiagramChange {
 	readonly kind: "added" | "removed" | "changed";

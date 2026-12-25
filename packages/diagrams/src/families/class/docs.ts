@@ -28,7 +28,6 @@ export const docs = {
 	studioOrder: 7,
 	chatNames: ["class diagram", "UML class diagram"],
 	chatUse: `with { spec: ClassSpec } for UML class diagrams and object-oriented designs: classes, interfaces and enums with their members, and the relationships between them. ${[CLASS_RULES.members, CLASS_RULES.kinds, CLASS_RULES.stereotype("the user"), CLASS_RULES.relationships, CLASS_RULES.multiplicities, CLASS_RULES.navigableWhen("the user"), CLASS_RULES.hierarchy, CLASS_RULES.typedFields("the user"), CLASS_RULES.onlyStated("the user"), CLASS_RULES.copy("the user")].join(" ")} The host lays out the boxes, hierarchy and lines.`,
-	noun: "class diagram",
 	toolName: "build_class_diagram" as const,
 	toolDescription:
 		'Build and persist a native UML class diagram: classes, interfaces and enums drawn as boxes of name, attributes and methods, superclasses above their subclasses, and relationships drawn with their UML heads: inheritance and realization (from extends or implements to) with hollow triangles, composition and aggregation (from is the whole) with filled and hollow diamonds, association (navigable: true adds an arrow) and dependency (dashed arrow). Members may be strings "- name: Type" and "+ name(p: Type): Return"; associations, compositions and aggregations take multiplicities and roles at each end. The host lays out the boxes. Repair structured issues, up to three total attempts.',

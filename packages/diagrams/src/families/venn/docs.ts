@@ -21,7 +21,6 @@ export const docs = {
 	studioOrder: 9,
 	chatNames: ["Venn diagram"],
 	chatUse: `with { spec: VennSpec } for Venn diagrams: what two or three overlapping sets share. Give sets: [{ id, label }] and regions: [{ sets: [ids], items }]. ${[VENN_RULES.regions, VENN_RULES.contents("the user"), VENN_RULES.colorWhenStated("the user"), VENN_RULES.copy("the user")].join(" ")} The host lays out the circles and fits each region's text.`,
-	noun: "Venn diagram",
 	toolName: "build_venn_diagram" as const,
 	toolDescription:
 		"Build and persist a native Venn diagram: two or three equal, overlapping translucent circles, each set's label outside its circle, and each region's items or count inside exactly that region. Give sets: [{ id, label }] and regions: [{ sets, items }], one region per overlap. The host lays out the circles and sizes them to fit. Repair structured issues, up to three total attempts.",

@@ -4,12 +4,6 @@ import { renderMindmap } from "./render";
 import { docs as mindmapFamilyDocs } from "./docs";
 import { alwaysRenders } from "../../build/family-build-steps";
 import { canonicalFamily, family } from "../../build/family-descriptor";
-import { writtenField, writtenParts } from "../../build/written-parts";
-
-const topicsUnder = (topic: unknown): readonly unknown[] => [
-	topic,
-	...writtenParts(writtenField(topic, "children")).flatMap(topicsUnder),
-];
 
 export const mindmapDescriptor = family({
 	operation: "buildMindmap",
@@ -31,5 +25,4 @@ export const mindmapDescriptor = family({
 		}),
 	}),
 	docs: mindmapFamilyDocs,
-	writtenParts: (spec) => topicsUnder(spec["root"]),
 });

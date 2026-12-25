@@ -21,7 +21,6 @@ export const docs = {
 	studioOrder: 5,
 	chatNames: ["Gantt chart", "project schedule"],
 	chatUse: `with { spec: GanttSpec } for scheduled work: tasks with dates or durations, dependencies and milestones. ${[GANTT_RULES.tasks, GANTT_RULES.duration, GANTT_RULES.optional("the user"), GANTT_RULES.limits, GANTT_RULES.copy("the user")].join(" ")}`,
-	noun: "Gantt chart",
 	toolName: "build_gantt" as const,
 	toolDescription:
 		"Build and persist a native Gantt chart: tasks with id, label, start (YYYY-MM-DD) and end (last day, inclusive) or duration (calendar days), optional milestone, phase, finish-to-start dependsOn ids and progress percent. The host draws the date axis, rows and dependency arrows. Repair structured issues, up to three total attempts.",

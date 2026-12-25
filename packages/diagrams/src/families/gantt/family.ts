@@ -4,7 +4,6 @@ import { ganttBuild } from "./build";
 import { alwaysRenders } from "../../build/family-build-steps";
 import { isStructurallyValidGanttMark, renderGanttDiagram } from "./render";
 import { canonicalFamily, family, withoutTag } from "../../build/family-descriptor";
-import { writtenParts } from "../../build/written-parts";
 
 export const ganttDescriptor = family({
 	operation: "buildGantt",
@@ -21,5 +20,4 @@ export const ganttDescriptor = family({
 		toSpec: withoutTag,
 	}),
 	docs: ganttFamilyDocs,
-	writtenParts: (spec) => writtenParts(spec["tasks"]),
 });

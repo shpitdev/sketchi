@@ -3,7 +3,6 @@ import * as quadrantFamily from "./document";
 import { quadrantBuild } from "./build";
 import { isStructurallyValidQuadrantMark, renderQuadrantDiagram } from "./render";
 import { canonicalFamily, family, withoutTag } from "../../build/family-descriptor";
-import { writtenParts } from "../../build/written-parts";
 
 export const quadrantChartDescriptor = family({
 	operation: "buildQuadrantChart",
@@ -20,5 +19,4 @@ export const quadrantChartDescriptor = family({
 		toSpec: withoutTag,
 	}),
 	docs: quadrantFamilyDocs,
-	writtenParts: (spec) => writtenParts(spec["points"]),
 });

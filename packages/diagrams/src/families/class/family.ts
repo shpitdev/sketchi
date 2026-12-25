@@ -6,7 +6,6 @@ import { classBuild } from "./build";
 import { isStructurallyValidClassBox, renderClassDiagram } from "./render";
 import { classCoverage } from "./coverage";
 import { canonicalFamily, coverage, family, withoutTag } from "../../build/family-descriptor";
-import { writtenParts } from "../../build/written-parts";
 
 export const classDiagramDescriptor = family({
 	operation: "buildClassDiagram",
@@ -24,5 +23,4 @@ export const classDiagramDescriptor = family({
 	}),
 	coverage: coverage(classDiagramType, classCoverage),
 	docs: classFamilyDocs,
-	writtenParts: (spec) => writtenParts(spec["classes"]),
 });

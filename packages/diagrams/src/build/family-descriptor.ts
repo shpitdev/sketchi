@@ -1,4 +1,4 @@
-import { Effect, Predicate, Result, Schema } from "effect";
+import { Effect, Result, Schema } from "effect";
 import type { CanvasSpec } from "@sketchi/drawing";
 import type { CanvasInput } from "../canvas/canvas-input";
 import type { BuildIconSource } from "../icons/node-logos";
@@ -7,7 +7,6 @@ import type { BuildIssue } from "./build-issue";
 import type { FamilyInvalidStatus } from "./family-build-contracts";
 import type { familyBuildPipeline } from "./family-build-pipeline";
 import type { DiagramCounts } from "./quality-report";
-import { type NamedPart, writtenField, writtenName, type WrittenSpec } from "./written-parts";
 
 type CanvasNodeInput = Extract<CanvasInput["elements"][number], { readonly type: "node" }>;
 type CanvasRoles = Readonly<Record<string, (scene: CanvasInput, node: CanvasNodeInput) => boolean>>;
@@ -139,7 +138,6 @@ export function family<
 		readonly validationError: Schema.Top;
 		readonly docs: {
 			readonly choice: { readonly label: string };
-			readonly noun: string;
 			readonly toolName: string;
 		};
 		readonly canvasRoles?: CanvasRoles;
@@ -148,7 +146,6 @@ export function family<
 >(
 	definition: F & {
 		readonly build: ReturnType<typeof familyBuildPipeline<D, N, C, E, S, T, P, Name, R>>;
-		readonly writtenParts: (spec: WrittenSpec) => readonly unknown[];
 	},
 ) {
 	const build = definition.build;
@@ -171,16 +168,6 @@ export function family<
 		canvasRoles: definition.canvasRoles ?? NO_CANVAS_ROLES,
 		coverage: familyCoverage,
 		studioInput: contracts.toolInput,
-		toolPart: `tool-${definition.docs.toolName}` as const,
-		/** The named parts in a call's input, also while the model is still writing it. */
-		namedParts: (input: unknown): readonly NamedPart[] => {
-			const spec = writtenField(input, "spec");
-			if (!Predicate.isObject(spec)) return [];
-			return definition.writtenParts(spec).flatMap((part) => {
-				const name = writtenName(part);
-				return name === undefined ? [] : [{ name, part }];
-			});
-		},
 		counts: definition.canonical.counts,
 		prepare: build.prepare,
 		decode: build.decode,
