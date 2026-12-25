@@ -6,9 +6,10 @@ FROM telemetry.observability.spans
 WHERE part_count > 1
 ORDER BY trace_id, span_id, part_index, __ingest_ts;
 
--- JSON.stringify writes half an emoji as a lone \ud83c escape. DuckDB refuses it, and one such row
--- would fail every query that reads its column. Escaped backslashes are rewritten first, so text
--- that only spells out an escape is left alone. Other malformed JSON still fails.
+-- Rows stored before the writer replaced it can hold half an emoji, as a lone \ud83c escape. DuckDB
+-- refuses that, and one such row would fail every query that reads its column. Escaped backslashes
+-- are rewritten first, so text that only spells out an escape is left alone. Other malformed JSON
+-- still fails.
 CREATE OR REPLACE MACRO span_json(content) AS
 	coalesce(
 		TRY_CAST(content AS JSON),

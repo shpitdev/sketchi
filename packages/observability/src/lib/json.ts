@@ -136,6 +136,24 @@ export function toJsonValue(value: unknown): JsonValue {
 	return root.target;
 }
 
+/**
+ * Takes JSON.stringify's text, where half an emoji, left behind by cutting text by length, is a lone
+ * \ud83c escape. Strict readers reject the whole text for it. In a value it becomes U+FFFD. In a key
+ * it is spelled out, because two keys that both became U+FFFD would read back as one.
+ */
+export function wellFormedJson(json: string): string {
+	let stringEnd = 0;
+	return json.replace(/\\(?:\\|ud[89a-f][0-9a-f]{2})/g, (escape: string, start: number) => {
+		if (escape === "\\\\") return escape;
+		if (start >= stringEnd) {
+			stringEnd = start;
+			while (stringEnd < json.length && json[stringEnd] !== '"')
+				stringEnd += json[stringEnd] === "\\" ? 2 : 1;
+		}
+		return json[stringEnd + 1] === ":" ? `\\${escape}` : "\ufffd";
+	});
+}
+
 export function utf8Length(text: string): number {
 	return encoder.encode(text).byteLength;
 }

@@ -1,6 +1,6 @@
 import type { Tracer } from "effect";
 
-import { fittingPrefix, type JsonValue, utf8Length } from "./json";
+import { fittingPrefix, type JsonValue, utf8Length, wellFormedJson } from "./json";
 
 export const SPAN_ROW_SCHEMA = "sketchi.telemetry.span.v1";
 
@@ -131,11 +131,11 @@ function rowBytes(row: TelemetrySpanRow): number {
  */
 export function spanRows(span: TelemetrySpan, maxRowBytes = MAX_ROW_BYTES): TelemetrySpanRow[] {
 	const content: Record<ContentColumn, string | undefined> = {
-		attributes: JSON.stringify(span.attributes),
-		cause: span.cause,
-		error: span.error === undefined ? undefined : JSON.stringify(span.error),
-		error_message: span.error_message,
-		events: JSON.stringify(span.events),
+		attributes: wellFormedJson(JSON.stringify(span.attributes)),
+		cause: span.cause?.toWellFormed(),
+		error: span.error === undefined ? undefined : wellFormedJson(JSON.stringify(span.error)),
+		error_message: span.error_message?.toWellFormed(),
+		events: wellFormedJson(JSON.stringify(span.events)),
 	};
 	const base = {
 		...(span.attempt_id === undefined ? {} : { attempt_id: span.attempt_id }),
