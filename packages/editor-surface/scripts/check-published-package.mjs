@@ -18,17 +18,19 @@ const effect = JSON.parse(
 );
 const tsc = fileURLToPath(import.meta.resolve("typescript/bin/tsc6"));
 const cwd = await mkdtemp(resolve(tmpdir(), "sketchi-editor-published-"));
+const domCwd = await mkdtemp(resolve(tmpdir(), "sketchi-editor-dom-"));
+const editorName = "@shpitdev/sketchi-editor";
 
-function run(command, args, stdout = "pipe") {
+function run(dir, command, args, stdout = "pipe") {
 	return execFileSync(command, args, {
-		cwd,
+		cwd: dir,
 		encoding: "utf8",
 		stdio: ["ignore", stdout, "inherit"],
 	});
 }
 
 function pack(folder) {
-	const [tarball] = JSON.parse(run("npm", ["pack", resolve(distribution, folder), "--json"]));
+	const [tarball] = JSON.parse(run(cwd, "npm", ["pack", resolve(distribution, folder), "--json"]));
 	if (!tarball.files.some(({ path }) => path === "THIRD-PARTY-NOTICES.md")) {
 		throw new Error(`${tarball.name} is missing its third-party notices.`);
 	}
@@ -93,6 +95,120 @@ async function checkUsedDependencies(consumer, tarballs) {
 	}
 }
 
+async function serveFonts(dir, consumer) {
+	const installed = installedDependencies(consumer)[editorName].path;
+	await cp(resolve(installed, "fonts"), resolve(dir, "public/fonts"), { recursive: true });
+}
+
+function checkWithoutReact(entry) {
+	for (const [name, dependency] of Object.entries(installedDependencies(entry))) {
+		if (name === "react" || name === "react-dom")
+			throw new Error(`The DOM host installed ${name}.`);
+		checkWithoutReact(dependency);
+	}
+}
+
+const page = (body, script) => `<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sketchi editor package smoke</title>
+<style>
+  :root { --accent: #305e7a; }
+  body { margin: 24px; background-color: #eff6ff; font-family: system-ui, sans-serif; }
+</style>
+${body}
+<script type="module" src="/${script}"></script>
+</html>\n`;
+
+const compilerOptions = {
+	module: "ESNext",
+	moduleResolution: "Bundler",
+	target: "ES2024",
+	types: ["vite/client"],
+	strict: true,
+	noUncheckedSideEffectImports: true,
+	noEmit: true,
+};
+
+const readmeExample = (readme, language) =>
+	new RegExp(`\`\`\`${language}\\n([\\s\\S]+?)\\n\`\`\``).exec(readme)?.[1];
+
+function preview(dir) {
+	const hostRequire = createRequire(resolve(dir, "package.json"));
+	const vite = resolve(dirname(hostRequire.resolve("vite/package.json")), "bin/vite.js");
+	const server = spawn(process.execPath, [vite, "preview", "--host", "127.0.0.1", "--port", "0"], {
+		cwd: dir,
+		stdio: "inherit",
+	});
+	const stop = () => server.kill();
+	process.once("SIGINT", stop);
+	process.once("SIGTERM", stop);
+	return once(server, "exit").then(([code, signal]) => {
+		if (code && code !== 143 && signal !== "SIGTERM")
+			throw new Error(`Vite preview exited with ${code}.`);
+	});
+}
+
+async function checkDomHost(tarballs, readme) {
+	const example = readmeExample(readme, "ts");
+	if (!example) throw new Error("Missing the published mountDrawingEditor example.");
+	await writeFile(
+		resolve(domCwd, "package.json"),
+		JSON.stringify({
+			name: "sketchi-editor-dom-host",
+			private: true,
+			type: "module",
+			dependencies: {
+				...Object.fromEntries(
+					tarballs.map(({ name, filename }) => [name, `file:${resolve(cwd, filename)}`]),
+				),
+				effect: effect.version,
+			},
+			devDependencies: { vite: workspace.devDependencies.vite },
+		}),
+	);
+	await writeFile(resolve(domCwd, "readme-dom-editor.ts"), example);
+	await copyFile(
+		new URL("./published-order-flow.ts", import.meta.url),
+		resolve(domCwd, "order-flow.ts"),
+	);
+	await copyFile(new URL("./published-dom-host.ts", import.meta.url), resolve(domCwd, "main.ts"));
+	await writeFile(
+		resolve(domCwd, "index.html"),
+		page(
+			`<main style="max-width: 918px; margin: 32px auto">
+<h1>Order flow</h1>
+<div id="root"></div>
+<output aria-label="Scene elements"></output>
+</main>`,
+			"main.ts",
+		),
+	);
+	await writeFile(
+		resolve(domCwd, "tsconfig.json"),
+		JSON.stringify({ compilerOptions, include: ["main.ts"] }),
+	);
+	run(domCwd, "pnpm", ["install", "--ignore-scripts", "--prefer-offline"], "inherit");
+	const [consumer] = JSON.parse(
+		run(domCwd, "pnpm", ["list", "--prod", "--depth", "Infinity", "--json"]),
+	);
+	checkForWorkspaceDependencies(consumer);
+	checkWithoutReact(consumer);
+	await checkUsedDependencies(consumer, tarballs);
+	await serveFonts(domCwd, consumer);
+	run(domCwd, process.execPath, [tsc], "inherit");
+	run(domCwd, "pnpm", ["exec", "vite", "build"], "inherit");
+	// Server rendering imports the entry before any page exists.
+	run(
+		domCwd,
+		process.execPath,
+		["--input-type=module", "-e", `await import("${editorName}/dom");`],
+		"inherit",
+	);
+	process.stdout.write(`${editorName}/dom built without React\n`);
+}
+
 try {
 	const tarballs = [pack("dist"), pack("editor")];
 	const dependencies = {
@@ -118,55 +234,37 @@ try {
 		}),
 	);
 	await copyFile(new URL("./published-editor-host.tsx", import.meta.url), resolve(cwd, "main.tsx"));
-	await writeFile(
-		resolve(cwd, "index.html"),
-		`<!doctype html>
-<html lang="en">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sketchi editor package smoke</title>
-<style>
-  :root { --accent: #305e7a; }
-  body { margin: 24px; background-color: #eff6ff; font-family: system-ui, sans-serif; }
-</style>
-<div id="root"></div>
-<script type="module" src="/main.tsx"></script>
-</html>\n`,
+	await copyFile(
+		new URL("./published-order-flow.ts", import.meta.url),
+		resolve(cwd, "order-flow.ts"),
 	);
-	run("pnpm", ["install", "--ignore-scripts", "--prefer-offline"], "inherit");
-	const [consumer] = JSON.parse(run("pnpm", ["list", "--prod", "--depth", "Infinity", "--json"]));
+	await writeFile(resolve(cwd, "index.html"), page(`<div id="root"></div>`, "main.tsx"));
+	run(cwd, "pnpm", ["install", "--ignore-scripts", "--prefer-offline"], "inherit");
+	const [consumer] = JSON.parse(
+		run(cwd, "pnpm", ["list", "--prod", "--depth", "Infinity", "--json"]),
+	);
 	checkForWorkspaceDependencies(consumer);
 	await checkUsedDependencies(consumer, tarballs);
-	const editorName = "@shpitdev/sketchi-editor";
 	await checkConsumerDeclarations(cwd, editorName);
 	const publishedEditor = installedDependencies(consumer)[editorName].path;
 	const readme = await readFile(resolve(publishedEditor, "README.md"), "utf8");
-	const example = /```tsx\n([\s\S]+?)\n```/.exec(readme)?.[1];
+	const example = readmeExample(readme, "tsx");
 	if (!example) throw new Error("Missing the published FlowchartEditor example.");
 	await writeFile(resolve(cwd, "readme-flowchart-editor.tsx"), example);
 
-	const hostRequire = createRequire(resolve(cwd, "package.json"));
-	await cp(resolve(publishedEditor, "fonts"), resolve(cwd, "public/fonts"), { recursive: true });
+	await serveFonts(cwd, consumer);
 	await writeFile(
 		resolve(cwd, "tsconfig.json"),
 		JSON.stringify({
-			compilerOptions: {
-				module: "ESNext",
-				moduleResolution: "Bundler",
-				target: "ES2024",
-				jsx: "react-jsx",
-				types: ["vite/client"],
-				strict: true,
-				noUncheckedSideEffectImports: true,
-				noEmit: true,
-			},
+			compilerOptions: { ...compilerOptions, jsx: "react-jsx" },
 			include: ["main.tsx"],
 		}),
 	);
-	run(process.execPath, [tsc], "inherit");
-	run("pnpm", ["exec", "vite", "build"], "inherit");
+	run(cwd, process.execPath, [tsc], "inherit");
+	run(cwd, "pnpm", ["exec", "vite", "build"], "inherit");
 	// Hooks missing from the oldest React fail only when the component renders.
 	run(
+		cwd,
 		process.execPath,
 		[
 			"--input-type=module",
@@ -183,23 +281,11 @@ try {
 		"inherit",
 	);
 
-	if (process.argv.includes("--preview")) {
-		const vite = resolve(dirname(hostRequire.resolve("vite/package.json")), "bin/vite.js");
-		const server = spawn(
-			process.execPath,
-			[vite, "preview", "--host", "127.0.0.1", "--port", "0"],
-			{
-				cwd,
-				stdio: "inherit",
-			},
-		);
-		const stop = () => server.kill();
-		process.once("SIGINT", stop);
-		process.once("SIGTERM", stop);
-		const [code, signal] = await once(server, "exit");
-		if (code && code !== 143 && signal !== "SIGTERM")
-			throw new Error(`Vite preview exited with ${code}.`);
-	}
+	await checkDomHost(tarballs, readme);
+
+	if (process.argv.includes("--preview")) await preview(cwd);
+	if (process.argv.includes("--preview-dom")) await preview(domCwd);
 } finally {
 	await rm(cwd, { force: true, recursive: true });
+	await rm(domCwd, { force: true, recursive: true });
 }
