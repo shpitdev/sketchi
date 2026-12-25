@@ -51,10 +51,9 @@ const imaging = Layer.succeed(IconImaging, {
 	run: (job) =>
 		Effect.sync(() => ({
 			prepared: Object.fromEntries(
-				job.prepare.map((item) => [
-					item.id,
-					{ png: `png:${item.id}`, features: lookAlikeMarks["slack"]! },
-				]),
+				job.prepare
+					.flatMap((item) => Object.keys(item.sizes))
+					.map((id) => [id, { png: `png:${id}`, features: lookAlikeMarks["slack"]! }]),
 			),
 			exported: Object.fromEntries(job.exports.map((item) => [item.id, `png:${item.id}`])),
 		})),

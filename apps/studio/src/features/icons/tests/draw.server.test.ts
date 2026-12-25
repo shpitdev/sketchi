@@ -70,10 +70,9 @@ function fakeEnv(calls: Calls, authorReplies: unknown[]): StudioEnv {
 					_tag: "Done",
 					result: {
 						prepared: Object.fromEntries(
-							job.prepare.map((item) => [
-								item.id,
-								{ png: "iVBORw0KGgo=", features: lookAlikeMarks["slack"]! },
-							]),
+							job.prepare
+								.flatMap((item) => Object.keys(item.sizes))
+								.map((id) => [id, { png: "iVBORw0KGgo=", features: lookAlikeMarks["slack"]! }]),
 						),
 						exported: Object.fromEntries(job.exports.map((item) => [item.id, "iVBORw0KGgo="])),
 					},

@@ -3,7 +3,6 @@
 	"private": true,
 	"type": "module",
 	"dependencies": {
-		"@cloudflare/playwright": "1.4.0",
 		"@effect/ai-anthropic": "catalog:",
 		"@effect/platform-browser": "catalog:",
 		"@sketchi/cloudflare": "workspace:*",
