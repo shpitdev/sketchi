@@ -1,4 +1,3 @@
-import "@tanstack/react-start/server-only";
 import { ArtifactStorage, buildFamily, buildResponse } from "@sketchi/diagrams/build";
 import { type ErDocument, normalizeEr } from "@sketchi/diagrams/families/er/document";
 import { families } from "@sketchi/diagrams/family-registry";

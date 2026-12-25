@@ -1,9 +1,8 @@
 import tailwindcss from "@tailwindcss/vite";
-import { tanstackStart } from "@tanstack/react-start/plugin/vite";
-import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 import { clientServerBoundary } from "../../tools/build-config/client-server-boundary";
+import { pageTemplatePlugin } from "../../tools/build-config/page-template";
 import { viteCacheDir, workerVitePlugin } from "../../tools/build-config/worker-vite";
 
 export default defineConfig({
@@ -22,14 +21,7 @@ export default defineConfig({
 	plugins: [
 		clientServerBoundary("studio"),
 		workerVitePlugin("studio"),
-		tanstackStart({
-			router: {
-				quoteStyle: "double",
-				semicolons: true,
-			},
-			srcDirectory: "src",
-		}),
-		react(),
+		pageTemplatePlugin(new URL("./page.html", import.meta.url).pathname),
 		tailwindcss(),
 	],
 	resolve: {
@@ -57,15 +49,6 @@ export default defineConfig({
 				replacement: new URL("./src/", import.meta.url).pathname,
 			},
 			{
-				find: /^@sketchi\/ui\/(.*)$/,
-				replacement: `${new URL("../../packages/ui/src/", import.meta.url).pathname}$1`,
-			},
-			{
-				find: "@sketchi/drawing/excalidraw",
-				replacement: new URL("../../packages/drawing/src/excalidraw/index.ts", import.meta.url)
-					.pathname,
-			},
-			{
 				find: "@sketchi/icon-draw/http-api",
 				replacement: new URL("../../packages/icons/draw/src/http-api.ts", import.meta.url).pathname,
 			},
@@ -74,22 +57,13 @@ export default defineConfig({
 				replacement: new URL("../../packages/icons/draw/src/index.ts", import.meta.url).pathname,
 			},
 			{
-				find: "@sketchi/drawing/svg",
-				replacement: new URL("../../packages/drawing/src/svg/index.ts", import.meta.url).pathname,
-			},
-			{
 				find: "@sketchi/editor-surface/scene-image",
 				replacement: new URL("../../packages/editor-surface/src/scene-image.ts", import.meta.url)
 					.pathname,
 			},
 			{
-				find: "@sketchi/editor-surface/styles.css",
-				replacement: new URL("../../packages/editor-surface/src/styles.css", import.meta.url)
-					.pathname,
-			},
-			{
-				find: "@sketchi/editor-surface",
-				replacement: new URL("../../packages/editor-surface/src/index.ts", import.meta.url)
+				find: "@sketchi/editor-surface/scene-editor",
+				replacement: new URL("../../packages/editor-surface/src/editor/index.ts", import.meta.url)
 					.pathname,
 			},
 		],

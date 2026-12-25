@@ -1,5 +1,3 @@
-import "@tanstack/react-start/server-only";
-
 import type { OfferedLogo } from "@sketchi/diagram-generation/offered-logos";
 
 import { logosInLabel, type LabelLogo } from "../build/icon-catalog.server";

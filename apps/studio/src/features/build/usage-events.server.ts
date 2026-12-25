@@ -1,6 +1,4 @@
 import { type FamilyBuildOperation } from "@sketchi/diagrams/family-registry";
-import "@tanstack/react-start/server-only";
-
 import { type ArtifactFormat, type ArtifactFormatRef } from "@sketchi/drawing/artifacts";
 import { createId, SpanContent } from "@sketchi/observability";
 import { Context, Effect, Layer, Predicate } from "effect";

@@ -247,13 +247,6 @@
 			}
 		},
 		{
-			// TanStack Router derives URLs from these file names ($param, __root, [.] escapes).
-			"files": ["apps/*/src/routes/**"],
-			"rules": {
-				"unicorn/filename-case": "off"
-			}
-		},
-		{
 			"files": ["**/tests/**"],
 			"rules": {
 				"effecttsgo/global-timers": "off"
@@ -265,18 +258,6 @@
 			"files": ["apps/*/src/**/index.ts"],
 			"rules": {
 				"sketchi/no-app-barrels": "error"
-			}
-		},
-		{
-			// Vendored AI Elements registry components stay close to upstream so
-			// registry updates apply cleanly. Their React idioms are upstream's.
-			"files": ["apps/studio/src/components/ai-elements/**"],
-			"rules": {
-				"react/refs": "off",
-				"react/static-components": "off",
-				"sketchi/no-react-effects": "off",
-				"typescript/no-misused-promises": "off",
-				"typescript/unbound-method": "off"
 			}
 		},
 		{
@@ -311,7 +292,8 @@
 							"@sketchi/diagrams/ids",
 							"@sketchi/diagrams/patch/apply-patch",
 							"@sketchi/diagrams/patch/patch-schemas",
-							"@sketchi/diagrams/patch/renamed-document"
+							"@sketchi/diagrams/patch/renamed-document",
+							"@sketchi/editor-surface/scene-editor"
 						],
 						"depConstraints": [
 							{
@@ -392,7 +374,6 @@
 		".nx/**",
 		"**/.output/**",
 		"**/dist/**",
-		"**/routeTree.gen.ts",
 		"coverage/**",
 		"storybook-static/**"
 	]

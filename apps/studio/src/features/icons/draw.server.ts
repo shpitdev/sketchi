@@ -1,5 +1,3 @@
-import "@tanstack/react-start/server-only";
-
 import { CloudflareAiGatewayBinding } from "@sketchi/cloudflare/ai-gateway";
 import {
 	drawIcon,

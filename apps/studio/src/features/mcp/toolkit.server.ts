@@ -1,5 +1,3 @@
-import "@tanstack/react-start/server-only";
-
 import { ArtifactStorage, BuildRuntimeEnvironment } from "@sketchi/diagrams/build";
 import { Effect, Schema } from "effect";
 import { Prompt, Tool, Toolkit } from "effect/ai";

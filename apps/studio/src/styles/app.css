@@ -1,33 +1,78 @@
 @import "../../../../packages/ui/src/styles.css";
+@import "../../../../packages/editor-surface/src/canvas.css";
 @import "./markdown.css";
 
-@source "../";
-@source not "../**/tests/**";
-@source not "../**/*.{spec,test}.{js,jsx,ts,tsx}";
-@source not "../**/*.stories.tsx";
-/* Preserve the shipped utilities without scanning test files for candidates. */
-@source inline("container rounded");
+@source inline("sr-only");
 
-@custom-variant dark {
-	@media (prefers-color-scheme: dark) {
-		@slot;
-	}
-}
-
-* {
-	box-sizing: border-box;
+:root {
+	color-scheme: light;
 }
 
 html,
 body {
-	margin: 0;
 	height: 100%;
 }
 
-body {
-	font-family: var(--font-sans);
-	color: var(--ink);
-	-webkit-font-smoothing: antialiased;
+.studio__button {
+	align-items: center;
+	border-radius: 10px;
+	display: inline-flex;
+	flex-shrink: 0;
+	font-size: 14px;
+	font-weight: 500;
+	gap: 6px;
+	height: 32px;
+	justify-content: center;
+	line-height: 20px;
+	padding-inline: 12px;
+	text-decoration: none;
+	transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+	white-space: nowrap;
+}
+
+.studio__button:has(> svg) {
+	padding-inline: 10px;
+}
+
+.studio__button:disabled {
+	opacity: 0.5;
+	pointer-events: none;
+}
+
+.studio__button--primary {
+	background: var(--accent);
+	color: var(--paper-2);
+}
+
+.studio__button--primary:hover {
+	background: color-mix(in oklab, var(--accent) 90%, transparent);
+}
+
+.studio__button--outline {
+	background: var(--paper);
+	border: 1px solid var(--line);
+	box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+}
+
+.studio__button--outline:hover {
+	background: var(--accent-wash);
+	color: var(--accent-ink);
+}
+
+.studio__button--link {
+	color: var(--accent);
+	text-underline-offset: 4px;
+}
+
+.studio__button--link:hover {
+	text-decoration: underline;
+}
+
+.studio__button:focus-visible,
+.studio__composer-field:has(textarea:focus-visible) {
+	border-color: var(--accent);
+	box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 50%, transparent);
+	outline: none;
 }
 
 .studio {
@@ -81,6 +126,37 @@ body {
 .studio__conversation {
 	flex: 1;
 	min-height: 0;
+	position: relative;
+}
+
+.studio__log {
+	height: 100%;
+	overflow: auto;
+	scrollbar-gutter: stable both-edges;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.studio__log {
+		scroll-behavior: smooth;
+	}
+}
+
+.studio__turns {
+	display: flex;
+	flex-direction: column;
+	gap: 32px;
+	padding: 16px;
+}
+
+.studio__button.studio__to-latest {
+	border-radius: 50%;
+	bottom: 16px;
+	height: 36px;
+	left: 50%;
+	padding: 0;
+	position: absolute;
+	translate: -50%;
+	width: 36px;
 }
 
 .studio-header {
@@ -130,6 +206,90 @@ body {
 	color: var(--ink);
 }
 
+.studio-header__icon-link {
+	align-items: center;
+	border-radius: var(--r-sm);
+	display: inline-flex;
+	flex-shrink: 0;
+	height: 40px;
+	justify-content: center;
+	min-width: 40px;
+	padding-inline: 8px;
+	transition:
+		color 0.15s,
+		background 0.15s;
+}
+
+.studio-header__icon-link svg {
+	height: 20px;
+	width: 20px;
+}
+
+.studio-header__icon-link:hover {
+	background: color-mix(in oklab, var(--card) 70%, transparent);
+}
+
+.studio-header__icon-link:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+	.studio-header__icon-link {
+		height: 44px;
+		min-width: 44px;
+	}
+}
+
+[data-tooltip] {
+	position: relative;
+}
+
+[data-tooltip] > svg {
+	pointer-events: none;
+}
+
+@media (hover) {
+	:root:not([data-tooltips-closed]) [data-tooltip]:not(:disabled):is(:hover, :focus-visible) {
+		z-index: 2;
+
+		&::before,
+		&::after {
+			animation: studio-tooltip 0.15s var(--ease) 0.2s backwards;
+			background: var(--ink);
+			inset: calc(100% + 9px) auto auto 50%;
+			pointer-events: none;
+			position: absolute;
+			translate: -50%;
+		}
+
+		&::before {
+			block-size: 10px;
+			border-radius: 2px;
+			content: "";
+			inline-size: 10px;
+			margin-block-start: -3px;
+			rotate: 45deg;
+		}
+
+		&::after {
+			border-radius: 10px;
+			color: var(--paper);
+			content: attr(data-tooltip);
+			font: 400 12px/16px var(--font-body);
+			padding: 6px 12px;
+			translate: var(--tooltip-shift, -50%);
+			white-space: nowrap;
+		}
+	}
+}
+
+@keyframes studio-tooltip {
+	from {
+		opacity: 0;
+	}
+}
+
 .studio-brand {
 	align-items: center;
 	color: var(--ink);
@@ -138,6 +298,12 @@ body {
 	margin-inline-end: auto;
 	min-width: 0;
 	text-decoration: none;
+}
+
+.sketchi-wordmark {
+	flex-shrink: 0;
+	height: var(--sketchi-wordmark-height, 30px);
+	width: auto;
 }
 
 .studio-brand__tile {
@@ -159,10 +325,6 @@ body {
 
 .studio--empty .studio__composer {
 	padding: 0;
-}
-
-.studio--empty .studio__composer [data-slot="input-group"] {
-	background: var(--card);
 }
 
 .studio__intro {
@@ -291,9 +453,55 @@ body {
 	margin-right: -8px;
 }
 
-/* The shared stylesheet makes every link inherit its colour, above any utility class. */
-.studio__actions > a {
-	color: var(--primary-foreground);
+.studio__menu {
+	background: var(--card);
+	border: 1px solid var(--line);
+	border-radius: 10px;
+	box-shadow:
+		0 4px 6px -1px rgb(0 0 0 / 0.1),
+		0 2px 4px -2px rgb(0 0 0 / 0.1);
+	color: var(--ink);
+	min-width: 128px;
+	padding: 4px;
+}
+
+@supports (position-area: bottom) {
+	.studio__menu {
+		inset: auto;
+		margin: 4px 0;
+		position-area: bottom span-left;
+		position-try-fallbacks: flip-block, flip-inline;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.studio__menu:popover-open {
+		animation: studio-menu-opens 0.15s var(--ease);
+	}
+}
+
+@keyframes studio-menu-opens {
+	from {
+		opacity: 0;
+		transform: translateY(-8px) scale(0.95);
+	}
+}
+
+.studio__menu > * {
+	border-radius: var(--r-sm);
+	display: block;
+	font-size: 14px;
+	line-height: 20px;
+	padding: 6px 8px;
+	text-align: left;
+	text-decoration: none;
+	width: 100%;
+}
+
+.studio__menu > :is(:hover, :focus-visible) {
+	background: var(--accent-wash);
+	color: var(--accent-ink);
+	outline: none;
 }
 
 .studio__sheet-stop {
@@ -378,10 +586,10 @@ body {
 			linear-gradient(
 				90deg,
 				transparent calc(50% - 24px),
-				var(--color-background),
+				var(--paper),
 				transparent calc(50% + 24px)
 			),
-			linear-gradient(var(--color-muted-foreground), var(--color-muted-foreground));
+			linear-gradient(var(--ink-3), var(--ink-3));
 		background-repeat: no-repeat, repeat;
 		background-size:
 			250% 100%,
@@ -403,17 +611,67 @@ body {
 	padding: 12px 24px 20px;
 }
 
+.studio__composer-field {
+	border: 1px solid var(--line-2);
+	border-radius: 10px;
+	box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+	cursor: text;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+	transition: box-shadow 0.15s;
+}
+
+.studio--empty .studio__composer-field {
+	background: var(--card);
+}
+
+.studio__composer textarea {
+	field-sizing: content;
+	font-size: 16px;
+	line-height: 24px;
+	max-height: 192px;
+	min-height: 64px;
+	outline: none;
+	padding: 12px;
+	resize: none;
+}
+
+@media (min-width: 768px) {
+	.studio__composer textarea {
+		font-size: 14px;
+		line-height: 20px;
+	}
+}
+
 .studio__composer textarea::placeholder {
 	color: var(--ink-2);
 	opacity: 1;
 }
 
+.studio__button.studio__send {
+	align-self: flex-end;
+	margin: 6px 12px 12px;
+	padding: 0;
+	width: 32px;
+}
+
+.studio__send--waiting svg {
+	animation: studio-spin 1s linear infinite;
+}
+
+@keyframes studio-spin {
+	to {
+		rotate: 360deg;
+	}
+}
+
 .studio__error {
 	align-items: center;
-	background: color-mix(in srgb, var(--destructive) 8%, transparent);
-	border: 1px solid color-mix(in srgb, var(--destructive) 35%, transparent);
+	background: color-mix(in srgb, var(--danger) 8%, transparent);
+	border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
 	border-radius: 10px;
-	color: var(--destructive);
+	color: var(--danger);
 	display: flex;
 	flex-wrap: wrap;
 	font-size: 13px;
@@ -535,6 +793,53 @@ button.studio__artifact-link {
 	display: grid;
 	gap: 16px;
 	grid-template-columns: minmax(0, 1fr);
+}
+
+.studio__asked,
+.studio__reply {
+	display: flex;
+	flex-direction: column;
+	font-size: var(--text-sm);
+	gap: 8px;
+	line-height: var(--text-sm--line-height);
+	max-width: 95%;
+}
+
+.studio__asked {
+	background: var(--paper-2);
+	border-radius: var(--r-md);
+	margin-left: auto;
+	overflow-wrap: anywhere;
+	padding: 12px 16px;
+}
+
+.studio__reasoning {
+	color: var(--ink-3);
+	margin-bottom: 16px;
+}
+
+.studio__reasoning summary {
+	align-items: center;
+	cursor: pointer;
+	display: flex;
+	gap: 8px;
+	transition: color 0.15s;
+}
+
+.studio__reasoning summary:hover {
+	color: var(--ink);
+}
+
+.studio__reasoning summary > :last-child {
+	transition: rotate 0.15s;
+}
+
+.studio__reasoning[open] summary > :last-child {
+	rotate: 180deg;
+}
+
+.studio__reasoning .studio__markdown {
+	margin-top: 16px;
 }
 
 /* The next request starts from an older version, so the model no longer sees these turns. */
@@ -689,6 +994,11 @@ button.studio__artifact-link {
 		margin-inline-start: auto;
 	}
 
+	/* The last action sits at the window's edge, so its tooltip ends with it. */
+	.studio__icon-bar > :last-child {
+		--tooltip-shift: calc(-100% + 18px);
+	}
+
 	.studio-brand {
 		--sketchi-wordmark-height: 26px;
 		gap: 8px;
@@ -802,7 +1112,7 @@ button.studio__artifact-link {
 		margin-left: 0;
 	}
 
-	.studio__sheet-head :is(a, button) {
+	.studio__sheet-head .studio__button {
 		min-height: 40px;
 	}
 
@@ -864,7 +1174,7 @@ button.studio__artifact-link {
 }
 
 .studio-workspace__message--error {
-	color: var(--destructive);
+	color: var(--danger);
 }
 
 .studio-workspace__empty {
@@ -940,17 +1250,8 @@ button.studio__artifact-link {
 }
 
 .artifact-view__stage .sketchi-excalidraw-scene-canvas {
-	height: 100%;
-	min-height: 0;
-}
-
-.artifact-view__stage .sketchi-excalidraw-scene-canvas {
-	height: 100%;
-	min-height: 0;
-}
-
-.artifact-view__stage .sketchi-excalidraw-scene-canvas {
 	border: 0;
+	height: 100%;
 	min-height: 0;
 }
 
@@ -962,7 +1263,7 @@ button.studio__artifact-link {
 }
 
 .artifact-view__message--error {
-	color: var(--destructive);
+	color: var(--danger);
 }
 
 .artifact-view__notice {
@@ -1007,8 +1308,24 @@ button.studio__artifact-link {
 }
 
 @media (prefers-color-scheme: dark) {
-	/* Outrank the shared diagram stylesheet's light :root defaults in any load order. */
-	html:root {
+	.studio__button--outline,
+	.studio__composer-field {
+		background: color-mix(in oklab, var(--line-2) 30%, transparent);
+		border-color: var(--line-2);
+	}
+
+	.studio__button--outline:hover {
+		background: color-mix(in oklab, var(--line-2) 50%, transparent);
+	}
+
+	.studio__button.studio__to-latest {
+		background: var(--paper);
+	}
+
+	/* `html:root` outranks the shared theme's light `:root` in any load order. The menu opens from the
+	   sheet, whose paper keeps its light colours. */
+	html:root,
+	.studio__menu {
 		color-scheme: dark;
 		--paper: #201e20;
 		--paper-2: #2b272b;

@@ -10,8 +10,6 @@ import { conversationTurns, turnsLeadingTo, type ContinuedTurns } from "./conver
 import { flowchartChanges, partChanges, type DiagramChange } from "./diagram-changes";
 import { EDIT_FLOWCHART_TOOL } from "./studio-model-result";
 import { type ChatMessage } from "@/features/chat/chat-message";
-import { artifactFileUrls } from "@/features/artifacts/artifact-view-client";
-import { type ReadyStudioArtifact } from "./drawing-actions";
 import {
 	WRITTEN_DIAGRAMS,
 	writtenField,
@@ -99,16 +97,11 @@ function buildResultOf(part: DiagramToolPart): StudioBuildResult | undefined {
 	return result;
 }
 
-function artifactFromResponse(result: StudioBuildResult): ReadyStudioArtifact | null {
-	if (!result.ok) {
-		return null;
-	}
-	const artifactId = result.artifact.artifactId;
-	const formats = new Set(result.artifact.formats.map((format) => format.format));
-	if (!formats.has("scene") || !formats.has("excalidraw")) {
-		return null;
-	}
-	return { artifactId, urls: artifactFileUrls(artifactId) };
+/** The stored artifact, once it can be opened and downloaded. */
+function storedArtifactId(result: StudioBuildResult | undefined): string | null {
+	if (!result?.ok) return null;
+	const formats = new Set(result.artifact.formats.map(({ format }) => format));
+	return formats.has("scene") && formats.has("excalidraw") ? result.artifact.artifactId : null;
 }
 
 function sceneFromResult(result: StudioBuildResult | undefined): CanvasSpec | null {
@@ -127,7 +120,7 @@ function sceneFromResult(result: StudioBuildResult | undefined): CanvasSpec | nu
 	return spec;
 }
 
-export interface DrawingVersion {
+interface DrawingVersion {
 	/** The tool call that drew it. */
 	readonly id: string;
 	readonly number: number;
@@ -135,7 +128,7 @@ export interface DrawingVersion {
 	readonly turn: string;
 	readonly title: string;
 	readonly scene: CanvasSpec;
-	readonly artifact: ReadyStudioArtifact;
+	readonly artifactId: string;
 	/** What differs from the version it was made from. The first version has none to differ from. */
 	readonly changes: readonly DiagramChange[] | undefined;
 }
@@ -251,8 +244,8 @@ export function deriveBuildState(options: {
 		const made = accepted.flatMap((part): Drawn[] => {
 			const result = buildResultOf(part);
 			const scene = sceneFromResult(result);
-			const artifact = result ? artifactFromResponse(result) : null;
-			if (!scene || !artifact) return [];
+			const artifactId = storedArtifactId(result);
+			if (!scene || artifactId === null) return [];
 			const isOneOfSeveral = accepted.length > 1 && part.type !== EDIT_FLOWCHART_PART;
 			const from = before.findLast((entry) => kindOf(entry.part) === kindOf(part)) ?? before.at(-1);
 			const version: DrawingVersion = {
@@ -261,7 +254,7 @@ export function deriveBuildState(options: {
 				turn: turn.id,
 				title: scene.title,
 				scene,
-				artifact,
+				artifactId,
 				changes: from && !isOneOfSeveral ? changesBetween(from.part, part) : undefined,
 			};
 			versions.set(version.id, version);

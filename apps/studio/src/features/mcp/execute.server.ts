@@ -9,7 +9,6 @@ import {
 	Schema,
 	Predicate,
 } from "effect";
-import "@tanstack/react-start/server-only";
 import { BuildRuntimeEnvironment } from "@sketchi/diagrams/build";
 import {
 	ArtifactFormatReferences,

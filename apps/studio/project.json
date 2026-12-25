@@ -11,6 +11,7 @@
 				"production",
 				"^production",
 				"{workspaceRoot}/tools/build-config/client-server-boundary.ts",
+				"{workspaceRoot}/tools/build-config/page-template.ts",
 				"{workspaceRoot}/tools/build-config/workers.ts",
 				"{workspaceRoot}/tools/build-config/worker-vite.ts"
 			],

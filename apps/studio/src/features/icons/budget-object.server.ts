@@ -1,6 +1,4 @@
 // @effect-diagnostics globalDate:off -- The Durable Object uses wall-clock UTC dates for its persisted daily budget keys.
-import "@tanstack/react-start/server-only";
-
 import { DurableObject } from "cloudflare:workers";
 
 /** Plain data so it crosses Durable Object RPC intact. */

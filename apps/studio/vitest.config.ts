@@ -1,13 +1,10 @@
-import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-	plugins: [react()],
 	test: {
 		server: { deps: { inline: ["@cloudflare/codemode"] } },
-		environment: "jsdom",
 		globals: true,
-		include: ["apps/studio/src/**/*.test.ts", "apps/studio/src/**/*.test.tsx"],
+		include: ["apps/studio/src/**/*.test.ts"],
 	},
 	resolve: {
 		alias: [
@@ -74,13 +71,8 @@ export default defineConfig({
 					.pathname,
 			},
 			{
-				find: "@sketchi/editor-surface/styles.css",
-				replacement: new URL("../../packages/editor-surface/src/styles.css", import.meta.url)
-					.pathname,
-			},
-			{
-				find: "@sketchi/editor-surface",
-				replacement: new URL("../../packages/editor-surface/src/index.ts", import.meta.url)
+				find: "@sketchi/editor-surface/scene-editor",
+				replacement: new URL("../../packages/editor-surface/src/editor/index.ts", import.meta.url)
 					.pathname,
 			},
 		],

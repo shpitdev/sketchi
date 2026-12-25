@@ -1,5 +1,3 @@
-import "@tanstack/react-start/server-only";
-
 const CODE_BLOCK = /(```[\s\S]*?(?:```|$(?![\s\S]))|^[{[][\s\S]*[}\]][ \t]*$)/mu;
 const SENTENCE = /\S.*?(?:[.!?](?=\s|$)|$)\s*/gmu;
 const CARDINALITY =

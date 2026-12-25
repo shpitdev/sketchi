@@ -1,63 +1,86 @@
 import {
-	convertSceneToExcalidraw,
+	ExcalidrawScene,
 	type ExcalidrawElement,
-	type ExcalidrawScene,
 	storedAppState,
 } from "@sketchi/drawing/excalidraw";
-import { Effect, Array, Equal, Record, Schema } from "effect";
+import { Array, Effect, Equal, Record, Schema } from "effect";
 import { HttpApiClient } from "effect/http-api";
-import { StudioHttpApi } from "./http-api";
-import { Atom } from "effect/reactivity";
-import { StudioRecordIdSchema } from "./contracts";
-import type { StudioDrawing } from "./contracts";
-import { StudioApi, projectsRuntime } from "./client";
-import { loadArtifactReview } from "../artifacts/artifact-view-client";
+import { Query } from "effect/ui";
+
+import { loadArtifact } from "../artifacts/artifact-review";
+import { orRequestError, readOnceWhileOpen, StudioApi, StudioRequestError } from "./api-clients";
+import { StudioRecordIdSchema, type StudioDrawing } from "./contracts";
 import { readDrawingDrafts } from "./drawing-drafts";
+import { StudioHttpApi } from "./http-api";
 
 const decodeDrawing = HttpApiClient.decodeResponse(StudioHttpApi, {
 	group: "projects",
 	endpoint: "drawing",
 });
 
+const DiagramDrawing = Schema.Struct({
+	diagramId: StudioRecordIdSchema,
+	drawing: ExcalidrawScene,
+	/** The saved drawing that `drawing` is. Every save makes another. */
+	drawingRevision: StudioRecordIdSchema,
+	projectId: StudioRecordIdSchema,
+	title: Schema.String,
+});
+
 const loadDiagramDrawing = Effect.fn("Studio.diagram.drawing")(function* (diagramId: string) {
-	const id = yield* Schema.decodeUnknownEffect(StudioRecordIdSchema)(diagramId);
+	const id = yield* Schema.decodeEffect(StudioRecordIdSchema)(diagramId);
 	const api = yield* StudioApi;
-	const details = yield* api.projects.diagram({ params: { diagramId: id } });
+	const { diagram, project } = yield* api.projects.diagram({ params: { diagramId: id } });
 	const stored = yield* api.projects.drawing({
 		params: { diagramId: id },
 		responseMode: "response-only",
 	});
 	// A saved drawing is authoritative, including drawings written before metadata
 	// publication changed. Only an actual 404 falls back to the generated artifact.
-	const scene =
+	const drawing =
 		stored.status === 404
-			? convertSceneToExcalidraw((yield* loadArtifactReview(details.diagram.artifactId)).scene)
+			? (yield* loadArtifact(diagram.artifactId)).drawing
 			: sceneFromDrawing((yield* decodeDrawing(stored)).drawing);
-	return { diagram: details.diagram, project: details.project, scene };
+	const { drawingRevision, title } = diagram;
+	return { diagramId: id, drawing, drawingRevision, projectId: project.id, title };
+}, orRequestError("Studio diagram could not be loaded."));
+
+export class SavedDiagram extends Query.Service<SavedDiagram>()("studio/SavedDiagram", {
+	...readOnceWhileOpen,
+	args: { diagramId: Schema.String },
+	success: DiagramDrawing,
+	error: StudioRequestError,
+}) {
+	static readonly layer = this.toLayer(({ diagramId }) => loadDiagramDrawing(diagramId));
+}
+
+export const EditableDrawing = Schema.Struct({
+	...DiagramDrawing.fields,
+	/** Unsaved changes to `drawing`. */
+	draft: Schema.NullOr(ExcalidrawScene),
+	/** Unsaved changes made from an older revision, offered but never applied unasked. */
+	olderDraft: Schema.NullOr(Schema.Struct({ drawing: ExcalidrawScene, key: Schema.String })),
 });
-export const diagramDrawing = Atom.family((diagramId: string) =>
-	projectsRuntime
-		.atom(loadDiagramDrawing(diagramId))
-		.pipe(Atom.setIdleTTL(0), Atom.withServerValueInitial),
-);
-export const editableDiagramDrawing = Atom.family((diagramId: string) =>
-	projectsRuntime
-		.atom(
-			Effect.gen(function* () {
-				const drawing = yield* loadDiagramDrawing(diagramId);
-				const { draft, older } = yield* readDrawingDrafts(
-					diagramId,
-					drawing.diagram.drawingRevision,
-				);
-				return {
-					...drawing,
-					draft: draft ? sceneFromDrawing(draft) : undefined,
-					olderDraft: older && { key: older.key, scene: sceneFromDrawing(older.drawing) },
-				};
-			}),
-		)
-		.pipe(Atom.setIdleTTL(0), Atom.withServerValueInitial),
-);
+
+/** A saved diagram, with the changes this browser has kept for it. */
+export class EditableDiagram extends Query.Service<EditableDiagram>()("studio/EditableDiagram", {
+	...readOnceWhileOpen,
+	args: { diagramId: Schema.String },
+	success: EditableDrawing,
+	error: StudioRequestError,
+}) {
+	static readonly layer = this.toLayer(({ diagramId }) =>
+		Effect.gen(function* () {
+			const saved = yield* loadDiagramDrawing(diagramId);
+			const { draft, older } = yield* readDrawingDrafts(diagramId, saved.drawingRevision);
+			return {
+				...saved,
+				draft: draft ? sceneFromDrawing(draft) : null,
+				olderDraft: older ? { drawing: sceneFromDrawing(older.drawing), key: older.key } : null,
+			};
+		}),
+	);
+}
 
 function sceneFromDrawing(drawing: StudioDrawing): ExcalidrawScene {
 	return {

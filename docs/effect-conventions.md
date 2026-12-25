@@ -31,10 +31,11 @@ Effect, `node_modules/effect/AGENTS.md`, and its runnable examples under
   use a lifecycle-owned runtime. A required native callback belongs in a small adapter
   with a concrete reason. Module imports must not start I/O, timers or a shared request
   runtime. Review cancellation, request isolation and finalization at that boundary.
-- React renders and consumes Effect atoms. Atoms and Effect services own application
-  state and workflows. TanStack retains its navigation/SSR/build responsibilities until
-  an actual supported replacement is proved. Foreign renderer synchronization stays in
-  one reviewed adapter; direct React effect hooks still require a local reason.
+- Every browser app is an Effect UI app. Its components, commands and services own
+  application state and workflows; its `Router` owns navigation and server rendering.
+  React stays in the published `DrawingEditor` and in Storybook: foreign renderer
+  synchronization stays in one reviewed adapter, and direct React effect hooks still
+  require a local reason.
 - Foreign calls propagate cancellation when supported. Use scoped process/resource
   services and upstream concurrency, cache and schedule primitives. Keep only the host
   integration upstream cannot provide; an Effect wrapper alone is not a conversion.

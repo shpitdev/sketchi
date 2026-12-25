@@ -1,5 +1,3 @@
-import "@tanstack/react-start/server-only";
-
 import { CanvasSpec } from "@sketchi/drawing";
 import { convertSceneToExcalidraw, ExcalidrawElement } from "@sketchi/drawing/excalidraw";
 import {

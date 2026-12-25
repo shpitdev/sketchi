@@ -1,5 +1,4 @@
 import { Array as Arr, String as Str, Option as Opt, Effect, Result, Schema } from "effect";
-import "@tanstack/react-start/server-only";
 import {
 	buildCanonicalDocument,
 	canonicalDocumentFromDiagram,
