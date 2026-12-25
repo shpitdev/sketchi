@@ -13,18 +13,17 @@
 	"bracketSpacing": true,
 	"sortImports": false,
 	"sortPackageJson": false,
-	// Every exclusion is generated output, a byte-exact fixture, vendored
-	// upstream code, a raw artifact, or prose. The comments below are the inventory.
+	// Every exclusion is generated output, a byte-exact fixture, a raw artifact, or prose.
+	// The comments below are the inventory.
 	"ignorePatterns": [
 		// Generated
 		"**/CHANGELOG.md",
 		"pnpm-lock.yaml",
 		"packages/icons/catalog/src/generated/**",
 		"packages/diagrams/src/code-mode/declarations/*.generated.ts",
+		"packages/ui/src/components/sketchi-wordmark-ink.ts",
 		// Byte-exact fixtures and frozen compatibility corpora
 		"apps/studio/src/features/build/tests/fixtures/**",
-		// Vendored shadcn registry components
-		"packages/ui/src/components/**",
 		// Raw pipeline artifacts, and state that editor and agent tools rewrite
 		"packages/icons/catalog/pipeline-output/**",
 		".agents/**",

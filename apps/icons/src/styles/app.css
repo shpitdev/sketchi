@@ -1,6 +1,5 @@
 @import "../../../../packages/ui/src/styles.css";
 
-@source not "../../../../packages/ui/src/components";
 @source inline("sr-only");
 
 :root {

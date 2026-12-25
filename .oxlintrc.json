@@ -17,12 +17,8 @@
 	"jsPlugins": [
 		// Provides @nx/enforce-module-boundaries; ESLint itself is not installed.
 		{ "name": "@nx", "specifier": "@nx/eslint-plugin" },
-		"./tools/oxlint/sketchi-plugin.ts",
-		"@shadcn/lint",
-		"eslint-plugin-better-tailwindcss"
+		"./tools/oxlint/sketchi-plugin.ts"
 	],
-	// Tailwind component contracts: docs/ui-style-contracts.md.
-	"extends": ["./tools/oxlint/ui-style-policy.json"],
 	"categories": {
 		"correctness": "error"
 	},
@@ -64,7 +60,7 @@
 				"patterns": [
 					{
 						"regex": "^lucide(-[^/]+)?(/|$)",
-						"message": "Use Icon from @sketchi/ui/components/icon for Sketchi icons."
+						"message": "Use the line icons in packages/ui/icons."
 					},
 					{
 						"group": ["zod/**"],
@@ -220,7 +216,7 @@
 						"patterns": [
 							{
 								"regex": "^lucide(-[^/]+)?(/|$)",
-								"message": "Use Icon from @sketchi/ui/components/icon for Sketchi icons."
+								"message": "Use the line icons in packages/ui/icons."
 							},
 							{
 								"group": ["zod/**"],
