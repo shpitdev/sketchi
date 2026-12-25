@@ -7,7 +7,7 @@ import { DrawingLoading, DrawingPage, StageError } from "@/components/drawing-pa
 import { LabelledIconButton } from "@/components/icon-action";
 import { failureText } from "./api-clients";
 import { EditableDiagram } from "./diagram-drawing";
-import { DiagramEditor, KeepDraft, SaveDrawing } from "./diagram-editor";
+import { DiagramEditor, KeepDrafts, SaveDrawing } from "./diagram-editor";
 
 export const DiagramEditPage = Html.component({
 	name: "DiagramEditPage",
@@ -38,4 +38,4 @@ export const DiagramEditPage = Html.component({
 			});
 		},
 	})
-	.pipe(Component.provide([EditableDiagram.layer, KeepDraft.layer, SaveDrawing.layer]));
+	.pipe(Component.provide([EditableDiagram.layer, KeepDrafts.layer, SaveDrawing.layer]));

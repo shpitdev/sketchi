@@ -3,9 +3,10 @@ import { expect, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { Router } from "effect/ui";
-import { HtmlPlay, TestMediaQueries } from "effect/ui/html/testing";
+import { HtmlLocator, HtmlPlay, TestMediaQueries } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
-import { vi } from "vitest";
+import { IDBFactory, IDBKeyRange, IDBObjectStore } from "fake-indexeddb";
+import { beforeEach, vi } from "vitest";
 
 import { PageRoute, routerOptions } from "../page-route";
 import { StudioApp } from "../studio-app";
@@ -64,8 +65,64 @@ function fakeApi() {
 	return { layer: Layer.succeed(HttpClient.HttpClient, client), saves, stored };
 }
 
-it.effect("opens the newest saved drawing on Back, and saves over that one", () => {
-	// jsdom has no fonts to register.
+const canvas = Locator.attr("class", /sketchi-editor-surface/u);
+
+const openEditor = Effect.gen(function* () {
+	const play = yield* HtmlPlay.make(StudioApp, Router.props(PageRoute));
+	const router = yield* Router.Router;
+	// Storage answers in its own time.
+	const canvasOpens = play
+		.expect(canvas)
+		.toExist()
+		.pipe(Effect.retry({ times: 100 }));
+	yield* canvasOpens;
+	return {
+		back: Effect.andThen(router.back, canvasOpens),
+		nudge: Effect.andThen(
+			play.keydown(canvas, "a", { ctrl: true }),
+			play.keydown(canvas, "ArrowRight"),
+		),
+		restore: play.click(HtmlLocator.role("button", { name: "Restore" })),
+		save: play.press("s", { ctrl: true }),
+		undo: play.keydown(canvas, "z", { ctrl: true }),
+		view: Effect.andThen(router.navigate("/diagrams/dia_test"), TestHost.settle),
+	};
+});
+
+const provideBrowser = (api: ReturnType<typeof fakeApi>) =>
+	Effect.provide(
+		Layer.mergeAll(
+			Router.memory({ ...routerOptions, url: "/diagrams/dia_test/edit" }),
+			TestMediaQueries.layer,
+			api.layer,
+		).pipe(Layer.provideMerge(TestHost.layer())),
+	);
+
+/** Storage as an earlier visit left it, with a draft made from an older revision. */
+const storeOlderDraft = Effect.callback<IDBDatabase>((resume) => {
+	const request = indexedDB.open("sketchi-studio", 1);
+	request.onupgradeneeded = () => {
+		const drafts = request.result.createObjectStore("drawing-drafts");
+		drafts.put(drawingOf("Older"), "diagram:dia_test@rev_older");
+	};
+	request.onsuccess = () => resume(Effect.succeed(request.result));
+});
+
+/** Makes all other work on the drafts wait until the function it returns is called. */
+function blockDrafts(storage: IDBDatabase) {
+	const drafts = storage.transaction("drawing-drafts", "readwrite").objectStore("drawing-drafts");
+	let isBlocked = true;
+	const block = () => {
+		if (isBlocked) drafts.get("nothing").onsuccess = block;
+	};
+	block();
+	return () => {
+		isBlocked = false;
+	};
+}
+
+beforeEach(() => {
+	// What jsdom lacks. Every test starts with empty storage.
 	Object.assign(document, { fonts: new Set() });
 	vi.stubGlobal(
 		"FontFace",
@@ -73,32 +130,76 @@ it.effect("opens the newest saved drawing on Back, and saves over that one", () 
 			constructor(readonly family: string) {}
 		},
 	);
+	vi.stubGlobal("IDBKeyRange", IDBKeyRange);
+	vi.stubGlobal("indexedDB", new IDBFactory());
+});
+
+it.effect("opens the newest saved drawing on Back, and saves over that one", () => {
 	const api = fakeApi();
 	return Effect.gen(function* () {
-		const play = yield* HtmlPlay.make(StudioApp, Router.props(PageRoute));
-		const router = yield* Router.Router;
-		const canvas = Locator.attr("class", /sketchi-editor-surface/u);
-		yield* Effect.andThen(router.navigate("/diagrams/dia_test"), TestHost.settle);
+		const editor = yield* openEditor;
+		yield* editor.view;
 		Object.assign(api.stored, { drawing: drawingOf("Second"), revision: "rev_second" });
-		yield* Effect.andThen(router.back, TestHost.settle);
-
-		yield* play.keydown(canvas, "a", { ctrl: true });
-		yield* play.keydown(canvas, "ArrowRight");
-		yield* play.press("s", { ctrl: true });
-
+		yield* editor.back;
+		yield* editor.nudge;
+		yield* editor.save;
 		expect(api.saves).toMatchObject([
 			{
 				drawing: { elements: [{ text: "Second", x: 5 }] },
 				openedRevision: "rev_second",
 			},
 		]);
-	}).pipe(
-		Effect.provide(
-			Layer.mergeAll(
-				Router.memory({ ...routerOptions, url: "/diagrams/dia_test/edit" }),
-				TestMediaQueries.layer,
-				api.layer,
-			).pipe(Layer.provideMerge(TestHost.layer())),
-		),
-	);
+	}).pipe(provideBrowser(api));
+});
+
+type Editor = Effect.Success<typeof openEditor>;
+
+it.effect.each([
+	{
+		draft: "the last of two edits",
+		edit: ({ nudge }: Editor) => Effect.andThen(nudge, nudge),
+		saved: { text: "First", x: 10 },
+	},
+	{
+		draft: "no undone edit",
+		edit: ({ nudge, undo }: Editor) => Effect.andThen(nudge, undo),
+		saved: null,
+	},
+	{
+		draft: "a restored older draft",
+		edit: ({ nudge, restore }: Editor) => Effect.andThen(nudge, restore),
+		saved: { text: "Older", x: 0 },
+	},
+])("keeps $draft when the editor is left while storage is slow", ({ edit, saved }) => {
+	const api = fakeApi();
+	return Effect.gen(function* () {
+		const storage = yield* storeOlderDraft;
+		const editor = yield* openEditor;
+		const unblock = blockDrafts(storage);
+		yield* edit(editor);
+		yield* editor.view;
+		unblock();
+		yield* editor.back;
+		yield* editor.save;
+		expect(api.saves).toMatchObject(
+			saved ? [{ drawing: { elements: [saved] }, openedRevision: "rev_first" }] : [],
+		);
+	}).pipe(provideBrowser(api));
+});
+
+it.effect("keeps an older draft when storage refuses to write the restored one", () => {
+	const api = fakeApi();
+	return Effect.gen(function* () {
+		yield* storeOlderDraft;
+		const editor = yield* openEditor;
+		vi.spyOn(IDBObjectStore.prototype, "put").mockImplementationOnce(() => {
+			throw new DOMException("Storage is full.", "QuotaExceededError");
+		});
+		yield* editor.restore;
+		yield* editor.view;
+		yield* editor.back;
+		yield* editor.restore;
+		yield* editor.save;
+		expect(api.saves).toMatchObject([{ drawing: { elements: [{ text: "Older" }] } }]);
+	}).pipe(provideBrowser(api));
 });
