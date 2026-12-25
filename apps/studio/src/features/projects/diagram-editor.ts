@@ -183,7 +183,7 @@ export const DiagramEditor = Html.component({
 			const { latest, saved } = $.model;
 			const conflicted = $.evolve({ progress: SaveProgress.Conflicted() });
 			if (latest === null) return conflicted;
-			// Tabs share the draft of a revision, so an edit in the tab that saved may have replaced it.
+			// Changes opened from another tab are stored only by that tab until they are edited here.
 			return conflicted.run(
 				KeepDrafts.make({
 					drafts: { [draftKey($.props.diagramId, saved.revision)]: drawingFromScene(latest) },

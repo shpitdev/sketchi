@@ -134,7 +134,7 @@ it("writes a restored older draft under the current revision", () => {
 	editor.click("Save").expectExact(saves(opened, older));
 });
 
-it("stores the draft again on a conflict, since another tab's edit may have replaced it", () => {
+it("stores the changes on a conflict, since only the tab they were opened from may have stored them", () => {
 	const { edit, expectSaveButton } = openEditor();
 	edit(withBoxAt(20))
 		.click("Save")
