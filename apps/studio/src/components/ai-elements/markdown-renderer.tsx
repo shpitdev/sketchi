@@ -2,8 +2,9 @@ import { Option } from "effect";
 import type { Markdown } from "effect/ui/html";
 
 import { parseChatMarkdown } from "@/features/chat/chat-markdown";
-import { codeActions, connectMarkdownActions } from "@/features/chat/markdown-actions";
+import { codeActions, connectMarkdownActions, tableActions } from "@/features/chat/markdown-actions";
 
+// An inline ref would reconnect on every render, closing an expanded table while a reply arrives.
 const connectActions = (reply: HTMLDivElement) => connectMarkdownActions(reply);
 
 export function MarkdownRenderer({ children }: { children: string }) {
@@ -75,16 +76,19 @@ function Block({ node }: { node: Markdown.Block }) {
     case "Table":
       return (
         <div className="studio__table">
-          <table>
-            <thead>
-              <TableRow cell="th" row={node.headerRow} table={node} />
-            </thead>
-            <tbody>
-              {node.bodyRows.map((row, index) => (
-                <TableRow cell="td" key={index} row={row} table={node} />
-              ))}
-            </tbody>
-          </table>
+          <Actions labels={tableActions} />
+          <div>
+            <table>
+              <thead>
+                <TableRow cell="th" row={node.headerRow} table={node} />
+              </thead>
+              <tbody>
+                {node.bodyRows.map((row, index) => (
+                  <TableRow cell="td" key={index} row={row} table={node} />
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       );
     case "Island":
