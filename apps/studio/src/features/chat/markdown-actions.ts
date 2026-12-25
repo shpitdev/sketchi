@@ -50,25 +50,26 @@ function blockFile(block: Element): { name: string; text: string } {
 	};
 }
 
-let clearCopied = () => {};
+let clearCopied: (() => void) | undefined;
 
 function showCopied(button: HTMLButtonElement): void {
-	clearCopied();
+	clearCopied?.();
 	const label = button.ariaLabel;
 	button.ariaLabel = "Copied";
 	button.toggleAttribute("data-copied", true);
 	// @effect-diagnostics-next-line globalTimers:off -- The browser clears transient clipboard feedback, replacing the previous reset on another copy.
-	const resetting = setTimeout(() => clearCopied(), 2000);
+	const resetting = setTimeout(() => clearCopied?.(), 2000);
 	clearCopied = () => {
 		clearTimeout(resetting);
 		button.ariaLabel = label;
 		button.toggleAttribute("data-copied", false);
+		clearCopied = undefined;
 	};
 }
 
 function expand(block: Element): HTMLDialogElement {
 	// The clone would otherwise say "Copied" for good.
-	clearCopied();
+	clearCopied?.();
 	const dialog = document.createElement("dialog");
 	dialog.ariaLabel = "Table";
 	dialog.className = "studio__markdown studio__expanded";
