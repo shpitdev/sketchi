@@ -317,6 +317,16 @@ describe("execute delivery", () => {
 			/circular/i,
 		],
 		["a thrown string", `async () => { await ${releaseFlow}; throw "no icon"; }`, /^no icon$/],
+		[
+			"a getter that throws null",
+			`async () => { await ${releaseFlow}; return { get icon() { throw null; } }; }`,
+			/not JSON: a getter or toJSON threw a value without an error message\. Await/,
+		],
+		[
+			"a toJSON that throws a string",
+			`async () => { await ${releaseFlow}; return { toJSON() { throw "no icon"; } }; }`,
+			/not JSON: no icon\. Await/,
+		],
 	])("answers %s with an error and keeps the build's receipt", async (_name, code, error) => {
 		const { result, usage } = await callExecute(code);
 		expect(result.structuredContent).toMatchObject({
