@@ -3,11 +3,10 @@ import type { CanonicalDiagram } from "@sketchi/diagrams/family-registry";
 import { type DrawingScene, Icon, IconButton } from "@sketchi/editor-surface/scene-editor";
 import type { Html } from "effect/ui/html";
 
-import { sampleDiagram } from "../samples/sample-diagrams";
 import { copyLabel } from "./top-bar-view";
 import { InspectorTabs } from "./workspace-commands";
 import { WorkspaceMessage as Message } from "./workspace-messages";
-import { drawingOf, type InspectorTab, type WorkspaceModel } from "./workspace-model";
+import { drawingOf, type InspectorTab, sampleWithId, type WorkspaceModel } from "./workspace-model";
 
 type H = Html.H<Message>;
 
@@ -120,7 +119,7 @@ const SceneReport = (h: H, scene: DrawingScene) => {
 };
 
 export const InspectorView = (h: H, model: WorkspaceModel) => {
-	const diagram = sampleDiagram(model.drawingId);
+	const diagram = sampleWithId(model.drawingId)?.diagram;
 	const tabs = tabsFor(diagram);
 	const tab = tabs.some((entry) => entry.tab === model.inspectorTab)
 		? model.inspectorTab
