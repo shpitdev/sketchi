@@ -28,7 +28,7 @@ Export `CLOUDFLARE_ACCOUNT_ID` and a read-only `R2_DATA_READ_TOKEN`. To load the
 
 ## Workflow
 
-1. Find the runs. Filter `generations` by `start_time`, `outcome`, `diagram_type` or `prompt ILIKE '%…%'`, or `usage_events` by `operation`, `status` or `harness`. An `ok` MCP call is one whose response the server encoded; it does not show that the client received it. Rows from before PR #1027 were logged ahead of encoding, so an `ok` there may have reached the client as an internal error. Requests from a test harness carry their `client` and `scenario_id`.
+1. Find the runs. Filter `generations` by `start_time`, `outcome`, `diagram_type` or `prompt ILIKE '%…%'`, or `usage_events` by `operation`, `status` or `harness`. An `ok` MCP call is one whose response the server encoded; it does not show that the client received it. Rows logged before PR #1027 was deployed predate that check, so an `ok` there may have reached the client as an internal error. Requests from a test harness carry their `client` and `scenario_id`.
 2. Read the cost beside the result: `model_calls`, `repairs`, `total_tokens` and `duration_ms`. A pass that needed repairs still costs more than one that did not.
 3. Open the trace with `span_tree(trace_id)` to see the order of model calls, repairs and coverage checks.
 4. Read the model's answer in `output`. Read `generations.model` for the run; `anthropic/claude-haiku-5-5` is the default. A flowchart comes back as its document, `{ title, diagram: { type: "flowchart", nodes: { id: label | { label, … } }, edges: [[from, to, label?]], groups?, lanes? } }`. Compare it with the prompt, then read `diagnostics` and `coverage_issues` for what Sketchi caught.
