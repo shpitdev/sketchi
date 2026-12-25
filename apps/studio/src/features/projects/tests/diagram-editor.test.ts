@@ -134,6 +134,15 @@ it("writes a restored older draft under the current revision", () => {
 	editor.click("Save").expectExact(saves(opened, older));
 });
 
+it("stores the draft again on a conflict, since a save in another tab drops it", () => {
+	const { edit, expectSaveButton } = openEditor();
+	edit(withBoxAt(20))
+		.click("Save")
+		.resolve(SaveDrawing, DiagramEditorMessage.FoundConflict())
+		.expectExact(keeps({ [openedDraft]: withBoxAt(20) }));
+	expectSaveButton("Not saved", "disabled");
+});
+
 it("opens a restored draft as unsaved and keeps it when Save fails", () => {
 	const draft = withBoxAt(50);
 	const { editor, expectSaveButton } = openEditor({ draft });
