@@ -1,6 +1,12 @@
 import { DrawingScene } from "@sketchi/editor-surface/scene-editor";
 import { Schema } from "effect";
 
+import { SAMPLE_FAMILIES } from "../samples/sample-diagrams";
+
+const SAMPLES = SAMPLE_FAMILIES.flatMap(({ samples }) => samples);
+export const FIRST_SAMPLE = SAMPLES[0]!;
+export const sampleWithId = (id: string) => SAMPLES.find(({ diagram }) => diagram.id === id);
+
 export const InspectorTab = Schema.Literals(["overview", "document", "scene"]);
 export type InspectorTab = typeof InspectorTab.Type;
 

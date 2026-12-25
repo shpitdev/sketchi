@@ -28,11 +28,11 @@ const DrawingSwitcher = (h: H, { drawingId, drawings }: WorkspaceModel) => {
 					.key("files")
 					.attr("label", "Your files")
 					.children(files.map(([id, { title }]) => Choice(id, title))),
-			SAMPLE_FAMILIES.map(({ diagrams, type }) =>
+			SAMPLE_FAMILIES.map(({ samples, type }) =>
 				h.optgroup
 					.key(type)
 					.attr("label", familyName(type))
-					.children(diagrams.map(({ id, title }) => Choice(id, title))),
+					.children(samples.map(({ diagram: { id, title } }) => Choice(id, title))),
 			),
 		);
 };

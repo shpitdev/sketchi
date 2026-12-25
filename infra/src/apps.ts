@@ -21,9 +21,11 @@ import {
 // re-upload every Worker.
 const appRoot = (project: WorkerProjectId) => `../apps/${project}`;
 
-// Alchemy uploads an app when its folder or a package its JavaScript imports changes. Icons reads
-// these another way: the theme through CSS, the card package through `sync-catalog-assets`.
+// Alchemy uploads an app when its folder or a package its JavaScript imports changes. Editor and
+// Icons read these another way: the diagram engine in the build that renders the samples, the theme
+// through CSS, the card package through `sync-catalog-assets`.
 const extraUploadTriggers: Partial<Record<WorkerProjectId, readonly string[]>> = {
+	editor: ["../../packages/diagrams/src/**"],
 	icons: ["../../packages/editor-surface/src/theme.css", "../../packages/social-card/src/**"],
 	studio: ["../../tools/build-config/client-server-boundary.ts"],
 };

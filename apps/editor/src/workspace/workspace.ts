@@ -1,4 +1,3 @@
-import type { CanonicalDiagram } from "@sketchi/diagrams/family-registry";
 import {
 	clipboardDrawing,
 	excalidrawFileText,
@@ -7,23 +6,28 @@ import {
 import { Component } from "effect/ui";
 import { Html, HtmlCommand, HtmlSubscription } from "effect/ui/html";
 
-import { FIRST_SAMPLE, sampleDiagram, sampleScene } from "../samples/sample-diagrams";
+import type { Sample } from "../samples/sample-diagrams";
 import { InspectorView } from "./inspector-view";
 import { TopBarView } from "./top-bar-view";
 import { CopyText, DownloadFile, ExpireCopy, InspectorTabs } from "./workspace-commands";
 import { WorkspaceMessage } from "./workspace-messages";
-import { drawingOf, isFile, nextFileId, type OpenDrawing, WorkspaceModel } from "./workspace-model";
+import {
+	drawingOf,
+	FIRST_SAMPLE,
+	isFile,
+	nextFileId,
+	type OpenDrawing,
+	sampleWithId,
+	WorkspaceModel,
+} from "./workspace-model";
 
-function openedSample(diagram: CanonicalDiagram): OpenDrawing {
-	const scene = sampleScene(diagram);
-	return {
-		isEdited: false,
-		opened: scene,
-		openingNotice: null,
-		present: scene,
-		title: diagram.title,
-	};
-}
+const openedSample = ({ diagram, scene }: Sample): OpenDrawing => ({
+	isEdited: false,
+	opened: scene,
+	openingNotice: null,
+	present: scene,
+	title: diagram.title,
+});
 
 export const Workspace = Html.component({
 	name: "Workspace",
@@ -64,8 +68,8 @@ export const Workspace = Html.component({
 }).make({
 	init: () => ({
 		copy: null,
-		drawingId: FIRST_SAMPLE.id,
-		drawings: { [FIRST_SAMPLE.id]: openedSample(FIRST_SAMPLE) },
+		drawingId: FIRST_SAMPLE.diagram.id,
+		drawings: { [FIRST_SAMPLE.diagram.id]: openedSample(FIRST_SAMPLE) },
 		inspectorTab: "overview",
 		isInspectorOpen: false,
 	}),
@@ -73,8 +77,8 @@ export const Workspace = Html.component({
 		MeasuredWindow: ($, { isWide }) => $.evolve({ isInspectorOpen: isWide }),
 		ChoseDrawing: ($, { id }) => {
 			const { drawings } = $.model;
-			const diagram = sampleDiagram(id);
-			const drawing = drawings[id] ?? (diagram && openedSample(diagram));
+			const sample = sampleWithId(id);
+			const drawing = drawings[id] ?? (sample && openedSample(sample));
 			return drawing
 				? $.set({ ...$.model, drawingId: id, drawings: { ...drawings, [id]: drawing } })
 				: $.set($.model);
@@ -111,7 +115,7 @@ export const Workspace = Html.component({
 			const text =
 				target === "drawing"
 					? clipboardDrawing(present, new Set()).text
-					: JSON.stringify(sampleDiagram($.model.drawingId), null, 2);
+					: JSON.stringify(sampleWithId($.model.drawingId)?.diagram, null, 2);
 			return $.run(CopyText.make({ target, text }));
 		},
 		FinishedCopy: ($, copy) =>

@@ -61,21 +61,24 @@ const DIAGRAMS: readonly CanonicalDiagram[] = [
 	quadrantFixture,
 ];
 
-export const FIRST_SAMPLE = pharmaBatchDispositionFlowchart;
+export interface Sample {
+	readonly diagram: CanonicalDiagram;
+	readonly scene: DrawingScene;
+}
 
-export const SAMPLE_FAMILIES = DIAGRAM_TYPES.map((type) => ({
-	diagrams: DIAGRAMS.filter((diagram) => diagram.type === type),
-	type,
-}));
-
-export const sampleDiagram = (id: string): CanonicalDiagram | undefined =>
-	DIAGRAMS.find((diagram) => diagram.id === id);
-
-export const sampleScene = (diagram: CanonicalDiagram): DrawingScene =>
-	parseCanonicalDiagram(diagram).pipe(
+const rendered = (diagram: CanonicalDiagram): Sample => ({
+	diagram,
+	scene: parseCanonicalDiagram(diagram).pipe(
 		Result.flatMap(renderDiagram),
 		Result.map((canvas) => embedCanvasIcons(canvas, (slug) => LOGOS.get(slug)).scene),
 		Result.map((canvas) => withSourceTexts(convertSceneToExcalidraw(canvas), diagram)),
 		// A bundled sample that does not render is a defect in the sample itself.
 		Result.getOrThrow,
-	);
+	),
+});
+
+/** A build runs this file in `vite.config.ts` and gives the browser only this list, as JSON. */
+export const SAMPLE_FAMILIES = DIAGRAM_TYPES.map((type) => ({
+	samples: DIAGRAMS.filter((diagram) => diagram.type === type).map(rendered),
+	type,
+}));
