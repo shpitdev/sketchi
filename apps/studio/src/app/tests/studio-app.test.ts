@@ -67,14 +67,16 @@ function fakeApi() {
 
 const canvas = Locator.attr("class", /sketchi-editor-surface/u);
 
+/** Waits for storage too, which answers in its own time: `settle` alone gives up on it. */
+const everythingSettles = Effect.gen(function* () {
+	const host = yield* TestHost.TestHost;
+	yield* TestHost.settle.pipe(Effect.repeat({ until: () => host.pending().length === 0 }));
+});
+
 const openEditor = Effect.gen(function* () {
 	const play = yield* HtmlPlay.make(StudioApp, Router.props(PageRoute));
 	const router = yield* Router.Router;
-	// Storage answers in its own time.
-	const canvasOpens = play
-		.expect(canvas)
-		.toExist()
-		.pipe(Effect.retry({ times: 100 }));
+	const canvasOpens = Effect.andThen(everythingSettles, play.expect(canvas).toExist());
 	yield* canvasOpens;
 	return {
 		back: Effect.andThen(router.back, canvasOpens),
@@ -83,7 +85,7 @@ const openEditor = Effect.gen(function* () {
 			play.keydown(canvas, "ArrowRight"),
 		),
 		restore: play.click(HtmlLocator.role("button", { name: "Restore" })),
-		save: play.press("s", { ctrl: true }),
+		save: Effect.andThen(play.press("s", { ctrl: true }), everythingSettles),
 		undo: play.keydown(canvas, "z", { ctrl: true }),
 		view: Effect.andThen(router.navigate("/diagrams/dia_test"), TestHost.settle),
 	};
