@@ -179,7 +179,17 @@ export const DiagramEditor = Html.component({
 			);
 		},
 		FailedSave: ($, { refusal }) => $.evolve({ progress: SaveProgress.Failed({ refusal }) }),
-		FoundConflict: ($) => $.evolve({ progress: SaveProgress.Conflicted() }),
+		FoundConflict: ($) => {
+			const { latest, saved } = $.model;
+			const conflicted = $.evolve({ progress: SaveProgress.Conflicted() });
+			if (latest === null) return conflicted;
+			// Tabs share the draft of a revision, and the save that came first has dropped it.
+			return conflicted.run(
+				KeepDrafts.make({
+					drafts: { [draftKey($.props.diagramId, saved.revision)]: drawingFromScene(latest) },
+				}),
+			);
+		},
 		ClickedReload: ($) => $.run(ReloadPage.make()),
 		ClickedDownload: ($) => {
 			const { latest } = $.model;
