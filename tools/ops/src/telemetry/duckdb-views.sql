@@ -6,6 +6,15 @@ FROM telemetry.observability.spans
 WHERE part_count > 1
 ORDER BY trace_id, span_id, part_index, __ingest_ts;
 
+-- JSON.stringify writes half an emoji as a lone \ud83c escape. DuckDB refuses it, and one such row
+-- would fail every query that reads its column. Escaped backslashes are rewritten first, so text
+-- that only spells out an escape is left alone. Other malformed JSON still fails.
+CREATE OR REPLACE MACRO span_json(content) AS
+	coalesce(
+		TRY_CAST(content AS JSON),
+		regexp_replace(replace(content, '\\', '\u005c'), '\\ud[89a-f][0-9a-f]{2}', '\\ufffd', 'g')::JSON
+	);
+
 -- One row per span. A span larger than one stream record arrives as several rows that
 -- share its IDs; their attributes, events, error message, error and cause concatenate
 -- by part_index. part_count > 1 marks a span that was split. A split span appears once
@@ -64,10 +73,10 @@ SELECT
 	outcome,
 	error_tag,
 	error_message,
-	error::JSON AS error,
+	span_json(error) AS error,
 	cause,
-	attributes::JSON AS attributes,
-	events::JSON AS events,
+	span_json(attributes) AS attributes,
+	span_json(events) AS events,
 	ray_id,
 	run_id,
 	attempt_id,
