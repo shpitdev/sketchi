@@ -4,7 +4,7 @@
 
 <h1 align="center">Sketchi Editor</h1>
 
-`@shpitdev/sketchi-editor` embeds an editor for Excalidraw drawings in a React app. It uses the host's copies of React and React DOM 19.2 or later, Effect 4.2 and `@shpitdev/sketchi`. The editor draws scenes itself and does not need Excalidraw.
+`@shpitdev/sketchi-editor` embeds an editor for Excalidraw drawings in a web page. It uses the host's copies of Effect 4.2 and `@shpitdev/sketchi`, and the React component also uses React and React DOM 19.2 or later. Pages that mount it [without React](#mount-it-without-react) can leave React out. The editor draws scenes itself and does not need Excalidraw.
 
 ## Serve the fonts
 
@@ -47,6 +47,34 @@ export function FlowchartEditor({
 }
 ```
 
-The local gate packs both packages, installs them in a fresh React app, type-checks it, and builds it with Vite. The browser interaction check is run separately.
+## Mount it without React
+
+`@shpitdev/sketchi-editor/dom` takes the same options as `DrawingEditor` except `revision`. `mountDrawingEditor` adds the editor to the element you pass and returns two functions. `update` takes the full options again. A settings change keeps the user's edits and undo history. A new `scene` is read only when `followsScene` is set, and showing it replaces those edits and their history. `openingCamera` is read only on mount. To open another drawing, `close` the editor, which removes what it added, and mount it again.
+
+```ts
+import { type DrawingEditorOptions, mountDrawingEditor } from "@shpitdev/sketchi-editor/dom";
+import "@shpitdev/sketchi-editor/styles.css";
+
+type Scene = DrawingEditorOptions["scene"];
+
+export function openDrawing(element: HTMLElement, scene: Scene, onSave: (scene: Scene) => void) {
+  const darkMode = matchMedia("(prefers-color-scheme: dark)");
+  const options = (): DrawingEditorOptions => ({
+    title: "Order flow",
+    scene,
+    theme: darkMode.matches ? "dark" : "light",
+    onSceneChange: onSave,
+  });
+  const editor = mountDrawingEditor(element, options());
+  const followTheme = () => editor.update(options());
+  darkMode.addEventListener("change", followTheme);
+  return () => {
+    darkMode.removeEventListener("change", followTheme);
+    editor.close();
+  };
+}
+```
+
+The local gate packs both packages and installs them in a fresh React app and in a page without React. It type-checks and builds each with Vite. The browser interaction check is run separately.
 
 MIT licensed. See the package's third-party notices for bundled code.
