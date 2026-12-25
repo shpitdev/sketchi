@@ -28,10 +28,12 @@ const EXTENSIONS = new Map([
 	["yml", "yml"],
 ]);
 
-/** Every line starts with `|`, so a spreadsheet cannot read a cell as a formula. */
+/** Each row is one line that starts with `|` and holds no tab, so a spreadsheet cannot read a cell as a formula. */
 function tableMarkdown({ rows }: HTMLTableElement): string {
 	const lines = Array.from(rows, ({ cells }) => {
-		const texts = Array.from(cells, (cell) => cell.textContent.replace(/[\\|]/gu, "\\$&"));
+		const texts = Array.from(cells, (cell) =>
+			cell.textContent.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, " ").replace(/[\\|]/gu, "\\$&"),
+		);
 		return `| ${texts.join(" | ")} |`;
 	});
 	lines.splice(1, 0, `|${" --- |".repeat(rows[0]?.cells.length ?? 0)}`);
