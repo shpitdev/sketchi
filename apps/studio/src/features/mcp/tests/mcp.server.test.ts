@@ -329,6 +329,25 @@ describe("execute delivery", () => {
 		]);
 	});
 
+	it("never sends or logs half an emoji, which strict JSON clients refuse to parse", async () => {
+		const cutLabel = `${"a".repeat(23)}🎉${"b".repeat(80)}`;
+		const { result, logged } = await callExecute(`async () => {
+			const half = "Ship 🎉".slice(0, 6);
+			console.log(half);
+			const rejected = await sketchi.buildJourneyMap({
+				spec: { title: "Launch", stages: [{ label: "Plan", steps: [{ label: "${cutLabel}", score: 3 }] }] },
+			});
+			return { [half]: half, whole: "Ship 🎉", rejected: rejected.ok };
+		}`);
+		expect(result.structuredContent).toMatchObject({
+			ok: true,
+			result: { "Ship \ufffd": "Ship \ufffd", whole: "Ship 🎉", rejected: false },
+			logs: ["Ship \ufffd"],
+			builds: [{ ok: false, issues: [{ message: expect.stringContaining("a\ufffd…") }] }],
+		});
+		expect(logged).toEqual([result.structuredContent]);
+	});
+
 	it.each([
 		["a finished answer", releaseFlow.replace(/request: .*\n/, "")],
 		["a coverage notice", releaseFlow],
