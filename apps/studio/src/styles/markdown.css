@@ -100,16 +100,15 @@
 
 .studio__code,
 .studio__table {
+	background: var(--paper-2);
 	border: 1px solid var(--line);
 	border-radius: var(--r-sm);
-	margin-bottom: 16px;
-	overflow-wrap: normal;
-}
-
-.studio__code {
-	background: var(--paper-2);
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto;
+	grid-template-columns: minmax(0, 1fr) repeat(3, auto);
+	grid-template-rows: auto minmax(0, 1fr);
+	margin-bottom: 16px;
+	overflow: clip;
+	overflow-wrap: normal;
 }
 
 .studio__code > span {
@@ -120,17 +119,21 @@
 	padding-inline-start: 12px;
 }
 
+.studio__code > pre,
+.studio__table > div {
+	grid-column: 1 / -1;
+	overflow: auto;
+}
+
 .studio__code > pre {
 	font-size: 13px;
-	grid-column: 1 / -1;
 	line-height: 1.6;
 	margin: 0;
-	overflow-x: auto;
 	padding: 4px 12px 12px;
 }
 
-.studio__table {
-	overflow-x: auto;
+.studio__table > button:first-child {
+	grid-column-start: 2;
 }
 
 .studio__table table {
@@ -149,8 +152,14 @@
 	font-weight: 600;
 }
 
-.studio__table tbody tr {
+.studio__table td {
+	background: var(--card);
 	border-top: 1px solid var(--line);
+}
+
+/* Both frames clip, so an outer focus ring would lose its sides. */
+:is(.studio__code, .studio__table) > :focus-visible {
+	outline-offset: -2px;
 }
 
 .studio__markdown [data-action] {
@@ -184,6 +193,18 @@
 	mask-image: url("../../../../packages/ui/icons/copy.svg");
 }
 
+.studio__markdown [data-action="download"]::before {
+	mask-image: url("../../../../packages/ui/icons/download.svg");
+}
+
+.studio__markdown [data-action="expand"]::before {
+	mask-image: url("../../../../packages/ui/icons/maximize.svg");
+}
+
+.studio__markdown [data-action="close"]::before {
+	mask-image: url("../../../../packages/ui/icons/x.svg");
+}
+
 .studio__markdown [data-copied]::before {
 	mask-image: url("../../../../packages/ui/icons/check.svg");
 }
@@ -194,10 +215,33 @@
 	}
 }
 
-/* The reply clips at its edges, so an outer focus ring would lose its sides. */
-.studio__table:focus-visible,
-.studio__code > pre:focus-visible {
-	outline-offset: -2px;
+.studio__expanded {
+	background: var(--card);
+	border: 0;
+	border-radius: var(--r-sm);
+	box-shadow: var(--shadow-lg);
+	color: var(--ink);
+	margin: auto;
+	max-block-size: none;
+	max-inline-size: calc(100vw - 32px);
+	padding: 0;
+}
+
+.studio__expanded::backdrop {
+	background: rgb(26 23 18 / 0.48);
+}
+
+.studio__expanded > .studio__table {
+	max-block-size: calc(100dvh - 32px);
+}
+
+.studio__expanded :is(th, td) {
+	max-width: 36ch;
+}
+
+.studio__expanded th {
+	position: sticky;
+	top: 0;
 }
 
 .studio__markdown > :first-child {
