@@ -60,6 +60,10 @@
 			"types": "./src/artifacts/get-artifact.ts",
 			"default": "./dist/artifacts/get-artifact.js"
 		},
+		"./artifacts/get-artifact-endpoint": {
+			"types": "./src/artifacts/get-artifact-endpoint.ts",
+			"default": "./dist/artifacts/get-artifact-endpoint.js"
+		},
 		"./artifacts/get-artifact-schemas": {
 			"types": "./src/artifacts/get-artifact-schemas.ts",
 			"default": "./dist/artifacts/get-artifact-schemas.js"
@@ -415,6 +419,10 @@
 		"./http-endpoints": {
 			"types": "./src/http-endpoints.ts",
 			"default": "./dist/http-endpoints.js"
+		},
+		"./http-failures": {
+			"types": "./src/http-failures.ts",
+			"default": "./dist/http-failures.js"
 		},
 		"./families/flowchart/build": {
 			"types": "./src/families/flowchart/build.ts",

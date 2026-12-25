@@ -44,12 +44,14 @@ import {
 } from "@sketchi/diagrams/generate-schemas";
 import {
 	DiagramsHttpApi,
-	failureHttpStatus,
-	httpFailure,
 	MAX_BUILD_REQUEST_BYTES,
 	MAX_CANVAS_REQUEST_BYTES,
-	type FailureStatus,
 } from "@sketchi/diagrams/http-endpoints";
+import {
+	failureHttpStatus,
+	httpFailure,
+	type FailureStatus,
+} from "@sketchi/diagrams/http-failures";
 import { type ArtifactFormat } from "@sketchi/drawing/artifacts";
 import { ExcalidrawFile } from "@sketchi/drawing/excalidraw";
 import { withNativeArrowLabels } from "@sketchi/drawing/svg";
