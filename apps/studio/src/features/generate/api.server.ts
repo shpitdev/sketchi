@@ -6,12 +6,12 @@ import {
 	buildResponse,
 	BuildRuntimeEnvironment,
 } from "@sketchi/diagrams/build";
+import { isFamilyInvalidStatus } from "@sketchi/diagrams/build/family-build-contracts";
 import { decodeFlowchartDocument } from "@sketchi/diagrams/families/flowchart/document/document-schemas";
 import { flowchartDiagramFromDocument } from "@sketchi/diagrams/families/flowchart/document/diagram-from-document";
 import {
 	DIAGRAM_TYPES,
 	familyForType,
-	isFamilyInvalidStatus,
 	type CanonicalDiagramDocument,
 	type FamilyBuildResult,
 } from "@sketchi/diagrams/family-registry";

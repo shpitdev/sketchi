@@ -55,10 +55,6 @@ export type DiagramTypeValue = DiagramFamily["type"];
 export type FamilyBuildOperation = DiagramFamily["operation"];
 export type FamilyBuildResult = DiagramFamily["contracts"]["output"]["Type"];
 export const DIAGRAM_TYPES = families.map((family) => family.type);
-export type FamilyInvalidStatus = DiagramFamily["build"]["contracts"]["invalidStatus"];
-export function isFamilyInvalidStatus(status: string): status is FamilyInvalidStatus {
-	return families.some((family) => family.build.contracts.invalidStatus === status);
-}
 export const CanonicalDiagramSchema = Schema.Union(
 	families.map((family) => family.canonical.schema),
 ).pipe(Schema.toTaggedUnion("type"));

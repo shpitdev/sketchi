@@ -5,11 +5,31 @@ import { BuildOptions } from "./artifact-delivery";
 import { BuildIssue, BuildIssueCodeSchema } from "./build-issue";
 import { QualityReportSchema } from "./quality-report";
 
+const FamilyInvalidStatus = Schema.Literals([
+	"invalid_flowchart",
+	"invalid_mindmap",
+	"invalid_sequence",
+	"invalid_timeline",
+	"invalid_chart",
+	"invalid_state_machine",
+	"invalid_gantt",
+	"invalid_er_diagram",
+	"invalid_class_diagram",
+	"invalid_org_chart",
+	"invalid_venn_diagram",
+	"invalid_journey",
+	"invalid_sankey",
+	"invalid_wireframe",
+	"invalid_quadrant_chart",
+]);
+export type FamilyInvalidStatus = typeof FamilyInvalidStatus.Type;
+export const isFamilyInvalidStatus = Schema.is(FamilyInvalidStatus);
+
 export function familyBuildContracts<
 	D,
 	N,
 	E,
-	const S extends string,
+	const S extends FamilyInvalidStatus,
 	T extends Schema.Top,
 	P extends Schema.Codec<BuildIssue>,
 	const Name extends string,
@@ -83,7 +103,6 @@ export function familyBuildContracts<
 		name: contracts.name,
 		document: contracts.document,
 		tool: contracts.tool,
-		invalidStatus: contracts.invalidStatus,
 		request,
 		toolInput: Schema.Struct({ requestId: request.fields.requestId, spec: contracts.tool }),
 		input: Schema.Struct({ ...request.fields, spec: contracts.tool }),

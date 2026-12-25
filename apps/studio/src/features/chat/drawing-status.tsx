@@ -1,4 +1,4 @@
-import { isFamilyInvalidStatus } from "@sketchi/diagrams/family-registry";
+import { isFamilyInvalidStatus } from "@sketchi/diagrams/build/family-build-contracts";
 import { useState } from "react";
 
 import type { DrawingVersion, FailedDrawing } from "./build-result";

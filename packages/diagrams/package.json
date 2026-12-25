@@ -36,6 +36,10 @@
 			"types": "./src/build/edit-flowchart-schemas.ts",
 			"default": "./dist/build/edit-flowchart-schemas.js"
 		},
+		"./build/family-build-contracts": {
+			"types": "./src/build/family-build-contracts.ts",
+			"default": "./dist/build/family-build-contracts.js"
+		},
 		"./build/json-schema-export": {
 			"types": "./src/build/json-schema-export.ts",
 			"default": "./dist/build/json-schema-export.js"

@@ -19,12 +19,8 @@ import {
 	ApplyDiagramPatchRejected,
 	ApplyDiagramPatchRequest,
 } from "./patch/patch-schemas";
-import {
-	families,
-	isFamilyInvalidStatus,
-	type DiagramFamily,
-	type FamilyInvalidStatus,
-} from "./family-registry";
+import { isFamilyInvalidStatus, type FamilyInvalidStatus } from "./build/family-build-contracts";
+import { families, type DiagramFamily } from "./family-registry";
 import { GenerateAccepted, GenerateRejected, GenerateRequest } from "./generate-schemas";
 
 const FAILURE_HTTP_STATUS = {

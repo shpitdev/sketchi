@@ -10,7 +10,7 @@ import {
 import { type ArtifactBuildCapabilities, type BuildDelivery } from "./artifact-delivery";
 import { type BuildIssue } from "./build-issue";
 import { type QualityReport } from "./quality-report";
-import { type familyBuildContracts } from "./family-build-contracts";
+import { type FamilyInvalidStatus, type familyBuildContracts } from "./family-build-contracts";
 
 export interface BuildRejection<A> {
 	readonly status: string;
@@ -65,7 +65,7 @@ type Contracts<
 	D,
 	N,
 	E,
-	S extends string,
+	S extends FamilyInvalidStatus,
 	T extends Schema.Top,
 	P extends Schema.Codec<BuildIssue>,
 	Name extends string,
@@ -76,7 +76,7 @@ export function familyBuildPipeline<
 	N,
 	C,
 	E,
-	const S extends string,
+	const S extends FamilyInvalidStatus,
 	T extends Schema.Top,
 	P extends Schema.Codec<BuildIssue>,
 	const Name extends string,
