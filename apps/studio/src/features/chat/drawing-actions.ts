@@ -17,8 +17,8 @@ const DrawingActionsMessage = UiSchema.TaggedEnum({
 	ClickedShare: {},
 	ClickedSvg: {},
 	CopiedLink: { artifactId: Schema.String },
-	FailedCopy: { url: Schema.String },
-	FailedSvg: { problem: Schema.String },
+	FailedCopy: { artifactId: Schema.String, url: Schema.String },
+	FailedSvg: { artifactId: Schema.String, problem: Schema.String },
 	LeftMenu: {},
 	MovedInMenu: { index: Schema.Number },
 	ToggledMenu: { isOpen: Schema.Boolean },
@@ -45,7 +45,7 @@ const CopyLink = Command.make(
 		const url = new URL(PageRoute.Artifact.href({ params: { artifactId } }), location.origin).href;
 		return Effect.tryPromise(() => navigator.clipboard.writeText(url)).pipe(
 			Effect.match({
-				onFailure: () => DrawingActionsMessage.FailedCopy({ url }),
+				onFailure: () => DrawingActionsMessage.FailedCopy({ artifactId, url }),
 				onSuccess: () => DrawingActionsMessage.CopiedLink({ artifactId }),
 			}),
 		);
@@ -60,7 +60,8 @@ export const DrawingActions = Html.component({
 		/** The artifact whose link was copied last. */
 		copiedId: Schema.NullOr(Schema.String),
 		isMenuOpen: Schema.Boolean,
-		problem: Schema.NullOr(Schema.String),
+		/** What went wrong last, and for which artifact. */
+		problem: Schema.NullOr(Schema.Struct({ artifactId: Schema.String, text: Schema.String })),
 	}),
 	message: DrawingActionsMessage,
 }).make({
@@ -69,17 +70,21 @@ export const DrawingActions = Html.component({
 		ClickedShare: ($) =>
 			$.evolve({ problem: null }).run(CopyLink.make({ artifactId: $.props.artifactId })),
 		CopiedLink: ($, { artifactId }) => $.evolve({ copiedId: artifactId }),
-		FailedCopy: ($, { url }) => $.evolve({ problem: `Copy this link: ${url}` }),
-		ClickedSvg: ($) =>
-			$.evolve({ isMenuOpen: false, problem: null }).run(
-				DownloadSvg.make({ artifactId: $.props.artifactId }).pipe(
+		FailedCopy: ($, { artifactId, url }) =>
+			$.evolve({ problem: { artifactId, text: `Copy this link: ${url}` } }),
+		ClickedSvg: ($) => {
+			const { artifactId } = $.props;
+			return $.evolve({ isMenuOpen: false, problem: null }).run(
+				DownloadSvg.make({ artifactId }).pipe(
 					Command.match({
-						onFailure: ({ message }) => DrawingActionsMessage.FailedSvg({ problem: message }),
+						onFailure: ({ message }) =>
+							DrawingActionsMessage.FailedSvg({ artifactId, problem: message }),
 						onSuccess: () => Component.noop,
 					}),
 				),
-			),
-		FailedSvg: ($, { problem }) => $.evolve({ problem }),
+			);
+		},
+		FailedSvg: ($, { artifactId, problem }) => $.evolve({ problem: { artifactId, text: problem } }),
 		LeftMenu: ($) => $.evolve({ isMenuOpen: false }),
 		MovedInMenu: ($, { index }) =>
 			$.run(
@@ -92,7 +97,6 @@ export const DrawingActions = Html.component({
 	view: (h, { copiedId, isMenuOpen, problem }) => {
 		const { artifactId } = h.props;
 		const files = artifactFileUrls(artifactId);
-		const isCopied = copiedId === artifactId;
 		const onKey =
 			(index: number) =>
 			({ alt, ctrl, key, meta }: Html.KeyPayload) =>
@@ -101,7 +105,11 @@ export const DrawingActions = Html.component({
 			h.p
 				.class("studio__actions-note")
 				.attr("role", "status")
-				.children(problem ?? (isCopied && "Link copied. Anyone with it can view this version.")),
+				.children(
+					problem?.artifactId === artifactId
+						? problem.text
+						: copiedId === artifactId && "Link copied. Anyone with it can view this version.",
+				),
 			h.a
 				.class("studio__button studio__button--primary")
 				.attr("href", PageRoute.ArtifactEdit.href({ params: { artifactId } }))
