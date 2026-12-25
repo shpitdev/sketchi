@@ -11,7 +11,7 @@ const RESOLVED_TEMPLATE_MODULE = `\0${TEMPLATE_MODULE}`;
 export function pageTemplatePlugin(templatePath: string): Plugin {
 	let builtTemplate: string | undefined;
 	return {
-		name: "icons-page-template",
+		name: "sketchi:page-template",
 		enforce: "post",
 		sharedDuringBuild: true,
 		config: () => ({

@@ -1,6 +1,6 @@
 import type { Html } from "effect/ui/html";
 
-import { SketchiWordmark } from "../components/brand-marks";
+import { SketchiWordmark } from "@sketchi/ui/components/brand-marks";
 import { PLAYGROUND_URL, SKETCHI_WEB_HOME_URL } from "../shared/site";
 
 export const SiteFooter = <M>(h: Html.H<M>) =>

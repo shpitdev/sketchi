@@ -1,8 +1,8 @@
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
 
+import { pageTemplatePlugin } from "../../tools/build-config/page-template";
 import { viteCacheDir, workerVitePlugin } from "../../tools/build-config/worker-vite";
-import { pageTemplatePlugin } from "./page-template-plugin";
 
 export default defineConfig({
 	root: new URL(".", import.meta.url).pathname,

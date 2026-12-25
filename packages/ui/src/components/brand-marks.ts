@@ -1,9 +1,6 @@
-import {
-	WORDMARK_HEIGHT,
-	WORDMARK_PATH,
-	WORDMARK_WIDTH,
-} from "@sketchi/ui/components/sketchi-wordmark-ink";
 import type { Html } from "effect/ui/html";
+
+import { WORDMARK_HEIGHT, WORDMARK_PATH, WORDMARK_WIDTH } from "./sketchi-wordmark-ink";
 
 const SHOWN_HEIGHT = 30;
 
