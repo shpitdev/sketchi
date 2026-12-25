@@ -1,9 +1,9 @@
-import type { Browser } from "@cloudflare/playwright";
-import { launch } from "@cloudflare/playwright";
 import { assert, describe, expect, it } from "@effect/vitest";
 import { type CanvasSpec } from "@sketchi/drawing";
 import { Cause, Clock, Duration, Effect, Exit, Fiber, Layer } from "effect";
 import { TestClock } from "effect/testing";
+import { randomBytes } from "node:crypto";
+import { runInNewContext, runInThisContext } from "node:vm";
 import { beforeEach, vi } from "vitest";
 
 import {
@@ -20,42 +20,32 @@ import {
 } from "../browser-renderer.server";
 import { type PngRenderResult } from "../png-renderer-object.server";
 
-vi.mock("@cloudflare/playwright", () => ({
-	launch: vi.fn(),
-}));
+type ScriptOptions = Parameters<CloudflareBrowserRunBinding["script"]>[1];
+type ScriptCall = (code: string, options: ScriptOptions) => Promise<Response>;
 
-const browserBinding: CloudflareBrowserRunBinding = { fetch };
-const transientMessage =
-	"Unable to connect to browser: code: 410: message: Browser not running (state: unhealthy)";
 const harnessUrl = "https://studio.test/codemode-export-harness";
+let sessions = 0;
+const openScript = vi.fn<ScriptCall>();
+const pageScript = vi.fn<ScriptCall>();
+const closeSession = vi.fn(async (_sessionId: string) => ({ status: "closed" }));
+const browserBinding: CloudflareBrowserRunBinding = {
+	script: (code, options) =>
+		"sessionId" in options ? pageScript(code, options) : openScript(code, options),
+	closeSession,
+};
 
-function mockBrowser() {
-	let connected = true;
-	const page = {
-		goto: vi.fn(async (_url: string) => {}),
-		waitForFunction: vi.fn(async () => {}),
-		isClosed: vi.fn(() => false),
-		evaluate: vi.fn(async () => btoa("PNG")),
-	};
-	const close = vi.fn(async (_options?: { reason?: string }) => {
-		connected = false;
-	});
-	const newPage = vi.fn(async () => page);
-	const browser = {
-		close,
-		newPage,
-		isConnected: () => connected,
-	} as unknown as Browser;
-	return {
-		browser,
-		close,
-		disconnect: () => {
-			connected = false;
+const openedSession = async () =>
+	new Response(JSON.stringify({ success: true, result: null }), {
+		headers: {
+			"content-type": "application/json",
+			"cf-browser-session-id": `session-${++sessions}`,
+			"cf-browser-target-id": "target",
 		},
-		newPage,
-		page,
-	};
-}
+	});
+const scriptError = (status: number, message: string) =>
+	Response.json({ success: false, errors: [{ code: 2000, message }] }, { status });
+const pngBytes = async () => new Response(new Uint8Array([80, 78, 71]));
+const unavailable = async () => scriptError(503, "No browser available");
 
 function request(): PngRenderRequest {
 	return { harnessUrl, backgroundColor: "#ffffff", excalidraw: { elements: [] } };
@@ -101,21 +91,46 @@ const waitUntil = (ready: () => boolean): Effect.Effect<void> =>
 
 const yieldTurns = Effect.replicateEffect(macrotask, 10, { discard: true });
 
-describe("Browser Run harness page pool", () => {
-	const launchMock = vi.mocked(launch);
+/** Runs a submitted script the way Browser Run's Playwright runner would, against a stub page. */
+async function runInFakeRunner(code: string, pageGlobals: Record<string, unknown>) {
+	const script = runInThisContext(`(${code})`) as (args: unknown) => Promise<unknown>;
+	const page = {
+		evaluate: (fn: (arg: unknown) => unknown, arg: unknown) =>
+			(runInNewContext(`(${fn.toString()})`, pageGlobals) as typeof fn)(arg),
+	};
+	return script({ page });
+}
 
+function exportingPage() {
+	const received: unknown[] = [];
+	const pageGlobals: Record<string, unknown> = {
+		sketchiExportPng: async (excalidraw: unknown) => {
+			received.push(JSON.parse(JSON.stringify(excalidraw)));
+			return btoa("PNG");
+		},
+	};
+	pageScript.mockImplementationOnce(async (code) => {
+		const bytes = (await runInFakeRunner(code, pageGlobals)) as Uint8Array<ArrayBuffer>;
+		return new Response(bytes);
+	});
+	return { pageGlobals, received };
+}
+
+describe("Browser Run harness page pool", () => {
 	beforeEach(() => {
-		launchMock.mockReset();
+		sessions = 0;
+		openScript.mockReset().mockImplementation(openedSession);
+		pageScript.mockReset().mockImplementation(pngBytes);
+		closeSession.mockClear();
 		pendingWakes.length = 0;
 	});
 
 	it.effect("bounds burst admission including transient retry attempts", () =>
 		Effect.gen(function* () {
-			launchMock
-				.mockRejectedValueOnce(new Error(transientMessage))
-				.mockRejectedValueOnce(new Error(transientMessage))
-				.mockRejectedValueOnce(new Error(transientMessage))
-				.mockImplementation(async () => mockBrowser().browser);
+			openScript
+				.mockImplementationOnce(unavailable)
+				.mockImplementationOnce(unavailable)
+				.mockImplementationOnce(unavailable);
 
 			const renders = yield* Effect.forkChild(
 				Effect.all(
@@ -128,16 +143,16 @@ describe("Browser Run harness page pool", () => {
 				),
 			);
 			yield* waitUntil(() => pendingWakesAt(250) === 3);
-			expect(launchMock).toHaveBeenCalledTimes(3);
+			expect(openScript).toHaveBeenCalledTimes(3);
 			yield* TestClock.adjust(250);
-			yield* waitUntil(() => parkedBy(1_000) || launchMock.mock.calls.length > 3);
-			expect(launchMock).toHaveBeenCalledTimes(3);
+			yield* waitUntil(() => parkedBy(1_000) || openScript.mock.calls.length > 3);
+			expect(openScript).toHaveBeenCalledTimes(3);
 			yield* TestClock.adjust(749);
 			yield* yieldTurns;
-			expect(launchMock).toHaveBeenCalledTimes(3);
+			expect(openScript).toHaveBeenCalledTimes(3);
 			yield* TestClock.adjust(1);
-			yield* waitUntil(() => launchMock.mock.calls.length >= 6);
-			expect(launchMock).toHaveBeenCalledTimes(6);
+			yield* waitUntil(() => openScript.mock.calls.length >= 6);
+			expect(openScript).toHaveBeenCalledTimes(6);
 			const rendered = yield* Fiber.join(renders);
 
 			expect(rendered).toHaveLength(3);
@@ -146,36 +161,29 @@ describe("Browser Run harness page pool", () => {
 
 	it.effect("keeps the page and does not retry a deterministic export failure", () =>
 		Effect.gen(function* () {
-			const session = mockBrowser();
-			session.page.evaluate.mockImplementationOnce(async () => {
-				throw new Error("The scene was rejected");
-			});
-			launchMock.mockResolvedValue(session.browser);
+			pageScript.mockImplementationOnce(async () => scriptError(422, "The scene was rejected"));
 
 			const error = yield* Effect.flip(renderPng(request()));
 			const rendered = yield* renderPng(request());
 
 			expect(error).toMatchObject({
 				_tag: "BrowserRenderingFailure",
-				operation: "evaluate",
+				operation: "export",
 				message: "The scene was rejected",
 			});
 			expect(rendered.coldStart).toBe(false);
-			expect(launchMock).toHaveBeenCalledTimes(1);
-			expect(session.close).not.toHaveBeenCalled();
+			expect(openScript).toHaveBeenCalledTimes(1);
+			expect(closeSession).not.toHaveBeenCalled();
 		}).pipe(Effect.provide(poolLayer)),
 	);
 
 	it.effect("abandons a hung export without retrying it", () =>
 		Effect.gen(function* () {
-			const hung = mockBrowser();
-			const fresh = mockBrowser();
 			const exportStarted = Promise.withResolvers<void>();
-			hung.page.evaluate.mockImplementation(async () => {
+			pageScript.mockImplementationOnce(() => {
 				exportStarted.resolve();
-				return new Promise<string>(() => {});
+				return new Promise<Response>(() => {});
 			});
-			launchMock.mockResolvedValueOnce(hung.browser).mockResolvedValueOnce(fresh.browser);
 
 			const fiber = yield* Effect.forkChild(Effect.flip(renderPng(request())));
 			yield* Effect.promise(() => exportStarted.promise);
@@ -185,48 +193,214 @@ describe("Browser Run harness page pool", () => {
 
 			expect(error).toMatchObject({
 				_tag: "BrowserRenderingFailure",
-				operation: "evaluate",
+				operation: "export",
 				message: `PNG export exceeded ${PNG_EXPORT_TIMEOUT_MS}ms.`,
 			});
-			expect(hung.close).toHaveBeenCalledTimes(1);
+			expect(closeSession.mock.calls).toEqual([["session-1"]]);
 			expect(new Uint8Array(rendered.png)).toEqual(new Uint8Array([80, 78, 71]));
-			expect(launchMock).toHaveBeenCalledTimes(2);
+			expect(pageScript.mock.calls.map(([, options]) => options)).toMatchObject([
+				{ sessionId: "session-1" },
+				{ sessionId: "session-2" },
+			]);
 		}).pipe(Effect.provide(poolLayer)),
 	);
 
-	it.effect("fails a launch that hangs past the open timeout", () =>
+	it.effect("replaces a page whose session Browser Run closed and retries the export", () =>
 		Effect.gen(function* () {
-			const launchStarted = Promise.withResolvers<void>();
-			launchMock.mockImplementation(
+			yield* renderPng(request());
+			pageScript.mockImplementationOnce(async () => scriptError(410, "Session closed"));
+
+			const rendered = yield* renderPng(request());
+
+			expect(new Uint8Array(rendered.png)).toEqual(new Uint8Array([80, 78, 71]));
+			expect(closeSession.mock.calls).toEqual([["session-1"]]);
+			expect(openScript).toHaveBeenCalledTimes(2);
+			expect(pageScript.mock.calls.map(([, options]) => options)).toMatchObject([
+				{ sessionId: "session-1" },
+				{ sessionId: "session-1" },
+				{ sessionId: "session-2" },
+			]);
+		}).pipe(Effect.provide(poolLayer)),
+	);
+
+	it.effect("fails an open that hangs past the open timeout", () =>
+		Effect.gen(function* () {
+			const openStarted = Promise.withResolvers<void>();
+			openScript.mockImplementation(
 				() =>
-					new Promise<Browser>(() => {
-						launchStarted.resolve();
+					new Promise<Response>(() => {
+						openStarted.resolve();
 					}),
 			);
 			const fiber = yield* Effect.forkChild(Effect.flip(renderPng(request())));
-			yield* Effect.promise(() => launchStarted.promise);
+			yield* Effect.promise(() => openStarted.promise);
 			yield* TestClock.adjust(HARNESS_OPEN_TIMEOUT_MS);
 			const error = yield* Fiber.join(fiber);
 			expect(error).toMatchObject({
 				_tag: "BrowserRenderingFailure",
-				operation: "launch",
+				operation: "open",
 				message: `Opening the export harness exceeded ${HARNESS_OPEN_TIMEOUT_MS}ms.`,
 			});
 		}).pipe(Effect.provide(poolLayer)),
 	);
 
-	it.effect("stops after three transient launch failures", () =>
+	it.effect(
+		"stops after three transient open failures and closes a session a failed open left",
+		() =>
+			Effect.gen(function* () {
+				openScript.mockImplementation(async () => {
+					const response = scriptError(503, "No browser available");
+					response.headers.set("cf-browser-session-id", `session-${++sessions}`);
+					return response;
+				});
+				const fiber = yield* Effect.forkChild(Effect.flip(renderPng(request())));
+				yield* waitUntil(() => openScript.mock.calls.length === 1);
+				yield* TestClock.adjust(250);
+				yield* waitUntil(() => openScript.mock.calls.length === 2);
+				yield* TestClock.adjust(750);
+				const error = yield* Fiber.join(fiber);
+				expect(error).toMatchObject({
+					_tag: "BrowserRenderingFailure",
+					operation: "open",
+					message: "No browser available",
+				});
+				expect(openScript).toHaveBeenCalledTimes(3);
+				expect(closeSession).toHaveBeenCalledTimes(3);
+			}).pipe(Effect.provide(poolLayer)),
+	);
+
+	it.effect("retries an open after Retry-After and after a browser with no page", () =>
 		Effect.gen(function* () {
-			launchMock.mockRejectedValue(new Error(transientMessage));
-			const fiber = yield* Effect.forkChild(Effect.flip(renderPng(request())));
-			yield* TestClock.adjust(1_000);
-			const error = yield* Fiber.join(fiber);
-			expect(error).toMatchObject({
-				_tag: "BrowserRenderingFailure",
-				operation: "launch",
-				message: transientMessage,
+			openScript
+				.mockImplementationOnce(async () => {
+					const response = scriptError(429, "Rate limited");
+					response.headers.set("Retry-After", "2");
+					return response;
+				})
+				.mockImplementationOnce(async () => scriptError(404, "No page"));
+
+			const fiber = yield* Effect.forkChild(renderPng(request()));
+			yield* waitUntil(() => openScript.mock.calls.length === 1);
+			yield* TestClock.adjust(1_999);
+			yield* yieldTurns;
+			expect(openScript).toHaveBeenCalledTimes(1);
+			yield* TestClock.adjust(1);
+			yield* waitUntil(() => openScript.mock.calls.length === 2);
+			yield* TestClock.adjust(750);
+			const rendered = yield* Fiber.join(fiber);
+
+			expect(openScript).toHaveBeenCalledTimes(3);
+			expect(new Uint8Array(rendered.png)).toEqual(new Uint8Array([80, 78, 71]));
+		}).pipe(Effect.provide(poolLayer)),
+	);
+
+	it.effect("fails at once when Retry-After outlasts the open deadline", () =>
+		Effect.gen(function* () {
+			openScript.mockImplementationOnce(async () => {
+				const response = scriptError(429, "Rate limited");
+				response.headers.set("Retry-After", String(HARNESS_OPEN_TIMEOUT_MS / 1000));
+				return response;
 			});
-			expect(launchMock).toHaveBeenCalledTimes(3);
+			const error = yield* Effect.flip(renderPng(request()));
+			expect(error).toMatchObject({ operation: "open", message: "Rate limited" });
+			expect(openScript).toHaveBeenCalledTimes(1);
+		}).pipe(Effect.provide(poolLayer)),
+	);
+
+	it.effect("passes an untrusted scene to the page as data, never as code", () =>
+		Effect.gen(function* () {
+			const scene = JSON.parse(
+				JSON.stringify({
+					elements: [
+						{ text: '"); globalThis.pwned = true; ("', label: "`${globalThis.pwned = true}`" },
+						{ text: "</script>\u2028\u2029\\", ["__proto__"]: { polluted: true } },
+					],
+				}),
+			) as unknown;
+			const { pageGlobals, received } = exportingPage();
+
+			const rendered = yield* renderPng({ ...request(), excalidraw: scene });
+
+			expect(received).toEqual([scene]);
+			expect(pageGlobals["pwned"]).toBeUndefined();
+			expect(new Uint8Array(rendered.png)).toEqual(new Uint8Array([80, 78, 71]));
+		}).pipe(Effect.provide(poolLayer)),
+	);
+
+	it.effect("compresses a scene whose JSON alone exceeds 10 MiB", () =>
+		Effect.gen(function* () {
+			const groupIds = Array.from({ length: 12 }, (_, index) => `group-${index}-${"g".repeat(12)}`);
+			const scene = {
+				elements: Array.from({ length: 20_000 }, (_, index) => ({
+					id: `node-${index}`,
+					type: "rectangle",
+					x: index,
+					y: index * 2,
+					groupIds,
+					text: "label ".repeat(30),
+				})),
+			};
+			expect(JSON.stringify(scene).length).toBeGreaterThan(10 * 1024 * 1024);
+			const { received } = exportingPage();
+
+			yield* renderPng({ ...request(), excalidraw: scene });
+
+			expect(received).toEqual([scene]);
+		}).pipe(Effect.provide(poolLayer)),
+	);
+
+	it.effect("sends a logo at the 4 MiB upload limit within one Browser Run request", () =>
+		Effect.gen(function* () {
+			const base64 = randomBytes(4 * 1024 * 1024).toString("base64");
+			pageScript.mockImplementationOnce(async () =>
+				Response.json({ success: true, result: { prepared: {}, exported: {} } }),
+			);
+			const pool = yield* BrowserRenderPool;
+			yield* pool.runIconJob({
+				harnessUrl,
+				job: {
+					prepare: [
+						{
+							source: { kind: "raster", mimeType: "image/png", base64, width: 4096, height: 4096 },
+							sizes: { source: 256, "lineup:source": 128 },
+							quantize: true,
+						},
+					],
+					exports: [],
+				},
+			});
+			expect(pageScript).toHaveBeenCalledTimes(1);
+		}).pipe(Effect.provide(poolLayer)),
+	);
+
+	it.effect("fails a malformed icon job result and keeps the page", () =>
+		Effect.gen(function* () {
+			pageScript.mockImplementationOnce(async () =>
+				Response.json({ success: true, result: { prepared: { source: { png: 1 } } } }),
+			);
+			const pool = yield* BrowserRenderPool;
+			const error = yield* Effect.flip(
+				pool.runIconJob({ harnessUrl, job: { prepare: [], exports: [] } }),
+			);
+			expect(error).toMatchObject({
+				operation: "export",
+				message: "The icon job returned a malformed result.",
+			});
+			expect(closeSession).not.toHaveBeenCalled();
+		}).pipe(Effect.provide(poolLayer)),
+	);
+
+	it.effect("refuses a payload over Browser Run's 10 MiB request limit before opening a page", () =>
+		Effect.gen(function* () {
+			const noise = randomBytes(8 * 1024 * 1024).toString("base64");
+			const error = yield* Effect.flip(
+				renderPng({ ...request(), excalidraw: { elements: [{ text: noise }] } }),
+			);
+			expect(error).toMatchObject({
+				operation: "export",
+				message: "The export payload exceeds Browser Run's 10 MiB request limit.",
+			});
+			expect(openScript).not.toHaveBeenCalled();
 		}).pipe(Effect.provide(poolLayer)),
 	);
 });
@@ -276,14 +450,14 @@ describe("Cloudflare Browser Run Code Mode renderer", () => {
 			const { renderPng, renderers } = fakeRenderers(async () => ({
 				_tag: "Failed",
 				message: "Browser not running (state: unhealthy)",
-				operation: "launch",
+				operation: "open",
 			}));
 			const error = yield* Effect.flip(
 				createBrowserPngRenderer(renderers).renderPng(renderInput()),
 			);
 			expect(error).toMatchObject({
 				_tag: "BrowserRenderingFailure",
-				operation: "launch",
+				operation: "open",
 				message: "Browser not running (state: unhealthy)",
 			});
 			expect(renderPng).toHaveBeenCalledTimes(1);

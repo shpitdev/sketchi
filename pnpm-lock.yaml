@@ -433,9 +433,6 @@ importers:
       '@cloudflare/codemode':
         specifier: 0.5.6
         version: 0.5.6(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.1)(supports-color@7.2.0)(zod@4.6.7))(ai@7.0.159(zod@4.6.7))(zod@4.6.7)
-      '@cloudflare/playwright':
-        specifier: 1.4.0
-        version: 1.4.0
       '@effect/ai-anthropic':
         specifier: 'catalog:'
         version: 4.2.2(effect@4.2.2)
@@ -1563,14 +1560,6 @@ packages:
       ai:
         optional: true
       zod:
-        optional: true
-
-  '@cloudflare/playwright@1.4.0':
-    resolution: {integrity: sha512-VQa2JawivLEsKutCzY7ctwx/ZeAgorjpr3rLZ3mxnaBJWQawDYGTcUwBi2c24z24/UtKrJrWnrwYqlAfQaYwvw==}
-    peerDependencies:
-      playwright-core: '*'
-    peerDependenciesMeta:
-      playwright-core:
         optional: true
 
   '@cloudflare/unenv-preset@2.16.2':
@@ -8798,8 +8787,6 @@ snapshots:
       '@modelcontextprotocol/sdk': 1.32.2(@cfworker/json-schema@4.1.1)(supports-color@7.2.0)(zod@4.6.7)
       ai: 7.0.159(zod@4.6.7)
       zod: 4.6.7
-
-  '@cloudflare/playwright@1.4.0': {}
 
   '@cloudflare/unenv-preset@2.16.2(unenv@2.0.0-rc.24)(workerd@1.20261117.1)':
     dependencies:

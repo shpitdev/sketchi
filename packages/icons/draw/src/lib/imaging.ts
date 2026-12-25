@@ -1,5 +1,4 @@
-import type { MarkFeatures } from "@sketchi/icon-catalog";
-import { Context, type Effect } from "effect";
+import { Context, type Effect, Schema } from "effect";
 
 import type { IconImagingError } from "./errors";
 import type { IconSource } from "./input";
@@ -24,17 +23,23 @@ export interface IconImagingJob {
 	readonly exports: readonly IconImageExport[];
 }
 
-export interface PreparedIconImage {
-	readonly png: string;
+export const PreparedIconImage = Schema.Struct({
+	png: Schema.String,
 	/** Measured on the untrimmed drawing at the catalog's look-alike size. */
-	readonly features: MarkFeatures;
-}
+	features: Schema.Struct({
+		aspect: Schema.Number,
+		palette: Schema.Array(Schema.Tuple([Schema.String, Schema.Number])),
+		grid: Schema.String,
+	}),
+});
+export interface PreparedIconImage extends Schema.Schema.Type<typeof PreparedIconImage> {}
 
-export interface IconImagingResult {
-	readonly exported: Readonly<Record<string, string>>;
+export const IconImagingResult = Schema.Struct({
+	exported: Schema.Record(Schema.String, Schema.String),
 	/** An id is missing when its image drew nothing. */
-	readonly prepared: Readonly<Record<string, PreparedIconImage>>;
-}
+	prepared: Schema.Record(Schema.String, PreparedIconImage),
+});
+export interface IconImagingResult extends Schema.Schema.Type<typeof IconImagingResult> {}
 
 /** A Worker cannot do this raster work; Studio runs it in Browser Rendering. */
 export class IconImaging extends Context.Service<

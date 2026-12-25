@@ -1,15 +1,13 @@
-import type { Browser, BrowserWorker, Page } from "@cloudflare/playwright";
-import type { IconImagingJob, IconImagingResult } from "@sketchi/icon-draw";
+import { type IconImagingJob, IconImagingResult } from "@sketchi/icon-draw";
 import { recordMetric } from "@sketchi/observability";
 import {
-	Cause,
 	Clock,
 	Context,
 	Duration,
 	Effect,
-	Exit,
 	Layer,
 	Metric,
+	Option,
 	Pool,
 	Predicate,
 	RcMap,
@@ -17,8 +15,21 @@ import {
 	Schema,
 	Semaphore,
 } from "effect";
+import { Base64 } from "effect/encoding";
 
-export type CloudflareBrowserRunBinding = BrowserWorker;
+type BrowserRunScriptOptions =
+	| { readonly library: "playwright"; readonly keepAlive: number; readonly timeout: number }
+	| {
+			readonly library: "playwright";
+			readonly sessionId: string;
+			readonly targetId: string;
+			readonly timeout: number;
+	  };
+
+export interface CloudflareBrowserRunBinding {
+	script(code: string, options: BrowserRunScriptOptions): Promise<Response>;
+	closeSession(sessionId: string): Promise<unknown>;
+}
 
 /**
  * A warm harness page closes after this long without an export. The pool checks
@@ -26,39 +37,36 @@ export type CloudflareBrowserRunBinding = BrowserWorker;
  */
 const HARNESS_PAGE_IDLE_TTL = Duration.seconds(60);
 /**
- * Browser Run closes a session after this long without CDP traffic. It outlasts
- * pool retirement, and bounds a browser left behind when the Durable Object
- * restarts.
+ * Browser Run closes a session after this long without a script run. It outlasts
+ * pool retirement, and bounds a session left behind when the Durable Object
+ * restarts or an open is interrupted.
  */
 const BROWSER_KEEP_ALIVE_MS = 150_000;
 /** Browser Run admits three new browsers per second per account. */
 const BROWSER_LAUNCHES_PER_SECOND = 3;
 /**
- * Each page is its own Browser Run browser; the account allows 200 at once.
+ * Each page is its own Browser Run session; the account allows 200 at once.
  * About 40 builds in flight keep up to 11-14 exports running together, and a
  * page opens only while every open page is busy.
  */
 const MAX_HARNESS_PAGES = 16;
 export const HARNESS_OPEN_TIMEOUT_MS = 45_000;
 export const PNG_EXPORT_TIMEOUT_MS = 30_000;
+/** An icon job runs several exports and logo decodes; it gets more time than one export. */
+const ICON_JOB_TIMEOUT_MS = 45_000;
+/** Browser Run rejects a script request body over 10 MiB, counting its other fields. */
+const BROWSER_RUN_SCRIPT_MAX_BYTES = 10 * 1024 * 1024;
 const EXPORT_SCALE = 2;
 const EXPORT_PADDING = 20;
+const SESSION_ID_HEADER = "cf-browser-session-id";
+const TARGET_ID_HEADER = "cf-browser-target-id";
 
 const browserRenderingRetries = Metric.counter("sketchi_browser_rendering_retries", {
 	description: "Browser Rendering transient session retries",
 	incremental: true,
 });
 
-const BrowserRenderingOperationSchema = Schema.Literals([
-	"base64",
-	"close",
-	"durableObject",
-	"evaluate",
-	"goto",
-	"launch",
-	"newPage",
-	"waitForHarness",
-]);
+const BrowserRenderingOperationSchema = Schema.Literals(["durableObject", "export", "open"]);
 
 export type BrowserRenderingOperation = typeof BrowserRenderingOperationSchema.Type;
 
@@ -80,6 +88,29 @@ export function browserFailure(operation: BrowserRenderingOperation) {
 		});
 }
 
+/**
+ * `failed` leaves the page usable, `timedOut` leaves it busy, `sessionGone` means
+ * Browser Run closed it, and `unavailable` means the call never reached a browser.
+ */
+const ScriptFailureKind = Schema.Literals(["failed", "sessionGone", "timedOut", "unavailable"]);
+
+class BrowserRunScriptFailure extends Schema.TaggedError<
+	BrowserRunScriptFailure,
+	{ readonly brand: unique symbol }
+>()("BrowserRunScriptFailure", {
+	kind: ScriptFailureKind,
+	message: Schema.String,
+	operation: Schema.Literals(["export", "open"]),
+	retryAfterMs: Schema.optionalKey(Schema.Number),
+}) {}
+
+function failureKind(status: number): typeof ScriptFailureKind.Type {
+	if (status === 408) return "timedOut";
+	if (status === 404 || status === 410) return "sessionGone";
+	if (status === 429 || status >= 500) return "unavailable";
+	return "failed";
+}
+
 /** Durable Object RPC marks a failure retryable when the object restarted mid-call. */
 function isRetryableDurableObjectError(cause: unknown): boolean {
 	return (
@@ -89,107 +120,246 @@ function isRetryableDurableObjectError(cause: unknown): boolean {
 	);
 }
 
-function isTransientSessionFailure(error: BrowserRenderingFailure): boolean {
-	if (error.operation === "durableObject") {
-		return isRetryableDurableObjectError(error.cause);
-	}
-	return (
-		error.operation !== "evaluate" &&
-		error.operation !== "base64" &&
-		!(error.cause instanceof Error && error.cause.name === "TimeoutError") &&
-		!/timeout|timed out/i.test(error.message) &&
-		/Browser not running|unhealthy|code: 410|code: 429|code: 5\d\d|Unable to connect|WebSocket/i.test(
-			error.message,
-		)
-	);
+function recordRetry<
+	E extends { readonly _tag: string; readonly operation: BrowserRenderingOperation },
+>({ input: error, attempt }: Schedule.InputMetadata<E>) {
+	return Effect.gen(function* () {
+		yield* recordMetric(browserRenderingRetries, 1, {
+			operation: error.operation,
+			failureCategory: error._tag,
+			surface: "browser_rendering",
+		});
+		yield* Effect.logWarning("Retrying Browser Rendering session", {
+			attempt,
+			operation: error.operation,
+			failure_category: error._tag,
+		});
+	});
 }
 
 export const browserRenderingRetrySchedule = Schedule.exponential(250, 3).pipe(
 	Schedule.upTo({ times: 2 }),
 	Schedule.setInputType<BrowserRenderingFailure>(),
-	Schedule.while(({ input }) => isTransientSessionFailure(input)),
-	Schedule.tap(({ input: error, attempt }) =>
-		Effect.gen(function* () {
-			yield* recordMetric(browserRenderingRetries, 1, {
-				operation: error.operation,
-				failureCategory: error._tag,
-				surface: "browser_rendering",
-			});
-			yield* Effect.logWarning("Retrying Browser Rendering session", {
-				attempt,
-				operation: error.operation,
-				failure_category: error._tag,
-			});
-		}),
+	Schedule.while(
+		({ input }) =>
+			input.operation === "durableObject" && isRetryableDurableObjectError(input.cause),
 	),
+	Schedule.tap(recordRetry),
 );
 
-function tryBrowserPromise<A>(
-	operation: Exclude<BrowserRenderingOperation, "base64" | "durableObject">,
-	run: (signal: AbortSignal) => Promise<A>,
+const openRetrySchedule = Schedule.exponential(250, 3).pipe(
+	Schedule.upTo({ times: 2 }),
+	Schedule.setInputType<BrowserRunScriptFailure>(),
+	Schedule.while(
+		({ input, elapsed }) =>
+			(input.kind === "unavailable" || input.kind === "sessionGone") &&
+			(input.retryAfterMs ?? 0) < HARNESS_OPEN_TIMEOUT_MS - elapsed,
+	),
+	Schedule.modifyDelay(({ input, duration }) =>
+		Effect.succeed(Duration.max(duration, Duration.millis(input.retryAfterMs ?? 0))),
+	),
+	Schedule.tap(recordRetry),
+);
+
+const BrowserRunErrorBody = Schema.fromJsonString(
+	Schema.Struct({ errors: Schema.Array(Schema.Struct({ message: Schema.String })) }),
+);
+const IconJobResultBody = Schema.fromJsonString(Schema.Struct({ result: IconImagingResult }));
+
+function callScript(
+	binding: CloudflareBrowserRunBinding,
+	operation: BrowserRunScriptFailure["operation"],
+	code: string,
+	options: BrowserRunScriptOptions,
 ) {
 	return Effect.tryPromise({
-		try: run,
-		catch: browserFailure(operation),
+		try: () => binding.script(code, options),
+		catch: (cause) =>
+			BrowserRunScriptFailure.make({
+				kind: "unavailable",
+				message: cause instanceof Error ? cause.message : "Browser Run could not be reached.",
+				operation,
+			}),
 	}).pipe(
-		Effect.withSpan(`playground.browserRendering.${operation}`),
-		Effect.annotateSpans({ operation }),
+		Effect.tap((response) =>
+			Effect.annotateCurrentSpan({
+				http_status: response.status,
+				browser_ms_used: Number(response.headers.get("X-Browser-Ms-Used")),
+			}),
+		),
 	);
 }
 
-function closeBrowser<A, E>(browser: Browser, exit: Exit.Exit<A, E>): Effect.Effect<void> {
-	const interrupted = Exit.isFailure(exit) && Cause.hasInterrupts(exit.cause);
-	return Effect.tryPromise({
-		try: () =>
-			browser.close(interrupted ? { reason: "Code Mode PNG render interrupted" } : undefined),
-		catch: browserFailure("close"),
-	}).pipe(
-		Effect.catch((error) =>
+const failedScript = Effect.fnUntraced(function* (
+	operation: BrowserRunScriptFailure["operation"],
+	response: Response,
+) {
+	const body = yield* Effect.tryPromise(() => response.text()).pipe(
+		Effect.flatMap(Schema.decodeUnknownEffect(BrowserRunErrorBody)),
+		Effect.option,
+	);
+	const retryAfterSeconds = Number(response.headers.get("Retry-After") ?? Number.NaN);
+	return yield* BrowserRunScriptFailure.make({
+		kind: failureKind(response.status),
+		message:
+			Option.getOrUndefined(body)?.errors[0]?.message ??
+			`Browser Run returned HTTP ${response.status}.`,
+		operation,
+		...(Number.isFinite(retryAfterSeconds) ? { retryAfterMs: retryAfterSeconds * 1000 } : {}),
+	});
+});
+
+const unreadable = () =>
+	BrowserRunScriptFailure.make({
+		kind: "unavailable",
+		message: "Browser Run returned an unreadable script result.",
+		operation: "export",
+	});
+
+const readBytes = (response: Response) =>
+	Effect.tryPromise({ try: () => response.arrayBuffer(), catch: unreadable });
+
+const readIconJobResult = (response: Response) =>
+	Effect.tryPromise({ try: () => response.text(), catch: unreadable }).pipe(
+		Effect.flatMap((text) =>
+			Schema.decodeUnknownEffect(IconJobResultBody)(text).pipe(
+				Effect.mapError(() =>
+					BrowserRunScriptFailure.make({
+						kind: "failed",
+						message: "The icon job returned a malformed result.",
+						operation: "export",
+					}),
+				),
+			),
+		),
+		Effect.map(({ result }) => result),
+	);
+
+function closeSession(binding: CloudflareBrowserRunBinding, sessionId: string) {
+	return Effect.tryPromise(() => binding.closeSession(sessionId)).pipe(
+		Effect.catch(({ cause }) =>
 			Effect.logWarning("Browser Rendering session cleanup failed", {
-				error_tag: error.cause instanceof Error ? error.cause.name : "BrowserCleanupFailure",
+				error_tag: cause instanceof Error ? cause.name : "BrowserCleanupFailure",
 				operation: "close",
 			}),
 		),
 		Effect.asVoid,
+		Effect.withSpan("playground.browserRendering.close"),
 	);
+}
+
+const encodeJson = Schema.encodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
+
+const gzipBase64 = (text: string) =>
+	Effect.tryPromise({
+		try: () =>
+			new Response(
+				new Blob([text]).stream().pipeThrough(new CompressionStream("gzip")),
+			).arrayBuffer(),
+		catch: () =>
+			BrowserRunScriptFailure.make({
+				kind: "failed",
+				message: "The export payload could not be compressed.",
+				operation: "export",
+			}),
+	}).pipe(Effect.map((buffer) => Base64.encode(new Uint8Array(buffer))));
+
+/**
+ * The payload reaches the script as gzipped base64, whose alphabet cannot end
+ * the string literal, and the page reads it only with `JSON.parse`.
+ */
+const scriptWithPayload = Effect.fnUntraced(function* (payload: unknown, run: string) {
+	const json = yield* encodeJson(payload).pipe(
+		Effect.mapError(() =>
+			BrowserRunScriptFailure.make({
+				kind: "failed",
+				message: "The export payload is not JSON.",
+				operation: "export",
+			}),
+		),
+	);
+	const code = `async ({ page }) => {
+	const compressed = new Blob([Uint8Array.fromBase64("${yield* gzipBase64(json)}")]);
+	const json = await new Response(
+		compressed.stream().pipeThrough(new DecompressionStream("gzip")),
+	).text();
+	${run}
+}`;
+	if (code.length + 1024 > BROWSER_RUN_SCRIPT_MAX_BYTES) {
+		return yield* BrowserRunScriptFailure.make({
+			kind: "failed",
+			message: "The export payload exceeds Browser Run's 10 MiB request limit.",
+			operation: "export",
+		});
+	}
+	return code;
+});
+
+function pngExportScript(request: PngRenderRequest) {
+	return scriptWithPayload(
+		{
+			excalidraw: request.excalidraw,
+			options: {
+				backgroundColor: request.backgroundColor,
+				padding: EXPORT_PADDING,
+				scale: EXPORT_SCALE,
+			},
+		},
+		`const base64 = await page.evaluate((json) => {
+		const { excalidraw, options } = JSON.parse(json);
+		return globalThis.sketchiExportPng(excalidraw, options);
+	}, json);
+	return Uint8Array.fromBase64(base64);`,
+	);
+}
+
+function iconJobScript(job: IconImagingJob) {
+	return scriptWithPayload(
+		job,
+		`return page.evaluate((json) => globalThis.sketchiIconJob(JSON.parse(json)), json);`,
+	);
+}
+
+function openHarnessScript(harnessUrl: string) {
+	return `async ({ page }) => {
+	await page.goto(${JSON.stringify(harnessUrl)}, { waitUntil: "domcontentloaded" });
+	await page.waitForFunction("window.sketchiExportReady === true");
+}`;
 }
 
 interface HarnessPage {
-	readonly browser: Browser;
-	readonly page: Page;
+	readonly sessionId: string;
+	readonly targetId: string;
 	openSequence: number;
 	openMs: number;
-	abandoned: boolean;
 }
 
-function isLive(harness: HarnessPage): boolean {
-	return !harness.abandoned && harness.browser.isConnected() && !harness.page.isClosed();
-}
-
-const prepareHarnessPage = Effect.fnUntraced(function* (browser: Browser, harnessUrl: string) {
-	const page = yield* tryBrowserPromise("newPage", () => browser.newPage());
-	yield* tryBrowserPromise("goto", () => page.goto(harnessUrl, { waitUntil: "domcontentloaded" }));
-	yield* tryBrowserPromise("waitForHarness", () =>
-		page.waitForFunction("window.sketchiExportReady === true"),
-	);
-
-	return page;
-});
-
-const launchHarnessPage = Effect.fnUntraced(function* (
+const launchHarnessPage = Effect.fn("playground.browserRendering.open")(function* (
 	binding: CloudflareBrowserRunBinding,
 	harnessUrl: string,
 ) {
-	const browser = yield* tryBrowserPromise("launch", async (signal) => {
-		const { launch } = await import("@cloudflare/playwright");
-		return launch(browserBindingWithSignal(binding, signal), {
-			keep_alive: BROWSER_KEEP_ALIVE_MS,
-		});
+	const response = yield* callScript(binding, "open", openHarnessScript(harnessUrl), {
+		library: "playwright",
+		keepAlive: BROWSER_KEEP_ALIVE_MS,
+		timeout: HARNESS_OPEN_TIMEOUT_MS,
 	});
-	const page = yield* prepareHarnessPage(browser, harnessUrl).pipe(
-		Effect.onExit((exit) => (Exit.isSuccess(exit) ? Effect.void : closeBrowser(browser, exit))),
-	);
-	return { browser, page, openSequence: 0, openMs: 0, abandoned: false } satisfies HarnessPage;
+	const sessionId = response.headers.get(SESSION_ID_HEADER);
+	const targetId = response.headers.get(TARGET_ID_HEADER);
+	if (response.ok && sessionId && targetId) {
+		return { sessionId, targetId, openSequence: 0, openMs: 0 } satisfies HarnessPage;
+	}
+	// Browser Run leaves a session open once the script starts, whatever the outcome.
+	if (sessionId) {
+		yield* closeSession(binding, sessionId);
+	}
+	if (response.ok) {
+		return yield* BrowserRunScriptFailure.make({
+			kind: "failed",
+			message: "Browser Run did not return the session it opened.",
+			operation: "open",
+		});
+	}
+	return yield* failedScript("open", response);
 });
 
 function openHarnessPage(
@@ -201,23 +371,57 @@ function openHarnessPage(
 		// Every attempt, retries included, waits its turn against the account launch rate.
 		paceLaunch.pipe(
 			Effect.andThen(launchHarnessPage(binding, harnessUrl)),
-			Effect.retry(browserRenderingRetrySchedule),
-			// Waiting renders queue behind this page, so a stuck launch must end.
+			Effect.retry(openRetrySchedule),
+			// Waiting renders queue behind this page, so a stuck open must end.
 			Effect.timeoutOrElse({
 				duration: HARNESS_OPEN_TIMEOUT_MS,
 				orElse: () =>
 					Effect.fail(
-						BrowserRenderingFailure.make({
-							cause: new Error("Harness page open timed out"),
+						BrowserRunScriptFailure.make({
+							kind: "timedOut",
 							message: `Opening the export harness exceeded ${HARNESS_OPEN_TIMEOUT_MS}ms.`,
-							operation: "launch",
+							operation: "open",
 						}),
 					),
 			}),
 		),
-		(harness, exit) => closeBrowser(harness.browser, exit),
+		(harness) => closeSession(binding, harness.sessionId),
 		{ interruptible: true },
 	).pipe(Effect.withSpan("playground.browserRendering.openHarnessPage"));
+}
+
+function runOnPage<A>(
+	binding: CloudflareBrowserRunBinding,
+	harness: HarnessPage,
+	work: {
+		readonly code: string;
+		readonly label: string;
+		readonly timeoutMs: number;
+		readonly read: (response: Response) => Effect.Effect<A, BrowserRunScriptFailure>;
+	},
+) {
+	return callScript(binding, "export", work.code, {
+		library: "playwright",
+		sessionId: harness.sessionId,
+		targetId: harness.targetId,
+		timeout: work.timeoutMs,
+	}).pipe(
+		Effect.flatMap((response) =>
+			response.ok ? work.read(response) : failedScript("export", response),
+		),
+		Effect.timeoutOrElse({
+			duration: work.timeoutMs,
+			orElse: () =>
+				Effect.fail(
+					BrowserRunScriptFailure.make({
+						kind: "timedOut",
+						message: `${work.label} exceeded ${work.timeoutMs}ms.`,
+						operation: "export",
+					}),
+				),
+		}),
+		Effect.withSpan("playground.browserRendering.export"),
+	);
 }
 
 export interface PngRenderRequest {
@@ -246,109 +450,18 @@ interface RenderedPng {
 	readonly timing: PngRenderTiming;
 }
 
-const exportHarnessPng = Effect.fnUntraced(function* (
-	harness: HarnessPage,
-	request: PngRenderRequest,
-) {
-	const pngBase64 = yield* tryBrowserPromise("evaluate", () =>
-		harness.page.evaluate(
-			async ({ backgroundColor, excalidraw, padding, scale }) => {
-				const exportHarness = globalThis as unknown as {
-					sketchiExportPng: (
-						scene: unknown,
-						exportOptions: {
-							backgroundColor: string;
-							padding: number;
-							scale: number;
-						},
-					) => Promise<string>;
-				};
-
-				return exportHarness.sketchiExportPng(excalidraw, {
-					backgroundColor,
-					padding,
-					scale,
-				});
-			},
-			{
-				backgroundColor: request.backgroundColor,
-				excalidraw: request.excalidraw,
-				padding: EXPORT_PADDING,
-				scale: EXPORT_SCALE,
-			},
-		),
-	).pipe(
-		Effect.timeoutOrElse({
-			duration: PNG_EXPORT_TIMEOUT_MS,
-			orElse: () =>
-				Effect.suspend(() => {
-					harness.abandoned = true;
-					return Effect.fail(
-						BrowserRenderingFailure.make({
-							cause: new Error("PNG export timed out"),
-							message: `PNG export exceeded ${PNG_EXPORT_TIMEOUT_MS}ms.`,
-							operation: "evaluate",
-						}),
-					);
-				}),
-		}),
-	);
-
-	return yield* Effect.try({
-		try: () => base64ToArrayBuffer(pngBase64),
-		catch: browserFailure("base64"),
-	}).pipe(
-		Effect.withSpan("playground.browserRendering.base64"),
-		Effect.annotateSpans({ operation: "base64" }),
-	);
-});
-
 export interface IconJobRequest {
 	readonly harnessUrl: string;
 	readonly job: IconImagingJob;
 }
 
-/** An icon job runs several exports and logo decodes; it gets more time than one export. */
-const ICON_JOB_TIMEOUT_MS = 45_000;
-
-const runHarnessIconJob = Effect.fnUntraced(function* (
-	harness: HarnessPage,
-	request: IconJobRequest,
-) {
-	return yield* tryBrowserPromise("evaluate", () =>
-		harness.page.evaluate(
-			async (job) =>
-				(
-					globalThis as unknown as {
-						sketchiIconJob: (job: IconImagingJob) => Promise<IconImagingResult>;
-					}
-				).sketchiIconJob(job),
-			request.job,
-		),
-	).pipe(
-		Effect.timeoutOrElse({
-			duration: ICON_JOB_TIMEOUT_MS,
-			orElse: () =>
-				Effect.suspend(() => {
-					harness.abandoned = true;
-					return Effect.fail(
-						BrowserRenderingFailure.make({
-							cause: new Error("Icon job timed out"),
-							message: `The icon job exceeded ${ICON_JOB_TIMEOUT_MS}ms.`,
-							operation: "evaluate",
-						}),
-					);
-				}),
-		}),
-	);
-});
-
-class StaleHarnessPage extends Schema.TaggedError<
-	StaleHarnessPage,
-	{ readonly brand: unique symbol }
->()("StaleHarnessPage", {
-	cause: Schema.Defect(),
-}) {}
+function renderingFailure(error: BrowserRunScriptFailure) {
+	return BrowserRenderingFailure.make({
+		cause: error,
+		message: error.message,
+		operation: error.operation,
+	});
+}
 
 export interface BrowserRenderPoolShape {
 	readonly renderPng: (
@@ -404,7 +517,7 @@ export class BrowserRenderPool extends Context.Service<BrowserRenderPool, Browse
 
 				const onHarnessPage = <A>(
 					harnessUrl: string,
-					work: (harness: HarnessPage) => Effect.Effect<A, BrowserRenderingFailure>,
+					work: (harness: HarnessPage) => Effect.Effect<A, BrowserRunScriptFailure>,
 				) =>
 					Effect.scoped(
 						Effect.gen(function* () {
@@ -413,26 +526,10 @@ export class BrowserRenderPool extends Context.Service<BrowserRenderPool, Browse
 							const pages = yield* RcMap.get(pagesByHarness, harnessUrl);
 							const harness = yield* Pool.get(pages);
 							const acquiredAt = yield* Clock.currentTimeMillis;
-							// Browser Run may have closed an idle session; replace it.
-							if (!isLive(harness)) {
-								yield* Pool.invalidate(pages, harness);
-								return yield* new StaleHarnessPage({ cause: new Error("Browser Run page closed") });
-							}
 							const coldStart = harness.openSequence > requestedAt;
 							const value = yield* work(harness).pipe(
-								Effect.catch(
-									(error): Effect.Effect<never, BrowserRenderingFailure | StaleHarnessPage> => {
-										if (isLive(harness)) {
-											return Effect.fail(error);
-										}
-										// A hung export is not retried; a closed session is.
-										const failure = harness.abandoned
-											? error
-											: new StaleHarnessPage({ cause: error });
-										return Pool.invalidate(pages, harness).pipe(
-											Effect.andThen(Effect.fail(failure)),
-										);
-									},
+								Effect.tapError((error) =>
+									error.kind === "failed" ? Effect.void : Pool.invalidate(pages, harness),
 								),
 							);
 							const exportedAt = yield* Clock.currentTimeMillis;
@@ -441,26 +538,32 @@ export class BrowserRenderPool extends Context.Service<BrowserRenderPool, Browse
 							return { value, coldStart, openMs, exportMs: exportedAt - acquiredAt };
 						}),
 					).pipe(
+						// A hung export is not retried; a page Browser Run lost is replaced.
 						Effect.retry({
 							times: 2,
-							while: (error) => error._tag === "StaleHarnessPage",
+							while: (error) =>
+								error.operation === "export" &&
+								(error.kind === "sessionGone" || error.kind === "unavailable"),
 						}),
-						Effect.catchTag("StaleHarnessPage", (error) =>
-							Effect.fail(browserFailure("evaluate")(error.cause)),
-						),
 					);
 
 				return BrowserRenderPool.of({
 					renderPng: Effect.fn("playground.browserRendering.renderPool")(function* (request) {
 						const startedAt = yield* Clock.currentTimeMillis;
+						const code = yield* pngExportScript(request).pipe(Effect.mapError(renderingFailure));
 						const {
 							value: png,
 							coldStart,
 							openMs,
 							exportMs,
 						} = yield* onHarnessPage(request.harnessUrl, (harness) =>
-							exportHarnessPng(harness, request),
-						);
+							runOnPage(binding, harness, {
+								code,
+								label: "PNG export",
+								timeoutMs: PNG_EXPORT_TIMEOUT_MS,
+								read: readBytes,
+							}),
+						).pipe(Effect.mapError(renderingFailure));
 						const finishedAt = yield* Clock.currentTimeMillis;
 						const timing: PngRenderTiming = {
 							queueMs: finishedAt - startedAt - openMs - exportMs,
@@ -476,10 +579,17 @@ export class BrowserRenderPool extends Context.Service<BrowserRenderPool, Browse
 						return { png, coldStart, timing } satisfies RenderedPng;
 					}),
 					runIconJob: Effect.fn("playground.browserRendering.iconJob")(function* (request) {
+						const code = yield* iconJobScript(request.job).pipe(Effect.mapError(renderingFailure));
 						const { value, coldStart, exportMs } = yield* onHarnessPage(
 							request.harnessUrl,
-							(harness) => runHarnessIconJob(harness, request),
-						);
+							(harness) =>
+								runOnPage(binding, harness, {
+									code,
+									label: "The icon job",
+									timeoutMs: ICON_JOB_TIMEOUT_MS,
+									read: readIconJobResult,
+								}),
+						).pipe(Effect.mapError(renderingFailure));
 						yield* Effect.annotateCurrentSpan({
 							cache_mode: coldStart ? "cold" : "warm",
 							export_ms: exportMs,
@@ -489,29 +599,4 @@ export class BrowserRenderPool extends Context.Service<BrowserRenderPool, Browse
 				});
 			}),
 		);
-}
-
-function browserBindingWithSignal(
-	browserBinding: CloudflareBrowserRunBinding,
-	signal: AbortSignal,
-): CloudflareBrowserRunBinding {
-	return {
-		fetch: (request, init) =>
-			browserBinding.fetch(request, {
-				...init,
-				signal,
-			}),
-	};
-}
-
-function base64ToArrayBuffer(value: string): ArrayBuffer {
-	const binary = atob(value);
-	const buffer = new ArrayBuffer(binary.length);
-	const bytes = new Uint8Array(buffer);
-
-	for (let index = 0; index < binary.length; index += 1) {
-		bytes[index] = binary.charCodeAt(index);
-	}
-
-	return buffer;
 }

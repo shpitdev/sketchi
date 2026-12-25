@@ -71,7 +71,7 @@ export class CodeModePngRenderer extends DurableObject<CodeModePngRendererEnv> {
 			return {
 				_tag: "Failed",
 				message: "The Browser Run binding is not configured.",
-				operation: "launch",
+				operation: "open",
 			};
 		}
 
@@ -104,7 +104,7 @@ export class CodeModePngRenderer extends DurableObject<CodeModePngRendererEnv> {
 			return {
 				_tag: "Failed",
 				message: "The Browser Run binding is not configured.",
-				operation: "launch",
+				operation: "open",
 			};
 		}
 		return runtime.runPromise(
