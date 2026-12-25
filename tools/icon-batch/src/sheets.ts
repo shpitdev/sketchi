@@ -63,10 +63,9 @@ function cellSvg(cell: SheetCell, paper: SheetPaper, x: number, y: number): stri
 	];
 	const top = y + LABEL_HEIGHT;
 	if (cell.sourceSvg) {
-		const source = prepareSvg({
-			id: "sheet",
+		const { sheet: source } = prepareSvg({
 			source: { kind: "svg", svg: cell.sourceSvg, colors: [] },
-			size: SOURCE_SIZE * SHEET_SCALE,
+			sizes: { sheet: SOURCE_SIZE * SHEET_SCALE },
 			quantize: false,
 		});
 		if (source) pieces.push(image(x + 10, top + 8, SOURCE_SIZE, source.png));

@@ -74,7 +74,7 @@ function quantize(context: CanvasRenderingContext2D, size: number, palette: read
 	context.putImageData(image, 0, 0);
 }
 
-async function prepare(item: IconImagePrepare): Promise<PreparedIconImage | undefined> {
+async function prepare(item: IconImagePrepare): Promise<Record<string, PreparedIconImage>> {
 	const image = await decode(item.source);
 	const naturalWidth = image.naturalWidth || MEASURE_SIZE;
 	const naturalHeight = image.naturalHeight || MEASURE_SIZE;
@@ -86,23 +86,33 @@ async function prepare(item: IconImagePrepare): Promise<PreparedIconImage | unde
 	const pixels = pixelsOf(measured.context, width, height);
 	const features = markFeatures(pixels);
 	const box = inkBox(pixels);
-	if (!features || !box) return undefined;
+	if (!features || !box) return {};
 
 	// Draw the whole logo scaled so its trimmed square fills the output; an SVG
 	// rasterizes at that scale rather than being cropped from a small bitmap.
 	const square = squareAround(box, MARGIN);
-	const scale = item.size / square.width;
-	const out = paper(item.size, item.size);
-	out.context.drawImage(image, -square.x * scale, -square.y * scale, width * scale, height * scale);
-	if (item.quantize) {
-		quantize(
-			out.context,
-			item.size,
-			features.palette.map(([color]) => color),
+	const prepared: Record<string, PreparedIconImage> = {};
+	for (const [id, size] of Object.entries(item.sizes)) {
+		const scale = size / square.width;
+		const out = paper(size, size);
+		out.context.drawImage(
+			image,
+			-square.x * scale,
+			-square.y * scale,
+			width * scale,
+			height * scale,
 		);
+		if (item.quantize) {
+			quantize(
+				out.context,
+				size,
+				features.palette.map(([color]) => color),
+			);
+		}
+		const png = out.canvas.toDataURL("image/png").slice("data:image/png;base64,".length);
+		prepared[id] = { png, features };
 	}
-	const png = out.canvas.toDataURL("image/png").slice("data:image/png;base64,".length);
-	return { png, features };
+	return prepared;
 }
 
 export async function runIconImagingJob(
@@ -111,8 +121,7 @@ export async function runIconImagingJob(
 ): Promise<IconImagingResult> {
 	const prepared: Record<string, PreparedIconImage> = {};
 	for (const item of job.prepare) {
-		const image = await prepare(item);
-		if (image) prepared[item.id] = image;
+		Object.assign(prepared, await prepare(item));
 	}
 	const exported: Record<string, string> = {};
 	for (const item of job.exports) {

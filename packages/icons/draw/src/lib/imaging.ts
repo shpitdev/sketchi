@@ -6,9 +6,9 @@ import type { IconSource } from "./input";
 import type { IconScene } from "./scenes";
 
 export interface IconImagePrepare {
-	readonly id: string;
 	readonly source: IconSource;
-	readonly size: number;
+	/** One entry per source, so a large raster is sent and decoded once. */
+	readonly sizes: Readonly<Record<string, number>>;
 	readonly quantize: boolean;
 }
 

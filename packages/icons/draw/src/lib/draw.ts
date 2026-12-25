@@ -158,15 +158,8 @@ export const drawIcon = Effect.fn("iconDraw.draw")(function* (
 		imaging.run({
 			prepare: [
 				{
-					id: "source",
 					source: input.source,
-					size: AUTHOR_SOURCE_SIZE,
-					quantize: input.source.kind === "raster",
-				},
-				{
-					id: "lineup:source",
-					source: input.source,
-					size: LINEUP_LOGO_SIZE,
+					sizes: { source: AUTHOR_SOURCE_SIZE, "lineup:source": LINEUP_LOGO_SIZE },
 					quantize: input.source.kind === "raster",
 				},
 			],
@@ -210,9 +203,8 @@ export const drawIcon = Effect.fn("iconDraw.draw")(function* (
 		entry
 			? [
 					{
-						id: `lineup:${entry.slug}`,
 						source: { kind: "svg", svg: entry.svg.svg, colors: entry.svg.colors },
-						size: LINEUP_LOGO_SIZE,
+						sizes: { [`lineup:${entry.slug}`]: LINEUP_LOGO_SIZE },
 						quantize: false,
 					} satisfies IconImagePrepare,
 				]
@@ -252,8 +244,8 @@ export const drawIcon = Effect.fn("iconDraw.draw")(function* (
 			"render",
 			JUDGE_RESERVE_MS,
 			imaging.run({
-				prepare: lineupPrepare.filter(
-					({ id }) => lineupImages[id.slice("lineup:".length)] === undefined,
+				prepare: lineupPrepare.filter(({ sizes }) =>
+					Object.keys(sizes).some((id) => lineupImages[id.slice("lineup:".length)] === undefined),
 				),
 				exports: renderExports(recipe, source.png),
 			}),

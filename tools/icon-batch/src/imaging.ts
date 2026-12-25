@@ -59,7 +59,7 @@ function base64(bytes: Uint8Array): string {
 	return Buffer.from(bytes).toString("base64");
 }
 
-export function prepareSvg(item: IconImagePrepare): PreparedIconImage | undefined {
+export function prepareSvg(item: IconImagePrepare): Record<string, PreparedIconImage> {
 	if (item.source.kind !== "svg") {
 		throw new Error("The batch draws catalog SVGs only.");
 	}
@@ -73,21 +73,21 @@ export function prepareSvg(item: IconImagePrepare): PreparedIconImage | undefine
 	const pixels = { data: measured.pixels, width: measured.width, height: measured.height };
 	const features = markFeatures(pixels);
 	const box = inkBox(pixels);
-	if (!features || !box) return undefined;
+	if (!features || !box) return {};
 	const square = squareAround(box, MARGIN_OF_LONGER_SIDE);
 	const unitsPerPixel = viewBox.width / measured.width;
-	const framed = reframeSvg(
-		svg,
-		{
-			minX: viewBox.minX + square.x * unitsPerPixel,
-			minY: viewBox.minY + square.y * unitsPerPixel,
-			width: square.width * unitsPerPixel,
-			height: square.height * unitsPerPixel,
-		},
-		item.size,
-	);
-	const out = render(framed, { mode: "width", value: item.size });
-	return { png: base64(out.png), features };
+	const frame = {
+		minX: viewBox.minX + square.x * unitsPerPixel,
+		minY: viewBox.minY + square.y * unitsPerPixel,
+		width: square.width * unitsPerPixel,
+		height: square.height * unitsPerPixel,
+	};
+	const prepared: Record<string, PreparedIconImage> = {};
+	for (const [id, size] of Object.entries(item.sizes)) {
+		const out = render(reframeSvg(svg, frame, size), { mode: "width", value: size });
+		prepared[id] = { png: base64(out.png), features };
+	}
+	return prepared;
 }
 
 const imagingError = (stage: "prepare" | "export") => (cause: unknown) =>
@@ -102,11 +102,11 @@ export const NodeIconImaging = Layer.succeed(IconImaging, {
 		yield* Effect.promise(initializeResvg);
 		const prepared: Record<string, PreparedIconImage> = {};
 		for (const item of job.prepare) {
-			const image = yield* Effect.try({
+			const images = yield* Effect.try({
 				try: () => prepareSvg(item),
 				catch: imagingError("prepare"),
 			});
-			if (image) prepared[item.id] = image;
+			Object.assign(prepared, images);
 		}
 		const exported: Record<string, string> = {};
 		for (const item of job.exports) {
