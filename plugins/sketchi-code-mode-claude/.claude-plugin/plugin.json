@@ -1,7 +1,7 @@
 {
 	"name": "sketchi-code-mode-claude",
 	"displayName": "Sketchi Code Mode",
-	"version": "0.2.0",
+	"version": "0.2.1",
 	"description": "Sketchi Code Mode skill and MCP config for Claude Code.",
 	"author": {
 		"name": "Sketchi"
