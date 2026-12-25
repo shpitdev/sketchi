@@ -10,11 +10,11 @@ import {
 	renderDiagram,
 } from "@sketchi/diagrams/family-registry";
 import { convertSceneToExcalidraw } from "@sketchi/drawing/excalidraw";
-import { Effect, Result } from "effect";
-import { Component } from "effect/ui";
-import { HtmlCommand } from "effect/ui/html";
-import { HtmlScene } from "effect/ui/html/testing";
-import { Locator } from "effect/ui/testing";
+import { Effect, Layer, Result, Schema } from "effect";
+import { Component, Route, Router, UiSchema } from "effect/ui";
+import { Html, HtmlCommand } from "effect/ui/html";
+import { HtmlPlay, HtmlScene } from "effect/ui/html/testing";
+import { Locator, TestHost } from "effect/ui/testing";
 
 import { AttachCanvas } from "../src/editor/attach-canvas";
 import { CanvasRegion, RenameField } from "../src/editor/editor-commands";
@@ -368,3 +368,53 @@ it.effect("moves a group out of its frame as one", () =>
 		expect(framesAfterNudge()).toEqual([null, null, null]);
 	}),
 );
+
+const Address = Route.union({
+	Drawing: Route.make("/drawing"),
+	Elsewhere: Route.make("/elsewhere"),
+});
+const PageMessage = UiSchema.TaggedEnum({ ChangedAddress: { route: Address } });
+
+it.effect("opens the newer saved drawing on Back, not the canvas the reader left", () => {
+	let saved = scene;
+	const Page = Html.component({
+		name: "Page",
+		props: Schema.Struct({ route: Address }),
+		model: Schema.Struct({ route: Address }),
+		message: PageMessage,
+	}).make({
+		init: ($) => ({ route: $.props.route }),
+		update: { ChangedAddress: ($, { route }) => $.set({ route }) },
+		subscriptions: ({ model }) => [
+			Router.subscription(Address, model.route, (route) => PageMessage.ChangedAddress({ route })),
+		],
+		view: (h, { route }) =>
+			h.main(
+				route._tag === "Drawing" &&
+					SceneEditor(h, { key: "drawing", props: { ...props, keys: "none", scene: saved } }),
+			),
+	});
+	return Effect.gen(function* () {
+		const page = yield* HtmlPlay.make(Page, Router.props(Address));
+		const router = yield* Router.Router;
+		const measured = page.mounted(
+			AttachCanvas,
+			EditorMessage.MeasuredCanvas({ viewport: { x: 0, y: 0, width: 1200, height: 800 } }),
+		);
+		yield* measured;
+		expect(page.root.text()).toContain("Reject batch");
+		yield* Effect.andThen(router.navigate("/elsewhere"), TestHost.settle);
+		expect(page.root.text()).toBe("");
+		saved = drawn(classFixture);
+		yield* Effect.andThen(router.back, TestHost.settle);
+		yield* measured;
+		expect(page.root.text()).toContain("Drawable");
+		expect(page.root.text()).not.toContain("Reject batch");
+	}).pipe(
+		Effect.provide(
+			Router.memory({ routes: Address, url: "/drawing" }).pipe(
+				Layer.provideMerge(TestHost.layer()),
+			),
+		),
+	);
+});

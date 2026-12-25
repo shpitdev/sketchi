@@ -106,6 +106,9 @@ export const SceneEditor = Html.component({
 	model: EditorModel,
 	message: EditorMessage,
 	events: EditorEvents,
+	// Back must not pair an old canvas with the revision its host has just loaded: saving would
+	// then replace the newer drawing.
+	restore: false,
 }).make({
 	init: ($) => {
 		const model = initialEditor($.props);
