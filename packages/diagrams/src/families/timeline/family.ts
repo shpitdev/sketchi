@@ -4,7 +4,6 @@ import { timelineBuild } from "./build";
 import { alwaysRenders } from "../../build/family-build-steps";
 import { isStructurallyValidTimelineMarker, renderTimelineDiagram } from "./render";
 import { canonicalFamily, family, withoutTag } from "../../build/family-descriptor";
-import { writtenParts } from "../../build/written-parts";
 
 export const timelineDescriptor = family({
 	operation: "buildTimeline",
@@ -21,5 +20,4 @@ export const timelineDescriptor = family({
 		toSpec: withoutTag,
 	}),
 	docs: timelineFamilyDocs,
-	writtenParts: (spec) => writtenParts(spec["events"]),
 });

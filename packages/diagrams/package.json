@@ -44,10 +44,6 @@
 			"types": "./src/build/json-schema-export.ts",
 			"default": "./dist/build/json-schema-export.js"
 		},
-		"./build/written-parts": {
-			"types": "./src/build/written-parts.ts",
-			"default": "./dist/build/written-parts.js"
-		},
 		"./build/request-issues": {
 			"types": "./src/build/request-issues.ts",
 			"default": "./dist/build/request-issues.js"

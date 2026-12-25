@@ -4,7 +4,6 @@ import { journeyBuild } from "./build";
 import { alwaysRenders } from "../../build/family-build-steps";
 import { isStructurallyValidJourneyMark, renderJourneyDiagram } from "./render";
 import { canonicalFamily, family, withoutTag } from "../../build/family-descriptor";
-import { writtenField, writtenParts } from "../../build/written-parts";
 
 export const journeyMapDescriptor = family({
 	operation: "buildJourneyMap",
@@ -21,6 +20,4 @@ export const journeyMapDescriptor = family({
 		toSpec: withoutTag,
 	}),
 	docs: journeyFamilyDocs,
-	writtenParts: (spec) =>
-		writtenParts(spec["stages"]).flatMap((stage) => writtenParts(writtenField(stage, "steps"))),
 });

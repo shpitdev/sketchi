@@ -73,7 +73,6 @@ export const docs = {
 	chatNames: ["sequence diagram"],
 	chatUse:
 		"with { spec: SequenceDiagramSpec } for time-ordered interactions between people or systems: requests and responses, handshakes, API calls, and protocols.",
-	noun: "sequence diagram",
 	toolName: "build_sequence_diagram" as const,
 	toolDescription:
 		"Build and persist one canonical sequence diagram artifact. Pass { spec: SequenceDiagramSpec } with ordered participants and chronological messages; the host supplies artifact options. If rejected, repair every structured issue and retry, up to three total attempts.",

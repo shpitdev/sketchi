@@ -1,13 +1,6 @@
 import { CanvasSpec } from "@sketchi/drawing";
 import { convertSceneToExcalidraw } from "@sketchi/drawing/excalidraw";
-import {
-	families,
-	familyForType,
-	type DiagramFamily,
-	type FamilyBuildResult,
-} from "@sketchi/diagrams/family-registry";
-
-import { type NamedPart, writtenField } from "@sketchi/diagrams/build/written-parts";
+import { AnyFamilyBuildResult } from "@sketchi/diagrams/build/family-build-contracts";
 import { Predicate, Result, Schema } from "effect";
 import {
 	FlowchartDocumentSchema,
@@ -19,14 +12,21 @@ import { EDIT_FLOWCHART_TOOL } from "./studio-model-result";
 import { type ChatMessage } from "@/features/chat/chat-message";
 import { artifactFileUrls } from "@/features/artifacts/artifact-view-client";
 import { type ReadyStudioArtifact } from "./drawing-actions";
+import {
+	WRITTEN_DIAGRAMS,
+	writtenField,
+	type NamedPart,
+	type WrittenDiagram,
+} from "./written-parts";
 
 type MessagePart = ChatMessage["parts"][number];
 
-type StudioBuildResult = FamilyBuildResult;
+type StudioBuildResult = typeof AnyFamilyBuildResult.Type;
 
+const BUILD_FLOWCHART_PART = "tool-build_flowchart";
 const EDIT_FLOWCHART_PART = `tool-${EDIT_FLOWCHART_TOOL}` as const;
 
-type DiagramToolPartType = DiagramFamily["toolPart"] | typeof EDIT_FLOWCHART_PART;
+type DiagramToolPartType = `tool-${keyof typeof WRITTEN_DIAGRAMS}` | typeof EDIT_FLOWCHART_PART;
 
 export interface DiagramToolPart {
 	type: DiagramToolPartType;
@@ -37,27 +37,12 @@ export interface DiagramToolPart {
 	errorText?: string;
 }
 
-interface BuildTool {
-	readonly noun: string;
-	readonly namedParts: (input: unknown) => readonly NamedPart[];
-	readonly decodeResult: (output: unknown) => Result.Result<StudioBuildResult, unknown>;
-}
-
-const BUILD_TOOLS = new Map<string, BuildTool>(
-	families.map((family) => [
-		family.toolPart,
-		{
-			noun: family.docs.noun,
-			namedParts: family.namedParts,
-			decodeResult: Schema.decodeUnknownResult(family.contracts.output),
-		},
-	]),
+const BUILD_TOOLS = new Map<string, WrittenDiagram>(
+	Object.entries(WRITTEN_DIAGRAMS).map(([tool, diagram]) => [`tool-${tool}`, diagram]),
 );
-const flowchart = familyForType("flowchart");
 BUILD_TOOLS.set(EDIT_FLOWCHART_PART, {
-	noun: flowchart.docs.noun,
+	noun: WRITTEN_DIAGRAMS.build_flowchart.noun,
 	namedParts: editedNodes,
-	decodeResult: Schema.decodeUnknownResult(flowchart.contracts.output),
 });
 
 /** The nodes a streaming edit adds or renames. */
@@ -83,6 +68,8 @@ export function isDiagramToolPart(part: MessagePart): part is DiagramToolPart & 
 	return BUILD_TOOLS.has(part.type);
 }
 
+const decodeBuildResult = Schema.decodeUnknownResult(AnyFamilyBuildResult);
+
 // Parsed tool outputs keep their identity across chat updates (see `chatMessageViews`),
 // so each build result and its scene are decoded once.
 const decodedResults = new WeakMap<object, StudioBuildResult | undefined>();
@@ -106,7 +93,7 @@ function buildResultOf(part: DiagramToolPart): StudioBuildResult | undefined {
 	const output = part.output;
 	const cacheable = typeof output === "object" && output !== null;
 	if (cacheable && decodedResults.has(output)) return decodedResults.get(output);
-	const decoded = buildTool(part).decodeResult(output);
+	const decoded = decodeBuildResult(output);
 	const result = Result.isSuccess(decoded) ? decoded.success : undefined;
 	if (cacheable) decodedResults.set(output, result);
 	return result;
@@ -174,7 +161,7 @@ const decodeFlowchart = Schema.decodeUnknownResult(FlowchartDocumentSchema);
 const flowcharts = new WeakMap<StudioBuildResult, FlowchartDocument | undefined>();
 
 function drawnFlowchart(part: DiagramToolPart): FlowchartDocument | undefined {
-	if (part.type !== flowchart.toolPart && part.type !== EDIT_FLOWCHART_PART) return undefined;
+	if (part.type !== BUILD_FLOWCHART_PART && part.type !== EDIT_FLOWCHART_PART) return undefined;
 	const result = buildResultOf(part);
 	if (!result?.ok) return undefined;
 	if (flowcharts.has(result)) return flowcharts.get(result);
@@ -209,7 +196,7 @@ interface Drawn {
 }
 
 const kindOf = (part: DiagramToolPart) =>
-	part.type === EDIT_FLOWCHART_PART ? flowchart.toolPart : part.type;
+	part.type === EDIT_FLOWCHART_PART ? BUILD_FLOWCHART_PART : part.type;
 
 /**
  * The last accepted call for each drawing of one turn. A turn may redraw what it just drew: a call

@@ -18,7 +18,6 @@ export const docs = {
 	studioOrder: 3,
 	chatNames: ["mindmap", "mind map"],
 	chatUse: `with { spec: MindmapDocument } for mindmaps and topic hierarchies: one root topic and nested children, each { label, children }. ${MINDMAP_RULES.order} The host lays out the radial tree.`,
-	noun: "mindmap",
 	toolName: "build_mindmap" as const,
 	toolDescription:
 		"Build and persist a native mindmap: a title and one root topic, each topic { label, children }. The host lays out the radial tree. Repair structured issues, up to three total attempts.",
