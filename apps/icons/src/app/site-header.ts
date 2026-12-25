@@ -3,7 +3,7 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Tooltip } from "effect/ui/kit";
 
-import { GitHubMark, SketchiWordmark } from "../components/brand-marks";
+import { GitHubMark, SketchiWordmark } from "@sketchi/ui/components/brand-marks";
 import { SvgIcon } from "../components/svg-icon";
 import { shortcutLabel } from "../features/browser/modifier-key";
 import { REPO_URL, SKETCHI_WEB_HOME_URL } from "../shared/site";

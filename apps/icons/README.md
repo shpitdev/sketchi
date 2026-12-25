@@ -8,7 +8,7 @@ The Worker renders every page with Effect UI (`src/app/page-server.ts`), and the
 the same HTML (`src/client.ts`). A page arrives with its first 96 catalog, 24 pack or 60 community
 icons; the browser fetches more when a search, filter or scroll needs them.
 
-Both builds share `page.html`. `page-template-plugin.ts` hands it to the Worker instead of
+Both builds share `page.html`. `tools/build-config/page-template.ts` hands it to the Worker instead of
 publishing it, because the asset router would serve it, empty, ahead of the Worker.
 
 ## Data flow

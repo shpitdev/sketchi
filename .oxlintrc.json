@@ -291,7 +291,7 @@
 						"allow": [
 							// Storybook renders families with Studio's stylesheet.
 							"^@sketchi/studio/styles\\.css$",
-							"^\\.\\./\\.\\./tools/build-config/(client-server-boundary|worker-vite|workers)$",
+							"^\\.\\./\\.\\./tools/build-config/(client-server-boundary|page-template|worker-vite|workers)$",
 							"^\\.\\./\\.\\./\\.\\./build-config/workers$",
 							"^\\.\\./\\.\\./build-config/(client-server-boundary|workers)$",
 							// Both published packages check their installed declarations with the same host generator.

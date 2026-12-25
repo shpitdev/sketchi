@@ -3,6 +3,11 @@
 	"private": true,
 	"type": "module",
 	"exports": {
+		"./components/brand-marks": {
+			"types": "./src/components/brand-marks.ts",
+			"default": "./dist/components/brand-marks.js"
+		},
+		"./icons/*": "./icons/*",
 		"./components/sketchi-wordmark-ink": {
 			"types": "./src/components/sketchi-wordmark-ink.ts",
 			"default": "./dist/components/sketchi-wordmark-ink.js"

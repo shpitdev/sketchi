@@ -1,8 +1,9 @@
-import { type ExcalidrawScene, storedAppState } from "@sketchi/drawing/excalidraw";
+import type { ExcalidrawScene } from "@sketchi/drawing/excalidraw";
 import { Effect, Fiber } from "effect";
 import { BrowserHost } from "effect/ui/html";
 
-import type { Camera, EditorEvents, EditorProps } from "../../editor/editor-model";
+import type { Camera, EditorProps } from "../../editor/editor-model";
+import { reportedScene } from "../../editor/reported-scene";
 import { SceneEditor } from "../../editor/scene-editor";
 import { registerDrawingFonts } from "../../lib/drawing-fonts";
 import { openedScene, problemsText } from "../../scene/opened-scene";
@@ -22,20 +23,6 @@ export interface HostedEditor {
 	readonly close: () => void;
 	readonly update: (settings: EditorSettings) => void;
 }
-
-type SceneChange = Extract<EditorEvents, { readonly _tag: "Changed" }>;
-
-const reportedScene = ({ camera, scene, selection }: SceneChange): ExcalidrawScene => ({
-	appState: {
-		...storedAppState(scene.appState),
-		scrollX: -camera.x,
-		scrollY: -camera.y,
-		selectedElementIds: Object.fromEntries(selection.map((id) => [id, true])),
-		zoom: { value: camera.zoom },
-	},
-	elements: scene.elements,
-	files: scene.files,
-});
 
 /** Runs the Effect UI editor inside an element that React leaves alone. */
 export function hostSceneEditor(

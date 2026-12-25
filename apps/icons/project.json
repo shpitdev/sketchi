@@ -6,6 +6,7 @@
 	"tags": ["scope:app", "type:app"],
 	"namedInputs": {
 		"workerBuildConfig": [
+			"{workspaceRoot}/tools/build-config/page-template.ts",
 			"{workspaceRoot}/tools/build-config/workers.ts",
 			"{workspaceRoot}/tools/build-config/worker-vite.ts",
 			"{workspaceRoot}/packages/editor-surface/src/theme.css"
