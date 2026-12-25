@@ -535,6 +535,7 @@ button.studio__artifact-link {
 .studio__turn {
 	display: grid;
 	gap: 16px;
+	grid-template-columns: minmax(0, 1fr);
 }
 
 /* The next request starts from an older version, so the model no longer sees these turns. */
