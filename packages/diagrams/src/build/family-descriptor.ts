@@ -4,6 +4,7 @@ import type { CanvasInput } from "../canvas/canvas-input";
 import type { BuildIconSource } from "../icons/node-logos";
 import type { CoverageIssue } from "../families/request-coverage";
 import type { BuildIssue } from "./build-issue";
+import type { FamilyInvalidStatus } from "./family-build-contracts";
 import type { familyBuildPipeline } from "./family-build-pipeline";
 import type { DiagramCounts } from "./quality-report";
 import { type NamedPart, writtenField, writtenName, type WrittenSpec } from "./written-parts";
@@ -122,7 +123,7 @@ export function family<
 	N,
 	C,
 	E,
-	const S extends string,
+	const S extends FamilyInvalidStatus,
 	T extends Schema.Top & { readonly DecodingServices: never },
 	P extends Schema.Codec<BuildIssue>,
 	const Name extends string,
