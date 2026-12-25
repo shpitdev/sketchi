@@ -1,9 +1,10 @@
 import { constant } from "effect/Function";
 import { Cause, Effect, Layer, Schema, Stream } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientError, HttpClientRequest } from "effect/http";
+import { HttpApi, HttpApiGroup } from "effect/http-api";
 import { AsyncResult, Atom, AtomHttpApi } from "effect/reactivity";
 
-import { DiagramsHttpApi } from "@sketchi/diagrams/http-endpoints";
+import { getArtifactEndpoint } from "@sketchi/diagrams/artifacts/get-artifact-endpoint";
 
 import { StudioHttpApi, StudioHttpFailure } from "./http-api";
 import { StudioRecordIdSchema } from "./contracts";
@@ -17,7 +18,7 @@ export class StudioApi extends AtomHttpApi.Service<StudioApi>()("StudioProjectsC
 }) {}
 
 export class DiagramsApi extends AtomHttpApi.Service<DiagramsApi>()("StudioDiagramsClient", {
-	api: DiagramsHttpApi,
+	api: HttpApi.make("SketchiDiagramsApi").add(HttpApiGroup.make("canvas").add(getArtifactEndpoint)),
 	httpClient: FetchHttpClient.layer,
 	transformClient: HttpClient.mapRequest((request) =>
 		HttpClientRequest.prependUrl(window.location.origin)(request),
