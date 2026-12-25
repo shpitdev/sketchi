@@ -101,6 +101,10 @@ type SketchiCodeModeExecuteOutput = typeof ExecuteResultContract.Type & Record<s
  */
 function sandboxProgram(code: string, operationNames: string): string {
 	return `async () => {
+      const messageOf = (cause) => {
+        const message = typeof cause === "string" ? cause : cause?.message;
+        return typeof message === "string" && message ? message : undefined;
+      };
       const pendingBuilds = [];
       const trackedSketchi = new Proxy(sketchi, {
         get(target, name) {
@@ -120,8 +124,7 @@ function sandboxProgram(code: string, operationNames: string): string {
           return script();
         })(trackedSketchi);
       } catch (cause) {
-        if (typeof cause?.message === "string" && cause.message) throw cause;
-        throw new Error(typeof cause === "string" && cause ? cause : "The script threw a value without an error message.");
+        throw new Error(messageOf(cause) ?? "The script threw a value without an error message.");
       } finally {
         for (let index = 0; index < pendingBuilds.length;) {
           const batch = pendingBuilds.slice(index);
@@ -138,7 +141,7 @@ function sandboxProgram(code: string, operationNames: string): string {
           throw new Error("it holds a value of type " + kind + (key ? ' at "' + key + '"' : ""));
         });
       } catch (cause) {
-        throw new Error("The script ran, but its return value is not JSON: " + cause.message + ". Await promises and return plain objects, arrays, strings, numbers, booleans or null." + (pendingBuilds.length ? " builds lists what was already built; do not build it again." : ""));
+        throw new Error("The script ran, but its return value is not JSON: " + (messageOf(cause) ?? "a getter or toJSON threw a value without an error message") + ". Await promises and return plain objects, arrays, strings, numbers, booleans or null." + (pendingBuilds.length ? " builds lists what was already built; do not build it again." : ""));
       }
     }`;
 }
