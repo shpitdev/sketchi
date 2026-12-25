@@ -2,7 +2,7 @@
 
 import { cn } from "@sketchi/ui/lib/utils";
 import type { ChatMessage } from "@/features/chat/chat-message";
-import type { ComponentProps, HTMLAttributes } from "react";
+import type { HTMLAttributes } from "react";
 import { memo } from "react";
 
 import { Markdown } from "./markdown";
@@ -42,21 +42,6 @@ export const MessageContent = ({
   </div>
 );
 
-export type MessageResponseProps = ComponentProps<typeof Markdown>;
-
-export const MessageResponse = memo(
-  ({ className, ...props }: MessageResponseProps) => (
-    <Markdown
-      className={cn(
-        "size-full [&>*:first-child]:mt-0 [&>*:last-child]:mb-0",
-        className
-      )}
-      {...props}
-    />
-  ),
-  (prevProps, nextProps) =>
-    prevProps.children === nextProps.children &&
-    nextProps.isAnimating === prevProps.isAnimating
-);
+export const MessageResponse = memo(Markdown);
 
 MessageResponse.displayName = "MessageResponse";

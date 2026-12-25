@@ -1,10 +1,8 @@
 "use client";
 
 import { useAtom, useAtomValue } from "@effect/atom-react";
-import { cn } from "@sketchi/ui/lib/utils";
 import { Effect } from "effect";
 import { AsyncResult, Atom } from "effect/reactivity";
-import type { StreamdownProps } from "streamdown";
 
 const renderer = Atom.fn(() =>
   Effect.tryPromise(() => import("./markdown-renderer"))
@@ -17,15 +15,11 @@ export function usePreloadMarkdown() {
   };
 }
 
-export function Markdown(props: StreamdownProps) {
+export function Markdown({ children }: { children: string }) {
   const current = useAtomValue(renderer);
   if (AsyncResult.isSuccess(current)) {
-    return <current.value.MarkdownRenderer {...props} />;
+    return <current.value.MarkdownRenderer>{children}</current.value.MarkdownRenderer>;
   }
 
-  return (
-    <div className={cn("whitespace-pre-wrap wrap-anywhere", props.className)}>
-      {props.children}
-    </div>
-  );
+  return <div className="whitespace-pre-wrap wrap-anywhere">{children}</div>;
 }
