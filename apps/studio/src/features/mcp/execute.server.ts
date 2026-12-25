@@ -7,6 +7,7 @@ import {
 	Effect,
 	FiberSet,
 	Schema,
+	String as Str,
 	Predicate,
 } from "effect";
 import "@tanstack/react-start/server-only";
@@ -272,6 +273,19 @@ function artifactDeliveryFrom(
 	};
 }
 const decodeSandboxResult = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
+const ExecuteResultJson = Schema.fromJsonString(ExecuteResultContract);
+/**
+ * Text cut by length can end in half an emoji, and a strict JSON client rejects the whole message for
+ * its lone \ud83c escape. Escaped backslashes go first, so text that spells out an escape survives.
+ * A result with no JSON form passes unchanged, for the MCP server to refuse.
+ */
+const withWholeCharacters = (output: SketchiCodeModeExecuteOutput) =>
+	Schema.encodeEffect(ExecuteResultJson)(output).pipe(
+		Effect.map(Str.replaceAll("\\\\", "\\u005c")),
+		Effect.map(Str.replaceAll(/\\ud[89a-f][0-9a-f]{2}/g, "\ufffd")),
+		Effect.flatMap(Schema.decodeEffect(ExecuteResultJson)),
+		Effect.orElseSucceed(() => output),
+	);
 export const executeSketchiCodeMode = Effect.fn("studio.mcp.execute")(function* (
 	input: typeof ExecuteRequestSchema.Type,
 ) {
@@ -372,10 +386,10 @@ export const executeSketchiCodeMode = Effect.fn("studio.mcp.execute")(function* 
 			}),
 	);
 	// Closing the scope stops child work before taking this immutable final snapshot.
-	const output: SketchiCodeModeExecuteOutput = {
+	const output = yield* withWholeCharacters({
 		...executed,
 		builds: structuredClone([...(yield* sketchi.builds)]),
-	};
+	});
 	yield* usage.capture({
 		context: usageContext,
 		durationMs: (yield* Clock.currentTimeMillis) - startedAt,
