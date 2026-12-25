@@ -5,40 +5,47 @@ const JsonDocument = Schema.fromJsonString(Markdown.Document);
 const encodeDocument = Schema.encodeResult(JsonDocument);
 const decodeDocument = Schema.decodeResult(JsonDocument);
 
+const LETTERS = "\uFDD0\uFDD1\uFDD2\uFDD3";
+const TILDES = "\uFDD4\uFDD5\uFDD6\uFDD7";
+// These end a bare link but may sit inside the address of `[…](…)` and `<…>`, which an ordinary space would break.
+const SPACES = "\u2000\u2001\u2006\u1680";
+
 const CJK = String.raw`[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Hangul}\uff00-\uffef]`;
 const MARKS_BESIDE_CJK = new RegExp(
 	String.raw`(?<=${CJK})(?:\*+|~~)(?=[^\s*~])|(?<=[^\s\\*~])(?:\*+|~~)(?=${CJK})`,
 	"gu",
 );
 const TILDE_IN_RANGE = /(?<=[\p{L}\p{N}])~(?=[\p{L}\p{N}])/gu;
-const CJK_STOPS = "。．，、？！：；（）【】「」『』〈〉《》";
-const URL_BEFORE_CJK_STOP = new RegExp(
-	String.raw`(?<![(<])https?://[^\s<${CJK_STOPS}]+(?=[${CJK_STOPS}])`,
-	"gu",
+const URL_STOPS = `。｡．，、､？！：；（）【】「」｢｣『』〈〉《》${LETTERS}`;
+const END_OF_URL = new RegExp(
+	String.raw`(?=[${URL_STOPS}])(?<=(?:https?://|www\.)[^\s<${URL_STOPS}]*)`,
+	"giu",
 );
 
-// Unicode keeps the first two out of real text; the third is a space with no width.
-const LETTER = "\uFDD0";
-const TILDE = "\uFDD1";
-const SPACE = "\uFEFF";
-const STAND_INS = /[\uFDD0\uFDD1\uFEFF]/gu;
+const parse = (text: string) => MarkdownParser.parseMarkdownLenient(text, { islands: {} }).document;
+
+const unusedIn = (text: string, characters: string) =>
+	[...characters].find((character) => !text.includes(character));
 
 /**
- * CommonMark leaves `**注意：**保存` unbold, strikes out `2~3 … 6~9`, and runs `https://example.com。次に` into the
- * link. Stand-ins make the parser read these as written, then come out of the finished document.
+ * CommonMark leaves `**注意：**保存` unbold, strikes out `2~3 … 6~9`, and runs `www.example.org。次に` into the link.
+ * Stand-ins, picked from characters the reply does not hold, make the parser read these as written, then come out of
+ * the finished document.
  */
 export function parseChatMarkdown(text: string): Markdown.Document {
-	// Text that brought its own stand-ins could hide `javascript:` from the parser's link check.
-	const clean = text.replace(STAND_INS, "");
-	const marked = clean
-		.replace(MARKS_BESIDE_CJK, `${LETTER}$&${LETTER}`)
-		.replace(TILDE_IN_RANGE, TILDE)
-		.replace(URL_BEFORE_CJK_STOP, `$&${SPACE}`);
-	const { document } = MarkdownParser.parseMarkdownLenient(marked, { islands: {} });
-	if (marked === clean) return document;
-	return encodeDocument(document).pipe(
-		Result.map((json) => json.replaceAll(TILDE, "~").replace(STAND_INS, "")),
+	const letter = unusedIn(text, LETTERS);
+	const tilde = unusedIn(text, TILDES);
+	const space = unusedIn(text, SPACES);
+	if (!letter || !tilde || !space) return parse(text);
+	const marked = text
+		.replace(MARKS_BESIDE_CJK, `${letter}$&${letter}`)
+		.replace(TILDE_IN_RANGE, tilde)
+		.replace(END_OF_URL, space);
+	if (marked === text) return parse(text);
+	return encodeDocument(parse(marked)).pipe(
+		Result.map((json) => json.replaceAll(tilde, "~").replaceAll(letter, "").replaceAll(space, "")),
+		// Decoding checks every address again, now without the stand-ins.
 		Result.flatMap(decodeDocument),
-		Result.getOrElse(() => document),
+		Result.getOrElse(() => parse(text)),
 	);
 }
