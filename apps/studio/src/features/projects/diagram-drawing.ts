@@ -10,7 +10,7 @@ import { Query } from "effect/ui";
 import { loadArtifact } from "../artifacts/artifact-review";
 import { orRequestError, readOnceWhileOpen, StudioApi, StudioRequestError } from "./api-clients";
 import { StudioRecordIdSchema, type StudioDrawing } from "./contracts";
-import { readDrawingDrafts } from "./drawing-drafts";
+import { keepDrafts, readDrawingDrafts } from "./drawing-drafts";
 import { StudioHttpApi } from "./http-api";
 
 const decodeDrawing = HttpApiClient.decodeResponse(StudioHttpApi, {
@@ -73,10 +73,14 @@ export class EditableDiagram extends Query.Service<EditableDiagram>()("studio/Ed
 		Effect.gen(function* () {
 			const saved = yield* loadDiagramDrawing(diagramId);
 			const { draft, older } = yield* readDrawingDrafts(diagramId, saved.drawingRevision);
+			const olderDraft = older && { drawing: sceneFromDrawing(older.drawing), key: older.key };
+			// Another tab may have saved the same changes.
+			const isOlderSaved = olderDraft && isSameDrawing(olderDraft.drawing, saved.drawing);
+			if (isOlderSaved) yield* keepDrafts({ [olderDraft.key]: null });
 			return {
 				...saved,
-				draft: draft ? sceneFromDrawing(draft) : null,
-				olderDraft: older ? { drawing: sceneFromDrawing(older.drawing), key: older.key } : null,
+				draft: draft ? sceneFromDrawing(draft.drawing) : null,
+				olderDraft: olderDraft && !isOlderSaved ? olderDraft : null,
 			};
 		}),
 	);
