@@ -6,7 +6,7 @@
     "composite": false,
     "incremental": false
   },
-  "include": ["alchemy.run.ts", "src/**/*.ts"],
+  "include": ["alchemy.run.ts", "alchemy.zone.ts", "src/**/*.ts"],
   "references": [
     {
       "path": "../packages/observability"

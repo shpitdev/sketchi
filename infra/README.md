@@ -1,6 +1,6 @@
 # infra
 
-Sketchi's Cloudflare infrastructure as one [Alchemy](https://alchemy.run) v2 stack: the four
+Sketchi's application [Alchemy](https://alchemy.run) v2 stack manages the four
 Worker apps with every binding, D1, R2, and the telemetry Pipelines and R2 Data Catalog. What a
 stage holds depends on its name:
 
@@ -48,6 +48,16 @@ State lives in the `sketchi-alchemy-state` Worker in the account, created on fir
 
 `infra:destroy` does not empty R2 buckets; empty a stage's buckets first or the destroy stops at
 them.
+
+## Domain security
+
+The independent `sketchi-app-zone` stack uses the account's default Alchemy state store.
+It sets minimum TLS 1.2 and declares that sketchi.app sends no mail. Before enabling mail,
+update the SPF and DMARC records in [alchemy.zone.ts](alchemy.zone.ts).
+
+From `infra/`, with `DO_NOT_TRACK=1` and `SKETCHI_ALLOW_PRODUCTION=1` set, run
+`pnpm exec alchemy plan --config alchemy.zone.ts --stage production`. Review the zone
+changes, then replace `plan` with `deploy` to apply them independently of app releases.
 
 ## Local development
 
