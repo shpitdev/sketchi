@@ -27,7 +27,6 @@ function studioRejectedReply(issues: readonly BuildIssue[]): string {
 }
 
 function textParts(text: string): Response.AnyPart[] {
-	// runScopedMessageIds replaces the id.
 	const id = "reply";
 	return [
 		Response.makePart("text-start", { id }),
@@ -63,37 +62,7 @@ const announcement = (text: string) =>
 				.at(-1) ?? "")
 		: text;
 
-/**
- * Anthropic names text and reasoning blocks by their index in one response, so every
- * step and every turn repeats "0". The client keys messages by id across the whole
- * conversation; number them within the run instead.
- */
-function runScopedMessageIds<E, R>(runId: string) {
-	return (parts: Stream.Stream<Response.AnyPart, E, R>) =>
-		Stream.suspend(() => {
-			let count = 0;
-			const ids = new Map<string, string>();
-			return Stream.map(parts, (part): Response.AnyPart => {
-				switch (part.type) {
-					case "text-start":
-					case "reasoning-start": {
-						const id = `${runId}-${count++}`;
-						ids.set(part.id, id);
-						return { ...part, id };
-					}
-					case "text-delta":
-					case "text-end":
-					case "reasoning-delta":
-					case "reasoning-end":
-						return { ...part, id: ids.get(part.id) ?? part.id };
-					default:
-						return part;
-				}
-			});
-		});
-}
 export function studioReplyStream<E, R>(options: {
-	readonly runId: string;
 	readonly run: () => Stream.Stream<Response.AnyPart, E, R>;
 	readonly outcome: Effect.Effect<StudioTurnOutcome>;
 }): Stream.Stream<Response.AnyPart, E, R> {
@@ -194,5 +163,5 @@ export function studioReplyStream<E, R>(options: {
 				),
 			),
 		);
-	}).pipe(runScopedMessageIds(options.runId));
+	});
 }
