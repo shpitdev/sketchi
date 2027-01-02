@@ -123,7 +123,6 @@ const handle = Effect.fn("playground.http.chat")(function* (request: Request) {
 	const chat = yield* Chat.fromPrompt(Prompt.concat(studioSystemPrompt(logos), compact));
 	const edited = yield* editSavedErDiagram(savedEr, userMessages);
 	const events = studioReplyStream({
-		runId: body.runId,
 		run: () =>
 			edited
 				? Stream.fromIterable(edited.parts)
